@@ -294,7 +294,26 @@ fn a_crafted_query_beside_real_words_is_refused() {
             );
         }
     }
+    // the taxed payment takes the refresh's words under the refresh's allow-list
+    let (read, pay) = taxed(
+        scaas_ua::facade::pqz::TokenKeyClass::Registry,
+        UID,
+        REG,
+        TOKEN,
+    );
+    let cache = &mut scaas_ua::facade::pqz::KeyCache::default();
+    let mode = scaas_ua::facade::pqz::Mode::Bundle;
+    let mut payment = |r: &Value| {
+        k.prove_tax_payment(r.to_string().as_bytes(), &read, &pay, mode, cache)
+            .map(|_| ())
+    };
+    for s in shapes(&u, &v, 0) {
+        let e = payment(&merge(reqs[1].1.clone(), s));
+        let argument = scaas_ua::pqz3k::Refused::Wallet(Error::Argument);
+        assert_eq!(e, Err(scaas_ua::facade::pqz::TaxError::Sender(argument)));
+    }
     assert_eq!(key_uses(), before, "the key unused");
+    assert!(payment(&reqs[1].1).is_ok(), "the words alone");
 }
 
 /// Residual control (spec §4.12): the queries as consistent fabricated raw words (a pending credit whose blob holds the crafted
@@ -830,6 +849,74 @@ fn reader(w: &Wallet, cu: [u8; 32]) -> scaas_ua::pqz3k::ReaderKeys {
     .unwrap()
 }
 
+/// A build read of `class` on `(chain_uid, registry, token)` that a taxed payment of 0 and 0 passes: what is refused beside it is
+/// the debit's.
+fn taxed(
+    class: scaas_ua::facade::pqz::TokenKeyClass,
+    chain_uid: [u8; 32],
+    registry: [u8; 20],
+    token: [u8; 20],
+) -> (
+    scaas_ua::facade::pqz::BuildRead<'static>,
+    scaas_ua::facade::pqz::TaxPayment,
+) {
+    use scaas_ua::facade::pqz::{
+        AuditorRead, BuildRead, KeyRecord, PartyRead, PayReference, Served, TaxPayment, TermsRead,
+    };
+    use scaas_ua::tax::{StatedTax, TaxClass, TaxWords};
+    let party = |b: u8| PartyRead {
+        ua: [b; 32],
+        record: Some(KeyRecord {
+            kind: 0x0131,
+            version: 0,
+            ptr: [b; 20],
+            pop_hash: [0; 32],
+            proven: true,
+        }),
+        key: Some(pqz_ffi::pqzl::keygen(&[b; 32]).unwrap().pk.to_vec()),
+        proof: None,
+        open_kem: Some(pqz_ffi::opening::open_kem_pk(&[b; 96]).to_vec()),
+    };
+    let words = TaxWords {
+        rate_lo: 0,
+        floor: 0,
+        rate_hi: 1_000_000,
+        cap: 0,
+    };
+    let read = BuildRead {
+        served: Served::NamedOrDefault,
+        chain_uid,
+        registry,
+        token,
+        class,
+        tax_account: Some([0x72; 32]),
+        auditor: Some(AuditorRead::Off),
+        terms: Some(TermsRead {
+            classes: vec![TaxClass {
+                id: 1,
+                retired: false,
+                words,
+            }],
+            min_amt: 0,
+            fee_rate_lo: 0,
+            fee_floor: 0,
+        }),
+        parties: vec![party(0x71), party(0x72)],
+        payment_kem: vec![],
+    };
+    let pay = TaxPayment {
+        payee: [0x71; 32],
+        net: 0,
+        tax: 0,
+        stated: StatedTax::Nothing,
+        class: Some(1),
+        hidden_fee: None,
+        audited: false,
+        reference: PayReference::None,
+    };
+    (read, pay)
+}
+
 /// T21 O5 (b) (ARCH-POS-0013 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
 /// `pqz3k::PqzKeyHandle` (a class-2 handle of the holder's wallet): as the debit's own part with a tag that is not the holder's,
 /// as an unaccepted window entry, and as a credit through `check` (an opening op 1 blob holding the query as `u ‖ v_t` at the op 1
@@ -869,8 +956,23 @@ fn three_key_handle_refuses_the_crafted_query() {
         valid_until_block: 1,
         envelope_binding: [0; 32],
     };
+    let (read, pay) = taxed(
+        scaas_ua::facade::pqz::TokenKeyClass::OffchainShared,
+        cu,
+        terms.registry,
+        token,
+    );
+    let tax_payment = |d: &Debit| {
+        let cache = &mut scaas_ua::facade::pqz::KeyCache::default();
+        match h.prove_tax_payment(d, &terms, &read, &pay, Mode::Bundle, cache) {
+            Err(scaas_ua::facade::pqz::TaxError::Sender(e)) => Some(e),
+            Err(e) => panic!("the payment itself passes: {e:?}"),
+            Ok(_) => None,
+        }
+    };
     let every = |d: &Debit| {
         [
+            tax_payment(d),
             h.open_debit(d).err(),
             h.prove_transfer(d, &terms, &to, None, 0, Mode::Bundle)
                 .err(),
@@ -904,7 +1006,7 @@ fn three_key_handle_refuses_the_crafted_query() {
             };
             assert_eq!(
                 every(&own([0; 32])),
-                [Some(Refused::OwnTag); 4],
+                [Some(Refused::OwnTag); 5],
                 "a zero tag"
             );
             let code = [
@@ -937,7 +1039,7 @@ fn three_key_handle_refuses_the_crafted_query() {
             };
             assert_eq!(
                 every(&d),
-                [Some(Refused::Window); 4],
+                [Some(Refused::Window); 5],
                 "an unaccepted window entry"
             );
             let c = Credit {
@@ -991,7 +1093,7 @@ fn three_key_handle_refuses_the_crafted_query() {
         };
         assert_eq!(
             every(&d),
-            [Some(Refused::OwnTag); 4],
+            [Some(Refused::OwnTag); 5],
             "the holder's tag of another counter"
         );
         let pk: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();

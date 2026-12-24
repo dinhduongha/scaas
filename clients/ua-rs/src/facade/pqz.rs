@@ -96,6 +96,10 @@ mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
 mod tax;
+/// The taxed payment's builder and its single key's signature.
+pub(crate) mod tax_build;
+/// The taxed payment's build read.
+mod tax_read;
 pub(crate) mod token_key;
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
@@ -105,6 +109,13 @@ pub use leg::{LegCheck, OwnLeg};
 pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkLeg};
 pub use tax::{TaxAmounts, TaxTerms};
+pub use tax_build::{
+    HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,
+};
+pub use tax_read::{
+    AuditorRead, BuildRead, KemLatest, KeyCache, KeyEntry, KeyRecord, PartyRead, PaymentKemRead,
+    PaymentKemRecord, Served, TaxError, TermsRead, TokenKeyClass,
+};
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
@@ -863,11 +874,53 @@ pub fn pqz_auth_message(op: u8, stmt: &[u8], proof: &[u8]) -> Result<Value> {
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
-    if stmt.len() < 640 {
-        return Err(Error::Argument);
+    auth_message(op, stmt, 640, proof)
+}
+
+/// The typed `PqzTaxAuth` message of a taxed statement (PTX-0032): [`pqz_auth_message`]'s fields, the rule block's twelve words by
+/// name, the class, and `bodyHash` over the statement after header and block.
+pub(crate) fn pqz_tax_auth_message(stmt: &[u8], tax_class: u8, proof: &[u8]) -> Result<Value> {
+    let head = 640 + pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
+    let mut m = auth_message(pqz_ffi::stmt::tax::OP_TRANSFER_TAX, stmt, head, proof)?;
+    let words = stmt.get(640..head).ok_or(Error::Argument)?.as_chunks().0;
+    let o = m.as_object_mut().ok_or(Error::InternalFault)?;
+    for (i, (name, w)) in TAX_BLOCK_NAMES.iter().zip(words).enumerate() {
+        let v = if (3..10).contains(&i) {
+            crate::wallet::u256_to_dec(w)
+        } else {
+            to_hex(w)
+        };
+        o.insert((*name).into(), v.into());
     }
-    let (head, body) = stmt.split_at(640);
-    let words: Vec<Word> = head.as_chunks::<32>().0.to_vec();
+    o.insert("taxClass".into(), tax_class.into());
+    Ok(m)
+}
+
+/// PTX-0001's block words, in order.
+const TAX_BLOCK_NAMES: [&str; 12] = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+];
+
+/// The header's words by name; `bodyHash` over the statement from byte `body_at`.
+fn auth_message(op: u8, stmt: &[u8], body_at: usize, proof: &[u8]) -> Result<Value> {
+    let body = stmt.get(body_at..).ok_or(Error::Argument)?;
+    let words: Vec<Word> = stmt
+        .get(..640)
+        .ok_or(Error::Argument)?
+        .as_chunks::<32>()
+        .0
+        .to_vec();
     let w = |i: usize| -> Word { words.get(i).copied().unwrap_or_default() };
     let n = |i: usize| crate::wallet::u256_to_dec(&w(i));
     let a = |i: usize| to_hex(w(i).get(12..).unwrap_or_default());
@@ -2607,6 +2660,16 @@ impl PqzKey {
         #[cfg(feature = "vectors")]
         KEY_USES.with(|n| n.set(n.get() + 1));
         self.secret.with(|seed32| f(seed32, &keygen(seed32)?))?
+    }
+
+    /// `f` over the sender's side of a debit whose total ciphertext is `t`, opened with this key inside the store's guard.
+    fn with_sender<T>(&self, t: &[u8], f: impl FnOnce(&opening::Sender) -> Result<T>) -> Result<T> {
+        #[cfg(feature = "vectors")]
+        KEY_USES.with(|n| n.set(n.get() + 1));
+        self.secret.with(|seed32| {
+            let seed32 = seed32.try_into().map_err(|_| Error::Argument)?;
+            f(&opening::Sender::open(seed32, t)?)
+        })?
     }
 
     /// Command `cmd` of [`COMMANDS`] on `request_json` (named fields, `0x` hex bytes, `u64` numbers) with this handle's key:

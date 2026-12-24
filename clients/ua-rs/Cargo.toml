@@ -556,6 +556,11 @@ required-features = ["wallet"]
 name = "facade_pqz"
 required-features = ["pqz"]
 
+# the taxed confidential payment's build read, builder, envelope and signature (PTX-0011, PTX-0016, PTX-0032, PTX-0043)
+[[test]]
+name = "tax_build"
+required-features = ["pqz", "vectors"]
+
 # the process's one sealer of PQZ openings (CTR-PQZ-0040); a file of its own: it fills the table
 [[test]]
 name = "pqz_sealer"

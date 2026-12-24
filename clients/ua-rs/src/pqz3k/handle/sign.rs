@@ -16,6 +16,17 @@ use serde_json::Value;
 /// An `msig`'s kind: it holds no single key.
 const MSIG: u16 = 0x0120;
 
+/// `key` is a single key of `ua`.
+pub(crate) fn single_key_of(key: &dyn Signer, ua: &[u8; 32]) -> Result<(), Refused> {
+    match key.key_ref() {
+        KeyRef::Ua { kind: MSIG, .. } => Err(Refused::MsigSigner),
+        KeyRef::Ua { kind, key_data } if crate::derive_ua(kind, &key_data, false) == Ok(*ua) => {
+            Ok(())
+        }
+        _ => Err(Refused::NotThisUa),
+    }
+}
+
 impl PqzKeyHandle {
     /// The `PqzAuth` signature of `b`, purpose `zether-auth`, by `key`: `shown` is what the wallet showed its user of the
     /// debit. Refused with nothing signed: another handle's debit (`NotThisHandle`), any difference between `shown` and what
@@ -47,12 +58,7 @@ impl PqzKeyHandle {
         chain_id: u64,
         message: &Value,
     ) -> Result<UASig, Refused> {
-        match key.key_ref() {
-            KeyRef::Ua { kind: MSIG, .. } => return Err(Refused::MsigSigner),
-            KeyRef::Ua { kind, key_data }
-                if crate::derive_ua(kind, &key_data, false) == Ok(self.ua) => {}
-            _ => return Err(Refused::NotThisUa),
-        }
+        single_key_of(key, &self.ua)?;
         one_store(self.secret.store_id(), key.wallet_store()).map_err(Refused::Wallet)?;
         let sign = || {
             let td = scaas_typed_data(primary, None, token, chain_id, &self.chain_uid, message)?;

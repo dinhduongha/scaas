@@ -1,0 +1,763 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The taxed confidential payment's builder (op 16; PTX-0010 to PTX-0012, PTX-0016, PTX-0020, PTX-0022, PTX-0031): one call takes
+//! the payment by named fields and the build read ([`BuildRead`]), checks the rule, the parties and their keys before the
+//! sender's key is used, encrypts inside the process's one sealer and proves. A payment is built once per salt: another build
+//! draws another salt, so its ciphertexts share no randomness with the first. The single key's checked signature of what was
+//! built is [`ProvenTax::sign`]; an `msig` buyer's slots sign through [`super::TaxTerms`]. UNAUDITED.
+use super::opening::Sender;
+use super::tax_read::{Checked, KEM_FAMILY};
+use super::*;
+use crate::facade::pqz_sealer::build_tax;
+use crate::pay::{meta_pay_id_v3, PayMeta};
+use crate::pqz3k::{opening_memo_hash, single_key_of, Refused};
+use crate::tax::{payment_class, FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxedAmounts};
+use crate::ua_portable::UASig;
+use crate::wallet::{
+    confirmed, one_store, scaas_typed_data, ua_sig_tax, Expect, Signer, StoreId, TypedData,
+};
+use pqz_ffi::stmt::tax::{parse_tax, Tax, TaxBlock, TAX_BLOCK_BYTES};
+use pqz_ffi::stmt::HEADER_BYTES;
+use pqz_ffi::tax as core_tax;
+
+/// The payment's reference: the block's `payId` and who can read the `payNo` it commits to.
+#[derive(Clone, PartialEq, Eq)]
+pub enum PayReference {
+    /// No reference: `payId` 0.
+    None,
+    /// `payId` of a `PayMeta` the payer hands over off chain.
+    HandedOver { pay_id: Word },
+    /// `meta`'s `salt ‖ payNo`, sealed in the payment.
+    Sealed { meta: PayMeta, to: SealTo },
+}
+
+/// Who reads a sealed reference. On a token with the opening only [`Self::PaymentGroup`]; on any other only an envelope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SealTo {
+    /// The payee, the tax account's holder and the auditor: one ciphertext for all of them.
+    PaymentGroup,
+    /// An envelope to the payee.
+    Payee,
+    /// An envelope to the payee and one to the tax account.
+    PayeeAndTaxAccount,
+}
+
+/// A hidden fee: who is paid it (a relayer's UA, as the relayer named it) and how much. An amount of 0 is no fee leg.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct HiddenFee {
+    pub payee: Word,
+    pub amount: u128,
+}
+
+/// The payment a buyer asks for, in shielded units. The tax account, the auditor and the terms are the read's, never the caller's.
+#[derive(Clone, PartialEq, Eq)]
+pub struct TaxPayment {
+    pub payee: Word,
+    pub net: u128,
+    pub tax: u128,
+    /// The tax the seller's invoice states, and the class the buyer named, if any.
+    pub stated: StatedTax,
+    pub class: Option<u8>,
+    pub hidden_fee: Option<HiddenFee>,
+    /// Where the token leaves the auditor's copy to the payer: whether to give it.
+    pub audited: bool,
+    pub reference: PayReference,
+}
+
+/// Everything of a payment that is decided before the sender's key is used.
+pub(crate) struct Plan {
+    split: bool,
+    payee: super::tax_read::Party,
+    tax_account: super::tax_read::Party,
+    fee_payee: Option<super::tax_read::Party>,
+    auditor: Option<super::tax_read::Party>,
+    /// `N`, `T`, `F` (0 without a fee leg)
+    amounts: [u64; 3],
+    class: TaxClass,
+    min_amt: u64,
+    /// The hidden fee's floor words, 0 without a fee leg.
+    fee_rate_lo: u32,
+    fee_floor: u64,
+    pay_id: Word,
+    seal: Option<core_tax::Reference>,
+    /// `(role, version, key)` of each envelope.
+    envelopes: Vec<(u8, u64, Vec<u8>)>,
+}
+
+/// What a wallet shows its user of a built payment before [`ProvenTax::sign`], all of it: the hidden amounts from the build
+/// itself, everything else as the typed struct states it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct TaxShown {
+    pub token: [u8; 20],
+    pub chain_id: u64,
+    pub chain_uid: Word,
+    pub from: Word,
+    pub payee: Word,
+    pub tax_account: Word,
+    /// 0: no fee leg.
+    pub fee_payee: Word,
+    pub net: u64,
+    pub tax: u64,
+    pub hidden_fee: u64,
+    /// The public fee and who is paid it.
+    pub fee: u64,
+    pub beneficiary: Word,
+    pub class: TaxClass,
+    pub min_amt: u64,
+    pub fee_rate_lo: u32,
+    pub fee_floor: u64,
+    pub pay_id: Word,
+    /// Who will read the sealed `payNo`; empty when none is sealed.
+    pub pay_no_readers: Vec<Word>,
+    /// The auditor that reads the amounts, 0 without a copy.
+    pub auditor: Word,
+    pub shield_in: u64,
+    pub valid_until_block: u64,
+}
+/// Its name alone: a log line must not hold the hidden amounts (row 16's class).
+impl core::fmt::Debug for TaxShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("TaxShown")
+    }
+}
+
+/// An envelope of a built payment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PayEnvelope {
+    /// 0 the payee's, 1 the tax account's.
+    pub role: u8,
+    pub kem_version: u64,
+    pub bytes: Vec<u8>,
+}
+
+/// A proven taxed payment: its transaction's public bytes and what a wallet shows of it. Made by the builders only.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ProvenTax {
+    stmt: Vec<u8>,
+    proof: Vec<u8>,
+    own_tag: Word,
+    memo: Vec<u8>,
+    openings: Vec<Vec<u8>>,
+    sealed_ref: Option<Vec<u8>>,
+    envelopes: Vec<PayEnvelope>,
+    key_version: u64,
+    shown: TaxShown,
+    store: StoreId,
+}
+impl core::fmt::Debug for ProvenTax {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ProvenTax").finish_non_exhaustive()
+    }
+}
+
+impl Plan {
+    /// Every check of `pay` against `r` that needs no key of the sender, whose public key is `pk_f`: how the read was served, the
+    /// class, the rule, then each party's key and its registration, equal keys, the reference and its recipients' KEM records.
+    /// `fee` is the payment's public fee.
+    pub(crate) fn new(
+        r: &BuildRead,
+        pay: &TaxPayment,
+        cache: &mut KeyCache,
+        pk_f: &[u8],
+        fee: u64,
+    ) -> Checked<Self> {
+        r.served()?;
+        let missing = TaxRefusal::ReadUnverified;
+        let split = r.class.opening();
+        let tax_account = r.tax_account.ok_or(missing)?;
+        let terms = r.terms.as_ref().ok_or(missing)?;
+        let auditor = match r.auditor.ok_or(missing)? {
+            AuditorRead::Required { ua, .. } => Some(ua),
+            AuditorRead::Optional { ua, .. } if pay.audited => Some(ua),
+            _ => None,
+        };
+        if tax_account == [0; 32] {
+            return Err(Refused::Input("the payee has no tax account").into());
+        }
+        let class = payment_class(&terms.classes, pay.stated, pay.class)?;
+        let hidden = pay.hidden_fee.filter(|f| f.amount != 0);
+        TaxedAmounts {
+            net: pay.net,
+            tax: pay.tax,
+            fee_leg: hidden.map(|f| FeeLeg {
+                amount: f.amount,
+                rate_lo: terms.fee_rate_lo,
+                floor: terms.fee_floor,
+            }),
+            fee: fee.into(),
+        }
+        .check(&class.words, terms.min_amt, None)?;
+        let small = |x: u128| u64::try_from(x).map_err(|_| TaxRefusal::AmountRange);
+        let amounts = [
+            small(pay.net)?,
+            small(pay.tax)?,
+            small(hidden.map_or(0, |f| f.amount))?,
+        ];
+
+        // the credited parties; PQP-0005: only a hidden deposit's own step pays the pool's sink
+        let paid = [Some(pay.payee), Some(tax_account), hidden.map(|f| f.payee)];
+        for ua in paid.iter().flatten() {
+            if *ua == [0; 32] || *ua == crate::pqz_pool_sink() {
+                return Err(Refused::Input("a party that takes no taxed credit").into());
+            }
+            if split && r.is_msig(ua)? {
+                return Err(Refused::MsigRecipient.into());
+            }
+        }
+        let mut party = |ua: Word| r.party(&ua, cache);
+        let payee = party(pay.payee)?;
+        let tax_account = party(tax_account)?;
+        let fee_payee = hidden.map(|f| party(f.payee)).transpose()?;
+        let auditor = auditor.map(party).transpose()?;
+        let readers = || {
+            [
+                Some(&payee),
+                Some(&tax_account),
+                fee_payee.as_ref(),
+                auditor.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+        };
+        let keys: Vec<&[u8]> = core::iter::once(pk_f)
+            .chain(readers().map(|p| &p.pk[..]))
+            .collect();
+        distinct(&keys).map_err(|_| TaxRefusal::EqualKeys)?;
+        // PTX-0016: whoever holds the fee payee's opening secret must hold no other reader's
+        if let Some(f) = fee_payee.as_ref().filter(|_| split) {
+            if readers().any(|p| p.ua != f.ua && p.open_kem == f.open_kem) {
+                return Err(TaxRefusal::EqualOpeningKeys.into());
+            }
+        }
+
+        let mut envelopes = Vec::new();
+        let (pay_id, seal) = match &pay.reference {
+            PayReference::None => ([0; 32], None),
+            PayReference::HandedOver { pay_id } if *pay_id == [0; 32] => {
+                return Err(Refused::Input("a reference with payId 0").into())
+            }
+            PayReference::HandedOver { pay_id } => (*pay_id, None),
+            PayReference::Sealed { meta, to } => {
+                if split && *to != SealTo::PaymentGroup {
+                    return Err(TaxRefusal::PayEnvelopeOpeningToken.into());
+                }
+                if meta.schema != 0 || !meta.body.is_empty() || meta.save || meta.salt == [0; 32] {
+                    return Err(TaxRefusal::PayEnvelopeMeta.into());
+                }
+                let roles: &[(u8, Word)] = match to {
+                    SealTo::PaymentGroup if split => &[],
+                    SealTo::PaymentGroup => {
+                        return Err(Refused::Input("the token seals no reference to a group").into())
+                    }
+                    SealTo::Payee => &[(0, payee.ua)],
+                    SealTo::PayeeAndTaxAccount => &[(0, payee.ua), (1, tax_account.ua)],
+                };
+                for (role, ua) in roles {
+                    let (version, key) = r.payment_kem(ua)?;
+                    envelopes.push((*role, version, key));
+                }
+                (
+                    meta_pay_id_v3(meta).map_err(|_| Refused::Input("the reference"))?,
+                    Some(core_tax::Reference {
+                        salt: meta.salt,
+                        pay_no: meta.pay_no,
+                    }),
+                )
+            }
+        };
+        let leg = fee_payee.is_some();
+        Ok(Self {
+            split,
+            payee,
+            tax_account,
+            fee_payee,
+            auditor,
+            amounts,
+            class,
+            min_amt: terms.min_amt,
+            fee_rate_lo: if leg { terms.fee_rate_lo } else { 0 },
+            fee_floor: if leg { terms.fee_floor } else { 0 },
+            pay_id,
+            seal,
+            envelopes,
+        })
+    }
+
+    /// The hidden legs' amounts, in leg order.
+    fn legs(&self) -> impl Iterator<Item = (&super::tax_read::Party, u64)> {
+        [
+            Some(&self.payee),
+            Some(&self.tax_account),
+            self.fee_payee.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .zip(self.amounts)
+    }
+
+    fn shown(&self, h: &Header) -> TaxShown {
+        let ua = |p: &Option<super::tax_read::Party>| p.as_ref().map_or([0; 32], |p| p.ua);
+        let pay_no_readers = match (&self.seal, self.split) {
+            (None, _) => Vec::new(),
+            (Some(_), true) => [
+                Some(&self.payee),
+                Some(&self.tax_account),
+                self.auditor.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .map(|p| p.ua)
+            .collect(),
+            (Some(_), false) => self
+                .envelopes
+                .iter()
+                .map(|e| {
+                    if e.0 == 0 {
+                        self.payee.ua
+                    } else {
+                        self.tax_account.ua
+                    }
+                })
+                .collect(),
+        };
+        let [net, tax, hidden_fee] = self.amounts;
+        TaxShown {
+            token: h.token,
+            chain_id: h.chain_id,
+            chain_uid: h.chain_uid,
+            from: h.from_ua,
+            payee: self.payee.ua,
+            tax_account: self.tax_account.ua,
+            fee_payee: ua(&self.fee_payee),
+            net,
+            tax,
+            hidden_fee,
+            fee: h.fee,
+            beneficiary: h.beneficiary_ua,
+            class: self.class,
+            min_amt: self.min_amt,
+            fee_rate_lo: self.fee_rate_lo,
+            fee_floor: self.fee_floor,
+            pay_id: self.pay_id,
+            pay_no_readers,
+            auditor: ua(&self.auditor),
+            shield_in: h.shield_in,
+            valid_until_block: h.valid_until_block,
+        }
+    }
+
+    /// The payment from the sender's opened side: the balance, a fresh salt, the encryption and the seals in one call of the
+    /// process's sealer, then the memo, `ownTag`, the statement and its proof. `h`'s envelope word is the final one.
+    /// `BalanceBelowTotal` comes before anything is drawn.
+    pub(crate) fn prove(
+        self,
+        s: &Sender,
+        d: &Draw,
+        h: &Header,
+        mode: Mode,
+        key_version: u64,
+        store: StoreId,
+    ) -> Checked<ProvenTax> {
+        let fault = Error::InternalFault;
+        let total = self
+            .amounts
+            .iter()
+            .try_fold(h.fee, |sum, a| sum.checked_add(*a));
+        let rest = s.rest(total).ok_or(TaxRefusal::BalanceBelowTotal)?;
+        let salt = d.salt()?;
+        let mut hd = h.fill(Tax::header(self.split, self.auditor.is_some()));
+        hd.get_mut(H_SALT)
+            .ok_or(fault)?
+            .iter_mut()
+            .skip(16)
+            .zip(salt)
+            .for_each(|(o, b)| *o = b);
+        let seed = Zeroizing::new(match d.seed_enc {
+            Some(x) => x,
+            None => seed_enc(
+                s.seed32(),
+                &h.chain_uid,
+                &h.token,
+                &h.from_ua,
+                &u64_word(h.send_counter),
+                &salt,
+            )?,
+        });
+        fn party(p: &super::tax_read::Party) -> core_tax::Party<'_> {
+            core_tax::Party {
+                ua: &p.ua,
+                key_version: p.version,
+                pk: &p.pk,
+                kem_pk: &p.open_kem,
+            }
+        }
+        let d_legs = Zeroizing::new(self.legs().map(|(_, a)| digits(a)).collect::<Vec<_>>());
+        let d_f = Zeroizing::new(digits(rest));
+        let legs: Vec<_> = self
+            .legs()
+            .zip(d_legs.iter())
+            .map(|((p, _), d)| (party(p), *d))
+            .collect();
+        let to: Vec<_> = self
+            .envelopes
+            .iter()
+            .map(|(role, version, key)| core_tax::EnvelopeTo {
+                role: *role,
+                ua: if *role == 0 {
+                    &self.payee.ua
+                } else {
+                    &self.tax_account.ua
+                },
+                kem_version: *version,
+                kem_pk: key,
+            })
+            .collect();
+        let b = build_tax(
+            &seed,
+            &core_tax::Payment {
+                chain_uid: &h.chain_uid,
+                token: &h.token,
+                split: self.split,
+                source: core_tax::Source::Balance {
+                    pk_f: &s.key().pk,
+                    d_f: *d_f,
+                },
+                legs: &legs,
+                auditor: self.auditor.as_ref().map(party),
+                pay_id: &self.pay_id,
+                reference: self.seal,
+                envelopes: &to,
+            },
+        )?;
+        let c = &b.enc;
+        let u = |i: usize| c.groups.get(i).map(|g| &g.u[..]).ok_or(fault);
+        let fee_leg = self.fee_payee.is_some();
+        let u_pay = u(0)?;
+        let u_fee = fee_leg.then(|| u(1)).transpose()?;
+        let u_f = self
+            .split
+            .then(|| u(1 + usize::from(fee_leg)))
+            .transpose()?;
+        let memo = match mode {
+            Mode::Hash => pqz_ffi::memo::seal(
+                d.memo_key(s.seed32()),
+                &hd,
+                self.auditor.is_some(),
+                &self.legs().map(|(p, a)| (a, p.ua)).collect::<Vec<_>>(),
+            )
+            .ok_or(fault)?,
+            Mode::Bundle => vec![],
+        };
+        let own_tag = own_tag(s.seed32(), &hd, u_f.unwrap_or(u_pay), &c.v_f)?;
+        let openings: Vec<Vec<u8>> = b.openings.iter().map(|o| o.bytes.clone()).collect();
+        *hd.get_mut(H_MEMO_HASH).ok_or(fault)? = if self.split {
+            opening_memo_hash(
+                &memo,
+                &own_tag,
+                &openings.iter().map(|o| &o[..]).collect::<Vec<_>>(),
+            )
+        } else {
+            crate::keccak256(&[&memo[..], &own_tag].concat())
+        };
+        let (vs, v_as) = (c.v.concat(), c.v_a.concat());
+        let words = self.class.words;
+        let stmt = Tax {
+            header: hd,
+            block: TaxBlock {
+                payee: self.payee.ua,
+                tax_account: self.tax_account.ua,
+                fee_payee: self.fee_payee.as_ref().map_or([0; 32], |p| p.ua),
+                tax_rate_lo: words.rate_lo.into(),
+                tax_floor: words.floor,
+                tax_rate_hi: words.rate_hi.into(),
+                tax_cap: words.cap,
+                min_amt: self.min_amt,
+                fee_rate_lo: self.fee_rate_lo.into(),
+                fee_floor: self.fee_floor,
+                pay_id: self.pay_id,
+                env_hash: b.env_hash,
+            },
+            pk_f: &s.key().pk[..],
+            pk_payee: &self.payee.pk[..],
+            pk_tax: &self.tax_account.pk[..],
+            pk_fee: self.fee_payee.as_ref().map(|p| &p.pk[..]),
+            pk_a: self.auditor.as_ref().map(|p| &p.pk[..]),
+            sigma: s.t(),
+            u_pay,
+            u_fee,
+            u_f,
+            vs: &vs,
+            v_f: &c.v_f,
+            v_as: self.auditor.is_some().then_some(&v_as[..]),
+        }
+        .encode()
+        .map_err(|_| fault)?;
+        let wit = Zeroizing::new(wit_multi(s.key(), c, &d_legs, *d_f));
+        // the witness meets the relation (every bound was checked), so a failed proof is this process's
+        let proof =
+            prove(pqz_ffi::stmt::tax::OP_TRANSFER_TAX, &stmt, &wit, &d.rnd32).map_err(|_| fault)?;
+        let shown = self.shown(h);
+        Ok(ProvenTax {
+            stmt,
+            proof,
+            own_tag,
+            memo,
+            openings,
+            sealed_ref: b.sealed_ref,
+            envelopes: self
+                .envelopes
+                .iter()
+                .zip(b.envelopes)
+                .map(|((role, kem_version, _), bytes)| PayEnvelope {
+                    role: *role,
+                    kem_version: *kem_version,
+                    bytes,
+                })
+                .collect(),
+            key_version,
+            shown,
+            store,
+        })
+    }
+}
+
+impl ProvenTax {
+    pub fn stmt(&self) -> &[u8] {
+        &self.stmt
+    }
+    pub fn proof(&self) -> &[u8] {
+        &self.proof
+    }
+    /// The statement after its header and its rule block: what `bodyHash` covers.
+    pub fn body(&self) -> &[u8] {
+        self.stmt
+            .get(HEADER_BYTES + TAX_BLOCK_BYTES..)
+            .unwrap_or_default()
+    }
+    pub fn own_tag(&self) -> Word {
+        self.own_tag
+    }
+    /// `salt ‖ sealedMemo` on a `HASH` token, else empty.
+    pub fn memo(&self) -> &[u8] {
+        &self.memo
+    }
+    /// On a token with the opening: the payee's, the tax account's, `[the auditor's]`, `[the fee payee's, [the auditor's]]`.
+    pub fn openings(&self) -> &[Vec<u8>] {
+        &self.openings
+    }
+    pub fn sealed_ref(&self) -> Option<&[u8]> {
+        self.sealed_ref.as_deref()
+    }
+    pub fn envelopes(&self) -> &[PayEnvelope] {
+        &self.envelopes
+    }
+    pub fn shown(&self) -> &TaxShown {
+        &self.shown
+    }
+
+    /// The entry's arguments by the names of `PqzPayWithTaxArgs` (PTX-0031): `0x` hex, integers in decimal, a field its form does
+    /// not use empty or 0.
+    pub fn args(&self) -> Result<Value> {
+        let t = parse_tax(&self.stmt).map_err(|_| Error::InternalFault)?;
+        let (s, b) = (&self.shown, &t.block);
+        let word = |i: usize| t.header.get(i).copied().unwrap_or_default();
+        let v = |j: usize| to_hex(if j < t.legs() { t.v(j) } else { &[] });
+        let v_a = |j: usize| {
+            to_hex(if j < t.legs() {
+                t.v_a(j).unwrap_or_default()
+            } else {
+                &[]
+            })
+        };
+        let (aud, fee) = (t.pk_a.is_some(), t.pk_fee.is_some());
+        let mut left = self.openings.iter();
+        let mut opening = |on: bool| {
+            let o = if on { left.next() } else { None };
+            let part =
+                |r: core::ops::Range<usize>| to_hex(o.and_then(|o| o.get(r)).unwrap_or_default());
+            let (ct, all) = (pqz_ffi::opening::MLKEM_CT, pqz_ffi::opening::OPENING);
+            json!({"mlkemCt": part(0..ct), "sealedSeed": part(ct + 32..all),
+                "x25519Eph": if o.is_some() { part(ct..ct + 32) } else { to_hex(&[0; 32]) }})
+        };
+        let split = t.u_f.is_some();
+        // the blob's order, which `memoHash` covers
+        let [payee, tax, auditor, fee_payee, fee_auditor] = [
+            split,
+            split,
+            split && aud,
+            split && fee,
+            split && fee && aud,
+        ]
+        .map(&mut opening);
+        let envelope = |role: u8| self.envelopes.iter().find(|e| e.role == role);
+        let bytes = |role: u8| to_hex(envelope(role).map_or(&[][..], |e| &e.bytes));
+        let version = |role: u8| envelope(role).map_or(0, |e| e.kem_version).to_string();
+        let n = |i: usize| crate::wallet::u256_to_dec(&word(i));
+        Ok(json!({
+            "p": n(H_P), "validUntilBlock": n(H_VALID_UNTIL), "shieldIn": n(H_SHIELD_IN),
+            "fromUA": to_hex(&s.from), "keyVersion": self.key_version.to_string(),
+            "beneficiaryUA": to_hex(&s.beneficiary),
+            "salt": to_hex(word(H_SALT).get(16..).unwrap_or_default()), "ownTag": to_hex(&self.own_tag),
+            "vFrom": to_hex(t.v_f), "uFrom": to_hex(t.u_f.unwrap_or_default()),
+            "sealedMemo": to_hex(self.memo.get(16..).unwrap_or_default()),
+            "payee": to_hex(&b.payee), "taxAccount": to_hex(&b.tax_account), "feePayee": to_hex(&b.fee_payee),
+            "taxClass": s.class.id.to_string(), "taxRateLo": b.tax_rate_lo.to_string(),
+            "taxFloor": b.tax_floor.to_string(), "taxRateHi": b.tax_rate_hi.to_string(),
+            "taxCap": b.tax_cap.to_string(), "minAmt": b.min_amt.to_string(),
+            "feeRateLo": b.fee_rate_lo.to_string(), "feeFloor": b.fee_floor.to_string(),
+            "payId": to_hex(&b.pay_id),
+            "envelopePayee": bytes(0), "kemVersionPayee": version(0),
+            "envelopeTax": bytes(1), "kemVersionTax": version(1),
+            "sealedRef": to_hex(self.sealed_ref().unwrap_or_default()),
+            "uPay": to_hex(t.u_pay), "vNet": v(0), "vTax": v(1), "vNetAuditor": v_a(0), "vTaxAuditor": v_a(1),
+            "uFee": to_hex(t.u_fee.unwrap_or_default()), "vFee": v(2), "vFeeAuditor": v_a(2),
+            "openingPayee": payee, "openingTax": tax, "openingAuditor": auditor,
+            "openingFeePayee": fee_payee, "openingFeeAuditor": fee_auditor,
+        }))
+    }
+
+    /// The typed `PqzTaxAuth` of this payment in the token's domain, `bodyHash` and `proofHash` computed here. The buyer signs it:
+    /// a single key through [`Self::sign`], an `msig`'s slots through [`super::TaxTerms::member`].
+    pub fn typed_data(&self) -> Result<TypedData> {
+        let s = &self.shown;
+        scaas_typed_data(
+            "PqzTaxAuth",
+            None,
+            &s.token,
+            s.chain_id,
+            &s.chain_uid,
+            &pqz_tax_auth_message(&self.stmt, s.class.id, &self.proof)?,
+        )
+    }
+
+    /// The signature a payment lands with, purpose `pqz-tax-auth`, by `key`: `shown` is what the wallet showed its user, equal to
+    /// [`Self::shown`]. Refused with nothing signed: any difference (`NotShown`), an `msig`'s key (`MsigSigner`), a key of
+    /// another UA than the payer's (`NotThisUa`), a key of another wallet's store, or a payment that names the PQZ pool's sink.
+    pub fn sign(&self, shown: &TaxShown, key: &dyn Signer) -> Checked<UASig> {
+        if *shown != self.shown {
+            return Err(Refused::NotShown.into());
+        }
+        single_key_of(key, &shown.from)?;
+        one_store(self.store, key.wallet_store())?;
+        let td = self.typed_data()?;
+        if td.names_word(&crate::pqz_pool_sink()) {
+            return Err(Error::Argument.into());
+        }
+        let digest = confirmed(&td, &shown.expect())?;
+        Ok(ua_sig_tax(key, &digest)?)
+    }
+}
+
+impl TaxShown {
+    /// The public terms as a checked signing call takes them; the hidden amounts are no words of the struct.
+    pub fn expect(&self) -> Expect {
+        let w = self.class.words;
+        Expect::PqzTaxPayment {
+            token: self.token,
+            chain_id: self.chain_id,
+            chain_uid: self.chain_uid,
+            from: self.from,
+            payee: self.payee,
+            tax_account: self.tax_account,
+            fee_payee: self.fee_payee,
+            fee: self.fee,
+            beneficiary: self.beneficiary,
+            shield_in: self.shield_in,
+            tax_class: self.class.id,
+            tax_rate_lo: w.rate_lo,
+            tax_floor: w.floor,
+            tax_rate_hi: w.rate_hi,
+            tax_cap: w.cap,
+            min_amt: self.min_amt,
+            fee_rate_lo: self.fee_rate_lo,
+            fee_floor: self.fee_floor,
+            pay_id: self.pay_id,
+            auditor_on: self.auditor != [0; 32],
+            valid_until_block: self.valid_until_block,
+        }
+    }
+}
+
+/// A debit's words on a token whose credits carry no opening, as `proveRefresh`'s request names them, read as `cmd` allows; the
+/// payment's plan over the account's key. `Argument`: a stale key version (it pays nobody else), words of another chain,
+/// registry or token than the read's, or of another key class.
+fn words_plan(
+    debit: &[u8],
+    r: &BuildRead,
+    pay: &TaxPayment,
+    cache: &mut KeyCache,
+    key: &PqzKey,
+) -> Checked<(Plan, Header, Vec<u8>, u64)> {
+    let c = PqzCmd::from_json("proveRefresh", debit)?;
+    let f = Fields(&c.v);
+    let Req::Refresh { h, t, .. } = &c.req else {
+        return Err(Error::Argument.into());
+    };
+    if (h.chain_uid, h.registry, h.token) != (r.chain_uid, r.registry, r.token)
+        || offchain(&f)? != (r.class != TokenKeyClass::Registry)
+        || stale(&f)?
+        || c.key.as_ref() != Some(&key.pk)
+    {
+        return Err(Error::Argument.into());
+    }
+    let plan = Plan::new(r, pay, cache, &key.pk, h.fee)?;
+    Ok((plan, h.clone(), t.clone(), f.u64("keyVersion")?))
+}
+
+impl PqzKey {
+    /// A taxed payment from this key's balance on a token that verifies on chain. `debit` holds the account's raw words, by the
+    /// names `proveRefresh` takes, with the payment's public `fee` and the header's bound envelope word; `mode` the token's
+    /// `disclosureMode`; `r` the build read. Every refusal but the balance's comes before the key is used.
+    pub fn prove_tax_payment(
+        &self,
+        debit: &[u8],
+        r: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+        cache: &mut KeyCache,
+    ) -> Checked<ProvenTax> {
+        if r.class != TokenKeyClass::Registry {
+            return Err(Error::Argument.into());
+        }
+        self.prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)
+    }
+
+    pub(super) fn prove_tax_drawn(
+        &self,
+        debit: &[u8],
+        r: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+        cache: &mut KeyCache,
+        d: &Draw,
+    ) -> Checked<ProvenTax> {
+        let (plan, h, t, version) = words_plan(debit, r, pay, cache, self)?;
+        self.with_sender(&t, |s| {
+            Ok(plan.prove(s, d, &h, mode, version, self.store_id()))
+        })?
+    }
+}
+
+/// Test-only (feature `vectors`): a payment over a raw header, `T` and randomness, as the vector rows give them.
+#[cfg(feature = "vectors")]
+impl PqzKey {
+    #[allow(clippy::too_many_arguments)]
+    pub fn vectors_prove_tax(
+        &self,
+        raw: &[u8],
+        r: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+        cache: &mut KeyCache,
+        d: &Draw,
+    ) -> Checked<ProvenTax> {
+        let c = PqzCmd::from_json("rawProveRefresh", raw)?;
+        let Req::Refresh { h, t, .. } = &c.req else {
+            return Err(Error::Argument.into());
+        };
+        let plan = Plan::new(r, pay, cache, &self.pk, h.fee)?;
+        self.with_sender(t, |s| Ok(plan.prove(s, d, h, mode, 0, self.store_id())))?
+    }
+}
+
+/// The family of the envelopes built here is the one their KEM keys are published under.
+const _: () = assert!(KEM_FAMILY == 2);

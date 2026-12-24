@@ -486,11 +486,38 @@ pub(crate) fn ua_sig_pool(
     let KeyRef::Ua { kind, key_data } = r else {
         return Err(Error::Argument);
     };
+    single(key, kind, key_data, &purpose, digest)
+}
+
+/// The taxed payment's checked call only (PTX-0042): [`ua_sig_pool`] of a single UA key under the tax purpose, which every route
+/// told a purpose refuses.
+#[cfg(feature = "pqz")]
+pub(crate) fn ua_sig_tax(key: &dyn Signer, digest: &[u8; 32]) -> Result<UASig> {
+    let KeyRef::Ua { kind, key_data } = key.key_ref() else {
+        return Err(Error::Argument);
+    };
+    single(
+        key,
+        kind,
+        key_data,
+        &crate::pqz_tax_auth_purpose_tag(),
+        digest,
+    )
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+fn single(
+    key: &dyn Signer,
+    kind: u16,
+    key_data: Vec<u8>,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+) -> Result<UASig> {
     if kind == MSIG {
         return Err(Error::Argument);
     }
     let signature =
-        super::webauthn::answer(key, &super::sign::pool_request(family, kind, digest)?)?;
+        super::webauthn::answer(key, &super::sign::checked_request(kind, purpose, digest)?)?;
     Ok(UASig {
         key_data: if stored_kind(kind) { vec![] } else { key_data },
         signature,

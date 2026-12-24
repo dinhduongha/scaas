@@ -33,6 +33,13 @@ impl<'a> Sender<'a> {
     pub(crate) fn t(&self) -> &[u8] {
         self.t
     }
+    pub(super) fn seed32(&self) -> &[u8; 32] {
+        self.seed32
+    }
+    /// The debited key's pair, for the witness.
+    pub(super) fn key(&self) -> &Key {
+        &self.sk.0
+    }
     pub(crate) fn balance(&self) -> u64 {
         self.balance
     }
@@ -89,6 +96,18 @@ impl Header {
     /// The fee word: what the debit takes beside its amount.
     pub(crate) fn fee(&self) -> u64 {
         self.fee
+    }
+    /// The header with its final envelope word: the binding folded with the token's `mode` and verifier fee ([`bind_mode`]).
+    pub(crate) fn bound(self, mode: Mode, verifier_fee: u64) -> Self {
+        let envelope_binding = bind_mode(
+            &self.envelope_binding,
+            mode,
+            Verification::Offchain { verifier_fee },
+        );
+        Self {
+            envelope_binding,
+            ..self
+        }
     }
     /// The header of an unwrap: its envelope word carries the underlying and `min_out` ([`unwrap_envelope`]).
     pub(crate) fn unwrapping(self, underlying: &[u8; 20], min_out: u64) -> Self {

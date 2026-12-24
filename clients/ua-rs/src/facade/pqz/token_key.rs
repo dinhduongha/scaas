@@ -76,8 +76,17 @@ impl PqzTokenKey {
         slot2: &Word,
         request_json: &[u8],
     ) -> Result<String> {
+        if !DEBITS.contains(&cmd) {
+            return Err(Error::Argument);
+        }
+        let c = self.admit(cmd, slot0, slot2, request_json)?;
+        self.key.run(&c, &Draw::os()?)
+    }
+
+    /// The token's words and the request's, checked as [`Self::call`] says; no key use.
+    fn admit(&self, cmd: &str, slot0: &Word, slot2: &Word, request_json: &[u8]) -> Result<PqzCmd> {
         let m = TokenModes::of(slot0)?;
-        if !m.offchain || !m.own_key || m.opening || !DEBITS.contains(&cmd) {
+        if !m.offchain || !m.own_key || m.opening {
             return Err(Error::Argument);
         }
         if *slot2 != PQZL_ID {
@@ -91,7 +100,27 @@ impl PqzTokenKey {
         if f.arr::<20>("token")? != self.token || f.word("chainUid")? != self.chain_uid {
             return Err(Error::Argument);
         }
-        self.key.run(&c, &Draw::os()?)
+        Ok(c)
+    }
+
+    /// [`PqzKey::prove_tax_payment`] on this handle's token, `slot0` and `slot2` as [`Self::call`] takes them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_tax_payment(
+        &self,
+        slot0: &Word,
+        slot2: &Word,
+        debit: &[u8],
+        r: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+        cache: &mut KeyCache,
+    ) -> core::result::Result<ProvenTax, TaxError> {
+        self.admit("proveRefresh", slot0, slot2, debit)?;
+        if r.class != (TokenKeyClass::OffchainToken { opening: false }) {
+            return Err(Error::Argument.into());
+        }
+        self.key
+            .prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)
     }
 }
 

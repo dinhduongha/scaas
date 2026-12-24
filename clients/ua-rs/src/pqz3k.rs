@@ -379,6 +379,18 @@ pub fn scoped_key_digest(
         pqz_key_hash,
     ]))
 }
+/// The message a scoped key's `R_REG` proof is over: `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, scoped_key_digest(..))`.
+pub fn scoped_reg_message(
+    ua: &[u8; 32],
+    key_class: u8,
+    chain_uid: &[u8; 32],
+    token: &[u8; 20],
+    version: u64,
+    pqz_key_hash: &[u8; 32],
+) -> Result<[u8; 32], crate::UAError> {
+    let digest = scoped_key_digest(ua, key_class, chain_uid, token, version, pqz_key_hash);
+    crate::ua_message(crate::PQZ_SCHEME, &purpose_pqz_scoped_key(), &digest)
+}
 /// typed(`UAPqzScopedKeyRecord`): what `setPqzScopedKey`'s `sig` signs, as `uaMessage(kind, PURPOSE_PQZ_SCOPED_KEY, ·)`;
 /// `open_kem_hash = keccak256(kemPk)` of the opening KEM key, 0 without one.
 #[allow(clippy::too_many_arguments)]

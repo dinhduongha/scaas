@@ -32,6 +32,10 @@ impl TaxTerms {
         if !matches!(shown, Expect::PqzTaxPayment { .. }) || body.is_empty() || proof.is_empty() {
             return Err(Error::Argument);
         }
+        // PQP-0005: only a hidden deposit's own call signs a struct that names the pool's sink
+        if td.names_word(&crate::pqz_pool_sink()) {
+            return Err(Error::Argument);
+        }
         let digest = confirmed(td, shown)?;
         for (name, bytes) in [("bodyHash", body), ("proofHash", proof)] {
             if tax_word(td, name)? != crate::keccak256(bytes) {

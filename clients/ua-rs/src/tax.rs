@@ -20,6 +20,16 @@ pub enum TaxRefusal {
     ClassRequired,
     ClassNotLive,
     NoMatchingClass,
+    /// The build read was not served by the rule, or lacks an item the payment uses: nothing encrypted, nothing signed.
+    ReadUnverified,
+    /// A key the payment would encrypt to has no verified `R_REG` evidence in the read.
+    KeyRegistrationUnverified,
+    EqualKeys,
+    EqualOpeningKeys,
+    PayEnvelopeNoKey,
+    PayEnvelopeKeyUnverified,
+    PayEnvelopeMeta,
+    PayEnvelopeOpeningToken,
 }
 
 impl TaxRefusal {
@@ -34,6 +44,14 @@ impl TaxRefusal {
             Self::ClassRequired => "TAX_CLASS_REQUIRED",
             Self::ClassNotLive => "TAX_CLASS_NOT_LIVE",
             Self::NoMatchingClass => "TAX_NO_MATCHING_CLASS",
+            Self::ReadUnverified => "TAX_READ_UNVERIFIED",
+            Self::KeyRegistrationUnverified => "KEY_REGISTRATION_UNVERIFIED",
+            Self::EqualKeys => "EQUAL_KEYS",
+            Self::EqualOpeningKeys => "EQUAL_OPENING_KEYS",
+            Self::PayEnvelopeNoKey => "PAY_ENVELOPE_NO_KEY",
+            Self::PayEnvelopeKeyUnverified => "PAY_ENVELOPE_KEY_UNVERIFIED",
+            Self::PayEnvelopeMeta => "PAY_ENVELOPE_META",
+            Self::PayEnvelopeOpeningToken => "PAY_ENVELOPE_OPENING_TOKEN",
         }
     }
 }

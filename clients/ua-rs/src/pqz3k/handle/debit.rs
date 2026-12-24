@@ -236,7 +236,7 @@ impl PqzKeyHandle {
     }
 
     /// The cut and the header words of `d` under `terms`.
-    fn header(&self, d: &Debit, terms: &DebitTerms) -> Result<(u64, Header), Refused> {
+    pub(super) fn header(&self, d: &Debit, terms: &DebitTerms) -> Result<(u64, Header), Refused> {
         let p = Self::cut(d, terms.p_last)?;
         opening::header(terms, &self.ua, &self.chain_uid, &d.token, p, d.shield_in)
             .map(|h| (p, h))

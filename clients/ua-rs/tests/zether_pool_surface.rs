@@ -62,6 +62,8 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("bls_multi.rs", "member_sign", "c", "sees no struct: the bls12381-multi primitive over a finished uaMessage, the caller's secret"),
     ("facade/pqz/cosign.rs", "cosign", "a", "checked call (CLI-SGN-0089, CosignTerms): op 1's or op 7's PqzAuth it built itself; refuses both families' pool structs and POOL_SINK (pool_struct)"),
     ("facade/pqz/tax.rs", "sign_member", "a", "checked call (PTX-0042, TaxTerms): PqzTaxAuth alone, against Expect::PqzTaxPayment, the body and the proof hashed itself"),
+    ("facade/pqz/tax_build.rs", "sign", "a", "checked call (PTX-0032, PTX-0042, TaxShown): the PqzTaxAuth of its own built payment; refuses POOL_SINK"),
+    ("facade/pqz/tax_build.rs", "sealed_ref", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("facade/pqz_pool/custody.rs", "custody_attest", "a", "checked call (pqz-pool L3 Task 9, PqzPoolCustodyShown): takes the record, signs only one this seed made"),
     ("facade/pqz_pool/request.rs", "sign_payment_request", "a", "checked call (pqz-pool L3 Task 6, RequestShown; issue.rs's check with family 2)"),
     ("facade/pqz_pool/deposit.rs", "prove_and_sign_hidden_deposit", "a", "checked call (pqz-pool L3 Task 13, PqzPoolStep1Shown): op 1's PqzAuth to POOL_SINK, after its own proof"),

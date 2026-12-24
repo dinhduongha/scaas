@@ -7,6 +7,7 @@
 use crate::wallet::{Error, Result};
 use pqz_ffi::opening::{Credit, Role, SealError, Sealer};
 use pqz_ffi::stmt::PK_BYTES;
+use pqz_ffi::tax::{Built, Payment};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
@@ -28,6 +29,15 @@ pub(crate) fn seal_leg(
     usable(&SEALER)?
         .seal_leg(seed_enc, role, c, own_u, own_v)
         .map_err(seal_error)
+}
+
+/// A taxed payment's encryption with everything sealed in it (`Sealer::build_tax`), through the same one sealer, so a seed that
+/// sealed a credit builds no payment and the reverse. Errors as [`seal_leg`]'s: every input was checked, so its own refusal is a
+/// fault.
+pub(crate) fn build_tax(seed_enc: &[u8; 32], p: &Payment) -> Result<Built> {
+    #[cfg(feature = "vectors")]
+    vectors::SEALS.with(|n| n.set(n.get() + 1));
+    usable(&SEALER)?.build_tax(seed_enc, p).map_err(seal_error)
 }
 
 /// The lock; `PqzSealerUnusable` when a panic left it (what it had recorded is not known).

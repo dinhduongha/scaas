@@ -73,7 +73,7 @@ ORDER = [
     "PA7",
 ]
 ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
-ORDER += ["D1"]  # Part D; D1.py holds D7's list too
+ORDER += ["D1", "D2"]  # Part D; D1.py holds D7's list too, D2.py that of D2 to D6
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

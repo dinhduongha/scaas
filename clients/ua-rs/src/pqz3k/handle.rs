@@ -29,8 +29,10 @@ use zeroize::Zeroizing;
 mod debit;
 mod roll;
 mod sign;
+mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 pub use roll::{RollEntry, RollOver, RollShown};
+pub(crate) use sign::single_key_of;
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -753,17 +755,15 @@ impl PqzKeyHandle {
         } else {
             2
         };
-        let digest = super::scoped_key_digest(
+        let message = super::scoped_reg_message(
             &self.ua,
             class,
             &self.chain_uid,
             &self.scope,
             self.version,
             &pqz_key_hash,
-        );
-        let message =
-            crate::ua_message(crate::PQZ_SCHEME, &super::purpose_pqz_scoped_key(), &digest)
-                .map_err(|_| Refused::Input("the message"))?;
+        )
+        .map_err(|_| Refused::Input("the message"))?;
         self.leased(SEED, |s| {
             let (stmt, proof) = crate::facade::pqz::register_proof(s, id, &message, rnd)
                 .map_err(|_| Refused::Input("a proof system of another build"))?;
