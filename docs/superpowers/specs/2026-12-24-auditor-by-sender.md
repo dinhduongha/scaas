@@ -10,10 +10,12 @@ that this auditor is on the list at the landing, with its current key. The token
 auditor set for a UA, else for the UA's group, else the token's shared auditor. A check flag the sender signs on
 each payment says whether the contract also holds the named auditor against the sender's assignment or the
 recipient's. One auditor per payment and one auditor copy, as today. No relation, statement format, transcript
-or `proofSystemId` changes, and `pqz-core` and `zether-prover` are untouched: a statement already takes the
-auditor's key from the token at execution
+or `proofSystemId` changes: a statement already takes the auditor's key from the token at execution
 ([CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043),
-[CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095)).
+[CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095)). **What does change below the contracts:** in
+`pqz-core` no relation, prover or verifier, only `PqzAuth`'s type string in the `pqz-vectors` generator (its
+`auth_digest` rows), so the CI `pqz` gate runs with that change; in `zether-prover` the proof relation and the
+statement stay as built, and its request and reading layers change (ABS-0011).
 
 **What stays.** `auditorMode` and its three values ([CTR-PQZ-0024](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0024),
 [CTR-ZTH-0049](../../contracts/zether.md#CTR-ZTH-0049), [CTR-ZTH-0042](../../contracts/zether.md#CTR-ZTH-0042)); the
@@ -117,8 +119,15 @@ the UA is the key everywhere, in the list, in an assignment and in a landing's r
 - **The shared line.** The shared auditor is on the list without an entry and is never disabled by the list's
   setters; it changes by `setAuditorUA` / `setAuditorKey` only. A replaced shared auditor leaves the list at the
   apply unless it also has an enabled entry. An auditor may be both; disabling acts on its entry only.
-- **No two listed auditors with one key.** Enrolment, enabling again and `setAuditorUA` / `setAuditorKey` refuse
-  an auditor whose current key bytes equal those of another listed auditor (`KeyReused(auditor)`).
+- **No two auditors with one key (PQZ).** The list is keyed by UA and has no enumeration, so the check is a
+  mapping of its own, appended to the layout: one word per key, `auditorKeyOwner[keccak256(key bytes)] = auditor
+  UA`. Enrolment, enabling again with a new consent and `setAuditorUA` read the word of the auditor's current key
+  and refuse when it names another UA (`KeyReused(auditor)`); otherwise they write it. So it is written at
+  enrolment and on a key change the token is told of, never by a payment. **A disabled entry keeps its words**:
+  a key stays bound to the first auditor that brought it, also after that auditor is disabled or rotates, and no
+  word is ever cleared. A key an auditor rotated to while enabled is bound at its next consent; until then the
+  payment-time `KeyReused` party check (ABS-0001) is the guard. On Zether no such word is needed: there the UA is
+  `toUA(key)`, so two auditors with one key are one UA, and one UA has one entry (`AuditorAlreadyListed`).
 
 <a id="ABS-0004"></a>**ABS-0004 — Three assignments, plain words.**
 
@@ -276,8 +285,12 @@ paid through a pool is read by the shared auditor there.
   has no valid proof. There is no key version on Zether, so the digest holds the two fields. With the auditor
   copy off both fields are 0 and the binding word stays 0, as today. The statement's format does not change:
   header word 6 exists and takes this value. The prover picks its gas column by whether the request carries an
-  `envelopeBinding`, so a direct call with this binding takes the relayed column: the safe side, by the prover's
-  existing rule and with no change to `zether-prover`.
+  `envelopeBinding`, so a direct call with this binding takes the relayed column, the safe side.
+- **`zether-prover`: which layers change.** The proof relation, the statement's format and the transcript do
+  not. The request and reading layers do: `api.rs` makes every `envelopeBinding` a `ZTX_V1_RELAYED` one today,
+  so a direct call with a binding cannot be requested and gains its own named request form; `typed.rs` and
+  `envelope.rs` take the auditor fields of the typed envelope and build the tagged direct digest; `state.rs`
+  reads the listed auditor's key and the record words of ABS-0008.
 - **Enrolment:** `enrolAuditorKey(bytes key, bytes pop, bytes32 chainUid_)`, router `mtxEnrolAuditorKey` over
   `UAEnrolAuditorKey`, `pop` forwarded beside it. `pop` is CTR-ZTH-0095's Schnorr proof of possession, same tag
   and equation, over the digest of `AuditorListConsent` with `auditor = toUA(key)`; `key` is a valid point of the
@@ -381,8 +394,9 @@ change at a time; PQZ and Zether each have their own):
    shared-line consent, each refused; naming and assigning the auditor before `eta` refused, at `eta` accepted;
    `D = 0` at once; disable at once, also of a waiting entry; enable again with the key unchanged (no consent,
    the delay again) and with the key changed (refused without a new consent); an entry enrolled twice; a key
-   equal to another listed auditor's refused `KeyReused`, at enrolment, at enabling again and at `setAuditorUA` /
-   `setAuditorKey`; a replaced shared auditor off the list, and on it when it has an enabled entry; disabling an
+   already bound to another auditor refused `KeyReused` (PQZ), at enrolment, at enabling again with a new consent
+   and at `setAuditorUA`, also when that other auditor is disabled or has rotated since; the same auditor with
+   its own key accepted; no payment writes the word; a replaced shared auditor off the list, and on it when it has an enabled entry; disabling an
    auditor that is also the shared one leaves it listed.
 10. Authority: no bit 32, a wrong chain word, an exhausted `use`, a disabled feature (list and assignments stay,
     setters refused, payments land); relayed with fee 0 and with a fee; a relayer that changes any named field.
@@ -427,7 +441,7 @@ listed auditors none rebuilds a whole balance, accepted.
 **Controller calls, the owner may override:** the names and widths of the fields, entries and errors; the fields
 in `PqzAuth` and, on a Zether direct call, in a tagged `envelopeBinding`; no key version field on Zether; the
 delay `D` on enrolment and on enabling again, none on an assignment; the consent at enrolment only; `KeyReused`
-between listed auditors; the record of ABS-0008 (today's word on a token without bit 32; with it a `shared` bit
+by a word per auditor key that is never cleared (PQZ); the record of ABS-0008 (today's word on a token without bit 32; with it a `shared` bit
 for the shared auditor and the UA word for a list auditor) and its three required reader inputs; a replaced
 shared auditor leaving the list unless it has an enabled entry; at most one group per UA.
 
