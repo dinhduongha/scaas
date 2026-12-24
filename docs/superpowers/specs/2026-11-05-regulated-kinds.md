@@ -31,7 +31,10 @@ any chain whose block takes their release transaction (SCaaS testnet, Sepolia at
 beside `WrappedToken`'s. **Owner 2026-11-05 on the reviews:** apply every Fable P1 and every Codex finding in this text;
 Fable P2 as rules or plan tasks; P3 as notes. **F-01 decided (owner 2026-11-05): yes** — a threshold UA (`msig`) counts as a
 contract for the contract-only bits 5–7, 10, 21, on every family
-([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)).
+([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)). **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED):** no bit
+is contract-only; any role takes any holder (an EOA or a single-key UA too), and one admin-set flag per contract, off by
+default, requires an `msig` or a contract on every role bit, at the grant and at the use. Every "contract-only" and
+`RoleNotContract` line below (§2.1, §3.4, §6, §10, §12, F-01, RK-1, F-29) describes the built check until that is built.
 
 **Owner 2026-11-05, the five calls of the revision, accepted:**
 1. The DEX relayer share is an ordinary credit: a frozen relayer still receives it; CTR-AS-0005's "relayer fee" is read as the
@@ -105,7 +108,8 @@ router.
   6, 7, 10, 21), `_contractOnlyBits()` (base | 5, 6, 7, 10, 21: a native id with code **or a threshold (`msig`) UA**, CTR-AS-0003
   Change 2026-11-05), `_scalarBits()` (base | 6, 21: the power passes its amount), `_delayedRelaxBits()` (5, 6, 7). Bit 8 is
   outside `_validBits()` of 10–13, so `ALLOWLIST` there is `FeatureInvalidForKind(8)` (CTR-GOV-0017).
-- **Threshold holders (F-01).** `GovernanceLib._check` accepts, on a contract-only bit inside `GovernanceBits.REGULATED_ROLES`
+- **Threshold holders (F-01; built, replaced by [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the clause runs on every role bit, at the grant and at
+  the use, only while the holder flag is on, and `RATE_ADJUSTABLE` follows it).** `GovernanceLib._check` accepts, on a contract-only bit inside `GovernanceBits.REGULATED_ROLES`
   (5, 6, 7, 10, 21, a new constant), a derived id iff `IUARegistry(uaRegistry).kindOf(account) == UAKinds.MSIG`; the governed
   contract passes its UA registry (`uaRegistry`, 0 = none: a derived id is then refused). `RATE_ADJUSTABLE` keeps "a native id
   with code". The registry is read at grant and init only, never on use: an `msig` record never changes kind (CTR-UA-0015). An
@@ -592,7 +596,7 @@ the 0.37 M factory frame; on T0's rows that is about **1,680 gas per runtime byt
 | Mandate wallets (M-10) | a `MandateWallet` holding a regulated token is a native id with code: freezable, force-able, not moderatable; the wallet and node rows say so (asset-suite §2.7) |
 | `node.example.toml` | `compliance_registry` per chain (an address, no secret) |
 | `typed_ops.json` | +8 router rows by `typed-ops-vectors.mjs`; `clientkeys` builders for the 8 ops; `ua-rs` signs them from the table; each digest tested with a non-zero unbound `relayer` / `feeRecipient` |
-| `governance_bits.json` | bits 5–10 and 21: valid on kinds 8–13 (bit 8 not on 10–13); contract-only with the `msig` rule; the confidential decoy-fee sentence of CTR-GOV-0017 |
+| `governance_bits.json` | bits 5–10 and 21: valid on kinds 8–13 (bit 8 not on 10–13); contract-only with the `msig` rule (to be regenerated with [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): any holder, the holder flag); the confidential decoy-fee sentence of CTR-GOV-0017 |
 | New `smartcontracts/vectors/governance/regulated_kat.json` | `recordId` rows, the `R` truth table (both bits, `ELIGIBLE_CONTRACT` on each side, lapsed, `validUntil == now`, disabled attester), the freeze transition table T1–T9, the relaxation `commit` rows (each action); written by a forge test, read by `clientkeys` and the node |
 | `plus_zero_slots.json` | kinds 0–5 byte-for-byte unchanged in slots; kinds 8–13 rows list the hot slot and `FreezeState.a` |
 | `zether-prover`, PQZ provers | no change: statements and tags unchanged |
@@ -700,7 +704,7 @@ Q1–Q8 answered 2026-11-05 as recommended (kept for the record); F-01 decided 2
 | Q6 | A relayed fee-0 `mtxBurn` during a pause on kinds 8, 9 | **Open it at fee 0** like unwrap (§3.2's pause-open set) |
 | Q7 | If `WrappedRegulatedToken` misses 70 M | Accept on the SCaaS testnet (200 M); record the gap beside `WrappedToken`'s 60 M gap in TODO; no extra lever |
 | Q8 | The router carries the eight control ops (`UA<Op>`, fee mode `NONE`) while the token keeps no `mtx` twin | **Yes:** the router is how every power is relayed (CTR-GOV-0015 Change); the token stays twin-free |
-| F-01 | Who may hold a contract-only regulated bit | **A native id with code or a threshold (`msig`) UA**, bits 5–7, 10, 21, every family (owner 2026-11-05) |
+| F-01 | Who may hold a contract-only regulated bit | **A native id with code or a threshold (`msig`) UA**, bits 5–7, 10, 21, every family (owner 2026-11-05). Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)): any holder; an `msig` or a contract only while the holder flag is on |
 
 ## 13. Rules this revision adds — SPECIFIED
 
@@ -708,7 +712,7 @@ Each lands in `docs/decisions.md` in T19 with its commit; the CTR-AS-0003 Change
 
 | Id | Rule (one line) | Section |
 |---|---|---|
-| RK-1 | A threshold (`msig`) UA counts as a contract for bits 5–7, 10, 21, on every family (owner, CTR-AS-0003 Change); bit 22 `OPERATOR_TRANSFER` is not contract-only: any holder (owner 2026-11-05, CTR-GOV-0020) | §2.1, §3.4 |
+| RK-1 | A threshold (`msig`) UA counts as a contract for bits 5–7, 10, 21, on every family (owner, CTR-AS-0003 Change); bit 22 `OPERATOR_TRANSFER` is not contract-only: any holder (owner 2026-11-05, CTR-GOV-0020). Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)): no bit is contract-only, one holder flag per contract | §2.1, §3.4 |
 | RK-2 | A relaxation on a masked bit is a pending keyed `(bit, account)` (`account = 0` for a disable) committing action, bit, account and arguments; confirm by the proposer only, in the window, in the same owner generation; one pending per key | §3.6 |
 | RK-3 | A relaxation proposal changes nothing: `barred`, `_clear`, `features` and the `controls` mirror change only at confirm | §2.2, §3.6 |
 | RK-4 | `until` never decreases except by `unfreeze` and `revokeOrder`; a record-backed freeze needs `freezeUntil > now` and `≥ until`; `unfreeze` clears `recordId` | §3.3 |

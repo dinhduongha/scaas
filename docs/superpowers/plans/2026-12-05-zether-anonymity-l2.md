@@ -400,7 +400,7 @@ release checks over the whole.
     three-label root, note 1 under the root with label 0 at leaf 0: a fixture `aspLabels` entry `null` is leaf 0) and
     `exclude-ragequits` one ragequit row under key 17 (note 0) into `exclude-ragequit-entries.json` (`excludes --check`,
     `exclude-ragequits --check` in CI). A limited holder of bit 5 is a contract (`RoleNotContract` on a regulated
-    bit). The plan's `ex-debit-kept-on-revert` is not expressible in the EVM and is recorded, not counted.
+    bit; any holder once [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md) is built). The plan's `ex-debit-kept-on-revert` is not expressible in the EVM and is recorded, not counted.
 28. **The token against the merged router** (2026-12-09, Task 25; controller call, the owner may override): the test
     builds on Task 24's scenario (`PoolExcludeBase`, whose tree helpers `_leavesOf` and `_tree` move there from
     `PoolExclude.t.sol`) and the fixture's own `GovernanceRouter`, which the factory names. A regulated bit's holder

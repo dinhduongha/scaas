@@ -14,3 +14,5 @@ Change (owner 2026-12-22; withdrawn the same day): a Change of this date put the
 taxed confidential payment under bit 21. It is withdrawn: the mapping has its own bit, 34 `TAX_ACCOUNT`
 ([CTR-GOV-0036](CTR-GOV-0036.md)). Bit 21 `MODERATE` is exactly what the Changes above leave it: in the masks of kinds
 8–13, contract-only, a scalar bit, its meaning to be stated, no body built.
+
+Change (owner 2026-12-24, [CTR-GOV-0038](CTR-GOV-0038.md); status: SPECIFIED, nothing built, the code keeps the rule above until then): bit 21 `MODERATE` is no longer contract-only. Old: contract-only, an `msig` UA counts (CTR-AS-0003, RK-1). New: any holder, an `msig` or a contract recommended and required only while the token's holder flag is on. Unchanged: in the masks of kinds 8–13, a scalar bit, its meaning to be stated, no body built.
