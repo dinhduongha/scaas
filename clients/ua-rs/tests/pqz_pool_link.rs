@@ -413,6 +413,25 @@ mod sink {
         assert_eq!(good.read(&k), Ok(Some(AMOUNT)), "control");
     }
 
+    /// The caller holds the auditor's epoch: two epochs' auditors with keys at one version. The read has no word that tells them
+    /// apart, so an honest credit of the one is "unreadable" to the other, never refused as another handle's, and never read.
+    #[test]
+    fn credit_of_another_epochs_auditor_at_an_equal_version_unreadable() {
+        let (_w, first) = key();
+        let words =
+            "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
+        let next = Wallet::from_mnemonic(words, "").unwrap();
+        let next = auditor(&next, [0xAE; 32], VERSION);
+        assert_eq!(first.version(), next.version());
+        let c = Sink::new(&first);
+        assert_eq!(
+            c.read(&next),
+            Ok(None),
+            "the credit is good: not of this epoch"
+        );
+        assert_eq!(c.read(&first), Ok(Some(AMOUNT)), "control: its own epoch's");
+    }
+
     /// The sink's exception is the sink's alone: a credit to a holder whose own opening is missing stays unreadable, though its
     /// ciphertexts and `O_a` are honest, under the holder's key or the sink's.
     #[test]

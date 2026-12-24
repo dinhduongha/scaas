@@ -11,6 +11,7 @@
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
 //! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
 //! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092);
+//! Task 15b, its reads: the payee's sink check on a token with openings ([`sink`], PQP-0020);
 //! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051);
 //! Task 20: step 1's relayed envelope and the exclusion ([`relayed`], PQP-0114); Task 21: the verifier request and the verdict's
 //! assembly ([`verdict`], PQP-0113, PQP-0099); Task 22: the command door over all of them ([`cmd`], PQP-0115).
@@ -30,6 +31,7 @@ mod read;
 mod recover;
 mod relayed;
 mod request;
+mod sink;
 mod slot;
 pub mod tree;
 mod typed;
@@ -118,6 +120,7 @@ pub use request::{
     pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
     PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
 };
+pub use sink::PqzPoolSinkWords;
 #[cfg(feature = "vectors")]
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
 pub(crate) use slot::{Held, Leased};

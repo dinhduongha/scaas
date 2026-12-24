@@ -1018,6 +1018,68 @@ fn pass_as_confirmed() {
         "not the payer's note"
     );
 }
+/// PQP-0026's change secret, from the test's own hash: `ρ′ = H_8(ρ; π + salt)` at the pass that sets `β`, `H_8(ρ′; π)` at every
+/// change after it.
+#[test]
+fn change_rho_is_h8_of_rho_with_first_pass_domain() {
+    let w = world(PoolMatrix::Mds);
+    let r = w.request(3, None);
+    let (hash, a_k, v) = (H(w.t), r.terms().a_k, change_of(&CREATOR, W, 0));
+    let show = shown(&r, v);
+    let a = w.args(CREATOR, &w.tree, OWN, pass(&r, &show));
+    let b = w.h.prove_withdraw(&a, [0xEE; 32], W).unwrap();
+    let leaf = |v, rho: &Elem| hash.leaf(v, true, NO, &hash.two(7, &[], &a_k, rho));
+    let words: Vec<u64> = h(&b.op["salt"])
+        .chunks(8)
+        .map(|x| u64::from_be_bytes(x.try_into().unwrap()))
+        .collect();
+    let rho = rho_of(&w.h, &w.t, &SALT);
+    let first = hash.sponge(8, &words, &rho);
+    assert_eq!(digest(&b.op["changeLeaf"]), leaf(v, &first), "the pass");
+    let (note, t2) = passed_note(&w, &b);
+    let a = w.args(CREATOR, &t2, PqzPoolOpening::Delivered(&note), None);
+    let b2 = w.payee.prove_withdraw(&a, [0xEE; 32], 5).unwrap();
+    let next = hash.sponge(8, &[], &first);
+    assert_eq!(
+        digest(&b2.op["changeLeaf"]),
+        leaf(v - 5 - 11, &next),
+        "after it"
+    );
+}
+
+/// The passed change's delivery opens for the payee alone as the note that landed, its creator memo for the depositor alone as
+/// the new owner `a′` with `β` 1, under this spend's nullifier and salt; a kept change delivers nothing.
+#[cfg(feature = "vectors")]
+#[test]
+fn passed_change_delivers_and_carries_creator_memo() {
+    use scaas_ua::facade::pqz_pool::MemoId;
+    let w = world(PoolMatrix::Mds);
+    let r = w.request(3, None);
+    let v = change_of(&CREATOR, W, 0);
+    let show = shown(&r, v);
+    let a = w.args(CREATOR, &w.tree, OWN, pass(&r, &show));
+    let b = w.h.prove_withdraw(&a, [0xEE; 32], W).unwrap();
+    let (note, _) = passed_note(&w, &b);
+    let o = w.payee.vectors_open_delivery(&note).unwrap();
+    let got = (o.v, o.beta, o.k, o.deposit_no);
+    assert_eq!(got, (v, true, 3, NO.into()));
+    assert!(w.h.vectors_open_delivery(&note).is_err(), "not the payer's");
+    let memo = h(&b.op["delivery"]["creatorMemo"]);
+    let salt: [u8; 16] = h(&b.op["salt"]).try_into().unwrap();
+    let id = |salt| MemoId::Passed {
+        nf: digest(&b.op["nullifier"]),
+        salt,
+    };
+    let open = |by: &PqzPoolSpend, id| by.vectors_memo_open(&UID, &TOKEN, &id, &memo).ok();
+    assert_eq!(open(&w.h, id(salt)), Some((r.terms().a_k, true)));
+    assert_eq!(open(&w.h, id([1; 16])), None, "another salt");
+    assert_eq!(open(&w.payee, id(salt)), None, "not the payee's");
+    let kept = w.h.prove_withdraw(&w.own(CREATOR), [0xEE; 32], W).unwrap();
+    for k in ["kemCt", "sealedNote", "creatorMemo"] {
+        assert!(h(&kept.op["delivery"][k]).is_empty(), "a kept change: {k}");
+    }
+}
+
 /// The passed change of `b` as its payee reads it: the delivery record and the tree that holds its leaf.
 fn passed_note(w: &World, b: &PqzPoolWithdrawBuilt) -> (PqzPoolDeliveryAt, Tree) {
     let leaf = digest(&b.op["changeLeaf"]);
@@ -2001,6 +2063,50 @@ fn depositor_signs_handoff_op_and_proof_only() {
     );
 }
 
+/// The cooperative exit between two wallets that share no private state (PQP-0116): the depositor writes the operation and the
+/// statement itself, from its deposit's public record and terms, with the nullifier and the salt alone from the handoff: the
+/// owner's, byte for byte.
+#[test]
+fn two_wallets_encode_equal_ragequit_and_statement() {
+    use pqz_ffi::stmt::pool::{Header, Ragequit};
+    use pqz_ffi::stmt::u64_word;
+    let w = world(PoolMatrix::Mds);
+    let (_p, _, d) = depositor();
+    let coop = PqzPoolRagequitTo::Cooperative {
+        depositor: d,
+        value: V,
+    };
+    let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop)).unwrap();
+    // the owner's side ends here: what the depositor receives, as text
+    let handoff: Value = serde_json::from_str(&b.op.to_string()).unwrap();
+    let (cm, nf) = (w.tree.path.leaf, digest(&handoff["nullifier"]));
+    let op = json!({"chainUid": hx(&UID), "token": hx(&TOKEN), "depositor": hx(&d), "depositNo": NO,
+        "leafIndex": 3, "nullifier": handoff["nullifier"], "payout": 1, "amount": V, "keyVersion": 0,
+        "salt": handoff["salt"], "openingsHash": hx(&[0; 32]), "validUntilBlock": 900});
+    assert_eq!(op.to_string(), handoff.to_string(), "the operation");
+    let td = pqz_pool_typed_data("PqzPoolRagequit", &TOKEN, DOMAIN.chain_id, &UID, &op).unwrap();
+    let stmt = PoolStmt {
+        header: Header {
+            op_tag: op_tag(PoolName::RagequitPub, flags(&MERGED, false)),
+            psid: w.t.pool_psid,
+            chain_id: u64_word(DOMAIN.chain_id),
+            token: TOKEN,
+            chain_uid: UID,
+            ctx: td.struct_hash().unwrap(),
+        },
+        body: Body::Ragequit(Ragequit {
+            depositor: d,
+            pi: H(w.t).pi(),
+            idx: 3,
+            cm,
+            label: H(w.t).label(NO),
+            nf,
+            payout: Payout::Public(V),
+        }),
+    };
+    assert_eq!(stmt.encode().unwrap(), b.stmt, "the statement");
+}
+
 /// A handoff whose `op` is not the one the statement's `ctx` names (another `keyVersion`, another `openingsHash`), or whose
 /// statement is not op 12's: `Argument`, nothing signed.
 #[test]
@@ -2678,6 +2784,7 @@ mod recovered {
             leaf_page: (0, &leaves),
             leaves: &[],
             deposits: &deposits,
+            sinks: &[],
             own: &own,
             spends: &spends,
             deliveries: &delivery[..n],
@@ -2838,6 +2945,71 @@ mod recovered {
         assert_eq!(digest(&q.op["nullifier"]), l.nullifier.unwrap());
     }
 
+    /// Task 16: a received pass and a received deposit found by one scan, then their records withheld for good: each spent from the
+    /// entry the scan kept, by its own live nullifier; the same entry refused at another leaf.
+    #[test]
+    fn scanned_entry_used_from_the_box() {
+        use scaas_ua::facade::pqz_pool::{PqzPoolPages, POOL_CREATOR_MEMO, POOL_ENTRY_REOPENABLE};
+        let w = world(PoolMatrix::Mds);
+        let r = w.request(3, None);
+        let show = shown(&r, change_of(&CREATOR, W, 0));
+        let a = w.args(CREATOR, &w.tree, OWN, pass(&r, &show));
+        let b = w.h.prove_withdraw(&a, [0xEE; 32], W).unwrap();
+        let (passed, given) = (passed_note(&w, &b), received(&w, false));
+        for (by, rules, (at, tree), v) in [
+            (&w.payee, CREATOR, &passed, show.change),
+            (&w.h, MERGED, &given, V),
+        ] {
+            let leaf_index = tree.path.index;
+            let record = [PqzPoolDeliveryWords {
+                leaf_index,
+                deposit_no: at.deposit_no,
+                kem_scheme: 1,
+                kem_ct: at.kem_ct.clone(),
+                sealed_note: at.sealed_note.clone(),
+                creator_memo: vec![0; POOL_CREATOR_MEMO],
+            }];
+            let leaves = [(leaf_index, tree.path.leaf)];
+            let deposits = [(
+                u64::from(NO),
+                PqzPoolDepositWords {
+                    commitment: at.commitment.unwrap_or_default(),
+                    leaf_index,
+                    source: 2,
+                },
+            )];
+            let versions = [(1, by.payment_kem_key(1).unwrap().kem_pk_hash())];
+            let pages = PqzPoolPages {
+                token: &w.t,
+                creator: rules.creator,
+                opening: false,
+                reads_agreed: true,
+                next_index: Some(tree.count),
+                deposit_count: Some(u64::from(NO) + 1),
+                delivery_count: 1,
+                first_delivery: 0,
+                deliveries: &record,
+                leaves: &leaves,
+                deposits: &deposits,
+                sinks: &[],
+                versions: &versions,
+                kept: &[],
+            };
+            let got = by.pool_scan(&pages).unwrap();
+            let (n, k) = (got.notes[0], &got.kept[0]);
+            assert_eq!((n.v, k.mark), (v, POOL_ENTRY_REOPENABLE));
+            let mut a = w.args(rules, tree, PqzPoolOpening::Kept(&k.entry), None);
+            let q = by.prove_withdraw(&a, [0xEE; 32], 5).unwrap();
+            verified(9, &q);
+            assert_eq!(Some(digest(&q.op["nullifier"])), n.nullifier);
+            a.note.path = &w.tree.path;
+            let before = proves();
+            let got = by.prove_withdraw(&a, [0xEE; 32], 5).err();
+            assert_eq!(got, Some(Error::Argument), "another leaf's path");
+            assert_eq!(proves(), before, "no proof");
+        }
+    }
+
     /// Task 18: the payee's import of that pass from the payer's resend, its record withheld, spent from the entry alone; the same
     /// entry refused at another leaf.
     #[test]
@@ -2866,6 +3038,7 @@ mod recovered {
             deliveries: &[],
             leaves: &leaves,
             deposits: &[],
+            sinks: &[],
             versions: &[],
             kept: &[],
         };

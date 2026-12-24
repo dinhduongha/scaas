@@ -223,6 +223,7 @@ pub struct PqzPoolPayTo<'a> {
 
 /// A reader's PQZ key and, on an opening token, its opening key, with its current registry record at the token's scope, which
 /// both are held to.
+#[derive(Clone, Copy, Debug)]
 pub struct PqzPoolReaderKey<'a> {
     pub ua: [u8; 32],
     pub key: &'a [u8],

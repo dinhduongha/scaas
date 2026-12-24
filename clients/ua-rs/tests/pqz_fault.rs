@@ -245,10 +245,71 @@ fn one_answer(k: &scaas_ua::facade::pqz::PqzKey, good: &[u8]) {
 mod pool {
     use super::*;
     use crate::pool_link::{auditor, key_record, token, Page, AUD, NO, VERSION};
-    use crate::pool_sink_credit::{Sink, AMOUNT};
+    use crate::pool_sink_credit::{word, Sink, AMOUNT};
     use crate::pqz_chain::{pack, TOKEN};
     use scaas_ua::facade::pqz_pool::PqzPoolLinkRecord;
-    use scaas_ua::pqz3k::{Debit, Refused, NOT_CHECKED};
+    use scaas_ua::pqz3k::{Debit, PqzKeyHandle, Refused, LAYOUT, NOT_CHECKED};
+
+    /// The payer, the payee and a history of theirs.
+    mod rows {
+        use super::*;
+        use pqz_ffi::pool::hash as ph;
+        use scaas_ua::facade::pqz_pool::*;
+        use scaas_ua::wallet::{Expect, PqzPoolPayee};
+        use serde_json::Value;
+        include!("support/pool_history.rs");
+        include!("support/pool_payee.rs");
+
+        /// The payee's check of that credit in a scan: a fault is no dropped note, whether the credit is good or not.
+        pub fn payee(k: &PqzKeyHandle, good: &Sink, bad: &Sink) {
+            let mut w = world();
+            w.hist = History::empty(token());
+            let (h, q) = (w.hist.hash(), w.request(1, 3));
+            w.hist.deposit([4; 8], HISTORY_PENDING, 1);
+            let rho = [9; 8];
+            let leaf = h.leaf(AMOUNT, true, 0, &h.pre(&q.terms().a_k, &rho));
+            let note = PqzPoolNote {
+                v: AMOUNT,
+                beta: true,
+                rho,
+                deposit_no: 0,
+                seed_leg: good.seed_leg,
+            };
+            let id = MemoId::Deposit([1; 16]);
+            let d = w.payer.vectors_seal_os(&q.1, &w.t(), &note, &leaf, &id);
+            let d = d.unwrap();
+            w.hist
+                .change(leaf, (d.kem_ct, d.sealed_note, d.creator_memo));
+            let (pk, kem) = (k.pk(), k.open_kem_pk());
+            let record = PqzPoolKeyRecord {
+                scope: 2,
+                version: VERSION,
+                pqz_key_hash: pqz_key_hash(&pk).unwrap(),
+                open_kem_hash: scaas_ua::keccak256(&kem),
+            };
+            let (l, deposits, v) = (w.hist.leaves(), w.hist.deposits(), w.versions());
+            for (what, c, n) in [("payee", good, 1), ("payee, dropped", bad, 0)] {
+                let code = c.code();
+                let sink = PqzPoolSinkWords {
+                    word: word(16, 16 + LAYOUT.pkp, false),
+                    code: &code,
+                    auditor: Some(PqzPoolReaderKey {
+                        ua: AUD,
+                        key: &pk,
+                        open_kem: Some(&kem),
+                        record: &record,
+                    }),
+                };
+                let p = PqzPoolPages {
+                    opening: true,
+                    sinks: &[(0, sink)],
+                    ..w.hist.pages(&l, &deposits, &v, &[], true)
+                };
+                let scan = || w.payee.pool_scan(&p).map(|s| s.notes.len());
+                faults(what, scan, &Ok(n), &Error::InternalFault);
+            }
+        }
+    }
 
     pub fn reads(w: &Wallet) {
         // the link on a `PRECOMPILE` token
@@ -289,5 +350,6 @@ mod pool {
         let mut bad = good.clone();
         bad.v_t[7] ^= 1;
         faults("unreadable", || bad.read(&k), &Ok(None), &not_checked);
+        rows::payee(&k, &good, &bad);
     }
 }

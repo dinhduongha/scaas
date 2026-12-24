@@ -438,6 +438,7 @@ const SCAN: &[&str] = &[
     "deliveries",
     "leaves",
     "deposits",
+    "sinkCredits",
     "versions",
     "kept",
 ];
@@ -458,6 +459,7 @@ const RECOVER: &[&str] = &[
     "leafPage",
     "leaves",
     "deposits",
+    "sinkCredits",
     "own",
     "spends",
     "deliveries",
@@ -2058,8 +2060,49 @@ struct Pages<'a> {
     deliveries: Vec<PqzPoolDeliveryWords>,
     leaves: Vec<(u32, Elem)>,
     deposits: Vec<(u64, PqzPoolDepositWords)>,
+    sinks: Vec<SinkIn>,
     versions: Vec<(u64, Word)>,
     kept: Vec<&'a str>,
+}
+
+/// A step-1 credit's `{depositNo, word, code, auditor}`, `auditor` a reader's key with its record.
+struct SinkIn {
+    no: u64,
+    word: Word,
+    code: Vec<u8>,
+    auditor: Option<ReaderKey>,
+}
+
+/// `sinkCredits`, absent on a token without openings.
+fn sink_words(f: &F<'_>) -> Result<Vec<SinkIn>> {
+    if f.opt("sinkCredits").is_none() {
+        return Ok(vec![]);
+    }
+    f.list("sinkCredits", POOL_RECOVER_BLOBS_MAX)?
+        .iter()
+        .map(|v| {
+            let s = of(v, &["depositNo", "word", "code", "auditor"])?;
+            Ok(SinkIn {
+                no: s.u64("depositNo")?,
+                word: s.word("word")?,
+                code: s.hex("code")?,
+                auditor: opt_reader(&s, "auditor")?,
+            })
+        })
+        .collect()
+}
+
+fn sinks_of(s: &[SinkIn]) -> Vec<(u64, PqzPoolSinkWords<'_>)> {
+    s.iter()
+        .map(|s| {
+            let w = PqzPoolSinkWords {
+                word: s.word,
+                code: &s.code,
+                auditor: s.auditor.as_ref().map(ReaderKey::get),
+            };
+            (s.no, w)
+        })
+        .collect()
 }
 
 fn delivery_words(f: &F<'_>) -> Result<Vec<PqzPoolDeliveryWords>> {
@@ -2133,12 +2176,17 @@ impl<'a> Pages<'a> {
             deliveries: delivery_words(f)?,
             leaves: leaf_words(f)?,
             deposits: deposit_words(f)?,
+            sinks: sink_words(f)?,
             versions: kem_records(f, "versions", POOL_VIEW_KNOWN_VERSIONS_MAX)?,
             kept: entries(f, "kept")?,
         })
     }
 
-    fn get(&'a self, f: &F<'_>) -> Result<PqzPoolPages<'a>> {
+    fn get(
+        &'a self,
+        f: &F<'_>,
+        sinks: &'a [(u64, PqzPoolSinkWords<'a>)],
+    ) -> Result<PqzPoolPages<'a>> {
         Ok(PqzPoolPages {
             token: &self.token,
             creator: f.bool("creator")?,
@@ -2151,6 +2199,7 @@ impl<'a> Pages<'a> {
             deliveries: &self.deliveries,
             leaves: &self.leaves,
             deposits: &self.deposits,
+            sinks,
             versions: &self.versions,
             kept: &self.kept,
         })
@@ -2179,7 +2228,8 @@ fn scanned_json(s: &PqzPoolScanned) -> Value {
         })
         .collect();
     json!({"notes": notes, "kept": s.kept.iter().map(kept_json).collect::<Vec<_>>(),
-        "unmatched": s.unmatched.iter().map(identity_json).collect::<Vec<_>>()})
+        "unmatched": s.unmatched.iter().map(identity_json).collect::<Vec<_>>(),
+        "needs": s.needs.iter().map(|x| n(*x)).collect::<Vec<_>>()})
 }
 
 /// `"ua"`, or `{pool: {chainUid, token}}`.
@@ -2260,13 +2310,13 @@ macro_rules! shared {
                     )?,
                     "poolScan" => {
                         let p = Pages::read(f)?;
-                        scanned_json(&self.pool_scan(&p.get(f)?)?)
+                        scanned_json(&self.pool_scan(&p.get(f, &sinks_of(&p.sinks))?)?)
                     }
                     "poolImport" => {
                         let r = PqzPoolResend::read(f.v("resend")?)?;
                         let x = f.obj("pages", SCAN)?;
                         let p = Pages::read(&x)?;
-                        scanned_json(&self.pool_import(&r, &p.get(&x)?)?)
+                        scanned_json(&self.pool_import(&r, &p.get(&x, &sinks_of(&p.sinks))?)?)
                     }
                     "poolSealRecord" => {
                         let plain = Zeroizing::new(f.hex("plaintext")?);
@@ -2326,6 +2376,7 @@ fn recover_json(r: &PqzPoolRecovered) -> Value {
                 PqzPoolLineEnd::Waiting { position, on } => {
                     let on = match on {
                         PqzPoolWaits::Leaf => "leaf",
+                        PqzPoolWaits::Deposit => "deposit",
                         PqzPoolWaits::Deliveries => "deliveries",
                         PqzPoolWaits::Payout => "payout",
                     };
@@ -2473,6 +2524,7 @@ fn recover(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    let sinks = sink_words(f)?;
     let r = run(&PqzPoolRecoverRead {
         token: &token,
         creator: f.bool("creator")?,
@@ -2483,6 +2535,7 @@ fn recover(
         leaf_page: (first, &page_leaves),
         leaves: &leaf_words(f)?,
         deposits: &deposit_words(f)?,
+        sinks: &sinks_of(&sinks),
         own: &own,
         spends: &spends,
         deliveries: &delivery_words(f)?,

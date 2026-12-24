@@ -23,7 +23,7 @@ pub struct Sink {
     pub o_t: Vec<u8>,
     pub o_a: Vec<u8>,
     kv: u64,
-    seed_leg: [u8; 32],
+    pub seed_leg: [u8; 32],
     pk_t: Pk,
     pk_a: Pk,
     pub kem_a: Vec<u8>,
@@ -36,25 +36,42 @@ pub fn array(v: Vec<u8>) -> Pk {
 impl Sink {
     /// A credit of [`AMOUNT`] to `to` under `pk_t`, its auditor `k`.
     pub fn of(k: &PqzKeyHandle, to: [u8; 32], pk_t: Pk) -> Sink {
+        Sink::made(Some(k), to, pk_t)
+    }
+    /// A credit to the sink without an auditor's copy.
+    pub fn alone() -> Sink {
+        Sink::made(None, sink(), array(pk_pool(token().set, &UID)))
+    }
+    fn made(k: Option<&PqzKeyHandle>, to: [u8; 32], pk_t: Pk) -> Sink {
         let own = pqz_ffi::pqzl::keygen(&[0x46; 32]).unwrap();
-        let pk_a = array(k.pk());
+        let pk_a = k.map(|k| array(k.pk()));
         let d = core::array::from_fn(|i| ((AMOUNT >> (4 * i)) & 15) as u8);
-        let s = op::enc_split(&own.pk, [2; 16], &to, &pk_t, d, Some(&pk_a), &[0x77; 32]);
+        let s = op::enc_split(
+            &own.pk,
+            [2; 16],
+            &to,
+            &pk_t,
+            d,
+            pk_a.as_deref(),
+            &[0x77; 32],
+        );
         let s = s.unwrap().unwrap();
         let mut c = Sink {
             u: Box::new(*s.leg.u),
             v_t: s.leg.vs[0],
-            v_a: Some(s.leg.vs[1]),
+            v_a: s.leg.vs.get(1).copied(),
             to,
             o_t: vec![0; op::OPENING],
             o_a: vec![],
-            kv: k.version(),
+            kv: k.map_or(0, |k| k.version()),
             seed_leg: s.seed_leg,
             pk_t,
-            pk_a,
-            kem_a: k.open_kem_pk(),
+            pk_a: pk_a.unwrap_or_else(|| array(vec![0; PK_BYTES])),
+            kem_a: k.map_or(vec![], |k| k.open_kem_pk()),
         };
-        c.o_a = c.sealed(Role::Auditor, &c.kem_a, &AUD);
+        if k.is_some() {
+            c.o_a = c.sealed(Role::Auditor, &c.kem_a, &AUD);
+        }
         c
     }
     pub fn new(k: &PqzKeyHandle) -> Sink {

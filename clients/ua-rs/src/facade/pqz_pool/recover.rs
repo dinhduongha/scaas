@@ -30,8 +30,10 @@
 //! takes more than `ρ′`, such a line stays at its root and returns none (controller call 14).
 //!
 //! **An inconsistent read is `Argument` for the call**, before any key: a followed spend's `changeIndex` at or above the leaf
-//! count, a public deposit's delivery at a change's position. No answer holds `ρ`, `ρ′`, an owner or a pad. A token with openings
-//! is `KindUnavailable` as a scan's. PQZ ≠ Zether. UNAUDITED.
+//! count, a public deposit's delivery at a change's position. No answer holds `ρ`, `ρ′`, an owner or a pad. On a token
+//! with openings a received line's entry is held to its deposit as a scan's; an own hidden deposit's `credit` is refused there by
+//! name (`PqzOpeningUnsupported`: its re-encryption waits for the opening token's debits), its line followed
+//! without it. PQZ ≠ Zether. UNAUDITED.
 use super::delivery::POOL_NO_DEPOSIT;
 use super::derive::{
     nullifier, precommitment, q_of, rho_next, salt_words, step1_commitment, value_memo, Branch,
@@ -44,6 +46,7 @@ use super::read::{
     PqzPoolIdentity, PqzPoolKept, Words, PENDING, POOL_SCAN_MAX,
 };
 use super::request::{agreed, PqzPoolToken};
+use super::sink::{sinks, PqzPoolSinkWords};
 use super::slot::{Leased, Slot};
 use super::tree::{sink_key, Trees};
 use super::withdraw::{spent_id, Hash, PqzPoolStepARecord};
@@ -54,8 +57,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
 
-/// The most step-1 credits and hidden payouts one run takes together, the inputs that hold a ciphertext: beside
-/// [`POOL_SCAN_MAX`] of every other list the largest command fits `CMD_MAX`.
+/// The most step-1 credits (own ones and `sinks`) and hidden payouts one run takes together, and the most credits of a scan: the
+/// inputs that hold a ciphertext. Beside [`POOL_SCAN_MAX`] of every other list the largest command fits `CMD_MAX`.
 pub const POOL_RECOVER_BLOBS_MAX: usize = 16;
 
 /// An own deposit, a line's root: its deposit record's fields beside the words in `deposits`.
@@ -120,7 +123,7 @@ pub struct PqzPoolRecoverRead<'a> {
     pub token: &'a PqzPoolToken,
     /// `ragequitMode` is `CREATOR`.
     pub creator: bool,
-    /// The token carries openings (`pqzOpening`): not built yet, `KindUnavailable`.
+    /// The token carries openings (`pqzOpening`).
     pub opening: bool,
     /// The caller's statement that these reads met the decryption-read rule (ARCH-POS-0015); without it `Argument`.
     pub reads_agreed: bool,
@@ -132,6 +135,8 @@ pub struct PqzPoolRecoverRead<'a> {
     /// Leaf words named by index, at most one per own deposit, entry and spend handed.
     pub leaves: &'a [(u32, Elem)],
     pub deposits: &'a [(u64, PqzPoolDepositWords)],
+    /// As a scan's ([`super::PqzPoolPages`]).
+    pub sinks: &'a [(u64, PqzPoolSinkWords<'a>)],
     pub own: &'a [PqzPoolOwnDeposit<'a>],
     pub spends: &'a [PqzPoolSpendWords<'a>],
     /// Whole ordered pages of the delivery log, the ordinal of the first record and `poolDeliveryCount()`: without either of
@@ -174,6 +179,8 @@ pub struct PqzPoolLineNote {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PqzPoolWaits {
     Leaf,
+    /// The line's deposit record or, of a hidden deposit, its step-1 credit (a token with openings).
+    Deposit,
     Deliveries,
     Payout,
 }
@@ -273,7 +280,8 @@ fn checked<'a>(p: &PqzPoolRecoverRead<'a>, slot: &Slot) -> Result<Checked<'a>> {
         return Err(Error::Argument);
     }
     let blobs = p.own.iter().filter(|o| o.credit.is_some()).count()
-        + p.spends.iter().filter(|s| s.paid.is_some()).count();
+        + p.spends.iter().filter(|s| s.paid.is_some()).count()
+        + p.sinks.len();
     let named = p.own.len() + p.entries.len() + p.spends.len();
     if p.own.len() > n
         || p.spends.len() > n
@@ -351,12 +359,11 @@ fn checked<'a>(p: &PqzPoolRecoverRead<'a>, slot: &Slot) -> Result<Checked<'a>> {
     let spends: Vec<_> = p.spends.iter().map(|s| (s.key, s)).collect();
     let carries: Vec<_> = p.carries.iter().map(|c| (c.position, *c)).collect();
     let (spends, carries) = (by_position(&spends)?, by_position(&carries)?);
-    if p.opening {
-        return Err(Error::KindUnavailable);
-    }
     let t = p.token;
     Ok(Checked {
         w: Words {
+            opening: p.opening,
+            sinks: sinks(p.opening, p.sinks)?,
             trees: Trees::new(t.set, t.matrix, &t.chain_uid, &t.token),
             next_index,
             deposit_count,
@@ -438,7 +445,7 @@ struct Entries<'a> {
     /// the matched one furthest along
     best: Option<(PqzPoolIdentity, At, Option<&'a str>)>,
     /// one whose word was not given
-    absent: Option<(At, &'a str)>,
+    absent: Option<(At, &'a str, PqzPoolWaits)>,
 }
 
 /// A spend followed. One lives at a time: no box for a secret opening.
@@ -499,7 +506,7 @@ impl Leased<'_> {
                 return Err(Error::Argument);
             }
             let (id, no) = (identity(&e), e.deposit_no);
-            let m = c.w.rebuild(self, &h, &e, id)?;
+            let m = c.w.rebuild(self, p.token, &h, &e, id)?;
             if matches!(m, Match::Unmatched) {
                 out.unmatched.push(id);
                 continue;
@@ -525,7 +532,11 @@ impl Leased<'_> {
                     of.best = Some((id, n, s));
                 }
             } else {
-                of.absent = Some((n, s));
+                let on = match m {
+                    Match::Needs => PqzPoolWaits::Deposit,
+                    _ => PqzPoolWaits::Leaf,
+                };
+                of.absent = Some((n, s, on));
             }
         }
         for (no, (of, own)) in lines {
@@ -542,12 +553,12 @@ impl Leased<'_> {
                     l.from = Some(from);
                     self.follow(&r, n, s, &mut l, &mut carries)?;
                 }
-                (None, Some((n, s)), _) => {
+                (None, Some((n, s, on)), _) => {
                     l.from = Some(identity(&n.e));
                     l.notes.push(n.shown());
                     l.end = PqzPoolLineEnd::Waiting {
                         position: n.e.leaf_index,
-                        on: PqzPoolWaits::Leaf,
+                        on,
                     };
                     l.entry = self.head(&r, n, Some(s))?;
                 }
@@ -904,9 +915,8 @@ impl Leased<'_> {
 macro_rules! recovers {
     ($($t:ty),*) => {$(
         impl $t {
-            /// `poolRecover` (module doc): every public check first, `Argument` before any key; a token with openings
-            /// `KindUnavailable`; a step-1 credit on a full handle, or of another wallet, `Argument`; `KeyRevoked` once the wallet
-            /// was locked. A line that is waiting or of unknown value is no balance; a note `passed` is another owner's.
+            /// `poolRecover` (module doc): every public check first, `Argument` before any key; a step-1 credit on a full handle,
+            /// or of another wallet, `Argument`; `KeyRevoked` once the wallet was locked. A line that is waiting or of unknown value is no balance; a note `passed` is another owner's.
             pub fn pool_recover(&self, p: &PqzPoolRecoverRead<'_>) -> Result<PqzPoolRecovered> {
                 let c = checked(p, &self.0)?;
                 self.0.leased(|l| l.recover_in(p, &c))

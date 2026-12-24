@@ -180,7 +180,12 @@ fn import_refusals() {
             },
         )
     });
-    assert_eq!(opening.err(), Some(Error::KindUnavailable));
+    let opening = opening.unwrap();
+    assert_eq!(
+        (opening.notes.len(), opening.needs.len()),
+        (1, 0),
+        "a public deposit on a token with openings"
+    );
 }
 
 /// Every view tier takes an import; an incoming handle's gives no nullifier, as its scan.

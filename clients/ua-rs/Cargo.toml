@@ -627,6 +627,11 @@ required-features = ["pqz"]
 name = "pqz_pool_scan"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 15b (PQP-0020, PQP-0092, PQP-0112): the reads of a token with openings, the payee's sink check
+[[test]]
+name = "pqz_pool_opening"
+required-features = ["pqz", "vectors"]
+
 # pqz-pool L3 Task 18: poolImport, a replacement opening
 [[test]]
 name = "pqz_pool_import"

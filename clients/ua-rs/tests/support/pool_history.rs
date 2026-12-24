@@ -306,6 +306,7 @@ impl History {
             deliveries: &self.deliveries,
             leaves,
             deposits,
+            sinks: &[],
             versions,
             kept,
         }

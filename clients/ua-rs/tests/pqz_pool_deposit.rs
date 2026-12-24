@@ -2177,10 +2177,15 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
         ),
     ];
     let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src/");
-    let mut files: Vec<(String, String)> = std::fs::read_dir(format!("{src}facade/pqz_pool"))
-        .unwrap()
-        .map(|e| e.unwrap())
-        .map(|e| (e.file_name().into_string().unwrap(), e.path()))
+    let mut files: Vec<(String, String)> = ["", "cmd/"]
+        .into_iter()
+        .flat_map(|d| {
+            std::fs::read_dir(format!("{src}facade/pqz_pool/{d}"))
+                .unwrap()
+                .map(|e| e.unwrap())
+                .filter(move |e| d == "cmd/" || e.file_name() != "cmd")
+                .map(move |e| (format!("{d}{}", e.file_name().to_str().unwrap()), e.path()))
+        })
         .chain([(
             "step1.rs".to_string(),
             format!("{src}facade/pqz/step1.rs").into(),
@@ -3899,6 +3904,7 @@ mod v {
                     leaf_page: (0, &[]),
                     leaves: &[],
                     deposits: &pending,
+                    sinks: &[],
                     own: &with,
                     spends: &[],
                     deliveries: &[],

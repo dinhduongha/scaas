@@ -55,6 +55,7 @@ impl Req {
     }
 }
 
+#[allow(dead_code)]
 impl World {
     fn t(&self) -> PqzPoolToken {
         self.hist.token
@@ -132,6 +133,7 @@ impl World {
 }
 
 /// A scan of `h`'s read by `f(handle)`: every word of the history given.
+#[allow(dead_code)]
 fn scan_all(
     w: &World,
     hist: &History,

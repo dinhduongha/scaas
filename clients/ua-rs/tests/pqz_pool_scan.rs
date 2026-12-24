@@ -241,9 +241,9 @@ fn scan_refuses_bad_pages_before_the_key() {
         ..good
     };
     assert_eq!(
-        w.payee.pool_scan(&opening).unwrap_err(),
-        Error::KindUnavailable,
-        "openings: not built"
+        w.payee.pool_scan(&opening).unwrap().notes.len(),
+        1,
+        "a public deposit on a token with openings: its record settles it"
     );
 }
 

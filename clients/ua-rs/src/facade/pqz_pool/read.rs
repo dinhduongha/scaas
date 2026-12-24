@@ -32,9 +32,13 @@
 //! record's leaf index, and a resend that names another leaf is refused. Where the scan drops, it refuses (`Argument`), and
 //! returns no entry. Its entry is marked imported, under the delivery's own key; no entry is refused or dropped for room.
 //!
-//! Not built yet, and refused (`KindUnavailable`) rather than half-checked: a token with openings (`pqzOpening`). There a
-//! received hidden deposit's note needs the payee's sink check with `seedLeg`, and a `CREATOR` pass's record its two calls
-//! (PQP-0112, A-2) and the step-1 credit's recheck (R3-1, R4-1). PQZ ≠ Zether. UNAUDITED.
+//! **A token with openings** (`pqzOpening`; Task 15b's reads; PQP-0020, PQP-0092). Once its leaf is rebuilt, a received note is
+//! held to its label's deposit record as this read gives it: a public deposit's (`source` 2) settles nothing more; a hidden one's
+//! (`source` 1) takes the payee's check of the step-1 credit with `seedLeg` ([`super::sink`]), of the note's own amount where the
+//! deposit itself was delivered. A record or a credit not given leaves the note out, unaccepted, and its deposit number is
+//! answered in `needs`: a `CREATOR` pass is so read in two calls (A-2), its number told only after the leaf bound it. An entry
+//! handed is held to the same words at every use, whatever its line was when it was kept (R3-1, R4-1). A note of this UA's own
+//! line (`k = 0`) has no payee to check for. PQZ ≠ Zether. UNAUDITED.
 use super::delivery::{
     Note, PqzPoolDeliveryAt, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
 };
@@ -43,7 +47,9 @@ use super::kept::{
     entry_form, Entry, POOL_ENTRY_HEAD_UNKNOWN, POOL_ENTRY_IMPORTED, POOL_ENTRY_LEN,
     POOL_ENTRY_REOPENABLE,
 };
+use super::recover::POOL_RECOVER_BLOBS_MAX;
 use super::request::PqzPoolToken;
+use super::sink::{sinks, PqzPoolSinkWords, Sink};
 use super::slot::Leased;
 use super::tree::Trees;
 use super::viewkey::POOL_VIEW_KNOWN_VERSIONS_MAX;
@@ -54,7 +60,7 @@ use crate::wallet::{aead_open, aead_seal, bounded, Alg, Error, Result};
 use base64ct::{Base64UrlUnpadded, Encoding};
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use zeroize::Zeroizing;
 
 /// The most delivery records, leaf words, deposit records and kept entries one scan takes (each): the largest command
@@ -89,7 +95,7 @@ pub struct PqzPoolPages<'a> {
     pub token: &'a PqzPoolToken,
     /// `ragequitMode` is `CREATOR`: the nullifier's form
     pub creator: bool,
-    /// The token carries openings (`pqzOpening`): not built yet, `KindUnavailable`.
+    /// The token carries openings (`pqzOpening`).
     pub opening: bool,
     /// The caller's statement that these reads met the decryption-read rule (ARCH-POS-0015); without it `Argument`.
     pub reads_agreed: bool,
@@ -102,6 +108,9 @@ pub struct PqzPoolPages<'a> {
     pub deliveries: &'a [PqzPoolDeliveryWords],
     pub leaves: &'a [(u32, Elem)],
     pub deposits: &'a [(u64, PqzPoolDepositWords)],
+    /// On a token with openings alone: the step-1 credits of the hidden deposits these notes and entries come from, by deposit
+    /// number, at most [`POOL_RECOVER_BLOBS_MAX`].
+    pub sinks: &'a [(u64, PqzPoolSinkWords<'a>)],
     /// The own payment KEM versions to open with, each with the `kemPkHash` the UA's record was read under.
     pub versions: &'a [(u64, [u8; 32])],
     /// The kept entries handed: those at the identities of these records.
@@ -153,6 +162,9 @@ pub struct PqzPoolScanned {
     pub notes: Vec<PqzPoolScanNote>,
     pub kept: Vec<PqzPoolKept>,
     pub unmatched: Vec<PqzPoolIdentity>,
+    /// The deposits a note of these records or entries waits for (module doc): nothing accepted or kept of it until a call has the
+    /// deposit record and, of a hidden deposit, the step-1 credit.
+    pub needs: Vec<u64>,
 }
 
 /// A recheck's outcome.
@@ -162,10 +174,22 @@ pub(super) enum Match {
     Unmatched,
     /// a word it needs was not given: not used, not named
     Absent,
+    /// its leaf is the one there; its label's deposit record or step-1 credit was not given (a token with openings)
+    Needs,
+}
+
+/// An opened delivery's outcome.
+enum New {
+    Note(PqzPoolScanNote, PqzPoolKept),
+    /// its label's deposit, not given
+    Needs(u64),
+    No,
 }
 
 /// The words of one read, by position, after the public checks.
 pub(super) struct Words {
+    pub(super) opening: bool,
+    pub(super) sinks: BTreeMap<u64, Sink>,
     pub(super) trees: Trees,
     pub(super) next_index: u64,
     pub(super) deposit_count: u64,
@@ -210,6 +234,7 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
     if p.deliveries.len() > n
         || p.leaves.len() > 2 * n
         || p.deposits.len() > 2 * n
+        || p.sinks.len() > POOL_RECOVER_BLOBS_MAX
         || p.versions.len() > POOL_VIEW_KNOWN_VERSIONS_MAX
         || !p.reads_agreed
     {
@@ -238,11 +263,10 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
     for s in p.kept {
         entry_form(s)?;
     }
-    if p.opening {
-        return Err(Error::KindUnavailable);
-    }
     let t = p.token;
     Ok(Words {
+        opening: p.opening,
+        sinks: sinks(p.opening, p.sinks)?,
         trees: Trees::new(t.set, t.matrix, &t.chain_uid, &t.token),
         next_index,
         deposit_count,
@@ -252,15 +276,38 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
 }
 
 impl Words {
-    /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
-    /// leaf is rebuilt from, by the leaf word it holds.
+    /// [`Words::placed`], then on a token with openings the line of a received note held to its label's deposit (module doc).
     pub(super) fn rebuild(
         &self,
         l: &Leased<'_>,
+        t: &PqzPoolToken,
         h: &Hash,
         e: &Entry,
         id: PqzPoolIdentity,
     ) -> Result<Match> {
+        let m = self.placed(l, h, e, id)?;
+        if !matches!(m, Match::At(_)) || !self.opening || e.k == 0 {
+            return Ok(m);
+        }
+        let credit = match self.deposits.get(&e.deposit_no).map(|d| d.source) {
+            None => None,
+            Some(1) => self.sinks.get(&e.deposit_no),
+            Some(2) => return Ok(m),
+            Some(_) => return Ok(Match::Unmatched),
+        };
+        let Some(credit) = credit else {
+            return Ok(Match::Needs);
+        };
+        // a deposit's own note holds the credit's amount, a note further along its line another
+        Ok(match credit.amount(t, &e.seed_leg)? {
+            Some(v) if v == e.v || !e.by_deposit => m,
+            _ => Match::Unmatched,
+        })
+    }
+
+    /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
+    /// leaf is rebuilt from, by the leaf word it holds.
+    fn placed(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
         // the counts decide before any word is read (X5-3)
         if e.deposit_no >= self.deposit_count {
             return Ok(Match::Unmatched);
@@ -367,8 +414,10 @@ impl Leased<'_> {
                 other: false,
                 word: [0; 8],
             };
-            let Match::At(at) = w.rebuild(self, &h, &e, id)? else {
-                return Ok(None);
+            let at = match w.rebuild(self, t, &h, &e, id)? {
+                Match::At(at) => at,
+                Match::Needs => return Ok(New::Needs(e.deposit_no)),
+                Match::Unmatched | Match::Absent => return Ok(New::No),
             };
             e.leaf_index = at.unwrap_or(PENDING);
             let kept = PqzPoolKept {
@@ -376,15 +425,15 @@ impl Leased<'_> {
                 mark,
                 entry: self.entry_seal(t, &e)?,
             };
-            Ok::<_, Error>(Some((note(&e, id, at, nf(&e, at)?), kept)))
+            Ok::<_, Error>(New::Note(note(&e, id, at, nf(&e, at)?), kept))
         };
         let mut out = PqzPoolScanned::default();
-        let mut held = BTreeMap::new();
+        let (mut held, mut needs) = (BTreeMap::new(), BTreeSet::new());
         // the box given: each entry rebuilt before it is shown or counted
         for s in p.kept {
             let e = self.entry_open(t, s)?;
             let id = identity(&e);
-            match w.rebuild(self, &h, &e, id)? {
+            match w.rebuild(self, t, &h, &e, id)? {
                 // a recovery's head of another owner's note or of unknown value is no note of this answer
                 Match::At(_) if e.other || e.mark == POOL_ENTRY_HEAD_UNKNOWN => {}
                 Match::At(at) => {
@@ -403,6 +452,9 @@ impl Leased<'_> {
                     }
                 }
                 Match::Unmatched => out.unmatched.push(id),
+                Match::Needs => {
+                    needs.insert(e.deposit_no);
+                }
                 Match::Absent => {}
             }
         }
@@ -413,13 +465,19 @@ impl Leased<'_> {
                 w.leaves.get(&r.leaf_index).copied(),
             );
             let n = self.open_note(&at)?;
-            let new = accept(n, id, r.leaf_index, r.kem_version, POOL_ENTRY_IMPORTED)?;
-            let (note, kept) = new.ok_or(Error::Argument)?;
-            // held already: its entry handed is the one kept
-            if !held.contains_key(&id) {
-                out.notes.push(note);
-                out.kept.push(kept);
+            match accept(n, id, r.leaf_index, r.kem_version, POOL_ENTRY_IMPORTED)? {
+                New::No => return Err(Error::Argument),
+                New::Needs(no) => {
+                    needs.insert(no);
+                }
+                // held already: its entry handed is the one kept
+                New::Note(..) if held.contains_key(&id) => {}
+                New::Note(note, kept) => {
+                    out.notes.push(note);
+                    out.kept.push(kept);
+                }
             }
+            out.needs.extend(needs);
             return Ok(out);
         }
         // the versions this handle's root rebuilds (P-11)
@@ -458,16 +516,21 @@ impl Leased<'_> {
                     }
                     PqzPoolIdentity::Leaf(i) => i,
                 };
-                if let Some((note, kept)) =
-                    accept(n, id, leaf_index, version, POOL_ENTRY_REOPENABLE)?
-                {
-                    held.insert(id, ());
-                    out.notes.push(note);
-                    out.kept.push(kept);
+                match accept(n, id, leaf_index, version, POOL_ENTRY_REOPENABLE)? {
+                    New::No => {}
+                    New::Needs(no) => {
+                        needs.insert(no);
+                    }
+                    New::Note(note, kept) => {
+                        held.insert(id, ());
+                        out.notes.push(note);
+                        out.kept.push(kept);
+                    }
                 }
                 break;
             }
         }
+        out.needs.extend(needs);
         Ok(out)
     }
 }
@@ -585,9 +648,8 @@ fn record_form(s: &str) -> Result<([u8; 12], Vec<u8>)> {
 macro_rules! reader {
     ($($t:ty),*) => {$(
         impl $t {
-            /// `poolScan` (module doc): every public check first, `Argument` before any key; a token with openings
-            /// `KindUnavailable`; `KeyRevoked` once the wallet was locked. Nothing is written: the caller keeps the entries
-            /// returned. **Unverified until rebuilt** holds for nothing it answers: each note's leaf (or a pending deposit's
+            /// `poolScan` (module doc): every public check first, `Argument` before any key; `KeyRevoked` once the wallet was
+            /// locked. Nothing is written: the caller keeps the entries returned. **Unverified until rebuilt** holds for nothing it answers: each note's leaf (or a pending deposit's
             /// commitment) was rebuilt here from the opened fields and this handle's address.
             pub fn pool_scan(&self, p: &PqzPoolPages<'_>) -> Result<PqzPoolScanned> {
                 let w = checked(p)?;
@@ -595,8 +657,8 @@ macro_rules! reader {
             }
 
             /// `poolImport` (module doc) of the payer's replacement opening `r` over the words at its position: what
-            /// [`Self::pool_scan`] answers for that one note, its entry marked imported. `p.deliveries` is empty and `p.versions`
-            /// not read; `p.kept` is the entry held at the resend's key, if any: rebuilt, it stays the one kept. `Argument`
+            /// [`Self::pool_scan`] answers for that one note, its entry marked imported, or on a token with
+            /// openings the deposit it `needs`. `p.deliveries` is empty and `p.versions` not read; `p.kept` is the entry held at the resend's key, if any: rebuilt, it stays the one kept. `Argument`
             /// before any key for a resend of another pool or a delivery record beside it, then for one that does not open under
             /// its version (a sealed `k = 0` among them) or whose note is not the one at its position.
             pub fn pool_import(

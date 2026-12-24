@@ -13,7 +13,7 @@
 //! [`Wallet::pqz_scoped_key`]: crate::wallet::Wallet::pqz_scoped_key
 use super::{
     entry_hash, open_kem_seed, opening_blob, own_tag, scoped_key_seed, slot_marked, slot_trivial,
-    Layout,
+    Layout, OpeningBlob,
 };
 use crate::facade::pqz_pack::{unpack, B};
 use crate::keccak;
@@ -313,10 +313,24 @@ fn decrypted(seed: &[u8; 32], t: &[u8]) -> Result<u64, Refused> {
 }
 
 /// The 64-bit lanes of a stored part, exactly `L` bytes of them.
-fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
+pub(crate) fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
     unpack(p)
         .and_then(|v| v.into_boxed_slice().try_into().ok())
         .ok_or(Refused::Input(what))
+}
+
+/// The op 1 blob of a hidden deposit's sink credit (PQP-0020): `word` the slot `sinkCredit[n]` as read, `code` the blob's code.
+/// `Input` for words that are none; whom it pays is the caller's to check.
+pub(crate) fn sink_blob<'a>(word: &[u8; 32], code: &'a [u8]) -> Result<OpeningBlob<'a>, Refused> {
+    // `PqzPoolStore.SinkCredit`, lowest first: blob(160) ‖ uOff(16) ‖ vOff(16) ‖ consumed(8)
+    let off = |at: usize| usize::from(u16::from_be_bytes([word[at], word[at + 1]]));
+    if (off(10), off(8)) != (U_OFF, V_OFF) {
+        return Err(Refused::Input("the slot is not a sink credit's"));
+    }
+    let Some((&0, data)) = code.split_first() else {
+        return Err(Refused::Input("the blob's code starts with STOP"));
+    };
+    opening_blob(data, LAYOUT).ok_or(Refused::Input("not an opening op 1 blob of this set"))
 }
 
 /// `(uOff, vOff)` of a pending slot word `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`.
@@ -716,7 +730,10 @@ impl PqzKeyHandle {
     /// credit whose recipient is not the sink (its own opening is the holder's to check, CLI-SGN-0051). `O_a` alone is opened,
     /// the ciphertexts compared and never decrypted, the PQZ key unused (ARCH-POS-0013). No verdict: `NotThisHandle` for another
     /// token or key version, `Input` for words that are not a sink credit's with an auditor copy, and [`NOT_CHECKED`].
-    /// Ask only for a credit of the auditor epoch this key belongs to (the entry's record): two auditors can hold equal versions.
+    ///
+    /// **The caller holds the auditor's epoch**: it asks only for a credit whose entry was recorded under the epoch this key is
+    /// the auditor's of. Two epochs' auditors can hold equal versions and no word given here tells them apart: another epoch's
+    /// good credit answers `None`, which is no verdict on it.
     pub fn read_sink_credit(
         &self,
         token: &[u8; 20],
@@ -724,16 +741,7 @@ impl PqzKeyHandle {
         code: &[u8],
     ) -> Result<Option<u64>, Refused> {
         self.live()?;
-        // `PqzPoolStore.SinkCredit`, lowest first: blob(160) ‖ uOff(16) ‖ vOff(16) ‖ consumed(8)
-        let off = |at: usize| usize::from(u16::from_be_bytes([word[at], word[at + 1]]));
-        if (off(10), off(8)) != (U_OFF, V_OFF) {
-            return Err(Refused::Input("the slot is not a sink credit's"));
-        }
-        let Some((&0, data)) = code.split_first() else {
-            return Err(Refused::Input("the blob's code starts with STOP"));
-        };
-        let blob = opening_blob(data, LAYOUT)
-            .ok_or(Refused::Input("not an opening op 1 blob of this set"))?;
+        let blob = sink_blob(word, code)?;
         let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
             return Err(Refused::Input("a credit without an auditor copy"));
         };

@@ -752,7 +752,14 @@ but the rules both share (the payment KEM record, the published request, a group
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
   the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read.
   The auditor's read of a hidden deposit's sink credit is `PqzKey::read_sink_credit`: digits only when the stored `O_a` opens and
-  rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else.
+  rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
+  credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit
+  reads "unreadable".
+- **The reads of a token with openings** (Task 15b's reads; PQP-0020, PQP-0092, PQP-0112's A-2; `facade/pqz_pool/sink.rs`): a
+  received note is accepted, and a kept entry used, only when its label's deposit record is public or its step-1 credit is the
+  encryption the note's `seedLeg` makes, the auditor's copy and opening among it. The credits enter as `sinkCredits`
+  (`{depositNo, word, code, auditor}`); a deposit whose record or credit was not given is answered in `needs` (`poolScan`,
+  `poolImport`) or as a line waiting on `deposit` (`poolRecover`). `auditor` is the auditor of the entry's epoch, as above.
 - **The verifier request and the verdict** ([PQP-0113](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0113), PQP-0099):
   `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`).
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
@@ -769,9 +776,10 @@ but the rules both share (the payment KEM record, the published request, a group
 - **Refusal parity** ([RFP-0008](../superpowers/specs/2026-12-08-refusal-parity.md#RFP-0008)): the seven lists of this layer (the
   view keys, requests, resends, deliveries, memos, ASP lists and verifier requests, per pool set where a set has its own) and the
   published request's are lines of `scripts/vector_refusals.py`, each signer's reader named (T25). The wrappers' tests build the
-  default pool set and read its rows; the other two sets' rows are read by `ua-rs`, `clientkeys` and the wasm32 run.
-- **Not built, refused by name:** on a token with openings the reading calls answer `KindUnavailable` and the hidden deposit
-  `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
+  default pool set and read its rows; the CI jobs of ua-c, ua-cxx and ua-dart-frb read the other two sets' rows over a build of
+  each, beside `ua-rs`, `clientkeys` and the wasm32 run.
+- **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
+  `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
 
 ***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the

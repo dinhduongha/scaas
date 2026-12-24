@@ -718,6 +718,13 @@ mod pool {
             "version": VERSION, "pqzKeyHash": hx(&pqz_key_hash(&k.pk()).unwrap()), "openKemHash": hx(&[0; 32])}},
             "sender": {"relayer": hx(&[0xAB; 20]), "feeRecipient": hx(&[0xFE; 32]), "validUntilBlock": 900}});
         let none = PqzPoolHandles::default();
+        // the command the spend handle takes next, refused on the full handle (Task 15's `link_refused_on_full_handle`)
+        let full = s.h.full_view().unwrap();
+        assert_eq!(
+            full.pool_call("poolLink", b.to_string().as_bytes(), &none)
+                .err(),
+            Some(Error::Argument)
+        );
         let l: Value = serde_json::from_str(
             &s.h.pool_call("poolLink", b.to_string().as_bytes(), &none)
                 .unwrap(),

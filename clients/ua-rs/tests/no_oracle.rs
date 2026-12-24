@@ -1317,6 +1317,7 @@ fn scan_refusal_before_key() {
             deliveries: r,
             leaves: &leaves,
             deposits: &[],
+            sinks: &[],
             versions: &versions,
             kept: &[],
         };
@@ -1405,6 +1406,7 @@ fn import_refusal_before_key() {
                 deliveries: records,
                 leaves,
                 deposits: &[],
+                sinks: &[],
                 versions: &[],
                 kept: &[],
             };

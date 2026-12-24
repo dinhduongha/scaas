@@ -64,6 +64,7 @@ impl Read {
             leaf_page: (0, &self.leaves),
             leaves: &[],
             deposits: &self.deposits,
+            sinks: &[],
             own: &self.own,
             spends: &self.spends,
             deliveries: &self.deliveries,
@@ -310,7 +311,11 @@ fn recover_refuses_bad_reads() {
         opening: true,
         ..good
     };
-    assert_eq!(h.pool_recover(&opening).err(), Some(Error::KindUnavailable));
+    assert_eq!(
+        h.pool_recover(&opening).unwrap().lines[0].notes,
+        h.pool_recover(&good).unwrap().lines[0].notes,
+        "an own public deposit on a token with openings"
+    );
 }
 
 /// A hidden deposit's delivery record: it carries no leaf. Its bytes are never opened here.
