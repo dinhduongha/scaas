@@ -120,7 +120,7 @@ pub(crate) struct Kept {
     pub tax_account: W,
     pub auditor_mode: u8,
     auditor: W,
-    auditor_epoch: u64,
+    pub auditor_epoch: u64,
     pub proof_store: u8,
     pub classes: Vec<TaxClassView>,
     pub min_amt: u64,

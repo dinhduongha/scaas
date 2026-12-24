@@ -61,10 +61,14 @@ mod chain {
         pub credits: u64,
         /// the account's `acc` is in state words and the payment gives no hint
         pub materialised: bool,
+        /// signatures of the off-chain verifier's verdict, 0 without one
+        pub verdicts: u64,
     }
 
     /// The gas tables of one chain and the verifiers it has.
     pub(crate) struct Tables<'a> {
+        /// the entry the rows are of
+        pub entry: &'static str,
         pub rows: &'a GasRows,
         pub opt_in: &'a [String],
         pub registry: Option<&'a str>,
@@ -76,7 +80,7 @@ mod chain {
         /// The payment's `(regular, regular + state)` gas; `None`: no row of its form.
         pub(crate) fn cost(&self, f: &TaxForm) -> Result<Option<(u64, u64)>, SdkError> {
             let row = |kind: &str| {
-                gas::base_gas(self.rows, self.opt_in, self.tables, ENTRY, kind, 0)
+                gas::base_gas(self.rows, self.opt_in, self.tables, self.entry, kind, 0)
                     .map(|r| r.map(|(total, regular, _)| (regular, total)))
             };
             let bit = u8::from;
@@ -97,6 +101,7 @@ mod chain {
                 ("pqz.epoch", u64::from(f.epoch != 0)),
                 ("pqz.credit", f.credits),
                 ("pqz.materialised", u64::from(f.materialised)),
+                ("pqz.verdict", f.verdicts),
             ];
             let mut add = |(regular, total): (u64, u64), n: u64| {
                 sum.0 = sum.0.saturating_add(regular.saturating_mul(n));
@@ -122,6 +127,11 @@ mod chain {
         }
     }
 
+    /// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).
+    pub(crate) fn within((regular, total): (u64, u64), cap: Option<u64>, block: u64) -> bool {
+        cap.is_none_or(|c| regular <= c) && total <= block
+    }
+
     /// Refuses `f` where its regular gas is above `cap` or its regular and state gas together above `block` (EIP-8037), naming
     /// the changes of it that fit; the payment itself is never changed.
     pub(crate) fn fits(
@@ -130,7 +140,7 @@ mod chain {
         cap: Option<u64>,
         block: u64,
     ) -> Result<(), SdkError> {
-        let within = |(r, total): (u64, u64)| cap.is_none_or(|c| r <= c) && total <= block;
+        let within = |c| within(c, cap, block);
         let Some(cost) = t.cost(f)?.filter(|c| !within(*c)) else {
             return Ok(());
         };

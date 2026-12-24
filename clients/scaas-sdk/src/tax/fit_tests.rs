@@ -78,10 +78,12 @@ const FULL: TaxForm = TaxForm {
     signer: 0,
     credits: 0,
     materialised: false,
+    verdicts: 0,
 };
 
 fn run(p: &GasRows, f: &TaxForm, cap: Option<u64>, block: u64) -> Result<(), SdkError> {
     let t = Tables {
+        entry: ENTRY,
         rows: p,
         opt_in: &[],
         registry: None,

@@ -452,6 +452,7 @@ impl QuoteInputs {
         f: &crate::tax::fit::TaxForm,
     ) -> Result<(), SdkError> {
         let t = crate::tax::fit::Tables {
+            entry: crate::tax::fit::ENTRY,
             rows: &chain_profile.gas,
             opt_in: &chain_profile.gas_opt_in,
             registry: chain_profile.registry.as_deref(),

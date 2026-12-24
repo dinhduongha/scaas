@@ -54,7 +54,10 @@ async fn tax_key_reads_discovered_node() {
     let w = world(3, Class::Discovered, Policy::StrictMajority).await;
     let r = code(pay(&w, w.pay("a")).await);
     assert_ne!(r, UNVERIFIED);
-    assert!(kept(&w, "a").await.is_some(), "the agreed read is kept: {r}");
+    assert!(
+        kept(&w, "a").await.is_some(),
+        "the agreed read is kept: {r}"
+    );
 }
 
 /// The payment's kept record.
@@ -120,8 +123,18 @@ async fn tax_envelope_msig_record_majority() {
             let (g, family) = (B256::from(group), 2);
             let one = alloy::primitives::U256::from(1);
             use alloy::sol_types::SolValue;
-            answer(c, REGISTRY, paymentKemCountCall { ua: g, family }, one.abi_encode());
-            answer(c, REGISTRY, paymentKemLatestCall { ua: g, family }, 1u64.abi_encode());
+            answer(
+                c,
+                REGISTRY,
+                paymentKemCountCall { ua: g, family },
+                one.abi_encode(),
+            );
+            answer(
+                c,
+                REGISTRY,
+                paymentKemLatestCall { ua: g, family },
+                1u64.abi_encode(),
+            );
             set_kem(c, &group, 1, record.clone());
             register(c, &group, MSIG, kd.clone());
             let st = (0u64, B256::ZERO, B256::with_last_byte(1)).abi_encode();
@@ -183,7 +196,10 @@ async fn tax_read_once_per_payment() {
     let r = cf.pqz_tax_reread("a".into(), None).await.unwrap();
     let items: Vec<&str> = r.changes.iter().map(|c| c.item.as_str()).collect();
     assert!(items.contains(&"tax_account"), "{items:?}");
-    assert!(items.contains(&format!("key {}", hx(&ua(0))).as_str()), "{items:?}");
+    assert!(
+        items.contains(&format!("key {}", hx(&ua(0))).as_str()),
+        "{items:?}"
+    );
     assert_eq!(code(pay(&w, w.pay("a")).await), "TaxReadUnconfirmed");
     let bad = cf.pqz_tax_confirm("a".into(), hx(&[1; 32])).await;
     assert_eq!(code(bad), "Argument");
@@ -236,8 +252,24 @@ async fn tax_read_incomplete() {
     let items: [Miss; 5] = [
         |c| forget(c, TOKEN, confTaxClassesCall {}),
         |c| forget(c, TOKEN, confFeeFloorsCall {}),
-        |c| forget(c, TOKEN, taxAccountOfCall { seller: B256::from(ua(0)) }),
-        |c| forget(c, REGISTRY, pqzKeyOfCall { ua: B256::from(ua(2)) }),
+        |c| {
+            forget(
+                c,
+                TOKEN,
+                taxAccountOfCall {
+                    seller: B256::from(ua(0)),
+                },
+            )
+        },
+        |c| {
+            forget(
+                c,
+                REGISTRY,
+                pqzKeyOfCall {
+                    ua: B256::from(ua(2)),
+                },
+            )
+        },
         |c| {
             let mut c = c.lock().unwrap();
             c.code.insert(hx(&[0x90 + 0x10; 20]), "0x".into());
@@ -277,6 +309,14 @@ async fn tax_read_batch() {
     // a failed answer about one of them fails the whole read
     let mut r = w.pay("b");
     r.read_with = vec![hx(&ua(3))];
-    w.all(|c| forget(c, REGISTRY, pqzKeyOfCall { ua: B256::from(ua(3)) }));
+    w.all(|c| {
+        forget(
+            c,
+            REGISTRY,
+            pqzKeyOfCall {
+                ua: B256::from(ua(3)),
+            },
+        )
+    });
     assert_eq!(code(pay(&w, r).await), UNVERIFIED);
 }

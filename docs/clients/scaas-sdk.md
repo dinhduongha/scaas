@@ -486,6 +486,11 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   call the terms are not read and nothing matches.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
+- **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
+  that need neither the pool's pending record nor its scan are BUILT, as internal functions with no caller yet
+  (`src/confidential/pqz_pool/tax.rs`): the fit of every transaction before the first is sent, the lines on the ways out,
+  the auditor epoch of the landing against the kept read's, the refusal of an unknown spend event, the reads a landed
+  payout asks for. The operation, its confirmation and its scan are PLANNED with the pool's own.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.

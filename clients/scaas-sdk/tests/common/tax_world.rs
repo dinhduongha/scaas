@@ -103,7 +103,12 @@ pub fn set_classes(c: &Fake, classes: &[(u8, TaxTerms, bool)]) {
 /// The registry holds `pqz_key(0, key)` as `who`'s key of `version`, the UA of kind `kind`.
 pub fn set_party(c: &Fake, who: &W, kind: u16, key: u32, version: u64) {
     let (u, ptr) = (B256::from(*who), 0x90 + key as u8 + 0x10 * version as u8);
-    answer(c, REGISTRY, kindOfCall { ua: u }, u32::from(kind).abi_encode());
+    answer(
+        c,
+        REGISTRY,
+        kindOfCall { ua: u },
+        u32::from(kind).abi_encode(),
+    );
     let r = (version, w20(ptr), B256::ZERO, true).abi_encode();
     answer(c, REGISTRY, pqzKeyOfCall { ua: u }, r);
     let pk = wallet().pqz_key(0, key).unwrap().pk();
@@ -180,7 +185,11 @@ pub fn set_kem(c: &Fake, who: &W, version: u64, sig: Vec<u8>) {
         family: 2,
         version,
     };
-    let r = (kem(who, version).1, B256::ZERO, alloy::primitives::Bytes::from(sig));
+    let r = (
+        kem(who, version).1,
+        B256::ZERO,
+        alloy::primitives::Bytes::from(sig),
+    );
     answer(c, REGISTRY, call, r.abi_encode_params());
 }
 
@@ -189,7 +198,9 @@ pub fn kem_pk(who: &W, version: u64) -> Vec<u8> {
 }
 
 pub fn register(c: &Fake, who: &W, kind: u16, key_data: Vec<u8>) {
-    let call = registrationOfCall { ua: B256::from(*who) };
+    let call = registrationOfCall {
+        ua: B256::from(*who),
+    };
     let r = (kind, alloy::primitives::Bytes::from(key_data)).abi_encode_params();
     answer(c, REGISTRY, call, r);
 }
@@ -248,7 +259,10 @@ impl World {
                 let d = p["input"].as_str().or(p["data"].as_str());
                 d.is_some_and(|d| d.starts_with(&sel))
             };
-            log(c).iter().filter(|r| r["method"] == "eth_call" && of(r)).count()
+            log(c)
+                .iter()
+                .filter(|r| r["method"] == "eth_call" && of(r))
+                .count()
         };
         self.nodes.iter().map(one).sum()
     }

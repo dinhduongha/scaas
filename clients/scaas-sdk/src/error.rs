@@ -254,6 +254,8 @@ own_codes! {
     PayIdPaid,
     /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
     TaxReadUnconfirmed,
+    /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+    PoolSpendEventUnknown,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

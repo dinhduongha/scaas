@@ -44,7 +44,13 @@ TASKS["E3"] = [
     ),
     (
         "regular-gas-alone",
-        [(_FIT, "cap.is_none_or(|c| r <= c) && total <= block;", "cap.is_none_or(|c| r <= c) && r.min(total) <= block;")],
+        [
+            (
+                _FIT,
+                "cap.is_none_or(|c| regular <= c) && total <= block",
+                "cap.is_none_or(|c| regular <= c) && regular.min(total) <= block",
+            )
+        ],
         sdk("--lib -- tax_fit_two_limits"),
         "tax_fit_two_limits",
     ),

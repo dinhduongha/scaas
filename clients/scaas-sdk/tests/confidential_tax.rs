@@ -22,9 +22,7 @@ use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
     InvoiceChoice, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
 };
-use scaas_sdk::tax::seller::{
-    seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived,
-};
+use scaas_sdk::tax::seller::{seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived};
 use scaas_sdk::tax::TaxClassView;
 use scaas_sdk::SdkError;
 use serde_json::{json, Value};
@@ -45,7 +43,11 @@ fn of(p: &Prepared, k: &str) -> String {
 async fn job(w: &World, p: Arc<Prepared>) -> Value {
     let c = &w.nodes[0];
     let before = c.lock().unwrap().bodies.len();
-    let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
     w.s.op().submit(p, q).await.unwrap();
     for _ in 0..100 {
         if let Some(b) = c.lock().unwrap().bodies.get(before) {
@@ -86,10 +88,15 @@ async fn relay_own(w: &World, p: Arc<Prepared>) -> String {
 
 /// One node, on a chain with a gas figure for the entry.
 async fn measured() -> World {
-    world_with(1, scaas_rpc::Class::Named, scaas_rpc::Policy::Failover, |p| {
-        p.gas.base.extend([row("pqz", 6_000_000, 0)]);
-        p.gas.verify = vec![verify_row(KIND)];
-    })
+    world_with(
+        1,
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        |p| {
+            p.gas.base.extend([row("pqz", 6_000_000, 0)]);
+            p.gas.verify = vec![verify_row(KIND)];
+        },
+    )
     .await
 }
 
@@ -168,7 +175,11 @@ async fn tax_payment_shown_signed_and_sent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_no_fee_leg_at_zero() {
     let w = one_node().await;
-    for (id, f, leg) in [("a", None, false), ("b", fee(3, "0"), false), ("c", fee(3, "5"), true)] {
+    for (id, f, leg) in [
+        ("a", None, false),
+        ("b", fee(3, "0"), false),
+        ("c", fee(3, "5"), true),
+    ] {
         let mut r = w.pay(id);
         r.hidden_fee = f;
         let p = pay(&w, r).await.unwrap();
@@ -207,9 +218,9 @@ fn refuse(w: &World, data: Option<Vec<u8>>) {
         let data = data.as_ref().map(|d| hx(d));
         c.lock().unwrap().on_rpc = data.map(|d| -> fake_chain::RpcHook {
             Arc::new(move |_, r| {
-                (r["method"] == "eth_estimateGas").then(|| {
-                    json!({"error": {"code": 3, "message": "execution reverted", "data": d}})
-                })
+                (r["method"] == "eth_estimateGas").then(
+                    || json!({"error": {"code": 3, "message": "execution reverted", "data": d}}),
+                )
             })
         });
     });
@@ -242,7 +253,11 @@ async fn tax_rebuild_after_change_fresh_salt() {
         let r = tried(&w, &op).await;
         assert_eq!(r["detail"], "SimRefused", "{sig}: {}", r["refusal"]);
         refuse(&w, None);
-        assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed", "{sig}");
+        assert_eq!(
+            code(pay(&w, again(&w)).await),
+            "TaxReadUnconfirmed",
+            "{sig}"
+        );
         if i > 0 {
             continue;
         }
@@ -276,14 +291,28 @@ async fn tax_second_in_flight_refused_then_rebuilt() {
 /// A payment the chain's limits do not hold is refused before the proof (a net no proof has stands for "not reached").
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_fit_before_the_proof() {
-    let w = world_with(1, scaas_rpc::Class::Named, scaas_rpc::Policy::Failover, |p| {
-        p.gas.base = ["pqz.000", "pqz.100", "pqz.010", "pqz.reference", "pqz.envelope", "pqz.epoch"]
+    let w = world_with(
+        1,
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        |p| {
+            p.gas.base = [
+                "pqz.000",
+                "pqz.100",
+                "pqz.010",
+                "pqz.reference",
+                "pqz.envelope",
+                "pqz.epoch",
+            ]
             .map(|k| row(k, 6_000_000, 20_000_000))
             .to_vec();
-        p.gas.base.extend([row("pqz.credit", 0, 0), row("pqz.materialised", 0, 0)]);
-        p.gas.base.push(tx_row());
-        p.gas.verify = vec![verify_row(0), verify_row(KIND)];
-    })
+            p.gas
+                .base
+                .extend([row("pqz.credit", 0, 0), row("pqz.materialised", 0, 0)]);
+            p.gas.base.push(tx_row());
+            p.gas.verify = vec![verify_row(0), verify_row(KIND)];
+        },
+    )
     .await;
     let over = |id: &str| {
         let mut r = w.pay(id);
@@ -297,7 +326,12 @@ async fn tax_fit_before_the_proof() {
     w.all(|c| c.lock().unwrap().block_gas_limit = 20_000_000);
     let e = pay(&w, over("b")).await.err().unwrap();
     assert_eq!(e.code(), "TX_EXCEEDS_CHAIN_LIMIT");
-    let f = w.s.confidential().pqz_tax_fit(over("c")).await.unwrap().unwrap();
+    let f =
+        w.s.confidential()
+            .pqz_tax_fit(over("c"))
+            .await
+            .unwrap()
+            .unwrap();
     assert_eq!(f.block_gas_limit, 20_000_000);
     assert!(f.total_gas > f.block_gas_limit && f.regular_gas <= f.regular_cap.unwrap());
 }
@@ -340,7 +374,10 @@ async fn tax_invoice_nothing_onchain() {
     let w = one_node().await;
     let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
     assert_eq!(of(&p, "invoice"), "signed");
-    assert_eq!((of(&p, "payment.net"), of(&p, "payment.tax")), ("100".into(), "10".into()));
+    assert_eq!(
+        (of(&p, "payment.net"), of(&p, "payment.tax")),
+        ("100".into(), "10".into())
+    );
     let b = job(&w, p).await.to_string();
     let bare = |b: &[u8]| hx(b)[2..].to_string();
     assert!(!b.contains(&bare(&[0x5a; 32])) && !b.contains(&bare(&[0x9a; 32])));
@@ -348,7 +385,10 @@ async fn tax_invoice_nothing_onchain() {
     let asked = log(&w.nodes[0]).len();
     let mut i = invoice();
     i.signature = InvoiceSignature::Invalid;
-    assert_eq!(code(pay(&w, from_invoice(&w, "b", i)).await), "QrSignatureInvalid");
+    assert_eq!(
+        code(pay(&w, from_invoice(&w, "b", i)).await),
+        "QrSignatureInvalid"
+    );
     assert_eq!(log(&w.nodes[0]).len(), asked);
 }
 
@@ -360,7 +400,10 @@ async fn tax_warns_paid_pay_id() {
     // prepared, never sent: no payment yet
     pay(&w, from_invoice(&w, "b", invoice())).await.unwrap();
     job(&w, p).await;
-    assert_eq!(code(pay(&w, from_invoice(&w, "c", invoice())).await), "PayIdPaid");
+    assert_eq!(
+        code(pay(&w, from_invoice(&w, "c", invoice())).await),
+        "PayIdPaid"
+    );
     let mut r = from_invoice(&w, "c", invoice());
     r.paid_confirmed = true;
     let e = pay(&w, r).await;
@@ -436,11 +479,20 @@ fn tax_seller_match() {
     let good = landed(&view(2, 100_000, 100_000));
     let tax = |tax| TaxKnown::Exact { tax };
     assert_eq!(check(&good, &rate(100_000), net(1000)), (vec![], tax(100)));
-    assert_eq!(check(&landed(&exact), &rate(100_000), net(1000)), (vec![D::Class], tax(80)));
-    assert_eq!(check(&good, &rate(100_000), net(900)), (vec![D::Amount], tax(90)));
+    assert_eq!(
+        check(&landed(&exact), &rate(100_000), net(1000)),
+        (vec![D::Class], tax(80))
+    );
+    assert_eq!(
+        check(&good, &rate(100_000), net(900)),
+        (vec![D::Amount], tax(90))
+    );
     let mut other = good.clone();
     other.pay_id = id([1; 32]);
-    assert_eq!(check(&other, &rate(100_000), net(1000)).0, vec![D::Reference]);
+    assert_eq!(
+        check(&other, &rate(100_000), net(1000)).0,
+        vec![D::Reference]
+    );
     // a net the seller did not open is not a net that agrees
     assert_eq!(
         check(&good, &rate(100_000), None),
@@ -453,7 +505,10 @@ fn tax_seller_match() {
         tax_amount: Some("80".into()),
         ..i.clone()
     };
-    assert_eq!(check(&landed(&exact), &amount, net(1000)), (vec![], tax(80)));
+    assert_eq!(
+        check(&landed(&exact), &amount, net(1000)),
+        (vec![], tax(80))
+    );
     let least = TaxKnown::Bound {
         least: 50,
         most: 90,
@@ -479,7 +534,10 @@ fn tax_seller_match() {
     // another token's payment is no answer to this invoice
     let mut foreign = good.clone();
     foreign.token = REGISTRY.into();
-    assert_eq!(code(seller_match(&foreign, &rate(100_000), net(1000))), "Argument");
+    assert_eq!(
+        code(seller_match(&foreign, &rate(100_000), net(1000))),
+        "Argument"
+    );
 }
 
 /// The seller reads the words its payment landed under from the landed call, whatever the class says now, and its reference
@@ -526,7 +584,9 @@ async fn tax_received_reads_the_landed_call() {
         one,
         vec![2],
     ];
-    let at: alloy::primitives::Address = "0x00000000000000000000000000000000000b10b0".parse().unwrap();
+    let at: alloy::primitives::Address = "0x00000000000000000000000000000000000b10b0"
+        .parse()
+        .unwrap();
     let word = |v: u8| alloy::primitives::B256::with_last_byte(v);
     let entry = alloy::primitives::B256::repeat_byte(7);
     let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0].map(word);
@@ -584,7 +644,10 @@ async fn tax_received_reads_the_landed_call() {
     answers(TOKEN, &calldata);
     let got = read().await;
     let landed = got.terms.clone().expect("the landed call was read");
-    assert_eq!((landed.id, landed.rate_min_ppm, landed.rate_max_ppm), (1, 100_000, 100_000));
+    assert_eq!(
+        (landed.id, landed.rate_min_ppm, landed.rate_max_ppm),
+        (1, 100_000, 100_000)
+    );
     let i = invoice();
     assert_eq!(got.reference, i.reference);
     let m = w.s.confidential();
@@ -601,7 +664,11 @@ async fn tax_received_reads_the_landed_call() {
     salted[k] ^= 1;
     let mut named = unhex(&calldata);
     named[0] ^= 1;
-    for (to, input) in [(REGISTRY, calldata.clone()), (TOKEN, hx(&salted)), (TOKEN, hx(&named))] {
+    for (to, input) in [
+        (REGISTRY, calldata.clone()),
+        (TOKEN, hx(&salted)),
+        (TOKEN, hx(&named)),
+    ] {
         answers(to, &input);
         assert_eq!(read().await.terms, None);
     }
@@ -618,6 +685,9 @@ async fn tax_received_reads_the_landed_call() {
         header: header.into(),
         proof: vec![].into(),
     };
-    c.lock().unwrap().logs.push(log_of(proof.encode_log_data(), 1));
+    c.lock()
+        .unwrap()
+        .logs
+        .push(log_of(proof.encode_log_data(), 1));
     assert_eq!(read().await.terms, Some(landed));
 }

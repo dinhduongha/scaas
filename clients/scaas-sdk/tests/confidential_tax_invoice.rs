@@ -125,10 +125,7 @@ fn tax_invoice() {
 
     // the reference's commitment
     let with = |salt: String| TaxInvoice {
-        reference: Some(InvoiceReference {
-            salt,
-            pay_no: w(7),
-        }),
+        reference: Some(InvoiceReference { salt, pay_no: w(7) }),
         ..i.clone()
     };
     let want = scaas_ua::pay::meta_pay_id_v3(&scaas_ua::pay::PayMeta {
@@ -146,10 +143,34 @@ fn tax_invoice() {
 
     // another chain, token or payer
     for (bad, name) in [
-        (TaxInvoice { chain_uid: w(3), ..i.clone() }, "QrTokenNotAllowed"),
-        (TaxInvoice { token: TOKEN.replace("c2", "c3"), ..i.clone() }, "QrTokenNotAllowed"),
-        (TaxInvoice { payer: Some(w(8)), ..i.clone() }, "QrPayerMismatch"),
-        (TaxInvoice { tax_rate_ppm: Some(1_000_001), ..i.clone() }, "QrMalformed"),
+        (
+            TaxInvoice {
+                chain_uid: w(3),
+                ..i.clone()
+            },
+            "QrTokenNotAllowed",
+        ),
+        (
+            TaxInvoice {
+                token: TOKEN.replace("c2", "c3"),
+                ..i.clone()
+            },
+            "QrTokenNotAllowed",
+        ),
+        (
+            TaxInvoice {
+                payer: Some(w(8)),
+                ..i.clone()
+            },
+            "QrPayerMismatch",
+        ),
+        (
+            TaxInvoice {
+                tax_rate_ppm: Some(1_000_001),
+                ..i.clone()
+            },
+            "QrMalformed",
+        ),
     ] {
         assert_eq!(refused(&bad, &t, &c), name);
     }
@@ -206,7 +227,10 @@ fn tax_invoice_scale() {
         ..invoice()
     };
     let offer = invoice_offer(&rate, &t, NOW).unwrap();
-    assert_eq!((offer.price.as_deref(), offer.price_fixed), (Some("70001"), false));
+    assert_eq!(
+        (offer.price.as_deref(), offer.price_fixed),
+        (Some("70001"), false)
+    );
     let at = |p: &str| InvoiceChoice {
         price: Some(p.into()),
         ..choice()
@@ -232,10 +256,7 @@ fn tax_invoice_class_match() {
         tax_rate_ppm: None,
         ..invoice()
     };
-    let with = |classes: Vec<TaxClassView>| InvoiceToken {
-        classes,
-        ..token()
-    };
+    let with = |classes: Vec<TaxClassView>| InvoiceToken { classes, ..token() };
     let range = || class(3, 50_000, 0, 90_000, 0);
 
     // a rate
@@ -261,14 +282,32 @@ fn tax_invoice_class_match() {
         },
     ]);
     let offer = invoice_offer(&tax("80"), &three, NOW).unwrap();
-    assert_eq!(offer.classes.iter().map(|c| c.id).collect::<Vec<_>>(), [1, 3]);
+    assert_eq!(
+        offer.classes.iter().map(|c| c.id).collect::<Vec<_>>(),
+        [1, 3]
+    );
     assert!(!offer.untaxed);
     assert_eq!(refused(&tax("80"), &three, &c), "TAX_CLASS_REQUIRED");
-    assert_eq!(built(&tax("80"), &three, &in_class(1)), (Some(1), 1_000, 80));
-    assert_eq!(built(&tax("80"), &three, &in_class(3)), (Some(3), 1_000, 80));
-    assert_eq!(refused(&tax("80"), &three, &in_class(2)), "TAX_NO_MATCHING_CLASS");
-    assert_eq!(refused(&tax("80"), &three, &in_class(5)), "TAX_CLASS_NOT_LIVE");
-    assert_eq!(refused(&tax("80"), &three, &in_class(4)), "TAX_CLASS_NOT_LIVE");
+    assert_eq!(
+        built(&tax("80"), &three, &in_class(1)),
+        (Some(1), 1_000, 80)
+    );
+    assert_eq!(
+        built(&tax("80"), &three, &in_class(3)),
+        (Some(3), 1_000, 80)
+    );
+    assert_eq!(
+        refused(&tax("80"), &three, &in_class(2)),
+        "TAX_NO_MATCHING_CLASS"
+    );
+    assert_eq!(
+        refused(&tax("80"), &three, &in_class(5)),
+        "TAX_CLASS_NOT_LIVE"
+    );
+    assert_eq!(
+        refused(&tax("80"), &three, &in_class(4)),
+        "TAX_CLASS_NOT_LIVE"
+    );
     // an exact rate at its exact tax only
     assert_eq!(refused(&tax("81"), &t, &c), "TAX_NO_MATCHING_CLASS");
     // a stated tax is never paid untaxed
@@ -285,7 +324,10 @@ fn tax_invoice_class_match() {
     assert_eq!(refused(&both, &t, &c), "QrMalformed");
 
     // no tax stated: offered, never chosen, with one live class as with two
-    for (t, ids) in [(with(vec![t1(1, 80_000)]), vec![1]), (t.clone(), vec![1, 2])] {
+    for (t, ids) in [
+        (with(vec![t1(1, 80_000)]), vec![1]),
+        (t.clone(), vec![1, 2]),
+    ] {
         let offer = invoice_offer(&bare, &t, NOW).unwrap();
         assert!(offer.untaxed);
         assert_eq!(offer.classes.iter().map(|c| c.id).collect::<Vec<_>>(), ids);
