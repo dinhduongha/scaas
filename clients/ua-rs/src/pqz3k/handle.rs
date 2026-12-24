@@ -119,7 +119,8 @@ pub enum Refused {
     Balance,
     /// What the wallet showed its user is not what would be signed. Nothing signed.
     NotShown,
-    /// An `msig`'s key asked to sign: a single key signs here (the `msig` holder's own entries are another round's).
+    /// An `msig`'s key asked to sign: a single key signs here. A group's debit, rollover and record are proposed by its operator and
+    /// signed slot by slot by its cosigners (`propose_debit`, `propose_roll_over`, `propose_record`).
     MsigSigner,
     /// The signing key is not a single key of the handle's own UA.
     NotThisUa,

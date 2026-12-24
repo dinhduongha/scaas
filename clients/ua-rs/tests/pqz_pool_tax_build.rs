@@ -23,7 +23,7 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolTaxBuilt, PqzPoolTaxLink, PqzPoolTaxPrepared, PqzPoolTaxWarning, PqzPoolToken, Spent,
 };
 use scaas_ua::keccak256;
-use scaas_ua::pqz3k::{PqzKeyHandle, Scope};
+use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
 use scaas_ua::tax::{pool_split, TaxRefusal};
 use scaas_ua::wallet::{pqz_pool_typed_data, Error};
 use serde_json::{json, Value};
@@ -366,6 +366,32 @@ fn pool_tax_equal_opening_keys() {
             }),
         ],
     );
+}
+
+/// An `msig` as a credited party of a token with openings is refused by name, on a new step A and on a landed one: no wallet can
+/// open what is sealed to it there yet. On a token without openings the same read prepares.
+#[test]
+fn pool_tax_msig_party_refused() {
+    let w = world(PoolMatrix::Mds);
+    let p = payment(true);
+    let e = || Some(TaxError::Sender(Refused::MsigRecipient));
+    for (rules, want) in [(OPENING, e()), (PLAIN, None)] {
+        let r = read(&rules);
+        let made = w.prepare(rules, 0, &r, &p).unwrap();
+        let after = landed(made.shown().step_a.as_ref().unwrap(), &rules);
+        assert!(w.again(rules, &after, &r, &p).is_ok(), "control");
+        let before = counters();
+        for (i, ua) in [PAYEE, TAX, FEE].into_iter().enumerate() {
+            let mut r = r.clone();
+            assert_eq!(r.parties[i].ua, ua);
+            r.parties[i].record.as_mut().unwrap().kind = 0x0120;
+            let what = format!("party {i}, openings {}", rules.opening);
+            assert_eq!(w.prepare(rules, 0, &r, &p).err(), want, "{what}");
+            let e = w.again(rules, &after, &r, &p).err();
+            assert_eq!(e, want, "{what}, after step A");
+        }
+        assert_eq!(counters(), before);
+    }
 }
 
 /// An envelope is sealed to no key the read does not verify (the checks themselves are part 1's, `tax_build`).
