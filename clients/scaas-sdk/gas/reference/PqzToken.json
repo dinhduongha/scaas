@@ -709,7 +709,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 763000,
-      "measured": 762920,
+      "measured": 762987,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_fresh_wrapped,pqz_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -718,7 +718,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175400,
+        "measured": 175467,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_fresh_wrapped_regular,pqz_mtxWrapOrder_fresh_wrapped_reg_regular"
       }
     },
@@ -727,7 +727,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 763000,
-      "measured": 762920,
+      "measured": 762987,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_used_wrapped,pqz_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -736,7 +736,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175400,
+        "measured": 175467,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_used_wrapped_regular,pqz_mtxWrapOrder_used_wrapped_reg_regular"
       }
     },

@@ -1,0 +1,7 @@
+# C17 mutants at commit e43bcc87a (name | outcome | test)
+tax-credit-at-the-payees-version | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTax.t.sol' --match-test 'test_keyVersions_perLeg'
+no-seat-for-the-verifiers-payee | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTax.t.sol' --match-test 'test_verifierSeat'
+the-sender-as-auditor | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTax.t.sol' --match-test 'test_equalParties_refused'
+auditor-share-not-canonical | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTax.t.sol' --match-test 'test_canonicalAndZeroU'
+rate-words-swapped-in-the-statement | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTax.t.sol' --match-test 'test_everyForm_precompile'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

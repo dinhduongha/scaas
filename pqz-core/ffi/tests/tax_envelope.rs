@@ -273,33 +273,41 @@ fn readers_take_the_exact_length() {
     }
 }
 
+/// A `groupRef` row's key, and that of the row with one bit of `field` changed.
+fn ref_keys(field: &str) -> ([u8; 32], [u8; 32]) {
+    let r = sections()["groupRef.rows"][0].clone();
+    let mut v = b(&r[field]);
+    v[0] ^= 1;
+    let h: String = v.iter().map(|x| format!("{x:02x}")).collect();
+    let mut c = r.clone();
+    c.insert(field.into(), format!("0x{h}"));
+    (with_ref(&r, hooks::ref_key), with_ref(&c, hooks::ref_key))
+}
+
 #[test]
-fn sealedref_key_per_pay_id_and_per_context() {
+fn sealedref_key_per_pay_id() {
+    let (key, other) = ref_keys("payId");
+    assert_ne!(key, other, "another payId: another key");
+}
+
+#[test]
+fn sealedref_key_per_context() {
+    for k in ["chainUid", "token", "payee", "taxAccount", "auditorUA"] {
+        let (key, other) = ref_keys(k);
+        assert_ne!(key, other, "another {k}: another key");
+    }
+}
+
+/// One seed and one reference: the row's key and bytes, each time.
+#[test]
+fn sealedref_same_seed_same_reference_same_bytes() {
     let s = sections();
     let r = &s["groupRef.rows"][0];
-    let key = |r: &Row| with_ref(r, hooks::ref_key);
-    assert_eq!(key(r), key(r), "the same reference: the same key");
-    for k in [
-        "payId",
-        "chainUid",
-        "token",
-        "payee",
-        "taxAccount",
-        "auditorUA",
-    ] {
-        let mut c = r.clone();
-        let mut v = b(&r[k]);
-        v[0] ^= 1;
-        let h: String = v.iter().map(|x| format!("{x:02x}")).collect();
-        c.insert(k.into(), format!("0x{h}"));
-        assert_ne!(key(&c), key(r), "another {k}: another key");
+    for _ in 0..2 {
+        assert_eq!(with_ref(r, hooks::ref_key), a(r, "key"));
+        let sealed = with_ref(r, |at, s| hooks::sealed_ref(at, s, &reference(r)));
+        assert_eq!(sealed, Some(b(&r["sealedRef"])));
     }
-    let seal = |r: &Row| with_ref(r, |at, s| hooks::sealed_ref(at, s, &reference(r)));
-    assert_eq!(
-        seal(r),
-        seal(r),
-        "the same seed and reference: the same bytes"
-    );
 }
 
 /// The key is no output of the seed's other two uses: `Enc`'s stream at `ctr = 0`, and the coins of every role and index.
