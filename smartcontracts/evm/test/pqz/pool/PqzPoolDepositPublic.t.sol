@@ -122,8 +122,17 @@ abstract contract PqzPoolPublicBase is PqzPoolStep2Base {
         return PqzPoolDepositLib.leafOf(IPqzPool(t).poolConstant(), n, p.denomination, p.passed, p.precommitment, h);
     }
 
-    /// The public deposit row (k = 2) of fixture token `variant`: its arguments, its `APPEND`, its leaf and root.
+    /// The public deposit row (k = 2, deposit 1) of fixture token `variant`: its arguments, its `APPEND`, its leaf and root.
     function _rowPub(string memory variant)
+        internal
+        view
+        returns (PqzPoolPublicDeposit memory, bytes memory, bytes memory, PqzPoolDigest memory, PqzPoolDigest memory)
+    {
+        return _rowPubAt(variant, 2, 1);
+    }
+
+    /// `_rowPub` at row `k`, deposit and leaf `no`.
+    function _rowPubAt(string memory variant, uint256 k, uint256 no)
         internal
         view
         returns (
@@ -142,7 +151,7 @@ abstract contract PqzPoolPublicBase is PqzPoolStep2Base {
         ) {
             ++i;
         }
-        string memory r = string.concat(".tokens[", vm.toString(i), "].rows[2]");
+        string memory r = string.concat(".tokens[", vm.toString(i), "].rows[", vm.toString(k), "]");
         assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), "mtxPoolDepositPublic");
         string memory a = string.concat(r, ".args.");
         p.chainUid = vm.parseJsonBytes32(j, string.concat(a, "chainUid"));
@@ -169,8 +178,8 @@ abstract contract PqzPoolPublicBase is PqzPoolStep2Base {
         leaf.w1 = vm.parseJsonUint(j, string.concat(r, ".leaf.w1"));
         root.w0 = vm.parseJsonUint(j, string.concat(r, ".root.w0"));
         root.w1 = vm.parseJsonUint(j, string.concat(r, ".root.w1"));
-        assertEq(vm.parseJsonUint(j, string.concat(r, ".depositNo")), 1);
-        assertEq(vm.parseJsonUint(j, string.concat(r, ".leafIndex")), 1);
+        assertEq(vm.parseJsonUint(j, string.concat(r, ".depositNo")), no);
+        assertEq(vm.parseJsonUint(j, string.concat(r, ".leafIndex")), no);
     }
 
     function _pack(uint256[] memory e) internal pure returns (PqzPoolDigest memory d) {

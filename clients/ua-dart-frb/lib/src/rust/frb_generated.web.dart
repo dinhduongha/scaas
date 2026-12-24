@@ -64,6 +64,22 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_UaPqzPoolHandlesPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_UaPqzPoolSpendPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_UaPqzPoolViewPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_UaPqzScopedKeyPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_UaSeedBackupPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup;
 
@@ -142,6 +158,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   );
 
   @protected
+  UaPqzPoolHandles
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolView
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzScopedKey
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    dynamic raw,
+  );
+
+  @protected
   UaSeedBackup
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup(
     dynamic raw,
@@ -174,6 +214,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPoolHandles
   dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPoolHandles(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
     dynamic raw,
   );
 
@@ -234,6 +280,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPqzKey
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolView
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzScopedKey
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
     dynamic raw,
   );
 
@@ -312,6 +382,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPqzKey
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzPoolView
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    dynamic raw,
+  );
+
+  @protected
+  UaPqzScopedKey
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
     dynamic raw,
   );
 
@@ -440,6 +534,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   );
 
   @protected
+  (UaPqzPoolView, String)
+  dco_decode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pqz_pool_view_string(
+    dynamic raw,
+  );
+
+  @protected
   (UaWallet, UaSeedBackup)
   dco_decode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_wallet_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_seed_backup(
     dynamic raw,
@@ -558,6 +658,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   );
 
   @protected
+  UaPqzPoolHandles
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolView
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzScopedKey
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaSeedBackup
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup(
     SseDeserializer deserializer,
@@ -590,6 +714,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPoolHandles
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPoolHandles(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
     SseDeserializer deserializer,
   );
 
@@ -650,6 +780,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPqzKey
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolView
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzScopedKey
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
     SseDeserializer deserializer,
   );
 
@@ -728,6 +882,30 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   UaPqzKey
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolHandles
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolSpend
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzPoolView
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaPqzScopedKey
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
     SseDeserializer deserializer,
   );
 
@@ -852,6 +1030,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   @protected
   (UaPoolView, String)
   sse_decode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pool_view_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  (UaPqzPoolView, String)
+  sse_decode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pqz_pool_view_string(
     SseDeserializer deserializer,
   );
 
@@ -991,6 +1175,34 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    UaPqzPoolHandles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    UaPqzPoolSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    UaPqzPoolView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    UaPqzScopedKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup(
     UaSeedBackup self,
     SseSerializer serializer,
@@ -1028,6 +1240,13 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPoolHandles(
     UaPoolHandles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    UaPqzPoolHandles self,
     SseSerializer serializer,
   );
 
@@ -1098,6 +1317,34 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
     UaPqzKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    UaPqzPoolHandles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    UaPqzPoolSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    UaPqzPoolView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    UaPqzScopedKey self,
     SseSerializer serializer,
   );
 
@@ -1189,6 +1436,34 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
     UaPqzKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    UaPqzPoolHandles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    UaPqzPoolSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    UaPqzPoolView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    UaPqzScopedKey self,
     SseSerializer serializer,
   );
 
@@ -1352,6 +1627,13 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
   void
   sse_encode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pool_view_string(
     (UaPoolView, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_record_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_ua_pqz_pool_view_string(
+    (UaPqzPoolView, String) self,
     SseSerializer serializer,
   );
 
@@ -1586,6 +1868,70 @@ class ScaasUaWire implements BaseWire {
       );
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup(
     int ptr,
   ) => wasmModule
@@ -1737,6 +2083,46 @@ extension type ScaasUaWasmModule._(JSObject _) implements JSObject {
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzKey(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
     int ptr,
   );
 

@@ -437,6 +437,116 @@ pub(crate) fn note_leaf(
     Ok(cm)
 }
 
+const TAG_NF_CREATOR: u64 = 2;
+const TAG_CW: u64 = 4;
+const TAG_RHO_NEXT: u64 = 8;
+const TAG_PAD: u64 = 9;
+const TAG_NF_LINEAGE: u64 = 10;
+const TAG_LINK: u64 = 12;
+
+/// `π` with `add` added to its first words, mod q: a nullifier's leaf index, a build's salt.
+fn shifted(set: PoolSet, dom: &[u64; 6], add: &[u64]) -> [u64; 6] {
+    let q = q_of(set);
+    let mut d = *dom;
+    d.iter_mut()
+        .zip(add)
+        .for_each(|(w, a)| *w = (*w + a % q) % q);
+    d
+}
+
+/// A build's salt as a statement holds it (PQP-0008): its two `be64` halves mod q.
+pub(crate) fn salt_words(set: PoolSet, salt: &[u8; 16]) -> [u64; 2] {
+    let x = u128::from_be_bytes(*salt);
+    [(x >> 64) as u64, x as u64].map(|w| w % q_of(set))
+}
+
+/// A note's nullifier at leaf `idx` (PQP-0011): `C_10(ρ, nk)` under `LINEAGE` (`nk` given), `H_2(ρ)` under `CREATOR`.
+pub(crate) fn nullifier(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    idx: u32,
+    rho: &Elem,
+    nk: Option<&Elem>,
+) -> Result<Elem> {
+    let (d, mut nf) = (shifted(set, dom, &[idx.into()]), [0u64; 8]);
+    match nk {
+        Some(nk) => h::tcompress(set, m, TAG_NF_LINEAGE, &d, rho, nk, &mut nf),
+        None => h::sponge(set, m, TAG_NF_CREATOR, &d, rho, &mut nf),
+    }
+    .map_err(hash_err)?;
+    Ok(nf)
+}
+
+/// A `CREATOR` line's next secret `H_8(ρ)` (PQP-0033): on a first pass under `π` with the build's `salt` words added.
+pub(crate) fn rho_next(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    rho: &Elem,
+    salt: Option<[u64; 2]>,
+) -> Result<Zeroizing<Elem>> {
+    let d = salt.map_or(*dom, |s| shifted(set, dom, &s));
+    let mut o = Zeroizing::new([0u64; 8]);
+    h::sponge(set, m, TAG_RHO_NEXT, &d, rho, &mut o).map_err(hash_err)?;
+    Ok(o)
+}
+
+/// `CREATOR`'s `vMemo` of the change value `v` (PQP-0033): its two 32-bit halves, each with a word of `C_9(ρ′, nf)` added.
+pub(crate) fn value_memo(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    salt: [u64; 2],
+    rho2: &Elem,
+    nf: &Elem,
+    v: u64,
+) -> Result<[u64; 2]> {
+    let mut pad = Zeroizing::new([0u64; 8]);
+    h::tcompress(
+        set,
+        m,
+        TAG_PAD,
+        &shifted(set, dom, &salt),
+        rho2,
+        nf,
+        &mut pad,
+    )
+    .map_err(hash_err)?;
+    let q = q_of(set);
+    Ok([(pad[0] + (v & 0xFFFF_FFFF)) % q, (pad[1] + (v >> 32)) % q])
+}
+
+/// Step A's commitment `cw = H_4(w_lo, w_hi, ρ_w)` (PQP-0011).
+pub(crate) fn amount_commitment(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    w: u64,
+    rho_w: &Elem,
+) -> Result<Elem> {
+    let mut msg = Zeroizing::new([0u64; 10]);
+    msg[..2].copy_from_slice(&[w & 0xFFFF_FFFF, w >> 32]);
+    msg[2..].copy_from_slice(rho_w);
+    let mut cw = [0u64; 8];
+    h::sponge(set, m, TAG_CW, dom, &msg[..], &mut cw).map_err(hash_err)?;
+    Ok(cw)
+}
+
+/// The auditor link's commitment `C_12(ρ_l, (n, 0^7))` to the label's deposit number `n` (PQP-0036).
+pub(crate) fn link_commitment(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    rho_l: &Elem,
+    n: u32,
+) -> Result<Elem> {
+    let mut c = [0u64; 8];
+    let n = [n.into(), 0, 0, 0, 0, 0, 0, 0];
+    h::tcompress(set, m, TAG_LINK, dom, rho_l, &n, &mut c).map_err(hash_err)?;
+    Ok(c)
+}
+
 /// Test-only entry points (feature `vectors`, never in a release build): they take a BIP-39 seed and hand out secrets.
 #[cfg(feature = "vectors")]
 pub(crate) mod vectors {

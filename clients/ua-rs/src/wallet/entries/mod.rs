@@ -62,6 +62,7 @@ const NESTED: &[(&str, &str)] = &[
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
     ("PqzMultiArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo"),
+    ("PqzPayWithTaxArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor"),
     ("PqzBurnArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom"),
     ("Unwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     ("PqzVerdict", "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil"),
@@ -195,8 +196,34 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
+/// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
+/// `eip712`'s).
+#[cfg(feature = "pqz")]
+const POOL_ABI: [(&str, &str); 10] = [
+    (
+        "PqzPoolOutput",
+        "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
+    ),
+    ("PqzPoolLink", "bytes u,bytes v"),
+    // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
+    ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+    ("PqzVerifyNoteIn", "PqzPoolNoteIn n"),
+    ("PqzVerifyWithdraw", "PqzPoolWithdraw w"),
+    ("PqzVerifyStepA", "PqzPoolWithdrawStepA w"),
+    ("PqzVerifyHidden", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
+    ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
+    ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
+    ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
+];
+
 fn nested(ty: &str) -> Option<&'static str> {
-    NESTED.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f)
+    let of = |l: &[(&str, &'static str)]| l.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f);
+    let row = of(NESTED);
+    #[cfg(feature = "pqz")]
+    let row = row
+        .or_else(|| of(&POOL_ABI))
+        .or_else(|| super::eip712::pqz_pool_fields(ty));
+    row
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

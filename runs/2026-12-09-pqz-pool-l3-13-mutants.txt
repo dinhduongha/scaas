@@ -58,3 +58,6 @@ cosign-lines-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo
 cosign-any-group | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
 cosign-reads-unagreed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_deposit_needs_agreed_reads
 7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit 8ece853d2 (name | outcome | test)
+step1-signed-under-another-purpose | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step1_is_op1_to_the_sink_signed_as_confirmed
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

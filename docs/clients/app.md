@@ -533,7 +533,7 @@ zether-prover has no raw decrypt (its raw commands exist only under `hazmat`); i
 binding (PLANNED).
 
 <a id="contract-roles"></a><a id="CLI-APP-0018"></a>**CLI-APP-0018** — **Contract-held roles get calldata, not transactions.**
-`rateAdmin` must be a contract, so rate operations are emitted as **Safe Transaction Builder JSON** (`{to, value: "0",
+`rateAdmin` must be a contract (built; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): any holder at the token's holder level 0, so this calldata form then serves a contract holder only), so rate operations are emitted as **Safe Transaction Builder JSON** (`{to, value: "0",
 data}`) or `MultiSig.sol` submit data, never as an EIP-681 link (an EOA sender reverts); the guardian acts directly. Issuer
 wizards build Safe transactions the same way. From build 3zb + 3zc (SPECIFIED) every such call carries the token's
 `chainUid()` as its last argument ([integration.md](../integration.md#holder-chain-word)).

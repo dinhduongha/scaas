@@ -773,7 +773,7 @@ the owner refused that (W2).
   generation (gas against a pinned per-hop figure), and `pqzHomeOf` equals `holderOf`'s third word for every record of (a)
   and (b). (h) M1 in a PQZ home: §7 (e)'s single-key configuration. These are PQZ changes: the per-set run of AGENTS.md.
 
-**Change (owner 2026-12-23; SPECIFIED, nothing built): the rotation lists
+**Change (owner 2026-12-23; BUILT in the contract, UNAUDITED): the rotation lists
 ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)).** A UA's list entries sit beside `current`: at the PQZ home,
 or at the holder where there is none; the host's copy of a holder's version appends at the home. §11.3's frozen
 interface gains the four list views and its probe the two lengths (the pin 55 entries to 59).

@@ -23,7 +23,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "kindTagString"]
         fn kind_tag_string(self: Pin<&mut Self>, kind: i32) -> QString;
-        /// `governance_bits.json`'s row of `bit` as JSON, `{bit, name, type, sentences}` (bits 0-32; else "" and `UAArgument`).
+        /// `governance_bits.json`'s row of `bit` as JSON, `{bit, name, type, sentences}` (bits 0-34; else "" and `UAArgument`).
         #[qinvokable]
         #[cxx_name = "governanceBit"]
         fn governance_bit(self: Pin<&mut Self>, bit: i32) -> QString;

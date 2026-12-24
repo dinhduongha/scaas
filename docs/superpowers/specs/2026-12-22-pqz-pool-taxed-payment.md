@@ -1019,14 +1019,14 @@ and the verifier request hold no byte of the invoice's signature).
 library first). It is relayed as the untaxed step B is
 ([PQP-0124](2026-11-30-pqz-anonymity-contract.md#PQP-0124)): a direct call by anyone, with `relayer ≠ 0` only from
 that address, at a fee of 0 too (fee mode (a)). It is **not** on `mtxSelectors()` or `_uaAllowed`, so no envelope
-signer is published beside an anonymous spend, and it is refused in `mtxBatch` (`MtxNotBatchable`): its selector
-joins the built list of pool entries (`_isPoolEntry`), which is what makes a pool entry not batchable.
+signer is published beside an anonymous spend, and it is refused in `mtxBatch` (`MtxNotBatchable`) by the
+kinds' `_batchable`, which excludes its selector.
 Its `selector_audit/` class is `PERMISSIONLESS(a proof of the recorded obligation; ctx binds every payee)`. It
 stays open under `PAUSE` (bit 7), as both step B entries do: the note is already spent, and a pause that closed
 only the taxed form would leave the untaxed one as the way out (ruled, P9). *Tests:* `PqzPoolTax.t.sol`
 `test_direct_anyone`, `test_relayerBound` (`PoolNotRelayer()`), `test_feeModeA_lands`, `test_batch_refused`
 (the entry inside `mtxBatch`: `MtxNotBatchable`, asserted by its name; a mutant that leaves the selector out
-of `_isPoolEntry` loses that name and is stopped by the ordinary selector allow-list's refusal instead, since
+of `_batchable` loses that name and is stopped by the ordinary selector allow-list's refusal instead, since
 the entry is not on `_uaAllowed`: the batch does not run it either way), `test_openUnderPause`; `selector_audit/` and the node's allow-list equality tests in both directions.
 
 <a id="PPX-0041"></a>**PPX-0041 — Named, typed parameters; nothing packed.** The arguments are the typed struct
@@ -1793,7 +1793,7 @@ the exported table starts it and turns it red); `selftest.json` unchanged.
 §7 on kinds 12 and 13: the entry and its statement view; `poolTaxPsid()`; the form rule of PPX-0002 in the pool's
 init library; the record's two flags; `terms` in the blob; the
 three readers' branch (PPX-0044); the two fee-leg seats and the payee's read of PPX-0042 step 6; the entry's
-selector in `_isPoolEntry`; the verdict check under the tax pool
+selector excluded by `_batchable`; the verdict check under the tax pool
 id; spend log event 6; the bodies in
 a linked external library, a `LinkClosure` release pin. Part 1's configuration (§3.3 there) is built once and
 serves both entries; if this route is built first it builds that configuration. Storage: nothing new in the pool

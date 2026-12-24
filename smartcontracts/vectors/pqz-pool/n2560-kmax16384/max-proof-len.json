@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs (max-proof-len)",
   "status": "UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge",
-  "inputs": {"typed.json":"d8df4b37e2dcd69b4eade29cb22a7720d188c6c774be7261b6ffd264bf378171","notes.json":"d8cb79c436cdd07a76dbcf18aae0048331b36551f07a39eefc4b3038a107da43"},
+  "inputs": {"typed.json":"1c7142445fa58d438e4cd0403b25de8dfec8629a17a338bc71a09eb086e4f008","notes.json":"184d125ddf0f68ac41f582686f02f968026dee4e35cc4662f62b26282153c0e2"},
   "set": "n2560-kmax16384",
   "rows": [
     {"relation":"NOTE-IN","flags":"A0C0L0U0","matrix":"mds","op":8,"maxProofLen":234238},
@@ -65,6 +65,18 @@
     {"relation":"RAGEQUIT-HID","flags":"A0C0L0U1","matrix":"p2","op":12,"maxProofLen":239362},
     {"relation":"RAGEQUIT-HID","flags":"A0C1L0U0","matrix":"p2","op":12,"maxProofLen":234238},
     {"relation":"RAGEQUIT-HID","flags":"A0C1L0U1","matrix":"p2","op":12,"maxProofLen":234238},
-    {"relation":"LINK","flags":"A0C0L0U0","matrix":"p2","op":14,"maxProofLen":231676}
+    {"relation":"LINK","flags":"A0C0L0U0","matrix":"p2","op":14,"maxProofLen":231676},
+    {"relation":"NOTE-OUT-TAX","flags":"A0C0L0U0","matrix":"mds","op":17,"maxProofLen":233384},
+    {"relation":"NOTE-OUT-TAX","flags":"A0C0L0U1","matrix":"mds","op":17,"maxProofLen":233384},
+    {"relation":"NOTE-OUT-TAX-FEE","flags":"A0C0L0U0","matrix":"mds","op":17,"maxProofLen":234238},
+    {"relation":"NOTE-OUT-TAX-FEE","flags":"A0C0L0U1","matrix":"mds","op":17,"maxProofLen":235092},
+    {"relation":"NOTE-OUT-TAX-FEE2","flags":"A0C0L0U0","matrix":"mds","op":17,"maxProofLen":296580},
+    {"relation":"NOTE-OUT-TAX-FEE2","flags":"A0C0L0U1","matrix":"mds","op":17,"maxProofLen":297434},
+    {"relation":"NOTE-OUT-TAX","flags":"A0C0L0U0","matrix":"p2","op":17,"maxProofLen":233384},
+    {"relation":"NOTE-OUT-TAX","flags":"A0C0L0U1","matrix":"p2","op":17,"maxProofLen":233384},
+    {"relation":"NOTE-OUT-TAX-FEE","flags":"A0C0L0U0","matrix":"p2","op":17,"maxProofLen":234238},
+    {"relation":"NOTE-OUT-TAX-FEE","flags":"A0C0L0U1","matrix":"p2","op":17,"maxProofLen":235092},
+    {"relation":"NOTE-OUT-TAX-FEE2","flags":"A0C0L0U0","matrix":"p2","op":17,"maxProofLen":296580},
+    {"relation":"NOTE-OUT-TAX-FEE2","flags":"A0C0L0U1","matrix":"p2","op":17,"maxProofLen":297434}
   ]
 }

@@ -655,6 +655,118 @@
           "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
           "stmtLen": 37296,
           "gas": 5039000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 93696,
+          "gas": 5217000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 112384,
+          "gas": 5447000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 130688,
+          "gas": 4845000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 149504,
+          "gas": 5820000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 56240,
+          "gas": 6978000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74800,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74928,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 2 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93232,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 3 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93616,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 4 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 112048,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 5 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 56240,
+          "gas": 7067000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 74800,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 74928,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 2 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 93232,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 3 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 93616,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 4 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 112048,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 5 by statement length, x 1.3"
         }
       ],
       "selftestGas": 2232000,
@@ -1131,6 +1243,118 @@
           "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
           "stmtLen": 37296,
           "gas": 5039000
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 93696,
+          "gas": 5217000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 112384,
+          "gas": 5447000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 130688,
+          "gas": 4845000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 16,
+          "id": "0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+          "stmtLen": 149504,
+          "gas": 5820000,
+          "provisional": "provisional: op 7's PQZL rows of the same auditor flag, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 56240,
+          "gas": 6978000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74800,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 74928,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 2 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93232,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 3 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 93616,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 4 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+          "stmtLen": 112048,
+          "gas": 7203000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 5 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 56240,
+          "gas": 7067000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 0 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 74800,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 1 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 74928,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 2 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 93232,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 3 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 93616,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 4 by statement length, x 1.3"
+        },
+        {
+          "op": 17,
+          "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+          "stmtLen": 112048,
+          "gas": 7670000,
+          "provisional": "provisional: op 11's NOTE-OUT rows of the same matrix, rank 5 by statement length, x 1.3"
         }
       ],
       "selftestGas": 2232000,

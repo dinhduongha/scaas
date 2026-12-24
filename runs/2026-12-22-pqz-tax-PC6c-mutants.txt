@@ -1,0 +1,11 @@
+# PC6c mutants at commit 8997fbe39 (name | outcome | test)
+tax-credit-at-the-payees-version | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_keyRotated'
+the-auditors-version-left-0 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_keyRotated'
+rates-swapped-in-the-stored-terms | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_keyRotated'
+no-epoch-in-the-fee-blobs-record | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_auditorReplaced_feeBlob'
+a-pool-fee-leg-looked-for-in-the-main-blob | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_everyForm_opening'
+ua-pool-as-the-fee-payee | killed (timeout 600 s) | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_parties_refused'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# PC6c mutants at commit 8997fbe39 (name | outcome | test)
+ua-pool-as-the-fee-payee | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_parties_refused'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

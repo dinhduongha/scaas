@@ -96,6 +96,16 @@
    "error": ""
   },
   {
+   "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
    "class": "SIGNED",
    "error": ""
@@ -207,6 +217,11 @@
   },
   {
    "sig": "mtxPoolWithdrawStepB((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolPayWithTax((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
    "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""
   },
@@ -403,6 +418,36 @@
   {
    "sig": "setTaxRecipient(bytes32,bytes32)",
    "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "retireConfTaxClass(uint8,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setConfMinAmt(uint64,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+   "class": "BIT(33)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setConfTaxAccount(bytes32,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+   "class": "BIT(34)",
    "error": "MissingRole(uint8,bytes32)"
   },
   {

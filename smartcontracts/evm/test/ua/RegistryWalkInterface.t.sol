@@ -14,7 +14,7 @@ import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
 /// entries' selectors), the verifier getters, the hold constants, and each view's Solidity type (a typed function pointer per
 /// entry: a changed argument or return type does not compile). A change moves the pin with old -> new and needs the owner.
 contract RegistryWalkInterfaceIsPinned is Test {
-    string[55] internal SIGS = [
+    string[59] internal SIGS = [
         "predecessor()(address)",
         "generation()(uint8)",
         "chainUid()(bytes32)",
@@ -69,13 +69,17 @@ contract RegistryWalkInterfaceIsPinned is Test {
         "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))()",
         "requirePortable(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))()",
         "requirePortableApp(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))()",
-        "lineReaches(address)(bool)"
+        "lineReaches(address)(bool)",
+        "pqzRotationCount()(uint256)",
+        "pqzRotationPage(uint256,uint256)(bytes32[])",
+        "pqzScopedRotationCount(address)(uint256)",
+        "pqzScopedRotationPage(address,uint256,uint256)(bytes32[])"
     ];
 
-    bytes32 internal constant LIST_HASH = 0x1ca0d7736cbac19d6e0bdc71b23d95f436fb9842f2528347ff30967d3b786085; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-0074 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…; CTR-UA-0075 (registrationOf's attrs gain paymentKems, owner 2026-12-02, ZAP-0054 controller call 88): 0xaee91dbf… -> 0x1ca0d773…
+    bytes32 internal constant LIST_HASH = 0xc6f7832c15e2e333435ff988b15f27c11004ecaae283cef2b3e9fb078b674238; // Task 21 P3-5 (lineReaches): 0x9b671c72… -> 0x3b34c54d…; CTR-UA-0074 (msigAt, owner 2026-11-25): 0x3b34c54d… -> 0xaee91dbf…; CTR-UA-0075 (registrationOf's attrs gain paymentKems, owner 2026-12-02, ZAP-0054 controller call 88): 0xaee91dbf… -> 0x1ca0d773…; CTR-UA-0078 (the four rotation-list views, owner 2026-12-23): 0x1ca0d773… -> 0xc6f7832c…
 
     function test_walkInterface_signaturesSelectorsAndHash() public view {
-        bytes4[55] memory sel = [
+        bytes4[59] memory sel = [
             IUARegistry.predecessor.selector,
             IUARegistry.generation.selector,
             IUARegistry.chainUid.selector,
@@ -130,7 +134,11 @@ contract RegistryWalkInterfaceIsPinned is Test {
             IUARegistry.requireAuthorized.selector,
             IUARegistry.requirePortable.selector,
             IUARegistry.requirePortableApp.selector,
-            IUARegistry.lineReaches.selector // Task 21 review P3-5: OpenFactory's env check asks it of a later generation (§10)
+            IUARegistry.lineReaches.selector, // Task 21 review P3-5: OpenFactory's env check asks it of a later generation (§10)
+            IUARegistry.pqzRotationCount.selector, // CTR-UA-0078 (owner 2026-12-23): 55 -> 59
+            IUARegistry.pqzRotationPage.selector,
+            IUARegistry.pqzScopedRotationCount.selector,
+            IUARegistry.pqzScopedRotationPage.selector
         ];
         bytes memory all;
         for (uint256 i; i < SIGS.length; ++i) {
@@ -399,6 +407,22 @@ contract RegistryWalkInterfaceIsPinned is Test {
         {
             function(address) external view returns (bool) f53 = r.lineReaches;
             f53;
+        }
+        {
+            function() external view returns (uint256) f54 = r.pqzRotationCount;
+            f54;
+        }
+        {
+            function(uint256, uint256) external view returns (bytes32[] memory) f55 = r.pqzRotationPage;
+            f55;
+        }
+        {
+            function(address) external view returns (uint256) f56 = r.pqzScopedRotationCount;
+            f56;
+        }
+        {
+            function(address, uint256, uint256) external view returns (bytes32[] memory) f57 = r.pqzScopedRotationPage;
+            f57;
         }
     }
 }

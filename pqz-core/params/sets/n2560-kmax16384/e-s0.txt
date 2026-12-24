@@ -22,25 +22,36 @@ omega = 8, eta = 140: P(sqrt ||o(c) c||_1 <= eta) = 0.9143 (the sampled set; ope
 ====================================================================================================
 4. Exactness of the norm proofs per relation (no wrap-around mod q)
 ====================================================================================================
-rel       m1    alpha nbin    s3 e_s0     stdev3 log2 b_ l2: b^2+be^2  JL: 41 N b  (log2; q = 2^50.00)
-burn     178    273.2   17  5.517e+04   2.54e+04   18.80        37.60       37.63  OK
-dr        88    187.7    8  3.791e+04   1.27e+04   18.26        36.51       36.07  OK
-ds        81    197.0    0  3.979e+04   1.27e+04   18.33        36.65       36.02  OK
-reg       80    186.3    0  3.763e+04   1.27e+04   18.25        36.49       35.93  OK
-tx0      180    280.7   18  5.668e+04   2.54e+04   18.84        37.67       37.69  OK
-tx       181    287.9   18  5.814e+04   2.54e+04   18.87        37.75       37.73  OK
-txm160   450    495.3   33      1e+05  5.079e+04   19.66        39.31       39.83  OK
-txm16    466    557.6   33  1.126e+05  5.079e+04   19.83        39.65       40.05  OK
-txm20    182    288.0   19  5.816e+04   2.54e+04   18.87        37.75       37.74  OK
-txm2     184    301.9   19  6.096e+04   2.54e+04   18.94        37.88       37.82  OK
-txm40    186    302.1   21  6.101e+04   2.54e+04   18.94        37.89       37.84  OK
-txm4     190    328.1   21  6.626e+04   2.54e+04   19.06        38.12       37.99  OK
-txm80    274    377.7   25  7.626e+04   2.54e+04   19.27        38.53       38.72  OK
-txm8     282    418.8   25  8.457e+04  5.079e+04   19.41        38.83       38.91  OK
-txs0     260    336.9   18  6.804e+04   2.54e+04   19.10        38.20       38.48  OK
-txs      261    342.9   18  6.925e+04   2.54e+04   19.13        38.25       38.51  OK
+rel       m1  nex    alpha nbin    s3 e_s0     stdev3 log2 b_ l2: b^2+be^2  JL: 41 N b  (log2; q = 2^50.00)
+burn     178  183    273.2   17  5.517e+04   2.54e+04   18.80        37.60       37.67  OK
+dr        88   90    187.7    8  3.791e+04   1.27e+04   18.26        36.51       36.11  OK
+ds        81   84    197.0    0  3.979e+04   1.27e+04   18.33        36.65       36.08  OK
+reg       80   82    186.3    0  3.763e+04   1.27e+04   18.25        36.49       35.96  OK
+tax000   200  207    290.0   37  5.856e+04   2.54e+04   18.88        37.77       37.94  OK
+tax001   202  211    303.8   37  6.135e+04   2.54e+04   18.95        37.90       38.03  OK
+tax010   291  301    351.5   47  7.098e+04   2.54e+04   19.16        38.32       38.75  OK
+tax011   294  307    368.6   47  7.443e+04   2.54e+04   19.23        38.46       38.85  OK
+tax100   280  289    344.7   37  6.961e+04   2.54e+04   19.13        38.27       38.67  OK
+tax101   282  293    356.4   37  7.197e+04   2.54e+04   19.18        38.36       38.73  OK
+tax110   371  383    397.9   47  8.034e+04   2.54e+04   19.34        38.68       39.28  OK
+tax111   374  389    413.0   47   8.34e+04   2.54e+04   19.39        38.79       39.36  OK
+tx0      180  186    280.7   18  5.668e+04   2.54e+04   18.84        37.67       37.73  OK
+tx       181  188    287.9   18  5.814e+04   2.54e+04   18.87        37.75       37.79  OK
+txm160   450  477    495.3   33      1e+05  5.079e+04   19.66        39.31       39.91  OK
+txm16    466  509    557.6   33  1.126e+05  5.079e+04   19.83        39.65       40.18  OK
+txm20    182  189    288.0   19  5.816e+04   2.54e+04   18.87        37.75       37.79  OK
+txm2     184  193    301.9   19  6.096e+04   2.54e+04   18.94        37.88       37.89  OK
+txm40    186  195    302.1   21  6.101e+04   2.54e+04   18.94        37.89       37.91  OK
+txm4     190  203    328.1   21  6.626e+04   2.54e+04   19.06        38.12       38.09  OK
+txm80    274  289    377.7   25  7.626e+04   2.54e+04   19.27        38.53       38.80  OK
+txm8     282  305    418.8   25  8.457e+04  5.079e+04   19.41        38.83       39.02  OK
+txs0     260  268    336.9   18  6.804e+04   2.54e+04   19.10        38.20       38.52  OK
+txs      261  270    342.9   18  6.925e+04   2.54e+04   19.13        38.25       38.56  OK
 binary rows: largest reconstructed integer 2^29 (e_T + E) < q: OK
 row 7 terms |M_i + c_(i-1) - d'_i - d_i - 16 c_i| < 2^19 < q: OK
+R_TX_TAX row 7 with three legs: 2^18 + 2^15 + 5 * 15 + 16 * 2^15 = 819275 < q: OK
+R_TX_TAX rows L, U, F: 3 * 15 * 10^6 + 30 + 2^21 + 2^25 = 80651614 < q: OK
+R_TX_TAX row M: at most 62 < q: OK
 R_DR: e' + E in 29 bits, Delta d + e' < q: OK
 
 ====================================================================================================
@@ -54,6 +65,14 @@ R4 burn    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-12
 R4 dr      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 ds      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 reg     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax000  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax001  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax010  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax011  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax100  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax101  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax110  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax111  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 tx0     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 tx      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 txm160  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
@@ -67,4 +86,4 @@ R4 txm8    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-12
 R4 txs0    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 txs     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 
-GATE (n2560-kmax16384: set checks, exactness and FS rounds of 16 relations): MET
+GATE (n2560-kmax16384: set checks, exactness and FS rounds of 24 relations): MET

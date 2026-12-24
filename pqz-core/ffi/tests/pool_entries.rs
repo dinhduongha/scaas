@@ -118,6 +118,11 @@ fn entries_refuses_schema_violation() {
     );
 }
 
+/// a taxed token's variant: `…-TAX`, `…-TAX-FEE`, `…-TAX-FEE2`
+fn taxed(variant: &str) -> bool {
+    variant.contains("-TAX")
+}
+
 /// `entries.json`'s tokens: `(variant, address, row files)`
 fn tokens(doc: &str) -> Vec<(String, String, Vec<String>)> {
     let key = |s: &str, k: &str| -> Vec<String> {
@@ -158,6 +163,7 @@ fn entries_two_tokens_two_statements() {
     let doc =
         fs::read_to_string(committed.join("entries.json")).expect("the committed entries.json");
     let mut all = tokens(&doc);
+    all.retain(|t| !taxed(&t.0)); // their row 1 is step A
     all.sort_by_key(|(_, _, rows)| rows.len());
     let pick = &all[..2];
     let t = Tmp::new("two", &fixture());
@@ -270,7 +276,7 @@ fn op13_run(name: &str) -> (Tmp, Vec<Tok>) {
     pick.extend(all.iter().find(|t| t.1 == 1).map(|t| t.0.clone()));
     pick.extend(
         all.iter()
-            .filter(|t| t.1 == 0)
+            .filter(|t| t.1 == 0 && !taxed(&t.0))
             .min_by_key(|t| t.4.len())
             .map(|t| t.0.clone()),
     );
@@ -472,4 +478,94 @@ fn entries_offchain_reads_holder_keys() {
         stmt_of(&vectors().join(SET), &rows[0]),
         "the committed step-1 row"
     );
+}
+
+// ------------------------------------------------------------------ the taxed step B (the pqz-tax plan, Task PC6)
+
+/// op 17's six tags, one scripted token each at the design set (none at the other sets yet): step A's `cw` is the taxed
+/// step B's, step A's public `feeB` is 0 exactly where the payment has a fee leg (PPX-0042), and the header names the tag of
+/// the token's suffix and the pool's tax id, never the untaxed one step A names
+#[test]
+fn entries_taxed_step_b_completes_step_a() {
+    use pqz_stmt::pool::{PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2};
+    let dir = vectors().join(SET);
+    let doc = fs::read_to_string(dir.join("entries.json")).expect("the committed entries.json");
+    let committed = toks(&doc);
+    // the stage as built writes the committed rows: a form with a fee leg and one without
+    let pick: Vec<_> = (committed.iter())
+        .filter(|t| t.1 == 0 && taxed(&t.0))
+        .collect();
+    if !pick.is_empty() {
+        let names: Vec<_> = pick.iter().map(|t| t.0.as_str()).collect();
+        let t = Tmp::new("taxed", &fixture());
+        let o = run(&["entries", "--tokens", &names.join(","), "--dir", t.dir()]);
+        assert!(o.status.success(), "{}", text(&o));
+        let fresh = toks(&fs::read_to_string(t.0.join(SET).join("entries.json")).unwrap());
+        assert_eq!(fresh.len(), 2);
+        for (f, c) in fresh.iter().zip(&pick) {
+            assert_eq!(f, *c, "the committed rows");
+        }
+    }
+    let mut tags = std::collections::BTreeSet::new();
+    for (v, _, _, _, rows) in committed.iter().filter(|t| taxed(&t.0)) {
+        let row = |entry: &str| {
+            let (_, line) = rows.iter().find(|r| r.0 == entry).expect("the row");
+            let st = stmt_of(&dir, pool_common::field(line, "rowFile"));
+            (pool_common::field(line, "relation").to_string(), st)
+        };
+        let (_, a) = row("mtxPoolWithdrawStepA");
+        let (rel, b) = row("mtxPoolPayWithTax");
+        let suffix = &v[v.find("-TAX").unwrap()..];
+        assert_eq!(rel, format!("NOTE-OUT{suffix}"), "{v}");
+        assert_eq!(b[240..304], a[432..496], "{v}: cw");
+        let fee_b = u64::from_be_bytes(a[504..512].try_into().unwrap());
+        assert_eq!(fee_b == 0, suffix != "-TAX", "{v}: feeB {fee_b}");
+        let id = if v.contains("-p2-") {
+            PQZH_POOL_TAX_ID_P2
+        } else {
+            PQZH_POOL_TAX_ID_MDS
+        };
+        assert_eq!(b[32..64], id, "{v}: the tax id");
+        assert_ne!(b[32..64], a[32..64], "{v}: step A's id is the untaxed one");
+        tags.insert(b[..32].to_vec());
+    }
+    assert_eq!(tags.len(), if SET == "n2304-kmax4096" { 6 } else { 0 });
+}
+
+/// an opening token has a script as the fee group's own form alone: under any other name its step 1 is refused, as before
+#[test]
+fn entries_refuses_opening_without_fee_group() {
+    let f = fixture();
+    let Some(at) = f.find("-TAX-FEE2\",\n") else {
+        return; // no opening token in the other sets' fixtures
+    };
+    let name = f[f[..at].rfind('"').unwrap() + 1..at].to_string();
+    for (suffix, refused) in [
+        ("-TAX-FEE2", false),
+        ("-TAX-FEE", true),
+        ("-TAX", true),
+        ("", true),
+    ] {
+        let v = format!("{name}{suffix}");
+        let own = format!("\"variant\": \"{name}-TAX-FEE2\"");
+        assert!(f.contains(&own));
+        // the token renamed alone (the plain forms of the name exist already, so its own is marked)
+        let v = if refused {
+            v.replacen("k12-", "k12x-", 1)
+        } else {
+            v
+        };
+        let t = Tmp::new(
+            &format!("opening{suffix}"),
+            &f.replacen(&own, &format!("\"variant\": \"{v}\""), 1),
+        );
+        let o = run(&["entries", "--tokens", &v, "--dir", t.dir()]);
+        assert_eq!(
+            text(&o).contains("STEP1_OPENING_TOKEN"),
+            refused,
+            "{v}: {}",
+            text(&o)
+        );
+        assert_eq!(o.status.success(), !refused, "{v}: {}", text(&o));
+    }
 }

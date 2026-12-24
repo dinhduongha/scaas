@@ -13,7 +13,7 @@
 //! [`Wallet::pqz_scoped_key`]: crate::wallet::Wallet::pqz_scoped_key
 use super::{
     entry_hash, open_kem_seed, opening_blob, own_tag, scoped_key_seed, slot_marked, slot_trivial,
-    Layout,
+    Layout, OpeningBlob,
 };
 use crate::facade::pqz_pack::{unpack, B};
 use crate::keccak;
@@ -269,7 +269,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
         .get(OPEN_KEM)
         .and_then(|s| s.try_into().ok())
         .ok_or(Error::Argument)?;
-    let key = pqzl::keygen(seed32).ok_or(Error::Argument)?;
+    let key = pqzl::try_keygen(seed32)
+        .map_err(|_| Error::InternalFault)?
+        .ok_or(Error::Argument)?;
     Ok([&key.pk[..], &op::open_kem_pk(ok)].concat())
 }
 
@@ -292,11 +294,43 @@ fn amount(d: &[u8; 16]) -> u64 {
         .sum()
 }
 
+/// The amount `t` encrypts to the key of `seed`; the noise wiped. A local fault is [`NOT_CHECKED`], never a claim about `t`.
+fn decrypted(seed: &[u8; 32], t: &[u8]) -> Result<u64, Refused> {
+    let none = Refused::Input("T does not decrypt to an amount");
+    let key = pqzl::try_keygen(seed)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(Refused::Input("the key"))?;
+    let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
+    let (m, mut noise) = pqzl::try_dec_win(&key.s, ct, 0)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(none)?;
+    noise.zeroize();
+    m.iter()
+        .rev()
+        .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
+        .and_then(|v| u64::try_from(v).ok())
+        .ok_or(none)
+}
+
 /// The 64-bit lanes of a stored part, exactly `L` bytes of them.
-fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
+pub(crate) fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
     unpack(p)
         .and_then(|v| v.into_boxed_slice().try_into().ok())
         .ok_or(Refused::Input(what))
+}
+
+/// The op 1 blob of a hidden deposit's sink credit (PQP-0020): `word` the slot `sinkCredit[n]` as read, `code` the blob's code.
+/// `Input` for words that are none; whom it pays is the caller's to check.
+pub(crate) fn sink_blob<'a>(word: &[u8; 32], code: &'a [u8]) -> Result<OpeningBlob<'a>, Refused> {
+    // `PqzPoolStore.SinkCredit`, lowest first: blob(160) ‖ uOff(16) ‖ vOff(16) ‖ consumed(8)
+    let off = |at: usize| usize::from(u16::from_be_bytes([word[at], word[at + 1]]));
+    if (off(10), off(8)) != (U_OFF, V_OFF) {
+        return Err(Refused::Input("the slot is not a sink credit's"));
+    }
+    let Some((&0, data)) = code.split_first() else {
+        return Err(Refused::Input("the blob's code starts with STOP"));
+    };
+    opening_blob(data, LAYOUT).ok_or(Refused::Input("not an opening op 1 blob of this set"))
 }
 
 /// `(uOff, vOff)` of a pending slot word `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`.
@@ -659,22 +693,102 @@ impl PqzKeyHandle {
     /// amount (not reachable from gated parts within `K_MAX` units).
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused> {
         self.debit(d, |seed, t| {
-            let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
-            let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-            let (m, mut noise) =
-                pqzl::dec(&key.s, ct).ok_or(Refused::Input("T does not decrypt to an amount"))?;
-            noise.zeroize();
-            let balance = m
-                .iter()
-                .rev()
-                .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
-                .and_then(|v| u64::try_from(v).ok())
-                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
             Ok(OpenedDebit {
                 t: t.to_vec(),
-                balance,
+                balance: decrypted(seed, t)?,
             })
         })
+    }
+
+    /// The number an auditor link's ciphertext encrypts to this key (PQP-0036). **Only for a ciphertext whose op-14 proof under
+    /// this handle's `pk` was verified by this process** (`facade::pqz_pool`'s `link`, its one caller). Counted in
+    /// [`Self::secret_loads`].
+    pub(crate) fn proven_link(&self, ct: &[u8]) -> Result<u64, Refused> {
+        self.leased(SEED, |s| {
+            let seed: &[u8; 32] = s.try_into().map_err(|_| Refused::KeyRevoked)?;
+            self.loads.fetch_add(1, Ordering::SeqCst);
+            decrypted(seed, ct)
+        })
+    }
+
+    /// Whether this is the auditor key of `ua` at `version` for `token` of the chain (public words).
+    pub(crate) fn is_of(
+        &self,
+        ua: &[u8; 32],
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        version: u64,
+    ) -> bool {
+        (&self.ua, &self.chain_uid, self.version) == (ua, chain_uid, version)
+            && self.token_ok(token)
+    }
+
+    /// The auditor's read of a hidden deposit's sink credit on an opening token (PQP-0020, PQP-0112): `word` the slot
+    /// `sinkCredit[n]` as read (consumed or not), `code` the op blob's code. This handle is the auditor's, at the key version the
+    /// blob records. The amount, or `None`, **unreadable**: one answer for `O_a` that does not open or is not the leg's, a `v_t`
+    /// or `v_a` that is not the leg's re-encryption under `pk_pool` or this key, a recipient slot that holds bytes, and every
+    /// credit whose recipient is not the sink (its own opening is the holder's to check, CLI-SGN-0051). `O_a` alone is opened,
+    /// the ciphertexts compared and never decrypted, the PQZ key unused (ARCH-POS-0013). No verdict: `NotThisHandle` for another
+    /// token or key version, `Input` for words that are not a sink credit's with an auditor copy, and [`NOT_CHECKED`].
+    ///
+    /// **The caller holds the auditor's epoch**: it asks only for a credit whose entry was recorded under the epoch this key is
+    /// the auditor's of. Two epochs' auditors can hold equal versions and no word given here tells them apart: another epoch's
+    /// good credit answers `None`, which is no verdict on it.
+    pub fn read_sink_credit(
+        &self,
+        token: &[u8; 20],
+        word: &[u8; 32],
+        code: &[u8],
+    ) -> Result<Option<u64>, Refused> {
+        self.live()?;
+        let blob = sink_blob(word, code)?;
+        let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
+            return Err(Refused::Input("a credit without an auditor copy"));
+        };
+        if !self.token_ok(token) || version != self.version {
+            return Err(Refused::NotThisHandle);
+        }
+        let sink = crate::pqz_pool_sink();
+        if blob.to_ua != sink {
+            return Ok(None);
+        }
+        let pk_pool: Box<[u8; PK_BYTES]> =
+            crate::facade::pqz_pool::tree::sink_key_of(&self.chain_uid)
+                .ok()
+                .and_then(|k| k.into_boxed_slice().try_into().ok())
+                .ok_or(Refused::Input("no pool of this build's set"))?;
+        let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
+        let (v_t, v_a) = (
+            lanes::<128>(blob.pvt, "P(v_t)")?,
+            lanes::<128>(pva, "P(v_a)")?,
+        );
+        self.leased(OPEN_KEM, |ok| {
+            let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
+            let c = op::Credit {
+                chain_uid: &self.chain_uid,
+                token,
+                u: &u,
+                to: Party {
+                    ua: &sink,
+                    key_version: blob.kv[0],
+                    pk: &pk_pool,
+                    kem_pk: &[], // the sink has no opening key
+                    v: &v_t,
+                    opening: blob.o_t,
+                },
+                auditor: Some(Party {
+                    ua: &self.ua,
+                    key_version: version,
+                    pk: &self.pk,
+                    kem_pk: &self.kem_pk,
+                    v: &v_a,
+                    opening: o_a,
+                }),
+            };
+            // a check that did not run is a refusal, never unreadable: an issuer may exclude an unreadable credit's deposit
+            op::check_auditor_sink(ok, &c).map_err(|_| Refused::Input(NOT_CHECKED))
+        })
+        .map(|d| d.map(|d| amount(&d)))
     }
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the

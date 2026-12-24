@@ -1363,6 +1363,8 @@ static void proving_end_to_end() {
         FAIL("a changed opening proved");
 }
 
+#include "pqz_pool_rows.hpp"
+
 int main(int argc, char **argv) {
     std::map<std::string, void (*)()> tests{
         {"binding_refuses_the_test_only_library", binding_refuses_the_test_only_library},
@@ -1384,7 +1386,20 @@ int main(int argc, char **argv) {
         {"entry_rows", entry_rows},
         {"state_read", state_read},
         {"release_proofs", release_proofs},
-        {"proving_end_to_end", proving_end_to_end}};
+        {"proving_end_to_end", proving_end_to_end},
+        {"pqz_surface_is_full", pqz_surface_is_full},
+        {"pqz_door_refusals", pqz_door_refusals},
+        {"pqz_pool_purposes_refused_on_the_digest_door", pqz_pool_purposes_refused_on_the_digest_door},
+        {"pqz_typed_rows", pqz_typed_rows},
+        {"pqz_typed_ops_and_payment_rows", pqz_typed_ops_and_payment_rows},
+        {"pqz_derivation_rows", pqz_derivation_rows},
+        {"pqz_view_key_rows", pqz_view_key_rows},
+        {"pqz_wire_rows", pqz_wire_rows},
+        {"pqz_published_request_rows", pqz_published_request_rows},
+        {"pqz_asp_rows", pqz_asp_rows},
+        {"pqz_delivery_rows", pqz_delivery_rows},
+        {"pqz_key_handles_in_their_slots", pqz_key_handles_in_their_slots},
+        {"pqz_proves_and_reads", pqz_proves_and_reads}};
     if (argc != 2 || !tests.count(argv[1])) {
         std::fprintf(stderr, "usage: pool_test <name>\n");
         return 2;

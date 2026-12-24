@@ -403,3 +403,38 @@ Future<String> registryCalldata({required String argsJson}) => _loaded(() => g.r
 /// [requestJson] `{named, kemRecords}`, and the import's JSON answer.
 Future<(g.UaPoolView, String)> poolViewImport({required SecretBytes viewKey, required String requestJson}) =>
     _loaded(() => g.poolViewImport(viewKey: viewKey, requestJson: requestJson));
+
+// pqz-pool L3 Task 23 (PQP-0115): the PQZ pool's entry points without a handle, apart from the Zether pool's. The spend and
+// viewing doors are methods of their handles (`UaWallet.pqzPoolSpend`, `UaWallet.pqzPoolViewImport`, `UaPqzPoolSpend.call`,
+// `UaPqzPoolView.call`).
+
+/// An empty handle bundle for a PQZ pool command.
+Future<g.UaPqzPoolHandles> pqzPoolHandlesNew() => _loaded(g.pqzPoolHandlesNew);
+
+/// The PQZ pool's commands: JSON `[{name, doors, keys, fields}]`.
+Future<String> pqzPoolCommands() => _loaded(g.pqzPoolCommands);
+
+/// A free PQZ pool command (door 1): JSON in, JSON out.
+Future<String> pqzPoolCall({required String cmd, required String requestJson, required g.UaPqzPoolHandles h}) =>
+    _loaded(() => g.pqzPoolCall(cmd: cmd, requestJson: requestJson, h: h));
+
+/// The PQZ key of an OFFCHAIN scope ([token] empty: the scope the chain's tokens share; a version outside u64: `UAArgument`).
+Future<g.UaPqzScopedKey> walletPqzScopedKey({
+  required g.UaWallet w,
+  required int account,
+  required int index,
+  required List<int> ua,
+  required List<int> chainUid,
+  required List<int> token,
+  required BigInt version,
+}) => _loaded(
+  () => g.walletPqzScopedKey(
+    w: w,
+    account: account,
+    index: index,
+    ua: ua,
+    chainUid: chainUid,
+    token: token,
+    version: _u64(version),
+  ),
+);

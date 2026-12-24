@@ -124,6 +124,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0045](decisions/ARCH-POS-0045.md) | The node and the verifier service deploy as one compose bundle: two images, two containers, the verdict key in the verifier's only | current | yes |
 | [ARCH-POS-0046](decisions/ARCH-POS-0046.md) | An EVM chain without EIP-2537 refuses classical Zether; no software BLS12-381 verify is built for it | current | yes |
 | [ARCH-POS-0047](decisions/ARCH-POS-0047.md) | A wait caused by what a node answers is a stated limit, never a P0 to P2 finding | current | yes |
+| [ARCH-POS-0048](decisions/ARCH-POS-0048.md) | At a set other than the default, a high gas or size figure is not a finding | current | yes |
 
 ## 2. Node — General
 
@@ -479,6 +480,8 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0034](decisions/CTR-GOV-0034.md) | Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape | current | yes |
 | [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | RELAY_FEE_MIN: bit 33, the minimums of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
 | [CTR-GOV-0036](decisions/CTR-GOV-0036.md) | TAX_ACCOUNT: bit 34, the per-seller tax-account mapping of a taxed confidential payment, contract-only, no scalar and no scope | current | yes |
+| [CTR-GOV-0037](decisions/CTR-GOV-0037.md) | Every payment names its auditor from the token's auditor list; the default is the auditor assigned to the sender's UA, then to its group, then the shared auditor | current | yes |
+| [CTR-GOV-0038](decisions/CTR-GOV-0038.md) | Any role takes any holder; one admin-set holder level per contract: 0 any holder, 1 an msig or a contract, 2 a contract only | current | yes |
 
 ## 17. Contracts — Meta-transactions
 

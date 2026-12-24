@@ -1,0 +1,8 @@
+# m1 mutants at commit 2526e736c (name | outcome | test)
+public-deposit-zero-denomination | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact public_deposit_refused_on_changed_term
+step1-fee-without-beneficiary | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step1_refusal_before_key
+cosign-public-deposit-zero-string | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_public_deposit_over_the_attestation
+step1-native-space-beneficiary | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step1_refusal_before_key
+cosign-request-zero-registered | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_issue -- --exact cosigner_kem_pk_hash_word
+registration-family-twice | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries -- --exact sign_refuses_altered_fields
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

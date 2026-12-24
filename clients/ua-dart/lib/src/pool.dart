@@ -16,6 +16,8 @@ import 'keccak.dart';
 import 'table.dart' show UAError;
 import 'ua.dart' show portableDomainSeparator, purposeTag;
 
+part 'pqz_pool.dart';
+
 UAError _arg([String? why]) => UAError('UAArgument', why);
 Uint8List _k(List<Uint8List> p) => keccak256(p);
 Uint8List _utf8(String s) => Uint8List.fromList(utf8.encode(s));
@@ -66,6 +68,7 @@ const _structs = <String, String>{
   'ZetherPoolAuditorLink':
       'G1 cA,G1 dA,G1 cCp,G1 a1,G1 a2,G1 a3,uint256 zL,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok',
   'ZetherPoolCredit': 'G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW',
+  ..._pqzStructs,
 };
 
 /// The payment records' types `poolTypeString` names beside the pool's own.
@@ -116,6 +119,8 @@ BigInt _uint(Object? v, int bits) {
     x = BigInt.from(v);
   } else if (v is String && RegExp(r'^[0-9]+$').hasMatch(v)) {
     x = BigInt.parse(v);
+  } else if (bits == 256 && v is String && RegExp(r'^0x[0-9a-fA-F]{64}$').hasMatch(v)) {
+    x = BigInt.parse(v.substring(2), radix: 16); // a word as the rows give a `PqzPoolDigest`'s
   } else {
     throw _arg('uint$bits');
   }
@@ -143,6 +148,7 @@ Uint8List _atom(String ty, Object? v) {
   if (ty == 'bytes') return _k([_bytes(v)]);
   if (ty == 'address') return _pad(_sized(v, 20), 32, left: true);
   if (ty.startsWith('bytes')) return _pad(_sized(v, int.parse(ty.substring(5))), 32);
+  if (ty == 'bool') return _w(v is bool ? (v ? BigInt.one : BigInt.zero) : throw _arg(ty));
   if (ty.startsWith('uint')) return _w(_uint(v, int.parse(ty.substring(4))));
   throw _arg(ty);
 }
@@ -190,7 +196,16 @@ Uint8List _deliveryHash(Object? d) {
     for (final k in ['kemCt', 'sealedNote', 'creatorMemo']) _bytes(m[k]),
   ];
   if (scheme == BigInt.zero && parts.every((p) => p.isEmpty)) return Uint8List(32);
-  final head = [_w(BigInt.from(32)), _w(scheme)], tails = <Uint8List>[];
+  return _k(_deliveryAbi(d));
+}
+
+/// `abi.encode(delivery)`.
+List<Uint8List> _deliveryAbi(Object? d, [String ty = 'ZetherPoolDelivery']) {
+  final m = _strict(d, ty);
+  final parts = [
+    for (final k in ['kemCt', 'sealedNote', 'creatorMemo']) _bytes(m[k]),
+  ];
+  final head = [_w(BigInt.from(32)), _w(_uint(m['kemScheme'], 8))], tails = <Uint8List>[];
   var off = 128;
   for (final p in parts) {
     final padded = (p.length + 31) ~/ 32 * 32;
@@ -200,7 +215,7 @@ Uint8List _deliveryHash(Object? d) {
       ..add(_pad(p, padded));
     off += 32 + padded;
   }
-  return _k([...head, ...tails]);
+  return [...head, ...tails];
 }
 
 /// ZAP-0019: `keccak256(abi.encode(link.cA, link.dA, link.cCp))`, zero when the token's link is off.
@@ -258,13 +273,14 @@ T? _frozen<T>(T? v) => switch (v) {
 
 /// What a builder gives: the statement struct, its digest and `ctx` (a statement struct only); the signed struct, its
 /// struct hash, digest and the purpose it is signed under (a signed struct only); [record] role 1's
-/// `ZetherPoolCustodyDeposit`; [token] the domain's contract (the ASP root's shown token). Every map and byte string is an
-/// unmodifiable copy taken when it is built.
+/// `ZetherPoolCustodyDeposit`; [attested] the struct a PQZ custody attestation is over; [token] the domain's contract (the ASP
+/// root's shown token). Every map and byte string is an unmodifiable copy taken when it is built.
 class PoolTyped {
   final String? statementType, signedType;
   final Map? statement, signed, record;
   final Uint8List? statementDigest, structHash, signedDigest, purpose, token;
   final BigInt? ctx;
+  final PoolTyped? attested;
   PoolTyped._({
     this.statementType,
     Map? statement,
@@ -276,6 +292,7 @@ class PoolTyped {
     Uint8List? purpose,
     Map? record,
     Uint8List? token,
+    this.attested,
   }) : statement = _frozen(statement),
        statementDigest = _frozen(statementDigest),
        signed = _frozen(signed),
@@ -427,7 +444,7 @@ PoolTyped poolTypedExclude(Uint8List router, BigInt chainId, Uint8List chainUid,
   );
 }
 
-PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record}) {
+PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record, PoolTyped? attested}) {
   final sh = _hashStruct(ty, m);
   return PoolTyped._(
     signedType: ty,
@@ -436,6 +453,7 @@ PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record}) {
     signedDigest: _digest(portableDomainSeparator, sh),
     purpose: purpose,
     record: record,
+    attested: attested,
   );
 }
 
@@ -508,17 +526,17 @@ bool _only(Map s, List<String> keys) => s.length == keys.length && keys.every(s.
 
 /// Role 1 shows the payee its record binds (the five terms, or `null`: "self"), each compared through the signed
 /// `recordDigest`, never through the record alone; roles 2 and 3 the record's digest.
-bool _custodyShown(PoolTyped t, Map s) {
+bool _custodyShown(PoolTyped t, Map s, String recordType, Map noPayee) {
   if (t.signed!['role'] != 1) return _only(s, const ['fields']) && _fieldsShown(t, s);
   final rec = t.record, p = s['payee'];
   if (rec == null) return false;
   final signed = _sized(t.signed!['recordDigest'], 32);
-  Uint8List h(Map terms) => _hashStruct('ZetherPoolCustodyDeposit', {...rec, ...terms});
-  final self = _same(h(_noPayee), signed);
+  Uint8List h(Map terms) => _hashStruct(recordType, {...rec, ...terms});
+  final self = _same(h(noPayee), signed);
   return _only(s, const ['fields', 'payee']) &&
       _fieldsShown(t, s) &&
       (p == null) == self &&
-      _same(h(p == null ? _noPayee : _named(p, _payeeNames)), signed);
+      _same(h(p == null ? noPayee : _named(p, _payeeNames)), signed);
 }
 
 const _payeeNames = ['recipient', 'kemVersion', 'kemPkHash', 'k', 'aK'];
@@ -551,7 +569,7 @@ bool _check(String row, PoolTyped t, Map s) => switch (row) {
         _only(s, const ['fields', 'zeroLimit']) &&
         _fieldsShown(t, s) &&
         s['zeroLimit'] == _sized(t.signed!['kemPkHash'], 32).every((x) => x == 0),
-  'custody' => t.signedType == 'ZetherPoolCustody' && _custodyShown(t, s),
+  'custody' => t.signedType == 'ZetherPoolCustody' && _custodyShown(t, s, 'ZetherPoolCustodyDeposit', _noPayee),
   _ => false,
 };
 
@@ -562,10 +580,12 @@ bool _check(String row, PoolTyped t, Map s) => switch (row) {
 /// `true`), `zeroLimit` (a published request, `true` exactly when its `kemPkHash` is zero), `payee` (custody role 1).
 /// Every shown term equal to the struct's: the digest to sign; any term differing, missing or extra: `UAArgument` and
 /// no digest. The view key export's row is no struct's (ua-dart-frb's).
-PoolShown poolShown(String row, PoolTyped t, Object? shown) {
+PoolShown poolShown(String row, PoolTyped t, Object? shown) => _shown(shown, (s) => _check(row, t, s), t);
+
+PoolShown _shown(Object? shown, bool Function(Map) check, PoolTyped t) {
   bool ok;
   try {
-    ok = shown is Map && _check(row, t, shown);
+    ok = shown is Map && check(shown);
   } on UAError {
     ok = false;
   }

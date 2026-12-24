@@ -580,7 +580,7 @@ abstract contract PqzPoolLayer is PqzLayer {
     /// @notice §6's deferred fee and ruling 16's deferred payout, before the proof: whether `fee`'s recipient `feeTo` is
     ///         refused by a decision (`_feeToDecision`); then, where `pays` or that fee goes to it, the payout's recipient `to`
     ///         passes the receiver check or is frozen, else `PoolRecipientRefused(to)` with nothing consumed.
-    function _deferred(bytes32 to, bool pays, bytes32 feeTo, uint64 fee) private view returns (bool r) {
+    function _deferred(bytes32 to, bool pays, bytes32 feeTo, uint64 fee) internal view returns (bool r) {
         r = _refused(feeTo, fee);
         if ((pays || r) && !_regReceives(to, true)) revert IPqzPool.PoolRecipientRefused(to);
     }
@@ -592,7 +592,7 @@ abstract contract PqzPoolLayer is PqzLayer {
 
     /// @notice A deferred fee out of `SHIELD_POOL`: to `feeTo`, or, refused (`r`), to the payout's recipient `to`'s public
     ///         balance with `PoolFeeRedirected(nf, feeTo, to, fee)`; nothing is burned.
-    function _payFee(PqzPoolDigest calldata nf, bytes32 feeTo, uint64 fee, bytes32 to, bool r) private {
+    function _payFee(PqzPoolDigest calldata nf, bytes32 feeTo, uint64 fee, bytes32 to, bool r) internal {
         if (!r) {
             _fromPool(feeTo, fee);
             return;
@@ -634,7 +634,7 @@ abstract contract PqzPoolLayer is PqzLayer {
 
     /// @notice A view whose answer a linked pool library builds from this call's own arguments (a statement view): this
     ///         call's calldata under `lib`'s entry `sel` (the same ABI), its return or revert data this call's (`_view`'s form).
-    function _lib(address lib, bytes4 sel) private view {
+    function _lib(address lib, bytes4 sel) internal view {
         function(address, bytes4) f = _libRaw;
         function(address, bytes4) view v;
         assembly ("memory-safe") {
@@ -669,11 +669,16 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (block.number > validUntilBlock) revert IPqzPool.PoolExpired();
     }
 
+    /// @notice The id a verdict on a proof of `op` names: `poolPsid`; the taxed payment's own on kinds 12 / 13 (PPX-0042).
+    function _poolPsidOf(uint8) internal view virtual returns (bytes32) {
+        return PqzPoolStore.layout().psid;
+    }
+
     /// @notice PQP-0060: a pool proof of `op` (8–12, 14) over `statement` (built by the token) and the calldata `proof`. A
     ///         `PRECOMPILE` token calls the precompile with `op ‖ len(statement) ‖ statement ‖ proof` and never reads
     ///         `pqzVerdict`: the word 1 accepts, any other word is `ProofRejected()`, a failed call or an answer that is no
     ///         word `UAVerifyGas` (op 1's rule, `PqzCore.verdict`). An `OFFCHAIN` token never calls it: the verdict of its
-    ///         verifier over the statement's and the proof's hashes, field 2 compared with `poolPsid` (PQP-0061).
+    ///         verifier over the statement's and the proof's hashes, field 2 compared with `_poolPsidOf(op)` (PQP-0061).
     function _poolVerify(
         uint8 op,
         bytes memory statement,
@@ -684,12 +689,7 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (s.pqzVerifyMode == PqzCore.OFFCHAIN) {
             PqzCore.Env memory e = _envOf(0);
             PqzPoolStmtLib.requireVerdict(
-                keccak256(statement),
-                keccak256(proof),
-                pqzVerdict,
-                PqzPoolStore.layout().psid,
-                e.registry,
-                e.domainSeparator
+                keccak256(statement), keccak256(proof), pqzVerdict, _poolPsidOf(op), e.registry, e.domainSeparator
             );
             return;
         }

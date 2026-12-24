@@ -38,4 +38,19 @@ disp-custody-role-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 36 mutants, 36 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # 19 mutants at commit f4d5fef7c (name | outcome | test)
 disp-kemversion-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display kem_version_row
+# 19 mutants at commit 2526e736c (name | outcome | test)
+disp-pubreq-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display published_request_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 19 mutants at commit 8ece853d2 (name | outcome | test)
+excl-purpose-zether-pool | not loaded | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display exclusion_row
+disp-kemgroup-terms-unrequired | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_kem_version_row
+disp-kemgroup-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_kem_version_row
+kemgroup-ua-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_kem_version_row
+kemgroup-hash-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_kem_version_row
+disp-pubreq-group-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_published_request_row
+pubreq-group-ua-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_published_request_row
+pubreq-group-word-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display group_published_request_row
+8 mutants, 7 killed, 0 survived (0 killed elsewhere), 1 not loaded
+# 19 mutants at commit 9efdd100f (name | outcome | test)
+excl-purpose-zether-pool | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display exclusion_row
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

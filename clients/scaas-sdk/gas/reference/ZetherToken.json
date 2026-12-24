@@ -981,7 +981,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 994000,
-      "measured": 993711,
+      "measured": 993689,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -990,7 +990,7 @@
       },
       "regular": {
         "gas": 309000,
-        "measured": 308271,
+        "measured": 308249,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal_regular,zether_mtxRollOverSigned_fresh_normal_reg_regular,zether_mtxRollOverSigned_fresh_wrapped_regular,zether_mtxRollOverSigned_fresh_wrapped_reg_regular"
       }
     },
@@ -999,7 +999,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 896000,
-      "measured": 895791,
+      "measured": 895769,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal,zether_mtxRollOverSigned_used_normal_reg,zether_mtxRollOverSigned_used_wrapped,zether_mtxRollOverSigned_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1008,7 +1008,7 @@
       },
       "regular": {
         "gas": 309000,
-        "measured": 308271,
+        "measured": 308249,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal_regular,zether_mtxRollOverSigned_used_normal_reg_regular,zether_mtxRollOverSigned_used_wrapped_regular,zether_mtxRollOverSigned_used_wrapped_reg_regular"
       }
     },
@@ -1017,7 +1017,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 340000,
-      "measured": 339683,
+      "measured": 339661,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal,zether_mtxSetRollOverMode_fresh_normal_reg,zether_mtxSetRollOverMode_fresh_wrapped,zether_mtxSetRollOverMode_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1026,7 +1026,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143843,
+        "measured": 143821,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal_regular,zether_mtxSetRollOverMode_fresh_normal_reg_regular,zether_mtxSetRollOverMode_fresh_wrapped_regular,zether_mtxSetRollOverMode_fresh_wrapped_reg_regular"
       }
     },
@@ -1035,7 +1035,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 242000,
-      "measured": 241763,
+      "measured": 241741,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal,zether_mtxSetRollOverMode_used_normal_reg,zether_mtxSetRollOverMode_used_wrapped,zether_mtxSetRollOverMode_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1044,7 +1044,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143843,
+        "measured": 143821,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal_regular,zether_mtxSetRollOverMode_used_normal_reg_regular,zether_mtxSetRollOverMode_used_wrapped_regular,zether_mtxSetRollOverMode_used_wrapped_reg_regular"
       }
     },
@@ -1219,11 +1219,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 11494000,
-      "measured": 11493826,
+      "measured": 11493804,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_bundle_first",
       "regular": {
         "gas": 5913000,
-        "measured": 5912386,
+        "measured": 5912364,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_bundle_first_regular"
       },
       "variant": "plonk.all.no-delivery.bundle.note-first.no-label"
@@ -1233,11 +1233,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 8253000,
-      "measured": 8252386,
+      "measured": 8252364,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_bundle",
       "regular": {
         "gas": 5903000,
-        "measured": 5902306,
+        "measured": 5902284,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_bundle_regular"
       },
       "variant": "plonk.all.no-delivery.bundle.note-next.no-label"
@@ -1247,11 +1247,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 11586000,
-      "measured": 11585884,
+      "measured": 11585862,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_compact_first",
       "regular": {
         "gas": 5795000,
-        "measured": 5794834,
+        "measured": 5794812,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_compact_first_regular"
       },
       "variant": "plonk.all.no-delivery.compact.note-first.no-label"
@@ -1261,11 +1261,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 20446000,
-      "measured": 20445807,
+      "measured": 20445785,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_creator_delivery_first",
       "regular": {
         "gas": 8684000,
-        "measured": 8683167,
+        "measured": 8683145,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositHidden_fresh_creator_delivery_first_regular"
       },
       "variant": "plonk.derived.delivery-memo.bundle.note-first.label-first"
@@ -1275,11 +1275,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 7099000,
-      "measured": 7098159,
+      "measured": 7098137,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_all_first",
       "regular": {
         "gas": 2986000,
-        "measured": 2985519,
+        "measured": 2985497,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_all_first_regular"
       },
       "variant": "all.no-delivery.note-first.no-label"
@@ -1289,11 +1289,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 3563000,
-      "measured": 3562959,
+      "measured": 3562937,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_all",
       "regular": {
         "gas": 2976000,
-        "measured": 2975439,
+        "measured": 2975417,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_all_regular"
       },
       "variant": "all.no-delivery.note-next.no-label"
@@ -1303,11 +1303,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 13068000,
-      "measured": 13067655,
+      "measured": 13067633,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_chain_derived_first",
       "regular": {
         "gas": 5724000,
-        "measured": 5723655,
+        "measured": 5723633,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_chain_derived_first_regular"
       },
       "variant": "derived.no-delivery.note-first.label-first"
@@ -1317,11 +1317,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 6389000,
-      "measured": 6388935,
+      "measured": 6388913,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_chain_derived",
       "regular": {
         "gas": 5704000,
-        "measured": 5703495,
+        "measured": 5703473,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolDepositPublic_fresh_chain_derived_regular"
       },
       "variant": "derived.no-delivery.note-next.label-next"
@@ -1387,11 +1387,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 7771000,
-      "measured": 7770881,
+      "measured": 7770793,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_all,zether_mtxPoolWithdrawHidden_fresh_pending_first",
       "regular": {
         "gas": 4050000,
-        "measured": 4049921,
+        "measured": 4049833,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_all_regular,zether_mtxPoolWithdrawHidden_fresh_pending_first_regular"
       },
       "variant": "all.lineage.no-link.no-delivery.bundle.first"
@@ -1401,11 +1401,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 6244000,
-      "measured": 6243319,
+      "measured": 6243231,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_pendc_only",
       "regular": {
         "gas": 3894000,
-        "measured": 3893239,
+        "measured": 3893151,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_pendc_only_regular"
       },
       "variant": "all.lineage.no-link.no-delivery.bundle.pendc"
@@ -1415,11 +1415,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 5637000,
-      "measured": 5636808,
+      "measured": 5636720,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_pending_full",
       "regular": {
         "gas": 3875000,
-        "measured": 3874248,
+        "measured": 3874160,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_pending_full_regular"
       },
       "variant": "all.lineage.no-link.no-delivery.bundle.full"
@@ -1429,11 +1429,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 6665000,
-      "measured": 6664212,
+      "measured": 6664124,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_compact",
       "regular": {
         "gas": 3738000,
-        "measured": 3737322,
+        "measured": 3737234,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_compact_regular"
       },
       "variant": "all.lineage.no-link.no-delivery.compact.first"
@@ -1443,11 +1443,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 7891000,
-      "measured": 7890470,
+      "measured": 7890382,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_link",
       "regular": {
-        "gas": 4094000,
-        "measured": 4093010,
+        "gas": 4093000,
+        "measured": 4092922,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_link_regular"
       },
       "variant": "all.lineage.link.no-delivery.bundle.first"
@@ -1457,11 +1457,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 11908000,
-      "measured": 11907583,
+      "measured": 11907495,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_integrated,zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot",
       "regular": {
         "gas": 4465000,
-        "measured": 4464133,
+        "measured": 4464045,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolWithdrawHidden_fresh_integrated_regular,zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot_regular"
       },
       "variant": "derived.creator.link.delivery-memo.bundle.first"
@@ -1471,11 +1471,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 824000,
-      "measured": 823885,
+      "measured": 823863,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolRagequit_fresh_creator,zether_mtxPoolRagequit_fresh_public",
       "regular": {
         "gas": 629000,
-        "measured": 628045,
+        "measured": 628023,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolRagequit_fresh_creator_regular,zether_mtxPoolRagequit_fresh_public_regular"
       },
       "variant": "public"
@@ -1485,11 +1485,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 824000,
-      "measured": 823865,
+      "measured": 823843,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolRagequit_fresh_hidden_source",
       "regular": {
         "gas": 629000,
-        "measured": 628025,
+        "measured": 628003,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolRagequit_fresh_hidden_source_regular"
       },
       "variant": "hidden"
@@ -1499,11 +1499,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 302000,
-      "measured": 301592,
+      "measured": 301570,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolSetAspRoot_fresh_first,zether_mtxPoolSetAspRoot_fresh_next",
       "regular": {
         "gas": 106000,
-        "measured": 105752,
+        "measured": 105730,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolSetAspRoot_fresh_first_regular,zether_mtxPoolSetAspRoot_fresh_next_regular"
       }
     }

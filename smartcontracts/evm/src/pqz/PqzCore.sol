@@ -70,7 +70,7 @@ library PqzCore {
         ZetherTypes.DisclosureMode disclosureMode;
         ZetherTypes.AuditorMode auditorMode;
         uint8 pqzVerifyMode; // group 3f (spec §3): byte 22 of slot 0, `PRECOMPILE` 0 / `OFFCHAIN` 1, written by `init` only
-        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 for the next debit (`init`, bit 24's setter)
+        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 / `NONE_FEE` 2 for the next debit (`init`, bit 24's setter)
         // the three-key model (CTR-PQZ-0037), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
         // `pqzOwnKey` false: `offchain-shared`, scope 0; true: `offchain-token`, scope the token) and the sealed opening
         bool pqzOwnKey;
@@ -120,8 +120,40 @@ library PqzCore {
         bytes32 pendingAuditorUA;
         /// @dev Epoch → the auditor UA of that epoch, for every epoch below `auditorEpoch` (written once, at the epoch's end).
         mapping(uint32 => bytes32) auditorUAs;
-        /// @dev The epoch of an audited transfer (op 1, op 7 with `auditorOn = 1`) made at `auditorEpoch != 0` (absent: 0).
+        /// @dev The epoch of an audited transfer (op 1, op 7, op 16 with `auditorOn = 1`) made at `auditorEpoch != 0` (absent: 0).
         mapping(bytes32 => uint32) entryAuditorEpoch;
+        /// @dev PTX-0034: the record of each blob of a taxed payment (op 16), written once by the payment.
+        mapping(address => TaxedBlob) taxedBlobs;
+        /// @dev PTX-0034: the public fee of a taxed payment's landing by `entryRef`, written under `proofStore` `NONE_FEE` only.
+        mapping(bytes32 => TaxedFee) taxedFees;
+    }
+
+    /// @dev PTX-0034, one word: what places every object of a taxed payment's blob (`part` 1 the main blob, 2 the fee blob), its
+    ///      class, the auditor epoch of its landing (0 with the auditor off) and the other blob (a main blob without one: 0).
+    ///      PPX-0044 keeps the word: `part`'s low two bits are the part, `PART_POOL` a taxed pool payout, `PART_FEE_SHARED` its
+    ///      fee leg in the main blob.
+    struct TaxedBlob {
+        address other;
+        uint32 auditorEpoch;
+        uint8 taxClass;
+        uint8 part;
+        bool opening;
+        bool auditorOn;
+        bool feeLeg;
+        bool envelope0;
+        bool envelope1;
+        bool sealedRef;
+    }
+
+    uint8 internal constant PART = 3;
+    uint8 internal constant PART_POOL = 4;
+    uint8 internal constant PART_FEE_SHARED = 8;
+
+    /// @dev PTX-0034, one word: the statement's fee word and the verifier fee in it.
+    struct TaxedFee {
+        uint64 fee;
+        uint64 verifierFee;
+        bool stored;
     }
 
     /// @dev Group 3h (pqz-proof-path spec §2.2, PP-2): `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)`
@@ -273,9 +305,11 @@ library PqzCore {
     ///      D3, final review I1).
     uint256 internal constant ACC_MARK = 1 << 255;
     uint8 internal constant RECORD = 1; // a debit record's `flags`: written
-    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit.
+    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit. `NONE_FEE`
+    ///         (PTX-0034): as `NONE` on every built debit; a taxed payment also keeps the fee of its landing in state.
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
+    uint8 internal constant NONE_FEE = 2;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;
@@ -352,18 +386,19 @@ library PqzCore {
     ///      the code hash of their pointers (already read, warm): equal keys under one randomness cancel the masks. Reverts
     ///      `KeyReused` naming the UA of the later key of the pair.
     function _distinct(Op memory o) internal view {
-        uint256 m = o.op == 7 ? o.legs : 1;
+        bool many = o.op != 1; // op 7, op 16: `keys` / `rec`
+        uint256 m = many ? o.legs : 1;
         uint256 n = 1 + m + o.auditorOn;
         bytes32[] memory h = new bytes32[](n);
         h[0] = o.keyF.codehash;
         for (uint256 j; j < m; ++j) {
-            h[1 + j] = (o.op == 7 ? o.keys[j] : o.keyT).codehash;
+            h[1 + j] = (many ? o.keys[j] : o.keyT).codehash;
         }
         if (o.auditorOn == 1) h[n - 1] = o.keyA.codehash;
         for (uint256 i = 1; i < n; ++i) {
             for (uint256 k; k < i; ++k) {
                 if (h[k] == h[i]) {
-                    revert IPqzToken.KeyReused(i > m ? $().auditorUA : o.op == 7 ? o.rec[i - 1] : o.to);
+                    revert IPqzToken.KeyReused(i > m ? $().auditorUA : many ? o.rec[i - 1] : o.to);
                 }
             }
         }
@@ -938,15 +973,49 @@ library PqzCore {
     ) internal view returns (bytes memory buf) {
         // CTR-PQZ-0014's Change: one kind, `SENDER_S`, on an opening token (no disclosure path applies `s` to a leg)
         if (kind != 0 && kind <= 2 && $().pqzOpening) revert IPqzToken.OpUnsupported();
-        bytes memory bundle = _bundleOf(ref);
-        if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(bundle.length);
-        (uint256 uOff, uint256 vOff, bytes32 owner) = _legOf(bundle, ref, j, kind);
+        (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w) = _discLeg(ref, j, amount, kind);
         buf = _buffer(kind == 0 ? 4 : 5, DISCLOSE, proofLen);
-        // the kind word `OpeningKind + 256·w` (R0-1, pqz-stmt DW_KIND): w = j mod S_AUD, the auditor copy's coefficient
-        // window, for AUDITOR (the bundle has the copies: `_legOf`); 0 for SENDER_S / RECEIVER_X
-        _discHead(buf, ref, amount, uint256(kind) + (kind == 2 ? 256 * (j % PqzSet.S_AUD) : 0), e);
+        // the kind word `OpeningKind + 256·w` (R0-1, pqz-stmt DW_KIND): w the auditor copy's coefficient window, for AUDITOR
+        // (the entry has the copies); 0 for SENDER_S / RECEIVER_X
+        _discHead(buf, ref, amount, uint256(kind) + (kind == 2 ? 256 * w : 0), e);
         _key(buf, 288, _discKey(e.registry, owner, keyVersion));
         _discCt(buf, bundle, uOff, vOff);
+    }
+
+    /// @dev Leg `j` of `ref`: the bytes that hold it, its offsets, its owner and the window of its auditor copy (`j mod S_AUD`).
+    ///      A taxed entry is told by its record before any shape is read from a length (PTX-0034).
+    function _discLeg(bytes32 ref, uint256 j, uint256 amount, uint8 kind)
+        internal
+        view
+        returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
+    {
+        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]];
+        if (t.part & PART == 1) {
+            if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(kind);
+            return _taxedLeg(t, ref, j, kind);
+        }
+        bundle = _bundleOf(ref);
+        if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(bundle.length);
+        (uOff, vOff, owner) = _legOf(bundle, ref, j, kind);
+        w = j % PqzSet.S_AUD;
+    }
+
+    /// @dev PTX-0034's offsets: legs 0 (the payee) and 1 (the tax account) in the main blob, leg 2 (the fee payee) in the fee blob,
+    ///      or after them in the main blob of a pool payout that shares their group (PPX-0043); the auditor copy's window is the
+    ///      leg's index in its group (0, 1, then 0 or 2). `BadPayload` for a leg or a copy the entry lacks.
+    function _taxedLeg(TaxedBlob memory t, bytes32 ref, uint256 j, uint8 kind)
+        internal
+        view
+        returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
+    {
+        if (j > 2 || (j == 2 && !t.feeLeg) || (kind == 2 && !t.auditorOn)) revert IPqzToken.BadPayload(j);
+        uint256 ls = 32 + PqzCt.VP * (t.auditorOn ? 2 : 1);
+        bool apart = j == 2 && t.part & PART_FEE_SHARED == 0;
+        (w, uOff) = apart ? (0, 0) : (j, 16);
+        vOff = uOff + PqzCt.PKP + ls * w;
+        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref], 0, vOff + ls);
+        assembly ("memory-safe") { owner := mload(add(bundle, add(vOff, ls))) }
+        if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorAt(t.auditorEpoch));
     }
 
     /// @dev `R` of the entry's op blob (`UnknownEntry` without one).
@@ -1235,8 +1304,16 @@ library PqzCore {
     /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-0041's `PqzRollOver`): a refusal
     ///         `AuthRejected`, a starved check `UAVerifyGas`.
     function requireHolder(address registry, bytes32 ua, bytes32 d, IUARegistry.UASig calldata authSig) internal view {
+        requireSigned(registry, ua, UAKinds.PURPOSE_ZETHER_AUTH, d, authSig);
+    }
+
+    /// @notice `requireHolder` under `purpose` (a taxed payment's `PqzTaxAuth` has its own, PTX-0032).
+    function requireSigned(address registry, bytes32 ua, bytes32 purpose, bytes32 d, IUARegistry.UASig calldata authSig)
+        internal
+        view
+    {
         uint256 g = gasleft();
-        try IUARegistry(registry).requireAuthorized(ua, UAKinds.PURPOSE_ZETHER_AUTH, d, authSig) {}
+        try IUARegistry(registry).requireAuthorized(ua, purpose, d, authSig) {}
         catch (bytes memory err) {
             if (
                 (err.length == 4 && bytes4(err) == UAKinds.UAVerifyGas.selector)
@@ -1560,10 +1637,15 @@ library PqzCore {
     ///      copied from the buffer the proof was checked over, `proof` the calldata proof; under `NONE` nothing. Every debit
     ///      form and both proof systems; `blob` the debit's op blob (`Debited`'s, the account's `accBlob` now).
     function _logProof(Op memory o, bytes memory buf, bytes calldata proof) internal {
+        _logHeader(o, buf, proof, HEADER);
+    }
+
+    /// @dev `_logProof` with the statement's first `len` bytes (a taxed payment's 1,024: the header and the rule block, PTX-0034).
+    function _logHeader(Op memory o, bytes memory buf, bytes calldata proof, uint256 len) internal {
         PqzStorage storage s = $();
         if (s.proofStore != LOG) return;
-        bytes memory h = new bytes(HEADER);
-        assembly ("memory-safe") { mcopy(add(h, 32), add(buf, 37), 640) }
+        bytes memory h = new bytes(len);
+        assembly ("memory-safe") { mcopy(add(h, 32), add(buf, 37), len) }
         emit IPqzToken.PqzDebitProof(s.acct[o.from][o.kv].accBlob, o.from, o.sendCounter, h, proof);
     }
 

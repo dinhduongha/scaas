@@ -8,12 +8,18 @@
 use pqz_ffi::pool::hash::{self as h, PoolMatrix, PoolSet};
 use serde_json::Value;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
         env!("CARGO_MANIFEST_DIR")
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn num(v: &Value) -> u64 {
     match v {
@@ -76,7 +82,7 @@ fn pool_hash_all_sets() {
 }
 
 #[cfg(feature = "vectors")]
-mod v {
+pub(crate) mod v {
     use super::*;
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,
@@ -223,8 +229,8 @@ mod v {
     /// Every row of seeds.json at the three pool sets, recomputed: `poolSeed`, every table line, the addresses and the
     /// chain per hash instance, the family-2 KEM root and per-version seeds, the sampler row, the chain over notes.json's
     /// secrets and the step-1 recovery rows (the credit re-encrypted at the build's own set). The count asserted.
-    #[test]
-    fn seeds_rows() {
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    pub(crate) fn seeds_rows() {
         let seed = bip39();
         let wal = wallet();
         let own = PoolSet::from_name(pqz_ffi::stmt::SET);

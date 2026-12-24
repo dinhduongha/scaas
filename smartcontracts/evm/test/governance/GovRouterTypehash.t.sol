@@ -336,6 +336,67 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_TAX_RECIPIENT, 0xc10f95c0e8a37899cad41fe81819491e96a5126ad3a4eec8310556b16cfa8063);
     }
 
+    /// The taxed confidential payment (PTX-0005 to PTX-0008): the six ops of its configuration.
+    function test_uaSetConfTaxClassTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_CONF_TAX_CLASS,
+            keccak256(
+                "UASetConfTaxClass(bytes32 from,address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_CONF_TAX_CLASS, 0xb7d0c949ee8c1a5f3f112b946f6719b77e344935fada968ff3efb4f1ed067434);
+    }
+
+    function test_uaRetireConfTaxClassTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_RETIRE_CONF_TAX_CLASS,
+            keccak256(
+                "UARetireConfTaxClass(bytes32 from,address target,uint8 taxClass,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_RETIRE_CONF_TAX_CLASS, 0x12168b1d7393eeb4b6a6f109bfde1cd821bdf8f549963f47bf7ba8e431d46870);
+    }
+
+    function test_uaSetConfMinAmtTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_CONF_MIN_AMT,
+            keccak256(
+                "UASetConfMinAmt(bytes32 from,address target,uint64 minAmt,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_CONF_MIN_AMT, 0x49d0c0231597fcc92bca147a100727eda76b3dd444098d75bec72073d0257c45);
+    }
+
+    function test_uaSetConfFeeFloorsTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_CONF_FEE_FLOORS,
+            keccak256(
+                "UASetConfFeeFloors(bytes32 from,address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_CONF_FEE_FLOORS, 0x9519f1066700d165286c08454ba130f04b5b8190bd1795bc8f3527abe54fcd14);
+    }
+
+    function test_uaSetConfTaxAccountTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_CONF_TAX_ACCOUNT,
+            keccak256(
+                "UASetConfTaxAccount(bytes32 from,address target,bytes32 account,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_CONF_TAX_ACCOUNT, 0x1913fdcbdb54a6a0bdb690f8296852fe4a1452222abe0ac2ea8bf7a4da9f62ae);
+    }
+
+    function test_uaSetTaxAccountOfTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_TAX_ACCOUNT_OF,
+            keccak256(
+                "UASetTaxAccountOf(bytes32 from,address target,bytes32 seller,bytes32 account,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_TAX_ACCOUNT_OF, 0xb035789de994ad4ee00f2b95535d64e2c52705731ba58a9b1f05d2a6f54f4381);
+    }
+
     /// Group 3f (PQZ verifier mode spec §4.2): the PQZ verifier UA's three owner ops.
     function test_uaPqzSetVerifierTypehashIsPinned() public pure {
         assertEq(

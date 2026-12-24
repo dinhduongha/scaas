@@ -16,9 +16,9 @@ The check fails when (RFP-0008 points 1-4):
    `fn`, `func`, `function`, `void` + name + `(`, `test(` + a quoted title starting with it, or a name of a CMake
    `foreach(t ...)` list of tests; a name inside another name, a comment or a string is none, by the file's language).
 
-Scope today (zether-pool L3 Task 26, controller call 26a): the lists of the zether-pool L3 layer. S6's own round adds
-the lines of every other file and then widens FILES to the whole tree (outside legacy/). Its self-test:
-scripts/test_vector_refusals.py. UNAUDITED tooling."""
+Scope today: the lists of the zether-pool L3 layer (its Task 26, controller call 26a) and of the pqz-pool L3 layer (its
+Task 25). S6's own round adds the lines of every other file and then widens FILES to the whole tree (outside legacy/).
+Its self-test: scripts/test_vector_refusals.py. UNAUDITED tooling."""
 
 import argparse
 import json
@@ -96,6 +96,37 @@ _REQ = (
     f"{_QT}::test_delivery_rows",
     f"{_FRB}::delivery_rows",
 )
+
+# pqz-pool L3 Task 25 (P-8, P-22): the PQZ pool's readers. ua-py runs ua-c's own reader (its class `PqzPool` on this
+# binding's door); ua-qt the C++ readers in its own build; ua-dart has no call for these lists (its own readers, of the
+# typed rows, the digests and the display check, are in docs/clients/ua-libraries.md). A binding's build links one pool
+# set and refuses another's token (PqzSetMismatch): a set's rows are its own build's. Every wrapper's tests build _SET; CI
+# also runs ua-c's, ua-cxx's and ua-dart-frb's readers over a build at each other set (.github/workflows/ci.yml).
+_QC, _QCXX, _QCS = "tests/pqz_pool_rows.py", "tests/pqz_pool_rows.hpp", "Scaas.Ua.Tests/PqzPoolTests.cs"
+_QGO, _QFRB = "wallet/pqz_pool_test.go", "test/pqz_pool_test.dart"
+_SET = "n2304-kmax4096"
+
+
+def pqz_wrappers(name):
+    """The wrappers' readers of `name` (snake case), in [`readers`]' order from ua-c on."""
+    camel = "".join(w.capitalize() for w in name.split("_"))
+    return (
+        f"{_QC}::test_{name}",
+        f"{_QCXX}::pqz_{name}",
+        f"{_QTC}::pqz_{name}",
+        f"{_QCS}::Pqz{camel}",
+        f"../ua-c/{_QC}::test_{name}",
+        f"{_QGO}::TestPqzPool{camel}",
+        f"{_QFRB}::{name}",
+    )
+
+
+def pqz_at(set_, name):
+    """[`pqz_wrappers`] at the set every wrapper's build links; at another, the three readers CI builds there."""
+    c, cxx, qt, cs, py, go, frb = pqz_wrappers(name)
+    none = NONE + f" (this set's build only; this wrapper's tests build {_SET})"
+    return (c, cxx, qt, cs, py, go, frb) if set_ == _SET else (c, cxx, none, none, none, none, frb)
+
 
 # One line per list: file (under smartcontracts/vectors/), path (dotted keys), class, outcome fields (every one on every
 # row, or with "one_of" exactly one of them on each row), readers.
@@ -258,8 +289,7 @@ TABLE = [
     },
     {
         # pqz-pool L3 Task 3 (PQP-0126): the view key import's refusals beside their accept twins, one file for every pool
-        # build; the wrappers reach the pool through ua-c's pool door (controller call 3), which pqz-pool L3 Task 22 adds
-        # and whose readers Task 23 writes
+        # build; the wrappers reach the pool through ua-c's pool door (controller call 3)
         "file": "pqz-pool/viewkeys.json",
         "path": "viewKeyMalformed",
         "class": "mixed",
@@ -268,12 +298,12 @@ TABLE = [
         "readers": readers(
             "tests/pqz_pool_viewkey.rs::viewkey_refusals",
             "test/pqz-pool-forms.test.js::the malformed view keys and their accept twins",
-            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            *pqz_wrappers("view_key_rows"),
         ),
     },
     *[
         # pqz-pool L3 Task 5 (PQP-0115): the payment request, its bundle and the resend, each malformed form beside its
-        # accept twin, per pool set (a_k's q and the bundle's key length are the set's); the wrappers' readers as above
+        # accept twin, per pool set (a_k's q and the bundle's key length are the set's)
         {
             "file": f"pqz-pool/{s}/requests.json",
             "path": path,
@@ -283,7 +313,7 @@ TABLE = [
             "readers": readers(
                 "tests/pqz_pool_wire.rs::wire_refusals",
                 "test/pqz-pool-forms.test.js::the payment request and resend forms",
-                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+                *pqz_at(s, "wire_rows"),
             ),
         }
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
@@ -291,7 +321,7 @@ TABLE = [
     ],
     *[
         # pqz-pool L3 Task 8 (PQP-0081): the delivery's open and the creator memo's, each malformed form beside its accept
-        # twin, per pool set; the wrappers' readers as above
+        # twin, per pool set
         {
             "file": f"pqz-pool/{s}/delivery.json",
             "path": path,
@@ -301,7 +331,7 @@ TABLE = [
             "readers": readers(
                 "tests/pqz_pool_delivery.rs::delivery_refusals",
                 title,
-                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+                *pqz_at(s, "delivery_rows"),
             ),
         }
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
@@ -321,7 +351,23 @@ TABLE = [
             "readers": readers(
                 "tests/pqz_pool_tree.rs::asp_rows",
                 "test/pqz-pool-trees.test.js::the ASP lists, every row with its outcome",
-                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+                *pqz_at(s, "asp_rows"),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    *[
+        # pqz-pool L3 Task 21 (PQP-0113, PQP-0119): the verifier request's class and `requestId`, each refusal beside its twin
+        {
+            "file": f"pqz-pool/{s}/typed-signer.json",
+            "path": "verifyRefusals",
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_verify_request.rs::verify_request_refusals",
+                "test/pqz-pool-signed.test.js::requestId covers every bound field and no authentication field; the refusals",
+                *pqz_at(s, "typed_rows"),
             ),
         }
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
@@ -346,7 +392,7 @@ TABLE = [
     },
     {
         # the same check for payment KEM family 2 (pqz-pool L3 Task 7, controller call 6), its rows written by the same
-        # forge test; the wrappers reach it through the pool door (Task 22, its readers Task 23)
+        # forge test
         "file": "ua/payment_request_state_family2.json",
         "path": "rows",
         "class": "mixed",
@@ -354,7 +400,7 @@ TABLE = [
         "readers": readers(
             "tests/pqz_pool_published.rs::published_request_verified",
             NONE + " (no published-request check over storage words)",
-            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            *pqz_wrappers("published_request_rows"),
         ),
     },
 ]

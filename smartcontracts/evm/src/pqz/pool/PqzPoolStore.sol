@@ -104,7 +104,7 @@ library PqzPoolStore {
         mapping(bytes32 => StepA) stepA;
         uint32[] completedDeposit; // the completion log, 8 to a slot
         bytes32[] spendKey; // the spend log
-        uint8[] spendEvent; // 32 to a slot: 1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed
+        uint8[] spendEvent; // 32 to a slot: 1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B landed
         mapping(uint256 => Delivery) deliveries;
         mapping(bytes32 => Link) links;
         // the association tree (CHAIN_DERIVED): a frontier (step 1) or the stored nodes (step 2), keyed by level and index

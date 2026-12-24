@@ -57,8 +57,8 @@ pub use delivery::{
 };
 pub use delivery::{Delivery, Opened, SealedDelivery, POOL_DUMMY_DRAWS};
 pub use deposit::{
-    cosign_deposit_public, DepositShown, DepositSignature, DepositSigner, OutgoingEntry,
-    PublicDeposit, PublicDepositArgs,
+    cosign_deposit_public, DepositShown, DepositSigner, OutgoingEntry, PublicDeposit,
+    PublicDepositArgs,
 };
 #[cfg(feature = "vectors")]
 pub use hidden::vectors_deposit_hidden_row;
@@ -80,10 +80,7 @@ pub use recover::{
     RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
 pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
-pub use signed::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
-    ExcludeShown, RecordSigner,
-};
+pub use signed::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};
 pub use view::{

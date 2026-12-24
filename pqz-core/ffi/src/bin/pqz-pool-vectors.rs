@@ -29,10 +29,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use pqz_stmt::pool::{op_tag, stmt_len, Amount, Body, Flags, Payout, PoolName, OP_TAGS};
+use pqz_stmt::pool::{
+    op_tag, stmt_len, variants, Amount, Body, Flags, Payout, PoolName, OP_POOL_NOTE_OUT,
+    OP_POOL_NOTE_OUT_TAX, OP_TAGS,
+};
 use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
+use pqzh_ligero::pool::fixture::tax::{Lie, Tax as TaxPay};
 use pqzh_ligero::pool::fixture::{
     canon, digits_of, honest, honest_at, leaf, msg, out, sink_key, sink_seed, small, spent_note,
     v16, w8, words, At, NoteInAt, CHANGE, IDX, N_DEP, N_IN, SALT, SALT16, VALUE, W,
@@ -418,98 +422,131 @@ fn salt16() -> String {
     hex(&SALT16)
 }
 
+/// every variant and matrix, the stages' row order: the 31 per matrix, then op 17's per matrix
+fn cases() -> impl Iterator<Item = (PoolMatrix, &'static str, PoolName, Flags)> {
+    let of = |tax: bool| {
+        MATRICES.into_iter().flat_map(move |(m, mname)| {
+            variants()
+                .filter(move |(n, _)| n.tax_form().is_some() == tax)
+                .map(move |(n, f)| (m, mname, n, f))
+        })
+    };
+    of(false).chain(of(true))
+}
+
 /// the honest fixture of every variant (pool::fixture::honest, the proofs stage's statements): the statement's digest
 /// and amount words by the name of the entry struct's field each fills (PQP-0109), for clientkeys' `ctx` rows (Task 19,
 /// controller call A); no ciphertext or key
 fn fixture_rows() -> Vec<String> {
     let mut rows = Vec::new();
-    for (m, mname) in MATRICES {
-        for (n, f) in OP_TAGS {
-            let x = honest(n, f, m);
-            let b = |v: bool| if v { '1' } else { '0' };
-            let mut r = vec![
-                ("relation", q(n.name())),
-                (
-                    "flags",
-                    q(&format!("A{}C{}L{}U{}", b(f.a), b(f.c), b(f.l), b(f.u))),
-                ),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-            ];
-            let memo = |r: &mut Vec<(&str, String)>, vms: &Option<([u64; 2], [u64; 2])>| {
-                if let Some((memo, salt)) = vms {
-                    assert_eq!(*salt, SALT);
-                    r.push(("vMemo", memo_digest(memo)));
-                    r.push(("salt", q(&salt16())));
+    for (m, mname, n, f) in cases() {
+        let x = honest(n, f, m);
+        let b = |v: bool| if v { '1' } else { '0' };
+        let mut r = vec![
+            ("relation", q(n.name())),
+            (
+                "flags",
+                q(&format!("A{}C{}L{}U{}", b(f.a), b(f.c), b(f.l), b(f.u))),
+            ),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+        ];
+        let memo = |r: &mut Vec<(&str, String)>, vms: &Option<([u64; 2], [u64; 2])>| {
+            if let Some((memo, salt)) = vms {
+                assert_eq!(*salt, SALT);
+                r.push(("vMemo", memo_digest(memo)));
+                r.push(("salt", q(&salt16())));
+            }
+        };
+        match &x.stmt.body {
+            Body::NoteIn(ni) => {
+                r.push(("depositNo", N_IN.to_string()));
+                r.push(("leaf", digest(&ni.cm)));
+                r.push(("label", digest(&ni.label)));
+                r.push(("commitment", digest(&ni.c)));
+            }
+            Body::Withdraw(w) => {
+                r.push(("root", digest(&w.root)));
+                if let Some(a) = &w.asp_root {
+                    r.push(("aspRoot", digest(a)));
                 }
-            };
-            match &x.stmt.body {
-                Body::NoteIn(ni) => {
-                    r.push(("depositNo", N_IN.to_string()));
-                    r.push(("leaf", digest(&ni.cm)));
-                    r.push(("label", digest(&ni.label)));
-                    r.push(("commitment", digest(&ni.c)));
-                }
-                Body::Withdraw(w) => {
-                    r.push(("root", digest(&w.root)));
-                    if let Some(a) = &w.asp_root {
-                        r.push(("aspRoot", digest(a)));
-                    }
-                    r.push(("nullifier", digest(&w.nf)));
-                    r.push(("changeLeaf", digest(&w.change_leaf)));
-                    memo(&mut r, &w.v_memo_salt);
-                    match &w.amount {
-                        Amount::Public(a) => r.push(("amount", q(&a.to_string()))),
-                        Amount::Commit { cw, fee_b } => {
-                            r.push(("cw", digest(cw)));
-                            r.push(("feeB", q(&fee_b.to_string())));
-                        }
-                    }
-                    r.push(("fee", q(&w.fee.to_string())));
-                    if let Some((lc, fee_l)) = &w.link {
-                        r.push(("linkCommit", digest(lc)));
-                        r.push(("feeL", q(&fee_l.to_string())));
-                        r.push(("depositNo", N_DEP.to_string()));
+                r.push(("nullifier", digest(&w.nf)));
+                r.push(("changeLeaf", digest(&w.change_leaf)));
+                memo(&mut r, &w.v_memo_salt);
+                match &w.amount {
+                    Amount::Public(a) => r.push(("amount", q(&a.to_string()))),
+                    Amount::Commit { cw, fee_b } => {
+                        r.push(("cw", digest(cw)));
+                        r.push(("feeB", q(&fee_b.to_string())));
                     }
                 }
-                Body::WithdrawHidden(w) => {
-                    r.push(("root", digest(&w.root)));
-                    r.push(("nullifier", digest(&w.nf)));
-                    r.push(("changeLeaf", digest(&w.change_leaf)));
-                    memo(&mut r, &w.v_memo_salt);
-                    r.push(("fee", q(&w.fee.to_string())));
-                }
-                Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
-                Body::Ragequit(rq) => {
-                    r.push(("depositor", q(&hex(&rq.depositor))));
+                r.push(("fee", q(&w.fee.to_string())));
+                if let Some((lc, fee_l)) = &w.link {
+                    r.push(("linkCommit", digest(lc)));
+                    r.push(("feeL", q(&fee_l.to_string())));
                     r.push(("depositNo", N_DEP.to_string()));
-                    r.push(("leafIndex", rq.idx.to_string()));
-                    r.push(("leaf", digest(&rq.cm)));
-                    r.push(("label", digest(&rq.label)));
-                    r.push(("nullifier", digest(&rq.nf)));
-                    let (kind, amount) = match &rq.payout {
-                        Payout::Public(a) => (1, *a),
-                        Payout::Hidden { .. } => (2, 0),
-                    };
-                    r.push(("payout", kind.to_string()));
-                    r.push(("amount", q(&amount.to_string())));
-                }
-                Body::Link(l) => {
-                    r.push(("linkCommit", digest(&l.link_commit)));
-                    r.push(("depositNo", N_DEP.to_string()));
-                    // the link ciphertext's fields expanded, the statement's be64 words (8N + 128 bytes); clientkeys packs
-                    // them itself to the stored form (PACK_BITS a coefficient, PQP-0027) for `linkHash =
-                    // keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` (PQP-0029; L0+L1 review cx V-1; the Merkle
-                    // hash plan's Task 6: never packed here)
-                    let be = |w: &[u64]| {
-                        hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>())
-                    };
-                    r.push(("linkU", q(&be(&l.u_l))));
-                    r.push(("linkV", q(&be(&l.v_l))));
                 }
             }
-            rows.push(obj(&r));
+            Body::WithdrawHidden(w) => {
+                r.push(("root", digest(&w.root)));
+                r.push(("nullifier", digest(&w.nf)));
+                r.push(("changeLeaf", digest(&w.change_leaf)));
+                memo(&mut r, &w.v_memo_salt);
+                r.push(("fee", q(&w.fee.to_string())));
+            }
+            Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
+            Body::NoteOutTax(t) => {
+                r.push(("cw", digest(&t.cw)));
+                let b = &t.block;
+                for (k, w) in [
+                    ("payee", &b.payee),
+                    ("taxAccount", &b.tax_account),
+                    ("feePayee", &b.fee_payee),
+                    ("payId", &b.pay_id),
+                    ("envHash", &b.env_hash),
+                ] {
+                    r.push((k, q(&hex(w))));
+                }
+                for (k, x) in [
+                    ("taxRateLo", b.tax_rate_lo),
+                    ("taxFloor", b.tax_floor),
+                    ("taxRateHi", b.tax_rate_hi),
+                    ("taxCap", b.tax_cap),
+                    ("minAmt", b.min_amt),
+                    ("feeRateLo", b.fee_rate_lo),
+                    ("feeFloor", b.fee_floor),
+                ] {
+                    r.push((k, q(&x.to_string())));
+                }
+            }
+            Body::Ragequit(rq) => {
+                r.push(("depositor", q(&hex(&rq.depositor))));
+                r.push(("depositNo", N_DEP.to_string()));
+                r.push(("leafIndex", rq.idx.to_string()));
+                r.push(("leaf", digest(&rq.cm)));
+                r.push(("label", digest(&rq.label)));
+                r.push(("nullifier", digest(&rq.nf)));
+                let (kind, amount) = match &rq.payout {
+                    Payout::Public(a) => (1, *a),
+                    Payout::Hidden { .. } => (2, 0),
+                };
+                r.push(("payout", kind.to_string()));
+                r.push(("amount", q(&amount.to_string())));
+            }
+            Body::Link(l) => {
+                r.push(("linkCommit", digest(&l.link_commit)));
+                r.push(("depositNo", N_DEP.to_string()));
+                // the link ciphertext's fields expanded, the statement's be64 words (8N + 128 bytes); clientkeys packs
+                // them itself to the stored form (PACK_BITS a coefficient, PQP-0027) for `linkHash =
+                // keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` (PQP-0029; L0+L1 review cx V-1; the Merkle
+                // hash plan's Task 6: never packed here)
+                let be =
+                    |w: &[u64]| hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());
+                r.push(("linkU", q(&be(&l.u_l))));
+                r.push(("linkV", q(&be(&l.v_l))));
+            }
         }
+        rows.push(obj(&r));
     }
     rows
 }
@@ -1346,9 +1383,7 @@ fn dearest(op: u8, m: PoolMatrix) -> (PoolName, Flags) {
                 .expect("a pool circuit");
         (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
     };
-    OP_TAGS
-        .iter()
-        .copied()
+    variants()
         .filter(|(n, _)| n.op() == op)
         .max_by_key(|&(n, f)| cost(n, f))
         .expect("an op of the table")
@@ -1399,112 +1434,105 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
     let mut pos = Vec::new();
     let (mut rows, mut maxes, mut self_rows) = (Vec::new(), Vec::new(), Vec::new());
     let mut self_res = Vec::new();
-    for (m, mname) in MATRICES {
-        let dear: Vec<(PoolName, Flags)> = [8u8, 9, 10, 11, 12, 14]
-            .iter()
-            .map(|&op| dearest(op, m))
-            .collect();
-        for (n, f) in OP_TAGS {
-            let fl = flags_name(f);
-            let mut x = honest(n, f, m);
-            x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
-            // op 8 (L0 review group 10; PQP-0005): the chain's sink key and notes.json's step-1 ciphertext under it
-            if let Body::NoteIn(b) = &x.stmt.body {
-                let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
-                    .iter()
-                    .map(|f| f.0)
-                    .collect();
-                let (u, vs) = step1_ct(&key);
-                if b.pk_pool != key || b.u != canon(&u) || b.v_t != v16(&vs[0]) {
-                    return Err(format!(
-                        "NOTE-IN {fl} {mname}: pk_pool, u or v_t is not the step-1 row's (PQP-5)"
-                    ));
-                }
-            }
-            let st = x.bytes();
-            let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
-                .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
-            if !pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false) {
+    let dear = MATRICES.map(|(m, _)| POOL_OPS.map(|op| dearest(op, m)));
+    for (m, mname, n, f) in cases() {
+        let fl = flags_name(f);
+        let mut x = honest(n, f, m);
+        x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
+        // op 8 (L0 review group 10; PQP-0005): the chain's sink key and notes.json's step-1 ciphertext under it
+        if let Body::NoteIn(b) = &x.stmt.body {
+            let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
+                .iter()
+                .map(|f| f.0)
+                .collect();
+            let (u, vs) = step1_ct(&key);
+            if b.pk_pool != key || b.u != canon(&u) || b.v_t != v16(&vs[0]) {
                 return Err(format!(
-                    "{} {fl} {mname}: its proof does not verify",
-                    n.name()
+                    "NOTE-IN {fl} {mname}: pk_pool, u or v_t is not the step-1 row's (PQP-5)"
                 ));
             }
-            let is_dear = dear.contains(&(n, f));
-            let selftest = n == PoolName::RagequitPub && !f.c;
-            let every = SET == "n2304-kmax4096" && m == PoolMatrix::Mds;
-            let max = pqz_ffi::pool::max_proof_len(x.op, &op_tag(n, f), &x.stmt.header.psid)
-                .expect("a pool row");
-            let mut r = vec![
-                ("relation", q(n.name())),
-                ("flags", q(&fl)),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-                ("opTag", q(&hex(&op_tag(n, f)))),
-                ("psid", q(&hex(&x.stmt.header.psid))),
-                ("ctx", q(&hex(&x.stmt.header.ctx))),
-                ("stmtLen", st.len().to_string()),
-                ("maxProofLen", max.to_string()),
-                ("proofLen", pf.len().to_string()),
-                ("proofKeccak", q(&hex(&keccak(&[&pf])))),
-                ("dearest", is_dear.to_string()),
-                ("zeroKnowledge", "false".into()),
-            ];
-            if every || is_dear || selftest {
-                pos.push((n, fl.clone(), mname, x.op, st.clone(), pf.clone()));
-                let pfile = proof_file(n.name(), &fl, mname);
-                r.push(("proofFile", q(&pfile)));
-                files.push((
-                    pfile,
-                    doc(
-                        vec![
-                            format!("  \"relation\": \"{}\"", n.name()),
-                            format!("  \"flags\": \"{fl}\""),
-                            format!("  \"matrix\": \"{mname}\""),
-                            "  \"zeroKnowledge\": false".into(),
-                            format!("  \"proofKeccak\": \"{}\"", hex(&keccak(&[&pf]))),
-                        ],
-                        vec![format!("  \"proof\": \"{}\"", hex(&pf))],
-                    ),
-                ));
-            }
-            r.push(("stmt", q(&hex(&st))));
-            maxes.push(obj(&[
-                ("relation", q(n.name())),
-                ("flags", q(&fl)),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-                ("maxProofLen", max.to_string()),
-            ]));
-            if selftest {
-                // the self-test pair: valid, and the statement's last byte flipped (still canonical: the amount's low byte)
-                let mut bad = st.clone();
-                *bad.last_mut().unwrap() ^= 1;
-                if pqz_stmt::pool::decode_pool(x.op, &bad).is_err()
-                    || pqz_ffi::pool::verify(x.op, &bad, &pf).unwrap_or(true)
-                {
-                    return Err(
-                        "the self-test's invalid statement: not canonical, or accepted".into(),
-                    );
-                }
-                // op 15's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
-                self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
-                self_res.push(false);
-                for (valid, s) in [(true, &st), (false, &bad)] {
-                    self_rows.push(obj(&[
-                        ("matrix", q(mname)),
-                        ("psid", q(&hex(&x.stmt.header.psid))),
-                        ("relation", q(n.name())),
-                        ("flags", q(&fl)),
-                        ("op", x.op.to_string()),
-                        ("valid", valid.to_string()),
-                        ("proofFile", q(&proof_file(n.name(), &fl, mname))),
-                        ("stmt", q(&hex(s))),
-                    ]));
-                }
-            }
-            rows.push(obj(&r));
         }
+        let st = x.bytes();
+        let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
+            .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
+        if !pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false) {
+            return Err(format!(
+                "{} {fl} {mname}: its proof does not verify",
+                n.name()
+            ));
+        }
+        let is_dear = dear[usize::from(m == PoolMatrix::P2)].contains(&(n, f));
+        let selftest = n == PoolName::RagequitPub && !f.c;
+        let every = SET == "n2304-kmax4096" && m == PoolMatrix::Mds;
+        let max = pqz_ffi::pool::max_proof_len(x.op, &op_tag(n, f), &x.stmt.header.psid)
+            .expect("a pool row");
+        let mut r = vec![
+            ("relation", q(n.name())),
+            ("flags", q(&fl)),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+            ("opTag", q(&hex(&op_tag(n, f)))),
+            ("psid", q(&hex(&x.stmt.header.psid))),
+            ("ctx", q(&hex(&x.stmt.header.ctx))),
+            ("stmtLen", st.len().to_string()),
+            ("maxProofLen", max.to_string()),
+            ("proofLen", pf.len().to_string()),
+            ("proofKeccak", q(&hex(&keccak(&[&pf])))),
+            ("dearest", is_dear.to_string()),
+            ("zeroKnowledge", "false".into()),
+        ];
+        if every || is_dear || selftest {
+            pos.push((n, fl.clone(), mname, x.op, st.clone(), pf.clone()));
+            let pfile = proof_file(n.name(), &fl, mname);
+            r.push(("proofFile", q(&pfile)));
+            files.push((
+                pfile,
+                doc(
+                    vec![
+                        format!("  \"relation\": \"{}\"", n.name()),
+                        format!("  \"flags\": \"{fl}\""),
+                        format!("  \"matrix\": \"{mname}\""),
+                        "  \"zeroKnowledge\": false".into(),
+                        format!("  \"proofKeccak\": \"{}\"", hex(&keccak(&[&pf]))),
+                    ],
+                    vec![format!("  \"proof\": \"{}\"", hex(&pf))],
+                ),
+            ));
+        }
+        r.push(("stmt", q(&hex(&st))));
+        maxes.push(obj(&[
+            ("relation", q(n.name())),
+            ("flags", q(&fl)),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+            ("maxProofLen", max.to_string()),
+        ]));
+        if selftest {
+            // the self-test pair: valid, and the statement's last byte flipped (still canonical: the amount's low byte)
+            let mut bad = st.clone();
+            *bad.last_mut().unwrap() ^= 1;
+            if pqz_stmt::pool::decode_pool(x.op, &bad).is_err()
+                || pqz_ffi::pool::verify(x.op, &bad, &pf).unwrap_or(true)
+            {
+                return Err("the self-test's invalid statement: not canonical, or accepted".into());
+            }
+            // op 15's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
+            self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
+            self_res.push(false);
+            for (valid, s) in [(true, &st), (false, &bad)] {
+                self_rows.push(obj(&[
+                    ("matrix", q(mname)),
+                    ("psid", q(&hex(&x.stmt.header.psid))),
+                    ("relation", q(n.name())),
+                    ("flags", q(&fl)),
+                    ("op", x.op.to_string()),
+                    ("valid", valid.to_string()),
+                    ("proofFile", q(&proof_file(n.name(), &fl, mname))),
+                    ("stmt", q(&hex(s))),
+                ]));
+            }
+        }
+        rows.push(obj(&r));
     }
     // the forced circuit (Task 15): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag at the equal length
     let mut forced = Vec::new();
@@ -2019,23 +2047,32 @@ impl Edit {
 }
 
 /// the pool ops, in order
-const POOL_OPS: [u8; 6] = [8, 9, 10, 11, 12, 14];
+const POOL_OPS: [u8; 7] = [8, 9, 10, 11, 12, 14, OP_POOL_NOTE_OUT_TAX];
 
 /// the kind (a) mutations of one positive: dispatch (PQP-0119), the pre-checks (PQP-0050) and the transcript binding
 fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
-    use pqz_stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
-    let next = POOL_OPS[(POOL_OPS.iter().position(|&o| o == op).unwrap() + 1) % POOL_OPS.len()];
+    use pqz_stmt::pool::{
+        PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    };
+    let tax = op == OP_POOL_NOTE_OUT_TAX;
+    // the six ops of one pool id in a ring; op 17's neighbour is the untaxed step B
+    let next = match op {
+        OP_POOL_NOTE_OUT_TAX => OP_POOL_NOTE_OUT,
+        14 => 8,
+        _ => POOL_OPS[POOL_OPS.iter().position(|&o| o == op).unwrap() + 1],
+    };
     let (on, of) = OP_TAGS
         .iter()
         .copied()
         .find(|(m, _)| m.op() == next)
         .unwrap();
     let psid: [u8; 32] = st[32..64].try_into().unwrap();
-    let other = if psid == PQZH_POOL_ID_MDS {
-        PQZH_POOL_ID_P2
+    let ids = if tax {
+        [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
     } else {
-        PQZH_POOL_ID_MDS
+        [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
     };
+    let other = ids[usize::from(psid == ids[0])];
     // the first field word: `π`'s first lane (after the depositor word in a ragequit)
     let fw = if op == 12 { 224 } else { 192 };
     let max = pqz_ffi::pool::max_proof_len(op, st[..32].try_into().unwrap(), &psid).unwrap();
@@ -2118,13 +2155,60 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
             vec![Edit::StmtSet(o, pqz_stmt::Q.to_be_bytes().to_vec())],
         ));
     }
+    if tax {
+        let at = |name: &str| off(&|x| x == name).expect("a word of the block");
+        let word = |x: u64| [[0; 24].to_vec(), x.to_be_bytes().to_vec()].concat();
+        v.push(e(
+            "the untaxed pool id",
+            vec![Edit::StmtSet(32, PQZH_POOL_ID_MDS.to_vec())],
+        ));
+        // each range of the block (PTX-0001): one word above it, or a fee word against the fee payee
+        for (what, field) in [
+            ("taxRateLo = 1,000,001", "taxRateLo"),
+            ("taxRateHi = 1,000,001", "taxRateHi"),
+            ("feeRateLo = 1,000,001", "feeRateLo"),
+        ] {
+            v.push(e(what, vec![Edit::StmtSet(at(field), word(1_000_001))]));
+        }
+        for (what, field) in [
+            ("taxFloor = 2^64", "taxFloor"),
+            ("taxCap = 2^64", "taxCap"),
+            ("minAmt = 2^64", "minAmt"),
+            ("feeFloor = 2^64", "feeFloor"),
+        ] {
+            v.push(e(what, vec![Edit::StmtSet(at(field) + 23, vec![1])]));
+        }
+        v.push(if n == PoolName::NoteOutTax {
+            e(
+                "a fee payee without a fee leg",
+                vec![Edit::StmtSet(at("feePayee"), vec![1])],
+            )
+        } else {
+            e(
+                "no fee payee with a fee leg",
+                vec![Edit::StmtSet(at("feePayee"), vec![0; 32])],
+            )
+        });
+        // the transcript and the public constants bind every word: one unit of each
+        for (what, field) in [
+            ("taxFloor + 1", "taxFloor"),
+            ("minAmt + 1", "minAmt"),
+            ("another payee", "payee"),
+            ("another tax account", "taxAccount"),
+            ("another payId", "payId"),
+            ("another envHash", "envHash"),
+        ] {
+            v.push(e(what, vec![Edit::StmtFlip(at(field) + 31, 0)]));
+        }
+    }
     v
 }
 
-/// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject, ProofLength, verify; `ACCEPTED` if they do not
+/// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject (a named word without quotes: `TaxWord(taxRateLo)`, as
+/// pqz-vectors writes it), ProofLength, verify; `ACCEPTED` if they do not
 fn reason(op: u8, st: &[u8], pf: &[u8]) -> String {
     match pqz_stmt::pool::decode_pool(op, st) {
-        Err(e) => format!("{e:?}"),
+        Err(e) => format!("{e:?}").replace('"', ""),
         Ok(s) => match pqz_ffi::pool::max_proof_len(op, &s.header.op_tag, &s.header.psid) {
             Some(max) if (1..=max).contains(&pf.len()) => {
                 if pqz_ffi::pool::verify(op, st, pf).unwrap_or(true) {
@@ -2651,6 +2735,9 @@ struct Tok {
     /// the keys an `OFFCHAIN` token reads (`holderKeys`, PqzCore._keyOf: the scoped records), `(ua, key, version)`;
     /// empty on a `PRECOMPILE` token, whose holders' keys are `Fx::uas` (T10-7)
     keys: Vec<([u8; 32], Vec<u8>, u64)>,
+    /// the form of its taxed step B (PPX-0040), named by the variant's suffix; `None` a token without the taxed script
+    tax: Option<PoolName>,
+    epoch: u64,
 }
 
 /// the fixture's chain words and UAs
@@ -2799,8 +2886,13 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
             tt = ct_sum(&tt, &unhexv(s));
         }
         let aud_mode = t.n("auditorMode")?;
-        // an opening token's step 1 is R_TXS with its split randomness and openings: not scripted here (fail closed)
-        if t.at("opening")? != &J::Bool(false) {
+        let tax = PoolName::TAX
+            .into_iter()
+            .find(|n| variant.ends_with(&n.name()["NOTE-OUT".len()..]));
+        // an opening token's step 1 is R_TXS with its split randomness and openings: not scripted here (fail closed); a
+        // taxed one's script has the public deposit alone, and its form is the fee group of its own (PPX-0012)
+        let open = t.at("opening")? != &J::Bool(false);
+        if open != (tax == Some(PoolName::NoteOutTaxFee2)) {
             return Err(e(
                 "STEP1_OPENING_TOKEN: an opening token's step 1 (R_TXS) is not scripted",
             ));
@@ -2858,6 +2950,8 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
             verifier_fee: t.n("verifierFee")?,
             auditor: t.w("auditorUA")?,
             keys,
+            tax,
+            epoch: t.n("auditorEpoch")?,
             dep: Acct {
                 ua: dep_ua,
                 kv: dep_kv,
@@ -2883,6 +2977,8 @@ fn takes(t: &Tok, n: PoolName) -> bool {
         PoolName::WithdrawHidden => t.form == 1,
         PoolName::WithdrawCommit | PoolName::NoteOut => t.form == 2,
         PoolName::Link => t.f.l,
+        // op 17's rows are their own section's
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => false,
         _ => true,
     }
 }
@@ -2894,11 +2990,19 @@ type Spends = (Vec<PoolName>, Vec<PoolName>);
 /// forge tests, the clients and `--check` need). Within each matrix, a token takes the first spend kind of
 /// [`SPEND_KINDS`] its form takes and no earlier token of the matrix took; a linked token takes a withdraw while the link
 /// is not yet on a token of the matrix (its link follows); a token left with every kind taken takes its form's hidden
-/// withdraw. Its refusal: the other form's hidden withdraw (`PoolWithdrawForm`).
+/// withdraw. Its refusal: the other form's hidden withdraw (`PoolWithdrawForm`). A taxed token takes part in no
+/// assignment: the two-step withdraw always, so every other token's rows stay as they are without it.
 fn plan(toks: &[Tok]) -> Result<Vec<Spends>, String> {
     let mut out = Vec::new();
     let mut seen: Vec<(PoolMatrix, PoolName)> = Vec::new();
     for t in toks {
+        if t.tax.is_some() {
+            out.push((
+                vec![PoolName::WithdrawCommit],
+                vec![PoolName::WithdrawHidden],
+            ));
+            continue;
+        }
         let free =
             |n: PoolName, seen: &[(PoolMatrix, PoolName)]| takes(t, n) && !seen.contains(&(t.m, n));
         let link_free = t.f.l && !seen.contains(&(t.m, PoolName::Link));
@@ -3322,6 +3426,8 @@ struct Row {
     after: Vec<(&'static str, J)>,
     /// the op 13 calls the token makes for this entry, in order (Step 3c; none on an `OFFCHAIN` token)
     calls: Vec<J>,
+    /// more fields of the row file alone (the taxed step B's output and blobs)
+    file: Vec<(&'static str, J)>,
 }
 
 /// every row of one token's script (deposits first), statements built, no proof yet
@@ -3416,6 +3522,7 @@ fn script(
             x2.stmt.header.ctx = ctx("PqzPoolNoteIn", &args)?;
             rows.push(Row {
                 calls: std::mem::take(&mut calls),
+                file: vec![],
                 entry: "mtxPoolDepositComplete",
                 relation: "NOTE-IN".into(),
                 op: 8,
@@ -3576,6 +3683,7 @@ fn script(
         }
         rows.push(Row {
             calls: std::mem::take(&mut calls),
+            file: vec![],
             entry: "mtxPoolDepositHidden",
             relation: "op 1".into(),
             op: 1,
@@ -3636,6 +3744,7 @@ fn script(
             }
             rows.push(Row {
                 calls: std::mem::take(&mut calls),
+                file: vec![],
                 entry: "mtxPoolDepositPublic",
                 relation: "none".into(),
                 op: 0,
@@ -3695,6 +3804,7 @@ fn script(
     if t.assoc == 2 {
         rows.push(Row {
             calls: std::mem::take(&mut calls),
+            file: vec![],
             entry: "mtxPoolPostAspRoot",
             relation: "none".into(),
             op: 0,
@@ -3755,6 +3865,7 @@ fn script(
                         asp.exclude(n as u32, asp_leaf(n), chain1, &mut calls, rec)?;
                         rows.push(Row {
                             calls: std::mem::take(&mut calls),
+                            file: vec![],
                             entry,
                             relation: "none".into(),
                             op: 0,
@@ -3809,6 +3920,14 @@ fn script(
             at.pk_a = polys_of(a);
         }
         let mut x = honest_at(n, t.f, m, &at);
+        // PPX-0042: no public `feeB` beside a hidden fee leg, so step A pays that part as its own fee
+        if t.tax.is_some_and(|k| k != PoolName::NoteOutTax) {
+            if let Body::Withdraw(b) = &mut x.stmt.body {
+                if let Amount::Commit { fee_b, .. } = &mut b.amount {
+                    b.fee += std::mem::take(fee_b);
+                }
+            }
+        }
         let rel = n.name().to_string();
         let (entry, name, args, after) = match &x.stmt.body {
             Body::Withdraw(b) => {
@@ -3954,6 +4073,7 @@ fn script(
         let nf = args.at("nullifier")?.clone();
         rows.push(Row {
             calls: std::mem::take(&mut calls),
+            file: vec![],
             entry,
             relation: rel.clone(),
             op: x.op,
@@ -3963,7 +4083,9 @@ fn script(
             after,
         });
         // step B completes step A's commitment
-        if n == PoolName::WithdrawCommit {
+        if let (PoolName::WithdrawCommit, Some(k)) = (n, t.tax) {
+            rows.push(tax_row(fx, t, k, &at, &rows[rows.len() - 1].args, &ctx)?);
+        } else if n == PoolName::WithdrawCommit {
             let mut y = honest_at(PoolName::NoteOut, t.f, m, &at);
             let Body::NoteOut(b) = &y.stmt.body else {
                 unreachable!()
@@ -3989,6 +4111,7 @@ fn script(
             y.stmt.header.ctx = ctx("PqzPoolWithdrawStepB", &args)?;
             rows.push(Row {
                 calls: std::mem::take(&mut calls),
+                file: vec![],
                 entry: "mtxPoolWithdrawStepB",
                 relation: "NOTE-OUT".into(),
                 op: y.op,
@@ -4021,6 +4144,7 @@ fn script(
             z.stmt.header.ctx = ctx("PqzPoolLinkOpen", &args)?;
             rows.push(Row {
                 calls: std::mem::take(&mut calls),
+                file: vec![],
                 entry: "mtxPoolLink",
                 relation: "LINK".into(),
                 op: z.op,
@@ -4046,6 +4170,7 @@ fn script(
         };
         rows.push(Row {
             calls: std::mem::take(&mut calls),
+            file: vec![],
             entry,
             relation: n.name().into(),
             op: n.op(),
@@ -4057,6 +4182,300 @@ fn script(
     }
     let _ = (mname, &t.psid, t.off);
     Ok(rows)
+}
+
+// ------------------------------------------------------------------ the taxed step B (PPX-0040; the pqz-tax plan, Task PC6)
+
+/// class 1 of the fixture's taxed tokens: `T1` at 8 %, `minAmt` 10, the fee floors (1 %, 0) with a fee leg
+const TAX_RATE: u64 = 80_000;
+const TAX_MIN: u64 = 10;
+const TAX_FEE_RATE: u64 = 10_000;
+
+/// `N, T[, F]` of `w` under those terms: the exact split, or the fee leg taking what the rounding leaves
+fn tax_split(w: u64, fee: bool) -> Option<Vec<u64>> {
+    let at = |x: u64, rate: u64| (u128::from(x) * u128::from(rate) / 1_000_000) as u64;
+    let all = 1_000_000 + TAX_RATE + if fee { TAX_FEE_RATE } else { 0 };
+    let n = (u128::from(w) * 1_000_000 / u128::from(all)) as u64;
+    if fee {
+        let t = at(n, TAX_RATE);
+        return Some(vec![n, t, w - n - t]);
+    }
+    let n = [n, n + 1].into_iter().find(|&n| n + at(n, TAX_RATE) == w)?;
+    Some(vec![n, w - n])
+}
+
+/// `len` filler bytes of `label` on `t` (an opening's parts: the token checks their lengths and their hash alone)
+fn filler(t: &Tok, label: &str, len: usize) -> Vec<u8> {
+    let block = |i: u32| {
+        let seed: &[u8] = b"SCAAS-PQZ-POOL-ENTRIES-TAX";
+        keccak(&[seed, &t.addr, label.as_bytes(), &i.to_be_bytes()])
+    };
+    let mut b: Vec<u8> = (0..len.div_ceil(32) as u32).flat_map(block).collect();
+    b.truncate(len);
+    b
+}
+
+/// an opening's parts (`mlkemCt`, `x25519Eph`, `sealedSeed`); empty where the form lacks it
+type Open = [Vec<u8>; 3];
+
+/// `keccak256(abi.encode(openingPayee, openingTax, openingAuditor, openingFee, openingFeeAuditor))` (PPX-0041)
+fn openings_hash(o: &[Open; 5]) -> [u8; 32] {
+    let word = |x: usize| {
+        let mut w = [0u8; 32];
+        w[24..].copy_from_slice(&(x as u64).to_be_bytes());
+        w
+    };
+    let bytes = |b: &[u8]| {
+        let mut v = word(b.len()).to_vec();
+        v.extend(b);
+        v.resize(v.len().next_multiple_of(32), 0);
+        v
+    };
+    let (mut head, mut tail) = (vec![], vec![]);
+    for [ct, eph, seed] in o {
+        head.extend(word(32 * 5 + tail.len()));
+        let ct = bytes(ct);
+        tail.extend(word(96));
+        tail.extend(if eph.is_empty() {
+            vec![0; 32]
+        } else {
+            eph.clone()
+        });
+        tail.extend(word(96 + ct.len()));
+        tail.extend(ct);
+        tail.extend(bytes(seed));
+    }
+    keccak(&[&head, &tail])
+}
+
+/// a call struct's `ctx` word by its name and named fields
+type Ctx<'a> = dyn Fn(&str, &J) -> Result<[u8; 32], String> + 'a;
+
+/// step A's obligation completed by the taxed step B of form `k`: the payee step A's recipient, no envelope and no
+/// reference. After it: the entry's id, the blobs (PPX-0043) by
+/// length and hash, their record (PPX-0044); the output and the blobs themselves in the row file.
+fn tax_row(fx: &Fx, t: &Tok, k: PoolName, at: &At, a: &J, ctx: &Ctx) -> Result<Row, String> {
+    let e = |m: &str| format!("{}: {m}", t.variant);
+    let payee = a.w("recipient")?;
+    let (feeleg, groups) = k.tax_form().ok_or(e("not a taxed form"))?;
+    let (open, shared) = (groups == 2, feeleg && groups == 1);
+    // the fixture's `carol`, the tax account its taxed tokens name: the last of `uas[]` with no other part here
+    let taken = [payee, t.auditor, t.dep.ua];
+    let tax_account = (fx.uas.iter().rev())
+        .map(|u| u.0)
+        .find(|u| !taken.contains(u))
+        .ok_or(e("no UA free for the tax account"))?;
+    // the depositor's own UA receives the fee: a holder with a key, and no other party of the payment
+    let fee_payee = if feeleg { t.dep.ua } else { [0; 32] };
+    let (pk_r, kv_r) = fx.key(t, &payee)?;
+    let (pk_t, kv_t) = fx.key(t, &tax_account)?;
+    let mut at = at.clone();
+    (at.pk_r, at.pk_tax) = (polys_of(pk_r), polys_of(pk_t));
+    let (mut kv_f, mut kv_a) = (0, 0);
+    if feeleg {
+        let (pk, v) = fx.key(t, &fee_payee)?;
+        (at.pk_fee, kv_f) = (polys_of(pk), v);
+    }
+    if t.f.u {
+        kv_a = fx.key(t, &t.auditor)?.1;
+    }
+    let pay_id = keccak(&[b"SCAAS-PQZ-POOL-ENTRIES-TAX-PAY-ID", &t.addr]);
+    let block = pqz_stmt::tax::TaxBlock {
+        payee,
+        tax_account,
+        fee_payee,
+        tax_rate_lo: TAX_RATE,
+        tax_floor: 0,
+        tax_rate_hi: TAX_RATE,
+        tax_cap: 0,
+        min_amt: TAX_MIN,
+        fee_rate_lo: if feeleg { TAX_FEE_RATE } else { 0 },
+        fee_floor: 0,
+        pay_id,
+        env_hash: [0; 32],
+    };
+    let amounts = tax_split(W, feeleg).ok_or(e("no split of W under the class"))?;
+    let mut y = TaxPay {
+        name: k,
+        aud: t.f.u,
+        m: t.m,
+        block,
+        amounts,
+    }
+    .build(&at, Lie::None);
+    let Body::NoteOutTax(b) = &y.stmt.body else {
+        unreachable!()
+    };
+    if digest_j(&b.cw) != *a.at("cw")? {
+        return Err(e("the taxed step B's cw is not step A's"));
+    }
+    let salt = &keccak(&[b"SCAAS-PQZ-POOL-ENTRIES-TAX-SALT", &t.addr])[..16];
+    let opening = |on: bool, label: &str| -> Open {
+        if on {
+            [("ct", 1_568), ("eph", 32), ("seed", 48)]
+                .map(|(p, n)| filler(t, &format!("{label}-{p}"), n))
+        } else {
+            Default::default()
+        }
+    };
+    let opens = [
+        opening(open, "payee"),
+        opening(open, "tax"),
+        opening(open && t.f.u, "auditor"),
+        opening(open, "fee"),
+        opening(open && t.f.u, "fee-auditor"),
+    ];
+    let args = obj_j(&[
+        ("chainUid", hex_j(&fx.chain_uid)),
+        ("token", hex_j(&t.addr)),
+        ("nullifier", a.at("nullifier")?.clone()),
+        ("salt", hex_j(salt)),
+        ("taxAccount", hex_j(&tax_account)),
+        ("feePayee", hex_j(&fee_payee)),
+        ("payeeKeyVersion", num_j(kv_r)),
+        ("taxKeyVersion", num_j(kv_t)),
+        ("feeKeyVersion", num_j(kv_f)),
+        ("taxClass", num_j(1)),
+        ("taxRateLo", num_j(block.tax_rate_lo)),
+        ("taxFloor", num_j(block.tax_floor)),
+        ("taxRateHi", num_j(block.tax_rate_hi)),
+        ("taxCap", num_j(block.tax_cap)),
+        ("minAmt", num_j(block.min_amt)),
+        ("feeRateLo", num_j(block.fee_rate_lo)),
+        ("feeFloor", num_j(block.fee_floor)),
+        ("payId", hex_j(&pay_id)),
+        (
+            "openingsHash",
+            hex_j(&if open { openings_hash(&opens) } else { [0; 32] }),
+        ),
+        ("relayer", hex_j(&[0; 20])),
+        (
+            "feeRecipient",
+            hex_j(&if a.n("feeB")? != 0 { payee } else { [0; 32] }),
+        ),
+        ("validUntilBlock", num_j(ENTRY_VALID_UNTIL)),
+    ]);
+    // the output in the packed wire form, and the blobs of PPX-0043 from it
+    let pack = |c: &[u64]| pqz_ffi::opening::pack(&from_be8s(c));
+    let (u_pay, u_fee) = (pack(&b.u[0]), b.u.get(1).map_or(vec![], |u| pack(u)));
+    let legs: Vec<(Vec<u8>, Vec<u8>)> = b
+        .legs
+        .iter()
+        .map(|l| (pack(&l.v), l.v_a.as_ref().map_or(vec![], |v| pack(v))))
+        .collect();
+    let who = [payee, tax_account, fee_payee];
+    let leg = |j: usize| [&legs[j].0[..], &legs[j].1, &who[j]].concat();
+    let stored = |r: std::ops::Range<usize>| opens[r].concat().concat();
+    let tail = |kv: &[u64]| [from_be8s(kv), vec![kv.len() as u8]].concat();
+    let mut kv = vec![kv_r, kv_t];
+    let mut main = [salt, &u_pay, &leg(0), &leg(1)].concat();
+    if shared {
+        main.extend(leg(2));
+        kv.push(kv_f);
+    }
+    kv.extend(t.f.u.then_some(kv_a));
+    main.extend(pay_id);
+    let w32 = |x: u64| (x as u32).to_be_bytes();
+    main.extend(w32(block.tax_rate_lo));
+    main.extend(block.tax_floor.to_be_bytes());
+    main.extend(w32(block.tax_rate_hi));
+    main.extend(block.tax_cap.to_be_bytes());
+    main.extend(block.min_amt.to_be_bytes());
+    main.extend(w32(block.fee_rate_lo));
+    main.extend(block.fee_floor.to_be_bytes());
+    main.extend(stored(0..3));
+    main.extend([0; 32]);
+    main.extend(tail(&kv));
+    let mut fee_blob = vec![];
+    if open {
+        let mut kv = vec![kv_f];
+        kv.extend(t.f.u.then_some(kv_a));
+        fee_blob = [u_fee.clone(), leg(2), stored(3..5), tail(&kv)].concat();
+    }
+    let none = (vec![], vec![]);
+    let fee_leg = legs.get(2).unwrap_or(&none);
+    let mut out = vec![
+        ("uPay", hex_j(&u_pay)),
+        ("uFee", hex_j(&u_fee)),
+        ("vNet", hex_j(&legs[0].0)),
+        ("vNetAuditor", hex_j(&legs[0].1)),
+        ("vTax", hex_j(&legs[1].0)),
+        ("vTaxAuditor", hex_j(&legs[1].1)),
+        ("vFee", hex_j(&fee_leg.0)),
+        ("vFeeAuditor", hex_j(&fee_leg.1)),
+    ];
+    for (name, [ct, eph, seed]) in [
+        "openingPayee",
+        "openingTax",
+        "openingAuditor",
+        "openingFee",
+        "openingFeeAuditor",
+    ]
+    .into_iter()
+    .zip(&opens)
+    {
+        let eph = if eph.is_empty() { &vec![0; 32] } else { eph };
+        out.push((
+            name,
+            obj_j(&[
+                ("mlkemCt", hex_j(ct)),
+                ("x25519Eph", hex_j(eph)),
+                ("sealedSeed", hex_j(seed)),
+            ]),
+        ));
+    }
+    let nf = {
+        let d = a.at("nullifier")?;
+        [d.w("w0")?, d.w("w1")?].concat()
+    };
+    let entry_ref = {
+        let s = b"SCAAS-PQZ-POOL-ENTRY-V1";
+        let (mut off, mut len, mut text, mut tok) = ([0u8; 32], [0u8; 32], [0u8; 32], [0u8; 32]);
+        (off[31], len[31]) = (32 * 5, s.len() as u8);
+        text[..s.len()].copy_from_slice(s);
+        tok[12..].copy_from_slice(&t.addr);
+        keccak(&[&off, &fx.chain_uid, &tok, &nf, &len, &text])
+    };
+    let flag = J::Bool;
+    let record = obj_j(&[
+        ("part", num_j(1)),
+        ("pool", flag(true)),
+        ("feeShared", flag(shared)),
+        ("opening", flag(open)),
+        ("auditorOn", flag(t.f.u)),
+        ("feeLeg", flag(feeleg)),
+        ("envelope0", flag(false)),
+        ("envelope1", flag(false)),
+        ("sealedRef", flag(false)),
+        ("taxClass", num_j(1)),
+        ("auditorEpoch", num_j(if t.f.u { t.epoch } else { 0 })),
+        ("auditorUA", hex_j(&if t.f.u { t.auditor } else { [0; 32] })),
+    ]);
+    let after = vec![
+        ("payee", hex_j(&payee)),
+        ("entryRef", hex_j(&entry_ref)),
+        ("mainBlobLen", num_j(main.len() as u64)),
+        ("mainBlobKeccak", hex_j(&keccak(&[&main]))),
+        ("feeBlobLen", num_j(fee_blob.len() as u64)),
+        ("feeBlobKeccak", hex_j(&keccak(&[&fee_blob]))),
+        ("record", record),
+    ];
+    y.stmt.header.ctx = ctx("PqzPoolPayWithTax", &args)?;
+    Ok(Row {
+        entry: "mtxPoolPayWithTax",
+        relation: k.name().into(),
+        op: y.op,
+        args,
+        stmt: Some(y.bytes()),
+        wit: Some(y.wit),
+        after,
+        calls: vec![],
+        file: vec![
+            ("out", obj_j(&out)),
+            ("mainBlob", hex_j(&main)),
+            ("feeBlob", hex_j(&fee_blob)),
+        ],
+    })
 }
 
 const ENTRY_INPUTS: [&str; 3] = [
@@ -4161,7 +4580,14 @@ fn entries(
         if only.is_some_and(|o| !o.contains(&t.variant)) {
             continue;
         }
-        let sc = scr.and_then(|s| s.iter().find(|(v, _)| *v == t.variant).map(|x| &x.1));
+        // a taxed token's script: its first denomination is the note of its two-step withdraw, deposited in public
+        let tax_sc = t.tax.map(|_| Sc {
+            spends: vec![(PoolName::WithdrawCommit, true, false)],
+            ..Sc::default()
+        });
+        let sc = scr
+            .and_then(|s| s.iter().find(|(v, _)| *v == t.variant).map(|x| &x.1))
+            .or(tax_sc.as_ref());
         let rows = script(&fx, t, spends, refusals, &types, &recipient, sc)?;
         let names: Vec<String> = match sc {
             Some(sc) => sc
@@ -4202,6 +4628,11 @@ fn entries(
                 ];
                 f.push(("stmtLen", st.len().to_string()));
                 f.push(("stmtKeccak", q(&hex(&keccak(&[st])))));
+                body.extend(
+                    r.file
+                        .iter()
+                        .map(|(k, v)| format!("  \"{k}\": {}", jtext(v))),
+                );
                 if let Some(w) = &r.wit {
                     let pf = pqz_ffi::pool::prove_seeded(r.op, st, w, SEED).map_err(|_| {
                         format!(
@@ -4222,6 +4653,20 @@ fn entries(
                     f.push(("ctxSource", q("call")));
                     body.push("  \"zeroKnowledge\": false,\n  \"ctxSource\": \"call\"".into());
                     body.push(format!("  \"proof\": \"{}\"", hex(&pf)));
+                    // PPX-0042: the verdict of a taxed step B names the pool's tax id; the untaxed id is refused
+                    if t.tax.is_some() && t.off && r.op == OP_POOL_NOTE_OUT_TAX {
+                        let v = |id: &[u8]| {
+                            vec![
+                                ("proofSystemId", hex_j(id)),
+                                ("statementHash", hex_j(&keccak(&[st]))),
+                                ("proofHash", hex_j(&keccak(&[&pf]))),
+                            ]
+                        };
+                        let mut no = v(&t.psid);
+                        no.push(("refusal", J::Str("PqzVerdictMismatch(2)".into())));
+                        f.push(("verdict", jtext(&obj_j(&v(&st[32..64])))));
+                        f.push(("refusedVerdict", jtext(&obj_j(&no))));
+                    }
                 } else {
                     // step 1's op-1 statement only (as step1.json): its proof is op 1's, under the depositor's key
                     f.push(("proof", "null".into()));
@@ -4244,6 +4689,14 @@ fn entries(
             out.join(",\n      ")
         ));
     }
+    let taxed = if fx.tokens.iter().any(|t| t.tax.is_some()) {
+        " A token named -TAX, -TAX-FEE or -TAX-FEE2 (a taxed token, one per tag of op 17): the public deposit of its note, \
+         step A, then the taxed step B of that form (class 1 at 8 %, minAmt 10, the fee floor 1 %, no envelope, no \
+         reference; filler openings on an opening token), the entry's id, its blobs and their record after it, the output and \
+         the blobs in the row file; on an OFFCHAIN token the verdict under the pool's tax id beside the refused one."
+    } else {
+        ""
+    };
     let doc = format!(
         "{{\n{}\n}}\n",
         [
@@ -4262,7 +4715,7 @@ fn entries(
                  token makes for it (contract spec section 10.1), in order, each answered by pqz-ffi's precompile entry \
                  (status, len, output); none on an OFFCHAIN token. One row per entry kind per token (owner 2026-12-14): the spend \
                  kinds spread over each matrix's tokens, the token's own letters. Payout recipient and fee recipient {}, relayer 0, validUntilBlock {ENTRY_VALID_UNTIL}, empty \
-                 delivery. ctx is the EIP-712 hashStruct of the entry's struct (PQP-0109).\"",
+                 delivery. ctx is the EIP-712 hashStruct of the entry's struct (PQP-0109).{taxed}\"",
                 hex(&recipient)
             ),
             format!("  \"tokens\": [\n{}\n  ]", toks.join(",\n")),
@@ -4342,7 +4795,7 @@ fn main() -> ExitCode {
         Some("dearest") => {
             // item 12's selection as this generator makes it (proof_rows_follow_selection compares it)
             for (m, mname) in MATRICES {
-                for op in [8u8, 9, 10, 11, 12, 14] {
+                for op in POOL_OPS {
                     let (n, f) = dearest(op, m);
                     println!("{op} {mname} {} {}", n.name(), flags_name(f));
                 }

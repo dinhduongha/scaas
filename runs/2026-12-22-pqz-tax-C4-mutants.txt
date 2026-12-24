@@ -1,0 +1,9 @@
+# C4 mutants at commit 1a730500d (name | outcome | test)
+view-stops-folding-with-feature-23-off | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_feature23_off_pendingMatures'
+minAmt-raise-at-once | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_minAmt_raise_waits'
+minAmt-above-maxShielded | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_minAmt_aboveMaxShielded_refused'
+minAmt-by-bit-33 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_minAmt_missingRole'
+both-floors | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_feeFloor_bothNonZero_refused'
+floor-raise-at-once | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_feeFloor_raise_waits'
+floors-by-bit-23 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_feeFloor_bit23HolderRefused'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

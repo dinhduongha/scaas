@@ -501,6 +501,8 @@ sol! {
             bool pqzOwnKey; bool pqzOpening; }
         function pqzVerifyConfig() external view returns (PqzVerifyConfig memory);
         function proofSystemId() external view returns (bytes32);
+        /// PTX-0021: the id of a taxed payment's statement (kinds 12 and 13), by the token's opening flag
+        function proofSystemIdTax() external view returns (bytes32);
         /// The relayed op's binding (`TAG_UA_ENVELOPE`, every envelope field but `data`): the `binding` of the statement views.
         function envelopeBinding(UAMetaTransaction m) external view returns (bytes32);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);

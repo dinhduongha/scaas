@@ -104,7 +104,7 @@ TASKS["13"] = [
     ),
     (
         "step1-signed-under-another-purpose",
-        [(_T13, '        let purpose = crate::purpose_tag("zether-auth")?;\n', '        let purpose = crate::purpose_tag("metatx")?;\n')],
+        [(_T13, 'self.sign_under("zether-auth", digest)', 'self.sign_under("metatx", digest)')],
         _t13("step1_is_op1_to_the_sink_signed_as_confirmed"),
         "op 1's purpose",
     ),

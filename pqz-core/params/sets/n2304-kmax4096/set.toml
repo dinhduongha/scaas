@@ -21,6 +21,8 @@ verifier_rest_margin_gas = 50000                                             # P
 verifier_rest_floor_gas = 14897000                                           # PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, REST_FLOOR of the same bound, line 2 (T24c-2): the largest EIP-7976 floor term of the same entries (15,000 intrinsic counted once + 64 per calldata byte), rounded up to 1,000; the hidden ragequit with both openings (RAGEQUIT-HID proof 210,568 B): measured 14,896,024 (was 14,342,000)
 pqzl_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7"                             # PQZL proofSystemId = keccak256(label) (early audit 2026-12-02, owner 2026-12-02: the 16 headers regenerated after Codex PQL-1 / PQL-2, comment lines only; v6 retired)
 pqzl_split_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2"                 # PQZL_SPLIT_ID: opening tokens (K3-0001b / K3-0004, R_TXS split randomness; owner 2026-11-13; OFFCHAIN only, PQZL only; split-v1 retired 2026-12-02 with v6)
+pqzl_tax_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1"                     # PQZL_TAX_ID: R_TX_TAX, the forms with S = 0 (PTX-0021)
+pqzl_tax_split_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1"         # PQZL_TAX_SPLIT_ID: R_TX_TAX, S = 1, opening tokens (PTX-0021; OFFCHAIN only)
 pqzh_id = "scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4" # PQZH proofSystemId (the same bump, K3-0004b: T-35 one-byte role tags in the Ligero Merkle tree / transcript, T-36; v3 retired; field and [pqzh_preset] named)
 
 [pqzh_preset] # PQZH's Ligero preset: gen_set.py writes pqzh_set.rs (+ q - 1's factors, generator, non-square)
@@ -31,9 +33,9 @@ k = 952                                                                         
 t = 120                                                                                                                                                                                                                                                                                                                                                                         # column queries
 max_proof = 327680                                                                                                                                                                                                                                                                                                                                                              # MAX_PROOF_PQZH (B), 320 KiB (owner 2026-10-25, as n2560-kmax16384: R0-1 audited R_TXM M = 4 with G = 2 above 262,144)
 
-[pqzl_c] # pqz-ffi's opt-in C backend (feature pqzl-c; review R1-C2 / R4-C1): sized from the gate's
-# C peaks with every relation loaded (runs/gate/<set>-fnv-c.jsonl, x 1.5; README.md beside this dir)
-prove_arena_mib = 2304 # native prover / generic-verifier arena (ARENA_BIG)
+[pqzl_c] # pqz-ffi's opt-in C backend (feature pqzl-c; review R1-C2 / R4-C1): sized from the
+# gate's C peaks with every relation loaded, the tax forms too: >= 1.5 x (pqz-core/ffi/README.md, "Arenas")
+prove_arena_mib = 3192 # native prover / generic-verifier arena (ARENA_BIG); owner 2026-12-24: 3192 at every set (was 2304); peak 1,663,265,888 B, 2.01x
 wasm_max_legs = 2      # the largest op 7 M the C backend proves in wasm32 (its 512 MiB arena); measured (plan 5h Task 8d part 2b): C wasm32 arena peak at M = 2 356.7 MiB with every wallet relation loaded, margin 1.44x (pqzl/runs/2026-10-26-t8d2b-cwasm-m2-n2304-kmax4096.jsonl)
 
 [approval]

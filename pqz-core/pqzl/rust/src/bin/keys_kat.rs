@@ -71,7 +71,7 @@ fn rc<T>(r: &Result<T, Error>) -> i32 {
         Ok(_) => 0,
         Err(Error::Internal) => 1,
         Err(Error::Memory) => 2,
-        Err(Error::Input) => 3,
+        Err(Error::Input | Error::Tax(_)) => 3,
         Err(Error::Reject) => 4,
     }
 }

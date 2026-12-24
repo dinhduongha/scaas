@@ -294,6 +294,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
     ("mtxZetherPoolExclude", &["gov_router"]),
+    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxRetireConfTaxClass", &["gov_router"]),
+    ("mtxSetConfFeeFloors", &["gov_router"]),
+    ("mtxSetConfMinAmt", &["gov_router"]),
+    ("mtxSetConfTaxAccount", &["gov_router"]),
+    ("mtxSetConfTaxClass", &["gov_router"]),
+    ("mtxSetTaxAccountOf", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -308,6 +315,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
+    // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxConfidentialPayWithTax", &["pqz"]),
 ];
 
 /// The Zether pool's entries whose reference rows are keyed by variant (ZAP-0078 "The row's key"), each a fresh lane's alone: a
@@ -380,6 +389,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPayWithPayeeFee",
     "mtxPayWithTax",
     "mtxPoolDepositHidden",
+    "mtxConfidentialPayWithTax",
     "mtxPoolDepositPublic",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
@@ -399,6 +409,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxRemoveKey",
     "mtxRenounceAdmin",
     "mtxRenounceRole",
+    "mtxRetireConfTaxClass",
     "mtxRevokeApproval",
     "mtxRevokeMandate",
     "mtxRevokeOrder",
@@ -413,6 +424,10 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetChainEntries",
     "mtxSetClassKindEnabled",
     "mtxSetCompliance",
+    "mtxSetConfFeeFloors",
+    "mtxSetConfMinAmt",
+    "mtxSetConfTaxAccount",
+    "mtxSetConfTaxClass",
     "mtxSetDenied",
     "mtxSetExchangeTarget",
     "mtxSetFeeSplit",
@@ -427,6 +442,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetPayee",
     "mtxSetProofStore",
     "mtxSetRollOverMode",
+    "mtxSetTaxAccountOf",
     "mtxSetTaxRate",
     "mtxSetTaxRecipient",
     "mtxSetTokenKindEnabled",

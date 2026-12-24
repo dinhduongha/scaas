@@ -12,7 +12,7 @@
 )]
 use super::pqz_pack::VP;
 use crate::wallet::{Error, Result};
-use pqz_ffi::stmt::{groups, Word};
+use pqz_ffi::stmt::{groups, u64_word, Word};
 
 /// `PqzCore` record flags: `RECORD` always set, `WIDE` when `w1` was written.
 const RECORD: u8 = 1;
@@ -44,7 +44,7 @@ pub struct Record {
 }
 
 /// [`Record`] of debit `counter` from its two words, both read as storage (`w1` is zero when the record is narrow): `w0 = 0` is no
-/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE) or 1 (LOG); a
+/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE), 1 (LOG) or 2 (NONE_FEE); a
 /// narrow record has `w1 = 0`, no `shieldIn`, version 0 and, with a predecessor, `prevCounter = counter − 1`; `w1`'s low 64 bits
 /// are 0. A wide record's `w1` may be zero too (a gap in the counters alone makes it wide).
 pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
@@ -52,7 +52,7 @@ pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
     if *w0 == [0; 32]
         || flags & RECORD == 0
         || flags & !(RECORD | WIDE) != 0
-        || proof_store > 1
+        || proof_store > 2
         || be64(w1, 24)? != 0
     {
         return Err(Error::Argument);
@@ -108,6 +108,21 @@ pub fn tail(d: &[u8]) -> Result<Tail> {
         .map(|i| be64(d, at + 32 + 8 * i))
         .collect::<Result<_>>()?;
     Ok(Tail { r_len, own_tag, kv })
+}
+
+/// A pool payout's `entryRef` for the spender, who holds `nf` (PQP-0027, PQP-0112): `keccak256(abi.encode(
+/// "SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender and no `sendCounter`. A reader without `nf` finds the payout by
+/// its nullifier key (`auditRead`, `proveDisclose`: `nullifierKey`, `spendSlot`, `spendWord`).
+pub fn pool_entry_ref(chain_uid: &Word, token: &[u8; 20], nf: &[u64; 8]) -> Word {
+    const TAG: &[u8; 23] = b"SCAAS-PQZ-POOL-ENTRY-V1";
+    let mut b = [u64_word(160), *chain_uid].concat();
+    b.extend([0; 12]);
+    b.extend(token);
+    b.extend(nf.iter().flat_map(|w| w.to_be_bytes()));
+    b.extend(u64_word(TAG.len() as u64));
+    b.extend(TAG);
+    b.extend([0; 9]);
+    crate::keccak256(&b)
 }
 
 /// The shape `(G, M, auditorOn)` of a transfer op blob's `R` (`PqzCore._bundleShape`: `salt(16) ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖
@@ -221,7 +236,12 @@ mod tests {
         assert_eq!(record(&[0; 32], &[0; 32], k), no, "no record (w0 = 0)");
         assert_eq!(with(&|a, _| a[31] &= !RECORD), no, "RECORD clear");
         assert_eq!(with(&|a, _| a[31] |= 4), no, "an unknown flag");
-        assert_eq!(with(&|a, _| a[30] = 2), no, "proofStore 2");
+        assert_eq!(
+            with(&|a, _| a[30] = 2).unwrap().proof_store,
+            2,
+            "proofStore 2 (NONE_FEE)"
+        );
+        assert_eq!(with(&|a, _| a[30] = 3), no, "proofStore 3");
         assert_eq!(with(&|_, b| b[7] = 1), no, "a narrow record with a w1");
         assert_eq!(
             with(&|a, b| {

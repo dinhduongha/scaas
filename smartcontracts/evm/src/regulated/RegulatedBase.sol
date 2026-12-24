@@ -4,8 +4,9 @@ pragma solidity ^0.8.24;
 import {MetaTokenBase} from "../metatx/MetaTokenBase.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
-import {IRegulatedToken} from "./IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "./IRegulatedToken.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
+import {ConfTaxLib} from "./ConfTaxLib.sol";
 import {IComplianceRegistry} from "./IComplianceRegistry.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
@@ -260,6 +261,99 @@ abstract contract RegulatedBase is MetaTokenBase {
             from, to, amount, ref, _holderOnChain(GovernanceBits.OPERATOR_TRANSFER, chainUid_), _registry()
         );
         _uaMove(from, to, amount);
+    }
+
+    // ------------------------------------------------------------------ the taxed confidential payment's configuration (kinds
+    // 12 and 13 declare the entries, PTX-0005 to PTX-0008; no other kind compiles these bodies in)
+
+    /// @dev The kind's `maxShielded`, the bound of `minAmt` and of a fixed floor; 0 on a kind without shielded units.
+    function _confMaxShielded() internal view virtual returns (uint256) {
+        return 0;
+    }
+
+    function _setConfTaxClassBody(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) internal {
+        bytes32 c = _holderOnChain(GovernanceBits.TAX, chainUid_);
+        ConfTaxLib.setClass(
+            taxClass,
+            ConfTaxLib.ClassParams(taxMode, rateMinPpm, rateMaxPpm, capped, floor),
+            _confMaxShielded(),
+            FACTORY,
+            c
+        );
+    }
+
+    function _retireConfTaxClassBody(uint8 taxClass, bytes32 chainUid_) internal {
+        ConfTaxLib.retireClass(taxClass, FACTORY, _holderOnChain(GovernanceBits.TAX, chainUid_));
+    }
+
+    function _confTaxClassesBody() internal view returns (IConfidentialTax.ConfTaxClass[] memory) {
+        return ConfTaxLib.classes();
+    }
+
+    function _confTaxClassBody(uint8 taxClass) internal view returns (IConfidentialTax.ConfTaxClass memory) {
+        return ConfTaxLib.class_(taxClass);
+    }
+
+    function _liveTaxClassCountBody() internal view returns (uint256) {
+        return ConfTaxLib.liveCount();
+    }
+
+    function _setConfMinAmtBody(uint64 minAmt, bytes32 chainUid_) internal {
+        ConfTaxLib.setMinAmt(minAmt, _confMaxShielded(), FACTORY, _holderOnChain(GovernanceBits.TAX, chainUid_));
+    }
+
+    function _confMinAmtBody() internal view returns (uint64, uint64, uint64) {
+        return ConfTaxLib.minAmt();
+    }
+
+    function _setConfFeeFloorsBody(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) internal {
+        ConfTaxLib.setFeeFloors(
+            feeRatePpm, feeFloor, _confMaxShielded(), FACTORY, _holderOnChain(GovernanceBits.RELAY_FEE_MIN, chainUid_)
+        );
+    }
+
+    function _confFeeFloorsBody() internal view returns (uint32, uint64, uint32, uint64, uint64) {
+        return ConfTaxLib.feeFloors();
+    }
+
+    /// @dev The kind's own part of "a valid tax account" (PTX-0008): `a` holds a current key of the token's class and scope and
+    ///      is neither its auditor nor its sink. False on a kind that does not offer the payment.
+    function _confTaxAccountOk(bytes32) internal view virtual returns (bool) {
+        return false;
+    }
+
+    /// @notice Bit 23, at once; the library's checks, then the kind's key and `R` here, as `setTaxRecipient`'s.
+    function _setConfTaxAccountBody(bytes32 account, bytes32 chainUid_) internal {
+        ConfTaxLib.setDefaultAccount(account, _holderOnChain(GovernanceBits.TAX, chainUid_));
+        _confTaxAccountChecks(account);
+    }
+
+    /// @notice Bit 34, at once.
+    function _setTaxAccountOfBody(bytes32 seller, bytes32 account, bytes32 chainUid_) internal {
+        ConfTaxLib.setAccountOf(seller, account, _holderOnChain(GovernanceBits.TAX_ACCOUNT, chainUid_));
+        _confTaxAccountChecks(account);
+    }
+
+    function _confTaxAccountChecks(bytes32 a) private view {
+        if (a == 0) return;
+        if (!_confTaxAccountOk(a)) revert IConfidentialTax.TaxAccountInvalid(a);
+        _eligible(a);
+    }
+
+    function _confTaxAccountBody() internal view returns (bytes32) {
+        return RegulatedLib.$().defaultTaxAccount;
+    }
+
+    function _taxAccountOfBody(bytes32 seller) internal view returns (bytes32) {
+        return ConfTaxLib.accountOf(seller);
     }
 
     // ------------------------------------------------------------------ views

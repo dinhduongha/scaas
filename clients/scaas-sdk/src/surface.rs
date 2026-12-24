@@ -14,15 +14,24 @@ pub struct EntryPoint {
 }
 
 /// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry).
-pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
+/// `PqzTaxAuth` (PTX-0032) likewise, of the taxed payment.
+pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz"), ("PqzTaxAuth", "pqz")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
-/// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED).
+/// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED). The router's six
+/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payment (PTX-0030) wait for the SDK part of that round.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
+    ("UAPqzPayWithTax", "pqz"),
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
+    ("UARetireConfTaxClass", "gov_router"),
+    ("UASetConfFeeFloors", "gov_router"),
+    ("UASetConfMinAmt", "gov_router"),
+    ("UASetConfTaxAccount", "gov_router"),
+    ("UASetConfTaxClass", "gov_router"),
+    ("UASetTaxAccountOf", "gov_router"),
 ];
 
 /// Every typed entry point.

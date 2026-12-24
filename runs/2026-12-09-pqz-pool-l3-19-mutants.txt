@@ -1,0 +1,10 @@
+# 19 mutants at commit 2526e736c (name | outcome | test)
+link-skips-proof-on-offchain | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact pool_link_read::link_crafted_uv_no_proof_refused
+link-epoch-auditor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact link_located_by_nullifier_key
+link-precompile-key-off-its-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact pool_link_read::link_precompile_token_reads_words
+payout-epoch-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact payout_of_another_epoch_skipped_before_the_key
+verify-without-selftest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact first_verification_in_a_fresh_process_succeeds
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 19 mutants at commit ee9228a2c (name | outcome | test)
+link-skips-proof-on-offchain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact pool_link_read::link_crafted_uv_no_proof_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

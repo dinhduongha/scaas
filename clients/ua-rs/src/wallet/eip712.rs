@@ -905,6 +905,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
     ("PqzMultiArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo"),
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13
+    ("PqzPayWithTaxArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor"),
     ("PqzBurnArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom"),
     ("Unwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     ("G1", "bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1"),
@@ -947,6 +949,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("LiquidityOrder", "bytes32 from,LiquidityToken[] inputs,LiquidityToken[] outputs,address positionManager,address positionReader,uint256 positionIn,bytes32 positionPool,int24 tickLower,int24 tickUpper,uint128 minLiquidity,bytes32 recipient,uint256 fee,address relayer,uint8 flags,uint256 batch,uint256 nonce,uint256 validUntil"),
     // group 3f (PQZ verifier mode spec §5.1): what a PQZ verifier UA signs in the token's domain ([`pqz_verdict_typed_data`])
     ("PqzVerdict", "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil"),
+    // PQP-0113, VS-0003 (pqz-pool L3 Task 21): what a verifier request's subject signs, by its checked call alone
+    ("PqzVerifyRequest", "bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt"),
 ];
 
 const M: &str = "SCaaS MetaToken";
@@ -1032,6 +1036,8 @@ const OPS: &[Op] = &[
     op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
     // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1 (op 1 to `POOL_SINK`), the envelope twin
     op("UAPqzPoolDepositHidden", "PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint", &[P], None),
+    // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
+    op("UAPqzPayWithTax", "PqzPayWithTaxArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzTransfer", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzTransferCompact", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshield", "PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", &[P], None),
@@ -1102,6 +1108,13 @@ const OPS: &[Op] = &[
     op("UAOperatorTransfer", "address target,bytes32 account,bytes32 to,uint256 amount,bytes32 ref,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRate", "address target,uint32 ratePpm,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRecipient", "address target,bytes32 taxRecipient,bytes32 chainUid", &[ROUTER], None),
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    op("UASetConfTaxClass", "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid", &[ROUTER], None),
+    op("UARetireConfTaxClass", "address target,uint8 taxClass,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfMinAmt", "address target,uint64 minAmt,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfFeeFloors", "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfTaxAccount", "address target,bytes32 account,bytes32 chainUid", &[ROUTER], None),
+    op("UASetTaxAccountOf", "address target,bytes32 seller,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
     op("UAPqzSetVerifier", "address target,bytes32 next,bytes32 chainUid", &[ROUTER], None),
     op("UAPqzCancelVerifier", "address target,bytes32 chainUid", &[ROUTER], None),
@@ -1141,6 +1154,8 @@ const OPS: &[Op] = &[
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain (PQZ: its UA signature under
     // `auditor-consent`; Zether: the proof of possession over the digest)
     raw("AuditorConsent", "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", CONFIDENTIAL),
+    // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`); no typed route signs it (`policy.rs`)
+    raw("PqzTaxAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash", &[P]),
     raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash", &[P]),
 ];
 /// The generic path's builders (clientkeys `metaTxTypedData`, `uaMetaTxTypedData`, `uaMetaTransferTypedData`,
@@ -1399,6 +1414,48 @@ pub(crate) fn pool_type_string(name: &str) -> Result<String> {
     Ok(td.encode_type())
 }
 
+/// The struct `primary` of `STRUCTS` valued `message` in the PQZ token's salted domain, no envelope.
+fn pqz_token_struct(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let (primary, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| *n == primary)
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[P],
+        default_name: Some(P),
+        envelope: false,
+        amount: None,
+    };
+    typed_data_of(&d, None, contract, chain_id, chain_uid, message)
+}
+
+/// The `PqzVerifyRequest` (VS-0003, PQP-0113; pqz-pool L3 Task 21) `message` in the PQZ token's salted domain: the facade's checked
+/// call builds it from the request and signs it; the generic routes refuse it.
+#[cfg(feature = "pqz")]
+pub(crate) fn pqz_verify_request_typed_data(
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    pqz_token_struct("PqzVerifyRequest", contract, chain_id, chain_uid, message)
+}
+
+/// The fields of the PQZ pool's struct `name` (`type name,...`), for its ABI form.
+#[cfg(feature = "pqz")]
+pub(super) fn pqz_pool_fields(name: &str) -> Option<&'static str> {
+    PQZ_POOL_STRUCTS.contains(&name).then_some(())?;
+    STRUCTS.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
+}
+
 /// clientkeys `pqzVerdictTypedData` (group 3f, PQZ verifier mode spec §5.1): the `PqzVerdict` a PQZ verifier UA signs, in the PQZ
 /// token's salted domain `("SCaaS PqzToken", "1", chain_id, contract, chain_uid)`, under the purpose `pqz-verdict` (a native verifier
 /// over the registry's `uaAuthDigest`, a derived one over `uaMessage`). `message.token` and `message.chainId` repeat the domain (the
@@ -1409,19 +1466,7 @@ pub fn pqz_verdict_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
-    let (primary, own) = STRUCTS
-        .iter()
-        .find(|(n, _)| *n == "PqzVerdict")
-        .ok_or(Error::Argument)?;
-    let d = Def {
-        primary,
-        own: own.to_string(),
-        domains: &[P],
-        default_name: Some(P),
-        envelope: false,
-        amount: None,
-    };
-    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    let td = pqz_token_struct("PqzVerdict", contract, chain_id, chain_uid, message)?;
     let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
     if field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
         || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
@@ -1516,19 +1561,10 @@ pub fn pqz_pool_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
-    let (primary, own) = STRUCTS
-        .iter()
-        .find(|(n, _)| *n == primary && PQZ_POOL_STRUCTS.contains(n))
-        .ok_or(Error::Argument)?;
-    let d = Def {
-        primary,
-        own: own.to_string(),
-        domains: &[P],
-        default_name: Some(P),
-        envelope: false,
-        amount: None,
-    };
-    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    if !PQZ_POOL_STRUCTS.contains(&primary) {
+        return Err(Error::Argument);
+    }
+    let td = pqz_token_struct(primary, contract, chain_id, chain_uid, message)?;
     if !complete(&td.types, primary, message) {
         return Err(Error::Argument);
     }

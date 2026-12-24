@@ -176,9 +176,11 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // CTR-GOV-0034: a pool exclusion's path is the SDK's own, never a request's (`admin::zether_anon`; the PQZ pool's is
-        // `surface::PLANNED`)
-        if name.ends_with("PoolExclude") {
+        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration); and
+        // CTR-GOV-0034: the Zether pool's exclusion takes the SDK's own path, never a request's (`admin::zether_anon`)
+        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
+            || name == "UAZetherPoolExclude"
+        {
             continue;
         }
         let m = &row["message"];

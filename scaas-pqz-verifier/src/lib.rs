@@ -25,7 +25,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use abi::{
-    IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs, PqzTransferArgs, PqzVerdict, UAAuth, Unwrap,
+    IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs, PqzPayWithTaxArgs,
+    PqzTransferArgs, PqzVerdict, TaxedBlobView, UAAuth, Unwrap,
 };
 use chain::{Block, Chain, ChainError};
 
@@ -39,7 +40,8 @@ pub use pqz_ffi::{Word, INVALID, VALID};
 pub type Pqz = Arc<dyn Fn(&[u8]) -> Result<Word, pqz_ffi::Error> + Send + Sync>;
 
 /// The production [`Pqz`] (three-key spec K3-0004): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
-/// `PQZL_SPLIT_ID` (an opening token's split transfer, which the precompile never serves), with the precompile's answers:
+/// `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID` (an opening token's split transfer and taxed payment, which the precompile never
+/// serves), with the precompile's answers:
 /// `…01` / `…00`, a revert over `MAX_INPUT`, a fault of this node as `NodeFault`. Op 6 (self-test) is `…00` here.
 pub fn offchain(input: &[u8]) -> Result<Word, pqz_ffi::Error> {
     if input.len() > pqz_ffi::MAX_INPUT {
@@ -88,7 +90,8 @@ pub fn pqz_key_hash(key: &[u8]) -> B256 {
 }
 
 /// Every statement length of this build's set that a token builds (its `STMT_*`: op 1 with and without the auditor,
-/// burn / refresh, the disclosures, op 7 at every built `(M, auditorOn)`); `R_REG`'s is no token's.
+/// burn / refresh, the disclosures, op 7 at every built `(M, auditorOn)`) but the taxed payment's eight, which are its entry's
+/// alone (`stmt::tax::TAX_FORMS`, VS-0003; each under op 7's largest); `R_REG`'s is no token's.
 pub fn statement_lengths() -> Vec<usize> {
     let mut v = vec![
         Form::Transfer.stmt_len(),
@@ -854,6 +857,8 @@ enum Plan {
     Burn(PqzBurnArgs, U256, B256),
     Unwrap(PqzBurnArgs, Unwrap),
     Disclose(DisclosureArgs),
+    /// the taxed payment (op 16, PTX-0031), on the kinds 12 and 13
+    Tax(Box<PqzPayWithTaxArgs>),
 }
 
 fn args<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Result<T, Refusal> {
@@ -900,6 +905,10 @@ impl Plan {
                 (None, None, Some(x)) => Plan::Unwrap(args(a)?, x),
                 _ => return Err(fields(e, false).unwrap_err()),
             },
+            "mtxConfidentialPayWithTax" => {
+                fields(e, plain)?;
+                Plan::Tax(args(a)?)
+            }
             "verifyTransferAmount" => {
                 fields(e, plain && binding.is_zero())?;
                 Plan::Disclose(args(a)?)
@@ -917,7 +926,12 @@ impl Plan {
             Plan::Burn(..) | Plan::Unwrap(..) => stmt::OP_BURN,
             Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
             Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
+            Plan::Tax(_) => stmt::tax::OP_TRANSFER_TAX,
         }
+    }
+
+    fn tax(&self) -> bool {
+        matches!(self, Plan::Tax(_))
     }
 
     /// The token's statement view for this operation.
@@ -954,6 +968,7 @@ impl Plan {
                 keyVersion: d.key_version,
             }
             .abi_encode(),
+            Plan::Tax(t) => abi::tax_statement_call(t, binding),
         }
     }
 }
@@ -1209,13 +1224,18 @@ fn chain_refusal(what: &str, e: ChainError) -> Refusal {
     }
 }
 
+/// The bytes of a `u` and of a `v` packed in an op blob, at `PACK_BITS` = q's bit length.
+fn packed() -> (usize, usize) {
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    (PK / 32 * group, stmt::V_BYTES / 32 * group)
+}
+
 /// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
 /// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
 /// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
 fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
-    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
-    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let (pkp, vp) = packed();
     // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
     let n = usize::from(*blob.last()?);
     let tail = 33 + 8 * n;
@@ -1395,17 +1415,28 @@ impl Service {
         }
         let (plan, binding) = Plan::of(&req.op)?;
         let st = &req.statement[..];
-        // the set from the statement itself: one of its lengths, its word 32 the set's PQZL id
-        if !statement_lengths().contains(&st.len()) {
+        // the set from the statement itself: one of its lengths for the entry, then word 32 one of the set's ids for the entry
+        // (the tax ids for the taxed payment and for no other, VS-0003)
+        let (known, ids) = if plan.tax() {
+            let known = stmt::tax::TAX_FORMS.iter().any(|f| f.4 == st.len());
+            (
+                known,
+                [stmt::tax::PQZL_TAX_ID, stmt::tax::PQZL_TAX_SPLIT_ID],
+            )
+        } else {
+            let known = statement_lengths().contains(&st.len());
+            (known, [stmt::PQZL_ID, stmt::PQZL_SPLIT_ID])
+        };
+        if !known {
             return Err(refuse(
                 "STATEMENT_LENGTH",
                 format!("{} B is no {} statement", st.len(), stmt::SET),
             ));
         }
-        if st[32..64] != stmt::PQZL_ID && st[32..64] != stmt::PQZL_SPLIT_ID {
+        if !ids.iter().any(|id| st[32..64] == *id) {
             return Err(refuse(
                 "STATEMENT_PROOF_SYSTEM",
-                "the statement's word 32 is not the set's PQZL or PQZL split id",
+                "the statement's word 32 is not one of the set's PQZL ids for the entry",
             ));
         }
         self.request(&Req::Verdict(&req, &plan, binding)).await
@@ -1443,8 +1474,20 @@ impl Service {
                 format!("the token's epoch is {}", cfg.pqzVerifierEpoch),
             ));
         }
-        // the token's id (K3-0004: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
-        let (psid, want) = self.proof_system(at, &t, &cfg).await?;
+        // a taxed statement's length is one of the token's opening flag's four, before its id (VS-0003)
+        if plan.tax()
+            && !stmt::tax::TAX_FORMS
+                .iter()
+                .any(|f| f.0 == cfg.pqzOpening && f.4 == st.len())
+        {
+            return Err(refuse(
+                "STATEMENT_LENGTH",
+                format!("{} B is no taxed statement of this token's", st.len()),
+            ));
+        }
+        // the token's id (K3-0004: PQZL_SPLIT_ID with the opening, PQZL_ID without; PTX-0021: for the taxed payment its tax
+        // id), the statement's word 32 the same
+        let (psid, want) = self.proof_system(at, &t, &cfg, plan.tax()).await?;
         if st[32..64] != want {
             return Err(refuse(
                 "PROOF_SYSTEM",
@@ -1544,7 +1587,7 @@ impl Service {
             ));
         }
         // cx B-4: the token's id checked as a verdict checks it: a release of another set (or the other class) is refused
-        let (psid, _) = self.proof_system(at, &t, &cfg).await?;
+        let (psid, _) = self.proof_system(at, &t, &cfg, false).await?;
         self.sign_at(
             at,
             &t,
@@ -1557,18 +1600,26 @@ impl Service {
     }
 
     /// The token's `proofSystemId`, required to be its class's PQZL id of this build's set (K3-0004: `PQZL_SPLIT_ID` with the
-    /// opening, `PQZL_ID` without), and that id; else `PROOF_SYSTEM`. The verdict and both probes (cx B-4).
+    /// opening, `PQZL_ID` without), and that id; else `PROOF_SYSTEM`. The verdict and both probes (cx B-4). `tax`: the taxed
+    /// payment's, `proofSystemIdTax()` and the tax ids (PTX-0021).
     async fn proof_system(
         &self,
         at: At<'_>,
         t: &Token,
         cfg: &abi::PqzVerifyConfig,
+        tax: bool,
     ) -> Result<(B256, Word), Refusal> {
-        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
-        let want = if cfg.pqzOpening {
-            stmt::PQZL_SPLIT_ID
+        let psid = if tax {
+            self.read(at, t.at, IPqzTaxedPayment::proofSystemIdTaxCall {})
+                .await?
         } else {
-            stmt::PQZL_ID
+            self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?
+        };
+        let want = match (tax, cfg.pqzOpening) {
+            (false, false) => stmt::PQZL_ID,
+            (false, true) => stmt::PQZL_SPLIT_ID,
+            (true, false) => stmt::tax::PQZL_TAX_ID,
+            (true, true) => stmt::tax::PQZL_TAX_SPLIT_ID,
         };
         if psid != B256::from(want) {
             return Err(refuse(
@@ -1600,10 +1651,86 @@ impl Service {
         })
     }
 
+    /// The record of `entry_ref`'s taxed payment (PTX-0034), `None` for an entry of another op. A kind without the taxed payment
+    /// has no such view: its call reverts without data, and it has no taxed entry. A node that strips a taxed token's revert data
+    /// gives the same answer: the built lookup finds no leg in a taxed blob, and the key check refuses a wrong owner.
+    async fn taxed_entry(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        entry_ref: B256,
+    ) -> Result<Option<TaxedBlobView>, Refusal> {
+        let c = IPqzTaxedPayment::taxedEntryCall {
+            entryRef: entry_ref,
+        };
+        let out = match at
+            .chain
+            .call(at.node, at.block, t.at, c.abi_encode().into())
+            .await
+        {
+            Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),
+            r => r.map_err(|e| chain_refusal("taxedEntry", e))?,
+        };
+        let r = IPqzTaxedPayment::taxedEntryCall::abi_decode_returns(&out)
+            .map_err(|e| refuse("CHAIN_READ_FAILED", format!("taxedEntry: {e}")))?
+            .record;
+        match r.part {
+            0 => Ok(None),
+            1 => Ok(Some(r)),
+            p => Err(refuse(
+                "CHAIN_READ_FAILED",
+                format!("taxedEntry: part {p} is no main blob"),
+            )),
+        }
+    }
+
+    /// The key owner of a disclosure of a taxed entry, by its record and PTX-0034's offsets, never by a blob's length: leg 0 the
+    /// payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob (the code of `other`), only with
+    /// `feeLeg`; for kind 2 the auditor of the landing, only with `auditorOn` (`auditorUAOf` alone answers for an entry that
+    /// opted out too). `UNKNOWN_ENTRY` for a leg or an auditor the record lacks.
+    async fn taxed_owner(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        r: &TaxedBlobView,
+        d: &DisclosureArgs,
+    ) -> Result<B256, Refusal> {
+        let none = || refuse("UNKNOWN_ENTRY", "no such leg in the taxed entry");
+        let legs = if r.feeLeg { 3 } else { 2 };
+        let j = usize::try_from(d.leg)
+            .ok()
+            .filter(|&j| j < legs)
+            .ok_or_else(none)?;
+        if d.kind == 2 {
+            return if r.auditorOn {
+                Ok(r.auditorUA)
+            } else {
+                Err(none())
+            };
+        }
+        let (pkp, vp) = packed();
+        let leg = vp * (1 + usize::from(r.auditorOn)) + 32; // `P(v) ‖ [P(v_a)] ‖ UA`
+        let (blob, end) = if j == 2 {
+            let code = self.code(at, r.other).await?;
+            (code.get(1..).unwrap_or_default().to_vec(), pkp + leg)
+        } else {
+            let c = IPqzToken::pqzEntryBlobCall {
+                entryRef: d.entry_ref,
+            };
+            let blob = self.read(at, t.at, c).await?;
+            (blob.to_vec(), 16 + pkp + leg * (j + 1))
+        };
+        blob.get(end - 32..end)
+            .map(B256::from_slice)
+            .ok_or_else(none)
+    }
+
     /// The keys the statement names, `(ua, version, offset)`: the sender at the args' `keyVersion`, the receiver or every
     /// leg and the auditor at their current version (`PqzCore._receiver`, `_legs`); a disclosure's key owner at its
     /// `keyVersion` (`PqzCore.disclosureBuffer`): the leg's owner, read from the entry's blob as the token's key class cuts it
-    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-0043), as `_legOf` names it.
+    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-0043), as `_legOf` names it; of a
+    /// taxed entry, by its record ([`Service::taxed_owner`]). A taxed payment names the payee, the tax account and a fee payee
+    /// after the sender (PTX-0033 step 3), its keys after the rule block.
     async fn named_keys(
         &self,
         at: At<'_>,
@@ -1613,12 +1740,15 @@ impl Service {
         scope: Option<Scope>,
         opening: bool,
     ) -> Result<Vec<(B256, u64, usize)>, Refusal> {
+        let mut keys_at = HEADER;
         let mut k = match plan {
             Plan::Burn(b, ..) | Plan::Unwrap(b, _) => {
                 return Ok(vec![(b.fromUA, b.keyVersion, HEADER)])
             }
             Plan::Disclose(d) => {
-                let owner = if d.kind == 2 {
+                let owner = if let Some(r) = self.taxed_entry(at, t, d.entry_ref).await? {
+                    self.taxed_owner(at, t, &r, d).await?
+                } else if d.kind == 2 {
                     self.read(
                         at,
                         t.at,
@@ -1654,11 +1784,23 @@ impl Service {
                 }
                 k
             }
+            Plan::Tax(a) => {
+                keys_at += stmt::tax::TAX_BLOCK_BYTES;
+                let mut k = vec![(a.fromUA, a.keyVersion, keys_at)];
+                for ua in [a.payee, a.taxAccount, a.feePayee] {
+                    if ua.is_zero() {
+                        continue; // no fee leg; the view refuses a zero payee or tax account
+                    }
+                    let v = self.current(at, ua, scope).await?;
+                    k.push((ua, v, keys_at + k.len() * PK));
+                }
+                k
+            }
         };
         if st[stmt::H_AUDITOR_ON * 32..][..32] == B256::with_last_byte(1)[..] {
             let a = self.read(at, t.at, IPqzToken::auditorUACall {}).await?;
             let v = self.current(at, a, scope).await?;
-            k.push((a, v, HEADER + k.len() * PK));
+            k.push((a, v, keys_at + k.len() * PK));
         }
         Ok(k)
     }

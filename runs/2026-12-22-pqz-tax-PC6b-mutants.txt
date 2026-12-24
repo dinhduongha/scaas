@@ -1,0 +1,7 @@
+# PC6b mutants at commit 201a87bb5 (name | outcome | test)
+taxed-entry-skips-the-verdict | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_verifierRevoked_bothFormsHeld'
+a-retired-class-id-set-again | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_allClassIdsUsed_taxedClosed'
+the-remap-under-feature-23 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_between_featureDisabled_otherSettersOpen'
+an-obligation-paid-twice | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/invariant/PqzPoolTaxInvariants.t.sol' --match-test 'test_taxedFormsReached'
+scripted-step-a-keeps-feeB | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --offline --locked -j 2 --features prove,test-hooks,pqzh --test pool_entries entries_taxed_step_b_completes_step_a
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

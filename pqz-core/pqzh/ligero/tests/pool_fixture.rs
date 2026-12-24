@@ -186,6 +186,7 @@ fn honest_at_takes_the_tokens_values() {
             Body::NoteOut(b) => b.pi,
             Body::Ragequit(b) => b.pi,
             Body::Link(b) => b.pi,
+            Body::NoteOutTax(b) => b.pi,
         };
         // π and the sink key recomputed from the token's words, not read back from `at`
         assert_eq!(

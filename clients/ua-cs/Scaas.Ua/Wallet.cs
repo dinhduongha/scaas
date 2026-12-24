@@ -131,7 +131,7 @@ internal unsafe struct RecipientC
 internal unsafe delegate int OutFn(byte* o, ref nuint n);
 
 #pragma warning disable SYSLIB1054 // DllImport: SafeHandle marshalling (a reference held per call) is what the handle rules need
-internal static unsafe class Native
+internal static unsafe partial class Native
 {
     const string L = "scaas_ua_c";
 
@@ -632,7 +632,7 @@ public static unsafe class UaLib
 }
 
 /// <summary>A wallet: its secret store and manifest. Dispose locks and frees it; its children stay valid and answer UAKeyRevoked.</summary>
-public sealed unsafe class Wallet : IDisposable
+public sealed unsafe partial class Wallet : IDisposable
 {
     internal readonly WalletHandle H;
     internal Wallet(WalletHandle h) => H = h;
@@ -1257,12 +1257,12 @@ public static unsafe class Pool
 
     /// <summary><c>poolViewKeyExport</c>'s bytes (the request with <c>confirmed</c>, the shown check) through a pinned
     /// buffer: a pinned array the caller wipes (<see cref="UaLib.Wipe"/>); never in a JSON answer.</summary>
-    internal static byte[] ViewKey(string request, ViewKeyFn f)
+    internal static byte[] ViewKey(string request, ViewKeyFn f, int max = ViewKeyMax)
     {
         UaLib.Load();
         using var a = new Args();
-        var buf = GC.AllocateArray<byte>(ViewKeyMax, pinned: true);
-        nuint n = ViewKeyMax;
+        var buf = GC.AllocateArray<byte>(max, pinned: true);
+        nuint n = (nuint)max;
         try
         {
             fixed (byte* o = buf) UaLib.Check(f(a.Str(request), o, ref n));
@@ -1288,8 +1288,21 @@ public static unsafe class Pool
     /// <summary>One door call with the handles held for it (a reference each, so Dispose never frees under it).</summary>
     internal static string Run(SafeHandle? lead, string cmd, string request, PoolHandles? h, DoorFn f)
     {
-        var signers = h?.Signers ?? [];
-        SafeHandle?[] all = [lead, h?.UAKey?.H, h?.ZetherKey?.H, h?.PaymentKemKey?.H, .. signers.Select(k => (SafeHandle?)k.H)];
+        SafeHandle?[] slots = [lead, h?.UAKey?.H, h?.ZetherKey?.H, h?.PaymentKemKey?.H];
+        return Run(slots, h?.Signers, cmd, request, OutMax, (c, r, ps, signers, n, o, ref on) =>
+        {
+            var hc = new PoolHandlesC { Signers = signers, NSigners = n, UaKey = ps[1], ZetherKey = ps[2], PaymentKemKey = ps[3] };
+            return f(c, r, h is null ? null : &hc, o, ref on);
+        });
+    }
+
+    internal delegate int RunFn(byte* cmd, byte* req, IntPtr* slots, IntPtr* signers, nuint nSigners, byte* o, ref nuint n);
+
+    /// <summary>One call of either pool's door: <paramref name="slots"/> its handle and the command's (null: none), then the
+    /// signers, each held for the call.</summary>
+    internal static string Run(SafeHandle?[] slots, IReadOnlyList<WalletKey>? signers, string cmd, string request, int outMax, RunFn f)
+    {
+        SafeHandle?[] all = [.. slots, .. (signers ?? []).Select(k => (SafeHandle?)k.H)];
         var held = new bool[all.Length];
         var ps = new IntPtr[all.Length];
         try
@@ -1303,14 +1316,11 @@ public static unsafe class Pool
             using var a = new Args();
             var c = a.Str(cmd);
             var r = a.Str(request);
-            var buf = new byte[OutMax];
-            nuint n = OutMax;
+            var buf = new byte[outMax];
+            nuint n = (nuint)outMax;
+            var count = all.Length - slots.Length;
             fixed (IntPtr* sp = ps)
-            fixed (byte* o = buf)
-            {
-                var hc = new PoolHandlesC { Signers = signers.Count == 0 ? null : sp + 4, NSigners = (nuint)signers.Count, UaKey = ps[1], ZetherKey = ps[2], PaymentKemKey = ps[3] };
-                UaLib.Check(f(c, r, h is null ? null : &hc, o, ref n));
-            }
+            fixed (byte* o = buf) UaLib.Check(f(c, r, sp, count == 0 ? null : sp + slots.Length, (nuint)count, o, ref n));
             return Encoding.UTF8.GetString(buf, 0, (int)n - 1);
         }
         finally

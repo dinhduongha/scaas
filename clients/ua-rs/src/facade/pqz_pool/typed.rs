@@ -28,9 +28,10 @@ use super::wire::PqzPoolRequest;
 use super::Elem;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::{
-    confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_current, msig_slot_sig_pool,
-    pool_digest, pqz_pool_typed_data, to_hex, ua_sig, ua_sig_pool, Error, Expect, KeyRef,
-    PoolFamily, PqzPoolPayee, PqzPoolRagequitPayout, Result, Signer, Slot, StoreId, TypedData,
+    confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_checked, msig_slot_sig_current,
+    msig_slot_sig_pool, pool_digest, pqz_pool_typed_data, signer_id, to_hex, ua_sig,
+    ua_sig_checked, ua_sig_pool, Error, Expect, KeyRef, PoolFamily, PqzPoolPayee,
+    PqzPoolRagequitPayout, Result, Signer, Slot, StoreId, TypedData,
 };
 use crate::{Domain, UAError};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -148,10 +149,58 @@ impl PqzPoolSigner<'_> {
         })
     }
 
+    /// The UA or native id this signs a verifier request as: no PQZ key needed ([`PqzPoolSigner::holder`]'s rule is the pool
+    /// structs'). `Argument` for a registry of another chain.
+    pub(super) fn subject(
+        &self,
+        chain_uid: &[u8; 32],
+        registry: Option<&Domain>,
+    ) -> Result<[u8; 32]> {
+        let (id, own) = match self {
+            PqzPoolSigner::Ua(key) => (signer_id(&key.key_ref())?, registry),
+            PqzPoolSigner::Msig {
+                first, registry, ..
+            } => (crate::derive_ua(MSIG, first, false)?, *registry),
+        };
+        if own.is_some_and(|r| r.chain_uid != *chain_uid) {
+            return Err(Error::Argument);
+        }
+        Ok(id)
+    }
+
+    /// `digest` under `PURPOSE_PQZ_VERIFY_REQUEST` (PQP-0113), which its one caller (`verdict`) has checked; `registry` for a native
+    /// key alone.
+    pub(super) fn sign_verify(
+        &self,
+        registry: Option<&Domain>,
+        digest: &[u8; 32],
+    ) -> Result<PqzPoolSignature> {
+        let purpose = crate::pqz_verify_request_purpose_tag();
+        Ok(match self {
+            PqzPoolSigner::Ua(key) => {
+                PqzPoolSignature::Ua(ua_sig_checked(&purpose, *key, registry, digest)?)
+            }
+            PqzPoolSigner::Msig {
+                first,
+                current,
+                inner,
+                slot,
+                registry,
+            } => PqzPoolSignature::Member(msig_slot_sig_checked(
+                &purpose, first, current, inner, digest, *registry, slot,
+            )?),
+        })
+    }
+
     /// Step 1's signature: op 1's own purpose (`zether-auth`), as any debit's `PqzAuth`. The caller has checked the terms:
     /// the digest alone shows no pool.
     pub(super) fn sign_auth(&self, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
-        let purpose = crate::purpose_tag("zether-auth")?;
+        self.sign_under("zether-auth", digest)
+    }
+
+    /// `digest` under the purpose named, on the general routes: its struct's checked call has checked it.
+    pub(super) fn sign_under(&self, purpose: &str, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
+        let purpose = crate::purpose_tag(purpose)?;
         Ok(match self {
             PqzPoolSigner::Ua(key) => PqzPoolSignature::Ua(ua_sig(*key, None, &purpose, digest)?),
             PqzPoolSigner::Msig {
@@ -196,6 +245,20 @@ pub(super) fn payee_terms(r: &PqzPoolRequest) -> PqzPoolPayee {
 /// A `bytes32` field of a struct's message.
 pub(super) fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
     encode_atom("bytes32", m.get(name))
+}
+
+/// The eight words of a `PqzPoolDigest` (PQP-0008; the inverse of `pool_digest`).
+pub(super) fn digest_elem(d: &Value) -> Result<Elem> {
+    let w = [
+        encode_atom("uint256", d.get("w0"))?,
+        encode_atom("uint256", d.get("w1"))?,
+    ]
+    .concat();
+    let mut e = [0; 8];
+    for (e, w) in e.iter_mut().zip(w.as_chunks::<8>().0) {
+        *e = u64::from_be_bytes(*w);
+    }
+    Ok(e)
 }
 
 impl Leased<'_> {

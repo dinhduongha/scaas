@@ -1722,6 +1722,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqz-ffi"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "curve25519-dalek",
+ "falcon-rs 0.4.0",
+ "getrandom",
+ "ghash",
+ "hkdf",
+ "ml-kem",
+ "polyval",
+ "pqz-stmt",
+ "pqzh-ligero",
+ "pqzl",
+ "sha2 0.11.1",
+ "sha3 0.12.0",
+ "shake",
+]
+
+[[package]]
+name = "pqz-stmt"
+version = "0.1.0"
+
+[[package]]
+name = "pqzh-ligero"
+version = "0.1.0"
+dependencies = [
+ "pqz-stmt",
+ "sha3 0.12.0",
+ "shake",
+]
+
+[[package]]
+name = "pqzl"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "shake",
+]
+
+[[package]]
 name = "primefield"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1904,6 +1946,7 @@ dependencies = [
  "ml-dsa",
  "ml-kem",
  "p256",
+ "pqz-ffi",
  "rand_chacha",
  "rand_core 0.6.4",
  "ripemd",
@@ -1915,6 +1958,7 @@ dependencies = [
  "sha3 0.12.0",
  "shake",
  "slh-dsa",
+ "subtle",
  "unicode-normalization",
  "zeroize",
  "zether-pool",
@@ -1927,6 +1971,7 @@ version = "0.0.0"
 dependencies = [
  "falcon-rs 0.4.0",
  "hex",
+ "pqz-ffi",
  "scaas-ua",
  "serde_json",
  "sha3 0.12.0",

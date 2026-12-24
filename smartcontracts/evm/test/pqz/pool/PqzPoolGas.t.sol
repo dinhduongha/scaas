@@ -943,6 +943,14 @@ contract PqzPoolGasTest is PqzPoolScriptBase {
             string memory tk = string.concat(".tokens[", vm.toString(i), "]");
             if (!vm.keyExistsJson(ej, tk)) break;
             string memory name = vm.parseJsonString(ej, string.concat(tk, ".variant"));
+            if (vm.contains(name, "-TAX")) {
+                // a taxed form's token: its own entry is pinned per form in `PqzPoolTaxGas.t.sol`, its other rows are the
+                // untaxed tokens' entries
+                assertEq(
+                    vm.parseJsonString(ej, string.concat(tk, ".rows[2].entry")), "mtxPoolPayWithTax", "a taxed token"
+                );
+                continue;
+            }
             for (uint256 k;; ++k) {
                 string memory r = string.concat(tk, ".rows[", vm.toString(k), "]");
                 if (!vm.keyExistsJson(ej, r)) break;
