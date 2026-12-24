@@ -1248,6 +1248,8 @@ fn plain_rows_match_the_forge_abi() {
                 "pqchatstore" => "IPqChatStore",
                 // public wraps A7 (PWR-0014): `OpenFactory`'s unsigned `createPublicWraps`
                 "open_factory" => "IOpenFactory",
+                // zether-pool-tax P9 (ZPX-0010): the taxed payment, on the interface of kinds 10 and 11
+                "zether" if r.entry == "mtxPoolPayWithTax" => "IZetherPoolTax",
                 // zether-pool T19 / T22 (ZAP-0084): the two PERMISSIONLESS withdraws, on the Zether kinds' pool interface
                 "zether" => "IZetherPool",
                 // pqz-pool L2 T11-T19 (PQP-0124): the nine pool entries without an envelope, on the PQZ kinds' pool interface
@@ -1276,7 +1278,7 @@ fn plain_rows_match_the_forge_abi() {
             n += 1;
         }
     }
-    assert_eq!(n, 66, "66 rows, one contract each (65 -> 66: OpenFactory's createPublicWraps, PWR-0014, public wraps A7; 56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
+    assert_eq!(n, 67, "67 rows, one contract each (66 -> 67: the Zether kinds' mtxPoolPayWithTax, ZPX-0010; 65 -> 66: OpenFactory's createPublicWraps, PWR-0014, public wraps A7; 56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
         30 -> 32: the DEX's mtxLiquidity (CTR-DEX-30) and PqChat's remove (UA-7 P48); 32 -> 34: the registry's setPqzScopedKey, \
         storePqzScopedPop (K3-3); 34 -> 35: the registry's updateMsig (CTR-UA-44); 35 -> 36: the registry's cacheExpandedKey \
         (NODE-JOB-29, TODO 3zh MD-14); 36 -> 37: the registry's registerBlsMulti (bls-multi Task 10)))");

@@ -170,6 +170,14 @@ contract ZetherPoolTaxMsmTest is PoolTaxFixture {
         assertTrue(_accepts(data), "restored");
     }
 
+    /// CTR-ZTH-0053: `zS` written as itself plus `r`: every equation holds, refused.
+    function test_nonCanonicalResponseRejected() public view {
+        Row memory r = this.load(TRANSCRIPT, 0);
+        assertTrue(_accepts(r), "the control");
+        r.z.zS += R;
+        assertFalse(_accepts(r), "a response not below r");
+    }
+
     /// Whether a point starts at word `w` of the arguments: the keys and `Y_a`, the bases, the credit's 14, `a1`, `a5` and
     /// four a leg, the opening proof's.
     function _isPoint(uint256 w) private pure returns (bool) {

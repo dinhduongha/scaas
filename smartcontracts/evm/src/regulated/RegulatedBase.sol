@@ -258,7 +258,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     }
 
     // ------------------------------------------------------------------ the taxed confidential payment's configuration (kinds
-    // 12 and 13 declare the entries, PTX-0005 to PTX-0008; no other kind compiles these bodies in)
+    // 10 to 13 declare the entries, PTX-0005 to PTX-0008, ZTX-0002)
 
     /// @dev The kind's `maxShielded`, the bound of `minAmt` and of a fixed floor; 0 on a kind without shielded units.
     function _confMaxShielded() internal view virtual returns (uint256) {

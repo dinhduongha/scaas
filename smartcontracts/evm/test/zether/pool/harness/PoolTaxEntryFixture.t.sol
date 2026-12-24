@@ -15,6 +15,7 @@ import {IZetherPool} from "../../../../src/zether/pool/IZetherPool.sol";
 import {IZetherPoolTax} from "../../../../src/zether/pool/IZetherPoolTax.sol";
 import {ZetherPoolTypes} from "../../../../src/zether/pool/ZetherPoolTypes.sol";
 import {EnvKit} from "../../../helpers/EnvKit.sol";
+import {ZetherKeys} from "../../helpers/ZetherKeys.sol";
 import {nid} from "../../../helpers/Ids.sol";
 import {Holder} from "../../../as/helpers/RegFixture.sol";
 import {PoolHiddenBase} from "./PoolHiddenFixture.t.sol";
@@ -84,6 +85,14 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
     function _ttoken(uint8 k, uint8 a, bool lists, bool dear, uint256 rho, uint256 n) internal returns (address t) {
         IFactoryToken.ZetherPoolConfig memory z = _zp(1);
         if (dear) (z.ragequitMode, z.associationMode, z.auditorLink) = (1, 1, true);
+        return _ttokenOf(k, a, lists, z, rho, n);
+    }
+
+    /// The same with the pool's configuration `z`, `CUSTOM` with the one denomination `V`.
+    function _ttokenOf(uint8 k, uint8 a, bool lists, IFactoryToken.ZetherPoolConfig memory z, uint256 rho, uint256 n)
+        internal
+        returns (address t)
+    {
         z.denominations = new uint64[](1);
         z.denominations[0] = V;
         IFactoryToken.TokenConfig memory c = _pcfg(k, a != 0, z);
@@ -140,6 +149,12 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
         else _class(t, id, 1, m == 2 ? 100_000 : 0, 0, false, 0);
         if (f == 1) _floors(t, 0, 5);
         else if (f == 2) _floors(t, 5000, 0);
+    }
+
+    /// The auditor key becomes `[x]G` in epoch `epoch` (notice 0: at once).
+    function _auditorIs(address t, uint256 x, uint32 epoch) internal {
+        NormalZetherToken z = NormalZetherToken(t);
+        z.setAuditorKey(ZetherKeys.pub(x, bls), epoch, _auditorPop(z, x, epoch), _word(t));
     }
 
     /// The registry answers a `zether-pool` KEM record for every UA and version (what an envelope's key must have).
@@ -363,12 +378,14 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
 
     // ------------------------------------------------------------------ the scenario of `tax-fixture.json`
 
-    /// The tokens: 10 and 11 `FULL` with both deny lists, 10 `OPTIONAL`, 10 `NONE` (circuit 8), 10 on circuit 15.
+    /// The tokens: 10 and 11 `FULL` with both deny lists, 10 `OPTIONAL`, 10 `NONE` (circuit 8), 10 on circuit 15, the
+    /// same in auditor epoch 1.
     address internal t10;
     address internal t11;
     address internal tOpt;
     address internal tNone;
     address internal tDear;
+    address internal tEpoch1;
 
     string internal constant TFIX = "/../vectors/zether-pool/tax-fixture.json";
     string internal constant TAXES = "/../vectors/zether-pool/tax-entries.json";
@@ -382,6 +399,8 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
         tOpt = _ttoken(10, 2, false, false, 0x240, 2);
         tNone = _ttoken(10, 0, false, false, 0x250, 1);
         tDear = _ttoken(10, 1, false, true, 0x260, 3);
+        tEpoch1 = _ttoken(10, 1, false, true, 0x270, 1);
+        _auditorIs(tEpoch1, 0xB0D1E5, 1);
         tFile = TAXES;
         _add("t1", t10, 0, 2, 0, 0);
         _add("t1_c_both", t10, 1, 2, 1, 3);
@@ -410,6 +429,7 @@ abstract contract PoolTaxEntryBase is PoolHiddenBase {
         _add("dear_plain_link", tDear, 1, 2, 1, 0);
         _last().forge = "plainLinkDigest";
         _add("dear_t1", tDear, 2, 2, 0, 0);
+        _add("dear_epoch1", tEpoch1, 0, 2, 1, 3);
     }
 
     /// The plain hidden withdraw of the note, the `w`, the fee and the change of `as_plain`, to `alice`, in the form of

@@ -440,7 +440,11 @@ contract PoolTaxedPageTest is PoolTaxEntryBase {
         assertEq(x.length, 5, "one position each");
         uint8[5] memory kinds = [4, 1, 2, 3, 4];
         ZetherPoolTypes.ZetherPoolTaxedSpend memory none;
+        ZetherPoolTypes.ZetherPoolCreditRecord memory noCredit;
         for (uint256 i; i < 5; ++i) {
+            bytes memory cr = abi.encode(s[i].credit);
+            assertEq(keccak256(cr) == keccak256(abi.encode(noCredit)), kinds[i] != 3, "a credit of kind 3 alone");
+            assertEq(cr, abi.encode(IZetherPool(t10).poolCredit(s[i].nullifier)), "the keyed credit");
             assertEq(s[i].record.kind, kinds[i], "the order of the landings");
             assertEq(abi.encode(x[i]), abi.encode(p.poolTaxed(s[i].nullifier)), "the keyed element");
             if (kinds[i] != 4) assertEq(abi.encode(x[i]), abi.encode(none), "empty where the spend is not taxed");

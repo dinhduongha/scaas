@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {ZetherTaxFixture} from "./helpers/ZetherTaxFixture.sol";
+import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
@@ -188,6 +189,17 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         assertEq(tok.totalSupply(), supply);
     }
 
+    /// A payment with copies in auditor epoch 1 keeps that epoch's key, after a second rotation too.
+    function test_auditorKey_ofTheLandingsEpoch() public {
+        _auditorIs(0xB0D1E5, 1);
+        (bytes32 ref,,) = _land(_pay(1000, 100), BAL);
+        bytes memory key = ZetherKeys.pub(0xB0D1E5, bls);
+        assertEq(tok.auditorKeyOf(ref), key, "the landing's key");
+        _auditorIs(0xB0D1E6, 2);
+        assertEq(tok.auditorKeyOf(ref), key, "after a rotation");
+        assertEq(tok.auditorKey(), ZetherKeys.pub(0xB0D1E6, bls), "control: rotated");
+    }
+
     // ------------------------------------------------------------------ a past statement (ZTX-0023)
 
     /// What a rebuild reads: the call's terms, the tax account, the auditor key and the sender's account.
@@ -321,11 +333,12 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
     // ------------------------------------------------------------------ the events (ZTX-0024)
 
     function test_events_noAmount() public {
+        _land(_pay(100, 10), BAL); // the event's counter is not 0
         _floors(0, 5);
         Pay memory p = _payFee(1000, 100, 5);
         (p.ben, p.payId) = (cId, keccak256("invoice"));
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
-        bytes memory proof = _proof(t, p, BAL, 0);
+        bytes memory proof = _proof(t, p, BAL - 110, 0);
         vm.recordLogs();
         bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof);
         Vm.Log[] memory l = vm.getRecordedLogs();
@@ -336,7 +349,7 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
                 assertEq(l[i].topics[1], ref);
                 assertEq(l[i].topics[2], aId);
                 assertEq(l[i].topics[3], bId);
-                assertEq(l[i].data, abi.encode(tId, dId, cId, FEE, uint64(0), p.payId, uint8(1)), "the public fee only");
+                assertEq(l[i].data, abi.encode(tId, dId, cId, FEE, uint64(1), p.payId, uint8(1)), "the public fee only");
                 seen |= 1;
             } else if (l[i].topics[0] == IZetherToken.TransferBundles.selector) {
                 assertEq(l[i].data, abi.encode(tok.transferEntry(ref)), "R");

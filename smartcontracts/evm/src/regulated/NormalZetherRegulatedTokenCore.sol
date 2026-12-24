@@ -72,7 +72,7 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         return ZetherLib.$().maxShielded;
     }
 
-    /// @dev PTX-0008, ZTX-0019: a registered Zether UA, and not the UA of the token's auditor key in force.
+    /// @dev PTX-0008, ZTX-0002: a registered Zether UA, and not the UA of the token's auditor key in force.
     function _confTaxAccountOk(bytes32 a) internal view override returns (bool) {
         bytes memory k = ZetherLib.$().auditorKey;
         return ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(a))

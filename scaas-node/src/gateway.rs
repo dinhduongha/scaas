@@ -1372,7 +1372,7 @@ mod tests {
     }
 
     /// Review C-2 (NODE-GW-0003): the pool entries without an envelope are no door-A op until the node's pool intake is built:
-    /// all nine of the PQZ kinds and the two of the Zether kinds are refused by name, no RPC call made, nothing queued. Control:
+    /// all nine of the PQZ kinds and the three of the Zether kinds are refused by name, no RPC call made, nothing queued. Control:
     /// a transfer of the same PQZ token is not refused for that (its own guard answers).
     #[tokio::test]
     async fn op_door_refuses_a_pool_entry_without_an_envelope() {
@@ -1399,7 +1399,7 @@ mod tests {
                 assert!(log.lock().unwrap().is_empty(), "{kind} {}", r.entry);
             }
         }
-        assert_eq!(n, [9, 2], "the pool rows with no envelope, pqz and zether");
+        assert_eq!(n, [9, 3], "the pool rows with no envelope, pqz and zether");
         let v = crate::typed::testkit::vectors();
         let mut op =
             crate::typed::testkit::op_of("UAPqzTransferSingle", "pqz", &v).expect("a vector op");

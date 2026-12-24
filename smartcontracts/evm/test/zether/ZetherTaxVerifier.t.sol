@@ -115,6 +115,10 @@ contract ZetherTaxVerifierTest is Test {
             0x4601c8b1bc9eac785c087933a3b503ba6ebaae6471357a6881a68858c7e42fea,
             "op tag"
         );
+        string memory ids = _j("tax_ids.json");
+        assertEq(ids.readBytes32(".proofSystemIdTax"), tv.proofSystemIdTax(), "the vector's id");
+        assertEq(ids.readBytes32(".opTag"), keccak256(bytes(ids.readString(".opTagLabel"))), "the vector's op tag");
+        assertEq(ids.readString(".opTagLabel"), "SCAAS-ZETHER-OP-TRANSFER-TAX-V1/HASH", "its label");
         assertTrue(tv.proofSystemIdTax() != tv.proofSystemId() && tv.proofSystemIdTax() != tv.proofSystemIdMulti());
         assertEq(tv.proofSystemId(), ip.proofSystemId(), "the curve's id");
         assertTrue(tv.taxRoleBalance(), "the balance route's role");
@@ -317,6 +321,18 @@ contract ZetherTaxVerifierTest is Test {
         w.feeRateLo = vm.parseUint(j.readString(string.concat(at, ".feeRateLo")));
         w.feeFloor = vm.parseUint(j.readString(string.concat(at, ".feeFloor")));
         w.feeLeg = j.readBytes32(string.concat(at, ".feePayee")) != bytes32(0);
+    }
+
+    /// CTR-ZTH-0053: a response, and a range proof's `b`, written as itself plus `r`: every equation holds, refused.
+    function test_nonCanonicalScalarRejected_tax() public view {
+        (bytes memory st, bytes memory pr) = _row("T1 exact");
+        assertTrue(tv.verifyTransferTax(st, pr), "the control");
+        uint256[2] memory at = [(6 + 5 * 2) * P, pr.length - 32]; // z_x, the last proof's b
+        for (uint256 i; i < 2; ++i) {
+            bytes32 z = bytes32(uint256(bytes32(_cut(pr, at[i], 32))) + R);
+            bytes memory bad = bytes.concat(_cut(pr, 0, at[i]), z, _tail(pr, at[i] + 32));
+            assertFalse(tv.verifyTransferTax(st, bad), "a scalar not below r");
+        }
     }
 
     // ------------------------------------------------------------------ points

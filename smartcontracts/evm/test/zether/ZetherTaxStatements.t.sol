@@ -131,10 +131,13 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
         assertEq(ZetherTaxLib.OP_TAX, 0x4601c8b1bc9eac785c087933a3b503ba6ebaae6471357a6881a68858c7e42fea);
     }
 
-    function test_UAZetherPayWithTaxTypehashIsPinned() public pure {
+    function test_UAZetherPayWithTaxTypehashIsPinned() public view {
         assertEq(
             ZetherTaxLib.UA_PAY_WITH_TAX_TYPEHASH, 0xfb9e42278687d837d652677654849543801876338d3a9435ed1734410e7528f6
         );
         assertEq(ZetherTaxLib.TH_TAX_PAY, 0x3cb1389468a7e354cafead80a4f67bcecf138152394631cbd217ae21f4f2ad0e);
+        // the clients' row (ZTX-0021)
+        string memory j = vm.readFile("../vectors/typed/typed_ops.json");
+        assertEq(j.readBytes32(".ops.UAZetherPayWithTax.typehash"), ZetherTaxLib.UA_PAY_WITH_TAX_TYPEHASH, "the row");
     }
 }

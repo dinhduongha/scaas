@@ -416,7 +416,7 @@ contract PoolTaxedInvariantTest is PoolTaxEntryBase {
     function setUp() public {
         _taxScenario();
         _kemRecords();
-        toks = [t10, t11, tOpt, tNone, tDear];
+        toks = [t10, t11, tOpt, tNone, tDear, tEpoch1];
         for (uint256 i; i < toks.length; ++i) {
             live[toks[i]] = uint256(IZetherPool(toks[i]).poolNextIndex()) * V;
             ap[toks[i]] = NormalZetherToken(toks[i]).totalShielded() - live[toks[i]];
@@ -481,6 +481,6 @@ contract PoolTaxedInvariantTest is PoolTaxEntryBase {
             if (i % 4 == 0) this.handleDeposit(i / 4);
             invariant_taxedPoolConserves();
         }
-        assertEq(hit, 17, "nineteen rows less the two forged");
+        assertEq(hit, 18, "twenty rows less the two forged");
     }
 }

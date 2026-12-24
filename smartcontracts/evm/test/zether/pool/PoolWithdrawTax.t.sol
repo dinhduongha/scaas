@@ -10,6 +10,8 @@ import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {IRegulatedToken, IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherTaxToken} from "../../../src/zether/IZetherTaxToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
@@ -17,6 +19,7 @@ import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {IZetherPoolTax} from "../../../src/zether/pool/IZetherPoolTax.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
+import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTaxLib} from "../../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -114,11 +117,6 @@ abstract contract PoolTaxTestBase is PoolTaxEntryBase {
         assertTrue(_holds(z, dave, f, false), "the fee's payee");
     }
 
-    function _auditorIs(address t, uint256 x, uint32 epoch) internal {
-        NormalZetherToken z = NormalZetherToken(t);
-        z.setAuditorKey(ZetherKeys.pub(x, bls), epoch, _auditorPop(z, x, epoch), _word(t));
-    }
-
     function _map(address t, bytes32 seller, bytes32 account) internal {
         IConfidentialTax(t).setTaxAccountOf(seller, account, _word(t));
     }
@@ -157,7 +155,7 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
             ++seen;
             vm.revertToState(snap);
         }
-        assertEq(seen, 16);
+        assertEq(seen, 17);
     }
 
     function _landed(TCall memory c, TRow memory r) internal {
@@ -382,6 +380,50 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         vm.expectEmit(true, true, true, true, t10);
         emit IZetherPoolTax.PoolPaidWithTax(c.p.nullifier, _id(bob), _id(taxU), _id(dave), 0, 0, at, c.p.payId, 1);
         _pay(c);
+        c = _ready("t2_d_payee"); // with a relayer and a public fee
+        bytes32 r = MetaTxLib.pad(RELAYER);
+        vm.expectEmit(true, true, true, true, t10);
+        emit IZetherPoolTax.PoolPaidWithTax(c.p.nullifier, _id(bob), _id(taxU), _id(dave), r, 5, at + 1, c.p.payId, 1);
+        _pay(c);
+    }
+
+    /// ZTX-0023: the balance entry's index of a credit answers 0 for a pool payment's: the pool keeps none by receiver.
+    function test_creditIndex_poolPaymentHasNone() public {
+        TCall memory c = _ready("t1_c_both");
+        _pay(c);
+        User[3] memory us = [bob, taxU, dave];
+        for (uint256 i; i < 3; ++i) {
+            uint64 seq = _pending(t10, us[i]).pendingSeq;
+            assertGt(seq, 0, "control: credited");
+            assertEq(IZetherTaxToken(t10).taxedCreditAt(_id(us[i]), seq), 0, "no index");
+        }
+    }
+
+    /// ZPX-0012 on circuit 15: the delivery and the auditor link read back equal the call's, the delivery names the change's
+    /// leaf, and the link, the credit and the auditor key keep the epoch of the landing, at epoch 0 and 1, after a rotation too.
+    function test_deliveryAndLink_readBack_atTheLandingsEpoch() public {
+        string[2] memory names = ["dear", "dear_epoch1"];
+        for (uint32 e; e < 2; ++e) {
+            TCall memory c = _ready(names[e]);
+            uint32 at = uint32(_pool(c.t).poolNextIndex());
+            uint32 n = uint32(_pool(c.t).poolDeliveryCount());
+            _pay(c);
+            assertEq(_pool(c.t).poolDeliveryCount(), n + 1, "one delivery");
+            ZetherPoolTypes.ZetherPoolDeliveryRecord memory d = _pool(c.t).poolDeliveries(n, 1)[0];
+            assertEq(d.leafIndex, at, "the change's leaf");
+            assertEq(abi.encode(d.delivery), abi.encode(c.delivery), "the delivery");
+            bytes memory key = NormalZetherToken(c.t).auditorKey();
+            for (uint32 i; i < 2; ++i) {
+                ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory a = _pool(c.t).poolAuditorLink(c.p.nullifier);
+                assertEq(abi.encode(a.cA, a.dA, a.cCp), abi.encode(c.link.cA, c.link.dA, c.link.cCp), "the link");
+                assertEq(a.keyEpoch, e, "the link's epoch");
+                ZetherPoolTypes.ZetherPoolTaxedSpend memory s = _tx(c.t).poolTaxed(c.p.nullifier);
+                assertEq(s.keyEpoch, e, "the credit's epoch");
+                assertEq(s.auditorKey, key, "the landing's auditor key");
+                if (i == 0) _auditorIs(c.t, 0xB0D1E6, e + 1);
+            }
+            assertTrue(keccak256(NormalZetherToken(c.t).auditorKey()) != keccak256(key), "control: rotated");
+        }
     }
 
     // ------------------------------------------------------------------ P7: the circuit and the two entries
@@ -624,7 +666,27 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         d = _copyOf(c);
         delete d.link;
         _early(d, _sel(IZetherPool.AuditorLinkRequired.selector));
+        d = _copyOf(c);
+        d.delivery.creatorMemo = new bytes(48);
+        _early(d, _sel(IZetherPool.DeliveryMalformed.selector));
         _reaches(c);
+    }
+
+    /// Under `NAMED_ASP` an association root its ASP never posted is refused; posted, the call reaches the proof.
+    function test_namedAsp_unpostedRoot_refused() public {
+        IFactoryToken.ZetherPoolConfig memory z = _zp(1);
+        (z.associationMode, z.aspUA) = (2, _id(bob));
+        TCall memory c = _ready("t1");
+        c.t = _ttokenOf(10, 1, false, z, 0x280, 1);
+        (bytes32 sep, bytes32 uid) = _separator(c.t);
+        (bytes32[30] memory roots, uint64 n) = _pool(c.t).poolRoots();
+        (c.p.chainUid, c.p.root, c.p.aspRoot) = (uid, roots[(n - 1) % 30], bytes32(uint256(0xA59)));
+        _early(c, _sel(IZetherPool.UnknownAspRoot.selector));
+        bytes32 d = th.aspRoot(ZetherPoolLib.Typed(sep, uid), c.p.aspRoot, 1, VUB);
+        IUARegistry.UASig memory s;
+        s.signature = ZetherKeys.schnorr(bob.x, reg.uaMessage(_zkind(), UAKinds.PURPOSE_ZETHER_POOL, d), bls);
+        _pool(c.t).mtxPoolSetAspRoot(c.p.aspRoot, 1, VUB, s);
+        _reaches(c); // control
     }
 
     /// Each word of the context changed after proving, state changed with it where the token compares it.
@@ -826,6 +888,32 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         _early(c, abi.encodeWithSelector(IConfidentialTax.ConfTaxClassRetired.selector, 1));
     }
 
+    /// ZPX-0011 step 2: each of the five words that is not the one in force.
+    function test_termsMismatch_refused() public {
+        TCall memory c = _ready("t1");
+        _minAmt(t10, 10);
+        c.p.minAmt = 10;
+        _reaches(c);
+        for (uint256 i; i < 5; ++i) {
+            TCall memory d = _copyOf(c);
+            if (i == 0) d.p.taxRateLo -= 1;
+            else if (i == 1) d.p.taxFloor += 1;
+            else if (i == 2) d.p.taxRateHi += 1;
+            else if (i == 3) d.p.taxCap += 1;
+            else d.p.minAmt -= 1;
+            _early(d, _sel(IConfidentialTax.TaxTermsMismatch.selector));
+        }
+    }
+
+    function test_feeFloorMismatch_refused() public {
+        TCall memory c = _ready("t1_c_both");
+        _reaches(c);
+        c.p.feeRateLo = 1;
+        _early(c, _sel(IConfidentialTax.FeeFloorMismatch.selector));
+        (c.p.feeRateLo, c.p.feeFloor) = (0, c.p.feeFloor - 1);
+        _early(c, _sel(IConfidentialTax.FeeFloorMismatch.selector));
+    }
+
     /// Two live classes with equal words: the class is in the context, so nobody moves the payment to the other.
     function test_class_boundByCtx() public {
         TCall memory c = _ready("class2");
@@ -949,6 +1037,13 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         vm.clearMockedCalls();
         _early(c, abi.encodeWithSelector(IZetherTaxToken.PayEnvelopeNoKey.selector, _id(bob), uint64(3)));
         _kemRecords();
+        // the tax account's record alone missing
+        IUARegistry.KemKey memory k;
+        bytes memory q = abi.encodeWithSelector(IUARegistry.paymentKemAt.selector, _id(taxU));
+        vm.mockCall(address(reg), q, abi.encode(k, bytes32(0), ""));
+        _early(c, abi.encodeWithSelector(IZetherTaxToken.PayEnvelopeNoKey.selector, _id(taxU), uint64(4)));
+        vm.clearMockedCalls();
+        _kemRecords();
         _pay(c); // control
     }
 
@@ -1033,22 +1128,24 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         _hold(t10, NET, 0, 0);
     }
 
-    /// A regulated token whose pool is off, everything else as `t10`.
+    /// A regulated token of either kind whose pool is off, everything else as `t10`: refused, nothing moved.
     function test_taxEntry_withoutPool_refused() public {
-        TCall memory c = _ready("t1");
-        IFactoryToken.TokenConfig memory k = _pcfg(10, true, _zp(2));
+        for (uint8 kind = 10; kind < 12; ++kind) {
+            TCall memory c = _ready("t1");
+            c.t = _poolOff(kind);
+            _refused(c, _sel(IZetherPool.PoolDisabled.selector));
+        }
+        _pay(_ready("t1")); // control
+    }
+
+    function _poolOff(uint8 kind) private returns (address) {
+        IFactoryToken.TokenConfig memory k = _pcfg(kind, true, _zp(2));
         (k.lockedFeatures, k.admin, k.conf.auditorMode) = (0, bytes32(uint256(uint160(address(0x0A11)))), 1);
         k.features |= REG & ~uint256(1 << GovernanceBits.DENYLIST);
         (k.roles.issuer, k.roles.compliance) =
         (bytes32(uint256(uint160(issuer))), bytes32(uint256(uint160(compliance))));
         k.reg.termsHash = keccak256("terms");
-        c.t = _made(10, k);
-        vm.prank(RELAYER);
-        (bool ok, bytes memory ret) = c.t.call(_data(c));
-        assertFalse(ok);
-        assertEq(ret, _sel(IZetherPool.PoolDisabled.selector));
-        c.t = t10;
-        _pay(c); // control
+        return _made(kind, k);
     }
 
     /// Kinds 2 and 3 do not declare the entry nor its views.

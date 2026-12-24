@@ -518,7 +518,7 @@ contract LinkClosureTest is Test {
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
             // ConfTaxLib (PTX-0006): `GovernanceUse.use`'s one call to `useLimited`
-            // ZetherTaxLib (ZTX-0025, ZTX-0019): its one call to `ZetherLib.validateEnv` and four to `ConfTaxLib` (1 -> 5)
+            // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and four to `ConfTaxLib` (1 -> 5)
             // ZetherPoolTaxLib (ZPX-0011): its five calls to `ConfTaxLib`, everything else inlined
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")

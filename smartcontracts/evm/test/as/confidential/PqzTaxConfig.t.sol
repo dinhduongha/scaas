@@ -188,6 +188,21 @@ abstract contract PqzTaxConfigBase is PqzRegFixture, ConfTaxSuite {
         assertEq(_t().taxAccountOf(bob), carol);
     }
 
+    /// The words the six ops leave at their defaults: a class with a fixed floor and no maximum, a fixed fee floor.
+    function test_router_fixedFloors_relayed() public {
+        _notice(0);
+        bytes32 s = _signer(true);
+        Twin[6] memory t = _twins();
+        t[1].args = abi.encode(uint8(1), uint8(3), uint32(0), uint32(0), false, uint64(5));
+        t[3].args = abi.encode(uint32(0), uint64(6));
+        for (uint256 i; i < 4; ++i) {
+            (bool ok, bytes memory ret) = _relay(_twin(t[i], s, _word(), _word()));
+            assertTrue(ok, string.concat(vm.toString(i), " ", vm.toString(ret)));
+        }
+        _is(_t().confTaxClass(1).terms, _terms(3, 0, 5, 1_000_000, type(uint64).max), "the class");
+        _floorsAre(0, 6, 0, 0, 0);
+    }
+
     /// Each op signed and sent for another chain's word is refused by the token by name; signed for the own word and sent
     /// with another it is a bad signature; the signer without the bit is `MissingRole` with its own id. No nonce is spent.
     function test_router_sixOps_refusals() public {

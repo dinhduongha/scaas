@@ -372,6 +372,51 @@ contract ZetherTaxMsmTest is Test {
             (bool ok, uint256 rho,) = ref.residuals(st, pr);
             assertTrue(ok);
             assertEq(rho, j.readUint(_k(".rows", i, ".foldRho")), "foldRho");
+            _challenges(j, _k(".rows", i, ".challenges"), st, pr);
         }
+    }
+
+    /// ZTX-0014: every recorded challenge's label, state and value, by the transcript over the row's bytes.
+    function _challenges(string memory j, string memory at, bytes memory st, bytes memory pr) internal view {
+        uint256 m = st.length == 928 + (6 + 4 * 3) * P ? 3 : 2;
+        uint256 sigma = (6 + 5 * m) * P;
+        bytes32 s = T.absorb(T.absorb(T.init(), "statement", st), "sigma.commit", _cutAt(pr, 0, sigma));
+        s = _isChallenge(j, at, 0, s, "sigma.c");
+        uint256 k = 1;
+        uint256 off = sigma + (4 + 3 * m) * 32;
+        while (off < pr.length) {
+            // a proof's width is the one whose label sequence the row records: 6 or 7 `ipa.u`
+            uint256 n = 6;
+            if (keccak256(bytes(_label(j, at, k + 10))) == keccak256("ipa.u")) n = 7;
+            uint256 sc = off + (4 + 2 * n) * P;
+            s = T.absorb(s, "bp.AS", abi.encodePacked(uint32(1 << n), _cutAt(pr, off, 2 * P)));
+            s = _isChallenge(j, at, k++, s, "bp.y");
+            s = _isChallenge(j, at, k++, s, "bp.z");
+            s = _isChallenge(j, at, k++, T.absorb(s, "bp.T", _cutAt(pr, off + 2 * P, 2 * P)), "bp.x");
+            s = _isChallenge(j, at, k++, T.absorb(s, "bp.t", _cutAt(pr, sc, 96)), "bp.w");
+            for (uint256 i; i < n; ++i) {
+                s = T.absorb(s, "ipa.LR", _cutAt(pr, off + (4 + 2 * i) * P, 2 * P));
+                s = _isChallenge(j, at, k++, s, "ipa.u");
+            }
+            off = sc + 160;
+        }
+        assertEq(k, _count(j, at), "every recorded challenge");
+    }
+
+    function _label(string memory j, string memory at, uint256 k) internal view returns (string memory) {
+        string memory p = _k(at, k, ".label");
+        return vm.keyExistsJson(j, p) ? j.readString(p) : "";
+    }
+
+    function _isChallenge(string memory j, string memory at, uint256 k, bytes32 s, string memory label)
+        internal
+        view
+        returns (bytes32 next)
+    {
+        uint256 c;
+        (next, c) = T.challenge(s, label, R);
+        assertEq(_label(j, at, k), label, "a label");
+        assertEq(j.readBytes32(_k(at, k, ".state")), next, "a state");
+        assertEq(j.readUint(_k(at, k, ".value")), c, "a value");
     }
 }

@@ -214,7 +214,7 @@ interface IRegulatedToken {
 }
 
 /// @title The configuration of the taxed confidential payment (spec 2026-12-22-pqz-taxed-payment.md §3.3; CTR-GOV-0035,
-///        CTR-GOV-0036): the setters, views, events and refusals of the kinds that offer it (12, 13; not in
+///        CTR-GOV-0036): the setters, views, events and refusals of the kinds that offer it (10 to 13; not in
 ///        `IRegulatedToken`, whose ERC-165 id every regulated kind answers).
 /// @notice **UNAUDITED.** Each setter is a holder's direct entry with the chain word last; the `GovernanceRouter` relays it.
 ///         Each emits one event with the old and the new value and `eta`, the time a pending change applies (0: at once).

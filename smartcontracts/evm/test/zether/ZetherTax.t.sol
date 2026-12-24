@@ -616,6 +616,13 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         p.to[0] = bob;
         p.to[2] = ghost;
         _early(_args(p), e);
+        // the sender's kind gone from the registry (the counters and the key are the token's)
+        p.to[2] = dave;
+        IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        vm.mockCall(address(reg), abi.encodeWithSelector(IUARegistry.kindOf.selector, aId), abi.encode(uint16(0)));
+        _early(t, abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, alice.ua));
+        vm.clearMockedCalls();
+        _reaches(t); // control
     }
 
     /// `net.yTo` = `O`, then `tax.yTo` = `O` with the account's slot written by the test.
