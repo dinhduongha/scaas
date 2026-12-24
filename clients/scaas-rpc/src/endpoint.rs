@@ -158,6 +158,24 @@ impl Endpoint {
     pub fn label_str(&self) -> Option<&str> {
         self.label.as_ref().map(Label::as_str)
     }
+    /// The endpoint's name in a record of who answered a read: a digest of [`Endpoint::identity`]. It shows no URL and no
+    /// credential, and leaves the query out, where a provider may take a key.
+    pub fn source_id(&self) -> String {
+        use sha2::Digest;
+        let (scheme, host, port, path) = self.identity();
+        let mut h = sha2::Sha256::new();
+        for part in [
+            "SCAAS-RPC-SOURCE-V1",
+            scheme,
+            host.unwrap_or_default(),
+            &port.unwrap_or_default().to_string(),
+            path,
+        ] {
+            h.update((part.len() as u64).to_be_bytes());
+            h.update(part.as_bytes());
+        }
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    }
     /// Scheme, host, port and path: two endpoints equal in these are one (F22).
     fn identity(&self) -> (&str, Option<&str>, Option<u16>, &str) {
         (

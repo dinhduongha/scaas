@@ -22,6 +22,7 @@ pub mod error;
 #[cfg(feature = "evm")]
 pub mod evm;
 pub mod family;
+pub mod file;
 #[cfg(feature = "evm")]
 pub mod hedera;
 pub mod http;
