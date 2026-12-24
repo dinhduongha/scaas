@@ -24,4 +24,9 @@ E | recovered-line-prints-its-nullifier | 9d8a8d656 | killed | debug_leaves_the_
 B | block-replaced-under-the-pin | cc844661c | killed | another_block_at_the_pinned_number_is_a_failed_read
 B | later-runs-from-any-source | cc844661c | killed | one_agreeing_group_serves_every_run
 B | listed-key-taken-as-own | cc844661c | killed | version_of_another_seed_skipped
-22 mutants, 21 killed (two after their test was corrected), 1 equivalent
+F | cosign-count-unchecked | 0ec773231 | killed | cosigner_kem_pk_hash_word
+F | group-count-unchecked | 0ec773231 | killed | group_published_request_row
+F | custody-depositor-unchecked | 0ec773231 | killed | check_rebuilds_the_record_it_is_asked
+F | custody-chain-word-unchecked | 0ec773231 | killed | check_rebuilds_the_record_it_is_asked
+F | custody-unconfirmed-attests | 0ec773231 | killed | custody_attest_rows
+27 mutants, 26 killed (two after their test was corrected), 1 equivalent
