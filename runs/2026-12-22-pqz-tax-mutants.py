@@ -17,11 +17,31 @@ from mutants_lib import main
 SET = "n2304-kmax4096"
 CK = "clients/clientkeys"
 PC = "pqz-core"
+EVM = "smartcontracts/evm"
 
 
 def ck(file, name):
     """One test of clientkeys, by its name (light: no capped)."""
     return f"cd {CK} && node --test --test-name-pattern='{name}' test/{file}"
+
+
+def forge(path, test):
+    """One forge test at the default set, in the lane of the mutants (script/pqz/lanes.sh)."""
+    return (
+        f"{EVM}/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test"
+        f" --match-path '{path}' --match-test '{test}'"
+    )
+
+
+def ua(args):
+    return f"cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked {args}"
+
+
+def sdk(args):
+    return (
+        "cd clients/scaas-sdk && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked"
+        f" --features vault,account,wallet,zether,pqz,pqz-set-{SET},admin {args}"
+    )
 
 
 TASKS = {}
@@ -51,6 +71,7 @@ ORDER = [
     "PA6",
     "PA7",
 ]
+ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -808,6 +808,8 @@ pub(super) fn pool_struct(td: &TypedData) -> bool {
             | "ZetherPoolRagequit"
             | "ZetherPoolAspRoot"
             | "UAZetherPoolExclude"
+            // PTX-0032: signed by the taxed payment's own checked call only (not built yet)
+            | "PqzTaxAuth"
             | "ZetherPoolCustody"
             | "ZetherPoolCustodyDeposit"
             | "UAPqzPoolDepositHidden"

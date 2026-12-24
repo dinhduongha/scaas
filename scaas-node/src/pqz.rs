@@ -123,6 +123,14 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
             format!("unshieldUnwrapStatement({b},{u},bytes32)"),
             &["args", "unwrap"],
         ),
+        // PTX-0033: the taxed payment's statement
+        "UAPqzPayWithTax" => (
+            format!(
+                "taxStatement({},bytes32)",
+                typed::abi_of("PqzPayWithTaxArgs")
+            ),
+            &["args"],
+        ),
         // PQP-0020, PQP-0061: step 1 of the pool's hidden deposit, the commitment and delivery beside op 1's `args`
         "UAPqzPoolDepositHidden" => (
             format!(
@@ -326,13 +334,18 @@ impl Verifier {
                 w.to, c.pqzVerifierEpoch
             )));
         }
-        let psid = chain
-            .call_view(w.to, IPqzToken::proofSystemIdCall {})
-            .await
-            .map_err(|e| match e {
-                SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
-                SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
-            })?;
+        // PTX-0021: a taxed payment's verdict carries the tax id, from the token's own view
+        let psid = if row.name == "UAPqzPayWithTax" {
+            chain
+                .call_view(w.to, IPqzToken::proofSystemIdTaxCall {})
+                .await
+        } else {
+            chain.call_view(w.to, IPqzToken::proofSystemIdCall {}).await
+        }
+        .map_err(|e| match e {
+            SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
+            SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
+        })?;
         // the op's own refusal (expired, malformed, a stale key version): the entry's simulation names it, never with a verdict
         let Some((statement, op)) = statement_of(chain, w.to, row, &vals).await? else {
             return Ok(());
@@ -598,10 +611,14 @@ mod tests {
             [0x1f, 0x3b, 0x28, 0xf2]
         );
         assert_eq!(
+            IPqzToken::proofSystemIdTaxCall::SELECTOR,
+            [0xd4, 0xfe, 0x0b, 0x9b]
+        );
+        assert_eq!(
             IPqzToken::envelopeBindingCall::SELECTOR,
             [0x35, 0xad, 0x08, 0xaa]
         );
-        const VIEWS: [(&str, [u8; 4]); 7] = [
+        const VIEWS: [(&str, [u8; 4]); 8] = [
             ("UAPqzTransferSingle", [0x50, 0xf9, 0xbe, 0x2f]),
             ("UAPqzTransferSingleCompact", [0x50, 0xf9, 0xbe, 0x2f]),
             ("UAPqzTransfer", [0x8a, 0x21, 0x61, 0xba]),
@@ -610,6 +627,8 @@ mod tests {
             ("UAPqzUnshieldUnwrap", [0x8e, 0x4c, 0xcf, 0x2e]),
             // PQP-0020, PQP-0061 (pqz-pool L2 review C-1): the hidden deposit's step 1, the commitment and delivery beside op 1's
             ("UAPqzPoolDepositHidden", [0xfe, 0x15, 0x70, 0x8b]),
+            // PTX-0033 (pqz-tax C8): the taxed payment's, `IPqzTaxedPayment.taxStatement`
+            ("UAPqzPayWithTax", [0x44, 0xdf, 0x76, 0xd2]),
         ];
         for (row, sel) in VIEWS {
             let v = statement_view(row).unwrap_or_else(|| panic!("{row}: no statement view"));

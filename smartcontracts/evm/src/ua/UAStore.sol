@@ -101,6 +101,10 @@ library UAStore {
         mapping(bytes32 ua => mapping(uint8 family => uint256[])) payKemList;
         /// 30 (Task 25b; pinned, a payer reads these words): the requests per `(ua, family, token)` in publication order.
         mapping(bytes32 ua => mapping(uint8 family => mapping(address token => PayReq[]))) payReq;
+        /// 31 / 32 (CTR-UA-0078, PKR-0007): the PQZ rotation lists of this generation, append-only: a UA each time a field its
+        /// current word reads is written, for its registry key (31) and per scope (32: 0, or a token).
+        bytes32[] pqzRotations;
+        mapping(address scope => bytes32[]) scopedRotations;
     }
 
     /// A published payment request: one word `sig << 96 | k << 64 | kemVersion` (Solidity's packing: `kemVersion` the low

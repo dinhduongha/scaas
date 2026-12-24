@@ -162,6 +162,36 @@ library UARegistryPayLib {
         return list.length == 0 ? 0 : uint64(list[list.length - 1]);
     }
 
+    // ----- CTR-UA-0078: the PQZ rotation lists, this generation's words alone -----
+
+    function pqzRotationCount() external returns (uint256) {
+        return UAStore.layout().pqzRotations.length;
+    }
+
+    function pqzRotationPage(uint256 start, uint256 n) external returns (bytes32[] memory page) {
+        return _rotations(UAStore.layout().pqzRotations, start, n);
+    }
+
+    function pqzScopedRotationCount(address scope) external returns (uint256) {
+        return UAStore.layout().scopedRotations[scope].length;
+    }
+
+    function pqzScopedRotationPage(address scope, uint256 start, uint256 n) external returns (bytes32[] memory page) {
+        return _rotations(UAStore.layout().scopedRotations[scope], start, n);
+    }
+
+    /// Up to `n` words from `start`, at most 1,024 whatever is asked; none at or past the length.
+    function _rotations(bytes32[] storage list, uint256 start, uint256 n) private view returns (bytes32[] memory page) {
+        uint256 count = list.length;
+        if (start >= count) return page;
+        if (n > 1024) n = 1024;
+        if (n > count - start) n = count - start;
+        page = new bytes32[](n);
+        for (uint256 i; i < n; ++i) {
+            page[i] = list[start + i];
+        }
+    }
+
     // ----- Task 25-0: the typed key reads moved off the face -----
 
     function muSig2KeyOf(bytes32 ua) external returns (IUARegistry.MuSig2Key memory k) {

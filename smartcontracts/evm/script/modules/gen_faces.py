@@ -252,6 +252,39 @@ W3ZC_ERRORS = [
     ]
 ]
 
+# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
+# that offer it raise and emit
+CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+CONF_TAX_EVENTS = [
+    f"    event {e};"
+    for e in [
+        "ConfTaxClassSet(uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta)",
+        "ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt)",
+        "ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta)",
+        "ConfFeeFloorsSet(uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta)",
+        "ConfTaxAccountSet(bytes32 previous, bytes32 next)",
+        "TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next)",
+        "ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
+    ]
+]
+CONF_TAX_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "ConfTaxClassUnknown(uint8 taxClass)",
+        "ConfTaxClassRetired(uint8 taxClass)",
+        "ConfTaxTermsInvalid()",
+        "FeeFloorInvalid()",
+        "TaxAccountInvalid(bytes32 ua)",
+        "ConfTaxNotConfigured()",
+        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
+        "TaxTermsMismatch()",
+        "FeeFloorMismatch()",
+        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+        "PayEnvelopeLength(uint8 role, uint256 length)",
+        "PayEnvelopeWithoutPayId()",
+    ]
+]
+
 
 def abi_iface(k):
     """`I<k>Abi` (controller 2026-11-09, option B): the pre-split face's events and errors that the face does not declare
@@ -279,6 +312,9 @@ def abi_iface(k):
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS
         ev += REG3S_EVENTS
+    if k in CONF_TAX:
+        er += CONF_TAX_ERRORS
+        ev += CONF_TAX_EVENTS
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them

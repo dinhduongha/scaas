@@ -95,6 +95,9 @@ const PLAN = {
   ZetherPoolRagequit: "0x13b6730a…3e0fbe4d5",
   // ZAP-0026 (zether-pool L2 Task 23): an ASP root, ZetherPoolLib.TH_ASP_ROOT (zether-pool/typed.json's typehash)
   ZetherPoolAspRoot: "0x08e5f49d…4bbf4e82",
+  // pqz-tax C9 (PTX-0032): PqzTaxLib.TAX_AUTH_TYPEHASH (PqzTax.t.sol's pin); C10 (PTX-0030): the relayed payment's
+  PqzTaxAuth: "0xc0456079313528b4f4c5b2d6eb1ff932a18cf51c5a906f9f82ca9c1de60e2461",
+  UAPqzPayWithTax: "0x171d4e0934ade1924c9923822e613e50c9fe25c0ae705095775d381dd1416443",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
   UASetPayee: "0xf0fb362dece88eadf659a55ed5c2606877293dbd69f9bb7eba806da921a77dc4",
@@ -311,8 +314,10 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 20 (ZAP-0084): + the raw `ZetherPoolRagequit` (its own `UASig`, no envelope): 120, 105
   // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
   // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
-  assert.equal(Object.keys(TYPED_OPS).length, 122);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 106);
+  // pqz-tax C7 (PTX-0005 to PTX-0008): + the router's six ops of the confidential tax configuration: 128, 112
+  // pqz-tax C9, C10 (PTX-0030, PTX-0032): + `PqzTaxAuth`, `UAPqzPayWithTax`: 130, 113
+  assert.equal(Object.keys(TYPED_OPS).length, 130);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 113);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -343,7 +348,7 @@ test("calldata decodes to the message: selector of the full signature, every par
   for (const [name, r] of rows()) {
     for (const [kind, d] of domains(r)) {
       if (!d.abi) {
-        assert.ok(["PqzAuth", "AuditorConsent"].includes(name), name);
+        assert.ok(["PqzAuth", "PqzTaxAuth", "AuditorConsent"].includes(name), name);
         assert.equal(d.calldata, undefined);
         continue;
       }
@@ -396,7 +401,7 @@ test("a merged entry's calldata carries UASig{signature} for an EOA: empty keyDa
       const got = decodeList(paramTypes(d.abi), fromHex(d.calldata).subarray(4));
       // pay-meta-tax T41: the mandate pay takes its `PayMeta` after the signature; T46 (group 3f): the six PQZ entries their
       // `PqzSignedVerdict`, and the pool's hidden deposit (PQP-0020) its own
-      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield|PoolDepositHidden)/.test(name);
+      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield|PoolDepositHidden|PayWithTax)/.test(name);
       assert.deepEqual(norm(got.at(after ? -2 : -1)), norm(["0x", d.signature, []]), `${name} ${kind}`);
       assert.equal(got[0][0], V.key.ua, `${name} ${kind}: the EOA's id, its address zero-padded`);
       n++;
@@ -488,9 +493,10 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   // group 3h T61: + `UASetProofStore` (bit 24); group 3l: + `UASetWrapLimits`, `UASetWrapMember` and the two struct pins;
   // round 3s: + `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: + `UASetVerifierFee`
   // CTR-GOV-0027: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
-  // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin
-  assert.equal(pins.length - pqzPinned, 67);
-  assert.equal(rows.length - pqzPinned, 61);
+  // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin;
+  // pqz-tax C7: + the six ops of the confidential tax configuration
+  assert.equal(pins.length - pqzPinned, 73);
+  assert.equal(rows.length - pqzPinned, 67);
   for (const [s, hash] of rows) {
     const name = s.slice(0, s.indexOf("("));
     const op = TYPED_OPS[name];
@@ -518,7 +524,7 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 65); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 71); // pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
@@ -632,6 +638,12 @@ const CHAIN_WORD_OPS = [
   "UARevokeOrder",
   "UASetTaxRate",
   "UASetTaxRecipient",
+  "UASetConfTaxClass",
+  "UARetireConfTaxClass",
+  "UASetConfMinAmt",
+  "UASetConfFeeFloors",
+  "UASetConfTaxAccount",
+  "UASetTaxAccountOf",
   "UASetProofStore",
   "UAOperatorTransfer",
   "UASetWrapLimits",
@@ -643,9 +655,9 @@ const CHAIN_WORD_OPS = [
   "UASetAuditorKey",
   "UASetAuditorUA",
 ];
-test("CTR-GOV-28: the forty-two ops sign the chain word last", () => {
+test("CTR-GOV-28: the forty-eight ops sign the chain word last", () => {
   const ops = CHAIN_WORD_OPS;
-  assert.equal(ops.length, 42); // set-auditor: + the two bit-32 ops
+  assert.equal(ops.length, 48); // pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
   // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-0028's
   // reading) and the three creations
   const without = Object.entries(TYPED_OPS)
@@ -1117,11 +1129,13 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.deepEqual([V.ops.UAPqzPoolExclude.message.mode, V.ops.UAZetherPoolExclude.message.mode], [0, 0]);
   // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's twin too (mode 0, as op 1's rows)
   assert.equal(V.ops.UAPqzPoolDepositHidden.message.mode, 0);
+  // pqz-tax C10 (PTX-0030): the taxed payment's relayed form too
+  assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 8,
+    open3h + 9,
     "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34) and UAPqzPoolDepositHidden leave the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden and UAPqzPayWithTax leave the relayer open",
   );
 });
 

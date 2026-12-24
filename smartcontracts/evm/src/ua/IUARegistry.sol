@@ -749,6 +749,18 @@ interface IUARegistry is IERC5267 {
     function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[] memory);
     function uaIndex(bytes32 ua) external view returns (uint256); // UANotIndexed if unregistered
 
+    /// CTR-UA-0078 (owner 2026-12-23): the PQZ rotation lists, append-only, one for the registry key and one per scope (0, or a
+    /// token): a UA is appended each time a field its current PQZ word reads is written here. This generation's words only,
+    /// never a predecessor's: a reader takes the tail of every generation of the line. A page holds up to `n` words from
+    /// `start`, at most 1,024; none at or past the length. A UA in a tail may have the word it had.
+    function pqzRotationCount() external view returns (uint256);
+    function pqzRotationPage(uint256 start, uint256 n) external view returns (bytes32[] memory page);
+    function pqzScopedRotationCount(address scope) external view returns (uint256);
+    function pqzScopedRotationPage(address scope, uint256 start, uint256 n)
+        external
+        view
+        returns (bytes32[] memory page);
+
     /// ML-DSA without a precompile (P6c): stores part `part` (ML-DSA-44: 0; ML-DSA-65: 0, 1; ML-DSA-87: 0, 1, 2; one
     /// transaction each) of the EIP-8051 expanded key the registry derives from `pk` under `uaOf(kind, pk)`; PoP and verify use it once
     /// every part is stored, and `register` needs it complete (`UAKeyNotCached`, CTR-UA-0023, owner 2026-11-15). Anyone may

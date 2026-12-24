@@ -5,7 +5,7 @@ import {Vm} from "forge-std/Vm.sol";
 import {console2} from "forge-std/console2.sol";
 import {OnchainBase} from "./OnchainBase.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
-import {pqzLibs, withRegulatedLib} from "../PqzClosure.sol";
+import {pqzLibs, withConfTaxLib} from "../PqzClosure.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
@@ -564,7 +564,7 @@ contract WrapLimitsSetup is WrapLimitsKit {
     /// @dev The link closure of kind `_kind(i)`: a PQZ kind's the release's own (`pqzLibs`, its eight pool libraries with it;
     ///      module O links them whether the token has a pool or not); referenced here, so forge links and deploys them.
     function _libs(uint256 i) internal pure returns (address[] memory l) {
-        if (i != 0) return i == 2 ? withRegulatedLib(pqzLibs(true)) : pqzLibs(true);
+        if (i != 0) return i == 2 ? withConfTaxLib(pqzLibs(true)) : pqzLibs(true);
         l = new address[](4);
         (l[0], l[1], l[2], l[3]) =
         (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));

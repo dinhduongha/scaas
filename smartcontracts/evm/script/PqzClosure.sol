@@ -5,6 +5,8 @@ import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
 import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../src/metatx/MtxPipelineLib.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
+import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
+import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
 import {WrappedLib} from "../src/metatx/WrappedLib.sol";
 import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
@@ -52,4 +54,16 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
         l[i] = libs[i];
     }
     l[libs.length] = address(RegulatedLib);
+}
+
+/// @notice `withRegulatedLib`, then `ConfTaxLib` and `PqzTaxLib`: the closure of a kind that offers the taxed confidential
+///         payment (module R's link references; the first links only `GovernanceLib`, the second nothing). The PQZ kinds 12, 13.
+function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
+    address[] memory r = withRegulatedLib(libs);
+    l = new address[](r.length + 2);
+    for (uint256 i; i < r.length; ++i) {
+        l[i] = r[i];
+    }
+    l[r.length] = address(ConfTaxLib);
+    l[r.length + 1] = address(PqzTaxLib);
 }
