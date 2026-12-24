@@ -2027,6 +2027,15 @@ fn a_member_signs_the_struct_it_is_shown() {
     };
     let (td3, e3) = of(&scaas_ua::facade::pqz::PQZL_SPLIT_ID);
     refused(&td3, &e3, Error::Argument);
+    // a signed rollover, which only a token with the opening takes
+    let ops = include_str!("../../../smartcontracts/vectors/typed/typed_ops.json");
+    let ops: Value = serde_json::from_str(ops).unwrap();
+    let m = &ops["ops"]["PqzRollOver"]["message"];
+    let mut e = expect("PqzRollOver", m);
+    if let Expect::Op { contract, .. } = &mut e {
+        *contract = tax.contract;
+    }
+    refused(&tax.typed("PqzRollOver", m), &e, Error::Argument);
     let td4 = tax.typed("PqzTaxAuth", &tax.row["message"]);
     refused(&td4, &tax_shown(&tax), Error::Argument);
     let (td5, e5) = of(&pqz_ffi::PQZL_ID);

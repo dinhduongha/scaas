@@ -27,10 +27,13 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 mod debit;
+mod held;
 mod roll;
 mod sign;
 mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
+pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit};
+pub use held::{GroupRecord, GroupWrite, HeldOpeningKey};
 pub use roll::{RollEntry, RollOver, RollShown};
 pub(crate) use sign::single_key_of;
 pub use tax::{LegKeys, TaxAudited, TaxChecked, TaxCredit};
@@ -51,13 +54,15 @@ pub enum KeyClass {
     OffchainToken,
 }
 
-/// The scope of a handle, by name: the derivation `account` / `index`, the holder's UA, the chain, the token (`None`:
+/// The scope of a handle, by name: the derivation `account` / `index`, the holder's UA and its kind, the chain, the token (`None`:
 /// `offchain-shared`; `Some`: `offchain-token` of a token with the opening) and the key version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scope {
     pub account: u32,
     pub index: u32,
     pub ua: [u8; 32],
+    /// The UA's kind. An `msig`'s is refused: its opening record has a held key (MOK-0014).
+    pub kind: u16,
     pub chain_uid: [u8; 32],
     pub token: Option<[u8; 20]>,
     pub version: u64,
@@ -97,6 +102,12 @@ pub enum Refused {
     NotThisUa,
     /// The token has no sealed opening: it takes no signed rollover (CTR-PQZ-0041).
     NoOpening,
+    /// The group's record read is not its current one: no value of the group goes under it.
+    NotCurrent,
+    /// The registration proof of the group's current version is not stored: no value of the group goes under it.
+    ProofNotStored,
+    /// A later record of the group is registered: a shield could land under it.
+    LaterRecord,
     /// The index has no outcome of this handle's check that lets it be rolled, or marked.
     Unaccounted(u64),
     /// The wallet's own refusal, by its name.
@@ -257,17 +268,17 @@ pub struct Registration {
     doc = r#"
 A release build names no raw-seed entry point and no closure that takes the seed (T21 O5; positive control first):
 ```
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = (s, scaas_ua::pqz3k::LAYOUT);
 let _ = scaas_ua::pqz3k::PqzKeyHandle::open_debit;
 let _ = scaas_ua::pqz3k::PqzKeyHandle::prove_reg;
 ```
 ```compile_fail,E0599
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = scaas_ua::pqz3k::PqzKeyHandle::vectors_from_seed(&[0; 64], &s);
 ```
 ```compile_fail,E0599
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = scaas_ua::pqz3k::PqzKeyHandle::vectors_from_secrets(&[0; 32], &[0; 96], &s);
 ```
 ```compile_fail,E0599
@@ -328,6 +339,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
 /// [`crate::wallet::Wallet::pqz_scoped_key`].
 pub(crate) fn derive(store: &Arc<SecretStore>, s: &Scope) -> wallet::Result<PqzKeyHandle> {
     crate::facade::release_or_unlocked()?;
+    if s.kind == sign::MSIG {
+        return Err(Error::Argument);
+    }
     let id = KeyId::PqzScoped(s.account, s.index, s.ua, s.chain_uid, s.token, s.version);
     let (secret, public) = store.key(id, |seed| {
         let sec = secrets(seed, s);

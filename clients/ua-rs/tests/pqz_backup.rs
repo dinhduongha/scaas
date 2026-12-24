@@ -672,6 +672,7 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
         ua: g.msig_ua,
         version: 0,
         pqz_key_hash: kh,
+        opening: None,
     };
     assert_eq!(w.manifest().pqz_held, [entry]);
     assert_eq!(
@@ -917,7 +918,8 @@ fn a_held_vault_is_checked_against_its_key_hash() {
         [scaas_ua::wallet::PqzHeldEntry {
             ua: g.msig_ua,
             version: 0,
-            pqz_key_hash: kh
+            pqz_key_hash: kh,
+            opening: None,
         }]
     );
 }

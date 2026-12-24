@@ -14,7 +14,7 @@ use crate::wallet::{
 use serde_json::Value;
 
 /// An `msig`'s kind: it holds no single key.
-const MSIG: u16 = 0x0120;
+pub(super) const MSIG: u16 = 0x0120;
 
 /// `key` is a single key of `ua`.
 pub(crate) fn single_key_of(key: &dyn Signer, ua: &[u8; 32]) -> Result<(), Refused> {

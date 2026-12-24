@@ -467,6 +467,7 @@ fn bundle_hashes_from_registry_vectors() {
         account: 0,
         index: 0,
         ua,
+        kind: 0x0130,
         chain_uid: cu,
         token,
         version,

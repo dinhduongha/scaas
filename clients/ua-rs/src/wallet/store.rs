@@ -485,10 +485,7 @@ fn keeps_held(a: &Arena, old: &Manifest, new: &Manifest) -> bool {
             .filter(|e| a.secret(KeyId::Import(e.n)).is_some())
             .all(|e| new.key_locked.contains(e));
     #[cfg(feature = "pqz")]
-    let imports = imports
-        && same(a, &old.pqz_held, &new.pqz_held, |p| {
-            KeyId::PqzHeld(p.pqz_key_hash)
-        });
+    let imports = imports && same(a, &old.pqz_held, &new.pqz_held, |p| p.key_id());
     imports
 }
 

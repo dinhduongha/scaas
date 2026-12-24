@@ -198,6 +198,7 @@ fn scope(class: TokenKeyClass, ua: Word, version: u64) -> Scope {
         account: 0,
         index: 0,
         ua,
+        kind: 0x0130,
         chain_uid: UID,
         token: (class != SHARED).then_some(TOKEN),
         version,

@@ -826,7 +826,8 @@ pub fn sign_scaas(
 /// `slot`; no digest is taken. `domain`, `current`, `inner`, `slot`: as [`super::msig_slot_sig_current`], which signs a caller's
 /// digest instead, as [`super::UaKey::sign_member`] signs a caller's structure message. `PolicyRefused` or `Argument`, nothing
 /// signed: what `sign_scaas` refuses for a UA key (a taxed payment is signed by `facade::pqz::TaxTerms`), and a debit's
-/// `PqzAuth` unless it is of a token without the opening in this build's set (MOK-0010's check is not built).
+/// `PqzAuth` unless it is of a token without the opening in this build's set, and every `PqzRollOver`, which only a token with the
+/// opening takes: a member signs those from the operator's proposal container (MOK-0007, MOK-0010; not built).
 #[allow(clippy::too_many_arguments)]
 pub fn sign_scaas_member(
     first: &[u8],
@@ -840,6 +841,7 @@ pub fn sign_scaas_member(
     if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
         || pool_struct(td)
         || (td.primary_type() == "PqzAuth" && !debit_without_opening(td))
+        || td.primary_type() == "PqzRollOver"
     {
         return Err(Error::Argument);
     }

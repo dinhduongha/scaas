@@ -82,13 +82,35 @@ pub struct ImportedUaEntry {
     pub ua: [u8; 32],
 }
 
-/// A PQZ key rebuilt from the k-of-n backup of `msig` `ua`'s key of record `version` (T16a / T16b): its label
-/// `pqz-held:<ua>:<version>:<pqzKeyHash>`.
+/// A PQZ key held for `msig` `ua`'s key record `version`: rebuilt from its k-of-n backup (T16a / T16b), label
+/// `pqz-held:<ua>:<version>:<pqzKeyHash>`; or drawn for a record with the opening (MOK-0001), which the label then names too:
+/// `…:<chainUid>:<token>`, `shared` in the token's place for `offchain-shared`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzHeldEntry {
     pub ua: [u8; 32],
     pub version: u64,
     pub pqz_key_hash: [u8; 32],
+    /// The opening record the seed is for; `None`: a registry-class key. The seed never serves both (MOK-0003).
+    pub opening: Option<PqzHeldOpening>,
+}
+
+/// The scope of an opening record (CTR-PQZ-0037): the chain and the token (`None`: `offchain-shared`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzHeldOpening {
+    pub chain_uid: [u8; 32],
+    pub token: Option<[u8; 20]>,
+}
+
+impl PqzHeldEntry {
+    /// Its secret's place in the arena. An opening record's seed has another one than a registry key's, so neither the facade
+    /// ([`Wallet::pqz_held_key`]) nor the proof path finds it (MOK-0003).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn key_id(&self) -> KeyId {
+        match self.opening {
+            None => KeyId::PqzHeld(self.pqz_key_hash),
+            Some(_) => KeyId::PqzHeldOpening(self.pqz_key_hash),
+        }
+    }
 }
 
 /// The wallet's public record (spec §8.3).
@@ -131,6 +153,8 @@ pub(crate) const MAX_POLKADOT_PATHS: usize = 64;
 const IMPORT: &str = "native-import:";
 /// The prefix of a rebuilt PQZ key's label (T16b).
 const PQZ_HELD: &str = "pqz-held:";
+/// The token's place in the label of a key held for an `offchain-shared` record.
+const SHARED: &str = "shared";
 
 impl Manifest {
     pub(crate) fn add_ua(&mut self, kind: u16, account: u32, index: u32, ua: [u8; 32]) {
@@ -193,6 +217,15 @@ impl Manifest {
             self.pqz_held.push(e);
         }
     }
+    /// `Argument` if the manifest lists key `hash` for another use than `opening`: one seed has one use (MOK-0003).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn one_use(&self, hash: &[u8; 32], opening: Option<PqzHeldOpening>) -> Result<()> {
+        let other = |e: &PqzHeldEntry| e.pqz_key_hash == *hash && e.opening != opening;
+        if self.pqz_held.iter().any(other) {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
 
     /// `{v: 1, entries, natives, kem, imports, importedUas, pqzHeld, backupGeneration, backupSenders}` (UAs and hashes `0x` hex),
     /// every list written, empty or not.
@@ -247,8 +280,18 @@ impl Manifest {
             self.pqz_held
                 .iter()
                 .map(|p| {
+                    // the opening record's scope only when there is one (earlier manifests keep their bytes)
+                    let opening = p.opening.map_or(String::new(), |o| {
+                        let token = o
+                            .token
+                            .map_or("null".to_owned(), |t| format!("\"{}\"", to_hex(&t)));
+                        format!(
+                            ",\"chainUid\":\"{}\",\"token\":{token}",
+                            to_hex(&o.chain_uid)
+                        )
+                    });
                     format!(
-                        "{{\"ua\":\"{}\",\"version\":{},\"pqzKeyHash\":\"{}\"}}",
+                        "{{\"ua\":\"{}\",\"version\":{},\"pqzKeyHash\":\"{}\"{opening}}}",
                         to_hex(&p.ua),
                         p.version,
                         to_hex(&p.pqz_key_hash)
@@ -446,7 +489,14 @@ fn parse_manifest(v: &Value) -> Option<Manifest> {
             Some(_) => list(v, "pqzHeld")?
                 .iter()
                 .map(pqz_held_of)
-                .collect::<Option<_>>()?,
+                .collect::<Option<Vec<_>>>()
+                // one seed, one use (MOK-0003)
+                .filter(|l| {
+                    !l.iter().any(|a| {
+                        l.iter()
+                            .any(|b| a.pqz_key_hash == b.pqz_key_hash && a.opening != b.opening)
+                    })
+                })?,
         },
         backup_generation: v.get("backupGeneration")?.as_u64()?,
         backup_senders: list(v, "backupSenders")?
@@ -465,11 +515,28 @@ fn parse_manifest(v: &Value) -> Option<Manifest> {
 
 fn pqz_held_of(v: &Value) -> Option<PqzHeldEntry> {
     let h = |k: &str| ua_of(v.get(k)?);
+    let opening = match (v.get("chainUid"), v.get("token")) {
+        (None, None) => None,
+        (Some(c), Some(t)) => Some(PqzHeldOpening {
+            chain_uid: ua_of(c)?,
+            token: match t {
+                Value::Null => None,
+                t => Some(token_of(t.as_str()?)?),
+            },
+        }),
+        _ => return None,
+    };
     Some(PqzHeldEntry {
         ua: h("ua")?,
         version: v.get("version")?.as_u64()?,
         pqz_key_hash: h("pqzKeyHash")?,
+        opening,
     })
+}
+
+/// A token's address, never zero (that is `offchain-shared`'s scope).
+fn token_of(x: &str) -> Option<[u8; 20]> {
+    from_hex(x)?.try_into().ok().filter(|t| *t != [0; 20])
 }
 
 /// A secret the wallet holds outside its derivations, by its label vault's and backup secret's label.
@@ -479,7 +546,7 @@ enum Held {
     Import(ImportEntry),
     /// `native-import-locked:<network>:<n>` (the key lock): never in a backup or link payload
     Locked(ImportEntry),
-    /// `pqz-held:<ua>:<version>:<pqzKeyHash>` (T16b)
+    /// `pqz-held:<ua>:<version>:<pqzKeyHash>` (T16b), `…:<chainUid>:<token>` for an opening record (MOK-0001)
     Pqz(PqzHeldEntry),
 }
 
@@ -488,12 +555,18 @@ impl Held {
         match self {
             Held::Import(i) => format!("{IMPORT}{}:{}", i.network.name(), i.n),
             Held::Locked(i) => format!("{KEY_LOCKED}{}:{}", i.network.name(), i.n),
-            Held::Pqz(p) => format!(
-                "{PQZ_HELD}{}:{}:{}",
-                to_hex(&p.ua),
-                p.version,
-                to_hex(&p.pqz_key_hash)
-            ),
+            Held::Pqz(p) => {
+                let opening = p.opening.map_or(String::new(), |o| {
+                    let token = o.token.map_or(SHARED.to_owned(), |t| to_hex(&t));
+                    format!(":{}:{token}", to_hex(&o.chain_uid))
+                });
+                format!(
+                    "{PQZ_HELD}{}:{}:{}{opening}",
+                    to_hex(&p.ua),
+                    p.version,
+                    to_hex(&p.pqz_key_hash)
+                )
+            }
         }
     }
 
@@ -521,6 +594,16 @@ impl Held {
                     ua: h32(f.next()?)?,
                     version: f.next()?.parse().ok()?,
                     pqz_key_hash: h32(f.next()?)?,
+                    opening: match f.next() {
+                        None => None,
+                        Some(c) => Some(PqzHeldOpening {
+                            chain_uid: h32(c)?,
+                            token: match f.next()? {
+                                SHARED => None,
+                                t => Some(token_of(t)?),
+                            },
+                        }),
+                    },
                 })
             };
             Held::Pqz(p().ok_or(Error::Argument)?)
@@ -537,16 +620,17 @@ impl Held {
             }
             Held::Locked(i) => m.imports.contains(i).then_some(KeyId::Import(i.n)),
             #[cfg(feature = "pqz")]
-            Held::Pqz(p) => m
-                .pqz_held
-                .contains(p)
-                .then_some(KeyId::PqzHeld(p.pqz_key_hash)),
+            Held::Pqz(p) => m.pqz_held.contains(p).then(|| p.key_id()),
             #[cfg(not(feature = "pqz"))]
             Held::Pqz(_) => None,
         };
-        id.and_then(|id| a.secret(id))
-            .map(|s| Zeroizing::new(s.to_vec()))
-            .ok_or(Error::Argument)
+        let s = id.and_then(|id| a.secret(id)).ok_or(Error::Argument)?;
+        // an opening record's slot is `seed32 ‖ openKemSeed`: the seed alone leaves the arena, the second is derived from it
+        let s = match self {
+            Held::Pqz(p) if p.opening.is_some() => s.get(..32).ok_or(Error::Argument)?,
+            _ => s,
+        };
+        Ok(Zeroizing::new(s.to_vec()))
     }
 }
 
@@ -1042,11 +1126,16 @@ impl Wallet {
         }
     }
 
-    /// `seed32` as the rebuilt PQZ key `p`: held only if its key hashes to `p.pqz_key_hash`, then listed.
+    /// `seed32` as the held PQZ key `p`: held only if its key hashes to `p.pqz_key_hash`, then listed. `Argument` for a key the
+    /// manifest lists for another use.
     #[cfg(feature = "pqz")]
     fn install_pqz_held(&self, p: PqzHeldEntry, seed32: &[u8]) -> Result<()> {
         let seed: &[u8; 32] = seed32.try_into().map_err(|_| Error::Argument)?;
-        crate::facade::pqz::install(&self.store, seed, &p.pqz_key_hash)?;
+        self.store.manifest().one_use(&p.pqz_key_hash, p.opening)?;
+        match p.opening {
+            None => crate::facade::pqz::install(&self.store, seed, &p.pqz_key_hash).map(|_| ())?,
+            Some(_) => crate::pqz3k::install_held(&self.store, seed, &p)?,
+        }
         self.store.note(|m| m.add_pqz_held(p));
         Ok(())
     }

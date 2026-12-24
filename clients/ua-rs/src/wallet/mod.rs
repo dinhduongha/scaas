@@ -173,7 +173,7 @@ pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
 pub use manifest::{
     AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, Manifest, ManifestEntry, NativeEntry,
-    PqzHeldEntry,
+    PqzHeldEntry, PqzHeldOpening,
 };
 #[cfg(feature = "wallet")]
 pub use mldsa_signer::MlDsaSigner;
@@ -765,6 +765,10 @@ pub(crate) enum KeyId {
     /// A PQZ `seed32` rebuilt from an `msig`'s k-of-n backup, by its key hash (T16a, feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzHeld([u8; 32]),
+    /// A held key of an `msig`'s opening record, `seed32 ‖ openKemSeed`, by its key hash (MOK-0001, feature `pqz`): apart from
+    /// [`Self::PqzHeld`], so the registry-class facade and the proof path never find it.
+    #[cfg(feature = "pqz")]
+    PqzHeldOpening([u8; 32]),
     /// A three-key PQZ handle's slot `seed32 ‖ openKemSeed` of `account` / `index` / UA / chainUid / token (`None`:
     /// `offchain-shared`) / key version (T21 O5 (b), feature `pqz`).
     #[cfg(feature = "pqz")]
@@ -1426,7 +1430,8 @@ impl Wallet {
     /// The three-key handle of a PQZ key with the opening (T21 O5 (b), owner 2026-11-16; CLI-SGN-0051):
     /// `offchain-shared` (`scope.token` `None`) or `offchain-token` of a token with the opening, at `scope.version`. Its PQZ seed
     /// (K3-0002) and its opening KEM seed (K3-0006b) are derived from this wallet's seed into its arena (`lock()` revokes the handle);
-    /// `pk` and the opening KEM key come out. `WalletLocked` while locked.
+    /// `pk` and the opening KEM key come out. `Argument` for an `msig`'s UA (MOK-0014): its record is built and its credits are
+    /// checked from a held key only ([`Wallet::draw_pqz_opening_key`]). `WalletLocked` while locked.
     pub fn pqz_scoped_key(
         &self,
         scope: &crate::pqz3k::Scope,
@@ -1486,6 +1491,8 @@ impl Wallet {
         pqz_key_hash: &[u8; 32],
     ) -> Result<crate::facade::pqz::PqzKey> {
         crate::facade::release_or_unlocked()?;
+        // a seed listed for an opening record never becomes the facade's key (MOK-0003)
+        self.store.manifest().one_use(pqz_key_hash, None)?;
         let k = crate::facade::pqz_backup::reconstruct(
             &self.store,
             kk,
@@ -1503,9 +1510,63 @@ impl Wallet {
                 ua: *msig_ua,
                 version,
                 pqz_key_hash: *pqz_key_hash,
+                opening: None,
             })
         });
         Ok(k)
+    }
+
+    /// Draws the PQZ key of an `msig`'s opening record (MOK-0001): the group `ua`, the key `version`, the scope `opening`. `seed32`
+    /// comes from the OS generator inside the store, is held and is listed in the manifest with its record before this returns; no
+    /// call returns it. The key is in its registration state: its public keys and its `R_REG` proof, nothing that reads or spends,
+    /// until the group's record admits it ([`crate::pqz3k::HeldOpeningKey::admit`]). Seal its `pqz-held:` vault
+    /// ([`Wallet::seal_label_vault`]) before the record is sent: a seed lost after that is a version nobody can use.
+    /// `Argument` if this wallet holds a key drawn for that record, or for the zero token; `Rng` if the generator failed, nothing
+    /// held; `WalletLocked` while locked.
+    #[cfg(feature = "pqz")]
+    pub fn draw_pqz_opening_key(
+        &self,
+        ua: &[u8; 32],
+        version: u64,
+        opening: &PqzHeldOpening,
+    ) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::draw_held(&self.store, ua, version, opening, |b| {
+            OsRng.try_fill_bytes(b).map_err(|_| Error::Rng)
+        })
+    }
+
+    /// Test-only: [`Wallet::draw_pqz_opening_key`] from the generator `rng`.
+    #[cfg(all(feature = "pqz", feature = "vectors"))]
+    pub fn vectors_draw_pqz_opening_key(
+        &self,
+        ua: &[u8; 32],
+        version: u64,
+        opening: &PqzHeldOpening,
+        rng: impl FnOnce(&mut [u8]) -> Result<()>,
+    ) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::draw_held(&self.store, ua, version, opening, rng)
+    }
+
+    /// The key this wallet drew for an opening record, or reopened from its `pqz-held:` vault, a backup or a link, by its key
+    /// hash, in its registration state. `Argument` unless the manifest lists it for an opening record and the store holds it;
+    /// `WalletLocked` while locked.
+    #[cfg(feature = "pqz")]
+    pub fn pqz_opening_key(&self, pqz_key_hash: &[u8; 32]) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::held(&self.store, pqz_key_hash)
+    }
+
+    /// Whether this wallet may propose, for the group of `current`, a write that puts the group's own value under a key version
+    /// (MOK-0003): `current` is an agreed read of the group's record at its current version. Refused: a version whose seed this
+    /// wallet does not hold (`Wallet(Argument)`), whatever [`crate::pqz3k::HeldOpeningKey::admit`] refuses, a record that is not
+    /// the current one (`NotCurrent`), one whose proof is not stored (`ProofNotStored`), and for a shield a later record already
+    /// registered (`LaterRecord`), since a shield lands under the version current when it lands.
+    #[cfg(feature = "pqz")]
+    pub fn may_credit_group(
+        &self,
+        current: &crate::pqz3k::GroupRecord,
+        write: crate::pqz3k::GroupWrite,
+    ) -> core::result::Result<(), crate::pqz3k::Refused> {
+        crate::pqz3k::may_credit(&self.store, current, write)
     }
 
     /// The PQZ key this wallet rebuilt ([`Wallet::reconstruct_pqz_seed`]) or reopened from its `pqz-held:` vault (T16b), by

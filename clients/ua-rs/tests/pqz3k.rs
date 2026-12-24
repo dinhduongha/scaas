@@ -318,6 +318,8 @@ mod deny {
 mod handle {
     /// The handle's debits, their signature and the rollover's.
     mod debit;
+    /// The key held for an `msig`'s record with the opening.
+    mod held;
 
     use super::{a, b, bip39_seed, load, n};
     use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};
@@ -376,6 +378,7 @@ mod handle {
             account: 0,
             index: 0,
             ua,
+            kind: 0x0130,
             chain_uid: cu,
             token,
             version,
@@ -671,6 +674,7 @@ mod handle {
                 account: n(&r["account"]) as u32,
                 index: n(&r["index"]) as u32,
                 ua: [0x11; 32],
+                kind: 0x0130,
                 chain_uid: a(&r["chainUid"]),
                 token: r.get("token").map(a::<20>),
                 version: n(&r["version"]),
@@ -1790,6 +1794,7 @@ mod handle {
                     account: 0,
                     index: 0,
                     ua: x.to_ua,
+                    kind: 0x0130,
                     chain_uid: cu,
                     token: None,
                     version: v,
