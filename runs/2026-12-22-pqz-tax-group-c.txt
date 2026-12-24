@@ -23,11 +23,12 @@ wraplimits.sh setup (kinds 1, 5, 13 published) | 302d52bfe | 0 | ok
 at-set others sensitive, n2816-kmax65536 | 302d52bfe | 0 | 16 directories, all complete: 397 suites ok, 0 failed; modules: 12 suites, 40 passed
 at-set others sensitive, n2048-kmax1024 | 302d52bfe | 1 | 15 of 16 directories complete: 295 suites ok, 0 failed; test/pqz TERMINATED (killed, no result); modules: 12 suites, 40 passed
 at-set others sensitive, n2560-kmax16384 | 302d52bfe | 1 | 15 of 16 directories complete: 295 suites ok, 0 failed; test/pqz TERMINATED (killed, no result); modules: 12 suites, 40 passed
-pins of test/vectors/pqz-pool-gas/{n2048-kmax1024,n2560-kmax16384}.json | - | - | NOT re-measured: the default set's rows moved by + 85 to + 317, these files are unchanged, so expect their tests red in ci-full until re-pinned from its figures
+pins of test/vectors/pqz-pool-gas/{n2048-kmax1024,n2560-kmax16384}.json | - | - | NOT re-measured, left to CI (owner 2026-12-24: no local run at another set): the default set's rows moved by + 85 to + 317, these files are unchanged, so expect their tests red in ci-full until re-pinned from its figures
+mutants C17 (review) | - | - | NOT run: runs/mutants/pqz-tax/C17.py is defined, its runner builds in a set lane
 forge test/gas/SdkGasRouterConf (the six router ops of the tax configuration) | C16 | 0 | 4 passed; 54 new keys, no other key moved
 scaas-sdk --lib gas, surface, deposit filters; gas/test_generate.py | C16 | 0 | 55 passed; ok
 mutants C16 | 302d52bfe | 0 | 5 of 5 killed (runs/2026-12-22-pqz-tax-C16-mutants.txt)
 mutants key-refresh lists | 302d52bfe | 0 | 5 of 5 killed (runs/2026-12-23-pqz-rotation-lists-mutants.txt)
 mutants msig rows | 302d52bfe | 0 | 2 of 2 killed (runs/2026-12-23-pqz-msig-rows-mutants.txt)
 not run | - | - | the taxed proof through the verifier on anvil (needs Task B2 and Part A's proof_pqzl_tax.json)
-over a 60 M block | 302d52bfe | - | form (0,1) with the auditor and two envelopes: 12,067,494 regular + 48,764,160 state = 60,831,654, 831,654 over; the spec's section 8 table estimates 59.9 M, "with two envelopes at the limit". No form is refused by the entry (PTX-0041)
+a 60 M block | review | - | form (0,1) with the auditor and two envelopes: 58,287,684 with op 16 at its own row of the node's schedule (60,831,654 at 302d52bfe, op 16 interpolated on op 1's price): fits. No form is refused by the entry (PTX-0041)

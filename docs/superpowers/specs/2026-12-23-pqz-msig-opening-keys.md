@@ -521,10 +521,11 @@ rollover of `ROLL_MAX` entries with marks (`ROLL_MAX` was sized on a 2-of-2 `mld
 bound counts the cheapest debit (CTR-PQZ-0012), so a group may be registered that can burn and cannot fit an op 1
 in 2^24 gas. If a row does not fit, its figure goes to the owner; the wallet then refuses that op by the node's
 name for it and MOK-0013's step 1 applies; nothing is disabled without the owner's word.
-As built (`PqzThreeKeys.t.sol`, `PqzRollSignedGas.t.sol`): the largest `msig` at `n2304-kmax4096` is 16-of-16 `mldsa65`
-(17 meets registration's bound first), its op 1 with the auditor 10,298,264 regular gas by `mtxExecute` and 10,515,352 by
-`uaExecute`, its rollover of 64 entries with 64 marks 14,816,548 and 15,012,521: all fit; the other sets' rows are logged by
-the full CI run.
+As built (`PqzThreeKeys.t.sol`, `PqzRollSignedGas.t.sol`): measured on the largest flat `n`-of-`n` `mldsa65` `msig` a
+registration takes, 16 of 16 (a list with nested `msig` slots, or of a dearer kind, is not measured), with real-priced
+signature and proof bytes. At `n2304-kmax4096` its op 1 with the auditor (proof 61,321 B) costs 10,302,360 regular gas for a
+native and 10,519,448 for a registered envelope signer, its rollover of 64 entries with 64 marks 15,450,953 and 15,646,938:
+each under 2^24; the other sets' rows are logged by the full CI run.
 *Mutant:* a `rollOverSigned` that requires the current version, or writes 0 for it in its digest: that row turns red.
 
 ## 9. No decryption oracle, step by step

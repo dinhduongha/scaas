@@ -3129,7 +3129,7 @@ tokens. A group's seed goes to each of its recipients, so legs sharing a group w
 from payments. The later form is one group per leg (each with its auditor copy), `M` extra `u` and a second new relation; not in
 this build. Tokens without the opening keep op 7.
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built).** Op 7 stays unsupported on an opening token; the taxed
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** Op 7 stays unsupported on an opening token; the taxed
 confidential payment `R_TX_TAX` is offered there with several randomness groups in one relation, one seed per group,
 grouped by trust ([decisions](../decisions/CTR-PQZ-0039.md), [CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
 

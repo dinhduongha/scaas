@@ -1405,14 +1405,14 @@ spec's order and `memoHash` covers every opening. Each envelope is empty or exac
 a KEM version the registry holds; `sealedRef` is empty or 80 B and needs `payId ≠ 0`; an envelope on an opening
 token, a `sealedRef` on a token without the opening and any field its form does not use are `BadPayload`;
 `envHash` is the token's own computation. Every object sits at the offset the spec's table gives from the
-record's flags; the record is one storage word. A build assert holds each blob under both ceilings at every set.
+record's flags; the record is one storage word. A test holds each blob under both ceilings at every set.
 
 **Tests.** `test_envelope_noKemVersion`, `test_envelope_withoutPayId`, `test_envelope_length`,
 `test_envelope_inBlob`, `test_envelope_onOpeningToken_refused`, `test_sealedRef_length`,
 `test_sealedRef_withoutPayId`, `test_sealedRef_onRegistryKeyToken_refused`, `test_sealedRef_inBlob`,
 `test_sealedRef_strippedByRelayer`, `test_unusedField_refused`, `test_blob_layout`,
-`test_blob_equalLength_formsTold`, `test_blobSize_underCeiling` (also at a ceiling one byte under the largest
-blob), `test_tail_onEveryForm`, `test_keyReused_eachPair` (`S = 1`).
+`test_blob_equalLength_formsTold`, `test_blobSize_underCeiling`,
+`test_tail_onEveryForm`, `test_keyReused_eachPair` (`S = 1`).
 
 - [ ] **Red / Green:** R-forge, R-size.
 - [ ] **Mutants** (`TAX_TASK=C13`): the two envelope flags swapped in the record; the envelopes written after the
@@ -1481,17 +1481,15 @@ precompile price and are marked so; they are not the calibration.
 **As built (2026-12-24), Tasks C8 to C16.** C8 to C15 are one commit, C16 a second one. The tests are
 `E/test/as/confidential/PqzTax{.t,Gas.t,Invariants.t,Fixture}.sol`, on the kinds 12 and 13, not `E/test/pqz/`. One mutant
 list of five for the group, `TAX_TASK=C16`. The node fills a taxed payment's verdict with `proofSystemIdTax()` already
-here, since the row is allow-listed here (the rest of Task F1 stays there). Not run in this group: the vector test on
-`proof_pqzl_tax.json` is skipped until Part A's files are in the tree (it passed with them), and Step 4's verifier part
-needs Task B2. The six router ops of
+here, since the row is allow-listed here (the rest of Task F1 stays there). Not run in this group: Step 4's verifier part,
+which needs Task B2. The vector test on `proof_pqzl_tax.json` runs at every set. The six router ops of
 Task C7 have their SDK gas rows (`pqz_reg`). The other sets' runs: `n2816-kmax65536` complete and green; at `n2048-kmax1024`
 and `n2560-kmax16384` `test/pqz` was killed before a result, so their pool gas pins are not re-measured and are `ci-full`'s.
 
-**Over the spec's estimate, for the owner:** form `(0,1)` with the auditor and two envelopes measures 60,831,654 gas
-(12,067,494 regular + 48,764,160 state), so it does **not** fit a 60 M block. The spec's §8 table (row "`(0,1)` registry-key,
-hidden fee") estimates 59.9 M and says "fits; with two envelopes at the limit". With one envelope it fits (58.2 M), and every
-form fits 100 M. The entry refuses no form for it (PTX-0041); the spec's row is not edited here
-(`runs/2026-12-22-pqz-tax-gas.txt`).
+**The two limits, re-measured (review, 2026-12-24):** with op 16 at its own row of the node's schedule in place of a
+price interpolated from op 1's, form `(0,1)` with the auditor and two envelopes measures 58,287,684 gas (9,523,524 regular
++ 48,764,160 state; it was 60,831,654) and fits a 60 M block. Forms `(1,1)` do not, as the spec's §8 says; every form fits
+100 M. The entry refuses no form for it (PTX-0041; `runs/2026-12-22-pqz-tax-gas.txt`).
 
 ## Part D — L3: `ua-rs` (after both build branches are in `dev`)
 

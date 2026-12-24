@@ -66,9 +66,9 @@ library UARegistryRegLib {
     /// `TX_MAX_GAS_LIMIT`, the state gas (1,800,810 here) is the block's. Row 13's constants count both (unchanged, the safe side).
     uint256 internal constant MSIG_REGISTER_GAS = 350_000;
     /// The write mode's `setPqzKey` row, a PQ-eligible structure only: the largest PQZ key of the four sets (22,528 B) by two
-    /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, plus the key's calldata raised from 16 to the
-    /// EIP-7976 floor of 64 gas a byte (+1,081,344): 2,591,640 (state gas 36,306,900, the block's). That transaction sits at its
-    /// calldata floor, so the figure does not show what version 0's store appends to the rotation list (CTR-UA-0078): 22,439 regular
+    /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, already at the EIP-7976 floor of 64 gas a
+    /// byte; the key's calldata raised from 16 to 64 once more (+1,081,344) makes 2,591,640, an upper bound and no measurement (state
+    /// gas 36,306,900, the block's). At the floor the figure does not show what version 0's store appends to the rotation list (CTR-UA-0078): 22,439 regular
     /// (`PqzRotationLists.t.sol` `test_gas_append`), added, and 2,048 for an `msig`'s version tag: rounded up.
     uint256 internal constant PQZ_KEY_WRITE_GAS = 2_620_000;
     /// CTR-UA-0044 row 13 (TODO 3ze): what an `updateMsig` costs beyond its authorization (`_membersWorst`), so that a target whose
@@ -803,8 +803,8 @@ library UARegistryRegLib {
     /// (`_signs`; an inner list's own `msig` slots never, MM-14). Not counted (R-6 of the Fable fix check, 2026-11-26): the
     /// signing `msig`'s own version tag in `UASig.signature` (CTR-UA-0074: one 32-byte word at version >= 1; `updateMsig` and a
     /// registration's `pop` carry none), at most 32 x 64 = 2,048 gas at the EIP-7976 floor, below each margin it meets: the
-    /// consumer reserve 350,000 against 310,144 measured (+39,856), the `setPqzKey` row 2,600,000 against 2,591,640 (+8,360,
-    /// its signatures' bytes counted again by `_calldata`), the debit bound one holder signature counted twice (`_pqzHolder`).
+    /// consumer reserve 350,000 against 310,144 measured (+39,856), the `setPqzKey` row 2,620,000 counts the
+    /// tag by name (its signatures' bytes counted again by `_calldata`), the debit bound one holder signature counted twice (`_pqzHolder`).
     function _authBytes(bytes memory d, uint256 head) internal view returns (uint256 n) {
         uint256 count = UAStore.u16(d, 2);
         uint256[] memory weights = new uint256[](count);
