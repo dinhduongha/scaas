@@ -1,0 +1,8 @@
+# ABS mutants at commit d0920d616 (name | outcome | test)
+list-check-dropped | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_disabledBeforeTheLanding\('
+sender-flag-read-as-0 | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_flag1_senderAtEachLevel\('
+taxed-other-side-checked | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorCheck_sides\('
+own-level-skipped | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_auditorOf_order\('
+disabled-entry-in-force | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_auditorOf_order\('
+direct-binding-without-the-flag | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_direct_bindingWord\('
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
