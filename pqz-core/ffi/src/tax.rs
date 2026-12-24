@@ -972,11 +972,34 @@ pub fn check_recipient(
     // the payee's other leg is the tax account's and the reverse; a fee payee has none (a pool's group of three legs too)
     let other = [Some(1), Some(0)].get(i).copied().flatten();
     let other = other.and_then(|k| legs.get(k)).and_then(|y| y.own);
-    Ok(d.map(|d| (d, other, seed)))
+    Ok(d.map(|d| Recipient { d, other, seed }))
 }
 
-/// What [`check_recipient`] accepts: the reader's digits, the group's other leg's digits if it has them, and the group's seed.
-pub type Recipient = ([u8; 16], Option<[u8; 16]>, GroupSeed);
+/// What [`check_recipient`] accepts. Its `Debug` names no digit: a log line would publish both legs' amounts. The digits are
+/// cleared on drop, the seed by its own.
+pub struct Recipient {
+    /// the reader's digits
+    pub d: [u8; 16],
+    /// the group's other leg's digits, if it has them
+    pub other: Option<[u8; 16]>,
+    /// the group's seed
+    pub seed: GroupSeed,
+}
+
+impl Drop for Recipient {
+    fn drop(&mut self) {
+        pl::clear(&mut self.d);
+        if let Some(d) = &mut self.other {
+            pl::clear(d);
+        }
+    }
+}
+
+impl std::fmt::Debug for Recipient {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("Recipient(..)")
+    }
+}
 
 /// The auditor's check of its opening of a group, with its opening KEM seed: the opening opens, its seed gives `u` and the
 /// opening is the seed's. Then one result per leg, in order: the digits of its copy, `None` for a copy that has none (that

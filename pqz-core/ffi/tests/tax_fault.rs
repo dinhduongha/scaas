@@ -139,7 +139,7 @@ fn a_check_that_did_not_run_is_no_skip(seed: &[u8; 32], p: &Payment) {
         ..c
     };
     let kem_seed = [0x61; 96];
-    let recipient = |c: &Group| check_recipient(&kem_seed, c, 0).map(|r| r.map(|x| x.0));
+    let recipient = |c: &Group| check_recipient(&kem_seed, c, 0).map(|r| r.map(|x| x.d));
     let auditor = |c: &Group| check_auditor(&kem_seed, c).map(|r| r.map(|x| x.0.len()));
     let amount = p.legs[0].1;
     for off in [false, true] {
@@ -158,6 +158,11 @@ fn a_check_that_did_not_run_is_no_skip(seed: &[u8; 32], p: &Payment) {
         assert_eq!((r, dirty), (Ok(None), 0), "another's opening: {off}");
     }
     worker_off(false);
+    // an accepted credit's digits, both legs', and seed are cleared when it is dropped (TM-X2-1)
+    let r = check_recipient(&kem_seed, &c, 0).expect("no fault");
+    let r = Box::new(r.expect("reads"));
+    let (_, freed, dirty) = watched(|| drop(r));
+    assert_eq!((freed, dirty), (1, 0), "a dropped Recipient");
 }
 
 /// What no build takes is `Refused` before the encryption is asked for: with no worker, where a payment in shape is

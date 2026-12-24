@@ -251,10 +251,10 @@ fn every_form_builds_and_reads() {
             let reads = (g == 1).then_some(R);
             for j in js.clone() {
                 let r = check_recipient(&KEM_SEED[j], &group, j as u8).expect("no fault");
-                let (d, _, seed) = r.unwrap_or_else(|| panic!("{f:?}: leg {j} skipped"));
-                assert_eq!(d, i.d[j], "{f:?}: leg {j}");
+                let r = r.unwrap_or_else(|| panic!("{f:?}: leg {j} skipped"));
+                assert_eq!(r.d, i.d[j], "{f:?}: leg {j}");
                 assert_eq!(
-                    context.open(&seed, sealed),
+                    context.open(&r.seed, sealed),
                     reads,
                     "{f:?}: leg {j}'s reference"
                 );

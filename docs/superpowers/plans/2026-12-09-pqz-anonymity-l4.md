@@ -357,6 +357,8 @@ mutant sweep run on CI at Task 38.
 
 ### Task 0: The entry gate
 
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `runs/2026-12-09-pqz-pool-l4-entry.txt`.
 
 - [ ] **Step 1:** on the branch's base: L0 … L3 merged into `dev` (their merge SHAs recorded), each reviewed
@@ -554,6 +556,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 6: The records (PQP-0117 "Kept")
 
+Changed by Task 4 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/mod.rs`, `P/records.rs`, `T/pqz_pool_records.rs`; Modify `src/confidential/mod.rs`.
 
 **Interfaces:**
@@ -607,6 +611,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 7: The page reads: order, block, bounds (PQP-0092 "Reads", "Which block", "Bounds", "Privacy")
 
+Changed by Task 3 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/pages.rs`, `T/pqz_pool_pages.rs`; Modify `R/evm.rs`, `R/pool.rs`.
 
 **Interfaces:**
@@ -637,6 +643,8 @@ with default features and once each with `test-hooks`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T7: pool page reads (PQP-0092)`.
 
 ### Task 8: Checkpoints, the completion log, the cache (PQP-0092 "Checkpoints", "The cache")
+
+Changed by Task 4 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `P/checkpoint.rs`, `T/pqz_pool_checkpoint.rs`.
 
@@ -699,6 +707,8 @@ with default features and once each with `test-hooks`.
 
 ### Task 9: The key reads are a function of the pages (PQP-0092 "Which keys")
 
+Changed by Task 5 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/keys.rs`, `T/pqz_pool_keys.rs`.
 
 **Interfaces:**
@@ -718,6 +728,8 @@ with default features and once each with `test-hooks`.
 - [ ] **Step 6: Commit** `pqz-pool L4 T9: key reads by the pages (PQP-0092)`.
 
 ### Task 10: The scan, the label checks, `NAMED_ASP` lists, the note states (`pqz_anon_scan`, `pqz_anon_notes`)
+
+Changed by Task 6 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `P/scan.rs`, `T/pqz_pool_scan.rs`; Modify `P/mod.rs`, `src/error.rs` (`AspListRefused`).
 
@@ -1474,6 +1486,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
 
 ### Task 23: The action per answer; a request's lifetime (PQP-0100, PQP-0105)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Modify `P/verifier.rs`, `P/records.rs`; Create `T/pqz_pool_request_life.rs`.
 
 **Interfaces:**
@@ -1614,6 +1628,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 
 ### Task 27: The hidden deposit as one operation (PQP-0091; §10's Q7 rule; `pqz_anon_deposit_hidden`)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/deposit.rs`, `T/pqz_pool_deposit.rs`.
 
 **Interfaces:**
@@ -1722,6 +1738,8 @@ Step 1 runs in Part A. Implement the reviewed rows here before Task 14.
 
 ### Task 30: The withdraw: forms, change, bundles, obligations (`pqz_anon_withdraw`; PQP-0092 "A destination", "A stale bundle")
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/withdraw.rs`, `T/pqz_pool_withdraw.rs`.
 
 **Interfaces:**
@@ -1775,6 +1793,8 @@ showing both outputs and every fee, proves with the confirmed `q`; declining sen
 - [ ] **Step 6: Commit** `pqz-pool L4 T30: withdraw forms and obligations (PQP-0116, PQP-0092)`.
 
 ### Task 31: Relayers (PQP-0093: the default, a self-relay, another relayer, a committed fee below every quote)
+
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Create `P/relay.rs`, `T/pqz_pool_relay.rs`; Modify `R/node.rs`.
 
@@ -1990,6 +2010,8 @@ Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 ### Task 32: The ragequit and the cooperative exit (`pqz_anon_ragequit`, `…_prove`, `…_sign`)
 
+Changed by Task 7 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `P/ragequit.rs`, `T/pqz_pool_ragequit.rs`. In the `PRECOMPILE` phase append
 `HandoffMismatch` to `src/error.rs` or reuse the existing code if Zether L4 Task 1 already added it.
 
@@ -2052,6 +2074,8 @@ lists every unfit (kind, shape). Required of this task:
 - [ ] **Step 6: Commit** `pqz-pool L4 T33: auditor calls (PQP-0116, PQP-0036)`.
 
 ### Task 34: Events; the request trace of the pool's operations (PQP-0117 "Events"; CLI-SDK-0010; OPL-0007)
+
+Changed by Task 6 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **The classes compared** are ruling 7's (OPL-0007's Change of 2026-12-09): every pool `prepare` that proves over a
 note the wallet received (a withdraw of each form, `Op::revise` on each (Task 31; re-review 8, Opus P4-34), step A,
@@ -2118,6 +2142,8 @@ for the current phase exist.
 
 ### Task 36: The landing tests (§10's pins on a local chain)
 
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Waits for** L1's precompile on a local Nethermind copy and L2's deploy scripts. Forge and anvil skip EIP-7825's
 2^24 cap by default. Use a node enforcing it for the capped cases and a separate fitting local profile for
 the positive self-relays.
@@ -2157,6 +2183,8 @@ Run only the landing cases for the phase that just closed. At round end run both
 - [ ] **Step 6: Commit** `pqz-pool L4 T36: landing tests on a local chain`.
 
 ### Task 37: Docs
+
+Changed by Task 8 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
 
 **Files:** Modify `docs/clients/scaas-sdk.md`, `docs/clients/scaas-rpc.md`, the status lines of the L4 spec and of
 S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_refusals.py` or the round's record
@@ -2276,11 +2304,9 @@ registration), 14 (the group id's name).
 None is left from this plan's list. A task that finds a spec rule it cannot follow as stated adds it here and
 stops.
 
-- **The keys of the pending obligations, at each incremental read** (controller 2026-12-23; from the Codex reading
-  of PQP-0117's long-read Change, W2-2). PQP-0092's "Which keys" reads the current key records of every
-  outstanding step-A record and unlanded link at each incremental read; the records have no deadline, so the
-  read is not bounded by what the chain appended and a long read's final pass can outlive every pin. To be
-  settled, with a design of its own, before this round starts; the tasks that build "Which keys" wait for it.
+- **The keys of the pending obligations, at each incremental read** (controller 2026-12-23): **closed** by the
+  [key-refresh note](../specs/2026-12-23-pqz-pool-key-refresh.md), PKR-0001 to PKR-0007, built by the tasks its
+  [plan](2026-12-23-pqz-pool-key-refresh.md) changes here.
 
 ## Appendix: every rule of the L4 spec, and its task
 
