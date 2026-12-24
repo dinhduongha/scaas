@@ -154,12 +154,14 @@ fn zslot(label: &str, key: Option<&W>) -> Result<W, SdkError> {
 pub(crate) type Words = Vec<(W, W)>;
 
 /// A hidden deposit's transfer at its `entryRef` (ZAP-0053 (1), CTR-ZTH-0095): `entries[ref]`, `entryPtrs[ref]`,
-/// `entryAuditorEpoch[ref]`, the auditor key of that epoch, and on a pointer its code and `memos[ref]`.
+/// the two words of its auditor (`entryAuditorMeta[ref]`, `entryAuditorUA[ref]`, ABS-0008), that auditor's key, and on a pointer
+/// its code and `memos[ref]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TransferWords {
     pub entry: Words,
     pub ptr: W,
-    pub epoch: W,
+    pub auditor_meta: W,
+    pub auditor_ua: W,
     pub key: Words,
     /// the pointer's code and the memo's words
     pub blob: Option<(Vec<u8>, Words)>,
@@ -305,8 +307,15 @@ async fn transfer_at(
     let r = Some(reference);
     let entry = bytes_at(pool, at, token, z("entries[V]", r)?).await?;
     let ptr = word(pool, at, token, &z("entryPtrs[V]", r)?).await?;
-    let epoch = word(pool, at, token, &z("entryAuditorEpoch[V]", r)?).await?;
-    let key = auditor_key(pool, at, token, modes, &epoch[28..]).await?;
+    // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
+    let auditor_meta = word(pool, at, token, &z("entryAuditorEpoch[V]", r)?).await?;
+    let auditor_ua = word(pool, at, token, &z("entryAuditorUA[V]", r)?).await?;
+    let key = if auditor_ua == [0; 32] {
+        auditor_key(pool, at, token, modes, &auditor_meta[28..]).await?
+    } else {
+        let listed = z("listedAuditors[V].key", Some(&auditor_ua))?;
+        bytes_at(pool, at, token, listed).await?
+    };
     let blob = match pointed(pool, at, &ptr).await? {
         Some(c) => Some((c, bytes_at(pool, at, token, z("memos[V]", r)?).await?)),
         None => None,
@@ -314,7 +323,8 @@ async fn transfer_at(
     Ok(TransferWords {
         entry,
         ptr,
-        epoch,
+        auditor_meta,
+        auditor_ua,
         key,
         blob,
     })

@@ -645,7 +645,8 @@ pub(super) fn transfer_words(v: &mut Value, t: &TransferWords, modes: &W) -> Res
         ("entryWords", words_json(&t.entry)),
         ("entryPtr", json!(x(&t.ptr))),
         ("modes", json!(x(modes))),
-        ("entryAuditorEpoch", json!(x(&t.epoch))),
+        ("entryAuditorMeta", json!(x(&t.auditor_meta))),
+        ("entryAuditorUA", json!(x(&t.auditor_ua))),
         ("auditorKeyWords", words_json(&t.key)),
     ] {
         super::set(v, k, f)?;

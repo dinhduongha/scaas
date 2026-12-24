@@ -267,6 +267,41 @@ async fn each_auditor_reads_its_own_epoch() {
     assert_eq!((again.unwrap(), sent_again), (first, sent));
 }
 
+/// ABS-0008 on a token created with an auditor list (bit 32): the auditor of a deposit's transfer is the one its two words name,
+/// the shared one of the recorded epoch by the written bit, or a listed one by its UA under its own key; a record that names
+/// neither (a node that answers zero) is refused alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn auditor_of_a_deposit_by_its_two_words() {
+    let a = A::rotated().await;
+    // `auditorList`: byte 26 of slot 0
+    let mut modes = get(&a.c, &a.token, &z(0));
+    modes[31 - 26] = 1;
+    put(&a.c, &a.token, &z(0), &modes);
+    let refs: Vec<W> = (0..5)
+        .map(|i| get(&a.c, &a.token, &keyed("deposits[V].ref", &a.label(i))))
+        .collect();
+    for (i, r) in refs.iter().enumerate() {
+        // `shared`: byte 5 beside the epoch; left out for deposits 2 (listed) and 3 (nothing)
+        let slot = map_slot(r, &z(17));
+        let mut w = get(&a.c, &a.token, &slot);
+        w[31 - 5] = u8::from(i != 2 && i != 3);
+        put(&a.c, &a.token, &slot, &w);
+    }
+    let ua = a.keys[0].ua();
+    put(&a.c, &a.token, &map_slot(&refs[2], &z(24)), &ua);
+    a.put_bytes(&add(&map_slot(&ua, &z(20)), 1), &a.keys[0].y());
+    let got = a.scan(0).await.0.unwrap();
+    let refused = ZetherAnonAuditAmount::Refused;
+    let want = [
+        value(1000),
+        value(1001),
+        value(1002),
+        refused.clone(),
+        refused,
+    ];
+    assert_eq!(amounts(&got), want);
+}
+
 /// Hidden deposits spent or not, inline or by their SSTORE2 record, whose copies were left out: `Absent` for whoever asks,
 /// never 0; public ones their denomination; a spend without a link `Absent`.
 #[tokio::test(flavor = "multi_thread")]
