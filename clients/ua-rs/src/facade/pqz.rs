@@ -22,7 +22,7 @@
 //!   `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti`, `auditRead`, `proveDisclose`, `proveDiscloseSender`,
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
-//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
+//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::try_enc_win`), `dec` (`try_dec_win`), the proofs
 //!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-0043), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
@@ -73,6 +73,7 @@ use pqz_ffi::stmt::{
     H_REGISTRY, H_SALT, H_SEND_COUNTER, H_SHIELD_IN, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
     PQZL_ID, Q,
 };
+use pqz_ffi::ProveError;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Map, Value};
 use sha2::Sha256;
@@ -86,15 +87,22 @@ use zeroize::{Zeroize, Zeroizing};
 
 /// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
 mod cosign;
+/// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
 mod leg;
 /// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
 pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+/// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
+mod step1;
 pub(crate) mod token_key;
 pub use cosign::{CosignLeg, CosignTerms};
+pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
 pub use leg::{LegCheck, OwnLeg};
+#[cfg(feature = "vectors")]
+pub use step1::Step1Drawn;
+pub(crate) use step1::{step1_system, SinkLeg};
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
@@ -214,7 +222,13 @@ fn stmt_id(stmt: &[u8]) -> Result<Word> {
     )
 }
 
-/// `pqzl::enc` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
+/// The core's answer: its refusal of the inputs is `Argument`; a fault of this process, which says nothing of them, is
+/// `InternalFault`.
+fn answered<T>(r: core::result::Result<Option<T>, pqz_ffi::NodeFault>) -> Result<T> {
+    r.map_err(|_| Error::InternalFault)?.ok_or(Error::Argument)
+}
+
+/// `pqzl::try_enc_win` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
 /// recipient. Public data only (the randomness is dropped).
 pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     if pks.is_empty() || pks.len() != values.len() {
@@ -222,7 +236,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     }
     let pks: Vec<&[u8; PK_BYTES]> = pks.iter().map(|p| pk_ref(p)).collect::<Result<_>>()?;
     let msgs: Vec<[u8; 16]> = values.iter().map(|&v| digits(v)).collect();
-    let c = Wiped(pqzl::enc(&pks, &msgs, &os32()?).ok_or(Error::Argument)?);
+    let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &os32()?))?);
     Ok((c.0.u.to_vec(), c.0.vs.iter().map(|v| v.to_vec()).collect()))
 }
 
@@ -1885,12 +1899,22 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
 
 /// A PQZ command as the facade runs it: its name, its fields (each on the command's allow-list), their typed values and, for a
 /// words command, the registered key the handle must hold. Public data only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzCmd {
     cmd: &'static str,
     v: Map<String, Value>,
     req: Req,
     key: Option<Vec<u8>>,
+}
+
+/// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
+/// 16's class), and the derived `Debug` of [`Req`] is reached through this one only.
+impl core::fmt::Debug for PqzCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzCmd {
@@ -1972,8 +1996,10 @@ impl PqzCmd {
 pub struct Draw {
     rnd32: [u8; 32],
     seed_enc: Option<[u8; 32]>,
-    #[cfg(feature = "vectors")]
+    /// The deposit's own fresh salt (step 1, which binds it in the commitment too), or the generator's; else drawn.
     salt: Option<[u8; 16]>,
+    /// Step 1 of a hidden pool deposit: op 1's `memoHash` word to the folded one (PQP-0020).
+    fold: Option<step1::Fold>,
     #[cfg(feature = "vectors")]
     memo_key: Option<[u8; 32]>,
 }
@@ -1983,15 +2009,14 @@ impl Draw {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
-            #[cfg(feature = "vectors")]
             salt: None,
+            fold: None,
             #[cfg(feature = "vectors")]
             memo_key: None,
         })
     }
-    /// A transfer's salt: fresh from the OS RNG (feature `vectors`: the generator's, when given).
+    /// A transfer's salt: fresh from the OS RNG, unless given (step 1's; feature `vectors`: the generator's).
     fn salt(&self) -> Result<[u8; 16]> {
-        #[cfg(feature = "vectors")]
         if let Some(s) = self.salt {
             return Ok(s);
         }
@@ -2017,6 +2042,7 @@ impl Draw {
             rnd32,
             seed_enc,
             salt,
+            fold: None,
             memo_key,
         }
     }
@@ -2070,11 +2096,15 @@ impl Drop for WipedMulti {
     }
 }
 
+/// `pqzl::try_dec_win`'s answer: the 16 digits and their noise.
+type Decrypted = ([i64; 16], [i64; 16]);
+
 /// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
-fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
+/// `InternalFault` when the core did not run, for which no ciphertext is the cause ([`pqzl::try_dec_win`], ARCH-POS-0013).
+fn value(d: core::result::Result<Option<Decrypted>, pqz_ffi::NodeFault>) -> Result<u64> {
     #[cfg(feature = "vectors")]
     DECRYPTS.with(|n| n.set(n.get() + 1));
-    let (m, mut noise) = d.ok_or(Error::Argument)?;
+    let (m, mut noise) = answered(d)?;
     noise.zeroize();
     let v = m
         .iter()
@@ -2112,10 +2142,34 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
     )
 }
 
+/// `InternalFault` for code -1 alone: with the Rust core (this crate's) the worker or the `Ctx` was not there, before the
+/// statement was looked at. Every other failure is the one `Argument` (ARCH-POS-0013), code 2 too: the prover asks for most of
+/// its memory only after the witness has passed the relation, so whether it runs out can depend on what the statement's
+/// ciphertext decrypts to.
+fn prove_error(e: ProveError) -> Error {
+    match e {
+        ProveError::Pqzl(-1) => Error::InternalFault,
+        _ => Error::Argument,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_missing_worker_is_an_internal_fault() {
+    assert_eq!(prove_error(ProveError::Pqzl(-1)), Error::InternalFault);
+    // code 2 (memory asked for behind the relation's check) would tell of the witness: ARCH-POS-0013
+    for code in [1, 2, 3, 4] {
+        let e = prove_error(ProveError::Pqzl(code));
+        assert_eq!(e, Error::Argument, "code {code}");
+    }
+    // a panic below the prover, caught, as code 2
+    assert_eq!(prove_error(ProveError::Panic), Error::Argument);
+}
+
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
     #[cfg(feature = "vectors")]
     PROVER_CALLS.with(|n| n.set(n.get() + 1));
-    let proof = pqz_ffi::prove(op, stmt, wit, rnd32).map_err(|_| Error::Argument);
+    let proof = pqz_ffi::prove(op, stmt, wit, rnd32).map_err(prove_error);
     #[cfg(feature = "vectors")]
     if let Some(f) = PROVED.with(|p| p.borrow_mut().take()) {
         f();
@@ -2133,7 +2187,8 @@ thread_local! {
     static DECRYPTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
-/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted.
+/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted (step 2 recovers its credit by
+/// re-encryption and decrypts none).
 #[cfg(feature = "vectors")]
 pub fn vectors_decrypts() -> usize {
     DECRYPTS.with(|n| n.get())
@@ -2309,7 +2364,7 @@ impl zeroize::ZeroizeOnDrop for PqzKey {}
 
 fn keygen(seed32: &[u8]) -> Result<Sk> {
     let seed: &[u8; 32] = seed32.try_into().map_err(|_| Error::Argument)?;
-    Ok(Sk(pqzl::keygen(seed).ok_or(Error::Argument)?))
+    Ok(Sk(answered(pqzl::try_keygen(seed))?))
 }
 
 /// Op 2's encryption, statement and proof (burn, refresh), under the header's own proof system: the registry key's debit and the
@@ -2329,7 +2384,12 @@ fn own_debit(
         Some(s) => s,
         None => os32()?,
     });
-    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);
+    let c = Wiped(answered(pqzl::try_enc_win(
+        &[&sk.0.pk],
+        None,
+        &[dr],
+        &seed,
+    ))?);
     let v_f = c.0.vs.first().ok_or(Error::Argument)?;
     // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
     let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
@@ -2525,6 +2585,11 @@ impl PqzKey {
         self.secret.lease()
     }
 
+    /// The key's store, as an identity.
+    pub(crate) fn store_id(&self) -> crate::wallet::StoreId {
+        self.secret.store_id()
+    }
+
     /// `seed32` in the clear ([`crate::wallet::Wallet::export_pqz_leaf_raw`] and the k-of-n backup under a lease only).
     pub(crate) fn leaf(&self) -> Result<Zeroizing<[u8; 32]>> {
         self.secret.with(|s| {
@@ -2574,7 +2639,7 @@ impl PqzKey {
             #[cfg(feature = "vectors")]
             Req::Dec { ct, window } => {
                 let ct: &[u8; CT_BYTES] = ct.as_slice().try_into().map_err(|_| Error::Argument)?;
-                json!({"value": self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, *window)))?})
+                json!({"value": self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, *window)))?})
             }
             Req::Register {
                 id,
@@ -2598,7 +2663,7 @@ impl PqzKey {
             }
             Req::Balance { t, p, send_counter } => {
                 let t: &[u8; CT_BYTES] = t.as_slice().try_into().map_err(|_| Error::Argument)?;
-                json!({"value": self.with_sk(|_, sk| value(pqzl::dec(&sk.0.s, t)))?, "p": p, "sendCounter": send_counter})
+                json!({"value": self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, t, 0)))?, "p": p, "sendCounter": send_counter})
             }
             Req::Transfer {
                 id,
@@ -2769,7 +2834,8 @@ impl PqzKey {
                 window,
             } => {
                 let ct: &[u8; CT_BYTES] = ct.as_slice().try_into().map_err(|_| Error::Argument)?;
-                let amount = self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, *window)))?;
+                let amount =
+                    self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, *window)))?;
                 match form {
                     None => json!({"amount": amount}),
                     Some(form) => {
@@ -2861,7 +2927,7 @@ impl PqzKey {
     /// The balance of `t` (this key's `T`) less `debit`, as digits, else `Argument`.
     fn rest(sk: &Sk, t: &[u8], debit: Option<u64>) -> Result<(u64, [u8; 16])> {
         let t: &[u8; CT_BYTES] = t.try_into().map_err(|_| Error::Argument)?;
-        let bal = value(pqzl::dec(&sk.0.s, t))?;
+        let bal = value(pqzl::try_dec_win(&sk.0.s, t, 0))?;
         let rest = debit
             .and_then(|x| bal.checked_sub(x))
             .ok_or(Error::Argument)?;
@@ -2946,16 +3012,20 @@ impl PqzKey {
             pks.push(pk_ref(a)?);
             msgs.push(dv);
         }
-        let c = Wiped(pqzl::enc(&pks, &msgs, &seed).ok_or(Error::Argument)?);
+        let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &seed))?);
         let v = |i: usize| c.0.vs.get(i).map(|v| &v[..]).ok_or(Error::Argument);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)`, the memo `salt ‖ sealedMemo` on HASH, empty on BUNDLE
         let tag = own_tag(seed32, &hd, &c.0.u[..], v(1)?)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo {
+        let m1 = match memo {
             #[cfg(feature = "vectors")]
             Memo::Given(w) => *w,
             Memo::Mode(_) => {
                 crate::keccak256(&[sealed.as_deref().unwrap_or_default(), &tag[..]].concat())
             }
+        };
+        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match &d.fold {
+            Some(fold) => fold(&m1)?,
+            None => m1,
         };
         let st = Debit {
             form,
@@ -3041,9 +3111,9 @@ impl PqzKey {
             .map(|(l, dl)| Ok((pk_ref(&l.0)?, *dl)))
             .collect::<Result<_>>()?;
         let pk_a_ref = pk_a.map(pk_ref).transpose()?;
-        let c = WipedMulti(
-            pqzl::enc_multi(&sk.0.pk, df, &enc_legs, pk_a_ref, &seed).ok_or(Error::Argument)?,
-        );
+        let c = WipedMulti(answered(pqzl::enc_multi(
+            &sk.0.pk, df, &enc_legs, pk_a_ref, &seed,
+        ))?);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)` over `u_0` and `v_f`, the memo empty on BUNDLE
         let tag = own_tag(
             seed32,
@@ -3269,7 +3339,12 @@ impl PqzKey {
         *msgs.get_mut(i).ok_or(Error::Argument)? = dv;
         let seed = Zeroizing::new(seed);
         Ok((
-            Wiped(pqzl::enc_win(&pks, win.as_deref(), &msgs, &seed).ok_or(Error::Argument)?),
+            Wiped(answered(pqzl::try_enc_win(
+                &pks,
+                win.as_deref(),
+                &msgs,
+                &seed,
+            ))?),
             i,
         ))
     }

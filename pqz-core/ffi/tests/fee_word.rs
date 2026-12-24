@@ -123,7 +123,9 @@ fn multi(id: &Word, value: u64, fee: u64) -> (u8, Vec<u8>, Vec<u8>) {
         .map(|k| &*k.pk)
         .zip(d_legs.iter().copied())
         .collect();
-    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, None, &[0x72; 32]).expect("enc_multi");
+    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, None, &[0x72; 32])
+        .expect("no fault")
+        .expect("enc_multi");
     let mut h = Multi::header(id, m, false);
     for (i, w) in h.iter_mut().enumerate().skip(2) {
         if ![H_FEE, H_AMOUNT, H_AUDITOR_ON, H_SALT, H_LEGS].contains(&i) {

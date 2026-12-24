@@ -888,6 +888,9 @@ fn a_debit_is_signed_as_shown() {
         ),
         (h.prove_refresh(&d, &t).unwrap(), base(Action::Refresh)),
     ];
+    let sunk = h
+        .prove_burn(&d, &t, 30, scaas_ua::pqz_pool_sink(), None)
+        .unwrap();
     let before = counters(&h);
     let key = Asked::new(&alice.key);
     for (i, (b, shown)) in made.iter().enumerate() {
@@ -964,6 +967,14 @@ fn a_debit_is_signed_as_shown() {
     assert_eq!(
         alice.at(Some(T1), 0).sign_debit(b, shown, &key).err(),
         Some(Refused::NotThisHandle)
+    );
+    assert_eq!(key.n(), 0, "nothing signed");
+    // PQP-0005: no struct that names the pool's sink but the hidden deposit's own checked call's
+    let to_sink = op2(30, scaas_ua::pqz_pool_sink(), None);
+    assert_eq!(
+        h.sign_debit(&sunk, &to_sink, &key).err(),
+        Some(Refused::Wallet(Error::Argument)),
+        "the pool's sink"
     );
     assert_eq!(key.n(), 0, "nothing signed");
     let msig = Asked {

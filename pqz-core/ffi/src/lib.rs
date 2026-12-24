@@ -83,23 +83,77 @@ pub mod pool;
 pub mod pqzh;
 #[cfg_attr(
     not(feature = "hazmat"),
-    doc = "Without `hazmat` neither raw decryption entry is nameable (CLI-UAL-42):",
+    doc = "Without `hazmat` no raw decryption entry is nameable (CLI-UAL-42):",
     doc = "```compile_fail,E0603",
     doc = "let _ = pqz_ffi::pqzl::dec;",
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = pqz_ffi::pqzl::dec_win;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::try_dec_win;",
     doc = "```"
 )]
 #[cfg_attr(
     feature = "hazmat",
-    doc = "With `hazmat` both are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "With `hazmat` all are `pub` (the positive control of the `compile_fail` tests without it):",
     doc = "```no_run",
-    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
+    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win, pqz_ffi::pqzl::try_dec_win);",
     doc = "```"
 )]
 pub mod pqzl;
 pub mod selftest;
+#[cfg(feature = "prove")]
+pub mod tax;
+/// `pub` under `test-hooks` only: no production build reaches the taxed encryption but through its seal guard (PTX-0022)
+#[cfg(all(feature = "prove", feature = "test-hooks"))]
+pub mod tax_enc;
+#[cfg(all(feature = "prove", not(feature = "test-hooks")))]
+mod tax_enc;
+#[cfg_attr(
+    all(feature = "prove", not(feature = "test-hooks")),
+    doc = "PTX-0022: a release build returns nothing of a taxed payment but through the guard ([`opening::Sealer::build_tax`]):",
+    doc = "```no_run",
+    doc = "let _ = pqz_ffi::opening::Sealer::build_tax;",
+    doc = "```",
+    doc = "and reads one back only through its readers (PTX-0016 \"Reading\", PTX-0022):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::tax::check_recipient, pqz_ffi::tax::check_auditor);",
+    doc = "let _ = (pqz_ffi::tax::open_envelope, pqz_ffi::tax::open_own_envelope);",
+    doc = "let _ = (pqz_ffi::tax::RefContext::open, pqz_ffi::tax::RefContext::open_own);",
+    doc = "```",
+    doc = "```compile_fail,E0425",
+    doc = "let _ = pqz_ffi::tax::open_opening_hook;",
+    doc = "```",
+    doc = "```compile_fail,E0425",
+    doc = "let _ = pqz_ffi::tax::opening_inputs;",
+    doc = "```",
+    doc = "```compile_fail,E0425",
+    doc = "let _ = pqz_ffi::tax::fingerprint_hook;",
+    doc = "```",
+    doc = "```compile_fail,E0616",
+    doc = "fn seed(s: &pqz_ffi::tax::GroupSeed) -> [u8; 32] { s.0 }",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::tax_enc::enc_tax;",
+    doc = "```",
+    doc = "```compile_fail,E0433",
+    doc = "let _ = pqz_ffi::tax::hooks::envelope;",
+    doc = "```",
+    doc = "```compile_fail,E0599",
+    doc = "let _ = pqz_ffi::opening::Sealer::seal_tax_hook;",
+    doc = "```"
+)]
+#[cfg_attr(
+    all(feature = "prove", feature = "test-hooks"),
+    doc = "With `test-hooks` all are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::tax_enc::enc_tax, pqz_ffi::tax::hooks::envelope);",
+    doc = "let _ = pqz_ffi::opening::Sealer::seal_tax_hook;",
+    doc = "let _ = (pqz_ffi::tax::open_opening_hook, pqz_ffi::tax::opening_inputs, pqz_ffi::tax::fingerprint_hook);",
+    doc = "```"
+)]
+const _: () = ();
 
 pub use pqzl::NodeFault;
 
@@ -130,9 +184,10 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5, 7, 8..12 or 14: true only for a canonical input whose proof the id's
-/// verifier accepts; a pool statement (ops 8-12, 14) after the decoder's pre-checks (PQP-0050) goes to the one pool
-/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 6 and op 15 (the self-tests)
+/// Decode and verify one input of op 1..5, 7, 8..12, 14, 16 or 17: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14, 17) after the decoder's pre-checks (PQP-0050) goes to the one pool
+/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 16, the taxed payment, is
+/// served under `PQZL_TAX_ID` only: its split id is an opening token's and, as `PQZL_SPLIT_ID`, never the precompile's. Op 6 and op 15 (the self-tests)
 /// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
@@ -142,7 +197,9 @@ pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
         return pool::verify(inp.op, inp.stmt_bytes, inp.proof);
     }
     match inp.stmt.proof_system_id() {
-        Some(id) if *id == PQZL_ID => pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof),
+        Some(id) if *id == PQZL_ID || *id == pqz_stmt::tax::PQZL_TAX_ID => {
+            pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof)
+        }
         Some(id) if *id == PQZH_ID => pqzh::verify(inp.op, inp.stmt_bytes, inp.proof),
         _ => Ok(false),
     }
@@ -442,8 +499,17 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         }
     }
     catch_unwind(|| {
-        // PQZL_SPLIT_ID (three-key spec K3-0004): the PQZL library, its split forms (pqz-stmt ties forms to the id)
-        if id == PQZL_ID || id == pqz_stmt::PQZL_SPLIT_ID {
+        // PQZL_SPLIT_ID (three-key spec K3-0004) and the two tax ids (PTX-0021): the PQZL library, their own forms
+        // (pqz-stmt ties forms to the id)
+        use pqz_stmt::{tax, PQZL_SPLIT_ID};
+        if [
+            PQZL_ID,
+            PQZL_SPLIT_ID,
+            tax::PQZL_TAX_ID,
+            tax::PQZL_TAX_SPLIT_ID,
+        ]
+        .contains(&id)
+        {
             pqzl::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzl)
         } else {
             pqzh::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzh)

@@ -18,11 +18,11 @@ pub(crate) struct Sender<'a> {
 }
 
 impl<'a> Sender<'a> {
-    /// `Argument` when `t` is not a ciphertext of an amount.
+    /// `Argument` when `t` is not a ciphertext of an amount, `InternalFault` when the core did not run.
     pub(crate) fn open(seed32: &'a [u8; 32], t: &'a [u8]) -> Result<Self> {
         let sk = keygen(seed32)?;
         let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Error::Argument)?;
-        let balance = value(pqzl::dec(&sk.0.s, ct))?;
+        let balance = value(pqzl::try_dec_win(&sk.0.s, ct, 0))?;
         Ok(Self {
             seed32,
             sk,
@@ -194,6 +194,8 @@ pub(crate) fn transfer(
         auditor.map(|a| &*a.pk),
         &seed,
     )
+    .ok()
+    .flatten()
     .ok_or(Error::InternalFault)?;
     let v = |i: usize| c.leg.vs.get(i).ok_or(Error::InternalFault);
     let v_f = c.own.vs.first().ok_or(Error::InternalFault)?;

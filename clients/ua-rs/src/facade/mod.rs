@@ -11,6 +11,8 @@ pub mod pqz_pack;
 #[cfg(feature = "pqz")]
 pub mod pqz_path;
 #[cfg(feature = "pqz")]
+pub mod pqz_pool;
+#[cfg(feature = "pqz")]
 pub(crate) mod pqz_sealer;
 #[cfg(feature = "zether")]
 pub mod zether;

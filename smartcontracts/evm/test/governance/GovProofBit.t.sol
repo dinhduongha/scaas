@@ -10,6 +10,7 @@ import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
 import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
 import {PqzLayer} from "../../src/pqz/PqzLayer.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
@@ -346,8 +347,8 @@ contract GovProofBitTest is PqzOffchainBase {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, BIT));
         off.setProofStore(PqzCore.LOG, EnvKit.codeUidOf(address(off)));
         vm.prank(vm.addr(NKEY));
-        vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(2)));
-        t.setProofStore(2, EnvKit.codeUidOf(address(t)));
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(3)));
+        t.setProofStore(3, EnvKit.codeUidOf(address(t)));
         assertEq(t.proofStore(), PqzCore.NONE);
     }
 
@@ -373,7 +374,7 @@ contract GovProofBitTest is PqzOffchainBase {
         assertEq(uint8(uint256(vm.load(address(t), PqzCore._STORAGE)) >> 176), 0, "byte 22, pqzVerifyMode, untouched");
     }
 
-    function _debit(NormalPqzToken t, uint64 k, bool wantLog) internal {
+    function _debit(NormalPqzToken t, uint64 k, uint8 mode) internal {
         IPqzToken.PqzTransferArgs memory a = _ts(_payloadFor(t, alice, bob, bytes32(0), _out(40 + k, false)));
         vm.recordLogs();
         t.mtxConfidentialTransferSingle(a, PROOF, _pqAuth(), "", noVerdict());
@@ -382,20 +383,22 @@ contract GovProofBitTest is PqzOffchainBase {
         for (uint256 i; i < ls.length; ++i) {
             if (ls[i].emitter == address(t) && ls[i].topics[0] == EV_PROOF) ++n;
         }
-        assertEq(n, wantLog ? 1 : 0, "the debit logs by the mode set before it");
-        assertEq(t.pqzDebitRecord(alice, k).proofStore, wantLog ? PqzCore.LOG : PqzCore.NONE, "its record");
+        assertEq(n, mode == PqzCore.LOG ? 1 : 0, "the debit logs by the mode set before it");
+        assertEq(t.pqzDebitRecord(alice, k).proofStore, mode, "its record");
     }
 
-    /// `NONE` -> `LOG` -> `NONE`, each effective from the next debit.
+    /// `NONE` -> `LOG` -> `NONE` -> `NONE_FEE`, each effective from the next debit.
     function test_proofStore_change_appliesNextDebit() public {
         NormalPqzToken t = _tok24(4, nId, true, 0);
         _shieldOn(t, alice, 10);
-        _debit(t, 0, false);
+        _debit(t, 0, PqzCore.NONE);
         _routerSet(nId, address(t), PqzCore.LOG);
-        _debit(t, 1, true);
-        _debit(t, 2, true);
+        _debit(t, 1, PqzCore.LOG);
+        _debit(t, 2, PqzCore.LOG);
         _routerSet(nId, address(t), PqzCore.NONE);
-        _debit(t, 3, false);
+        _debit(t, 3, PqzCore.NONE);
+        _routerSet(nId, address(t), PqzCore.NONE_FEE); // PTX-0034: as `NONE` on a built debit, its own value in the record
+        _debit(t, 4, PqzCore.NONE_FEE);
     }
 
     /// Disabling the bit freezes the current value: no holder can change it, debits go on in it.
@@ -408,7 +411,7 @@ contract GovProofBitTest is PqzOffchainBase {
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, BIT));
         t.setProofStore(mode == PqzCore.NONE ? PqzCore.LOG : PqzCore.NONE, EnvKit.codeUidOf(address(t)));
         assertEq(t.proofStore(), mode, "frozen");
-        _debit(t, 0, mode == PqzCore.LOG);
+        _debit(t, 0, mode);
     }
 
     function test_disable24_freezesValue_none() public {
@@ -443,15 +446,21 @@ contract GovProofBitTest is PqzOffchainBase {
                 assertTrue(s[j] != IPqzToken.setProofStore.selector, "not allow-listed");
             }
             assertEq(keccak256(abi.encode(s)), pin[i], vm.toString(ks[i]));
+            if (i < 2) continue;
+            // the regulated kinds: the base kind's list, then the taxed payment
+            assertEq(s[s.length - 1], IPqzTaxedPayment.mtxConfidentialPayWithTax.selector);
+            assembly ("memory-safe") { mstore(s, sub(mload(s), 1)) }
+            assertEq(keccak256(abi.encode(s)), pin[i - 2], "the base kind's list before it");
         }
     }
 
     // keccak256(abi.encode(mtxSelectors().selectors)) at 6dbb5d3d (T60), before bit 24: 10 entries on 4 and 12, 18 on 5 and 13;
     // the three-key model (CTR-PQZ-0040, -0041): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…; pqz-pool L2 Task 10 (PQP-0020) appends
-    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…
+    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…; the taxed payment (PTX-0030)
+    // appends `mtxConfidentialPayWithTax` on 12 and 13 only, 13 / 21: 12 0xa4971055… -> 0x3355ad38…, 13 0x2b101408… -> 0x20f1cbac…
     bytes32 internal constant MTX_SELECTORS_4 = 0xa4971055978865f5dcac49a55ff2b3995659534c0fe43c33245f4c4a5359441d;
     bytes32 internal constant MTX_SELECTORS_5 = 0x2b101408ab04d36e49699d6800228b094cfbf4183714e93d9fec43771851d24a;
-    bytes32 internal constant MTX_SELECTORS_12 = MTX_SELECTORS_4;
-    bytes32 internal constant MTX_SELECTORS_13 = MTX_SELECTORS_5;
+    bytes32 internal constant MTX_SELECTORS_12 = 0x3355ad38f6d93b0e991c8b5a1ea189c74016b83ea288a78defc02918c2021058;
+    bytes32 internal constant MTX_SELECTORS_13 = 0x20f1cbacbad695b21b711c676f87b27ee226689ca214312df0fbe4c9b0166a3c;
 }

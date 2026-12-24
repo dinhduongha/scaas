@@ -673,6 +673,37 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         }
     }
 
+    /// MOK-0013, MOK-0016: the signed rollover names its version and has no test of the current one. alice's two credits under
+    /// version 1, then her version 2 current: the marks and the rollover of version 1 land under the digest that names 1.
+    function test_roll_staleVersionOne_currentTwo() public {
+        address sc = address(c3o);
+        _shieldOn(c3o, bob, 50);
+        _shieldOn(c3o, carol, 50);
+        assertEq(_scoped(alice, sc, _spk(++keySeed), true), 1);
+        vm.roll(block.number + 1);
+        _send(c3o, _op1At(c3o, bob, alice, 1, 31, false));
+        _send(c3o, _op1At(c3o, carol, alice, 1, 32, false));
+        assertEq(c3o.pqzAccount(alice, 1).pendingCount, 2, "both under version 1");
+        assertEq(_scoped(alice, sc, _spk(++keySeed), true), 2);
+        (uint64 cur,,,) = reg.pqzScopedKeyOf(alice, sc);
+        assertEq(cur, 2, "version 1 is stale");
+        c3o.mtxPrepareAcc(alice, 1, 0);
+        c3o.mtxPrepareAcc(alice, 1, 1);
+        vm.roll(block.number + ROLL_AGE);
+        uint64 vub = uint64(block.number + 10);
+        bytes32 eh = _entries(c3o, alice, 1, 2, _sk(1));
+        bytes memory st = bytes.concat(
+            abi.encode(ROLL_TH, alice, uint64(1), uint64(0), uint64(0), uint64(2)),
+            abi.encode(keccak256(abi.encodePacked(_sk(1))), eh, vub, c3o.chainUid())
+        );
+        _onlyDigest(alice, MessageHashUtils.toTypedDataHash(_sepOf(sc), keccak256(st)));
+        c3o.mtxRollOverSigned(alice, 1, 2, _sk(1), vub, _pqAuth());
+        assertEq(c3o.pqzAccount(alice, 1).rolled, 2);
+        assertTrue(c3o.pqzSkipped(alice, 1, 1));
+        assertEq(c3o.pqzAcc(alice, 1), c3o.pqzPendingCt(alice, 1, 0), "the marked credit adds zero");
+        assertEq(c3o.pqzAccount(alice, 2).pendingCount, 0, "version 2 untouched");
+    }
+
     /// §14 item 20: a mark below `rolled` is refused (nothing in `acc` can be marked).
     function test_roll_markBelowRolledRefused() public {
         _aliceFour(c2);

@@ -223,8 +223,8 @@ fn entry_of(p: &[u8]) -> Result<Entry> {
     })
 }
 
-/// A kept entry a call used: its public outputs (never `ρ`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A kept entry a call used: its public outputs (never `ρ`). `Debug` prints the name alone (the value).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct KeptNote {
     /// The index in the entries handed of the entry this note was read from (review cx-F-8: two entries may name one
     /// position and mark, one of them stale).
@@ -235,6 +235,13 @@ pub struct KeptNote {
     pub label: Word,
     pub passed: bool,
     pub k: u32,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell an amount it holds (row 16's class).
+impl core::fmt::Debug for KeptNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("KeptNote").finish_non_exhaustive()
+    }
 }
 
 /// What a call did with the entries it was handed: the notes it used, the entries returned (every one not stale, as

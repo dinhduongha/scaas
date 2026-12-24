@@ -257,6 +257,76 @@ TABLE = [
         ),
     },
     {
+        # pqz-pool L3 Task 3 (PQP-0126): the view key import's refusals beside their accept twins, one file for every pool
+        # build; the wrappers reach the pool through ua-c's pool door (controller call 3), which pqz-pool L3 Task 22 adds
+        # and whose readers Task 23 writes
+        "file": "pqz-pool/viewkeys.json",
+        "path": "viewKeyMalformed",
+        "class": "mixed",
+        "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+        "one_of": True,
+        "readers": readers(
+            "tests/pqz_pool_viewkey.rs::viewkey_refusals",
+            "test/pqz-pool-forms.test.js::the malformed view keys and their accept twins",
+            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+        ),
+    },
+    *[
+        # pqz-pool L3 Task 5 (PQP-0115): the payment request, its bundle and the resend, each malformed form beside its
+        # accept twin, per pool set (a_k's q and the bundle's key length are the set's); the wrappers' readers as above
+        {
+            "file": f"pqz-pool/{s}/requests.json",
+            "path": path,
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_wire.rs::wire_refusals",
+                "test/pqz-pool-forms.test.js::the payment request and resend forms",
+                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+        for path in ("requests", "resends")
+    ],
+    *[
+        # pqz-pool L3 Task 8 (PQP-0081): the delivery's open and the creator memo's, each malformed form beside its accept
+        # twin, per pool set; the wrappers' readers as above
+        {
+            "file": f"pqz-pool/{s}/delivery.json",
+            "path": path,
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_delivery.rs::delivery_refusals",
+                title,
+                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+        for path, title in (
+            ("deliveries", "test/pqz-pool-delivery.test.js::the deliveries, every row with its outcome"),
+            ("memos", "test/pqz-pool-delivery.test.js::the creator memos, every row with its outcome"),
+        )
+    ],
+    *[
+        # pqz-pool L3 Task 10 (PQP-0038): an ASP's list, each refused one beside its accept twin, per pool set
+        {
+            "file": f"pqz-pool/{s}/trees.json",
+            "path": "asp",
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_tree.rs::asp_rows",
+                "test/pqz-pool-trees.test.js::the ASP lists, every row with its outcome",
+                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
+    {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",
         "path": "rows",
@@ -272,6 +342,19 @@ TABLE = [
             f"{_PY}::test_published_request_rows",
             f"{_GO}::TestPoolPaymentRows",
             f"{_FRB}::payment_rows",
+        ),
+    },
+    {
+        # the same check for payment KEM family 2 (pqz-pool L3 Task 7, controller call 6), its rows written by the same
+        # forge test; the wrappers reach it through the pool door (Task 22, its readers Task 23)
+        "file": "ua/payment_request_state_family2.json",
+        "path": "rows",
+        "class": "mixed",
+        "fields": {"outcome": vocab(accepted=("built",))},
+        "readers": readers(
+            "tests/pqz_pool_published.rs::published_request_verified",
+            NONE + " (no published-request check over storage words)",
+            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
         ),
     },
 ]

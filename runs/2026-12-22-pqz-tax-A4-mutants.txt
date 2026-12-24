@@ -1,0 +1,14 @@
+# A4 mutants at commit e8496fab3 (name | outcome | test)
+block-words-swapped | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_block_order
+rate-range-dropped | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+rate-bound-off-by-one | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+S-from-a-header-word | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_len
+fee-words-free-without-a-leg | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+tax-form-under-PQZL_ID | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_id_serves_only_tax
+built-form-under-a-tax-id | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_id_serves_only_tax
+fee-leg-from-the-fee-rate | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+salt-unchecked | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+toUA-free | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+coefficient-unchecked | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+auditorOn-2-accepted | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --lib tax_every_rule_rejects
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded

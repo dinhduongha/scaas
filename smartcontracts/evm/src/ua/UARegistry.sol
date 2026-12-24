@@ -717,6 +717,28 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         _libView(address(UARegistryAuxLib), UARegistryAuxLib.uaIndex.selector, 0);
     }
 
+    // ----- CTR-UA-0078: the PQZ rotation lists of this generation, never forwarded -----
+
+    function pqzRotationCount() external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzRotationCount.selector, 0);
+    }
+
+    function pqzRotationPage(uint256 start, uint256 n) external view returns (bytes32[] memory page) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzRotationPage.selector, 0);
+    }
+
+    function pqzScopedRotationCount(address scope) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzScopedRotationCount.selector, 0);
+    }
+
+    function pqzScopedRotationPage(address scope, uint256 start, uint256 n)
+        external
+        view
+        returns (bytes32[] memory page)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzScopedRotationPage.selector, 0);
+    }
+
     /// P5: a native-space id without a walk; else the walk's kind (one call per generation).
     function kindOf(bytes32 ua) public view returns (uint16 kind) {
         if (UAKinds.inNativeSpace(ua)) return 0;
@@ -1237,7 +1259,8 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     /// The views a successor reads on a predecessor (§11.3, W3): each answers, or `UAConfig(0)`. Review n3: the UA-8 views
-    /// (`checkedOf`); the `InnerSig` ABI of its hand-offs (`memberSigHashOf`); CTR-UA-0044's current structure (`msigStateOf`); CTR-UA-0074's by version (`msigAt`).
+    /// (`checkedOf`); the `InnerSig` ABI of its hand-offs (`memberSigHashOf`); CTR-UA-0044's current structure (`msigStateOf`); CTR-UA-0074's by version (`msigAt`);
+    /// CTR-UA-0078's two list lengths (a reader takes one tail from every generation).
     function _probe(IUARegistry p) private view {
         // §11.3 (W3): the line's views
         try p.holderOf(0) {}
@@ -1281,6 +1304,14 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
             revert UAConfig(0);
         }
         try p.msigAt(0, 0) {}
+        catch {
+            revert UAConfig(0);
+        }
+        try p.pqzRotationCount() {}
+        catch {
+            revert UAConfig(0);
+        }
+        try p.pqzScopedRotationCount(address(0)) {}
         catch {
             revert UAConfig(0);
         }

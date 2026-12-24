@@ -24,7 +24,7 @@ flowchart LR
   D --> L["PQZL: Rust core (pqzl)"]
   D --> H["PQZH: Ligero (Rust)"]
   O --> G["sampled: generic PQZL verifier"]
-  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 512 MiB<br/>verdict and test_mutate = Rust"]
+  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 1 GiB<br/>verdict and test_mutate = Rust"]
   O --> C["codecs: parse ⇒ encode = input"]
 ```
 
@@ -77,10 +77,10 @@ The common oracle is in `src/lib.rs`. A violation aborts, which libFuzzer report
 - **Verdict.** `…01` exactly for the unmodified honest inputs, the set's self-test hash for `06 00000000` (e.g.
   `d6c01fbc…` at `n2304-kmax4096`; every set: `../ffi/README.md`, "Self-test"), and `…00` for everything else. A modified input that verifies is a wrong accept or a malleable encoding.
 - **Arena bound (mode `pqzl-diff`; the Rust core has no arena).** The C core runs on the verify-only arena, as in a
-  long-running node: `ARENA_SMALL` = 512 MiB since P6-ANON S3 (144 MiB in the P6e campaigns below). A warm-up pass
+  long-running node: `ARENA_SMALL` = 1 GiB since op 16 (512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
   first builds the keys and tables of every form and every multi-recipient shape. The arena's high-water mark must
-  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 341 MiB = 357,913,940 B now, 96 MiB in the
-  P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
+  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 682 MiB = 715,827,882 B now, 341 MiB from P6-ANON S3,
+  96 MiB in the P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
 
 ## Mode `pqzl-diff`
 
@@ -120,9 +120,10 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
   the honest inputs above or an honest split input. Its honest split inputs: `<build>/honest_split.bin`, the set's
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
-  precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
+  precompile); its seeds: the honest inputs, the honest split inputs, `negative.json`'s `split_rows` and one decodable statement per form
+  of op 16 (`form-*`: the only fuzzed way into the split id's four, `PQZL_TAX_SPLIT_ID`).
   `run.sh offchain <seconds>`.
-- **Targets `pool_op8` … `pool_op12`, `pool_op14` and `pool_op15`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
+- **Targets `pool_op8` … `pool_op12`, `pool_op14`, `pool_op15` and `pool_op17`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
   UNAUDITED; op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): one per pool op,
   `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
   precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
@@ -131,10 +132,15 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   op 15 answers `pqz_ffi::selftest::pool_digest()` for exactly `0f 00000000` and `…00` for every other input (the
   oracle's `expect`, test `op15_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
   rows and the `negatives.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
-  `pool_op15`: `00000000` and two neighbours. `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
+  `pool_op15`: `00000000` and two neighbours; `pool_op17` (the taxed payout, spec 2026-12-22-pqz-pool-taxed-payment): also one
+  decodable statement per form and matrix. `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
   four-zero-byte seed once at a set with a pool (`pool_op15_seed_digest`): the callback reports what it saw through
   `PQZ_FUZZ_OBSERVE`, and the runner requires the input `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal
   to `selftest.json`'s non-zero digest; no observation fails.
+- **Target `tax_op16`** (the taxed confidential payment `R_TX_TAX`, spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the body of
+  the pool targets with the op byte 16. The precompile serves the forms of `PQZL_TAX_ID` only; those of the split id are the
+  target `offchain`'s. Honest inputs: the four of `<build>/tax_honest.bin` (`proof_pqzl_tax.json`), checked valid at init; seeds: one
+  decodable statement per form, the eight honest inputs and `negative.json`'s `tax_rows`. `run.sh tax_op16 <seconds>`.
 - **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13
   `OP_POOL_MERKLE_HASH`. `targets/pool_merkle.c` feeds `u8(13) ‖ data` into the counted entry `pqz_precompile_bytes`
   twice, each time with a 2,048-byte buffer prefilled with a sentinel. Oracle (`pqz_fuzz_merkle`, `merkle_ref`): both
@@ -281,7 +287,7 @@ sets and the R0 review fix; the gates run the 60 s smoke runs per set (`pqz-core
 **P6-ANON S5 (the multi-recipient transfer, 2 h per target, 2026-10-16/17).** No finding.
 
 - Arena high-water mark: **268,240,256 B (255.81 MiB)** in every S5 run. This is the warm-up peak of the honest
-  inputs; the bound is 341 MiB (`ARENA_SMALL` 512 MiB since S3).
+  inputs; the bound was 341 MiB (`ARENA_SMALL` 512 MiB from S3 to op 16).
 - Peak RSS 901 / 1,055 / 679 MB (precompile / mutate / codec).
 - Slowest `mutate` unit: 15 s, caused by the differential's generic re-initialisation (`-timeout=120`). The
   `crash-mutate-slow-unit-*` files libFuzzer writes for it are not findings.

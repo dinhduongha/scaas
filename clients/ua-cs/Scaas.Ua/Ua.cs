@@ -101,8 +101,8 @@ public static partial class UA
 
     public static readonly byte[] MsgTag = Keccak256(Utf8("scaas.ua.msg.v1"));
 
-    /// <summary>The governance bits 0-32 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the
-    /// app from smartcontracts/vectors/governance/governance_bits.json; bits 33-127 are free, 128-255 the application's bitLabel(bit).</summary>
+    /// <summary>The governance bits 0-34 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the
+    /// app from smartcontracts/vectors/governance/governance_bits.json; bits 35-127 are free, 128-255 the application's bitLabel(bit).</summary>
     public static readonly (string Name, string Type)[] GovernanceBits =
     [
         ("PAYABLE", "capability"), ("MINTABLE", "power"), ("BURNABLE", "capability"), ("RATE_ADJUSTABLE", "power"),
@@ -120,6 +120,8 @@ public static partial class UA
         ("BURNER", "power"), ("SUPPLY_CAP_ADJUSTABLE", "capability"),
         // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
         ("AUDITOR", "power"),
+        // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): a hidden relayer fee's minimums, the per-seller tax account
+        ("RELAY_FEE_MIN", "power"), ("TAX_ACCOUNT", "power"),
     ];
 
     public static Kind KindInfo(ushort kind) =>

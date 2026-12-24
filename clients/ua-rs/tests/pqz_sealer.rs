@@ -71,7 +71,9 @@ mod seals {
 
     impl Fx {
         fn split(&self, seed: &[u8; 32], d: u8) -> Split {
-            enc_split(&self.pk_f, [1; 16], &TO, &self.pk_t, [d; 16], None, seed).unwrap()
+            enc_split(&self.pk_f, [1; 16], &TO, &self.pk_t, [d; 16], None, seed)
+                .unwrap()
+                .unwrap()
         }
         fn credit<'a>(&'a self, s: &'a Split) -> Credit<'a> {
             Credit {

@@ -27,6 +27,10 @@
 #                  python3 -I script/pqz/test_rest_release.py; script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
 #                  (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
+#   pqz-pool-gas-write (manual, input pool_gas_write only): per PQZ set with a pool, POOL_GAS_WRITE=true SDK_GAS_WRITE=true:
+#                  script/pqz/rest-release.sh <set>; one forge run per test of test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,
+#                  PqzVerifierWide}.t.sol in the lane; then script/pqz/at-set.sh <set> test on the four, writing nothing; the pin files are the
+#                  artifact pqz-pool-gas-<set>. Alone: gh workflow run ci.yml --ref <branch> -f pool_gas_write=true -f full=auto -f base=origin/<branch>
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
 #   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.4.2 / platform-tools v1.57, SBPFv3; cargo test on LiteSVM)
@@ -70,7 +74,7 @@
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); ffi --test pool_hash at n2816-kmax65536 (--no-default-features --features pqzl-rust,set-n2816-kmax65536: the pool hash in the build without PQZH, PQP-0126); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
-#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
+#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15, pool_op17, tax_op16,
 #                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
 #                  gate.sh's step fndsa-multi (spec CTR-PQZ-0055), wasm-bindgen-cli 0.2.130: fndsa-multi/backends.sh gate = locks
 #                  (scripts/aerie_lock_check.py sources and lock on the workspaces fndsa-multi, fndsa-multi/wasm32 and fuzz),
@@ -346,6 +350,12 @@ on:
         description: the Rust toolchain of every job (ARCH-POS-0012)
         type: string
         default: "1.100.1"
+      pool_gas_write:
+        description: "also re-measure the PQZ pool gas pins at every set with a pool and upload the written JSON (job pqz-pool-gas-write)"
+        type: boolean
+        default: false
+
+# One Rust        default: "1.100.1"
 
 # One Rust toolchain for every job (ARCH-POS-0012): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
 # RUSTUP_TOOLCHAIN makes every cargo / rustc call use it (workflow env cannot read env, hence the expression twice).
@@ -537,6 +547,71 @@ jobs:
           POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY="$PWD/../../clients/ua-rs/target/release/examples/zether_pool_history" \
             forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol
           git diff --exit-code -- ../vectors/zether-pool/state.json
+
+  # Manual only (input pool_gas_write): the pool's gas pins as measured, every figure in one run. A pin test stops at its
+  # first stale pin, so contract-evm names a few of many. Three cells: n2816-kmax65536 has no pool, so no pin file. In the
+  # set's lane POOL_GAS_WRITE writes test/vectors/pqz-pool-gas/<set>.json; SDK_GAS_WRITE, at the design set, the pool's rows
+  # of test/vectors/sdk_gas/ too, whose first stale pin would stop the same tests. One forge run per test: the writers read,
+  # modify and write one file, and forge overlaps tests even under --threads 1 (run 51531661927 lost whole tests' rows).
+  # rest-release.sh first: PqzPoolRest reads the via-IR figure it writes. The last run writes nothing and holds every pin: a
+  # row not written is red; the files are uploaded all the same.
+  pqz-pool-gas-write:
+    name: pqz-pool-gas-write (${{ matrix.set }})
+    if: inputs.pool_gas_write
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [n2048-kmax1024, n2304-kmax4096, n2560-kmax16384]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smartcontracts/evm
+        shell: bash ../../.github/mem.sh {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/swap
+      - uses: ./.github/actions/foundry
+        with:
+          version: v1.9.0
+      - name: Libraries at pinned commits
+        run: |
+          ../../scripts/vendor.sh install
+          ../../scripts/vendor.sh check
+      - name: write the pool gas pins at ${{ matrix.set }}
+        env:
+          CAPPED_SCOPE: 1
+          POOL_GAS_WRITE: "true"
+          SDK_GAS_WRITE: "true"
+          SET: ${{ matrix.set }}
+        run: |
+          rc=0
+          keep() { # the lane's pin files into the work tree, which the next lane run copies from
+            (cd "../../scratchpad/lanes/$SET/smartcontracts/evm" &&
+              cp --parents -t "$GITHUB_WORKSPACE/smartcontracts/evm" \
+                "test/vectors/pqz-pool-gas/$SET.json" test/vectors/sdk_gas/{PqzToken,GovernanceRouter}.json)
+          }
+          script/pqz/rest-release.sh "$SET" || rc=1
+          keep
+          P='test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol'
+          TESTS=$(eval cat "$P" | grep -oE 'function test_\w+' | cut -d' ' -f2)
+          # the inner script is for sh -c (single quotes on purpose); $TESTS splits into one word per test
+          # shellcheck disable=SC2016,SC2086
+          script/pqz/at-set.sh "$SET" run sh -c \
+            'p=$1; shift; for t; do forge test --match-path "$p" --match-test "^$t\(" || :; done' _ "$P" $TESTS
+          keep
+          POOL_GAS_WRITE=false SDK_GAS_WRITE=false script/pqz/at-set.sh "$SET" test --match-path "$P" || rc=1
+          git --no-pager diff -U0 -- test/vectors # old -> new
+          mkdir -p "$RUNNER_TEMP/pool-gas"
+          { echo "test/vectors/pqz-pool-gas/$SET.json"; git diff --name-only --relative -- test/vectors; } | sort -u |
+            xargs cp --parents -t "$RUNNER_TEMP/pool-gas"
+          exit "$rc"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pqz-pool-gas-${{ matrix.set }}
+          retention-days: 30
+          if-no-files-found: error
+          path: ${{ runner.temp }}/pool-gas
 
   # The once-only full build (src, test and script under the scaas-testnet profile) and the script tests, which read its out/.
   contract-evm-build:
@@ -1296,6 +1371,8 @@ jobs:
           # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
           # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
           (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
+          # a release build with the prover names no entry of the taxed encryption outside its guard (PTX-0022, compile_fail)
+          (cd ffi && cargo test --locked --release --features prove --doc)
           # PQP-0126 "every build computes all six": the pool hash at the build without PQZH (n2816-kmax65536, no pqzh-ligero in
           # its tree), so a hash compiled only under feature pqzh fails a blocking check (PQZ L2 Task 4b review A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash)
@@ -1303,6 +1380,11 @@ jobs:
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
           (cd ffi/offchain && cargo test --locked --release --features test-hooks --test pool_fault)
+          # op 17 through the off-chain entry, at every variant of the set (part 2 of the taxed payment)
+          (cd ffi/offchain && cargo test --locked --release --features test-hooks --test pool_tax)
+          # ops 1 and 16 under the ids the precompile never serves (the taxed payment's PTX-0021), and a fault is no verdict
+          (cd ffi/offchain && cargo test --locked --release --test offchain)
+          (cd ffi/offchain && cargo test --locked --release --features test-hooks --test tax_fault)
           # the on-demand provider out of memory on a cold cache: a node fault, nothing built per call (review A-1, A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-rust,set-$PQZ_SET,prove,test-hooks,pool-circuit-cache-on-demand" --test pool_oom_cold)
           # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)
@@ -1330,7 +1412,7 @@ jobs:
         run: |
           sed -i 's/--offline /--locked /' fuzz/build.sh
           fuzz/build.sh
-          # the pool targets pool_op8 .. pool_op12, pool_op14, pool_op15 and pool_merkle, and fndsa (the Falcon export), run in gate.sh's
+          # the pool targets pool_op8 .. pool_op12, pool_op14, pool_op15, pool_op17 and pool_merkle, tax_op16, and fndsa (the Falcon export), run in gate.sh's
           # fuzz step (pqz-gate.yml, the four sets; controller call 36)
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
@@ -1615,7 +1697,7 @@ jobs:
             tests: --test roots
           - cell: app-core
             features: --features app-core,vectors
-            tests: --test app_core --test arweave --test arweave_rows --test file_seal --test tree
+            tests: --test app_core --test arweave --test arweave_rows --test file_seal --test tree --test pqz_pool_typed
           - cell: pqvault
             features: --no-default-features --features pqvault
             tests: --test pqvault_pass

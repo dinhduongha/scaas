@@ -223,13 +223,14 @@ func merge(a obj, b obj) obj {
 
 // --- the surface and the door ---
 
-func TestPoolStatusCodes44To51(t *testing.T) {
+func TestPoolStatusCodes44To53(t *testing.T) {
 	names := []string{"UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch",
-		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified"}
+		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified",
+		"UAPqzSeedReused", "UAPqzSealerUnusable"}
 	for i, n := range names {
 		eq(t, 44+i, StatusName(int32(44+i)), n)
 	}
-	eq(t, 52, StatusName(52), "UAStatusUnknown")
+	eq(t, 54, StatusName(54), "UAStatusUnknown")
 }
 
 func TestPoolBindingRefusesTheTestOnlyLibrary(t *testing.T) {
@@ -952,7 +953,12 @@ func TestPoolCustodyAttestRows(t *testing.T) {
 		}
 		ta := o(twin["attestation"])
 		shown := obj{"msig": sc["msig"], "member": o(ta["message"])["member"], "role": role}
+		// the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
 		st, got := spendCmd(s, "poolCustodyAttest", obj{"record": rec, "shown": shown}, h)
+		if st == "" {
+			shown["record"] = o(got)["record"]
+			st, got = spendCmd(s, "poolCustodyAttest", obj{"record": rec, "shown": shown}, h)
+		}
 		if r["outcome"] == "Argument" {
 			eq(t, r["name"], []any{st, got}, []any{"UAArgument", nil})
 			continue
@@ -1060,7 +1066,7 @@ func TestPoolPaymentRows(t *testing.T) {
 	pk := rows(rows(f.d["paymentKem"])[0]["versions"])
 	hashes := []string{hx(kk(b(pk[0]["kemPk"]))), hx(kk(b(pk[1]["kemPk"])))}
 	sr := rows(s["rows"])
-	eq(t, "published rows", len(sr), 19)
+	eq(t, "published rows", len(sr), 23)
 	for _, r := range sr {
 		body := merge(pick(r, "words", "code", "payee", "seq", "agreed"), obj{"chainUid": s["chainUid"], "token": s["token"]})
 		st, got := freeCall("poolPublishedRequestCheck", body)

@@ -97,6 +97,13 @@ transaction status, whether an operation was consumed, the lane's nonce or seque
 the first endpoint only and never fail over; what fails over is the building of a transaction (simulations and views), under the
 rules above.
 
+**A scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
+[PKR-0002](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0002), PKR-0005). A call may have no `to` (the
+stateless batch call of that spec's §4). A batch answered by an error of the call or by an answer of another length is
+halved and asked again of the same node, which is no failover. After a read that left a part missing, or that stopped by
+PKR-0006, the next read starts at a node not yet asked in PKR-0005's round and goes on in cyclic order to the nodes
+before its start.
+
 **The sticky read** (owner 2026-11-23, decisions CLI-SDK-0033 (160); BUILT:
 `EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_chain_profiles.rs`,
 UNAUDITED). On a pool built `with_pinned_reads(false)` (the chain profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
@@ -151,6 +158,11 @@ differ. The value compared under (4) is "success, or the revert's data", nothing
 failure or `EndpointNoMajority` is returned with no choice made.
 Ordinary simulations before a send, and gas estimates, stay failover, and a read tied to a simulation as one logical
 read (that spec's second `publicWraps` read) follows the simulation's endpoint.
+
+**The agreeing groups of a scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
+[PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)): named from the eligible list, every set
+of the agreement's size that the policy lets decide the read ([CLI-RPC-0006](#CLI-RPC-0006)), in one fixed order, taken
+in cyclic order among those the round has not asked, one without the endpoint that did not answer first.
 
 <a id="CLI-RPC-0006"></a>**CLI-RPC-0006** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-0015,
 ARCH-POS-0013, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,

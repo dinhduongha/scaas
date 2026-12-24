@@ -32,6 +32,11 @@ impl From<uw::Error> for UAError {
     fn from(e: uw::Error) -> Self {
         match e {
             uw::Error::Ua(e) => e.into(),
+            // one name for a fault of the library in every binding (ua-c's status 10)
+            uw::Error::InternalFault => UAError {
+                code: "UAInternal".into(),
+                reason: String::new(),
+            },
             e => UAError {
                 code: format!("UA{}", e.code()),
                 reason: String::new(),
@@ -1181,6 +1186,13 @@ impl UaPqzKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fault of the library has one name in every binding (ua-c's status 10); another error keeps its own.
+    #[test]
+    fn a_library_fault_has_one_name() {
+        assert_eq!(UAError::from(uw::Error::InternalFault).code, "UAInternal");
+        assert_eq!(UAError::from(uw::Error::Argument).code, "UAArgument");
+    }
 
     /// The in-place path over ua-rs's `SecretBytes` (its blocks, zeroing and locking: ua-rs's `secret_bytes_zeroed_on_dispose`).
     #[test]

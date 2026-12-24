@@ -414,7 +414,7 @@ typedef struct {
 #define SCAAS_UA_ERR_BUFFER 9
 
 /**
- * "UAInternal": a caught panic (a bug).
+ * "UAInternal": a fault of the library, not of the input: a caught panic (a bug), or a worker or memory fault.
  */
 #define SCAAS_UA_ERR_INTERNAL 10
 
@@ -630,6 +630,16 @@ typedef struct {
  */
 #define SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED 51
 
+/**
+ * "UAPqzSeedReused": a PQZ pool payout whose seed this process already sealed for another credit: nothing returned (pqz-pool L3 Task 12: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SEED_REUSED 52
+
+/**
+ * "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE 53
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -716,7 +726,7 @@ ScaasUaStatus scaas_ua_kind_tag_string(uint16_t kind,
 
 /**
  * Governance bit `bit`'s row of `governance_bits.json` (spec 2026-11-02-governance §1.2) as JSON, `{bit, name, type, sentences}`
- * (NUL-terminated; `*out_len` counts the NUL). Bits 0-32; any other bit is `SCAAS_UA_ERR_ARGUMENT` (33-127 free, 128-255 the
+ * (NUL-terminated; `*out_len` counts the NUL). Bits 0-34; any other bit is `SCAAS_UA_ERR_ARGUMENT` (35-127 free, 128-255 the
  * application's `bitLabel`).
  */
 ScaasUaStatus scaas_ua_governance_bit(uint8_t bit,

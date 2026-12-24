@@ -7,7 +7,7 @@
 use super::leg::{LegCheck, OwnLeg};
 use super::*;
 use crate::ua_portable::{Inner, MemberSig, MsigAt};
-use crate::wallet::{msig_slot_sig_current, scaas_purpose, scaas_typed_data, Slot};
+use crate::wallet::{msig_slot_sig_current, pool_struct, scaas_purpose, scaas_typed_data, Slot};
 use pqz_ffi::stmt::parse;
 
 /// One leg as shown: the hash of the recipient's PQZ key (an op 7 names no recipient UA) and the amount.
@@ -161,7 +161,8 @@ impl CosignTerms {
     }
 
     /// One slot's `MemberSig`, under `zether-auth`, of the `msig` whose first structure is `first` over these terms' `PqzAuth` (the
-    /// structures and `slot` as [`msig_slot_sig_current`] takes them). `Argument`: a debit of another UA than that `msig`.
+    /// structures and `slot` as [`msig_slot_sig_current`] takes them). `Argument`: a debit of another UA than that `msig`, or one
+    /// that names the PQZ pool's sink (PQP-0005: the hidden deposit's own checked call signs its step 1).
     pub fn cosign(
         &self,
         first: &[u8],
@@ -183,6 +184,9 @@ impl CosignTerms {
             w(H_CHAIN_UID)?,
             &self.auth,
         )?;
+        if pool_struct(&td) {
+            return Err(Error::Argument);
+        }
         let (purpose, digest) = (scaas_purpose(&td)?, td.digest()?);
         msig_slot_sig_current(first, current, inner, &purpose, &digest, domain, None, slot)
     }

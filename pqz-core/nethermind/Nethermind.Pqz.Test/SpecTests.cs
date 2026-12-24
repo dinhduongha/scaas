@@ -247,7 +247,7 @@ public class SpecTests
         Assert.That(PqzSetIds.PqzlId, Is.EqualTo((string)st["pqzl_id"]!), "compiled-in PQZL id = set.json");
         Assert.That(PqzSetIds.PqzhId, Is.EqualTo((string?)st["pqzh_id"] ?? ""), "compiled-in PQZH id = set.json (empty: no PQZH)");
         Assert.That(Corpus.Ids["pqzl"], Is.EqualTo(PqzSetIds.PqzlId), "the corpus' honest PQZL id");
-        string[] lib = PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : [PqzSetIds.PqzlId, PqzSetIds.PqzhId];
+        string[] lib = LibraryIds;
         JsonObject Foreign(ulong ts)
         {
             JsonObject s = Schedule(ts);
@@ -283,7 +283,7 @@ public class SpecTests
         JsonObject sched = JsonNode.Parse(File.ReadAllText(f))!.AsObject();
         PqzChainSpecEngineParameters p = Load(g => g["engine"]!["Pqz"] = sched).EngineChainSpecParametersProvider
             .GetChainSpecParameters<PqzChainSpecEngineParameters>();
-        string[] lib = PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : [PqzSetIds.PqzlId, PqzSetIds.PqzhId];
+        string[] lib = LibraryIds;
         Assert.That(p.Schedules.Sum(s => s.Pqz.Count), Is.GreaterThan(0), f);
         Assert.DoesNotThrow(() => p.CheckIds(0, lib), f);
     }
@@ -299,7 +299,7 @@ public class SpecTests
         JsonObject sched = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!.AsObject();
         PqzChainSpecEngineParameters p = Load(g => g["engine"]!["Pqz"] = sched).EngineChainSpecParametersProvider
             .GetChainSpecParameters<PqzChainSpecEngineParameters>();
-        Assert.DoesNotThrow(() => p.CheckIds(0, [PqzSetIds.PqzlId, PqzSetIds.PqzhId, PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
+        Assert.DoesNotThrow(() => p.CheckIds(0, [.. LibraryIds, .. PoolIds, .. TaxPoolIds]));
     }
 
     /// <summary>fndsa-precompile FP-4 "Where the calibrated prices enter": the three ML-DSA changes of the genesis schedule
@@ -428,8 +428,8 @@ public class SpecTests
         Assert.That(t, Is.GreaterThan(p.Schedules[0].Timestamp));
         // the production checks, PqzStartupCheck's arguments, at the activation
         Assert.DoesNotThrow(() => p.CheckKeys(), "keep, no rise");
-        Assert.DoesNotThrow(() => p.CheckIds(t, [PqzSetIds.PqzlId, PqzSetIds.PqzhId, PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
-        Assert.DoesNotThrow(() => p.CheckPool(t, PqzNative.PoolRows(), [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
+        Assert.DoesNotThrow(() => p.CheckIds(t, [.. LibraryIds, .. PoolIds, .. TaxPoolIds]));
+        Assert.DoesNotThrow(() => p.CheckPool(t, PqzNative.PoolRows(), [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2], TaxPoolIds));
         PqzSchedule s = p.Schedules[1];
         Assert.That(s.PoolComplete, Is.True, "the complete pool set");
         Assert.That(p.Schedules[0].PoolComplete, Is.False);
@@ -441,13 +441,24 @@ public class SpecTests
             x["pqz"]!.AsArray().Where(r => PqzSchedule.IsPoolOp((int)r!["op"]!) == pool).ToDictionary(r => Key(r!), r => r!.ToJsonString());
         System.Collections.Generic.Dictionary<string, string> got = Rows(now, true), want = Rows(run, true);
         Assert.That(got.Count, Is.EqualTo(PqzNative.PoolRows().Length));
-        Assert.That(got, Is.EquivalentTo(want), "the pool proof rows: the saved run's");
+        // op 17's rows are provisional (plan 2026-12-22-pqz-taxed-payment B1), not the saved run's: one per library row, each
+        // naming its rule; every other pool row is the run's
+        string[] tax = got.Keys.Where(k => k.StartsWith($"{PqzSchedule.OpPoolNoteOutTax}/")).ToArray();
+        Assert.That(tax, Has.Length.EqualTo(PqzNative.PoolRows().Count(r => r.Op == PqzSchedule.OpPoolNoteOutTax)), "op 17: every library row");
+        Assert.That(tax.All(k => got[k].Contains("\"provisional\":\"provisional: ")), "op 17: each row provisional");
+        Assert.That(got.Where(x => !tax.Contains(x.Key)), Is.EquivalentTo(want), "the pool proof rows: the saved run's");
         Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo(s.Pqz.Where(r => PqzSchedule.IsPoolOp(r.Op)).Min(r => r.Gas)), "poolSelftestGas: the smallest pool row");
         Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo((long)run["poolSelftestGas"]!));
         foreach (string f in MerkleFields)
             Assert.That(JsonNode.DeepEquals(now[f], run[f]) && run[f] is not null, $"{f}: {now[f]?.ToJsonString()} != the run's {run[f]?.ToJsonString()}");
         // the ordinary rows and the four prices the run does not set: the preceding schedule's, raw JSON, presence included
-        Assert.That(Rows(now, false), Is.EquivalentTo(Rows(prev, false)), "the ordinary rows: the preceding schedule's");
+        // op 16's rows are provisional and new here (plan 2026-12-22-pqz-taxed-payment B1; schedule 0, the reset 5 relabel,
+        // keeps its rows): one per S = 0 form, each naming its rule; every other ordinary row is the preceding schedule's
+        var ordinary = Rows(now, false);
+        string[] op16 = ordinary.Keys.Where(k => k.StartsWith("16/")).ToArray();
+        Assert.That(op16, Has.Length.EqualTo(4), "op 16: the four S = 0 forms");
+        Assert.That(op16.All(k => ordinary[k].Contains("\"provisional\":\"provisional: ")), "op 16: each row provisional");
+        Assert.That(ordinary.Where(x => !op16.Contains(x.Key)), Is.EquivalentTo(Rows(prev, false)), "the ordinary rows: the preceding schedule's");
         foreach (string f in new[] { "selftestGas", "mldsa44Gas", "mldsa65Gas", "mldsa87Gas" })
             Assert.That(JsonNode.DeepEquals(now[f], prev[f]) && now.ContainsKey(f) == prev.ContainsKey(f), $"{f}: {now[f]?.ToJsonString()} != the preceding {prev[f]?.ToJsonString()}");
         // Falcon: exactly the kinds the price table holds, a first activation
@@ -621,6 +632,13 @@ public class SpecTests
     /// <summary>The set's pool ids (empty at a set without a pool).</summary>
     public static string[] PoolIds => PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
 
+    /// <summary>The library's own proof system ids, as the plugin's start-up check takes them: PQZL, PQZH where the set has
+    /// it, and the taxed payment's PQZL_TAX_ID (op 16; plan 2026-12-22-pqz-taxed-payment B1). Never the split id.</summary>
+    public static string[] LibraryIds => [.. PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }, PqzSetIds.PqzlTaxId];
+
+    /// <summary>The set's tax pool ids, op 17's (empty at a set without a pool).</summary>
+    public static string[] TaxPoolIds => PqzSetIds.PoolTaxIdMds == "" ? [] : [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2];
+
     /// <summary>Op 13's four price fields (PQP-0051 with PQP-0054) in their order: (mode, hashMatrix) = (APPEND, MDS),
     /// (APPEND, Poseidon2), (PATH, MDS), (PATH, Poseidon2).</summary>
     public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];
@@ -657,18 +675,50 @@ public class SpecTests
         NeedPool();
         Assert.That(PqzNative.PoolRows(), Is.Not.Empty, "the library's pool table");
         PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
-        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds), "a later schedule adds the pool");
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds), "a later schedule adds the pool");
         Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
-        string[] ids = [.. PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }, .. PoolIds];
+        string[] ids = [.. LibraryIds, .. PoolIds, .. TaxPoolIds];
         Assert.DoesNotThrow(() => p.CheckIds(T1, ids), "the pool ids are library ids");
+    }
+
+    /// <summary>The taxed payout (plan 2026-12-22-pqz-taxed-payment B1, PPX-0011): op 17's rows are in the library's pool
+    /// table under the two tax pool ids only, and belong to the one complete pool row set.</summary>
+    [Test]
+    public void Pool_schedule_complete_with_op17_starts()
+    {
+        NeedPool();
+        PoolRow[] lib = PqzNative.PoolRows();
+        string[] ids = lib.Where(r => r.Op == PqzSchedule.OpPoolNoteOutTax).Select(r => Convert.ToHexStringLower(r.Id)).Distinct().Order().ToArray();
+        Assert.That(ids, Is.EqualTo(TaxPoolIds.Order().ToArray()), "op 17 under the tax pool ids");
+        Assert.That(lib.Where(r => r.Op != PqzSchedule.OpPoolNoteOutTax).All(r => PoolIds.Contains(Convert.ToHexStringLower(r.Id))), "every other pool op under the pool ids");
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "the complete set, op 17 included");
+    }
+
+    [Test]
+    public void Pool_schedule_missing_an_op17_row_refused()
+    {
+        NeedPool();
+        PoolRow[] lib = PqzNative.PoolRows();
+        int at = Array.FindIndex(lib, r => r.Op == PqzSchedule.OpPoolNoteOutTax);
+        Assert.That(at, Is.GreaterThanOrEqualTo(0));
+        Exception? e = Assert.Throws<ArgumentException>(() => CheckPool([WithPool(Schedule(T1), skip: at)]));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"));
+        // an op 17 row under a pool id, and another pool op's row under a tax pool id: refused by the id rule
+        foreach ((int op, string id) in new[] { (PqzSchedule.OpPoolNoteOutTax, PoolIds[0]), (11, TaxPoolIds[0]) })
+        {
+            JsonObject s = WithPool(Schedule(T1));
+            s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = op, ["id"] = "0x" + id, ["stmtLen"] = 999_999, ["gas"] = 2_000_000 });
+            e = Assert.Throws<ArgumentException>(() => CheckPool([s]), $"op {op} under {id[..8]}");
+            Assert.That(e!.Message, Does.Contain("op 17 exactly the tax pool ids"));
+        }
     }
 
     [Test]
     public void Partial_pool_rows_refused()
     {
         NeedPool();
-        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control: every row");
-        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), skip: 0)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1))).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds), "control: every row");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), skip: 0)).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("without the complete row set"));
     }
 
@@ -678,9 +728,9 @@ public class SpecTests
         NeedPool();
         JsonObject s = Schedule(T1);
         s["poolSelftestGas"] = 120_000;
-        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("without the complete row set"));
-        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), poolSelftestGas: null)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), poolSelftestGas: null)).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("without the complete row set"), "every row, no poolSelftestGas");
     }
 
@@ -688,10 +738,10 @@ public class SpecTests
     public void Later_schedule_dropping_pool_rows_refused()
     {
         NeedPool();
-        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1)), WithPool(Schedule(T2))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control");
-        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1)), WithPool(Schedule(T2))).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds), "control");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("drops the pool rows"));
-        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T2 + 5, PqzNative.PoolRows(), PoolIds));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T2 + 5, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("drops the pool rows"), "the dropping schedule in force, the earlier one past");
     }
 
@@ -703,12 +753,12 @@ public class SpecTests
         JsonObject s = WithPool(Schedule(T1));
         JsonArray rows = s["pqz"]!.AsArray();
         rows.First(r => PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + other;
-        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
         // review X-16: the other direction, an op 1 .. 7 row with a pool id
         s = WithPool(Schedule(T1));
         s["pqz"]!.AsArray().First(r => !PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + PqzSetIds.PoolIdMds;
-        e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
     }
 
@@ -719,14 +769,14 @@ public class SpecTests
     {
         string[] none = [];
         PoolRow[] noRows = [];
-        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool rows");
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none, none), "control: no pool rows");
         JsonObject s = Schedule(T1);
         s["poolSelftestGas"] = 120_000;
-        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none));
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none, none));
         Assert.That(e!.Message, Does.Contain("at a set without a pool"));
         s = Schedule(T1);
         s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 8, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
-        Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), "a pool row");
+        Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none, none), "a pool row");
         if (PoolIds.Length == 0)
         {
             Assert.That(PqzNative.PoolRows(), Is.Empty, "no pool table at " + SelfTest.Set);
@@ -736,7 +786,7 @@ public class SpecTests
 
     // ---- PQP-0051 with PQP-0054 (the Merkle hash plan's Task 9): op 13's four prices in the schedule check ----
 
-    private static void CheckPool(JsonObject[] s, ulong head = T1) => Params(s).CheckPool(head, PqzNative.PoolRows(), PoolIds);
+    private static void CheckPool(JsonObject[] s, ulong head = T1) => Params(s).CheckPool(head, PqzNative.PoolRows(), PoolIds, TaxPoolIds);
 
     [Test]
     public void Complete_pool_schedule_with_merkle_hash_prices_starts()
@@ -744,7 +794,7 @@ public class SpecTests
         NeedPool();
         Assert.DoesNotThrow(() => CheckPool([Schedule(T1)]), "control: a pool-free schedule");
         PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
-        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds, TaxPoolIds));
         Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
         PqzSchedule s = p.Schedules[1];
         Assert.That(new[] { s.PoolAppendMdsGas, s.PoolAppendP2Gas, s.PoolPathMdsGas, s.PoolPathP2Gas }, Is.EqualTo(MerklePrices.Select(x => (long?)x)), "the four fields in order");
@@ -804,12 +854,12 @@ public class SpecTests
     {
         string[] none = [];
         PoolRow[] noRows = [];
-        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool");
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none, none), "control: no pool");
         foreach (string f in MerkleFields)
         {
             JsonObject s = Schedule(T1);
             s[f] = 101;
-            Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), f);
+            Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none, none), f);
             Assert.That(e!.Message, Does.Contain("at a set without a pool"), f);
         }
     }

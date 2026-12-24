@@ -104,6 +104,8 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
   chain (CTR-GOV-0019, NET-EVM-0006), though the SCaaS testnet's `maxCodeSize` stays 131,072. No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
   `docs/research/evm-size-levers.md`.
 - **Gas pins move only with old → new figures in the commit.** A set-parameter change is the owner's.
+- **High gas at another set is not a finding** ([ARCH-POS-0048](docs/decisions/ARCH-POS-0048.md)): gas is measured and pinned
+  at every set as before; reviews judge it against floors, bounds and limits at `n2304-kmax4096` only.
 - **Storage layout is pinned** (`test/v2/layout/`); so are typehashes (`*TypehashIsPinned`).
 - **A format-only Solidity commit** (formatter output only, with `bytecode_hash = "none"` in force) needs no forge suite:
   rebuild `src` before and after, require every contract's runtime and init bytecode byte-identical, and run the size gate

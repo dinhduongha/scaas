@@ -518,14 +518,15 @@ R3-4, R4-4):
 not only the version but the UA is chosen by the pages, never by a match: for every page it scans, the reader fetches
 the whole PQZ key-version list of **every UA the page names publicly as a hidden-payout recipient** (a ragequit's
 depositor included), and of every auditor epoch's UA, and the key bytes of every `(ua, version)` those blobs record,
-in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages
-show (a step-A record not consumed, a link record not landed), the **current** key record of the recipient it names
-and of its epoch auditor at the token's scope (the version list, then the current version's key bytes and, on an
-opening scope, its opening KEM key), at every incremental read while the obligation pends, matched or not, so a
-restored spender re-proves a step B or a link after a rotation with no read keyed by its own match; and, at every
-incremental read, the **current** key record of the token's **active auditor** at the token's scope (its version
-list, the current version's key bytes and, on an opening scope, its opening KEM key), whether or not a blob or an
-obligation names that version yet, so a build after an auditor rotation needs no build-time read (Codex R4-4); so the
+in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages show
+(a step-A record not consumed, a link record not landed) and for the token's **active auditor**, the keys of the
+recipient and of the epoch auditor at the token's scope by [PKR-0001 to
+PKR-0006](2026-12-23-pqz-pool-key-refresh.md#PKR-0002) (2026-12-23, the key-refresh spec; SPECIFIED; this replaces the
+read of each one's current key record at every incremental read): at every scheduled read the tails of the registry's
+rotation lists ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)), the current word of each followed UA a tail
+names, in PKR-0002's order, and key bytes only where a word names an entry not held, matched or not, so a restored
+spender re-proves a step B or a link after a rotation with no read keyed by its own match, and a build after an auditor
+rotation needs no build-time read (Codex R4-4); so the
 key reads are a function of the pages and the token's configuration alone, and two wallets with different matches
 over the same pages make the same reads. **A destination** (every proposed recipient of a hidden payout, **whether or
 not** the scanned history names it: a recipient paid at version 1 may have rotated to version 2 with nothing pending,
@@ -554,7 +555,8 @@ refuses; nothing is spent), but on the **two-step** form step A spends the nulli
 step B reads its key, so it leaves a **recoverable pending payout**: the step-A record stays with no deadline, and the
 spending wallet re-proves step B at the recipient's current version, which the pending-obligation reads above supply
 (PQP-0028's rotation path), never lost. **The cache** (Codex R3-5): every cached pointer's bytes and every cached key
-record is an observation at a block, keyed by the chain and, for a key, by `(registry, scope, ua, version)` (one
+record is an observation at a block, keyed by the chain and, for a key, by PKR-0001's name (the token's registry, the key class and scope, the UA, the
+version and the pointer; 2026-12-23, was `(registry, scope, ua, version)`) (one
 `(ua, version)` names different keys at different scopes and registry generations), and carries the canonical
 checkpoint it was learned under; when a checkpoint is discarded as no longer canonical (below), the reader rereads from position 0 (owner
 2026-12-22; owner: yes; PQP-0117's Change of that day: this replaces "the checkpoint the reader resumes from"), and
@@ -578,7 +580,8 @@ and incremental scans resume from the wallet's stored checkpoint (review P-11): 
 is ≈ 14–19 GB, ≈ 30 GB on an opening token [estimate, the figures above], a stated limit on a phone. Building an entry
 reads nothing keyed either (a ragequit takes its
 record and leaf from the pages it holds). **Checkpoints** (Codex ALL-12): a reader's checkpoint (its last position
-per list) is bound to the block it was read at (number and hash) and to `assocEpoch` (under `NAMED_ASP`, `aspSeq`);
+per list, among them a cursor for each registry rotation list of each generation, of each pool's scan,
+[PKR-0002](2026-12-23-pqz-pool-key-refresh.md#PKR-0002)) is bound to the block it was read at (number and hash) and to `assocEpoch` (under `NAMED_ASP`, `aspSeq`);
 every incremental read runs at one block. The lists are append-only except fields that change in place behind a
 cursor: a step 2 shows as its leaf in the leaf pages (the wallet computes the leaf of a pending deposit it opened), a
 link or a step B as a new spend log entry (events 4, 5), an exclusion as a new `assocEpoch`, on which the reader rereads
@@ -905,7 +908,7 @@ answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-
 | `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` | steps 2 and 3: that endpoint does not serve the request | the signer's next configured endpoint; none left: that signer is not reached (PQP-0098) |
 | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `STATEMENT_LENGTH`, `PROOF_TOO_LARGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` | steps 1, 2 and 4: the request is wrong | never sent again unchanged; a new request only after the client fixed what it built |
 | `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL`, a quota hook's code | a final `refused` record (steps 5 to 9; a final record never changes) | a new request (another `expiresAt`, so another `requestId`) after a back-off, or another member; never the same request, which its record answers again |
-| `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved) |
+| `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved); for a step B and a link the chain is read again by the next scheduled scan ([PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004)) |
 | `KEY_*`, `POP_*`, `KEY_SINK_MISMATCH` | step 7 | no new request over that statement to that signer (a key the statement names fails CTR-PQZ-0030 there) |
 | `VERDICT_ZERO` | step 8 | no new request over that proof to that signer; other members' results still fetched until `verdictValidUntil`; never a re-prove for this answer alone |
 | `RESULT_TOO_LARGE` | step 9 | asked in JSON: a new request in ABI (PQP-0098 sizes first, so this is rare); asked in ABI: that signer is not counted |
@@ -1185,7 +1188,9 @@ clear: each own deposit (deposit number, salt, step state, the step-2 proof's `p
 outgoing deposit for another owner (deposit number, value, leaf index, the payee's UA and request; its opening in `ua-rs`'s vault,
 by position; Fable F10-3, F11-7), each passed change (its delivery's position, the payee's UA and the paid request, kept for PQP-0039's resend as the deposit's is; ZAP-0078 is the Zether design's record), each note with its line (PQP-0091), each pending obligation of a spend (a step A without step B, a withdraw or step A
 without its link) with what re-proving needs, each verifier request with its verified parts while usable (PQP-0105),
-the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092, replacement
+the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092, the UA, version and part
+hashes each pending step B or link attempt sealed to, the nodes or groups PKR-0005's round asked with the endpoint that
+did not answer and a stopped long read's checkpoint (PKR-0004 to PKR-0006), replacement
 openings (the vault, outside seed-only recovery) and unrequested notes, apart; **the payment requests this handle
 issued** (Codex C-11: per request the pool, the payment KEM version and `k`, off chain or published; PQP-0090's next
 unused `k` of a version is the one above the highest `k` of it kept, or seen in an accepted delivery (a scanned or
@@ -1358,21 +1363,26 @@ the replay policy before any coverage advances; a newer block that does not hold
 runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the
 accepted registry list requires has been made on it; the list is read before the trials and again at the last
 pin, and a version that appeared in between gets its trials on whole pages in order, whatever matched before. The
-final pass (those words, the scanned UA's registry list, each list's tail since the pin before, one page per
-completion entry in it) is bounded by what the chain appended in one pin's life, but for the key records of the
-open point below. A source counts as failed when it cannot serve the final pass or one run at a pin, or when the
-outstanding work under it has not shrunk over three consecutive pins. The outstanding work is public numbers
-alone: the public counts less the list cursors, plus every public reread range less its own cursor (the replay
-of a newly listed version, the deposit pages after a moved `assocEpoch`, **Checkpoints**' sweep and its completion
-rereads);
-the next source of the list is then taken, with the restart and evidence rules above, and with none left the scan
-ends by `EndpointAllFailed` ([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
-[CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)) with nothing committed.
-**An open point, not ruled here:** [PQP-0092](#PQP-0092)'s **Which keys** reads the current key records of
-every outstanding step-A record and unlanded link at each incremental read, and those records have no deadline,
-so that part of the final pass is not bounded by the appends (Codex W2-2). It is to be settled before this pool's
-SDK round and is tracked in [its plan](../plans/2026-12-09-pqz-anonymity-l4.md)'s open points; until then
-**Which keys** stands as written. The new pin,
+final pass (those words, the scanned UA's registry list, each list's tail since the pin before, one page per completion
+entry in it, and each registry rotation list's tail since the pin before with the words it names and their parts,
+[PKR-0006](2026-12-23-pqz-pool-key-refresh.md#PKR-0006)) is bounded by what the chain appended in one pin's life.
+**Progress is not judged (owner 2026-12-23; this replaces "the outstanding work under it has not shrunk over three
+consecutive pins" and its numbers):** a source counts as failed only by a failed call, a timeout or a contradicting
+answer at a pin it still serves (PKR-0003; a lost pin fails no source), or by a length below its own cursor. A read
+takes at most B pins (default 16; controller call 2026-12-23, the owner may override), a lost pin counted. On a failure
+the next source of the list is then taken, with the restart and evidence rules above (the move drops the read's missing
+marks), and with none left the scan ends by `EndpointAllFailed`
+([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
+[CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)) with nothing committed. When the pins are spent, or no source
+is left, the read keeps its checkpoint and the next scheduled scan resumes from it at the next source of PKR-0005's
+round; a source failed wrongly or kept too long is a stated limit (2026-12-23-pqz-pool-key-refresh §6, point 4;
+[ARCH-POS-0047](../../decisions/ARCH-POS-0047.md)).
+**The open point is closed (2026-12-23; Codex W2-2):** [PQP-0092](#PQP-0092)'s **Which keys** reads a pending
+obligation's keys by the registry's rotation lists ([PKR-0001 to
+PKR-0007](2026-12-23-pqz-pool-key-refresh.md#PKR-0002)), so that part of the final pass is bounded by the appends. With
+it: a scan commits without a part recorded missing (PKR-0005); "the registry records, accepted from the last pin only"
+reads with PKR-0006's confirmed words and standing parts; the note states gain PKR-0005's waits; the scan's time may not
+follow what the wallet owes (PKR-0002). The new pin,
 its reads and the run's size do not depend on what the wallet holds. Memory is one run plus what **Kept** keeps
 and the evidence records.
 

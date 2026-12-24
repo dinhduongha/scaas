@@ -13,6 +13,8 @@
 //! - Path (B) (T20d10, C-PP-9; spec §4.14): the residual's fabricated words, laid out wherever a value enters the proof path
 //!   (a credit, a migration credit, the own `v_f`, a quorum's credit), are each refused (no credit without a verified P, no own
 //!   `v_f` without its tag) and `balanceProven` never answers without them; the proof-path spec's negatives each refused alone.
+//! - A group's cosigner (CLI-SGN-0089): the crafted queries as the sink leg of a step 1 statement under the holder's own key are
+//!   each `PolicyRefused` by the re-encryption, one status, and no ciphertext is decrypted.
 //! - Zether (a separate scheme, no key recovery, the same rule): every command refuses a bare `(C, D)` in the raw commands'
 //!   shapes, the key unused; the raw `decrypt` takes the same shape under `vectors`.
 //!
@@ -1230,4 +1232,116 @@ fn zether_pool_link_read_refuses_a_bare_ciphertext() {
         );
     }
     assert_eq!(scaas_ua_zether_key_uses(), before, "the key unused");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// pqz-pool L3 Task 8 (PQP-0081; RFP-0009): the PQZ pool's delivery open takes a location and raw words, refuses every input
+// the caller shapes before the KEM key, and answers a delivery that does not open with the same code.
+
+#[cfg(feature = "vectors")]
+fn pqz_pool_kem_uses() -> usize {
+    scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses()
+}
+
+#[cfg(feature = "vectors")] // the open has no product door (PQP-0115)
+#[test]
+fn pqz_pool_open_refuses_shaped_inputs_before_the_key() {
+    use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
+    if pqz_ffi::pool::hash::PoolSet::from_name(pqz_ffi::stmt::SET).is_none() {
+        return; // no pool in this build: `PqzSetMismatch` (tests/pqz_pool_delivery.rs)
+    }
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let good = PqzPoolDeliveryAt {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        deposit_no: 7,
+        kem_version: 1,
+        kem_ct: ct,
+        sealed_note: vec![0; 133],
+        commitment: Some([1; 8]),
+        leaf: Some([2; 8]),
+    };
+    let with = |f: &dyn Fn(&mut PqzPoolDeliveryAt)| {
+        let mut d = good.clone();
+        f(&mut d);
+        d
+    };
+    let before = pqz_pool_kem_uses();
+    for (name, d) in [
+        ("kemCt short", with(&|d| d.kem_ct.truncate(1599))),
+        ("kemCt long", with(&|d| d.kem_ct.push(0))),
+        ("sealedNote short", with(&|d| d.sealed_note.truncate(132))),
+        ("sealedNote long", with(&|d| d.sealed_note.push(0))),
+        (
+            "commitment word >= q",
+            with(&|d| d.commitment = Some([1, 1, 1, 1, 1, 1, 1, Q])),
+        ),
+        ("no commitment", with(&|d| d.commitment = None)),
+        (
+            "no leaf",
+            with(&|d| (d.deposit_no, d.leaf) = (POOL_NO_DEPOSIT, None)),
+        ),
+    ] {
+        assert_eq!(
+            h.vectors_open_delivery(&d).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    // control: a well-shaped delivery that does not open uses the key once and is the same refusal
+    assert_eq!(h.vectors_open_delivery(&good).unwrap_err(), Error::Argument);
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}
+
+/// CLI-SGN-0089, ARCH-POS-0013: `hidden_deposit_amount` takes a statement a proposer chose. The 2·K crafted ciphertexts as its sink
+/// leg, all else a step 1's of the holder's key: each reaches the re-encryption and is the one refusal; the key decrypts none.
+#[cfg(feature = "vectors")]
+#[test]
+fn a_cosigners_amount_answers_no_crafted_query() {
+    use pqz_ffi::stmt::{self as st, HEADER_BYTES};
+    use scaas_ua::facade::pqz::vectors_decrypts;
+    use scaas_ua::facade::pqz_pool::{hidden_deposit_amount, vectors_pqz_pool_sink_key};
+    if pqz_ffi::pool::hash::PoolSet::from_name(st::SET).is_none() {
+        return;
+    }
+    let (_w, k, s) = holder();
+    let uid = [0xC1; 32];
+    let mut stmt = vec![0u8; st::Form::Transfer0.stmt_len()];
+    let mut word = |i: usize, w: &[u8; 32]| stmt[32 * i..32 * i + 32].copy_from_slice(w);
+    word(st::H_OPTAG, &st::Form::Transfer0.op_tag());
+    word(st::H_ID, &st::PQZL_ID);
+    word(st::H_CHAIN_ID, &st::u64_word(1));
+    word(st::H_FROM, &A);
+    word(st::H_TO, &scaas_ua::pqz_pool_sink());
+    word(st::H_SEND_COUNTER, &st::u64_word(1));
+    word(st::H_CHAIN_UID, &uid);
+    stmt[HEADER_BYTES..HEADER_BYTES + PK_BYTES].copy_from_slice(&k.pk());
+    let to = HEADER_BYTES + PK_BYTES;
+    stmt[to..to + PK_BYTES].copy_from_slice(&vectors_pqz_pool_sink_key(&uid).unwrap());
+    let u_at = to + PK_BYTES + st::CT_BYTES;
+    let (keys, decrypts) = (key_uses(), vectors_decrypts());
+    // a statement whose receiver is not the sink, under the sink's key: no step 1, refused before the key (A-3)
+    let mut to_ua = stmt.clone();
+    to_ua[32 * st::H_TO..32 * st::H_TO + 32].copy_from_slice(&A);
+    assert_eq!(
+        hidden_deposit_amount(&to_ua, &k).err(),
+        Some(Error::Argument),
+        "to a UA"
+    );
+    assert_eq!(key_uses(), keys, "to a UA: the key unused");
+    let polys = s.len() / 64;
+    for (j, off) in (0..polys).flat_map(|j| [(j, 0), (j, -1)]) {
+        let (u, v) = query(j, off);
+        stmt[u_at..u_at + u.len()].copy_from_slice(&u);
+        stmt[u_at + PK_BYTES..u_at + PK_BYTES + v.len()].copy_from_slice(&v);
+        let got = hidden_deposit_amount(&stmt, &k).err();
+        assert_eq!(got, Some(Error::PolicyRefused), "query {j}, {off}");
+    }
+    assert_eq!(key_uses() - keys, 2 * polys, "each reached the comparison");
+    assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
 }

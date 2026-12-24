@@ -1632,3 +1632,64 @@ fn proven_path_reads_each_entry_by_its_epoch() {
         "a credit by the current auditor"
     );
 }
+
+/// A credit whose check did not run is not refused: `provenAdd` answers `InternalFault` for the whole call and the session stays
+/// (controller 2026-12-23). In a process of its own: the hook counts every PQZL call.
+#[cfg(feature = "vectors")]
+#[test]
+fn a_check_that_did_not_run_is_no_refusal() {
+    let r = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "no_refusal_child", "--nocapture"])
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&r.stdout).into_owned() + &String::from_utf8_lossy(&r.stderr);
+    assert!(r.status.success() && out.contains("1 passed"), "{out}");
+}
+
+/// Each PQZL call of a migration credit's check (the older key's derivation, the re-encryption) and of a credit's by its P fails
+/// in turn.
+#[cfg(feature = "vectors")]
+#[test]
+#[ignore = "run by a_check_that_did_not_run_is_no_refusal"]
+fn no_refusal_child() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let at = &pqz_ffi::pqzl::TEST_FAIL_WORKER_AT;
+    let mut wd = World::new(0);
+    wd.c.shield(&A, 1000);
+    wd.pay(&A, &BOB, 300, false, "BUNDLE", LOG);
+    let b0 = wd.w.pqz_key(1, 0).unwrap();
+    let b1 = wd.w.pqz_key_version(1, 0, 1).unwrap();
+    wd.c.add_version(BOB, &b1.pk(), true);
+    let to_v1 = json!({"toUA": hx(&BOB), "pkT": hx(&b1.pk()), "amount": 260, "mode": "BUNDLE"});
+    let (d, cl) = wd.debit(&BOB, 0, "BUNDLE", NONE, to_v1);
+    let m = call(&b0, "proveTransfer", &d).unwrap();
+    wd.settle(1, &m, cl, NONE, &[]);
+    wd.pay(&A, &BOB, 40, true, "HASH", LOG);
+
+    // a store that has not derived version 0's key yet
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let k = w.pqz_key_version(1, 0, 1).unwrap();
+    let o = call(&k, "provenOpen", &wd.open(&BOB, 1)).unwrap();
+    let cs = wd.credits(&BOB, 1, &o["need"]);
+    for (i, (what, least)) in [("the migration", 2), ("the credit by its P", 1)]
+        .into_iter()
+        .enumerate()
+    {
+        let req = wd.c.add_request(&o["session"], &cs[i..=i]);
+        let mut faults = 0;
+        let last = loop {
+            at.store(faults + 1, SeqCst);
+            let r = call(&k, "provenAdd", &req);
+            if at.swap(0, SeqCst) > 0 {
+                break r; // it made fewer calls than that
+            }
+            assert_eq!(r.err(), Some(Error::InternalFault), "{what}: call {faults}");
+            faults += 1;
+        };
+        assert!(faults >= least, "{what}: {faults} calls");
+        let want = json!({"accepted": [o["need"][i]], "refused": []});
+        assert_eq!(last.unwrap(), want, "{what}: the session as it was");
+    }
+    let b = call(&k, "balanceProven", &json!({"session": o["session"]})).unwrap();
+    assert_eq!(b["value"], json!(300));
+}

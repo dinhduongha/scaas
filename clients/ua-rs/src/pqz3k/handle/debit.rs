@@ -7,9 +7,10 @@
 //! transaction may be refused by the token when the key version, the account or the verifier fee moved since the reads: build
 //! it again, never sign it again. UNAUDITED.
 use super::super::ReaderKeys;
-use super::{Debit, PqzKeyHandle, Refused};
+use super::{Debit, PqzKeyHandle, Refused, NOT_CHECKED};
 use crate::facade::pqz::opening::{self, Proven, Sender};
 use crate::facade::pqz::{Draw, Header, Mode};
+use crate::wallet::Error;
 use pqz_ffi::stmt::Word;
 
 /// A debit's public terms, as the token's statement names them, read of one block with the debit's parts.
@@ -119,8 +120,12 @@ impl PqzKeyHandle {
         f: impl FnOnce(&Sender) -> Result<R, Refused>,
     ) -> Result<R, Refused> {
         self.debit(d, |seed, t| {
-            f(&Sender::open(seed, t)
-                .map_err(|_| Refused::Input("T does not decrypt to an amount"))?)
+            f(&Sender::open(seed, t).map_err(|e| {
+                Refused::Input(match e {
+                    Error::InternalFault => NOT_CHECKED,
+                    _ => "T does not decrypt to an amount",
+                })
+            })?)
         })
     }
 

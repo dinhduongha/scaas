@@ -1,0 +1,5 @@
+# 12b mutants at commit 67fa88011 (name | outcome | test)
+real-prove-ignores-randomness-failure | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::real_prove_refused_when_randomness_fails_or_is_zero
+real-prove-skips-the-draw | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::real_prove_refused_when_randomness_fails_or_is_zero
+real-prover-error-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::real_prove_refuses_a_wrong_witness
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

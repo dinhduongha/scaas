@@ -1711,7 +1711,7 @@ sealedMemo`; BUNDLE, burn, refresh and unwrap `memo` empty, so `keccak256(ownTag
 the old formula: clients probe `proofStore()`). Vectors: `typed_ops.json`'s six PQZ debit rows `release: "3h"` (typehashes
 moved), `pq_kat.json`'s `ownTag` and `memoHash` rows.
 
-**Change (owner 2026-11-13, three-key model; BUILT: `PqzCore.sol` (the openings in `memoHash`), `test/pqz/PqzThreeKeys.t.sol` `test_opening_swapRefused`; clients `clientkeys/src/pqzopen.js`, vectors `smartcontracts/vectors/ua/pqz3k_kat.json`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token `ownTag` on op 1 covers `u_f`: `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts; burn, refresh and unwrap keep `u′`. `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))` there, so the sender's signature and the verdict cover the openings ([CTR-PQZ-0040](#CTR-PQZ-0040)). Tokens without the opening keep the formulas above.
+**Change (owner 2026-11-13, three-key model; BUILT: `PqzCore.sol` (the openings in `memoHash`), `test/pqz/PqzThreeKeys.t.sol` `test_opening_swapRefused`; clients `clientkeys/src/pqzopen.js`, vectors `smartcontracts/vectors/ua/pqz3k_kat.json`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token `ownTag` on op 1 covers `u_f`: `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts; burn, refresh and unwrap keep `u′`. `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))` there, so the sender's signature and the verdict cover the openings ([CTR-PQZ-0040](#CTR-PQZ-0040)). A taxed payment hashes every opening in blob order, `keccak256(O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]])` in place of the inner hash ([PTX-0022](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0022); `PqzTaxLib.sol`). Tokens without the opening keep the formulas above.
 
 <a id="CTR-PQZ-0035"></a>**CTR-PQZ-0035** — **`proofStore`: NONE or LOG** (owner 2026-11-07). `ConfidentialConfig.proofStore` (after
 `pqzVerifierFixed`): 0 NONE, 1 LOG, 2 and above `ProofStoreInvalid(uint8)`; stored at slot 0 byte 23. The record keeps the mode
@@ -1833,7 +1833,7 @@ accumulators checked only their sum; the domains from υ up moved by one (`check
   - rejection: the acceptance test in fixed-point integer arithmetic with a constant-time exp approximation whose error
     is inside the proof's statistical-distance budget; no MPFR (v3's z2 rejection and β signs: "Prover-side zero-knowledge fixes" below);
   - memory and errors: a caller-provided arena (`pqz_init(arena, len)`; `pqz-ffi` reserves it once at run time,
-    512 MiB verify-only, 1 GiB for proving since P6-ANON S3; wasm32 one 512 MiB arena), every `ERR`/`ASSERT` an error return; no `malloc`,
+    1 GiB verify-only since op 16 (512 MiB from P6-ANON S3), for proving per set; wasm32 one 512 MiB arena), every `ERR`/`ASSERT` an error return; no `malloc`,
     no `abort`, no stdio;
   - PRNG: AES-NI replaced by a bit-exact constant-time software AES (bitsliced; the T-table form is forbidden for
     secret-keyed streams) or by SHAKE where the fork changes the stream (then all KATs are fork-generated).
@@ -2316,7 +2316,7 @@ path never crashes the node**: `pqz_verify` runs in-process, the SCaaS testnet h
 `eth_call`/`eth_estimateGas` reaches the precompile, so one abort, out-of-bounds access or stack overflow on crafted
 input is a chain halt, not a split. Requirements: every upstream `ERR`/`ASSERT` becomes `return 0`; a bounds-checked
 decoder (Rust, in front of the C core) accepts only the fixed lengths before any C code runs; fixed-size stack, no
-recursion, a fixed arena reserved once at run time (`pqz-ffi`: 512 MiB verify-only since op 7, owner 2026-10-16; measured peak 268 MB); no timeouts (non-deterministic), only bounded loops; continuous ASan/UBSan fuzzing in
+recursion, a fixed arena reserved once at run time (`pqz-ffi`: 1 GiB verify-only since op 16, controller 2026-12-23; measured peak 398 MB at `n2304-kmax4096`); no timeouts (non-deterministic), only bounded loops; continuous ASan/UBSan fuzzing in
 CI (P6e D12: clang 18 libFuzzer on stable Rust, the C core under ASan + UBSan, `pqz-ffi` and Ligero with sancov;
 targets through `pqz_precompile`, over edited honest inputs of every form and id, and the codec round trip; long runs on
 the owner's machine under `scripts/capped`, no CI job for now (controller 2026-10-14); P6e Task 10, `pqz-core/fuzz/`). Operationally a follower node serves all public RPC and pre-simulation, so `eth_call` never reaches the signer
@@ -2934,7 +2934,7 @@ start), `chain_uid`, the UA `registry` and its `registry_generation`. It signs o
 only if it is an EIP-1167 proxy of a configured release whose code names the pinned registry and `chainUid` (else
 `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`), is `OFFCHAIN`, names this verifier and is at the request's epoch; then the statement
 length and word 32 (the token's own `proofSystemId`: `PQZL_SPLIT_ID` with the sealed opening, K3-0004), the token's own view
-rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID`, which the precompile never serves)
+rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`, which the precompile never serves)
 answers `…01`, and every named key passes [CTR-PQZ-0030](#CTR-PQZ-0030) on its scoped record (class 2 scope 0, class 3 the
 token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. The probe signs only the fixed 27-byte probe statement (every statement a token
 hashes is at least 640 bytes, so a real debit refuses it `PqzVerdictMismatch(3)`), for an `OFFCHAIN` token naming this verifier,
@@ -2945,6 +2945,22 @@ block by hash before the proof is checked. **Operator rule (owner 2026-11-11): u
 node the verifier's operator trusts; under `strict_majority` the operator trusts that fewer than ⌊n/2⌋ + 1 lie together**: the option is deferred to the shared `scaas-rpc` crate (TODO 8b), and a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for. Known
 limits: the key ownership record is in memory (bounded, `KEY_RECORD_FULL`), no factory lookup, one registry
 generation per process ([README](../../scaas-pqz-verifier/README.md)). **UNAUDITED.**
+
+<a id="pqz-verifier-tax"></a>**The taxed payment on the reference verifier** ([CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md); BUILT on the route above, pqz-tax
+Task B2, `scaas-pqz-verifier/tests/service.rs` `tax_*`; **UNAUDITED**). The request is the built one with entry
+`mtxConfidentialPayWithTax` (op 16) and gains no field; `MAX_DEPTH` and the body limit are the built ones. The statement has one of
+the eight taxed lengths of the set, of the token's opening flag, checked before its id; word 32 is the token's
+`proofSystemIdTax()`, which the verdict then carries, never `proofSystemId()`; the token's `taxStatement(op.args, op.binding)`
+builds the same bytes. Every key the statement names passes [CTR-PQZ-0030](#CTR-PQZ-0030): the sender's, the payee's, the tax
+account's, the fee payee's with a fee leg, the auditor's when on. **A disclosure** (`verifyTransferAmount`) reads
+`taxedEntry(entryRef)`: `part` 0, or a kind without that view, is the built lookup; with `part` 1 leg 0 is the payee and leg 1 the
+tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`; kind 2's key owner is the record's
+`auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. The lookup
+itself returns `UNKNOWN_ENTRY` for a leg or an auditor the record lacks; on this route the token's statement view refuses it first
+(`STATEMENT_VIEW_REVERTED`). The disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
+`pqzAuth`: the token does. **PLANNED**, with the lean service ([its plan](../superpowers/plans/2026-12-09-pqz-verifier-service.md)),
+since the built service has no authenticated request, no mailbox row and no subject roles: `pqzAuth` in the request, the row's
+landing, and the auditor as the subject of a disclosure.
 
 <a id="CTR-PQZ-0036"></a>**CTR-PQZ-0036** — **The verifier fee: an `OFFCHAIN` token pays its verifier UA from the fee word, capped,
 raised only with notice** (owner 2026-11-11; group 3t; register entry and rulings
@@ -3065,6 +3081,15 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
   `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
   drawn and which path may release it, then a test that the other path refuses it.
+  **Answer, SPECIFIED, nothing built (owner 2026-12-23: an `msig` holder of an opening token is supported before the
+  freeze; until it is built a wallet refuses a send to an `msig` on such a token):**
+  [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
+  the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
+  ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
+  [MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)); a rebuild from shares installs it
+  only with its opening key checked ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)).
+  No wallet puts the group's own value under a key version without an admitted handle and a stored proof, and a
+  shield only under the latest version (MOK-0003).
 
 <a id="CTR-PQZ-0038"></a>**CTR-PQZ-0038** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
 build** (owner 2026-11-13; spec K3-0004, K3-0004b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`
@@ -3120,7 +3145,7 @@ tokens. A group's seed goes to each of its recipients, so legs sharing a group w
 from payments. The later form is one group per leg (each with its auditor copy), `M` extra `u` and a second new relation; not in
 this build. Tokens without the opening keep op 7.
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built).** Op 7 stays unsupported on an opening token; the taxed
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** Op 7 stays unsupported on an opening token; the taxed
 confidential payment `R_TX_TAX` is offered there with several randomness groups in one relation, one seed per group,
 grouped by trust ([decisions](../decisions/CTR-PQZ-0039.md), [CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
 
@@ -3165,7 +3190,7 @@ transfers move for every class.
   `SeedReused`, since its GCM key and nonce and its PQZ randomness (`u`, `u_f`, `v_f`) would repeat. The credit is its
   fingerprint `keccak256("SCAAS-PQZ-SEAL-GUARD-V1" ‖ chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖
   P(v_f))`, `party = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)`: every input the build's `seed_enc`
-  fixes; both openings of one credit share it. A `seed_enc` whose leg expansion does not give the credit's `u` is
+  fixes; both openings of one credit share it. A pool step B's `seed_out` is to take the auditor's UA and both opening KEM keys' hashes too ([PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)'s Change of 2026-12-23, SPECIFIED), so a rebuild to another opening key or auditor is another seed, never `SeedReused`. A `seed_enc` whose leg expansion does not give the credit's `u` is
   `Refused` (K3-0007 step 6), as are `seal`'s own refusals. In memory and caller-owned, at most 4,096 seeds, then `Full`
   (never evicts); every error gives no opening; it keeps a SHA3-256 hash of `seed_enc` only. Caller rule: one `Sealer`
   per wallet process, for its life. Limit: one process; a restart forgets, and across processes

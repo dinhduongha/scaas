@@ -8,7 +8,9 @@ use super::debit::ProvenDebit;
 use super::{PqzKeyHandle, Refused};
 use crate::facade::pqz::pqz_auth_message;
 use crate::ua_portable::UASig;
-use crate::wallet::{one_store, scaas_purpose, scaas_typed_data, ua_sig, KeyRef, Signer};
+use crate::wallet::{
+    one_store, pool_struct, scaas_purpose, scaas_typed_data, ua_sig, Error, KeyRef, Signer,
+};
 use serde_json::Value;
 
 /// An `msig`'s kind: it holds no single key.
@@ -18,7 +20,7 @@ impl PqzKeyHandle {
     /// The `PqzAuth` signature of `b`, purpose `zether-auth`, by `key`: `shown` is what the wallet showed its user of the
     /// debit. Refused with nothing signed: another handle's debit (`NotThisHandle`), any difference between `shown` and what
     /// was built (`NotShown`), an `msig`'s key (`MsigSigner`), a key of another UA (`NotThisUa`), a key of another wallet's store
-    /// (`Wallet(Argument)`).
+    /// or a debit that names the PQZ pool's sink (PQP-0005; `Wallet(Argument)`).
     pub fn sign_debit(
         &self,
         b: &ProvenDebit,
@@ -54,6 +56,9 @@ impl PqzKeyHandle {
         one_store(self.secret.store_id(), key.wallet_store()).map_err(Refused::Wallet)?;
         let sign = || {
             let td = scaas_typed_data(primary, None, token, chain_id, &self.chain_uid, message)?;
+            if pool_struct(&td) {
+                return Err(Error::Argument);
+            }
             ua_sig(key, None, &scaas_purpose(&td)?, &td.digest()?)
         };
         sign().map_err(Refused::Wallet)

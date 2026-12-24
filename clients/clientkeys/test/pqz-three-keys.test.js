@@ -28,6 +28,12 @@ import {
   pqzScopedKeyDigest,
   pqzScopedKeyRecordDigest,
   SKIP,
+  taxGroupSeed,
+  taxOpeningCoins,
+  taxKekInfo,
+  sealTaxOpening,
+  openTaxOpening,
+  heldOpenKemSeed,
 } from "../src/pqzopen.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes } from "../src/bytes.js";
@@ -52,6 +58,35 @@ test("opening KEM seed and key (K3-6b) = pqz-ffi, both classes, every KAT row", 
     assert.equal(hex(s), h0(r.openKemSeed), JSON.stringify([r.chainUid, r.token, r.version]));
     assert.equal(hex(keccak_256(openKemKey(s).kemPk)), h0(r.kemPk_keccak));
   }
+});
+
+test("MOK-0002: a held key's opening KEM seeds and keys = pqz-ffi, every set, both labels, apart from the single-key ones", () => {
+  for (const set of ["", "n2304-kmax4096/", "n2560-kmax16384/", "n2816-kmax65536/"]) {
+    const J = JSON.parse(readFileSync(new URL(`smartcontracts/vectors/pqz/${set}opening.json`, ROOT), "utf8"));
+    const seed32 = fromHex(h0(J.held_seed32));
+    assert.equal(J.heldKemSeeds.length, 12, set);
+    const seen = new Set();
+    for (const r of J.heldKemSeeds) {
+      const at = {
+        ua: h0(r.ua),
+        chainUid: h0(r.chainUid),
+        token: r.token ? h0(r.token) : undefined,
+        version: r.version,
+      };
+      const s = heldOpenKemSeed(seed32, at);
+      assert.equal(hex(s), h0(r.openKemSeed), `${set}${JSON.stringify([r.chainUid, r.token, r.version])}`);
+      assert.equal(hex(keccak_256(openKemKey(s).kemPk)), h0(r.kemPk_keccak));
+      // the single-key derivation of the same inputs (the same bytes as its ikm) is another seed
+      assert.notEqual(hex(openKemSeed(concatBytes(seed32, seed32), at)), hex(s), "the single-key label");
+      seen.add(hex(s));
+    }
+    assert.equal(seen.size, 12, `${set}: pairwise distinct`);
+    assert.deepEqual([...new Set(J.heldKemSeeds.map((r) => r.token === ""))].sort(), [false, true], "both labels");
+  }
+  assert.throws(
+    () => heldOpenKemSeed(new Uint8Array(64), { ua: "0x" + "00".repeat(32), chainUid: CU[0], version: 0 }),
+    /seed32/,
+  );
 });
 
 test("leg seed (K3-4) = pqz-ffi; recipient and key inside", () => {
@@ -595,6 +630,39 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
     assert.throws(() => h.check(credit(0, good, { slot: TRIV }), never), /KeyRevoked/, "a TRIVIAL credit");
     assert.throws(() => h.check(credit(0, good), never), /wiped/, "a wiped handle refuses the check");
   }
+});
+
+test("PTX-22: opening.json tax, every set: the group seeds, coins, kek info and sealed openings = pqz-ffi; each reader opens its own", () => {
+  for (const set of ["", "n2304-kmax4096/", "n2560-kmax16384/", "n2816-kmax65536/"]) {
+    const T = JSON.parse(readFileSync(new URL(`smartcontracts/vectors/pqz/${set}opening.json`, ROOT), "utf8")).tax;
+    assert.equal(T.rows.length, 3, set);
+    assert.equal(T.pool_rows?.length, set.startsWith("n2816") ? undefined : 2, set);
+    for (const r of [...T.rows, ...(T.pool_rows ?? [])]) {
+      const seed = h0(r.seed_enc ?? r.seed_pay); // a pool payout's groups come from its payment seed (PPX-0012)
+      const legs = r.uas.map((ua, j) => ({ ua: h0(ua), pkHash: h0(r.pk_keccak[j]) }));
+      const seeds = [taxGroupSeed(seed, 1, legs.slice(0, 2))];
+      if (legs.length === 3) seeds.push(taxGroupSeed(seed, 2, legs.slice(2)));
+      assert.deepEqual(seeds.map(hex), r.seed_grp.map(h0), `${set}${r.case}`);
+      const apart = new Set();
+      for (const o of r.openings) {
+        const at = `${set}${r.case}: role ${o.role}, leg ${o.leg}`;
+        const seedGrp = seeds[o.role === 0 ? (o.leg === 2 ? 1 : 0) : o.leg - 1];
+        const k = openKemKey(h0(o.openKemSeed));
+        const aad = h0(o.aad);
+        assert.equal(hex(taxOpeningCoins(seedGrp, o.role, o.leg, k.kemPk)), h0(o.coins), at);
+        assert.equal(hex(taxKekInfo(o.role, o.leg)), h0(o.kek_info), at);
+        const sealed = sealTaxOpening({ seedGrp, role: o.role, leg: o.leg, kemPk: k.kemPk, aad });
+        assert.equal(hex(sealed.bytes), h0(o.opening), at);
+        const open = (x) => openTaxOpening({ opening: h0(o.opening), role: o.role, leg: o.leg, aad, ...k, ...x });
+        assert.equal(hex(open({})), hex(seedGrp), at);
+        assert.equal(open({ leg: o.leg === 1 ? 2 : 1 }), null, `${at}: another index`);
+        assert.equal(openOpening({ opening: h0(o.opening), aad, ...k }), null, `${at}: the single transfer's kek`);
+        apart.add(o.coins).add(o.kek_info);
+      }
+      assert.equal(apart.size, 2 * r.openings.length, `${set}${r.case}: coins and info pairwise apart`);
+    }
+  }
+  assert.throws(() => taxKekInfo(1, 0), /group 1 or 2/);
 });
 
 test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under role 0's coins is not K3-6's, a malformed kemPk is refused", () => {

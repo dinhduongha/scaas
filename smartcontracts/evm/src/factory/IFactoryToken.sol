@@ -104,8 +104,9 @@ interface IFactoryToken {
         bytes32 pqzVerifierUA;
         bool pqzVerifierFixed;
         /// `*_PQZ` kinds only (group 3h, pqz-proof-path spec §4.1, PP-4, C8; every other kind requires 0): where each debit's
-        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only) or 1
-        /// `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
+        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only), 1
+        /// `LOG` (a `PqzDebitProof` event of the token) or 2 `NONE_FEE` (PTX-0034: as `NONE`, and a taxed payment keeps the
+        /// fee of its landing in state); any other value `ProofStoreInvalid`. Changed later only through bit
         /// 24 `PQZ_PROOF` (`setProofStore`), effective at the next debit.
         uint8 proofStore;
         /// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-0036; every other kind and `PRECOMPILE` require both 0): the

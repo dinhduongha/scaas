@@ -322,6 +322,7 @@ fn answers(out: &ScanOut, x: &Value, what: &str) {
     let x = x.as_array().unwrap();
     assert_eq!(out.notes.len(), x.len(), "{what}: the notes");
     for (n, e) in out.notes.iter().zip(x) {
+        assert_eq!(format!("{n:?}"), "ScanNote { .. }", "no amount printed");
         let got = json!({"position": n.position, "v": n.v, "label": h0x(&n.label), "k": n.k,
             "kemVersion": n.kem_version, "passed": n.passed,
             "nullifier": if e["nullifier"].is_null() { Value::Null } else { json!(h0x(&n.nullifier.unwrap())) }});

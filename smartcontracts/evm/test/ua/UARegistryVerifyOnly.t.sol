@@ -523,4 +523,6 @@ contract ReadFailsLine {
     function memberSigHashOf(bytes32, uint256) external pure returns (bytes32) {}
     function msigStateOf(bytes32) external pure returns (uint64, uint256, uint256) {}
     function msigAt(bytes32, uint64) external pure returns (IUARegistry.MsigStructure memory s, uint256) {}
+    function pqzRotationCount() external pure returns (uint256) {}
+    function pqzScopedRotationCount(address) external pure returns (uint256) {}
 }

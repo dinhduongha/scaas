@@ -223,10 +223,19 @@ pub struct Debit<'a> {
 
 /// A debit opened by [`PqzKeyHandle::open_debit`]: `T` as the handle built it from the gated parts (`u ‖ v`, 64-bit lanes,
 /// reduced mod q: the debit statement's `T`) and its balance.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct OpenedDebit {
     pub t: Vec<u8>,
     pub balance: u64,
+}
+
+/// Prints `t` and never the balance (row 16's class).
+impl core::fmt::Debug for OpenedDebit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("OpenedDebit")
+            .field("t", &self.t)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The `R_REG` proof of the handle's own scoped key ([`PqzKeyHandle::prove_reg`]): `pqzKeyHash` of its `pk`, the message
@@ -304,7 +313,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
         .get(OPEN_KEM)
         .and_then(|s| s.try_into().ok())
         .ok_or(Error::Argument)?;
-    let key = pqzl::keygen(seed32).ok_or(Error::Argument)?;
+    let key = pqzl::try_keygen(seed32)
+        .map_err(|_| Error::InternalFault)?
+        .ok_or(Error::Argument)?;
     Ok([&key.pk[..], &op::open_kem_pk(ok)].concat())
 }
 

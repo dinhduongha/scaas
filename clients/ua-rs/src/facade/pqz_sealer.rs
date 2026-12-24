@@ -13,7 +13,8 @@ static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
 
 /// The opening of the leg of `c` for `role` (`Sealer::seal_leg`), once every reader's opening key passed
 /// `wallet::kem_pk_check`: `PqzSeedReused` for a seed already sealed for another credit, `PqzSealerUnusable` for a full or
-/// broken sealer, `InternalFault` for the sealer's own refusal of a checked credit. No opening on any error. A seed is
+/// broken sealer, `InternalFault` for the sealer's own refusal of a checked credit and
+/// for a fault of this process (the same call may be tried again). No opening on any error. A seed is
 /// recorded once it is sealed, also when its proof fails later.
 pub(crate) fn seal_leg(
     seed_enc: &[u8; 32],
@@ -38,7 +39,9 @@ fn seal_error(e: SealError) -> Error {
     match e {
         SealError::SeedReused => Error::PqzSeedReused,
         SealError::Full => Error::PqzSealerUnusable,
-        SealError::Refused => Error::InternalFault,
+        // the core did not run (its worker); and the refusal no input can cause here: the keys are good, the auditor is there
+        // and the seed gives this `u`
+        SealError::NodeFault | SealError::Refused => Error::InternalFault,
     }
 }
 
@@ -72,13 +75,14 @@ pub(super) mod vectors {
 mod tests {
     use super::*;
 
-    /// The sealer's three refusals are three errors.
+    /// The sealer's three refusals are three errors; its fault is a fault of this process.
     #[test]
     fn sealer_refusals_are_told_apart() {
         for (e, want) in [
             (SealError::SeedReused, "PqzSeedReused"),
             (SealError::Full, "PqzSealerUnusable"),
             (SealError::Refused, "InternalFault"),
+            (SealError::NodeFault, "InternalFault"),
         ] {
             assert_eq!(seal_error(e).code(), want, "{e:?}");
         }

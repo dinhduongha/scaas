@@ -238,7 +238,10 @@ pub fn sign_group_request(
     if group_of(by) != Some(record.ua) {
         return Err(Error::Argument);
     }
-    if record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered {
+    // a zero `registered`: no version published, `UAPaymentRequestVersion` whatever the word (B-03)
+    if *registered == [0; 32]
+        || (record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered)
+    {
         return Err(Error::KemHashMismatch);
     }
     request_shown(shown, record)?;

@@ -596,13 +596,13 @@ library GovernanceLib {
         if (s.features & _bit(bit) == 0 && GovernanceBits.ENABLEABLE & ~s.lockedFeatures & _bit(bit) == 0) {
             revert IGovernance.RoleWithoutFeature(bit);
         }
-        // contract-only: a native id (top 96 bits 0) whose address has code; on a regulated bit also a threshold (`msig`)
-        // UA, its kind read from the registry here, at the grant, never at a use (RK-1)
+        // contract-only: a native id (top 96 bits 0) whose address has code; on a bit of `MSIG_HOLDER_BITS` also a threshold
+        // (`msig`) UA, its kind read from the registry here, at the grant, never at a use (RK-1)
         if (
             contractOnly & _bit(bit) != 0
                 && (uint256(account) >> 160 == 0
                         ? !SigCheck.isContract(address(uint160(uint256(account))))
-                        : (GovernanceBits.REGULATED_ROLES & _bit(bit) == 0
+                        : (GovernanceBits.MSIG_HOLDER_BITS & _bit(bit) == 0
                             || uaRegistry == address(0)
                             || IUARegistry(uaRegistry).kindOf(account) != UAKinds.MSIG))
         ) {

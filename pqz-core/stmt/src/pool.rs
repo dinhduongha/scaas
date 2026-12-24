@@ -7,7 +7,12 @@
 //! (generated with the layouts by gen_set.py into the set's `rust/set.rs`, `POOL_OP_TAGS`), the statement lengths of
 //! section 7.7 (header 192 bytes; `π` 48; a digest 64; `be8` 8; an `N`-vector `8N`; a `v` 128) and the rows
 //! `(op, poolId, stmtLen)` the precompile's schedule is keyed by (PQP-0051).
+//!
+//! Op 17, the taxed payout (spec 2026-12-22-pqz-pool-taxed-payment, PPX-0010 to PPX-0014): three more names under the tax pool ids,
+//! with their own generated table (`POOL_TAX`: a group over the set's hint bound has no variant). It is not among the 31 and,
+//! until its vectors exist, not among [`rows`].
 
+use crate::tax::{TaxBlock, TAX_BLOCK_BYTES};
 use crate::{set, Reject, Word};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -19,12 +24,14 @@ pub const OP_POOL_NOTE_OUT: u8 = 11;
 pub const OP_POOL_RAGEQUIT: u8 = 12;
 pub const OP_POOL_SELFTEST: u8 = 15;
 pub const OP_POOL_LINK: u8 = 14;
+/// the taxed payout (`R_NOTE_OUT_TAX`), under the tax pool ids only (PPX-0011)
+pub const OP_POOL_NOTE_OUT_TAX: u8 = 17;
 /// the Merkle hash op (PQP-0054): no statement, no frame; byte 0 = 13 leaves `decode_input` (pqz-ffi's `merkle`)
 pub const OP_POOL_MERKLE_HASH: u8 = 13;
 
-/// whether `op` carries a pool statement (8-12, 14; op 15, the pool self-test, has none, nor op 13, the Merkle hash)
+/// whether `op` carries a pool statement (8-12, 14, 17; op 15, the pool self-test, has none, nor op 13, the Merkle hash)
 pub fn is_pool_op(op: u8) -> bool {
-    matches!(op, 8..=12 | 14)
+    matches!(op, 8..=12 | 14 | OP_POOL_NOTE_OUT_TAX)
 }
 
 /// whether this set has the anonymity pool (gen_set.py; `n2816-kmax65536` has none)
@@ -35,6 +42,13 @@ pub const PQZH_POOL_ID_P2: Word = set::PQZH_POOL_ID_P2;
 /// the labels the ids hash
 pub const PQZH_POOL_LABEL_MDS: &str = set::PQZH_POOL_LABEL_MDS;
 pub const PQZH_POOL_LABEL_P2: &str = set::PQZH_POOL_LABEL_P2;
+
+/// the tax pool ids of this set per `hashMatrix` (PPX-0011; zero without a pool): op 17's, and no other op's
+pub const PQZH_POOL_TAX_ID_MDS: Word = set::PQZH_POOL_TAX_ID_MDS;
+pub const PQZH_POOL_TAX_ID_P2: Word = set::PQZH_POOL_TAX_ID_P2;
+/// the labels the tax pool ids hash
+pub const PQZH_POOL_TAX_LABEL_MDS: &str = set::PQZH_POOL_TAX_LABEL_MDS;
+pub const PQZH_POOL_TAX_LABEL_P2: &str = set::PQZH_POOL_TAX_LABEL_P2;
 
 const HEADER: usize = 192;
 const PI: usize = 48;
@@ -66,9 +80,16 @@ pub enum PoolName {
     RagequitPub,
     RagequitHid,
     Link,
+    /// op 17: the payee's and the tax account's legs, one group
+    NoteOutTax,
+    /// op 17 with the fee payee's leg in the same group
+    NoteOutTaxFee,
+    /// op 17 with the fee payee's leg in a group of its own
+    NoteOutTaxFee2,
 }
 
 impl PoolName {
+    /// the names of the 31 variants ([`OP_TAGS`]); op 17's are [`PoolName::TAX`]
     pub const ALL: [PoolName; 8] = [
         PoolName::NoteIn,
         PoolName::Withdraw,
@@ -79,6 +100,21 @@ impl PoolName {
         PoolName::RagequitHid,
         PoolName::Link,
     ];
+    pub const TAX: [PoolName; 3] = [
+        PoolName::NoteOutTax,
+        PoolName::NoteOutTaxFee,
+        PoolName::NoteOutTaxFee2,
+    ];
+
+    /// `(F the fee leg, G the randomness groups)` of a taxed payout
+    pub const fn tax_form(self) -> Option<(bool, usize)> {
+        match self {
+            PoolName::NoteOutTax => Some((false, 1)),
+            PoolName::NoteOutTaxFee => Some((true, 1)),
+            PoolName::NoteOutTaxFee2 => Some((true, 2)),
+            _ => None,
+        }
+    }
 
     pub const fn op(self) -> u8 {
         match self {
@@ -88,6 +124,9 @@ impl PoolName {
             PoolName::NoteOut => OP_POOL_NOTE_OUT,
             PoolName::RagequitPub | PoolName::RagequitHid => OP_POOL_RAGEQUIT,
             PoolName::Link => OP_POOL_LINK,
+            PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+                OP_POOL_NOTE_OUT_TAX
+            }
         }
     }
 
@@ -102,6 +141,9 @@ impl PoolName {
             PoolName::RagequitPub => "RAGEQUIT-PUB",
             PoolName::RagequitHid => "RAGEQUIT-HID",
             PoolName::Link => "LINK",
+            PoolName::NoteOutTax => "NOTE-OUT-TAX",
+            PoolName::NoteOutTaxFee => "NOTE-OUT-TAX-FEE",
+            PoolName::NoteOutTaxFee2 => "NOTE-OUT-TAX-FEE2",
         }
     }
 
@@ -111,7 +153,10 @@ impl PoolName {
             PoolName::NoteIn | PoolName::RagequitPub => flags(false, true, false, false),
             PoolName::Withdraw | PoolName::WithdrawCommit => flags(true, true, true, false),
             PoolName::WithdrawHidden | PoolName::RagequitHid => flags(false, true, false, true),
-            PoolName::NoteOut => flags(false, false, false, true),
+            PoolName::NoteOut
+            | PoolName::NoteOutTax
+            | PoolName::NoteOutTaxFee
+            | PoolName::NoteOutTaxFee2 => flags(false, false, false, true),
             PoolName::Link => flags(false, false, false, false),
         }
     }
@@ -168,22 +213,37 @@ pub fn preimage(n: PoolName, f: Flags) -> String {
     )
 }
 
-/// `keccak256(preimage(n, f))` (the generated table, every set)
+/// op 17's variants at this set (PPX-0011, PPX-0012), the generated table's order; empty without a pool
+pub fn tax_variants() -> impl Iterator<Item = (PoolName, Flags)> {
+    set::POOL_TAX.iter().filter_map(|&(_, _, (f, g, a), _)| {
+        let n = PoolName::TAX.into_iter();
+        let n = n.clone().find(|n| n.tax_form() == Some((f, g)))?;
+        Some((n, flags(false, false, false, a)))
+    })
+}
+
+/// every variant of this set: the 31, then op 17's
+pub fn variants() -> impl Iterator<Item = (PoolName, Flags)> {
+    OP_TAGS.iter().copied().chain(tax_variants())
+}
+
+/// `keccak256(preimage(n, f))` (the generated tables; the 31 at every set). Panics for a taxed payout that is not among
+/// [`tax_variants`]: it has no tag
 pub fn op_tag(n: PoolName, f: Flags) -> Word {
     let p = preimage(n, f);
+    let tax = set::POOL_TAX.iter().map(|r| (r.0, r.1));
     set::POOL_OP_TAGS
         .iter()
+        .copied()
+        .chain(tax)
         .find(|r| r.0 == p)
-        .expect("one of the 31 preimages")
+        .expect("a variant of this set")
         .1
 }
 
 /// the `(NAME, flags)` whose opTag `tag` is, under op `op`; `None` for another op's tag or an unknown word
 pub fn from_op_tag(op: u8, tag: &Word) -> Option<(PoolName, Flags)> {
-    OP_TAGS
-        .iter()
-        .copied()
-        .find(|&(n, f)| n.op() == op && op_tag(n, f) == *tag)
+    variants().find(|&(n, f)| n.op() == op && op_tag(n, f) == *tag)
 }
 
 /// the statement's bytes (core section 7.7)
@@ -207,6 +267,21 @@ pub fn stmt_len(n: PoolName, f: Flags) -> usize {
             PoolName::RagequitPub => 32 + PI + BE8 + 3 * DIGEST + BE8,
             PoolName::RagequitHid => 32 + PI + BE8 + 3 * DIGEST + 2 * nv + V + ua,
             PoolName::Link => PI + DIGEST + 2 * nv + V,
+            // legs 2 + F, groups G: a key and a `v` per leg, `pk_a` and a copy per leg with the auditor, a `u` per group
+            PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+                let legs = if matches!(n, PoolName::NoteOutTax) {
+                    2
+                } else {
+                    3
+                };
+                let groups = if matches!(n, PoolName::NoteOutTaxFee2) {
+                    2
+                } else {
+                    1
+                };
+                let a = f.u as usize;
+                PI + DIGEST + TAX_BLOCK_BYTES + nv * (legs + a + groups) + V * legs * (1 + a)
+            }
         }
 }
 
@@ -215,8 +290,13 @@ pub fn stmt_len(n: PoolName, f: Flags) -> usize {
 pub fn rows() -> Vec<(u8, Word, usize)> {
     let mut out = Vec::new();
     if HAS_POOL {
-        for &(n, f) in OP_TAGS.iter() {
-            for id in [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2] {
+        for (n, f) in variants() {
+            let ids = if n.op() == OP_POOL_NOTE_OUT_TAX {
+                [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
+            } else {
+                [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+            };
+            for id in ids {
                 out.push((n.op(), id, stmt_len(n, f)));
             }
         }
@@ -230,10 +310,9 @@ pub fn rows() -> Vec<(u8, Word, usize)> {
 /// `(field, bytes)` from offset 0, the header included
 pub fn layout(n: PoolName, f: Flags) -> &'static [(&'static str, usize)] {
     let p = preimage(n, f);
-    set::POOL_LAYOUT
-        .iter()
-        .find(|r| r.0 == p)
-        .map_or(&[], |r| r.1)
+    let tax = set::POOL_TAX.iter().map(|r| (r.0, r.3));
+    let mut all = set::POOL_LAYOUT.iter().copied().chain(tax);
+    all.find(|r| r.0 == p).map_or(&[], |r| r.1)
 }
 
 /// a digest: eight field words
@@ -351,6 +430,26 @@ pub struct Link {
     pub v_l: Vv,
 }
 
+/// a leg of the taxed payout: the reader's key, its `v` and, with the auditor, the copy at the leg's window in its group
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaxLeg {
+    pub pk: Vec<u64>,
+    pub v: Vv,
+    pub v_a: Option<Vv>,
+}
+
+/// op 17 (PPX-0014): the legs are the payee's, the tax account's and, with the fee leg, the fee payee's; `u` is the payment
+/// group's and, with two groups, the fee group's
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteOutTax {
+    pub pi: Pi,
+    pub cw: Digest,
+    pub block: TaxBlock,
+    pub legs: Vec<TaxLeg>,
+    pub pk_a: Option<Vec<u64>>,
+    pub u: Vec<Vec<u64>>,
+}
+
 /// the relation's body (a plain value: the withdraw's inline digests make it the largest variant)
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -361,6 +460,7 @@ pub enum Body {
     NoteOut(NoteOut),
     Ragequit(Ragequit),
     Link(Link),
+    NoteOutTax(NoteOutTax),
 }
 
 /// a pool statement: the header (its `op_tag` names the variant) and the relation's body
@@ -373,6 +473,20 @@ pub struct PoolStmt {
 /// whether `id` is one of this set's two pool ids (never at a set without a pool)
 pub fn is_pool_id(id: &Word) -> bool {
     HAS_POOL && (*id == PQZH_POOL_ID_MDS || *id == PQZH_POOL_ID_P2)
+}
+
+/// whether `id` is one of this set's two tax pool ids (never at a set without a pool)
+pub fn is_pool_tax_id(id: &Word) -> bool {
+    HAS_POOL && (*id == PQZH_POOL_TAX_ID_MDS || *id == PQZH_POOL_TAX_ID_P2)
+}
+
+/// whether `id` serves `op`: a tax pool id op 17 alone, a pool id every other pool op (PPX-0011)
+pub fn id_serves(op: u8, id: &Word) -> bool {
+    if op == OP_POOL_NOTE_OUT_TAX {
+        is_pool_tax_id(id)
+    } else {
+        is_pool_id(id)
+    }
 }
 
 /// the writer: every word checked as the decoder checks it
@@ -418,9 +532,7 @@ impl W {
 impl PoolStmt {
     /// the `(NAME, flags)` the body's shape gives (`C` read from the opTag for the shapes it leaves unchanged)
     fn variant(&self) -> Result<(PoolName, Flags), Reject> {
-        let (tn, tf) = OP_TAGS
-            .iter()
-            .copied()
+        let (tn, tf) = variants()
             .find(|&(n, f)| op_tag(n, f) == self.header.op_tag)
             .ok_or(Reject::OpTag)?;
         let (n, f) = match &self.body {
@@ -453,6 +565,15 @@ impl PoolStmt {
                 ),
             },
             Body::Link(_) => (PoolName::Link, flags(false, false, false, false)),
+            Body::NoteOutTax(o) => {
+                let form = Some((o.legs.len() == 3, o.u.len()));
+                let n = PoolName::TAX.into_iter().find(|n| n.tax_form() == form);
+                (
+                    n.filter(|_| matches!(o.legs.len(), 2 | 3))
+                        .ok_or(Reject::OpTag)?,
+                    flags(false, false, false, o.pk_a.is_some()),
+                )
+            }
         };
         if (n, f) != (tn, tf) {
             return Err(Reject::OpTag);
@@ -464,7 +585,7 @@ impl PoolStmt {
     /// variant, a non-pool id, a word or coefficient `≥ q`, a vector of another length, `U1`'s two parts not both
     pub fn encode(&self) -> Result<Vec<u8>, Reject> {
         let (n, f) = self.variant()?;
-        if !is_pool_id(&self.header.psid) {
+        if !id_serves(n.op(), &self.header.psid) {
             return Err(Reject::Id);
         }
         let h = &self.header;
@@ -574,10 +695,41 @@ impl PoolStmt {
                 w.poly(&b.u_l, nv)?;
                 w.poly(&b.v_l, 16)?;
             }
+            Body::NoteOutTax(b) => {
+                if b.legs.iter().any(|l| l.v_a.is_some() != b.pk_a.is_some()) {
+                    return Err(Reject::OpTag);
+                }
+                w.fw(&b.pi)?;
+                w.fw(&b.cw)?;
+                let words = b.block.words();
+                tax_block(&words, b.legs.len() == 3)?;
+                words.iter().for_each(|x| w.word(x));
+                for l in &b.legs {
+                    w.poly(&l.pk, nv)?;
+                }
+                w.opt_poly(&b.pk_a)?;
+                for u in &b.u {
+                    w.poly(u, nv)?;
+                }
+                for l in &b.legs {
+                    w.poly(&l.v, 16)?;
+                    w.opt_v(&l.v_a)?;
+                }
+            }
         }
         debug_assert_eq!(w.0.len(), stmt_len(n, f));
         Ok(w.0)
     }
+}
+
+/// the rule block of a taxed payout (PPX-0014): every word in its range (PTX-0001), and a fee payee exactly when the tag has
+/// the fee leg; without one both fee words are 0
+fn tax_block(w: &[Word; 12], fee_leg: bool) -> Result<TaxBlock, Reject> {
+    let b = TaxBlock::from_words(w)?;
+    if b.fee_leg() != fee_leg {
+        return Err(Reject::TaxWord("feePayee"));
+    }
+    Ok(b)
 }
 
 /// the reader over a statement whose length is already the variant's (no bound check can fail after it)
@@ -642,7 +794,7 @@ pub fn decode_pool(op: u8, b: &[u8]) -> Result<PoolStmt, Reject> {
     let op_tag = r.word();
     let (n, f) = from_op_tag(op, &op_tag).ok_or(Reject::OpTag)?;
     let psid = r.word();
-    if !is_pool_id(&psid) {
+    if !id_serves(op, &psid) {
         return Err(Reject::Id);
     }
     if b.len() != stmt_len(n, f) {
@@ -780,6 +932,32 @@ pub fn decode_pool(op: u8, b: &[u8]) -> Result<PoolStmt, Reject> {
             u_l: r.poly(nv)?,
             v_l: r.v()?,
         }),
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+            let (fee, groups) = n.tax_form().ok_or(Reject::OpTag)?;
+            let legs = 2 + fee as usize;
+            let (pi, cw) = (r.fw()?, r.fw()?);
+            let words: [Word; 12] = core::array::from_fn(|_| r.word());
+            let block = tax_block(&words, fee)?;
+            let polys =
+                |r: &mut R, k: usize| (0..k).map(|_| r.poly(nv)).collect::<Result<Vec<_>, _>>();
+            let pks = polys(&mut r, legs)?;
+            let pk_a = if f.u { Some(r.poly(nv)?) } else { None };
+            let u = polys(&mut r, groups)?;
+            let mut out = Vec::with_capacity(legs);
+            for pk in pks {
+                let v = r.v()?;
+                let v_a = if f.u { Some(r.v()?) } else { None };
+                out.push(TaxLeg { pk, v, v_a });
+            }
+            Body::NoteOutTax(NoteOutTax {
+                pi,
+                cw,
+                block,
+                legs: out,
+                pk_a,
+                u,
+            })
+        }
     };
     debug_assert!(r.0.is_empty());
     Ok(PoolStmt { header, body })
@@ -899,10 +1077,11 @@ mod tests {
     }
 
     /// the Merkle hash plan, Task 2 (PQP-0054 "Dispatch"): byte 0 = 13 leaves the frame decoder, whatever its length
-    /// field reads (here a frame that would hold an empty statement); op 16 the positive control of an unknown op
+    /// field reads (here a frame that would hold an empty statement); op 18 the positive control of an unknown op (16 is
+    /// the taxed payment's, 17 the taxed pool payout's)
     #[test]
     fn merkle_hash_op_leaves_the_frame_decoder() {
-        for op in [OP_POOL_MERKLE_HASH, 16] {
+        for op in [OP_POOL_MERKLE_HASH, 18] {
             assert_eq!(
                 crate::decode_input(&[op, 0, 0, 0, 0]).err(),
                 Some(Reject::Op),
@@ -917,7 +1096,7 @@ mod tests {
             );
         }
         // a length past the input's end: op 13 leaves before it is read, the unknown op does not (final review B-5)
-        for (op, want) in [(OP_POOL_MERKLE_HASH, Reject::Op), (16, Reject::Input)] {
+        for (op, want) in [(OP_POOL_MERKLE_HASH, Reject::Op), (18, Reject::Input)] {
             let mut b = [0xffu8; 96];
             b[0] = op;
             assert_eq!(
@@ -953,6 +1132,8 @@ mod tests {
                 }
             }
             PoolName::Link => 432 + 16 * nn,
+            // op 17: tests/pool_decode.rs `pool_tax_len`
+            _ => unreachable!("not one of the 31"),
         }
     }
 
@@ -1062,7 +1243,13 @@ mod tests {
         }
         for (i, x) in r.iter().enumerate() {
             assert!(!r[..i].contains(x), "row {i} repeated");
-            assert!(x.1 == PQZH_POOL_ID_MDS || x.1 == PQZH_POOL_ID_P2);
+            // op 17 under the tax pool ids only, every other op under the pool ids (PPX-0011)
+            let ids = if x.0 == OP_POOL_NOTE_OUT_TAX {
+                [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
+            } else {
+                [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+            };
+            assert!(ids.contains(&x.1), "row {i}: its op's ids");
         }
         assert_ne!(PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2);
     }
