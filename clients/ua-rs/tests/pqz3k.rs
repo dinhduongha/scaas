@@ -643,6 +643,87 @@ mod handle {
         controls();
     }
 
+    /// PPX-0062 requirement 2: a credit the op 1 check cannot parse is "not checked", never a skip a mark could be signed from. Each
+    /// guard alone, on a credit that is good but for it; a check that ran and failed is the skip beside them. No blob of a taxed
+    /// payment, by either route, has an op 1 blob's length at any set.
+    #[test]
+    fn pool_tax_unknown_blob_never_skips() {
+        // `(op 1, taxed by a balance, taxed from the pool)` for the packed lengths `U`, `V` of a set
+        let lengths = |l: pqz3k::Layout| {
+            let (u, v, o) = (l.pkp, l.vp, op::OPENING);
+            let op1 = [1, 2].map(|n| 16 + 2 * u + (n + 1) * v + 32 + n * o + 33 + 8 * n);
+            let (mut main, mut pool) = (vec![], vec![]);
+            for (a, s) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let fee = 33 + u + (1 + a) * v + 8 * (1 + a) + s * o * (1 + a);
+                main.push(fee);
+                pool.push(fee);
+                // two envelopes with their versions, or the sealed reference
+                let e = if s == 0 { [0, 1688, 3376] } else { [0, 80, 80] };
+                for e in e {
+                    let n = 2 + a;
+                    let r = 16 + u + 2 * ((1 + a) * v + 32) + 32 + e;
+                    main.push(r + s * u + v + s * n * o + 33 + 8 * n);
+                    for f in [0, 1] {
+                        let n = n + f;
+                        let r = r + 44 + f * (32 + (1 + a) * v);
+                        pool.push(r + s * (2 + a) * o + 33 + 8 * n);
+                    }
+                }
+            }
+            (op1, main, pool)
+        };
+        let nearest = |(op1, taxed): (&[usize; 2], &[usize])| {
+            let gaps = op1
+                .iter()
+                .flat_map(|x| taxed.iter().map(move |t| x.abs_diff(*t)));
+            gaps.min().unwrap()
+        };
+        let mut pool_gap = usize::MAX;
+        for (n, bits) in [(2048, 42), (2304, 46), (2560, 50), (2816, 54)] {
+            let (op1, main, pool) = lengths(pqz3k::Layout::of(n, bits));
+            assert!(nearest((&op1, &main)) > 0, "n{n}: by a balance");
+            pool_gap = pool_gap.min(nearest((&op1, &pool)));
+        }
+        assert_eq!(pool_gap, 6876, "the spec's nearest pair (PPX-0062)");
+
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
+        assert_eq!(good.len(), 1 + lengths(LAYOUT).0[0]);
+        accepted(h.check(&credit(t1, 0, &good)), 0x1234);
+        let not_checked = |slot, code: &[u8], why: &str| {
+            let c = Credit {
+                slot,
+                reads: READF,
+                ..credit(t1, 0, code)
+            };
+            let x = h.check(&c);
+            assert!(matches!(x, Err(Refused::Input(_))), "{why}: {x:?}");
+        };
+        // the offsets: a fee blob's, a taxed payment's second leg
+        not_checked(slot_at(0, LAYOUT.pkp), &good, "u at 0");
+        let second = 16 + LAYOUT.pkp + LAYOUT.vp + 32;
+        not_checked(slot_at(16, second), &good, "v of another leg");
+        // the length: one more opening before the tail, the last byte still 1
+        let tail = good.len() - 41;
+        let mut long = good.clone();
+        long.splice(tail..tail, [0; op::OPENING]);
+        not_checked(SLOT, &long, "one opening more");
+        let mut n3 = good.clone();
+        *n3.last_mut().unwrap() = 3;
+        not_checked(SLOT, &n3, "three key versions");
+        for len in [0, 1, 2, 17, second, tail, good.len() - 1] {
+            not_checked(SLOT, &good[..len], "short");
+        }
+        let bad = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Junk, 1);
+        let c = credit(t1, 0, &bad);
+        assert!(matches!(h.check(&c), Ok(Checked::Skip(_))), "it ran");
+    }
+
     /// F-CPZ-1 (core-l0 T5d, the class control): a credit whose `v_t` and opening are made for a neighbour key `pk' = pk + δ`
     /// (one coefficient moved by 1) is a skip: the handle checks against its own seed's `pk`, never one a caller gives. Control:
     /// the same credit made for the handle's own `pk` is accepted.
