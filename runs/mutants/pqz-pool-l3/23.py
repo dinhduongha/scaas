@@ -37,7 +37,7 @@ TASKS["23"] = [
     (
         "uacxx-command-dropped",
         [("clients/ua-cxx/src/wallet.rs", "    qpool::pqz_pool_commands_json()\n",
-          '    qpool::pqz_pool_commands_json().replace("{\\"name\\":\\"poolScan\\",", "{\\"name\\":\\"poolScanDropped\\",")\n')],
+          '    qpool::pqz_pool_commands_json().replace("\\"name\\":\\"poolScan\\"", "\\"name\\":\\"poolScanDropped\\"")\n')],
         _cxx23("pqz_surface_is_full"),
         "the list",
     ),
