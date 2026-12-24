@@ -1,0 +1,22 @@
+Zether anonymity L4, the local suites at the end of the build (2026-12-24). UNAUDITED.
+P = the features with `zether-anon`, U = without it. CI's full run and the four-set runs are Task 35's.
+
+step | commit | rc | counts
+scaas-sdk lib (P) | 84781b3c2 | 101 | 450 passed, 1 failed: op::gas reference_table_covers_every_quotable_key, fixed in 115763a41
+scaas-sdk lib op::gas (P) | 115763a41 | 0 | 44 passed (test code alone changed since the run above)
+scaas-sdk completeness, confidential, config, feature_tree, history, zether_pool_reference (P) | 84781b3c2 | 0 | 2, 29, 17, 6, 9, 1 passed
+scaas-sdk binding (P + uniffi, user-profile) | 84781b3c2 | 0 | 5 passed
+scaas-sdk lib confidential::pool_{deposit,withdraw,ragequit} (P) | 95bf588fd | 0 | 26 passed (test code alone changed)
+ua-rs facade_zether_state, no_oracle, zether_pool_{cmd,link_read,ragequit_exit,routes,surface} | 84781b3c2 | 0 | 7, 13, 7, 7, 20, 4, 2 passed
+ua-rs entries, zether_pool_withdraw | 84781b3c2 | 0 | 16, 16 passed
+zether-prover state, state_pool | 84781b3c2 | 0 | 8, 6 passed
+scaas-rpc lib, node | 84781b3c2 | 0 | 19, 33 passed
+scaas-cli cli | 36c39f5c3 | 0 | 37 passed
+clippy scaas-sdk --all-targets -D warnings (P) | 95bf588fd | 0 |
+clippy scaas-sdk --all-targets -D warnings (U) | 84781b3c2 | 0 |
+wasm32 check with and without the pool | 06b358432 | 0 |
+e2e `zether_anon_*` (2 cases, gateway fixture) | 36c39f5c3 | not run | compile alone; needs 6 GB and a machine with no other heavy work
+mutants 13 | 6803317af | 0 | 5 of 5 killed (one by its deadline)
+mutants 26, 28, 31 | 115763a41 | 0 | 5, 7, 5: all killed
+mutants 21 | 95bf588fd | 0 | 5 of 5 killed (one of them in a second run)
+mutants 9, 10, 12, 15, 17 | - | not run | the tasks' older lists, for the sharded sweep of Task 35
