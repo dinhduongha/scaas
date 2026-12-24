@@ -16,7 +16,7 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolPassShown, PqzPoolPublicArgs, PqzPoolRagequitArgs, PqzPoolRagequitTo, PqzPoolReaderKey,
     PqzPoolRecoverRead, PqzPoolRecovered, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend,
     PqzPoolRules, PqzPoolScanned, PqzPoolSender, PqzPoolSinkWords, PqzPoolSpend, PqzPoolSpendArgs,
-    PqzPoolToken, PqzPoolWaits, POOL_RECOVER_BLOBS_MAX,
+    PqzPoolSpendWords, PqzPoolToken, PqzPoolWaits, POOL_RECOVER_BLOBS_MAX,
 };
 use scaas_ua::keccak256;
 use scaas_ua::pqz3k::LAYOUT;
@@ -916,6 +916,98 @@ fn delivered_note_of_a_public_line_passed_without_a_seed() {
     };
     let n = o.w.payee.vectors_open_delivery(&next).unwrap();
     assert_eq!((n.v, n.beta), (V - 6, true));
+}
+
+/// LA-6: a note of a hidden line brings its step-1 seed. A pass of it says so (`hidden_line`, the line shown) and hands the seed
+/// on, with which the next payee's scan accepts the change; a change kept keeps it too, through a recovery's step.
+#[test]
+fn change_of_a_hidden_line_keeps_its_seed() {
+    let mut o = opening();
+    let no = o.deposit(AMOUNT, o.c.seed_leg, true);
+    let good = [given(no, &o.c)];
+    let kept = o.scan(&o.w.hist, &good, &[]).kept.remove(0).entry;
+    let (s, q) = (
+        o.spent(o.w.hist.deposits[&no].leaf_index),
+        o.w.request(1, 4),
+    );
+    let line = Some(o.line(no, Some(&good[0]), Some(&o.aud)));
+    let run = |hidden_line, shown_line| {
+        let shown = PqzPoolPassShown {
+            payee: q.terms(),
+            change: AMOUNT - 6,
+            lines: pass_lines(true, shown_line),
+        };
+        let mut a = s.args(PqzPoolOpening::Kept(&kept), line);
+        a.pass = Some(PqzPoolPass {
+            request: &q.1,
+            hidden_line,
+            shown: &shown,
+        });
+        o.w.payee.prove_withdraw(&a, [0xEE; 32], 5)
+    };
+    let before = vectors_pqz_pool_proves();
+    let refused = Some(Error::Argument);
+    assert_eq!(run(false, false).err(), refused, "the line not told");
+    assert_eq!(run(true, false).err(), refused, "the line not shown");
+    assert_eq!(vectors_pqz_pool_proves(), before);
+    let b = run(true, true).unwrap();
+    let d = &b.op["delivery"];
+    let d = ["kemCt", "sealedNote", "creatorMemo"].map(|k| history_hex(&d[k]));
+    let mut h = o.w.hist.clone();
+    let [ct, sealed, memo] = d;
+    let j = h.change(history_digest(&b.op["changeLeaf"]), (ct, sealed, memo));
+    let seen = o.scan(&h, &good, &[]);
+    let n = seen.notes.iter().find(|n| n.position == Some(j));
+    assert_eq!(n.map(|n| n.v), Some(AMOUNT - 6), "the next payee's scan");
+
+    // the change kept, followed by a recovery, its head held to the same credit by a later scan
+    let a = s.args(PqzPoolOpening::Kept(&kept), line);
+    let b = o.w.payee.prove_withdraw(&a, [0xEE; 32], 5).unwrap();
+    let nf = &b.op["nullifier"];
+    let key = [history_hex(&nf["w0"]), history_hex(&nf["w1"])].concat();
+    let [v0, v1, ..] = history_digest(&b.op["vMemo"]);
+    let mut h = o.w.hist.clone();
+    let j = h.push_leaf(history_digest(&b.op["changeLeaf"]));
+    let spends = [PqzPoolSpendWords {
+        key: keccak256(&key),
+        kind: 1,
+        change_index: j,
+        w: 5,
+        fee: 1,
+        fee_b: 0,
+        fee_l: 0,
+        salt: history_hex(&b.op["salt"]).try_into().unwrap(),
+        v_memo: [v0, v1],
+        cw: [0; 8],
+        w_memo: [0; 8],
+        hidden: false,
+        paid: None,
+    }];
+    let (l, d, w) = (h.leaves(), h.deposits(), sink_words(&good, Some(&o.aud)));
+    let read = PqzPoolRecoverRead {
+        token: &h.token,
+        creator: true,
+        opening: true,
+        reads_agreed: true,
+        next_index: Some(h.next_index),
+        deposit_count: Some(h.deposit_count),
+        leaf_page: (0, &[]),
+        leaves: &l,
+        deposits: &d,
+        sinks: &w,
+        own: &[],
+        spends: &spends,
+        deliveries: &[],
+        first_delivery: None,
+        delivery_count: None,
+        carries: &[],
+        entries: &[&kept],
+    };
+    let l = o.w.payee.pool_recover(&read).unwrap().lines.remove(0);
+    assert_eq!((l.end, l.notes.len()), (PqzPoolLineEnd::Live, 2));
+    let again = o.recheck(&h, &good, &l.entry.unwrap().entry);
+    let n = again.notes.first().map(|n| (n.position, n.v));
+    assert_eq!(n, Some((Some(j), AMOUNT - 6)), "the recovered change");
 }
 
 /// The line's words through the command door (`note.line`, `poolRagequit`'s `line`).

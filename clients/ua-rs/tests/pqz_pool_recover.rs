@@ -1630,6 +1630,67 @@ mod lines {
         assert_eq!(got.lines[0].notes, run(&r.all()).lines[0].notes);
     }
 
+    /// A pass to one's own request, spent on (LR-4): the head a recovery from the root answers holds the owner's address alone;
+    /// beside the scan's entry of the passed note, whose address it is, the line is this handle's. Beside an own entry of
+    /// another address it stays another owner's.
+    #[test]
+    fn pass_to_ones_own_request_is_no_other_owners() {
+        for own in [true, false] {
+            let mut s = sim(true);
+            if own {
+                s.payee = s._w.0.pqz_pool_spend(OWNER_UA).unwrap();
+            }
+            let a = s.public(V);
+            let b = s.mine(&a, 100, How::Public, Change::Passed);
+            let c = s.mine(&b, 100, How::Public, Change::Kept);
+            let r = s.read();
+            let run = |p: &PqzPoolRecoverRead| s.me.pool_recover(p).unwrap().lines.remove(0);
+            let head = run(&r.all());
+            let passed: Vec<bool> = head.notes.iter().map(|n| n.passed).collect();
+            assert_eq!(passed, [false, true, true], "from the root alone");
+            let head = entry(&head);
+            let early = if own {
+                let v = [(1, s.me.payment_kem_key(1).unwrap().kem_pk_hash())];
+                let (l, d) = (s.hist.leaves(), s.hist.deposits());
+                let mut found =
+                    s.me.pool_scan(&s.hist.pages(&l, &d, &v, &[], true))
+                        .unwrap();
+                assert_eq!(
+                    (found.notes[0].position, found.notes[0].v),
+                    (Some(b.at), b.v)
+                );
+                found.kept.remove(0).entry
+            } else {
+                entry(&run(&PqzPoolRecoverRead {
+                    spends: &[],
+                    ..r.all()
+                }))
+            };
+            let mut sealed = vec![];
+            for e in [[&early[..], &head[..]], [&head, &early]] {
+                let l = run(&PqzPoolRecoverRead {
+                    entries: &e,
+                    spends: &[],
+                    ..r.all()
+                });
+                let n = l.notes[0];
+                assert_eq!((l.end, l.notes.len()), (Live, 1), "own {own}");
+                assert_eq!((n.position, n.v), (Some(c.at), Some(c.v)), "the furthest");
+                let who = if own { (false, 1, 5) } else { (true, 0, 0) };
+                assert_eq!((n.passed, n.kem_version, n.k), who, "own {own}: whose");
+                sealed.push(entry(&l));
+            }
+            // the entry answered needs no other beside it
+            let e = [&sealed[0][..]];
+            let n = run(&PqzPoolRecoverRead {
+                entries: &e,
+                ..r.all()
+            })
+            .notes[0];
+            assert_eq!((n.position, n.passed), (Some(c.at), !own), "kept {own}");
+        }
+    }
+
     /// A deposit in the sink: pending, its entry; its step 2 landed, the line goes on from that entry.
     #[test]
     fn pending_deposit_then_landed() {

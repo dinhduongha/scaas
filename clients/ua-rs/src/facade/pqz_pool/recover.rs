@@ -4,7 +4,8 @@
 //!
 //! ```text
 //! line       one per label's deposit number: the matched entry furthest along it, else (none handed, or all unmatched) its root;
-//!            an entry whose word was not given is not advanced, and not named unmatched
+//!            an entry whose word was not given is not advanced, and not named unmatched; another owner's, whose address is that
+//!            of a matched entry of this handle's on the line (a pass to one's own request), is this handle's
 //! root       ρ of the record's salt; the owner a_0, or the delivery's creator memo's; C_11(p, β) or p the record's
 //!            commitment; v the denomination, or the step-1 credit's by re-encryption (spend handle), else unknown; the leaf
 //! outgoing   another owner's deposit under LINEAGE (its nk is not here) or with β = 0: named, not followed, no entry
@@ -446,6 +447,8 @@ impl At {
 struct Entries<'a> {
     /// the matched one furthest along
     best: Option<(PqzPoolIdentity, At, Option<&'a str>)>,
+    /// the version, the address index and the step-1 seed of each matched one of this handle's
+    mine: Vec<(u64, u32, Zeroizing<[u8; 32]>)>,
     /// one whose word was not given
     absent: Option<(At, &'a str, PqzPoolWaits)>,
 }
@@ -516,8 +519,10 @@ impl Leased<'_> {
             }
             let of = &mut lines.entry(no).or_default().0;
             if let Match::At(at) = m {
-                // one line, one live note: the entry furthest along, of two at one leaf this handle's own
-                let rank = |n: &At| (n.at.map(u64::from).map_or(0, |i| i + 1), !n.e.other);
+                if !e.other {
+                    of.mine.push((e.version, e.k, e.seed_leg.clone()));
+                }
+                // one line, one live note: the entry furthest along (a deposit in the sink before any leaf)
                 let known = !unknown;
                 let (mut n, mut s) = (At { e, known, at }, Some(*s));
                 // its step 2 landed: sealed again with its leaf, under the same key (PQP-0112)
@@ -525,7 +530,7 @@ impl Leased<'_> {
                     n.e.leaf_index = i;
                     s = None;
                 }
-                if of.best.as_ref().is_none_or(|(_, b, _)| rank(&n) > rank(b)) {
+                if of.best.as_ref().is_none_or(|(_, b, _)| n.at > b.at) {
                     of.best = Some((id, n, s));
                 }
             } else {
@@ -550,8 +555,16 @@ impl Leased<'_> {
                 entry: None,
             };
             match (of.best, of.absent, own) {
-                (Some((from, n, s)), _, _) => {
+                (Some((from, mut n, mut s)), _, _) => {
                     l.from = Some(from);
+                    // a creator's traversal knows a passed note's owner by address alone, this handle's own too (module doc)
+                    for (version, k, seed_leg) in of.mine {
+                        if n.e.other && self.address(h.set, h.m, version, k)? == *n.e.word {
+                            (n.e.other, n.e.version, n.e.k) = (false, version, k);
+                            (n.e.seed_leg, n.e.word) = (seed_leg, Zeroizing::new([0; 8]));
+                            s = None;
+                        }
+                    }
                     self.follow(&r, n, s, &mut l, &mut carries)?;
                 }
                 (None, Some((n, s, on)), _) => {
