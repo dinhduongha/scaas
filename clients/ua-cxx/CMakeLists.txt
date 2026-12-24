@@ -67,7 +67,8 @@ if(BUILD_TESTING)
                  state_read release_proofs proving_end_to_end
                  # pqz-pool L3 Task 23 (tests/pqz_pool_rows.hpp)
                  pqz_surface_is_full pqz_door_refusals pqz_pool_purposes_refused_on_the_digest_door pqz_typed_rows
-                 pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows pqz_delivery_rows pqz_proves_and_reads)
+                 pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows
+                 pqz_published_request_rows pqz_asp_rows pqz_delivery_rows pqz_proves_and_reads)
     add_test(NAME pool_${t} COMMAND pool_test ${t})
   endforeach()
 endif()

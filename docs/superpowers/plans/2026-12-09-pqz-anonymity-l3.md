@@ -35,7 +35,8 @@ cross-layer specs, final and not reviewed again:
 "The cross-layer specs" below. The specs are not reopened here: a task cites a rule by its id and restates only the
 values a test asserts.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED and not reviewed; nothing of L3 is built. Every
+**Status:** BUILT through Task 25 on branch `pqz-pool-l3-build` (2026-12-24; Tasks 0-13 merged by PR #152; Task 26's review and
+CI runs are next); PLAN of 2026-12-09. The spec was SPECIFIED when this plan was written. Every
 derivation, key tier, seal and proof call this plan builds is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: the Zether pool's signer layer has its own plan;
 the pieces the two share are named in controller call 6.

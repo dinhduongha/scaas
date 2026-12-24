@@ -275,6 +275,60 @@ public partial class PoolTests
         Assert.Equal((57, 19), (Rows(q["requests"]).Count, Rows(q["resends"]).Count));
     }
 
+    /// <summary>The registry's storage words of payment KEM family 2: each outcome; a built request is the payee's own, at the
+    /// record's k and aK (requests.json's published rows at the set the generator read, each below every set's q).</summary>
+    [Fact]
+    public void PqzPublishedRequestRows()
+    {
+        var s = Vec("smartcontracts/vectors/ua/payment_request_state_family2.json");
+        var ak = Rows(Vec("smartcontracts/vectors/pqz-pool/n2048-kmax1024/requests.json")["requests"])
+            .ToDictionary(r => S(r!["name"]), r => r!["fields"]!["aK"]);
+        var token = PqzToken(("chainUid", s["chainUid"]), ("token", s["token"]));
+        foreach (var r in Rows(s["rows"]))
+        {
+            var (st, o) = Q("poolPublishedRequest", O(("token", token), ("words", r!["words"]), ("code", r["code"]),
+                ("payee", r["payee"]), ("seq", r["seq"]), ("agreed", r["agreed"])));
+            Same(S(r["name"]), st == "accept" ? "built" : st, r["outcome"]);
+            if (o is null) continue;
+            var (q, top) = (o["request"]!, S(r["name"]) == "secp256k1/k-max");
+            Eq(S(r["name"]), A(q["recipient"], q["kemVersion"], q["k"], q["aK"]), A(r["payee"], "0x0000000000000001",
+                top ? "0xffffffff" : "0x00000001", ak[top ? "published/k-max" : "published/genuine"]));
+        }
+        Assert.Equal(25, Rows(s["rows"]).Count);
+    }
+
+    /// <summary>An ASP's list on both hash instances: the root and the followed path, or the refusal.</summary>
+    [Fact]
+    public void PqzAspRows()
+    {
+        var d = QV("trees.json");
+        var tokens = Rows(QV("entries-fixture.json")["tokens"]);
+        static JsonNode Elem(JsonNode? v)
+        {
+            var e = new byte[64];
+            for (var i = 0; i < 8; i++) BinaryPrimitives.WriteUInt64BigEndian(e.AsSpan(8 * i), ulong.Parse(S(v![i])));
+            return Hx(e);
+        }
+        foreach (var r in Rows(d["asp"]))
+        {
+            var m = S(r!["matrix"]) == "p2" ? 1 : 0;
+            var psid = tokens.First(t => I(t!["poolConfig"]!["hashMatrix"]) == m)!["poolPsid"];
+            var body = O(("token", PqzToken(("chainUid", d["chainUid"]), ("token", d["token"]), ("hashMatrix", m), ("poolPsid", psid))),
+                ("list", A(Rows(r["list"]).Select(x => (JsonNode?)O(("position", x!["position"]), ("label", Elem(x["label"])))).ToArray())));
+            JsonNode? path = null;
+            if (Has(r, "path"))
+            {
+                var p = r["path"]!;
+                path = O(("index", p["index"]), ("leaf", Elem(p["leaf"])), ("siblings", A(Rows(p["siblings"]).Select(x => (JsonNode?)Elem(x)).ToArray())));
+                body["follow"] = O(("index", p["index"]));
+            }
+            var (st, o) = Q("poolAspTree", body);
+            Same(S(r["name"]), st, Want(r));
+            if (o is not null) Eq(S(r["name"]), A(o["root"], o["path"]), A(Elem(r["root"]), path));
+        }
+        Assert.Equal(12, Rows(d["asp"]).Count);
+    }
+
     [Fact]
     public void PqzDeliveryRows()
     {

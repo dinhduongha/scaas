@@ -20,9 +20,14 @@ VLIB = ROOT / "clients" / "ua-c" / "target" / "vectors" / "debug" / "libscaas_ua
 CHAIN = "0x" + "07" * 32
 # refused by a length or by the anchor the pages give, before the KEM key is used; every other refusal of an open is the
 # KEM's, the AEAD's or the note's
-BEFORE_THE_KEY = {"kemCt/short", "kemCt/long", "sealedNote/short", "sealedNote/long", "anchor/word-q", "anchor/not-given"} | {
-    "anchor/leaf-not-given"
-}
+BEFORE_THE_KEY = {
+    "kemCt/short",
+    "kemCt/long",
+    "sealedNote/short",
+    "sealedNote/long",
+    "anchor/word-q",
+    "anchor/not-given",
+} | {"anchor/leaf-not-given"}
 P, u8, u32, st = C.c_void_p, C.c_char_p, C.c_uint32, C.c_int32
 
 
@@ -159,11 +164,17 @@ class PqzPoolRows:
         for r in s["verifyRequests"]:
             o = self.ok(self.X.free("poolRequestId", {"request": r["request"]}))
             self.assertEqual(o["requestId"], r["requestId"])
-            o = self.ok(self.X.free("poolTypedVerifyRequest", {k: r[k] for k in ("domain", "class", "requestId", "request")}))
+            o = self.ok(
+                self.X.free("poolTypedVerifyRequest", {k: r[k] for k in ("domain", "class", "requestId", "request")})
+            )
             self.assertEqual(o["digest"], r["digest"], r["name"])
         base = {r["name"]: r for r in s["verifyRequests"]}
         for r in s["verifyRefusals"]:
-            q = {**{k: base[r["of"]][k] for k in ("domain", "request")}, "class": r["class"], "requestId": r["requestId"]}
+            q = {
+                **{k: base[r["of"]][k] for k in ("domain", "request")},
+                "class": r["class"],
+                "requestId": r["requestId"],
+            }
             got = self.X.free("poolTypedVerifyRequest", q)
             self.assertEqual((got[0], (got[1] or {}).get("digest")), (want(r), r.get("digest")), r["name"])
         self.assertEqual((len(s["custody"]), len(s["verifyRequests"]), len(s["verifyRefusals"])), (14, 9, 3))
@@ -182,9 +193,14 @@ class PqzPoolRows:
         self.assertEqual((o["digest"], o["structHash"], o["typehash"]), (d["digest"], r["structHash"], r["typehash"]))
         r = ops["UAPqzPoolDepositHidden"]
         d = r["domains"]["pqz"]
-        dom = {k: d["domain"][v] for k, v in (("contract", "verifyingContract"), ("chainId", "chainId"), ("chainUid", "salt"))}
+        dom = {
+            k: d["domain"][v]
+            for k, v in (("contract", "verifyingContract"), ("chainId", "chainId"), ("chainUid", "salt"))
+        }
         dom["chainId"] = int(dom["chainId"])
-        o = self.ok(self.X.free("poolTypedData", {"struct": "UAPqzPoolDepositHidden", "domain": dom, "message": r["message"]}))
+        o = self.ok(
+            self.X.free("poolTypedData", {"struct": "UAPqzPoolDepositHidden", "domain": dom, "message": r["message"]})
+        )
         self.assertEqual((o["digest"], o["structHash"], o["typehash"]), (d["digest"], r["structHash"], r["typehash"]))
         p = json.loads((VEC / "ua" / "payment_request.json").read_text())
         n = 0
@@ -257,6 +273,45 @@ class PqzPoolRows:
             if got[1]:
                 self.assertEqual((got[1]["depositNo"], got[1]["leafIndex"]), (str(r["depositNo"]), r["leafIndex"]))
         self.assertEqual((len(q["requests"]), len(q["resends"])), (57, 19))
+
+    def test_published_request_rows(self):
+        # the registry's storage words of payment KEM family 2: each outcome; a built request is the payee's own, at the
+        # record's k and aK (requests.json's published rows at the set the generator read, each below every set's q)
+        s = json.loads((VEC / "ua" / "payment_request_state_family2.json").read_text())
+        ak = {r["name"]: r["fields"].get("aK") for r in rows("requests.json", "n2048-kmax1024")["requests"]}
+        token = self.token(chainUid=s["chainUid"], token=s["token"])
+        for r in s["rows"]:
+            body = {"token": token, **{k: r[k] for k in ("words", "code", "payee", "seq", "agreed")}}
+            got = self.X.free("poolPublishedRequest", body)
+            self.assertEqual("built" if got[0] == "accept" else got[0], r["outcome"], r["name"])
+            if got[1]:
+                q, top = got[1]["request"], r["name"] == "secp256k1/k-max"
+                want_ = (r["payee"], 1, 2**32 - 1 if top else 1, ak["published/k-max" if top else "published/genuine"])
+                self.assertEqual((q["recipient"], int(q["kemVersion"], 16), int(q["k"], 16), q["aK"]), want_, r["name"])
+        self.assertEqual(len(s["rows"]), 25)
+
+    def test_asp_rows(self):
+        # an ASP's list on both hash instances: the root and the followed path, or the refusal
+        t = rows("trees.json")
+        psid = {x["poolConfig"]["hashMatrix"]: x["poolPsid"] for x in rows("entries-fixture.json")["tokens"]}
+        e = lambda ws: "0x" + b"".join(int(w).to_bytes(8, "big") for w in ws).hex()
+        for r in t["asp"]:
+            m = {"mds": 0, "p2": 1}[r["matrix"]]
+            token = {
+                "chainUid": t["chainUid"],
+                "token": t["token"],
+                "set": t["set"],
+                "hashMatrix": m,
+                "poolPsid": psid[m],
+            }
+            body = {"token": token, "list": [{"position": x["position"], "label": e(x["label"])} for x in r["list"]]}
+            p = r.get("path")
+            got = self.X.free("poolAspTree", {**body, "follow": {"index": p["index"]}} if p else body)
+            self.assertEqual(got[0], want(r), r["name"])
+            if got[1]:
+                path = p and {"index": p["index"], "leaf": e(p["leaf"]), "siblings": [e(x) for x in p["siblings"]]}
+                self.assertEqual((got[1]["root"], got[1]["path"]), (e(r["root"]), path), r["name"])
+        self.assertEqual(len(t["asp"]), 12)
 
     def test_delivery_rows(self):
         d = rows("delivery.json")

@@ -47,6 +47,7 @@ target_compile_definitions(tst_pool_cxx PRIVATE SCAAS_REPO_DIR="${CMAKE_CURRENT_
 # pqz-pool L3 Task 23: every PQZ pool reader of ua-cxx (tests/pqz_pool_rows.hpp), over this build
 foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read
           pqz_surface_is_full pqz_door_refusals pqz_pool_purposes_refused_on_the_digest_door pqz_typed_rows
-          pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows pqz_delivery_rows pqz_proves_and_reads)
+          pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows
+          pqz_published_request_rows pqz_asp_rows pqz_delivery_rows pqz_proves_and_reads)
     add_test(NAME pool_cxx_${t} COMMAND tst_pool_cxx ${t})
 endforeach()

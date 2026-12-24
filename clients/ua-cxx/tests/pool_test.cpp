@@ -1395,6 +1395,8 @@ int main(int argc, char **argv) {
         {"pqz_derivation_rows", pqz_derivation_rows},
         {"pqz_view_key_rows", pqz_view_key_rows},
         {"pqz_wire_rows", pqz_wire_rows},
+        {"pqz_published_request_rows", pqz_published_request_rows},
+        {"pqz_asp_rows", pqz_asp_rows},
         {"pqz_delivery_rows", pqz_delivery_rows},
         {"pqz_proves_and_reads", pqz_proves_and_reads}};
     if (argc != 2 || !tests.count(argv[1])) {

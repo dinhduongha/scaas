@@ -1,7 +1,9 @@
 # PQZ anonymity: the signer layer (`ua-rs`)
 
-**Status:** SPECIFIED; nothing built in `ua-rs`; PQP-0126's core side (every build computes all six) BUILT in
-`pqz-core` (L2 Task 4b); **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
+**Status:** BUILT on branch `pqz-pool-l3-build` (plan [2026-12-09-pqz-anonymity-l3](../plans/2026-12-09-pqz-anonymity-l3.md)
+Tasks 1-25, 2026-12-24; Tasks 0-13 merged by PR #152; the component doc, with what is not built:
+[ua-libraries](../../clients/ua-libraries.md), "The PQZ pool's signer layer"); PQP-0126's core side (every build computes all six)
+BUILT in `pqz-core` (L2 Task 4b); the CI matrix and the review of Tasks 14-26 pending; **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, security,
 privacy (§13), the vectors (§15) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 PQZ ≠ Zether.

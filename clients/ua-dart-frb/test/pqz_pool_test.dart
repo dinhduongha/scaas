@@ -310,6 +310,67 @@ void main() {
     done();
   });
 
+  // the registry's storage words of payment KEM family 2: each outcome; a built request is the payee's own, at the record's k
+  // and aK (requests.json's published rows at the set the generator read, each below every set's q)
+  test('published_request_rows', () async {
+    final s = load_('ua/payment_request_state_family2.json');
+    final ak = {
+      for (final r in load_('pqz-pool/n2048-kmax1024/requests.json')['requests']) r['name']: r['fields']['aK'],
+    };
+    final token = ptoken({'chainUid': s['chainUid'], 'token': s['token']});
+    for (final r in s['rows']) {
+      final (st, o) = await free('poolPublishedRequest', {
+        'token': token,
+        for (final k in ['words', 'code', 'payee', 'seq', 'agreed']) k: r[k],
+      });
+      eq(st == 'accept' ? 'built' : st, r['outcome'], r['name']);
+      if (o == null) continue;
+      final q = o['request'], top = r['name'] == 'secp256k1/k-max';
+      eq(
+        [q['recipient'], q['kemVersion'], q['k'], q['aK']],
+        [
+          r['payee'],
+          '0x0000000000000001',
+          top ? '0xffffffff' : '0x00000001',
+          ak[top ? 'published/k-max' : 'published/genuine'],
+        ],
+        r['name'],
+      );
+    }
+    eq(s['rows'].length, 25, 'published');
+    done();
+  });
+
+  // an ASP's list on both hash instances: the root and the followed path, or the refusal
+  test('asp_rows', () async {
+    final d = qvec('trees.json');
+    final psid = {for (final t in entries['tokens']) t['poolConfig']['hashMatrix']: t['poolPsid']};
+    String elem(Object? v) =>
+        '0x${[for (final w in v as List) BigInt.parse('$w').toRadixString(16).padLeft(16, '0')].join()}';
+    for (final r in d['asp']) {
+      final m = r['matrix'] == 'p2' ? 1 : 0, p = r['path'];
+      final (st, o) = await free('poolAspTree', {
+        'token': ptoken({'chainUid': d['chainUid'], 'token': d['token'], 'hashMatrix': m, 'poolPsid': psid[m]}),
+        'list': [
+          for (final x in r['list']) {'position': x['position'], 'label': elem(x['label'])},
+        ],
+        if (p != null) 'follow': {'index': p['index']},
+      });
+      eq(st, want(r), r['name']);
+      if (o == null) continue;
+      final path = p == null
+          ? null
+          : {
+              'index': p['index'],
+              'leaf': elem(p['leaf']),
+              'siblings': [for (final x in p['siblings']) elem(x)],
+            };
+      eq([o['root'], o['path']], [elem(r['root']), path], r['name']);
+    }
+    eq(d['asp'].length, 12, 'asp');
+    done();
+  });
+
   test('delivery_rows', () async {
     final payee = delivery['payee'], payer = delivery['payer'];
     // refused by a length or by the anchor the pages give, before the KEM key is used

@@ -383,6 +383,77 @@ func TestPqzPoolWireRows(t *testing.T) {
 	count(t, "resends", q["resends"], 19)
 }
 
+// The registry's storage words of payment KEM family 2: each outcome; a built request is the payee's own, at the record's k
+// and aK (requests.json's published rows at the set the generator read, each below every set's q).
+func TestPqzPoolPublishedRequestRows(t *testing.T) {
+	f := newPqz(t)
+	s, ak := jsonFile("ua/payment_request_state_family2.json"), map[any]any{}
+	for _, r := range rows(jsonFile("pqz-pool/n2048-kmax1024/requests.json")["requests"]) {
+		ak[r["name"]] = o(r["fields"])["aK"]
+	}
+	token := pqzToken(obj{"chainUid": s["chainUid"], "token": s["token"]})
+	for _, r := range rows(s["rows"]) {
+		body := obj{"token": token}
+		for _, k := range []string{"words", "code", "payee", "seq", "agreed"} {
+			body[k] = r[k]
+		}
+		st, a := f.free("poolPublishedRequest", body)
+		if st == "accept" {
+			st = "built"
+		}
+		eq(t, r["name"], st, r["outcome"])
+		if a != nil {
+			q, k, row := o(a["request"]), "0x00000001", "published/genuine"
+			if r["name"] == "secp256k1/k-max" {
+				k, row = "0xffffffff", "published/k-max"
+			}
+			eq(t, r["name"], []any{q["recipient"], q["kemVersion"], q["k"], q["aK"]},
+				[]any{r["payee"], "0x0000000000000001", k, ak[row]})
+		}
+	}
+	count(t, "published", s["rows"], 25)
+}
+
+// An ASP's list on both hash instances: the root and the followed path, or the refusal.
+func TestPqzPoolAspRows(t *testing.T) {
+	f := newPqz(t)
+	d, psid := pqzVec("trees.json"), map[string]any{}
+	for _, x := range rows(pqzVec("entries-fixture.json")["tokens"]) {
+		psid[num(o(x["poolConfig"])["hashMatrix"])] = x["poolPsid"]
+	}
+	elem := func(v any) string {
+		e := []byte{}
+		for _, w := range v.([]any) {
+			x, _ := new(big.Int).SetString(w.(string), 10)
+			e = binary.BigEndian.AppendUint64(e, x.Uint64())
+		}
+		return hx(e)
+	}
+	for _, r := range rows(d["asp"]) {
+		m := map[any]int{"mds": 0, "p2": 1}[r["matrix"]]
+		l := []any{}
+		for _, x := range rows(r["list"]) {
+			l = append(l, obj{"position": x["position"], "label": elem(x["label"])})
+		}
+		body := obj{"token": pqzToken(obj{"chainUid": d["chainUid"], "token": d["token"], "hashMatrix": m, "poolPsid": psid[num(m)]}), "list": l}
+		var path any
+		if r["path"] != nil {
+			p, sib := o(r["path"]), []any{}
+			for _, x := range p["siblings"].([]any) {
+				sib = append(sib, elem(x))
+			}
+			path = obj{"index": p["index"], "leaf": elem(p["leaf"]), "siblings": sib}
+			body["follow"] = obj{"index": p["index"]}
+		}
+		st, a := f.free("poolAspTree", body)
+		eq(t, r["name"], st, want(r))
+		if a != nil {
+			eq(t, r["name"], []any{a["root"], a["path"]}, []any{elem(r["root"]), path})
+		}
+	}
+	count(t, "asp", d["asp"], 12)
+}
+
 func TestPqzPoolDeliveryRows(t *testing.T) {
 	// the key-use counters are per OS thread, and a goroutine moves between threads
 	runtime.LockOSThread()

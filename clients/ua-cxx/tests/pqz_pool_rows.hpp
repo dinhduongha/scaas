@@ -306,6 +306,69 @@ static void pqz_wire_rows() {
     EQ(json::array({q["requests"].size(), q["resends"].size()}), json::array({57, 19}), "counts");
 }
 
+// the registry's storage words of payment KEM family 2: each outcome; a built request is the payee's own, at the record's k
+// and aK (requests.json's published rows at the set the generator read, each below every set's q)
+static void pqz_published_request_rows() {
+    json s = vec("ua/payment_request_state_family2.json"), q = vec("pqz-pool/n2048-kmax1024/requests.json");
+    std::map<std::string, json> ak;
+    for (auto &r : q["requests"])
+        ak[r["name"].get<std::string>()] = r["fields"].value("aK", json());
+    json token = ptoken({{"chainUid", s["chainUid"]}, {"token", s["token"]}});
+    for (auto &r : s["rows"]) {
+        json body = {{"token", token}};
+        for (auto k : {"words", "code", "payee", "seq", "agreed"})
+            body[k] = r[k];
+        auto [st, o] = qfree("poolPublishedRequest", body);
+        EQ(st == "accept" ? "built" : st, r["outcome"], r["name"]);
+        if (o.is_null())
+            continue;
+        json got = o["request"];
+        bool top = r["name"] == "secp256k1/k-max";
+        EQ(json::array({got["recipient"], got["kemVersion"], got["k"], got["aK"]}),
+           json::array({r["payee"], "0x0000000000000001", top ? "0xffffffff" : "0x00000001",
+                        ak[top ? "published/k-max" : "published/genuine"]}),
+           r["name"]);
+    }
+    EQ(s["rows"].size(), 25, "published");
+}
+
+// an ASP's list on both hash instances: the root and the followed path, or the refusal
+static void pqz_asp_rows() {
+    json d = qvec("trees.json"), fx = qvec("entries-fixture.json");
+    std::map<int, json> psid;
+    for (auto &t : fx["tokens"])
+        psid[t["poolConfig"]["hashMatrix"].get<int>()] = t["poolPsid"];
+    auto elem = [](const json &v) {
+        Bytes e;
+        for (auto &w : v)
+            for (int i = 7; i >= 0; --i)
+                e.push_back(uint8_t(u64(w) >> (8 * i)));
+        return hx(e);
+    };
+    for (auto &r : d["asp"]) {
+        int m = r["matrix"] == "p2";
+        json list = json::array(), path;
+        for (auto &x : r["list"])
+            list.push_back({{"position", x["position"]}, {"label", elem(x["label"])}});
+        json body = {
+            {"token",
+             ptoken({{"chainUid", d["chainUid"]}, {"token", d["token"]}, {"hashMatrix", m}, {"poolPsid", psid[m]}})},
+            {"list", list}};
+        if (r.contains("path") && !r["path"].is_null()) {
+            json p = r["path"], sib = json::array();
+            for (auto &x : p["siblings"])
+                sib.push_back(elem(x));
+            path = {{"index", p["index"]}, {"leaf", elem(p["leaf"])}, {"siblings", sib}};
+            body["follow"] = {{"index", p["index"]}};
+        }
+        auto [st, o] = qfree("poolAspTree", body);
+        EQ(st, want_(r), r["name"]);
+        if (!o.is_null())
+            EQ(json::array({o["root"], o["path"]}), json::array({elem(r["root"]), path}), r["name"]);
+    }
+    EQ(d["asp"].size(), 12, "asp");
+}
+
 static void pqz_delivery_rows() {
     json d = qvec("delivery.json");
     void *payee = qvspend(d["payee"]), *payer = qvspend(d["payer"]);
