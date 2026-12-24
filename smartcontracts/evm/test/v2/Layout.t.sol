@@ -128,10 +128,18 @@ contract NamespaceProbe is UAMetaTxBase {
         // set-auditor A4 (spec §6, CTR-PQZ-0043): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
-        (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
+        (q.auditorUAs[7], q.entryAuditorMeta[V]) = (bytes32(uint256(0xa1a6)), PqzCore.AuditorMeta(0xa1a7, 2, true));
         // the taxed payment (PTX-0034): the blobs' records and the fee of the landing, appended
-        q.taxedBlobs[A] = PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true);
+        q.taxedBlobs[A] = PqzCore.TaxedRecord(
+            PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true), bytes32(uint256(0xa1ab))
+        );
         q.taxedFees[V] = PqzCore.TaxedFee(0xa1a9, 0xa1aa, true);
+        // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
+        q.auditorList = true;
+        q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
+        (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
+        (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
+        q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
         q.entryPtr[V] = A;
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
@@ -582,7 +590,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("auditorProposer", 0, 0, 0xa1a4, 32));
         f = _more(f, F("pendingAuditorUA", 0, 0, 0xa1a5, 32));
         f = _more(f, F("auditorUAs[E]", 7, 0, 0xa1a6, 32));
-        f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xa1a7, 4));
+        f = _more(f, F("entryAuditorMeta[V].epoch", v, 0, 0xa1a7, 4));
         f = _more(f, F("taxedBlobs[A].other", a, 0, b, 20));
         f = _more(f, F("taxedBlobs[A].auditorEpoch", a, 0, 0xa1a8, 4));
         f = _more(f, F("taxedBlobs[A].taxClass", a, 0, 0x0c, 1));
@@ -596,6 +604,19 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxedFees[V].fee", v, 0, 0xa1a9, 8));
         f = _more(f, F("taxedFees[V].verifierFee", v, 0, 0xa1aa, 8));
         f = _more(f, F("taxedFees[V].stored", v, 0, 1, 1));
+        f = _more(f, F("auditorList", 0, 0, 1, 1));
+        f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
+        f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].auditorUA", a, 0, 0xa1ab, 32));
+        f = _more(f, F("listedAuditors[U].enrolled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].enabled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].eta", u, 0, 0xa1ac, 8));
+        f = _more(f, F("listedAuditors[U].keyVersion", u, 0, 0xa1ad, 8));
+        f = _more(f, F("auditorKeyOwner[V]", v, 0, 0xa1ae, 32));
+        f = _more(f, F("uaAuditors[U]", u, 0, 0xa1af, 32));
+        f = _more(f, F("uaGroups[U]", u, 0, 0xa1b0, 4));
+        f = _more(f, F("groupAuditors[E]", 7, 0, 0xa1b1, 32));
+        f = _more(f, F("entryAuditorUA[V]", v, 0, 0xa1b2, 32));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);

@@ -112,6 +112,8 @@
       {"label": "TradeLib", "artifact": "TradeLib.sol/TradeLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzViewLib", "artifact": "PqzViewLib.sol/PqzViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzAuditorLib", "artifact": "PqzAuditorLib.sol/PqzAuditorLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "FaceLedgerLib", "artifact": "FaceLedgerLib.sol/FaceLedgerLib", "via": ["WrappedPqzToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzWrappedLib", "artifact": "PqzWrappedLib.sol/PqzWrappedLib", "via": ["WrappedPqzToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzBurnLib", "artifact": "PqzBurnLib.sol/PqzBurnLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzTransferLib", "artifact": "PqzTransferLib.sol/PqzTransferLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},

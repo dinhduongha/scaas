@@ -40,6 +40,11 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {Holder} from "../as/helpers/RegFixture.sol";
 import {UACall} from "../ua/UACall.sol";
 import {nid} from "../helpers/Ids.sol";
+import {PqzNamed} from "../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// Test only: the masks `GovernanceLib` receives from each PQZ kind (bit 24 on 4, 5, 12, 13).
 contract Bit24Masks4 is NormalPqzToken {
@@ -458,8 +463,10 @@ contract GovProofBitTest is PqzOffchainBase {
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…; pqz-pool L2 Task 10 (PQP-0020) appends
     // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…; the taxed payment (PTX-0030)
     // appends `mtxConfidentialPayWithTax` on 12 and 13 only, 13 / 21: 12 0xa4971055… -> 0x3355ad38…, 13 0x2b101408… -> 0x20f1cbac…
-    bytes32 internal constant MTX_SELECTORS_4 = 0xa4971055978865f5dcac49a55ff2b3995659534c0fe43c33245f4c4a5359441d;
-    bytes32 internal constant MTX_SELECTORS_5 = 0x2b101408ab04d36e49699d6800228b094cfbf4183714e93d9fec43771851d24a;
-    bytes32 internal constant MTX_SELECTORS_12 = 0x3355ad38f6d93b0e991c8b5a1ea189c74016b83ea288a78defc02918c2021058;
-    bytes32 internal constant MTX_SELECTORS_13 = 0x20f1cbacbad695b21b711c676f87b27ee226689ca214312df0fbe4c9b0166a3c;
+    // CTR-GOV-0037 (the payments' three auditor fields move their selectors, the lists' order kept):
+    // 4 0xa4971055… -> 0x44f83839…, 5 0x2b101408… -> 0x54fb2572…, 12 0x3355ad38… -> 0xe7c3c51a…, 13 0x20f1cbac… -> 0xcca0a5e1…
+    bytes32 internal constant MTX_SELECTORS_4 = 0x44f83839973450749a6dc3b8eb717647c8844c6c7bbb21532a20db920e27e5ec;
+    bytes32 internal constant MTX_SELECTORS_5 = 0x54fb257271b0e03fcb0f01dde28a4abc197b16c2f758846c307da1e7db502492;
+    bytes32 internal constant MTX_SELECTORS_12 = 0xe7c3c51a2b56e4aefbd48e4e513f354732c25557dde8b7a76861cc91f6d5ea95;
+    bytes32 internal constant MTX_SELECTORS_13 = 0xcca0a5e172002377ac957fd13ae91e2193d3ad9422e272c261c52ed16ca7a23a;
 }

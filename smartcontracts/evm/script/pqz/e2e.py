@@ -178,6 +178,17 @@ def tok_key(ua, tok):
     return pqz_key(ua) if k is None else k[0]
 
 
+def named_aud(tok, on):
+    """The three words a payment names (ABS-0001, ABS-0010): with the auditor copies the token's shared auditor, the version
+    of its key `tok_key` reads and flag 0 (not read against the assignment); without them zero."""
+    if not on:
+        return [ZERO32, 0, 0]
+    ua = hb(call(tok, cd("auditorUA()", [])))
+    if (ua, tok.lower()) in SCOPED:
+        return [ua, 0, 0]
+    return [ua, int.from_bytes(words(call(REG[0], cd("pqzKeyOf(bytes32)", ["w"], ua)))[0], "big"), 0]
+
+
 def hb(s):
     return bytes.fromhex(s[2:])
 
@@ -390,6 +401,9 @@ MULTI_T = ("t", ["w"] * 9 + [("a", "b"), ("a", ("t", ["w", "b", "b"])), "b", "b"
 BURN_S = "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes,bytes)"  # PqzBurnArgs
 BURN_T = ("t", ["w"] * 7 + ["b", "b"])
 AUTH_S, AUTH_T = f"bytes,{UASIG_S},bytes", ["b", UASIG_T, "b"]  # proof, pqzAuth, accHint: after the op's own parameters
+# ABS-0001: a payment names its auditor (UA, key version, check flag) between `args` and `proof` (`named_aud`)
+AUD_S, AUD_T = "bytes32,uint64,uint8", ["w", "w", "w"]
+PAY_S, PAY_T = f"{AUD_S},{AUTH_S}", AUD_T + AUTH_T
 # group 3f (spec §5.1, §5.3): `PqzSignedVerdict{PqzVerdict pqzVerdict; UASig sig}`, last on every proof-carrying entry (direct:
 # after `accHint`; signed: after `auth`); PqzVerdict(token, chainId, proofSystemId, statementHash, proofHash, pqzVerifierEpoch,
 # validUntil). The empty one (every field 0, an empty `UASig`) on a PRECOMPILE token, which never reads it.
@@ -405,8 +419,8 @@ UNWRAP = ("t", ["w", "w", "w", "w"])
 API = dict(
     shield="mtxShield(bytes32,uint256)",
     wrapShield="mtxWrapShield(address,uint256,bytes32)",
-    transfer=f"mtxConfidentialTransfer({MULTI_S},{AUTH_S},{SV_S})",  # op 7 (M legs)
-    transferSingle=f"mtxConfidentialTransferSingle({TRANSFER_S},{AUTH_S},{SV_S})",  # op 1
+    transfer=f"mtxConfidentialTransfer({MULTI_S},{PAY_S},{SV_S})",  # op 7 (M legs)
+    transferSingle=f"mtxConfidentialTransferSingle({TRANSFER_S},{PAY_S},{SV_S})",  # op 1
     unshield=f"mtxUnshield({BURN_S},uint256,bytes32,{AUTH_S},{SV_S})",  # amount, recipient id (zero-padded address = native)
     unshieldUnwrap=f"mtxUnshieldUnwrap({BURN_S},{UNWRAP_S},{AUTH_S},{SV_S})",
     rollOver="mtxRollOver(bytes32,uint64,uint256)",  # group 3g T52: (ua, keyVersion, n), (ua, keyVersion, half)
@@ -414,8 +428,8 @@ API = dict(
     # views (names kept by 3b); the recipient word of the burn statements is a bytes32 id since UA-5c (b)
     burnStmt=f"burnStatement({BURN_S},uint256,bytes32,bytes32)",
     unwrapStmt=f"unshieldUnwrapStatement({BURN_S},{UNWRAP_S},bytes32)",
-    singleStmt=f"transferSingleStatement({TRANSFER_S},bytes32)",
-    multiStmt=f"transferStatement({MULTI_S},bytes32)",
+    singleStmt=f"transferSingleStatement({TRANSFER_S},{AUD_S},bytes32)",
+    multiStmt=f"transferStatement({MULTI_S},{AUD_S},bytes32)",
     discStmt="disclosureStatement(bytes32,uint256,uint256,uint8,uint64)",  # group 3g T53: + keyVersion
     verifyAmt="verifyTransferAmount(bytes32,uint256,uint256,uint8,uint64,bytes)",  # PRECOMPILE (OFFCHAIN: PqzVerdictRequired)
     verifyAmtV=f"verifyTransferAmount(bytes32,uint256,uint256,uint8,uint64,bytes,{SV_S})",  # group 3f, spec §5.4
@@ -578,7 +592,9 @@ def flat(*names):
 
 
 def conf(names):
-    return lambda p: dict(args=struct(names, p[0]), proof=p[1], accHint=p[3])
+    return lambda p: dict(
+        args=struct(names, p[0]), auditorUA=p[1], auditorKeyVersion=p[2], auditorCheck=p[3], proof=p[4], accHint=p[6]
+    )
 
 
 NAMED = dict(
@@ -587,15 +603,15 @@ NAMED = dict(
     # group 3g T52 (KV-10): the PQZ rollover and prepare name the key version (typed_ops.json's `UAPqzRollOver` row)
     RollOver=("RollOver", "bytes32,uint64,uint256", ["w", "w", "w"], flat("ua", "keyVersion", "n")),
     PrepareAcc=("PrepareAcc", "bytes32,uint64,uint256", ["w", "w", "w"], flat("ua", "keyVersion", "half")),
-    PqzTransferSingle=("ConfidentialTransferSingle", f"{TRANSFER_S},{AUTH_S}", [TRANSFER_T] + AUTH_T, conf(TRANSFER_F)),
+    PqzTransferSingle=("ConfidentialTransferSingle", f"{TRANSFER_S},{PAY_S}", [TRANSFER_T] + PAY_T, conf(TRANSFER_F)),
     PqzTransferSingleCompact=(
         "ConfidentialTransferSingleCompact",
-        f"{TRANSFER_S},{AUTH_S}",
-        [TRANSFER_T] + AUTH_T,
+        f"{TRANSFER_S},{PAY_S}",
+        [TRANSFER_T] + PAY_T,
         conf(TRANSFER_F),
     ),
-    PqzTransfer=("ConfidentialTransfer", f"{MULTI_S},{AUTH_S}", [MULTI_T] + AUTH_T, conf(MULTI_F)),
-    PqzTransferCompact=("ConfidentialTransferCompact", f"{MULTI_S},{AUTH_S}", [MULTI_T] + AUTH_T, conf(MULTI_F)),
+    PqzTransfer=("ConfidentialTransfer", f"{MULTI_S},{PAY_S}", [MULTI_T] + PAY_T, conf(MULTI_F)),
+    PqzTransferCompact=("ConfidentialTransferCompact", f"{MULTI_S},{PAY_S}", [MULTI_T] + PAY_T, conf(MULTI_F)),
     # `Payout` in the call (one `calldata` struct), `amount` and `recipient` flat in the signed struct
     PqzUnshield=(
         "Unshield",
@@ -1577,7 +1593,7 @@ def row_call(op, r, d):
         if base == "PqzUnshield"
         else [pyv("Unwrap", m["unwrap"], ts)]
         if base == "PqzUnshieldUnwrap"
-        else []
+        else [hb(m["auditorUA"]), int(m["auditorKeyVersion"]), int(m["auditorCheck"])]
     )
     return (
         e,
@@ -1611,10 +1627,11 @@ def named_rows():
         )
     a = V["ops"]["PqzAuth"]
     m = a["message"]
-    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-2])
+    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-5])
     # the row gives the body's and the proof's hashes, `K.auth_digest` hashes the body (empty here) and the proof (b"p")
     kec, K.kec = K.kec, lambda x: hb(m["proofHash"] if x == b"p" else m["bodyHash"])
-    got = K.auth_digest(m["op"], head, b"p")
+    named = (hb(m["auditorUA"]), int(m["auditorKeyVersion"]), int(m["auditorCheck"]))
+    got = K.auth_digest(m["op"], head, b"p", named)
     K.kec = kec
     check(
         len(head) == 640 and K.PQZ_AUTH_TYPEHASH == hb(a["typehash"]) and got == hb(a["domains"]["pqz"]["digest"]),
@@ -3068,6 +3085,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     tx = FEE if ben != b"\0" * 32 else 0
     ben_ua = ben.ua if isinstance(ben, UA) else ben
     blen = K.CT_BYTES + K.V_BYTES * (2 if aud_on else 1)
+    named = named_aud(tok, aud_on)
     v3 = K.PK_BYTES + K.V_BYTES  # `out` = u ‖ v_t ‖ v_f ‖ [v_a]
     hdr = (
         lambda out: [
@@ -3090,7 +3108,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
             NO_OPENING,
         ]
     )
-    view = lambda t: dec_bytes(call(tok, cd(API["singleStmt"], [TRANSFER_T, "w"], t, binding)))  # noqa: E731
+    view = lambda t: dec_bytes(call(tok, cd(API["singleStmt"], [TRANSFER_T] + AUD_T + ["w"], t, *named, binding)))  # noqa: E731
     st0 = view(hdr(probe(blen)))
     fee = fee_word(st0)
     tOff = K.HEADER_BYTES + K.PK_BYTES * (3 if aud_on else 2)
@@ -3100,8 +3118,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     assert rest >= 0, (b, v, fee)
     aud_pk = None
     if aud_on:
-        a_ua = bytes.fromhex(call(tok, cd("auditorUA()", []))[2:])
-        aud_pk = tok_key(a_ua, tok)
+        aud_pk = tok_key(named[0], tok)
     pks = [to.pk, frm.pk] + ([aud_pk] if aud_on else [])
     vals = [v, rest] + ([v] if aud_on else [])
     r_, e1, e2, _ = K.enc_sample(os.urandom(32), len(pks))
@@ -3123,10 +3140,10 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
         + bytes(K.digits(rest))
     )
     proof = pq.prove(1, stmt, wit)
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt, proof))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt, proof, named))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)  # also in `data` for mtxExecute (send=False): its inner call takes the verdict too
-    data = cd(API["transferSingle"], [TRANSFER_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
+    data = cd(API["transferSingle"], [TRANSFER_T] + PAY_T + [SV_T], pl, *named, proof, auth, hint, sv)
     log(
         f"      {what}: balance {b} → {rest} (+{v} to {to.name}, fee {fee}, shieldIn {shield_in}), p {p}, rolled {stt['rolled']}, "
         f"hint {len(hint)} B, proof {len(proof):,} B"
@@ -3145,7 +3162,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
     rc = (
         signed.send(
             "PqzTransferSingleCompact" if compact else "PqzTransferSingle",
-            [pl, proof, auth, hint],
+            [pl, *named, proof, auth, hint],
             f"{C.name} {what}",
             sv,
         )
@@ -3226,11 +3243,12 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     mind = int(call(tok, cd("minDecoyFee()", [])), 16)
     assert DEC_FEE >= mind, (DEC_FEE, mind)
     ben_ua = ben.ua if isinstance(ben, UA) else ben
+    named = named_aud(tok, aud_on)
     olen = K.PK_BYTES * g + K.V_BYTES * (m + 1) + (K.V_BYTES * m if aud_on else 0)
     hdr = lambda out: multi_args(
         p, frm.ua, ben_ua, DEC_FEE, salt, [u.ua for u, _ in legs], g, aud_on, out, sealed, kv_of(frm)
     )  # noqa: E731
-    view = lambda t: dec_bytes(call(tok, cd(API["multiStmt"], [MULTI_T, "w"], t, binding)))  # noqa: E731
+    view = lambda t: dec_bytes(call(tok, cd(API["multiStmt"], [MULTI_T] + AUD_T + ["w"], t, *named, binding)))  # noqa: E731
     tOff = K.HEADER_BYTES + K.PK_BYTES * (1 + m + (1 if aud_on else 0))
     st0 = view(hdr(probe(olen)))
     fee = fee_word(st0)
@@ -3240,7 +3258,7 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     assert rest >= 0, (b, legs, fee)
     aud_pk = None
     if aud_on:
-        aud_pk = tok_key(bytes.fromhex(call(tok, cd("auditorUA()", []))[2:]), tok)
+        aud_pk = tok_key(named[0], tok)
     e = K.enc_multi(frm.pk, K.digits(rest), [(u.pk, K.digits(a)) for u, a in legs], aud_pk, os.urandom(32))
     out = b"".join(e["us"]) + b"".join(e["vs"]) + e["v_f"] + (b"".join(e["v_as"]) if aud_on else b"")
     pl = hdr(out)
@@ -3259,10 +3277,10 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     t0 = time.time()
     proof = pq.prove(7, stmt, wit)
     tp = time.time() - t0
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt, proof))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt, proof, named))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)
-    data = cd(API["transfer"], [MULTI_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
+    data = cd(API["transfer"], [MULTI_T] + PAY_T + [SV_T], pl, *named, proof, auth, hint, sv)
     log(
         f"      {what}: M {m}, balance {b} → {rest}, header fee {fee}, hint {len(hint)} B, proof {len(proof):,} B in {tp:.2f} s, "
         f"calldata {len(data):,} B"
@@ -3284,7 +3302,9 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
         )
     )
     rc = (
-        signed.send("PqzTransferCompact" if compact else "PqzTransfer", [pl, proof, auth, hint], f"{C.name} {what}", sv)
+        signed.send(
+            "PqzTransferCompact" if compact else "PqzTransfer", [pl, *named, proof, auth, hint], f"{C.name} {what}", sv
+        )
         if signed
         else s.send(tok, data, f"{C.name} {what}")
     )
@@ -3455,12 +3475,12 @@ def t_rebuild(tok, ua, r, shift=0, shield=None, version=None):
 
 # the direct entries' parameters (API) and the position of `proof` among them
 CALL_T = {
-    "op1": [TRANSFER_T] + AUTH_T + [SV_T],
-    "op7": [MULTI_T] + AUTH_T + [SV_T],
+    "op1": [TRANSFER_T] + PAY_T + [SV_T],
+    "op7": [MULTI_T] + PAY_T + [SV_T],
     "burn": [BURN_T, "w", "w"] + AUTH_T + [SV_T],
     "unwrap": [BURN_T, UNWRAP] + AUTH_T + [SV_T],
 }
-PROOF_AT = {"op1": 1, "op7": 1, "burn": 3, "unwrap": 2}
+PROOF_AT = {"op1": 4, "op7": 4, "burn": 3, "unwrap": 2}
 
 
 def calldata(txh):

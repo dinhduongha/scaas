@@ -14,6 +14,7 @@ import "../governance/RoleHolderLevelLib.sol";
 import "../metatx/ITokenModule.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
+import "./PqzAuditorLib.sol";
 import "./PqzSet.sol";
 import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
@@ -26,6 +27,9 @@ import "../zether/ZetherTypes.sol";
 interface INormalPqzTokenAbi {
     event AdminTransferStarted(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
     event AdminTransferred(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
+    event AuditorDisabled(bytes32 auditor);
+    event AuditorEnabled(bytes32 auditor, uint64 eta);
+    event AuditorEnrolled(bytes32 auditor, uint64 eta);
     event AuditorProposalCancelled(uint32 epoch);
     event AuditorUAProposed(uint32 epoch, bytes32 newAuditor, bytes32 proposer, uint64 eta);
     event AuditorUASet(uint32 epoch, bytes32 previousAuditor, bytes32 newAuditor);
@@ -63,6 +67,7 @@ interface INormalPqzTokenAbi {
     );
     event GrantSet(uint8 indexed bit, bytes32 indexed holder, bytes32 indexed grantor);
     event GrantUsed(uint8 indexed bit, bytes32 indexed holder, uint256 scalar);
+    event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
     event LiquidityPulled(bytes32 indexed orderHash, bytes32 indexed from, address indexed dex, uint256 amount);
     event MetaNonceCancelled(address indexed from, uint256 indexed batch, uint256 newNonce);
     event MetaTransactionExecuted(
@@ -140,6 +145,8 @@ interface INormalPqzTokenAbi {
     event UATradeFilled(
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
+    event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+    event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
     event RoleHolderLevelScheduled(uint8 level, uint64 eta);
@@ -150,14 +157,21 @@ interface INormalPqzTokenAbi {
     error AdminHasHolders(uint8 bit);
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
+    error AuditorAlreadyListed(bytes32 auditorUA);
     error AuditorAsParty(bytes32 ua);
+    error AuditorConsentRequired(bytes32 auditorUA);
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
+    error AuditorGroupZero();
+    error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+    error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+    error AuditorNotListed(bytes32 auditorUA);
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
     error AuthRejected();
+    error BadAuditorCheck(uint8 auditorCheck);
     error BadAuditorMode(uint8 mode);
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
@@ -414,21 +428,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function auditorState()
-        external
-        view
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        _forwardView(_MQ);
-        assembly ("memory-safe") { revert(0, 0) }
-    }
-
     function auditorUA() external view returns (bytes32 _p0) {
-        _forwardView(_MQ);
-        assembly ("memory-safe") { revert(0, 0) }
-    }
-
-    function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -640,6 +640,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -652,6 +655,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxConfidentialTransfer(
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -664,6 +670,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -676,6 +685,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxConfidentialTransferCompact(
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -688,6 +700,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -700,6 +715,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxConfidentialTransferSingle(
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -712,6 +730,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     function mtxConfidentialTransferSingleCompact(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -724,6 +745,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxConfidentialTransferSingleCompact(
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -1068,7 +1092,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     }
 
     function setAuditorUA(bytes32, uint32, IUARegistry.UASig calldata, bytes32) external {
-        _forward(_MQ);
+        _forwardAs(address(PqzAuditorLib), PqzAuditorLib.setAuditorUA.selector);
     }
 
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
@@ -1126,7 +1150,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32)
+    function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32, uint64, uint8, bytes32)
         external
         view
         returns (bytes memory _p0)
@@ -1135,7 +1159,11 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32) external view returns (bytes memory _p0) {
+    function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32, uint64, uint8, bytes32)
+        external
+        view
+        returns (bytes memory _p0)
+    {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1458,6 +1486,79 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolSpends(uint64, uint64) external view returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function enrolAuditorUA(bytes32, IUARegistry.UASig calldata, bytes32) external {
+        _forwardAs(address(PqzAuditorLib), PqzAuditorLib.enrolAuditorUA.selector);
+    }
+
+    function enableAuditor(bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function disableAuditor(bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setUaAuditor(bytes32, bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setUaAuditorGroup(bytes32, uint32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setGroupAuditor(uint32, bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function auditorState()
+        external
+        view
+        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
+    {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorListed(bytes32) external view returns (bool listed, bool shared) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function listedAuditor(bytes32) external view returns (bool enabled, uint64 eta, uint64 keyVersion) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorOf(bytes32) external view returns (uint8 level, bytes32 auditorUA, uint64 keyVersion) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function uaAuditorState(bytes32) external view returns (bytes32 auditorUA, uint32 group) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function groupAuditor(uint32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryAuditorUA(bytes32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
+        _forwardView(address(PqzAuditorLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

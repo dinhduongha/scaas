@@ -6,6 +6,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {PayMetaKit} from "../../helpers/PayMetaKit.sol";
 import {Test} from "forge-std/Test.sol";
@@ -1022,6 +1023,9 @@ abstract contract RegPqzHandler is PqzRegFixture, RegCore {
                     ? IPqzToken.mtxConfidentialTransfer.selector
                     : IPqzToken.mtxConfidentialTransferCompact.selector,
                 _multi(form == 1, rec, ben, top, ++seed),
+                PqzNamed.sharedAuditor(address(tok)),
+                uint64(0),
+                uint8(0),
                 PROOF,
                 _pqAuth(),
                 "",
@@ -1033,6 +1037,9 @@ abstract contract RegPqzHandler is PqzRegFixture, RegCore {
                     ? IPqzToken.mtxConfidentialTransferSingle.selector
                     : IPqzToken.mtxConfidentialTransferSingleCompact.selector,
                 _single(form == 3, bob, ben, top, ++seed),
+                PqzNamed.sharedAuditor(address(tok)),
+                uint64(0),
+                uint8(0),
                 PROOF,
                 _pqAuth(),
                 "",

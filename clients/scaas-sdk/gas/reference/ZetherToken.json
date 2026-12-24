@@ -60,7 +60,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330679,
+        "measured": 330657,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPay_saved_normal-zether_mtxPay_fresh_normal,zether_mtxPay_saved_normal_reg-zether_mtxPay_fresh_normal_reg,zether_mtxPay_saved_wrapped-zether_mtxPay_fresh_wrapped,zether_mtxPay_saved_wrapped_reg-zether_mtxPay_fresh_wrapped_reg"
       },
       "fee_extra": {
@@ -93,7 +93,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330679,
+        "measured": 330657,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPay_saved_normal-zether_mtxPay_fresh_normal,zether_mtxPay_saved_normal_reg-zether_mtxPay_fresh_normal_reg,zether_mtxPay_saved_wrapped-zether_mtxPay_fresh_wrapped,zether_mtxPay_saved_wrapped_reg-zether_mtxPay_fresh_wrapped_reg"
       },
       "fee_extra": {
@@ -126,7 +126,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330690,
+        "measured": 330668,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_saved_normal-zether_mtxPayWithPayeeFee_fresh_normal,zether_mtxPayWithPayeeFee_saved_normal_reg-zether_mtxPayWithPayeeFee_fresh_normal_reg,zether_mtxPayWithPayeeFee_saved_wrapped-zether_mtxPayWithPayeeFee_fresh_wrapped,zether_mtxPayWithPayeeFee_saved_wrapped_reg-zether_mtxPayWithPayeeFee_fresh_wrapped_reg"
       },
       "ua_extra": {
@@ -158,7 +158,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330690,
+        "measured": 330668,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_saved_normal-zether_mtxPayWithPayeeFee_fresh_normal,zether_mtxPayWithPayeeFee_saved_normal_reg-zether_mtxPayWithPayeeFee_fresh_normal_reg,zether_mtxPayWithPayeeFee_saved_wrapped-zether_mtxPayWithPayeeFee_fresh_wrapped,zether_mtxPayWithPayeeFee_saved_wrapped_reg-zether_mtxPayWithPayeeFee_fresh_wrapped_reg"
       },
       "ua_extra": {
@@ -190,7 +190,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330679,
+        "measured": 330657,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithTax_saved_normal_reg-zether_mtxPayWithTax_fresh_normal_reg,zether_mtxPayWithTax_saved_wrapped_reg-zether_mtxPayWithTax_fresh_wrapped_reg"
       },
       "fee_extra": {
@@ -223,7 +223,7 @@
       },
       "save": {
         "gas": 331000,
-        "measured": 330679,
+        "measured": 330657,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithTax_saved_normal_reg-zether_mtxPayWithTax_fresh_normal_reg,zether_mtxPayWithTax_saved_wrapped_reg-zether_mtxPayWithTax_fresh_wrapped_reg"
       },
       "fee_extra": {
@@ -657,11 +657,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 137000,
-      "measured": 136759,
+      "measured": 136758,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_fresh_normal,zether_mtxCancelOrder_fresh_normal_reg,zether_mtxCancelOrder_fresh_normal_reg_wo,zether_mtxCancelOrder_fresh_normal_wo,zether_mtxCancelOrder_fresh_wrapped,zether_mtxCancelOrder_fresh_wrapped_reg,zether_mtxCancelOrder_fresh_wrapped_reg_wo,zether_mtxCancelOrder_fresh_wrapped_wo",
       "regular": {
         "gas": 39000,
-        "measured": 38839,
+        "measured": 38838,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_fresh_normal_regular,zether_mtxCancelOrder_fresh_normal_reg_regular,zether_mtxCancelOrder_fresh_normal_reg_wo_regular,zether_mtxCancelOrder_fresh_normal_wo_regular,zether_mtxCancelOrder_fresh_wrapped_regular,zether_mtxCancelOrder_fresh_wrapped_reg_regular,zether_mtxCancelOrder_fresh_wrapped_reg_wo_regular,zether_mtxCancelOrder_fresh_wrapped_wo_regular"
       }
     },
@@ -670,11 +670,11 @@
       "kind": "zether",
       "fresh": false,
       "gas": 137000,
-      "measured": 136759,
+      "measured": 136758,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_used_normal,zether_mtxCancelOrder_used_normal_reg,zether_mtxCancelOrder_used_normal_reg_wo,zether_mtxCancelOrder_used_normal_wo,zether_mtxCancelOrder_used_wrapped,zether_mtxCancelOrder_used_wrapped_reg,zether_mtxCancelOrder_used_wrapped_reg_wo,zether_mtxCancelOrder_used_wrapped_wo",
       "regular": {
         "gas": 39000,
-        "measured": 38839,
+        "measured": 38838,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_used_normal_regular,zether_mtxCancelOrder_used_normal_reg_regular,zether_mtxCancelOrder_used_normal_reg_wo_regular,zether_mtxCancelOrder_used_normal_wo_regular,zether_mtxCancelOrder_used_wrapped_regular,zether_mtxCancelOrder_used_wrapped_reg_regular,zether_mtxCancelOrder_used_wrapped_reg_wo_regular,zether_mtxCancelOrder_used_wrapped_wo_regular"
       }
     },
@@ -683,11 +683,11 @@
       "kind": "zether",
       "fresh": true,
       "gas": 132000,
-      "measured": 131971,
+      "measured": 131994,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_fresh_normal,zether_mtxInvalidateNonces_fresh_normal_reg,zether_mtxInvalidateNonces_fresh_wrapped,zether_mtxInvalidateNonces_fresh_wrapped_reg",
       "regular": {
         "gas": 35000,
-        "measured": 34051,
+        "measured": 34074,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_fresh_normal_regular,zether_mtxInvalidateNonces_fresh_normal_reg_regular,zether_mtxInvalidateNonces_fresh_wrapped_regular,zether_mtxInvalidateNonces_fresh_wrapped_reg_regular"
       }
     },
@@ -696,11 +696,11 @@
       "kind": "zether",
       "fresh": false,
       "gas": 132000,
-      "measured": 131971,
+      "measured": 131994,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_used_normal,zether_mtxInvalidateNonces_used_normal_reg,zether_mtxInvalidateNonces_used_wrapped,zether_mtxInvalidateNonces_used_wrapped_reg",
       "regular": {
         "gas": 35000,
-        "measured": 34051,
+        "measured": 34074,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_used_normal_regular,zether_mtxInvalidateNonces_used_normal_reg_regular,zether_mtxInvalidateNonces_used_wrapped_regular,zether_mtxInvalidateNonces_used_wrapped_reg_regular"
       }
     },
@@ -709,7 +709,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 763000,
-      "measured": 762885,
+      "measured": 762841,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_fresh_wrapped,zether_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -718,7 +718,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175365,
+        "measured": 175321,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_fresh_wrapped_regular,zether_mtxWrapOrder_fresh_wrapped_reg_regular"
       }
     },
@@ -727,7 +727,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 763000,
-      "measured": 762885,
+      "measured": 762841,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_used_wrapped,zether_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
@@ -736,7 +736,7 @@
       },
       "regular": {
         "gas": 176000,
-        "measured": 175365,
+        "measured": 175321,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_used_wrapped_regular,zether_mtxWrapOrder_used_wrapped_reg_regular"
       }
     },

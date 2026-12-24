@@ -12,6 +12,7 @@ import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/MetaTokenBase.sol";
 import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/PqzAuditorLib.sol";
 import "../../src/pqz/PqzWrappedLib.sol";
 import "../../src/pqz/pool/IPqzPoolTax.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";

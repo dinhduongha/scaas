@@ -242,6 +242,10 @@ interface IPqzToken is IConfidentialToken {
     error AuditorForbidden();
     /// F-4: with the auditor copies on, the auditor UA is neither the sender nor a recipient (op 1, op 7)
     error AuditorAsParty(bytes32 ua);
+    /// @notice ABS-0001: the named auditor's key moved between the signing and the landing; final, a version only grows.
+    error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+    /// @notice ABS-0003: the entry's auditor has another key than the one it consented with; it is enrolled again.
+    error AuditorConsentRequired(bytes32 auditorUA);
     error TransferEntryDisabled(uint8 disclosureMode);
     error AuthRejected();
     error ProofRejected();
@@ -341,9 +345,15 @@ interface IPqzToken is IConfidentialToken {
     error VerifierFeeNotReady(uint64 eta);
 
     /// @notice Multi-recipient, in the token's default storage mode. Every proof-carrying entry takes the verdict pair last
-    ///         (group 3f, spec §5.3): empty and never read on a `PRECOMPILE` token, required on an `OFFCHAIN` one.
+    ///         (group 3f, spec §5.3): empty and never read on a `PRECOMPILE` token, required on an `OFFCHAIN` one. Every payment
+    ///         names its auditor (ABS-0001, ABS-0015): `auditorUA` on the token's list now, `auditorKeyVersion` its key's
+    ///         current version, `auditorCheck` 0 none, 1 the sender's assigned auditor, 2 every recipient's; `pqzAuth` signs
+    ///         the three, and they are 0 without the auditor copies.
     function mtxConfidentialTransfer(
         PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -352,6 +362,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Multi-recipient, commit-reveal on every token.
     function mtxConfidentialTransferCompact(
         PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -360,6 +373,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Single-recipient, in the token's default storage mode.
     function mtxConfidentialTransferSingle(
         PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -368,6 +384,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Single-recipient, commit-reveal on every token.
     function mtxConfidentialTransferSingleCompact(
         PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -405,7 +424,37 @@ interface IPqzToken is IConfidentialToken {
     ///         token with its opening KEM key) are checked at the proposal and at the apply.
     function setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig calldata consent, bytes32 chainUid_)
         external;
-    /// @notice The auditor UA of `entryRef`'s epoch (CTR-PQZ-0043); an unknown or opt-out `entryRef` answers epoch 0's.
+    // The token's auditor list and its assignments (ABS-0003 to ABS-0006): a holder of bit 32, its chain word, one use a call.
+    /// @notice `auditor` joins the list after the same delay as `setAuditorUA`, or comes back with a new consent. `consent` is its
+    ///         signature (purpose `PURPOSE_AUDITOR_CONSENT`) over the typed `AuditorListConsent(address token,bytes32
+    ///         auditor,bytes32 chainUid)` of this token; its key as at `setAuditorUA`, no other auditor's (`KeyReused`).
+    function enrolAuditorUA(bytes32 auditor, IUARegistry.UASig calldata consent, bytes32 chainUid_) external;
+    /// @notice A disabled entry back on the list after the delay, its key unchanged (`AuditorConsentRequired`).
+    function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice An enabled or waiting entry off the list at once.
+    function disableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice `ua`'s own auditor, 0 for none.
+    function setUaAuditor(bytes32 ua, bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice The group `ua` belongs to, 0 for none.
+    function setUaAuditorGroup(bytes32 ua, uint32 group, bytes32 chainUid_) external;
+    /// @notice The auditor of `group` (1 or more), 0 for none.
+    function setGroupAuditor(uint32 group, bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice Whether a payment may name `auditorUA` now, and whether as the shared auditor.
+    function auditorListed(bytes32 auditorUA) external view returns (bool listed, bool shared);
+    /// @notice The entry: enabled (it counts from `eta` on) and the key version its auditor consented with.
+    function listedAuditor(bytes32 auditorUA) external view returns (bool enabled, uint64 eta, uint64 keyVersion);
+    /// @notice The auditor of `ua` now (ABS-0002): its own (`level` 2), its group's (1), the shared one (0); the current version
+    ///         of that auditor's key.
+    function auditorOf(bytes32 ua) external view returns (uint8 level, bytes32 auditorUA, uint64 keyVersion);
+    /// @notice The stored assignment and group of `ua`, whether or not the auditor is enabled.
+    function uaAuditorState(bytes32 ua) external view returns (bytes32 auditorUA, uint32 group);
+    function groupAuditor(uint32 group) external view returns (bytes32 auditorUA);
+    /// @notice The record of an audited entry (ABS-0008): the list auditor's UA, 0 for the shared auditor's.
+    function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+    /// @notice The record's word: `shared` (written on a token created with bit 32), the payment's flag, the shared line's epoch.
+    function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
+    /// @notice The recorded auditor of `entryRef` (ABS-0008, CTR-PQZ-0043): the list auditor, else the shared one of the recorded
+    ///         epoch; an unknown or opt-out `entryRef` answers epoch 0's.
     function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
     /// @notice The current `auditorEpoch` and the stored proposal (set-auditor spec §8): `pending` the proposed UA; `status`
     ///         0 none, 1 waiting, 2 confirmable (`[eta, eta + 7 days]`), 3 expired, 4 void (its proposer lost the bit, or bit

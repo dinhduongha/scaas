@@ -280,14 +280,14 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("SetGuardian", "mtxSetGuardian", A, "address from,address guardian,E", ""),
     ("CancelRecovery", "mtxCancelRecovery", A, "address from,E", ""),
     ("Execute", "mtxExecute", A, "address from,address target,uint256 value,bytes data,E", ""),
-    ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
     // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` with the commitment and the delivery
     ("UAPqzPoolDepositHidden", "mtxPoolDepositHidden", P, "bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,E", "E args commitment delivery proof pqzAuth:UASig accHint @ verdict"),
     // PTX-0030: the taxed confidential payment (op 16), declared by the kinds 12 and 13 only
-    ("UAPqzPayWithTax", "mtxConfidentialPayWithTax", P, "bytes32 from,PqzPayWithTaxArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzPayWithTax", "mtxConfidentialPayWithTax", P, "bytes32 from,PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzUnshield", "mtxUnshield", P, "bytes32 from,PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint,E", PQZ_BURN_PLAN),
     ("UAPqzUnshieldUnwrap", "mtxUnshieldUnwrap", P, "bytes32 from,PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint,E", PQZ_UNWRAP_PLAN),
     ("UAZetherTransferSingle", "mtxConfidentialTransferSingle", Z, "bytes32 from,ZetherSingle args,bytes proof,E", ""),
@@ -330,9 +330,11 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
+    // ABS-0006: an auditor's consent to a token's list, likewise
+    ("AuditorListConsent", "", P, "address token,bytes32 auditor,bytes32 chainUid", ""),
     // PTX-0032: the buyer's authorization of a taxed payment, no entry of its own
-    ("PqzTaxAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash", ""),
-    ("PqzAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash", ""),
+    ("PqzTaxAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
+    ("PqzAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
     // the `GovernanceRouter`'s closed table (spec §3.2, ua-mtx-merge T7): `mtx<Op>`, `target` the first op word, fee mode `NONE`;
     // the Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder and `UASetWrapLimits`
     // names the target's chain word last too (`chainUid`; a job without it is `BAD_PAYLOAD`, old rows in
@@ -395,6 +397,14 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
         "E target newKey epoch pop:bytes chainUid @"),
     ("UASetAuditorUA", "mtxSetAuditorUA", GR, "bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,E",
         "E target newAuditor epoch consent:UASig chainUid @"),
+    // the auditor list (ABS-0003 to ABS-0006), bit 32 too: an enrolment names the auditor's UA, its consent unsigned beside it; enable,
+    // disable and the three assignments are one row for every confidential family
+    ("UAEnrolAuditorUA", "mtxEnrolAuditorUA", GR, "bytes32 from,address target,bytes32 auditor,bytes32 chainUid,E", "E target auditor consent:UASig chainUid @"),
+    ("UAEnableAuditor", "mtxEnableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UADisableAuditor", "mtxDisableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UASetUaAuditor", "mtxSetUaAuditor", GR, "bytes32 from,address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UASetUaAuditorGroup", "mtxSetUaAuditorGroup", GR, "bytes32 from,address target,bytes32 ua,uint32 group,bytes32 chainUid,E", ""),
+    ("UASetGroupAuditor", "mtxSetGroupAuditor", GR, "bytes32 from,address target,uint32 group,bytes32 auditorUA,bytes32 chainUid,E", ""),
     // round 3t (CTR-PQZ-0036): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit
     ("UASetVerifierFee", "mtxSetVerifierFee", GR, "bytes32 from,address target,uint64 next,bytes32 chainUid,E", ""),
     // group 3l (wrap limits spec §9): the owner's limits on a hybrid of the wrapped kinds and bit 26's membership
@@ -443,7 +453,9 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
 ];
 // group 3f (spec §5.3): every PQZ debit takes the `PqzSignedVerdict` last, outside its `UA*` struct (no typehash moved): `verdict`,
 // built by the node (`crate::pqz`), never a job's field
-const PQZ_PLAN: &str = "E args proof pqzAuth:UASig accHint @ verdict";
+// ABS-0010: a payment's named auditor, its key version and the check flag follow the arguments
+const PQZ_PLAN: &str =
+    "E args auditorUA auditorKeyVersion auditorCheck proof pqzAuth:UASig accHint @ verdict";
 const PQZ_BURN_PLAN: &str = "E args (amount,recipient) proof pqzAuth:UASig accHint @ verdict";
 const PQZ_UNWRAP_PLAN: &str = "E args unwrap proof pqzAuth:UASig accHint @ verdict";
 const OWNER_ROLL_PLAN: &str = "E ua expectedPendingSeq validUntilBlock ownerSig:UASig @";
@@ -3489,7 +3501,8 @@ mod tests {
             // pqz-tax C7: -> (122, 157, 154), the router's six ops of the confidential tax configuration
             // pqz-tax C9: -> (124, 159, 155), `UAPqzPayWithTax` and the raw `PqzTaxAuth` (no entry)
             // CTR-GOV-0038: -> (125, 160, 156), the router's `UASetRoleHolderLevel`
-            (125, 160, 156),
+            // ABS-0003 to ABS-0006: -> (132, 167, 162), the router's six ops of the auditor list and the raw `AuditorListConsent`
+            (132, 167, 162),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3510,8 +3523,8 @@ mod tests {
         // `PqzTaxAuth`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            130, // CTR-GOV-0038: + `UASetRoleHolderLevel`
-            "125 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            137, // CTR-GOV-0038: + `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: + the auditor list's six ops and its consent
+            "132 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -5108,8 +5121,9 @@ mod tests {
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
         // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0034: -> 55, the two pool exclusions; pqz-tax C7:
-        // -> 61, the six ops of the confidential tax configuration; CTR-GOV-0038: -> 62, `UASetRoleHolderLevel`
-        assert_eq!(rows.len(), 62, "{rows:?}");
+        // -> 61, the six ops of the confidential tax configuration; CTR-GOV-0038: -> 62, `UASetRoleHolderLevel`;
+        // ABS-0003 to ABS-0006: -> 68, the six ops of the auditor list
+        assert_eq!(rows.len(), 68, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();

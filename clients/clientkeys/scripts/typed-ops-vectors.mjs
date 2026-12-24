@@ -172,6 +172,7 @@ const ROW = {
   ZetherSetRollOverMode: { mode: 1 },
   PqzAuth: {
     op: 1,
+    auditorCheck: 1,
     chainId: contexts.A.chainId,
     token: CONTRACT.pqz,
     registry: contexts.A.registry,
@@ -191,6 +192,7 @@ const ROW = {
     taxRateHi: 100000,
     taxCap: 700,
     taxClass: 1,
+    auditorCheck: 2,
   },
   UAPayeeFee: {
     payment: pay(hex(nativeUa), padId("0x0000000000000000000000000000000000005409")),
@@ -277,6 +279,14 @@ const RELEASE_3H = new Set([
   "UAPqzUnshieldUnwrap",
 ]);
 for (const n of RELEASE_3H) ROW[n] = { ...ROW[n], mode: 0, fee: 0 };
+// ABS-0010: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
+for (const [n, auditorCheck] of [
+  ["UAPqzTransferSingle", 1],
+  ["UAPqzTransferSingleCompact", 0],
+  ["UAPqzTransfer", 2],
+  ["UAPqzTransferCompact", 1],
+])
+  ROW[n] = { ...ROW[n], auditorCheck };
 // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` (BUNDLE: no memo) with a well-formed ML-KEM
 // delivery (PQP-0081: 1600, 133, 81 bytes); the relayer and the fee recipient unbound at fee 0 (mode 0), as op 1's rows
 ROW.UAPqzPoolDepositHidden = {
@@ -293,6 +303,7 @@ ROW.UAPqzPoolDepositHidden = {
 // PTX-0030: the taxed confidential payment's relayed form, class 1 with `PqzTaxAuth`'s four tax words; the relayer and the fee recipient unbound at fee 0
 ROW.UAPqzPayWithTax = {
   args: { ...COMMIT_REVEAL, taxClass: 1, taxRateLo: 50000, taxFloor: 5, taxRateHi: 100000, taxCap: 700 },
+  auditorCheck: 2,
   mode: 0,
   fee: 0,
 };
@@ -408,6 +419,15 @@ for (const n of [
 ROW.UASetAuditorKey = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.UASetAuditorUA = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.AuditorConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), epoch: 1, chainUid: contexts.A.chainUid };
+// The auditor list (ABS-0003 to ABS-0006): the six router ops of bit 32; `UAEnableAuditor` leaves the relayer and the fee recipient
+// unbound (mode 0). `AuditorListConsent` is typed under the token's domain.
+ROW.UAEnrolAuditorUA = { chainUid: contexts.A.chainUid };
+ROW.UAEnableAuditor = { chainUid: contexts.A.chainUid, mode: 0 };
+ROW.UADisableAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditorGroup = { chainUid: contexts.A.chainUid };
+ROW.UASetGroupAuditor = { chainUid: contexts.A.chainUid };
+ROW.AuditorListConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), chainUid: contexts.A.chainUid };
 // the consent signatures (plan A7): a native and a derived signer, each over the `AuditorConsent` naming its own UA, under
 // `PURPOSE_AUDITOR_CONSENT` (`UASig` for `requireAuthorized`): the native id's ECDSA over the registry's `uaAuthDigest` (context A,
 // generation 1), a secp256k1 UA's over `uaMessage(0x0108, purpose, digest)`
@@ -624,7 +644,8 @@ function extraOf(name, td, at) {
   if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
   if (base === "ZetherPoolDepositHidden") return POOL_HIDDEN;
   if (base === "ZetherPoolRagequit") return POOL_RAGEQUIT;
-  if (base === "SetAuditorUA") return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
+  if (base === "SetAuditorUA" || base === "EnrolAuditorUA")
+    return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
   return undefined;
 }
 

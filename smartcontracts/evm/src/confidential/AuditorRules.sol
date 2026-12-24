@@ -17,6 +17,10 @@ library AuditorRules {
     bytes32 internal constant AUDITOR_CONSENT_TYPEHASH =
         keccak256("AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)");
 
+    /// @dev ABS-0006: the consent to the token's auditor list, a struct of its own: never a consent to the shared line.
+    bytes32 internal constant AUDITOR_LIST_CONSENT_TYPEHASH =
+        keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)");
+
     uint8 internal constant NONE = 0;
     uint8 internal constant WAITING = 1;
     uint8 internal constant CONFIRMABLE = 2;
@@ -68,6 +72,21 @@ library AuditorRules {
                 hex"1901",
                 domainSeparator,
                 keccak256(abi.encode(AUDITOR_CONSENT_TYPEHASH, address(this), auditor, epoch, chainUid))
+            )
+        );
+    }
+
+    /// @notice The typed `AuditorListConsent` of this token, likewise (ABS-0006).
+    function listConsentDigest(bytes32 domainSeparator, bytes32 auditor, bytes32 chainUid)
+        internal
+        view
+        returns (bytes32)
+    {
+        return keccak256(
+            abi.encodePacked(
+                hex"1901",
+                domainSeparator,
+                keccak256(abi.encode(AUDITOR_LIST_CONSENT_TYPEHASH, address(this), auditor, chainUid))
             )
         );
     }

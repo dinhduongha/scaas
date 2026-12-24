@@ -184,6 +184,26 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_AUDITOR_UA = keccak256(
         "UASetAuditorUA(bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
+    // ---- ABS-0005, ABS-0006, the same bit: a confidential token's auditor list and its assignments; any holder; fee mode `NONE`.
+    //      Five ops are every family's; `UAEnrolAuditorUA` is PQZ's, `consent` beside the struct as at `UASetAuditorUA`
+    bytes32 internal constant UA_ENROL_AUDITOR_UA = keccak256(
+        "UAEnrolAuditorUA(bytes32 from,address target,bytes32 auditor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_ENABLE_AUDITOR = keccak256(
+        "UAEnableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_DISABLE_AUDITOR = keccak256(
+        "UADisableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_UA_AUDITOR = keccak256(
+        "UASetUaAuditor(bytes32 from,address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_UA_AUDITOR_GROUP = keccak256(
+        "UASetUaAuditorGroup(bytes32 from,address target,bytes32 ua,uint32 group,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_GROUP_AUDITOR = keccak256(
+        "UASetGroupAuditor(bytes32 from,address target,uint32 group,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
     // ---- CTR-GOV-0034: the relay of a pool exclusion by bit 5 `FREEZE`'s holder, one op per entry shape; fee mode `NONE`. Each
     //      array signed as EIP-712 encodes it (`path`: the members' `hashStruct`s; `siblings`: the 32 words) and forwarded
     //      inline. The two forwarded selectors and `PqzPoolDigest`'s typehash are pinned here before either pool exists

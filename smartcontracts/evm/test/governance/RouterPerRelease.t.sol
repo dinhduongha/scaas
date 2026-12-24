@@ -1019,7 +1019,9 @@ contract RouterG1Test is RegistryLineFixture {
         // path's checks moved to `GovernanceRouterLib.preAt` for the router's size row: one DELEGATECALL with its arguments copied,
         // on the gen 2 env rows of a derived signer): 123,856 -> 131,899, 138,851 -> 146,894, 122,420 -> 122,386,
         // 105,581 -> 105,547, 121,938 -> 121,904, 105,581 -> 105,547, 123,025 -> 122,991
-        uint256[7] memory pin = [uint256(131_899), 146_894, 122_386, 105_547, 121_904, 105_547, 122_991];
+        // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list, +22 a row): 131,899 -> 131,921,
+        // 146,894 -> 146,916, 122,386 -> 122,408, 105,547 -> 105,569, 121,904 -> 121,926, 105,547 -> 105,569, 122,991 -> 123,013
+        uint256[7] memory pin = [uint256(131_921), 146_916, 122_408, 105_569, 121_926, 105_569, 123_013];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1436,7 +1438,9 @@ contract RouterG1Test is RegistryLineFixture {
         // native unchanged
         // CTR-GOV-0038 (the same two causes: -12 of dispatch, `GovernanceRouterLib.preAt` on the keyed row): 94,333 -> 102,373,
         // 92,424 -> 92,412, 75,585 -> 75,573, 88,923 -> 88,911
-        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_911];
+        // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list): `mtxCancelNonce` 88,911 -> 88,933, the
+        // keyed rows unchanged
+        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_933];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

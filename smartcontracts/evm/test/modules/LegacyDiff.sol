@@ -743,11 +743,17 @@ abstract contract LegacyDiff is Test {
     /// @dev The three-key model (CTR-PQZ-0038, -0040): `PqzTransferArgs` gained `uFrom` and the two openings, so d142b57c's
     ///      single-transfer entries (direct, commit-reveal, their signed forms, `transferSingleStatement`) have no selector
     ///      on the new side; they are not comparable and leave the differential. Their new forms are covered by
-    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites).
+    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites). ABS-0010: a PQZ payment and its statement gained
+    ///      `auditorUA`, `auditorKeyVersion`, `auditorCheck`, so the entries over `PqzMultiArgs` (direct, signed, the statement)
+    ///      leave it too; `test/pqz` covers their new forms.
     function _argsMoved(string memory sig) internal pure returns (bool) {
-        bytes memory s = bytes(sig);
-        bytes memory t =
-            "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes)";
+        return _contains(
+            sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes)"
+        ) || _contains(sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],");
+    }
+
+    function _contains(string memory sig, string memory part) internal pure returns (bool) {
+        (bytes memory s, bytes memory t) = (bytes(sig), bytes(part));
         for (uint256 i; i + t.length <= s.length; ++i) {
             bool m = true;
             for (uint256 j; j < t.length && m; ++j) {
@@ -758,10 +764,13 @@ abstract contract LegacyDiff is Test {
         return false;
     }
 
-    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040), old -> new; any other as is.
+    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040) and, with them, the two
+    ///      multi-recipient ones the three auditor fields moved (ABS-0010), old -> new; any other as is.
     function _argsMovedSel(bytes4 s) internal pure returns (bytes4) {
-        if (s == 0xc92100fe) return 0x8f913be5; // mtxConfidentialTransferSingle
-        if (s == 0x240ecea3) return 0xa4f6024d; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc92100fe) return 0x2edeb298; // mtxConfidentialTransferSingle
+        if (s == 0x240ecea3) return 0x4479c18c; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc62c8a3a) return 0x94d32360; // PQZ mtxConfidentialTransfer
+        if (s == 0x46066652) return 0xfd98acef; // PQZ mtxConfidentialTransferCompact
         return s;
     }
 

@@ -149,23 +149,10 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes memory) {
-        (bytes memory words, bytes memory data) = _unwrapCall(b, x, proof, pqzAuth, accHint, pqzVerdict);
+        bytes memory words = _libAnswer(address(PqzViewLib), PqzViewLib.unwrapWords.selector); // what the struct hashes (TS-D17)
+        bytes memory data =
+            abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (b, x, proof, pqzAuth, accHint, pqzVerdict));
         return _namedCallUA(UA_UNSHIELD_UNWRAP_TYPEHASH, e, words, data, auth);
-    }
-
-    /// @dev The words the struct hashes (TS-D17) and the op's call.
-    function _unwrapCall(
-        IPqzToken.PqzBurnArgs calldata b,
-        IConfidentialWrappedToken.Unwrap calldata x,
-        bytes calldata proof,
-        IUARegistry.UASig calldata pqzAuth,
-        bytes calldata accHint,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) private pure returns (bytes memory, bytes memory) {
-        return (
-            abi.encode(PqzViewLib.hashBurn(b), PqzViewLib.hashUnwrap(x), keccak256(proof), keccak256(accHint)),
-            abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (b, x, proof, pqzAuth, accHint, pqzVerdict))
-        );
     }
 
     /// @notice The `envelopeBinding` word of a direct `mtxUnshieldUnwrap` (P6g plan D12).

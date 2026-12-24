@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {PqzNamed} from "../pqz/helpers/PqzNamed.sol";
 import {console2} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {PqzStatePinGasTest, GasBurner, RowBurner} from "../pqz/PqzStateGas.t.sol";
@@ -225,6 +226,9 @@ contract PqzProofStoreGasTest is PqzStatePinGasTest {
             IPqzToken.mtxConfidentialTransferSingle,
             (
                 _ts(_payload(0, 5, carol, bob, alice, _out(77, true), "")),
+                PqzNamed.shared(t, true),
+                0,
+                0,
                 _pf("pqzl", "TRANSFER"),
                 _pqAuth(),
                 "",
@@ -250,6 +254,9 @@ contract PqzProofStoreGasTest is PqzStatePinGasTest {
             IPqzToken.mtxConfidentialTransferSingle,
             (
                 _ts(_payload(0, 0, carol, carol, alice, _out(78, true), "")),
+                PqzNamed.shared(t, true),
+                0,
+                0,
                 _pf("pqzl", "TRANSFER"),
                 _pqAuth(),
                 "",

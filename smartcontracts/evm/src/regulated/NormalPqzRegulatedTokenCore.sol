@@ -13,6 +13,7 @@ import {ERC20MetaTx} from "../metatx/ERC20MetaTx.sol";
 import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
+import {RegulatedLib} from "./RegulatedLib.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";
 import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
@@ -107,7 +108,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
 
     /// @dev §6 (PQP-0026): `PAUSE` refuses the pool's withdraws (`TokenPaused`).
     function _poolPaused() internal view override {
-        _notPaused();
+        RegulatedLib.notPaused();
     }
 
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both
@@ -129,7 +130,12 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
         super._regFeeTo(feeTo, fee);
     }
 
-    function _regMove(bytes32 from, bytes32 to, uint256 value) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regMove(bytes32 from, bytes32 to, uint256 value)
+        internal
+        view
+        virtual
+        override(ERC20MetaTx, RegulatedBase)
+    {
         super._regMove(from, to, value);
     }
 
@@ -137,7 +143,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
         super._regPayer();
     }
 
-    function _regSender(bytes32 a) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regSender(bytes32 a) internal view virtual override(ERC20MetaTx, RegulatedBase) {
         super._regSender(a);
     }
 

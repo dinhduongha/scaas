@@ -9,6 +9,10 @@ import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Fable review of the three-key round, P2-2: the client rows of `smartcontracts/vectors/ua/pqz3k_kat.json` (clientkeys
 /// `scripts/pqz3k-vectors.mjs`, read by clientkeys and ua-rs) against the contracts, the authority for bytes: the scoped key

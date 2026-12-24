@@ -23,6 +23,10 @@ import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {TYPED_OPS, domainOf} from "../metatx/NamedEntry.t.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Task 7b: a stand-in for a precompile with a known price: burns `B` gas, answers 1 (`_precompiles`).
 contract GasBurner {
@@ -550,7 +554,16 @@ contract PqzStatePinGasTest is PqzSlots {
     {
         return abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")), proof, _pqAuth(), hint, noVerdict())
+            (
+                _ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
+                proof,
+                _pqAuth(),
+                hint,
+                noVerdict()
+            )
         );
     }
 
@@ -632,7 +645,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_compact() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingleCompact,
-            (_ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 COMPACT (HASH), auditor, fee, fresh ref", _gas(d));
     }
@@ -640,7 +662,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_shieldIn() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 BUNDLE, auditor, fee, shieldIn 100, fresh ref", _gas(d));
     }
@@ -670,6 +701,9 @@ contract PqzStatePinGasTest is PqzSlots {
                         out
                     )
                 ),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
                 proof,
                 _pqAuth(),
                 "",

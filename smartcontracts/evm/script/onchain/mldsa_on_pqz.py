@@ -431,30 +431,38 @@ def burn_args(t, frm, seed):
     ]
 
 
+def named_of(t, kind, a):
+    """The auditor a payment names (ABS-0001): the token's shared one when its copies are there, else none."""
+    return E.named_aud(t, bool(a[12] if kind == 1 else a[10] and a[10][0][2]))
+
+
 def stmt(t, kind, a, bnd=None):
     b = bnd or E.ZERO32
     if kind == 1:
-        return E.dec_bytes(E.call(t, E.cd(E.API["singleStmt"], [E.TRANSFER_T, "w"], a, b)))
+        return E.dec_bytes(
+            E.call(t, E.cd(E.API["singleStmt"], [E.TRANSFER_T] + E.AUD_T + ["w"], a, *named_of(t, 1, a), b))
+        )
     if kind == 7:
-        return E.dec_bytes(E.call(t, E.cd(E.API["multiStmt"], [E.MULTI_T, "w"], a, b)))
+        return E.dec_bytes(E.call(t, E.cd(E.API["multiStmt"], [E.MULTI_T] + E.AUD_T + ["w"], a, *named_of(t, 7, a), b)))
     if kind == "unwrap":
         return E.dec_bytes(E.call(t, E.cd(E.API["unwrapStmt"], [E.BURN_T, E.UNWRAP, "w"], a[0], a[1], b)))
     return E.dec_bytes(E.call(t, E.cd(E.API["burnStmt"], [E.BURN_T, "w", "w", "w"], a[0], a[1], a[2], b)))
 
 
-def auth(pq, h, op, st):
+def auth(pq, h, op, st, aud=K.NO_AUDITOR):
     # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-0033)
-    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF))
+    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF, aud))
 
 
 def send1(pq, sr, t, frm, a, compact, what):
     if compact:
         a[14] = blob(int.from_bytes(E.kc(a[7]), "big"), SEALED)
     st = stmt(t, 1, a)
-    sg = sigs().single_c if compact else E.API["transferSingle"]
+    aud, sg = named_of(t, 1, a), sigs().single_c if compact else E.API["transferSingle"]
+    au = auth(pq, frm, 1, st, aud)
     sr.send(
         t,
-        E.cd(sg, [E.TRANSFER_T] + E.AUTH_T + [E.SV_T], a, VPROOF, auth(pq, frm, 1, st), b"", E.verdict(t, st, VPROOF)),
+        E.cd(sg, [E.TRANSFER_T] + E.PAY_T + [E.SV_T], a, *aud, VPROOF, au, b"", E.verdict(t, st, VPROOF)),
         f"{lab(t)} op 1{' compact' if compact else ''} {what}",
     )
 
@@ -463,10 +471,11 @@ def send7(pq, sr, t, frm, a, compact, what):
     if compact:
         a[12] = blob(int.from_bytes(E.kc(a[7]), "big"), 2 + 40 * len(a[10]))
     st = stmt(t, 7, a)
-    sg = sigs().multi_c if compact else E.API["transfer"]
+    aud, sg = named_of(t, 7, a), sigs().multi_c if compact else E.API["transfer"]
+    au = auth(pq, frm, 7, st, aud)
     sr.send(
         t,
-        E.cd(sg, [E.MULTI_T] + E.AUTH_T + [E.SV_T], a, VPROOF, auth(pq, frm, 7, st), b"", E.verdict(t, st, VPROOF)),
+        E.cd(sg, [E.MULTI_T] + E.PAY_T + [E.SV_T], a, *aud, VPROOF, au, b"", E.verdict(t, st, VPROOF)),
         f"{lab(t)} op 7{' compact' if compact else ''} {what}",
     )
 
@@ -522,8 +531,9 @@ def named(pq, sr, t, op, frm, build, what):
     bnd = binding(t, e)
     p, kind = build()
     st = stmt(t, kind, p[0] if kind in (1, 7) else [p[0]] + p[1] if kind == 2 else p, bnd)
-    pa = auth(pq, frm, kind if kind in (1, 7) else 2, st)
-    pp = [p[0], VPROOF, pa, b""] if kind in (1, 7) else [p[0], p[1], VPROOF, pa, b""]
+    aud = named_of(t, kind, p[0]) if kind in (1, 7) else K.NO_AUDITOR
+    pa = auth(pq, frm, kind if kind in (1, 7) else 2, st, aud)
+    pp = [p[0], *aud, VPROOF, pa, b""] if kind in (1, 7) else [p[0], p[1], VPROOF, pa, b""]
     d = E.typed_digest(op, at_of(t), e, pp)
     sr.send(
         t,
@@ -689,8 +699,9 @@ def life(pq, sd, sr, t, i):
             t,
             E.cd(
                 E.API["transfer"],
-                [E.MULTI_T] + E.AUTH_T + [E.SV_T],
+                [E.MULTI_T] + E.PAY_T + [E.SV_T],
                 op7(t, carol, bob, uaM, s + 41),
+                *K.NO_AUDITOR,
                 VPROOF,
                 [b"", bytes(3309), []],
                 b"",

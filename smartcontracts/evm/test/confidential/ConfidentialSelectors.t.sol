@@ -57,21 +57,24 @@ contract ConfidentialSelectorsTest is Test {
         string memory multi =
             "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes)";
         string memory burn = "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes,bytes)";
+        // the auditor by sender (ABS-0001): `bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck` after the args of the
+        // four payments; the burn forms have none
+        string memory named = ",bytes32,uint64,uint8";
         assertEq(
             IPqzToken.mtxConfidentialTransfer.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, tail))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, named, tail))))
         );
         assertEq(
             IPqzToken.mtxConfidentialTransferCompact.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, tail))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, named, tail))))
         );
         assertEq(
             IPqzToken.mtxConfidentialTransferSingle.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", single, tail))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", single, named, tail))))
         );
         assertEq(
             IPqzToken.mtxConfidentialTransferSingleCompact.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingleCompact(", single, tail))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingleCompact(", single, named, tail))))
         );
         assertEq(
             IPqzToken.mtxUnshield.selector,

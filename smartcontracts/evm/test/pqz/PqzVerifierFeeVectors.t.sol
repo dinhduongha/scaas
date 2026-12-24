@@ -21,6 +21,10 @@ import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Round 3t (verifier fee spec §12): the writer and the check of `smartcontracts/vectors/pqz/verifier_fee.json`, read by
 /// clientkeys, ua-rs, the node and the verifier service. Rows from real token ops (proofs mocked; the verifier's real ECDSA
@@ -132,12 +136,16 @@ contract PqzVerifierFeeVectorsTest is PqzOffchainBase {
                 _ts(_payload(_p(t), 0, alice, bob, b, _out(11, false), f == 1 ? _memo() : bytes("")));
             st = t.transferSingleStatement(a, 0);
             cd = f == 0
-                ? abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, VPROOF, pa, "", _sv(t, st)))
-                : abi.encodeCall(IPqzToken.mtxConfidentialTransferSingleCompact, (a, VPROOF, pa, "", _sv(t, st)));
+                ? abi.encodeCall(
+                    IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, VPROOF, pa, "", _sv(t, st))
+                )
+                : abi.encodeCall(
+                    IPqzToken.mtxConfidentialTransferSingleCompact, (a, bytes32(0), 0, 0, VPROOF, pa, "", _sv(t, st))
+                );
         } else if (f <= 5) {
             IPqzToken.PqzMultiArgs memory m = _multiA(t, b, _m(f));
             st = t.transferStatement(m, 0);
-            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, VPROOF, pa, "", _sv(t, st)));
+            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, VPROOF, pa, "", _sv(t, st)));
         } else if (f <= 7) {
             (uint256 amt, bytes32 r) = f == 6 ? (uint256(5), TO) : (uint256(0), bytes32(0));
             st = t.burnStatement(_burnA(t, b), amt, r, 0);

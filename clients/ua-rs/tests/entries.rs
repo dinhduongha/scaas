@@ -331,8 +331,12 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op)
-        if matches!(name.as_str(), "PqzAuth" | "PqzTaxAuth" | "AuditorConsent") {
+        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` and `AuditorListConsent`
+        // (set-auditor, the auditor list: relayed beside the op)
+        if matches!(
+            name.as_str(),
+            "PqzAuth" | "PqzTaxAuth" | "AuditorConsent" | "AuditorListConsent"
+        ) {
             assert!(
                 d.get("calldata").is_none(),
                 "{name} has no entry of its own"
@@ -897,8 +901,8 @@ fn entries_router() {
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
         // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
-        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`
-        72,
+        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 72 -> 78, the six ops of the auditor list
+        78,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");

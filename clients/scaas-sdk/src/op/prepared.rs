@@ -313,6 +313,14 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["pqz"]),
     // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    // ABS-0003 to ABS-0006: the router's six ops of the auditor list, no SDK entry point
+    // yet (`surface::PLANNED`), their rows with it
+    ("mtxDisableAuditor", &["gov_router"]),
+    ("mtxEnableAuditor", &["gov_router"]),
+    ("mtxEnrolAuditorUA", &["gov_router"]),
+    ("mtxSetGroupAuditor", &["gov_router"]),
+    ("mtxSetUaAuditor", &["gov_router"]),
+    ("mtxSetUaAuditorGroup", &["gov_router"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -354,9 +362,12 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxDeprecateDex",
     "mtxDeprecateRelease",
     "mtxDeprecateToken",
+    "mtxDisableAuditor",
     "mtxDisableFeature",
     "mtxDisableWrap",
+    "mtxEnableAuditor",
     "mtxEnableFeature",
+    "mtxEnrolAuditorUA",
     "mtxExecute",
     "mtxExecuteRate",
     "mtxExecuteTransfer",
@@ -414,6 +425,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetExchangeTarget",
     "mtxSetFeeSplit",
     "mtxSetGrant",
+    "mtxSetGroupAuditor",
     "mtxSetGuardian",
     "mtxSetKycProvider",
     "mtxSetListedOnly",
@@ -429,6 +441,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetTaxRate",
     "mtxSetTaxRecipient",
     "mtxSetTokenKindEnabled",
+    "mtxSetUaAuditor",
+    "mtxSetUaAuditorGroup",
     "mtxSetVerifierFee",
     "mtxSetWrapLimits",
     "mtxSetWrapMember",

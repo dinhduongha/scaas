@@ -294,6 +294,28 @@ CONF_TAX_ERRORS = [
 ]
 
 
+# Owner 2026-12-24: what `FaceLedgerLib` raises and emits for a face since the ledger's bodies moved there; the face no
+# longer names it itself (metatx-split R4: a client still decodes it from the token's ABI)
+FACE_LEDGER_ERRORS = [
+    "PayToZero()",
+    "UAKindNotAccepted(bytes32 ua, uint16 kind)",
+    "UALedgerOff()",
+    "UANotRegistered(bytes32 ua)",
+]
+FACE_LEDGER_MOVE_ERRORS = [
+    "TransferToSelf()",
+    "UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed)",
+    "UAPoolNotPayable()",
+]
+FACE_LEDGER_REG_ERRORS = [
+    "ComplianceRegistryGasStarved(uint256 cap, uint256 left)",
+    "ComplianceRegistryUnavailable(address complianceRegistry)",
+    "Frozen(bytes32 account)",
+    "NotEligible(bytes32 account, uint8 reason)",
+    "TokenPaused(uint64 until)",
+]
+
+
 def abi_iface(k):
     """`I<k>Abi` (controller 2026-11-09, option B): the pre-split face's events and errors that the face does not declare
     itself (face_abi.json, from d142b57c), declarations only: the face's ABI lists them as before, its runtime is unchanged."""
@@ -324,6 +346,10 @@ def abi_iface(k):
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
+    if k in LEDGER:
+        ev += ["    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);"]
+        moved = FACE_LEDGER_ERRORS + FACE_LEDGER_MOVE_ERRORS + (FACE_LEDGER_REG_ERRORS if REG(k) else [])
+        er += [f"    error {e};" for e in moved]
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -338,6 +364,55 @@ interface I{k}Abi {{
 # Never reached: every `_forward*` ends in RETURN or REVERT. It tells the compiler so, and the encoder of the stub's declared
 # return values, dead code, leaves the face. Not on the two via-IR faces (`script/release.sh`), which gain nothing by it.
 VIA_IR = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+
+
+def in_lib(k, e):
+    """A row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
+    functions carry the entries' own selectors; `add_holder_level.py`, `add_auditor_list_pqz.py`). The governance libraries'
+    rows stay in module A on the two via-IR faces, whose lines have no room for their stubs."""
+    return bool(e.get("lib")) and (k not in VIA_IR or e["lib"] == "PqzAuditorLib")
+
+
+# Owner 2026-12-24 (ARCH-POS-0029): a face over its size line gives functions to a linked library. What the faces of kinds 5 and
+# 13 run before and in a move of their own ERC-20 and UA-ledger entries is `FaceLedgerLib`'s; their modules keep the inlined
+# bodies: the paths they run pay no library call.
+LEDGER = VIA_IR
+LEDGER_MOVES = """
+    function _update(address from, address to, uint256 value) internal override {{
+        FaceLedgerLib.{update}(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
+    }}
+
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal override {{
+        FaceLedgerLib.poolMove(from, to, value);
+    }}
+"""
+LEDGER_CHECKS = """
+    function _regMove(bytes32 from, bytes32 to, uint256) internal view override {
+        FaceLedgerLib.checkMove(from, to);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        FaceLedgerLib.checkSender(a);
+    }
+"""
+LEDGER_RECEIVER = """
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        FaceLedgerLib.checkDerivedReceiver(_registry(), to);
+    }
+"""
+
+
+def ledger(k):
+    if k not in LEDGER:
+        return ""
+    return (
+        "\n    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)"
+        + LEDGER_MOVES.format(update="updateRegulated" if REG(k) else "update")
+        + (LEDGER_CHECKS if REG(k) else "")
+        + LEDGER_RECEIVER
+    )
+
+
 END = '\n        assembly ("memory-safe") { revert(0, 0) }'
 
 
@@ -368,9 +443,9 @@ def face(k):
                 )
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
-        # a row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
-        # functions carry the entries' own selectors; `add_holder_level.py`)
-        if e.get("lib") and k not in VIA_IR:
+        if e.get("libsel"):  # its struct parameter: the library's own selector of the same function
+            body = f"_forwardAs(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
+        elif in_lib(k, e):
             body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
         elif e["guard"]:
             body = f"_forward(_M{e['group']});"
@@ -380,7 +455,9 @@ def face(k):
             body = f"_forwardPure(_modulePure({gs.index(e['group']) if by_pos else GROUP_ID[e['group']]}));"
         else:
             body = f"_forwardRaw(_M{e['group']});"
-        stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}{END if e['returns'] and k not in VIA_IR else ''}\n    }}")
+        stubs.append(
+            f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}{END if e['returns'] and k not in VIA_IR else ''}\n    }}"
+        )
     n = len(gs)
     chain = (
         "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
@@ -395,12 +472,18 @@ def face(k):
         path,
         HDR
         + "\n"
-        + imports(k, path, (
+        + imports(
+            k,
+            path,
+            (
                 "src/governance/GovernanceLib.sol",
                 "src/governance/IGovernance.sol",
                 "src/governance/RoleHolderLevelLib.sol",
                 "src/zether/ZetherTypes.sol",
-            ) + WRAPPED_IMPORT(k))
+            )
+            + WRAPPED_IMPORT(k)
+            + (("src/metatx/FaceLedgerLib.sol",) if ledger(k) else ()),
+        )
         + abi_iface(k)
         + f"""
 /// @title {k}: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -449,7 +532,7 @@ contract {k} is {k}Core, I{k}Abi {{
         m = new address[]({n});
         {fill}
     }}
-
+{ledger(k)}
 """
         + "\n\n".join(stubs)
         + "\n}\n",
@@ -462,7 +545,7 @@ def modules(k):
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
-            if e["kept"] or e["group"] != g or (e.get("lib") and k not in VIA_IR):
+            if e["kept"] or e["group"] != g or in_lib(k, e):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"

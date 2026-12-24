@@ -23,6 +23,10 @@ import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {PQZ_UID} from "./helpers/PqzRegistryBase.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3f, T44 (PQZ verifier mode spec §3, §5, §6; CTR-PQZ-0027, -0029, -0030 drafts): the `OFFCHAIN` core. Positive control
 /// first, then one change at a time: the verdict's binding (token, chain, `proofSystemId`, statement, proof, epoch,
@@ -505,7 +509,8 @@ contract PqzOffchainCoreTest is PqzOffchainBase {
         bytes32[] memory legs = new bytes32[](2);
         (legs[0], legs[1]) = (l1, l3);
         IPqzToken.PqzMultiArgs memory m = _ms(_mpayload(1, 0, s1, bytes32(0), legs, _blob(6, _outLen(2, false)), ""));
-        t.mtxConfidentialTransfer(m, VPROOF, _pqAuth(), "", _sv(t, t.transferStatement(m, 0)));
+        IPqzToken.PqzSignedVerdict memory sv = _sv(t, t.transferStatement(m, 0));
+        t.mtxConfidentialTransfer(m, VPROOF, _pqAuth(), "", sv);
         legs[1] = l2;
         m = _ms(_mpayload(2, 0, s1, bytes32(0), legs, _blob(7, _outLen(2, false)), ""));
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.KeyReused.selector, l2));

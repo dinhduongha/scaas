@@ -274,11 +274,16 @@ test("the six signed PQZ entries take PqzSignedVerdict last, after auth; the row
     "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes)";
   const BA = "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes,bytes)";
   const tail = `bytes,${UA_SIG},bytes,${UA_SIG},${SIGNED_VERDICT})`;
+  // ABS-0010: a payment's named auditor, its key version and the check flag, before the proof
+  const NAMED = "bytes32,uint64,uint8";
   const abiOf = (name) => Object.values(V.ops[name].domains)[0].abi;
-  assert.equal(abiOf("UAPqzTransferSingle"), `mtxConfidentialTransferSingle(${UA_ENV},${PA},${tail}`);
-  assert.equal(abiOf("UAPqzTransferSingleCompact"), `mtxConfidentialTransferSingleCompact(${UA_ENV},${PA},${tail}`);
-  assert.equal(abiOf("UAPqzTransfer"), `mtxConfidentialTransfer(${UA_ENV},${MA},${tail}`);
-  assert.equal(abiOf("UAPqzTransferCompact"), `mtxConfidentialTransferCompact(${UA_ENV},${MA},${tail}`);
+  assert.equal(abiOf("UAPqzTransferSingle"), `mtxConfidentialTransferSingle(${UA_ENV},${PA},${NAMED},${tail}`);
+  assert.equal(
+    abiOf("UAPqzTransferSingleCompact"),
+    `mtxConfidentialTransferSingleCompact(${UA_ENV},${PA},${NAMED},${tail}`,
+  );
+  assert.equal(abiOf("UAPqzTransfer"), `mtxConfidentialTransfer(${UA_ENV},${MA},${NAMED},${tail}`);
+  assert.equal(abiOf("UAPqzTransferCompact"), `mtxConfidentialTransferCompact(${UA_ENV},${MA},${NAMED},${tail}`);
   assert.equal(abiOf("UAPqzUnshield"), `mtxUnshield(${UA_ENV},${BA},(uint256,bytes32),${tail}`);
   assert.equal(
     abiOf("UAPqzUnshieldUnwrap"),

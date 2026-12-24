@@ -18,6 +18,10 @@ import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {PQZ_UID} from "./PqzRegistryBase.sol";
+import {PqzNamed} from "./PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice `requireAuthorized` (by `vm.mockFunction`, selector only) starved out of gas for the verdict purpose (an empty
 ///         revert burning its frame's gas), every other purpose accepted (the holder's mocked ML-DSA consent, as before).

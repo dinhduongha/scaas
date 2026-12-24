@@ -15,6 +15,10 @@ import {MockERC20} from "../../helpers/Mocks.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolStep1Base} from "./PqzPoolStep1Base.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice pqz-pool L2 Task 10 (PQP-0005): `POOL_SINK` is reserved. Only step 1 pays it: op 1 to it, an op 7 leg to it,
 ///         `mtxShield` to it and the sink as any entry's fee recipient (`beneficiaryUA`) are `PoolSinkReserved()`, each

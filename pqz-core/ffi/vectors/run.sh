@@ -69,7 +69,35 @@ if [ "${2:-}" = write ]; then
     step write sh -c "/usr/bin/time -v $TD/release/pqz-vectors > $R-generate.txt 2>&1"
     step rebuild sh -c "$B >> $R-build.txt 2>&1"
 fi
+had=$fail
 step check sh -c "/usr/bin/time -v $TD/release/pqz-vectors --check > $R-check.txt 2>&1"
+# files that differ from the committed ones are written beside them (CTR-GOV-0037, plan 2026-12-24-auditor-by-sender.md Task 1):
+# this set's files, to commit after their diff is read; at a set with a pool also pqz-pool/, the pool's files that moved
+# (typed-signer.json's PqzAuth digests, step1.json's and seeds.json's inputs; written in a copy, never the committed file).
+# The step stays red. pqz-gate.yml uploads the directory.
+if [ "$fail" != "$had" ]; then
+    G=vectors/runs/gate-$S-generated
+    rm -rf "$G" && mkdir -p "$G"
+    $TD/release/pqz-vectors "$G" >"$R-generated.txt" 2>&1 || echo "FAILED: the generated files (rc=$?)"
+    if [ "$POOL" = True ]; then
+        P=$G/pool/vectors PQ=$G/pool/vectors/pqz
+        [ "$S" = n2048-kmax1024 ] || PQ=$PQ/$S
+        mkdir -p "$P/pqz-pool" "$P/ua" "$PQ"
+        # step1.json (the proofs stage) and seeds.json name the sha256 of the statement file, so they follow it
+        cp -r "../../smartcontracts/vectors/pqz-pool/$S" "$P/pqz-pool/" &&
+            cp ../../smartcontracts/vectors/ua/keys.json "$P/ua/" && cp $V/*.json "$PQ/" && cp "$G"/*.json "$PQ/" &&
+            cargo build --release --offline $BF --features prove,test-hooks,pqzh --bin pqz-pool-vectors >>"$R-build.txt" 2>&1 &&
+            $TD/release/pqz-pool-vectors proofs --dir "$P/pqz-pool" >>"$R-generated.txt" 2>&1 &&
+            node ../../clients/clientkeys/scripts/pqz-pool-vectors.mjs seeds --dir "$(pwd)/$P/pqz-pool" >>"$R-generated.txt" 2>&1 &&
+            node ../../clients/clientkeys/scripts/pqz-pool-vectors.mjs signed --set "$S" --dir "$(pwd)/$P/pqz-pool" \
+                >>"$R-generated.txt" 2>&1 && mkdir -p "$G/pqz-pool" &&
+            for f in "$P/pqz-pool/$S"/*.json; do
+                cmp -s "$f" "../../smartcontracts/vectors/pqz-pool/$S/${f##*/}" || cp "$f" "$G/pqz-pool/"
+            done || echo "FAILED: the generated pool files (rc=$?)"
+        rm -rf "$G/pool"
+    fi
+    echo "generated: pqz-core/ffi/$G (differs from the committed files)"
+fi
 step pqz_kat sh -c "/usr/bin/time -f '%M KB' python3 -I ../../smartcontracts/vectors/pqz/pqz_kat.py --check > $R-pqz-kat.txt 2>&1"
 step tamper sh -c "python3 -I vectors/tamper.py > $R-tamper.txt 2>&1"
 step ffi-test sh -c "cargo test --release --offline $BF --features prove,test-hooks -- --test-threads 4 > $R-ffi-test.txt 2>&1"

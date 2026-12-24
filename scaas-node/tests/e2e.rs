@@ -5350,7 +5350,8 @@ mod pqz3f {
         function pqzScopedKeyRecordDigest(bytes32 ua, uint8 keyClass, bytes32 chainUid, address token, uint64 version,
             bytes32 pqzKeyHash, bytes32 pqzPopHash, bytes32 openKemHash, uint64 validUntilBlock) external pure returns (bytes32);
         function chainUid() external view returns (bytes32);
-        function transferSingleStatement(PqzTransferArgs t, bytes32 binding) external view returns (bytes);
+        function transferSingleStatement(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck,
+            bytes32 binding) external view returns (bytes);
         function pqzRevokeVerifier(bytes32 chainUid_) external; // CTR-GOV-0028: the token's chain word
         function setTokenKindEnabled(uint8 kind, bool on, bytes32 chainUid) external;
         function latestTokenEnvVersion(uint8 kind) external view returns (uint16);
@@ -5515,7 +5516,7 @@ fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
 bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
-bytes32 proofHash)";
+bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -5537,6 +5538,7 @@ bytes32 proofHash)";
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
             &keccak256(proof)[..],
+            &[0; 96], // no auditor is named (ABS-0001)
         ]
         .concat(),
     );
@@ -6068,6 +6070,9 @@ impl OffchainStack {
             self.token,
             pqz3f::transferSingleStatementCall {
                 t: t.clone(),
+                auditorUA: B256::ZERO,
+                auditorKeyVersion: 0,
+                auditorCheck: 0,
                 binding,
             },
         )
@@ -6092,7 +6097,8 @@ impl OffchainStack {
             "mode": 0, "relayer": format!("{:#x}", Address::ZERO), "fee": "0", "feeRecipient": format!("{:#x}", Address::ZERO)});
         let mut op = json!({"entry": "mtxConfidentialTransferSingle", "contract": "pqz", "token": format!("{:#x}", self.token),
             // round 3t (CTR-PQZ-0036): an OFFCHAIN debit names its proved fee word, word 256 of the statement the token built
-            "envelope": envelope, "args": {"args": args, "proof": h(&proof), "pqzAuth": pqz_auth, "accHint": "0x",
+            "envelope": envelope, "args": {"args": args, "auditorUA": format!("{:#x}", B256::ZERO), "auditorKeyVersion": "0", "auditorCheck": 0,
+                "proof": h(&proof), "pqzAuth": pqz_auth, "accHint": "0x",
                 "pqz_fee": U256::from_be_slice(&stmt[256..288]).to_string()},
             "auth": {"keyData": "0x", "signature": "0x", "members": []}});
         let (w, _) = scaas_node::submit::work_of_op(Some(id), &op, None).unwrap();

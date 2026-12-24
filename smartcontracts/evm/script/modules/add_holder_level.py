@@ -26,7 +26,8 @@ for k, es in E["kinds"].items():
         row = {"sel": sel, "sig": sig, "name": name, "params": ps, "names": [p.split(" ")[-1] for p in ps]}
         lib = {} if returns == "" else {"lib": "RoleHolderLevelLib"}
         es.insert(i + 1, {**es[i], **row, "returns": returns, **lib})
-    for e in es:  # two views of the grants leave module A for the libraries that hold their bodies: they pay for the setter
+    # two views of the grants leave module A for the libraries that hold their bodies: they pay for the setter
+    for e in es:
         if e["name"] in VIEWS:
             e["lib"] = VIEWS[e["name"]]
 with open(PATH, "w") as f:

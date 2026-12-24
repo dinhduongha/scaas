@@ -224,8 +224,9 @@ abstract contract PqzPoolStep1Base is PqzPoolEntriesBase {
         for (uint256 i; i < body.length; ++i) {
             body[i] = st[640 + i];
         }
-        bytes32 h =
-            keccak256(abi.encodePacked(PqzCore.AUTH_TYPEHASH, uint256(1), head, keccak256(body), keccak256(proof)));
+        bytes32 h = keccak256(
+            abi.encodePacked(PqzCore.AUTH_TYPEHASH, uint256(1), head, keccak256(body), keccak256(proof), new bytes(96))
+        );
         return MessageHashUtils.toTypedDataHash(_sep(t), h);
     }
 

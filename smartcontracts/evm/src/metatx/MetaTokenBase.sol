@@ -300,6 +300,26 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         }
     }
 
+    /// @dev S1 into a linked library whose selector `sel` of the entry is its own (a struct parameter goes by its qualified name
+    ///      there): the same calldata under `sel`.
+    function _forwardAs(address lib, bytes4 sel) internal {
+        bool outer = _enter();
+        bytes memory cd = msg.data;
+        assembly ("memory-safe") {
+            mstore(add(cd, 32), or(sel, shr(32, shl(32, mload(add(cd, 32))))))
+        }
+        (bool ok, bytes memory ret) = lib.delegatecall(cd);
+        if (!ok) {
+            assembly ("memory-safe") {
+                revert(add(ret, 32), mload(ret))
+            }
+        }
+        _exit(outer);
+        assembly ("memory-safe") {
+            return(add(ret, 32), mload(ret))
+        }
+    }
+
     /// @dev S2: an unguarded entry: the same copy and return, no guard.
     function _forwardRaw(address module) internal {
         (bool ok, bytes memory ret) = module.delegatecall(msg.data);

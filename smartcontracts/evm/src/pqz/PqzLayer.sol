@@ -14,6 +14,7 @@ import {PqzBurnLib} from "./PqzBurnLib.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {PqzTransferLib} from "./PqzTransferLib.sol";
 import {PqzViewLib} from "./PqzViewLib.sol";
+import {PqzAuditorLib} from "./PqzAuditorLib.sol";
 import {ENV_PQZ_VERIFIER} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
@@ -22,7 +23,6 @@ import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
-import {AuditorRules} from "../confidential/AuditorRules.sol";
 import {IPqzPool} from "./pool/IPqzPool.sol";
 
 /// @dev The token's `disclosureStatement` entry, for the self-call of `PqzLayer` (T66b: the entry is the face's).
@@ -69,16 +69,16 @@ abstract contract PqzLayer is MetaTokenBase {
         "UAPrepareAcc(bytes32 from,bytes32 ua,uint64 keyVersion,uint256 half,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
     bytes32 private constant UA_TRANSFER_SINGLE_TYPEHASH = keccak256(
-        "UAPqzTransferSingle(bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
+        "UAPqzTransferSingle(bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
     );
     bytes32 private constant UA_TRANSFER_SINGLE_COMPACT_TYPEHASH = keccak256(
-        "UAPqzTransferSingleCompact(bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
+        "UAPqzTransferSingleCompact(bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
     );
     bytes32 private constant UA_TRANSFER_TYPEHASH = keccak256(
-        "UAPqzTransfer(bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzLeg(bytes32 ua,bytes v,bytes vAuditor)PqzMultiArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo)"
+        "UAPqzTransfer(bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzLeg(bytes32 ua,bytes v,bytes vAuditor)PqzMultiArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo)"
     );
     bytes32 private constant UA_TRANSFER_COMPACT_TYPEHASH = keccak256(
-        "UAPqzTransferCompact(bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzLeg(bytes32 ua,bytes v,bytes vAuditor)PqzMultiArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo)"
+        "UAPqzTransferCompact(bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzLeg(bytes32 ua,bytes v,bytes vAuditor)PqzMultiArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo)"
     );
     bytes32 private constant UA_UNSHIELD_TYPEHASH = keccak256(
         "UAPqzUnshield(bytes32 from,PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzBurnArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom)"
@@ -134,30 +134,22 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzCore.$().auditorUA;
     }
 
-    /// @notice CTR-PQZ-0043: the auditor UA of `entryRef`'s epoch.
-    function _auditorUAOfBody(bytes32 entryRef) internal view returns (bytes32) {
-        return PqzCore.auditorUAOf(entryRef);
-    }
-
-    /// @notice Set-auditor spec §8: the epoch and the stored proposal (`pending` the proposed UA).
-    function _auditorStateBody() internal view returns (uint32, bytes32, uint64, bytes32, uint8) {
-        PqzCore.PqzStorage storage s = PqzCore.$();
-        return AuditorRules.state(
-            s.auditorEpoch, s.pendingAuditorUA, s.auditorEta, s.auditorProposer, s.auditorProposerRoleEpoch
-        );
-    }
-
-    /// @notice Bit 32 `AUDITOR` (CTR-PQZ-0043, CTR-GOV-0031): the caller's bit (`MissingRole` first), its chain word
-    ///         (CTR-GOV-0028), one use of its grant, then `PqzStateLib.setAuditorUA` with the caller and the delay.
-    function _setAuditorUABody(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig calldata consent, bytes32 chainUid_)
-        internal
-    {
-        bytes32 c = _holderOnChain(GovernanceBits.AUDITOR, chainUid_);
-        GovernanceUse.use(GovernanceBits.AUDITOR, c, 0);
-        PqzCore.Env memory e = _env();
-        PqzStateLib.setAuditorUA(
-            newAuditor, epoch, consent, c, _auditorDelay(), e.registry, e.domainSeparator, e.chainUid
-        );
+    /// @dev This call's calldata under `lib`'s entry `sel`, whose arguments are the first ones of the entry's own ABI, by
+    ///      DELEGATECALL (`MetaTokenBase._forward`'s form, with the answer returned): nothing is encoded again, and the copy of the calldata is
+    ///      no allocation. A refusal is this call's.
+    function _libAnswer(address lib, bytes4 sel) internal returns (bytes memory r) {
+        assembly ("memory-safe") {
+            r := mload(0x40)
+            mstore(r, sel)
+            calldatacopy(add(r, 4), 4, calldatasize()) // four zero bytes past its end, which the call leaves out
+            let ok := delegatecall(gas(), lib, r, calldatasize(), 0, 0)
+            let n := returndatasize()
+            let p := add(r, 0x20)
+            returndatacopy(p, 0, n)
+            if iszero(ok) { revert(p, n) }
+            mstore(r, n)
+            mstore(0x40, add(p, n)) // an ABI-encoded answer: whole words
+        }
     }
 
     function _auditorModeBody() internal view returns (ZetherTypes.AuditorMode) {
@@ -243,21 +235,25 @@ abstract contract PqzLayer is MetaTokenBase {
     /// @notice The op 7 statement the token builds for `t`, after every cheap check; a `sealedMemo` reads as commit-reveal.
     ///         `binding` 0 = a direct call, else the relayed call's envelope binding; the statement's word is either folded
     ///         with the mode (W-A, D15).
-    function _transferStatementBody(IPqzToken.PqzMultiArgs calldata t, bytes32 binding)
-        internal
-        view
-        returns (bytes memory)
-    {
-        return PqzViewLib.multiStatement(_envOf(binding), t);
+    function _transferStatementBody(
+        IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) internal view returns (bytes memory) {
+        return PqzViewLib.multiStatement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
     }
 
     /// @notice The op 1 statement of `t` (`mtxConfidentialTransferSingle*`; `binding` as above).
-    function _transferSingleStatementBody(IPqzToken.PqzTransferArgs calldata t, bytes32 binding)
-        internal
-        view
-        returns (bytes memory)
-    {
-        return PqzViewLib.singleStatement(_envOf(binding), t);
+    function _transferSingleStatementBody(
+        IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) internal view returns (bytes memory) {
+        return PqzViewLib.singleStatement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
     }
 
     /// @notice The burn (`amount > 0`) or refresh (`amount = 0`, `recipient = 0`) statement.
@@ -443,43 +439,87 @@ abstract contract PqzLayer is MetaTokenBase {
     ///         returns 64-bit lanes), used only when it hashes to `accHash`, else ignored (plan 5h D5).
     function _mtxConfidentialTransferBody(
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        return _multi(_envTransfer(_defaultMode()), t, proof, pqzAuth, accHint, pqzVerdict);
+        return _multi(
+            _envTransfer(_defaultMode()),
+            _named(auditorUA, auditorKeyVersion, auditorCheck),
+            t,
+            proof,
+            pqzAuth,
+            accHint,
+            pqzVerdict
+        );
     }
 
     function _mtxConfidentialTransferCompactBody(
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        return _multi(_envTransfer(ZetherTypes.TransferMode.HASH), t, proof, pqzAuth, accHint, pqzVerdict);
+        return _multi(
+            _envTransfer(ZetherTypes.TransferMode.HASH),
+            _named(auditorUA, auditorKeyVersion, auditorCheck),
+            t,
+            proof,
+            pqzAuth,
+            accHint,
+            pqzVerdict
+        );
     }
 
     /// @notice The single-recipient transfer, op 1 `R_TX` / `R_TX0` (§7.4), in the token's default form.
     function _mtxConfidentialTransferSingleBody(
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        return _single(_envTransfer(_defaultMode()), t, proof, pqzAuth, accHint, pqzVerdict);
+        return _single(
+            _envTransfer(_defaultMode()),
+            _named(auditorUA, auditorKeyVersion, auditorCheck),
+            t,
+            proof,
+            pqzAuth,
+            accHint,
+            pqzVerdict
+        );
     }
 
     function _mtxConfidentialTransferSingleCompactBody(
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        return _single(_envTransfer(ZetherTypes.TransferMode.HASH), t, proof, pqzAuth, accHint, pqzVerdict);
+        return _single(
+            _envTransfer(ZetherTypes.TransferMode.HASH),
+            _named(auditorUA, auditorKeyVersion, auditorCheck),
+            t,
+            proof,
+            pqzAuth,
+            accHint,
+            pqzVerdict
+        );
     }
 
     /// @notice The signed forms (TS-D14, TS-D16) over the `UA*` structs (R36: native and derived ids): `args`, `proof` and
@@ -490,72 +530,132 @@ abstract contract PqzLayer is MetaTokenBase {
     function _mtxConfidentialTransferBody(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        bytes memory words = _multiWords(t, proof, accHint);
-        bytes memory data =
-            _multiData(IPqzToken.mtxConfidentialTransfer.selector, t, proof, pqzAuth, accHint, pqzVerdict);
-        bytes memory ret = _namedCallUA(UA_TRANSFER_TYPEHASH, e, words, data, auth);
-        return _ref(ret);
+        return _transferUA(
+            _multiData(
+                IPqzToken.mtxConfidentialTransfer.selector,
+                t,
+                auditorUA,
+                auditorKeyVersion,
+                auditorCheck,
+                proof,
+                pqzAuth,
+                accHint,
+                pqzVerdict
+            ),
+            PqzViewLib.multiWords.selector,
+            e,
+            UA_TRANSFER_TYPEHASH,
+            auth
+        );
     }
 
     function _mtxConfidentialTransferCompactBody(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        bytes memory words = _multiWords(t, proof, accHint);
-        bytes memory data =
-            _multiData(IPqzToken.mtxConfidentialTransferCompact.selector, t, proof, pqzAuth, accHint, pqzVerdict);
-        bytes memory ret = _namedCallUA(UA_TRANSFER_COMPACT_TYPEHASH, e, words, data, auth);
-        return _ref(ret);
+        return _transferUA(
+            _multiData(
+                IPqzToken.mtxConfidentialTransferCompact.selector,
+                t,
+                auditorUA,
+                auditorKeyVersion,
+                auditorCheck,
+                proof,
+                pqzAuth,
+                accHint,
+                pqzVerdict
+            ),
+            PqzViewLib.multiWords.selector,
+            e,
+            UA_TRANSFER_COMPACT_TYPEHASH,
+            auth
+        );
     }
 
     function _mtxConfidentialTransferSingleBody(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        bytes memory words = _singleWords(t, proof, accHint);
-        bytes memory data =
-            _singleData(IPqzToken.mtxConfidentialTransferSingle.selector, t, proof, pqzAuth, accHint, pqzVerdict);
-        bytes memory ret = _namedCallUA(UA_TRANSFER_SINGLE_TYPEHASH, e, words, data, auth);
-        return _ref(ret);
+        return _transferUA(
+            _singleData(
+                IPqzToken.mtxConfidentialTransferSingle.selector,
+                t,
+                auditorUA,
+                auditorKeyVersion,
+                auditorCheck,
+                proof,
+                pqzAuth,
+                accHint,
+                pqzVerdict
+            ),
+            PqzViewLib.singleWords.selector,
+            e,
+            UA_TRANSFER_SINGLE_TYPEHASH,
+            auth
+        );
     }
 
     function _mtxConfidentialTransferSingleCompactBody(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        bytes memory words = _singleWords(t, proof, accHint);
-        bytes memory data = _singleData(
-            IPqzToken.mtxConfidentialTransferSingleCompact.selector, t, proof, pqzAuth, accHint, pqzVerdict
+        return _transferUA(
+            _singleData(
+                IPqzToken.mtxConfidentialTransferSingleCompact.selector,
+                t,
+                auditorUA,
+                auditorKeyVersion,
+                auditorCheck,
+                proof,
+                pqzAuth,
+                accHint,
+                pqzVerdict
+            ),
+            PqzViewLib.singleWords.selector,
+            e,
+            UA_TRANSFER_SINGLE_COMPACT_TYPEHASH,
+            auth
         );
-        bytes memory ret = _namedCallUA(UA_TRANSFER_SINGLE_COMPACT_TYPEHASH, e, words, data, auth);
-        return _ref(ret);
     }
 
     /// @dev Op 1 in the form of `e.mode`; the token pays what the library moved. Round 3t (CTR-PQZ-0036, spec §6.1): the
     ///      verifier fee's payee checked with the beneficiary before effects (CTR-AS-0025), paid after txFee.
     function _single(
         PqzCore.Env memory e,
+        bytes32[3] memory named,
         IPqzToken.PqzTransferArgs calldata t,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
@@ -568,7 +668,7 @@ abstract contract PqzLayer is MetaTokenBase {
         _regName(PqzCore.verifierPayee());
         _pullShieldIn(t.shieldIn);
         PqzCore.Paid memory f;
-        (r, f) = PqzTransferLib.transfer(e, t, accHint, proof, pqzAuth, pqzVerdict);
+        (r, f) = PqzTransferLib.transfer(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
         _payFees(f, f.fee - f.verifierFee);
     }
 
@@ -576,6 +676,7 @@ abstract contract PqzLayer is MetaTokenBase {
     ///      `decoyFee` to EVERY leg (the real recipient too; owner 2026-10-20).
     function _multi(
         PqzCore.Env memory e,
+        bytes32[3] memory named,
         IPqzToken.PqzMultiArgs calldata t,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
@@ -588,7 +689,7 @@ abstract contract PqzLayer is MetaTokenBase {
         _regName(PqzCore.verifierPayee());
         _pullShieldIn(t.shieldIn);
         PqzCore.Paid memory f;
-        (r, f) = PqzTransferLib.transferMulti(e, t, accHint, proof, pqzAuth, pqzVerdict);
+        (r, f) = PqzTransferLib.transferMulti(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
         _payFees(f, f.fee - f.verifierFee - f.legs * f.decoyFee);
         if (f.decoyFee != 0) {
             for (uint256 j; j < f.legs; ++j) {
@@ -597,44 +698,60 @@ abstract contract PqzLayer is MetaTokenBase {
         }
     }
 
-    // What a signed entry hashes (TS-D17) and the op's call.
-
-    function _multiWords(IPqzToken.PqzMultiArgs calldata t, bytes calldata proof, bytes calldata accHint)
-        private
-        pure
-        returns (bytes memory)
-    {
-        return abi.encode(PqzViewLib.hashMulti(t), keccak256(proof), keccak256(accHint));
+    /// @dev A signed payment's self-call and the entry reference it returned. The order of the parameters keeps every caller,
+    ///      twelve stack slots of its own, within the legacy code generator's reach.
+    function _payUA(
+        bytes memory data,
+        bytes memory words,
+        MetaTxLib.UAEnvelope calldata e,
+        bytes32 typehash,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32) {
+        return _ref(_namedCallUA(typehash, e, words, data, auth));
     }
 
-    function _singleWords(IPqzToken.PqzTransferArgs calldata t, bytes calldata proof, bytes calldata accHint)
-        private
-        pure
-        returns (bytes memory)
-    {
-        return abi.encode(PqzViewLib.hashTransfer(t), keccak256(proof), keccak256(accHint));
+    function _transferUA(
+        bytes memory data,
+        bytes4 words,
+        MetaTxLib.UAEnvelope calldata e,
+        bytes32 typehash,
+        IUARegistry.UASig calldata auth
+    ) private returns (bytes32) {
+        return _ref(_namedCallUA(typehash, e, _libAnswer(address(PqzViewLib), words), data, auth));
     }
+
+    // The op's call; what a signed entry hashes (TS-D17) is its library's `…Words`.
 
     function _multiData(
         bytes4 sel,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private pure returns (bytes memory) {
-        return abi.encodeWithSelector(sel, t, proof, pqzAuth, accHint, pqzVerdict);
+        return abi.encodeWithSelector(
+            sel, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     function _singleData(
         bytes4 sel,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private pure returns (bytes memory) {
-        return abi.encodeWithSelector(sel, t, proof, pqzAuth, accHint, pqzVerdict);
+        return abi.encodeWithSelector(
+            sel, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     /// @dev The entry reference the self-call returned.
@@ -674,21 +791,12 @@ abstract contract PqzLayer is MetaTokenBase {
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes memory) {
-        (bytes memory words, bytes memory data) = _unshieldCall(b, p, proof, pqzAuth, accHint, pqzVerdict);
-        return _namedCallUA(UA_UNSHIELD_TYPEHASH, e, words, data, auth);
-    }
-
-    function _unshieldCall(
-        IPqzToken.PqzBurnArgs calldata b,
-        IPqzToken.Payout calldata p,
-        bytes calldata proof,
-        IUARegistry.UASig calldata pqzAuth,
-        bytes calldata accHint,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) private pure returns (bytes memory, bytes memory) {
-        return (
-            abi.encode(PqzViewLib.hashBurn(b), p.amount, p.recipient, keccak256(proof), keccak256(accHint)),
-            abi.encodeCall(IPqzToken.mtxUnshield, (b, p.amount, p.recipient, proof, pqzAuth, accHint, pqzVerdict))
+        return _namedCallUA(
+            UA_UNSHIELD_TYPEHASH,
+            e,
+            _libAnswer(address(PqzViewLib), PqzViewLib.burnWords.selector),
+            abi.encodeCall(IPqzToken.mtxUnshield, (b, p.amount, p.recipient, proof, pqzAuth, accHint, pqzVerdict)),
+            auth
         );
     }
 
@@ -791,9 +899,15 @@ abstract contract PqzLayer is MetaTokenBase {
             : ZetherTypes.TransferMode.BUNDLE;
     }
 
+    /// @dev An op 1 or op 7 payment's: its form.
     function _envTransfer(ZetherTypes.TransferMode mode) internal view returns (PqzCore.Env memory e) {
         e = _env();
         e.mode = mode;
+    }
+
+    /// @dev The auditor a payment names (ABS-0001), as the libraries read it and the authority signs it.
+    function _named(bytes32 auditorUA, uint64 keyVersion, uint8 check) internal pure returns (bytes32[3] memory) {
+        return [auditorUA, bytes32(uint256(keyVersion)), bytes32(uint256(check))];
     }
 
     /// @dev `units · shieldScale` public units of the signer (a derived UA signer: its UA-ledger balance) to

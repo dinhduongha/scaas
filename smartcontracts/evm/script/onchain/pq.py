@@ -1236,7 +1236,7 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
         )
         pl = list(pl)
         pl[6] = E.DEC_FEE - k
-        data = E.cd(E.API["transfer"], [E.MULTI_T] + E.AUTH_T + [E.SV_T], pl, proof, auth, hint, sv)
+        data = E.cd(E.API["transfer"], [E.MULTI_T] + E.PAY_T + [E.SV_T], pl, *E.K.NO_AUDITOR, proof, auth, hint, sv)
         neg(sd.addr, tf, data, AUTH_REJ, f"pqVF direct op 7 resubmitted with d {E.DEC_FEE - k} after Δvf = {2 * k:+}")
         set_fee(
             tf, "pqVF", VF, "back to vf", ["VerifierFeeSet"] if nxt > VF else ["VerifierFeeProposed", "VerifierFeeSet"]

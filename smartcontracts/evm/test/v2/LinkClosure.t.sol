@@ -42,6 +42,8 @@ import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
+import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
+import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
@@ -104,7 +106,9 @@ contract LinkClosureTest is Test {
         "PoseidonBls",
         "ZetherPoolSpendLib",
         "RoleHolderLevelLib",
-        "GovernanceRouterLib"
+        "GovernanceRouterLib",
+        "PqzAuditorLib",
+        "FaceLedgerLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -146,6 +150,8 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
         if (h == keccak256("RoleHolderLevelLib")) return address(RoleHolderLevelLib);
         if (h == keccak256("GovernanceRouterLib")) return address(GovernanceRouterLib);
+        if (h == keccak256("PqzAuditorLib")) return address(PqzAuditorLib);
+        if (h == keccak256("FaceLedgerLib")) return address(FaceLedgerLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -509,7 +515,10 @@ contract LinkClosureTest is Test {
     /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
     /// link reference; pqz-pool L2 Task 6: 0 -> 1) and in `PqzPoolDepositLib` (exactly 1, -> `PqzPoolStmtLib.noteIn`, step 2's
     /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1) and in `PqzPoolTaxLib` (exactly 2, -> `ConfTaxLib`'s
-    /// `requireLive` and `requireTerms`, its link reference; pqz-tax PC4).
+    /// `requireLive` and `requireTerms`, its link reference; pqz-tax PC4). CTR-GOV-0037 (the verdict's check and the named
+    /// auditor's checks in linked libraries, each its own link reference): `PqzAuditorLib` new, 1 (-> `GovernanceLib.useLimited`);
+    /// `PqzBurnLib` 0 -> 1 and `PqzPoolDepositLib` 1 -> 2 (-> `PqzPoolStmtLib.requireVerdict`); `PqzTransferLib`, `PqzTaxLib`
+    /// and `PqzViewLib` 0 -> 2 (-> `PqzPoolStmtLib` as before, -> `PqzAuditorLib.landing`).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -528,13 +537,14 @@ contract LinkClosureTest is Test {
                 ? 7
                 : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
-                    || h == keccak256("PqzPoolTaxLib")
+                    || h == keccak256("PqzPoolTaxLib") || h == keccak256("PqzPoolDepositLib")
+                    || h == keccak256("PqzTransferLib") || h == keccak256("PqzTaxLib") || h == keccak256("PqzViewLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
-                        || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
-                        || h == keccak256("ConfTaxLib")
+                        || h == keccak256("PqzStateLib") || h == keccak256("PqzAuditorLib")
+                        || h == keccak256("ConfTaxLib") || h == keccak256("PqzBurnLib")
                         ? 1
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

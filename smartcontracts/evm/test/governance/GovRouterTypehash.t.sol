@@ -465,6 +465,60 @@ contract GovRouterTypehashTest is Test {
         );
     }
 
+    /// The auditor list (ABS-0003 to ABS-0006): the six bit-32 ops and the list's consent, each by its type string and its value.
+    function test_auditorListTypehashesArePinned() public pure {
+        assertEq(
+            T.UA_ENROL_AUDITOR_UA,
+            keccak256(
+                "UAEnrolAuditorUA(bytes32 from,address target,bytes32 auditor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_ENROL_AUDITOR_UA, 0xe21517bbfb656e7e72989d2df947d7961da8349f5f77666e9c1ab4697b3711b4);
+        assertEq(
+            T.UA_ENABLE_AUDITOR,
+            keccak256(
+                "UAEnableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_ENABLE_AUDITOR, 0x5b077b82581d93cbb8ca108a4c31cf1efe7778f84c3333037a201711c355dd16);
+        assertEq(
+            T.UA_DISABLE_AUDITOR,
+            keccak256(
+                "UADisableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_DISABLE_AUDITOR, 0xc722c5427bbf1e8b63de133b54cd62946e0d6d06814c91992a5b97018e432407);
+        assertEq(
+            T.UA_SET_UA_AUDITOR,
+            keccak256(
+                "UASetUaAuditor(bytes32 from,address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_UA_AUDITOR, 0x89012f5a77dd24b8d5625f0fc2cf8f8b6c1c56f4385e832ad115bb11a7d20dbc);
+        assertEq(
+            T.UA_SET_UA_AUDITOR_GROUP,
+            keccak256(
+                "UASetUaAuditorGroup(bytes32 from,address target,bytes32 ua,uint32 group,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_UA_AUDITOR_GROUP, 0x42a99fdf3c755b389422033e2d75cefd202c4f75442aa3ec82ea33e87e921224);
+        assertEq(
+            T.UA_SET_GROUP_AUDITOR,
+            keccak256(
+                "UASetGroupAuditor(bytes32 from,address target,uint32 group,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_GROUP_AUDITOR, 0x8738a1d58ea22e015021bb72855810f5e90766279ed174742ab9caeef73dc9ac);
+        assertEq(
+            AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
+            keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)")
+        );
+        assertEq(
+            AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
+            0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03
+        );
+    }
+
     function test_UASetProofStoreTypehashIsPinned() public pure {
         assertEq(
             T.UA_SET_PROOF_STORE,

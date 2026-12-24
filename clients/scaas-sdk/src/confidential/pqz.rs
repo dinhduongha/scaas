@@ -179,8 +179,9 @@ struct Rest {
     acc_words: Vec<W>,
     pending: Vec<(u64, W)>,
     blobs: Vec<([u8; 20], Vec<u8>)>,
-    /// each of `others`, then the auditor (when the token has one): its UA, current key record and the record's code
-    keys: Vec<(W, W, Vec<u8>)>,
+    /// each of `others`, then the auditor (when the token has one): its UA, current key version, that key's record and the
+    /// record's code
+    keys: Vec<(W, u64, W, Vec<u8>)>,
     /// `verifierFee`'s word (read on an `OFFCHAIN` token only)
     verifier_fee: W,
 }
@@ -210,8 +211,8 @@ pub(crate) struct PqzRead {
     pub registry: [u8; 20],
     /// the key of each of the plan's `others`, in order
     pub keys: Vec<Vec<u8>>,
-    /// the auditor's UA and key, when the token names one and its mode is not `NONE`
-    pub auditor: Option<(W, Vec<u8>)>,
+    /// the auditor's UA, current key version and that key, when the token names one and its mode is not `NONE`
+    pub auditor: Option<(W, u64, Vec<u8>)>,
     /// the token's `verifierFee` (`OFFCHAIN`), else 0
     pub verifier_fee: u64,
 }
@@ -290,7 +291,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         } else {
             pool.code_at(at, Address::from(ptr)).await?.to_vec()
         };
-        keys.push((u, record, code));
+        keys.push((u, cur, record, code));
     }
     let verifier_fee = if field(&slot0, "pqzVerifyMode") == 1 {
         tok(ns("verifierFee")).await?
@@ -389,7 +390,7 @@ fn check(
     // the second set: each named UA's current key usable as the token reads it (`_creditKey`: proven, or an `OFFCHAIN` token,
     // and `0x00 ‖ pk` of the set's length), else the recipient is unregistered
     let mut keys = Vec::with_capacity(x.keys.len());
-    for (_, record, code) in &x.keys {
+    for (_, _, record, code) in &x.keys {
         let ok = (record[11] == 1 || offchain)
             && code.len() == pqz_set().pk_len + 1
             && code.first() == Some(&0);
@@ -401,8 +402,9 @@ fn check(
         );
     }
     let auditor = (x.keys.len() > others && field(&x.slot0, "auditorMode") != 0)
-        .then(|| x.keys.last().map(|k| k.0).zip(keys.pop()))
-        .flatten();
+        .then(|| x.keys.last().zip(keys.pop()))
+        .flatten()
+        .map(|(a, k)| (a.0, a.1, k));
     Ok(PqzRead {
         block,
         words,

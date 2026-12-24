@@ -164,7 +164,8 @@ fn typed_ops_json_rows() {
     // -> (122, 157), `UAPqzPoolDepositHidden`; pqz-tax C7: -> (128, 163), the router's six ops of the confidential tax configuration
     // pqz-tax C9, C10: -> (130, 165), `PqzTaxAuth`, `UAPqzPayWithTax`
     // CTR-GOV-0038: -> (131, 166), `UASetRoleHolderLevel`
-    assert_eq!((ops, rows), (131, 166));
+    // ABS-0003 to ABS-0006: -> (138, 173), `AuditorListConsent` and the router's six ops of the auditor list
+    assert_eq!((ops, rows), (138, 173));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes

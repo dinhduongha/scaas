@@ -169,6 +169,8 @@ Create `test/pqz/PqzAuditorList.t.sol`; taxed cases in `test/as/confidential/Pqz
   table goes to `runs/<date>-pqz-gate-<sets>-summary.txt`. `vectors/pqz-pool/<set>/typed-signer.json` holds `PqzAuth`
   digests too (the three words 0): the stage `signed` of `clientkeys/scripts/pqz-pool-vectors.mjs`, which only hashes,
   writes it locally at `n2304-kmax4096` and in the same CI step at the two other pool sets.
+  `step1.json` and `seeds.json` beside it name the sha256 of `statement_transfer.json` in their `inputs`: the same step
+  writes them too, no row moved.
 - [ ] **Step 4: Commit.** Mutants (the six ABS-0014 names, and one for the key word): the list check dropped; the
   version comparison dropped; the flag read as 0; the other side checked; a level skipped; a disabled auditor not
   skipped; the key word not read.

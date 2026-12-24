@@ -776,7 +776,7 @@ pub fn sign_scaas(
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
         // checked through the registry, never the digest itself: a native id signs the registry-domain `UAAuth` digest
         // ([`sign_auditor_consent_native`] for a consent)
-        if td.primary_type() == "AuditorConsent" {
+        if matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent") {
             return Err(Error::Argument);
         }
         return Ok(crate::ua_portable::UASig {
@@ -819,8 +819,8 @@ pub(super) fn pool_struct(td: &TypedData) -> bool {
         || td.names_word(&crate::pqz_pool_sink())
 }
 
-/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2): the PQZ token checks it
-/// through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
+/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2) or to a token's list
+/// (`AuditorListConsent`, ABS-0006), each named by the caller's `expect`: the PQZ token checks it through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
 /// so the key signs `UAAuth(id, auditor-consent, digest)` under the registry's domain `registry` over the consent's typed
 /// digest, never that digest bare: `{"", r ‖ s ‖ v, []}`. Checked against `expect` as [`sign_scaas`] checks a UA key
 /// (`PolicyRefused`, nothing signed); `Argument` for a key other than a native EVM key, another primary type, or a consent
@@ -832,7 +832,7 @@ pub fn sign_auditor_consent_native(
     registry: &crate::Domain,
 ) -> Result<crate::ua_portable::UASig> {
     if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
-        || td.primary_type() != "AuditorConsent"
+        || !matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent")
     {
         return Err(Error::Argument);
     }
@@ -871,7 +871,7 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         | "UAInvalidateNonces" => "trade",
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
-        "AuditorConsent" => "auditor-consent",
+        "AuditorConsent" | "AuditorListConsent" => "auditor-consent",
         "ZetherPoolDepositPublic"
         | "ZetherPoolDepositHidden"
         | "ZetherPoolRagequit"

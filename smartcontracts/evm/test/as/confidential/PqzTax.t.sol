@@ -39,12 +39,21 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
+import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed, T_NAMED} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// The enveloped form alone, so `abi.encodeCall` can name it.
 interface IPayWithTaxSigned {
     function mtxConfidentialPayWithTax(
         MetaTxLib.UAEnvelope calldata e,
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -244,7 +253,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             vm.mockCall(address(reg), abi.encodeCall(IUARegistry.pqzKeyOf, (who[i])), abi.encode(i + 1, ptr, kh, true));
         }
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
-        _checkLanded(t, _land(t));
+        // the auditor is signed at its own version 4 (ABS-0001)
+        bytes32 ref = _tax().mtxConfidentialPayWithTax(t, aud, 4, 0, PROOF, _pqAuth(), "", noVerdict());
+        _checkLanded(t, ref);
         for (uint64 i; i < 3; ++i) {
             assertEq(tok.pqzAccount(who[i], i + 1).pendingCount, 1, "the current version's ledger");
             assertEq(tok.pqzAccount(who[i], 0).pendingCount, 0, "not version 0's");
@@ -390,14 +401,16 @@ abstract contract PqzTaxBase is PqzTaxFixture {
     string internal constant BLOCK =
         "bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash";
 
+    string internal constant NAMED = ",bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+
     /// `PqzTaxAuth` is `PqzAuth`'s fields from `op` to `memoHash` letter for letter, then the block words with the types of the
-    /// call's own parameters, `taxClass`, `bodyHash`, `proofHash`.
+    /// call's own parameters, `taxClass`, `bodyHash`, `proofHash`, and as in `PqzAuth` the named auditor last (ABS-0010).
     function test_PqzTaxAuthTypehashIsPinned() public view {
         string memory head =
             "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash";
         assertEq(
             PqzCore.AUTH_TYPEHASH,
-            keccak256(bytes(string.concat("PqzAuth(", head, ",bytes32 bodyHash,bytes32 proofHash)"))),
+            keccak256(bytes(string.concat("PqzAuth(", head, ",bytes32 bodyHash,bytes32 proofHash", NAMED, ")"))),
             "PqzAuth's own part"
         );
         assertEq(
@@ -405,15 +418,21 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             keccak256(
                 bytes(
                     string.concat(
-                        "PqzTaxAuth(", head, ",", BLOCK, ",uint8 taxClass,bytes32 bodyHash,bytes32 proofHash)"
+                        "PqzTaxAuth(",
+                        head,
+                        ",",
+                        BLOCK,
+                        ",uint8 taxClass,bytes32 bodyHash,bytes32 proofHash",
+                        NAMED,
+                        ")"
                     )
                 )
             )
         );
-        assertEq(PqzTaxLib.TAX_AUTH_TYPEHASH, 0xc0456079313528b4f4c5b2d6eb1ff932a18cf51c5a906f9f82ca9c1de60e2461);
+        assertEq(PqzTaxLib.TAX_AUTH_TYPEHASH, 0x9f10be21d01606aea342a2980812596bdc608471da442c10fe8293b594686a75);
         assertEq(
             VM.parseJsonBytes32(vm.readFile(TYPED_OPS), ".ops.UAPqzPayWithTax.typehash"),
-            0x171d4e0934ade1924c9923822e613e50c9fe25c0ae705095775d381dd1416443,
+            0x0fd8c4d657ff0dbfb55c40f310f458fc47439b1ec48bda35765e95e293a7934d,
             "UAPqzPayWithTax"
         );
         assertEq(PqzTaxLib.PURPOSE_PQZ_TAX_AUTH, TAX_PURPOSE);
@@ -432,9 +451,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         return typedDigest(
             address(tok),
             "UAPqzPayWithTax",
-            _argFields(true, "PqzPayWithTaxArgs", ""),
+            _argFields(true, "PqzPayWithTaxArgs", T_NAMED),
             string.concat(",", T_ARGS),
-            _msgOf(u, _argMsg(payJson(t), "", PROOF, ""))
+            _msgOf(u, _argMsg(payJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), PROOF, ""))
         );
     }
 
@@ -443,8 +462,19 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t,
         IUARegistry.UASig memory sig
     ) internal {
-        IPayWithTaxSigned(address(tok))
-            .mtxConfidentialPayWithTax(u, t, PROOF, _pqAuth(), "", sig, _verdictOf(t, _uaBindingOf(tok, u)));
+        IPqzToken.PqzSignedVerdict memory v = _verdictOf(t, _uaBindingOf(tok, u));
+        _signedAs(u, t, PqzNamed.aud(address(tok), t), sig, v);
+    }
+
+    function _signedAs(
+        MetaTxLib.UAEnvelope memory u,
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t,
+        bytes32 a,
+        IUARegistry.UASig memory sig,
+        IPqzToken.PqzSignedVerdict memory v
+    ) private {
+        IPayWithTaxSigned x = IPayWithTaxSigned(address(tok));
+        x.mtxConfidentialPayWithTax(u, t, a, 0, 0, PROOF, _pqAuth(), "", sig, v);
     }
 
     /// PTX-0030 (`test_direct_and_relayed_sameCalldata`, `test_relayed_feeZero`): the enveloped form at an outer fee of 0 lands
@@ -467,7 +497,10 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         t = _pay(false, true, true, 2);
         MetaTxLib.UAMetaTransaction memory m;
         (m.from, m.batch, m.nonce, m.validUntil) = (u.from, u.batch, 1, u.validUntil);
-        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, PROOF, _pqAuth(), "", noVerdict()));
+        m.data = abi.encodeCall(
+            IPqzTaxedPayment.mtxConfidentialPayWithTax,
+            (t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", noVerdict())
+        );
         tok.mtxExecute(m, _uaSig(ecdsa(PK, tok.mtxDigest(m))));
         assertEq(tok.pqzAccount(alice, 0).sendCounter, 2, "the direct calldata, relayed");
         MetaTxLib.UAMetaTransaction[] memory ms = new MetaTxLib.UAMetaTransaction[](1);
@@ -481,7 +514,8 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         );
         tok.mtxBatch(ms, sigs);
         m.data = abi.encodeCall(
-            IPayWithTaxSigned.mtxConfidentialPayWithTax, (u, t, PROOF, _pqAuth(), "", _pqAuth(), noVerdict())
+            IPayWithTaxSigned.mtxConfidentialPayWithTax,
+            (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", _pqAuth(), noVerdict())
         );
         (ms[0], sigs[0]) = (m, _uaSig(ecdsa(PK, tok.mtxDigest(m))));
         vm.expectRevert(
@@ -516,7 +550,10 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         t = _pay(false, true, true, 2);
         MetaTxLib.UAMetaTransaction memory m;
         (m.from, m.batch, m.nonce, m.validUntil) = (did, u.batch, 1, u.validUntil);
-        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, PROOF, _pqAuth(), "", noVerdict()));
+        m.data = abi.encodeCall(
+            IPqzTaxedPayment.mtxConfidentialPayWithTax,
+            (t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", noVerdict())
+        );
         vm.mockCall(address(reg), abi.encodeWithSelector(sel, did, UAKinds.PURPOSE_METATX, tok.mtxDigest(m)), "");
         tok.mtxExecute(m, _pqAuth());
         assertEq(tok.pqzAccount(alice, 0).sendCounter, 2, "the direct calldata, relayed");
@@ -542,6 +579,13 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         vm.expectRevert(err);
         this.signed_(u, t, sig);
         t.vFeeAuditor[5] ^= 0x01;
+        // ABS-0010: the auditor, its key version, the flag
+        vm.expectRevert(err);
+        this.named_(u, t, aud ^ bytes32(uint256(1)), 0, 0, sig);
+        vm.expectRevert(err);
+        this.named_(u, t, aud, 1, 0, sig);
+        vm.expectRevert(err);
+        this.named_(u, t, aud, 0, 1, sig);
         u.fee = 1;
         vm.expectRevert();
         this.signed_(u, t, sig);
@@ -558,7 +602,19 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t,
         IUARegistry.UASig memory sig
     ) external {
-        IPayWithTaxSigned(address(tok)).mtxConfidentialPayWithTax(u, t, PROOF, _pqAuth(), "", sig, noVerdict());
+        named_(u, t, PqzNamed.aud(address(tok), t), 0, 0, sig);
+    }
+
+    function named_(
+        MetaTxLib.UAEnvelope memory u,
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t,
+        bytes32 auditorUA,
+        uint64 version,
+        uint8 check,
+        IUARegistry.UASig memory sig
+    ) public {
+        IPayWithTaxSigned(address(tok))
+            .mtxConfidentialPayWithTax(u, t, auditorUA, version, check, PROOF, _pqAuth(), "", sig, noVerdict());
     }
 
     /// The allowlist has the direct form; the enveloped one is no inner call and in no batch.
@@ -571,7 +627,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         }
         assertTrue(found);
         assertEq(
-            bytes32(IPayWithTaxSigned.mtxConfidentialPayWithTax.selector), bytes32(bytes4(0xd512fa6b)), "the layer's"
+            bytes32(IPayWithTaxSigned.mtxConfidentialPayWithTax.selector), bytes32(bytes4(0x21aed76e)), "the layer's"
         );
     }
 
@@ -593,8 +649,11 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _authOnly(keccak256("scaas.ua.purpose.zether-auth.v1"), _authRef(st, 1));
         _refused(t, err);
         assertEq(UAKinds.PURPOSE_ZETHER_AUTH, keccak256("scaas.ua.purpose.zether-auth.v1"));
-        _authOnly(TAX_PURPOSE, _authRef(st, 1)); // control
-        _land(t);
+        _authOnly(TAX_PURPOSE, _authRef(st, 1));
+        IPqzTaxedPayment x_ = _tax(); // ABS-0010: another flag than the signed 0, which the state would pass
+        vm.expectRevert(err);
+        x_.mtxConfidentialPayWithTax(t, aud, 0, 1, PROOF, _pqAuth(), "", noVerdict());
+        _land(t); // control
     }
 
     // ------------------------------------------------------------------ the verdict (PTX-0021) and the proof
@@ -1248,8 +1307,8 @@ abstract contract PqzTaxBase is PqzTaxFixture {
 
     // ------------------------------------------------------------------ the shared rows (`typed_ops.json`)
 
-    /// The `PqzTaxAuth` row: its own domain and signature, and its struct hash from the 32 statement words, the class and the
-    /// two hashes, each by its name.
+    /// The `PqzTaxAuth` row: its own domain and signature, and its struct hash from the 32 statement words, the class, the
+    /// two hashes and the named auditor's three words, each by its name.
     function test_typedOpsVectors_PqzTaxAuth() public view {
         string memory j = vm.readFile(TYPED_OPS);
         checkRow(j, "PqzTaxAuth", "pqz");
@@ -1258,13 +1317,14 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             string.concat(
                 "op,opTag,psid,chainId,token,registry,from,to,beneficiary,fee,amount,recipient,",
                 "sendCounter,p,validUntilBlock,auditorOn,shieldIn,chainUid,binding,salt,memoHash,payee,taxAccount,feePayee,",
-                "taxRateLo,taxFloor,taxRateHi,taxCap,minAmt,feeRateLo,feeFloor,payId,envHash,taxClass,bodyHash,proofHash"
+                "taxRateLo,taxFloor,taxRateHi,taxCap,minAmt,feeRateLo,feeFloor,payId,envHash,taxClass,bodyHash,proofHash,",
+                "auditorUA,auditorKeyVersion,auditorCheck"
             ),
             ","
         );
-        assertEq(f.length, 36);
+        assertEq(f.length, 39);
         bytes memory words = abi.encode(PqzTaxLib.TAX_AUTH_TYPEHASH);
-        for (uint256 i; i < 36; ++i) {
+        for (uint256 i; i < 39; ++i) {
             words = bytes.concat(words, _rowWord(j, msgField("PqzTaxAuth", f[i]), i));
         }
         assertEq(keccak256(words), VM.parseJsonBytes32(j, ".ops.PqzTaxAuth.structHash"));
@@ -1275,7 +1335,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         if (i == 15) return bytes32(uint256(VM.parseJsonBool(j, q) ? 1 : 0));
         if (
             i == 0 || i == 3 || i == 9 || i == 10 || (i > 11 && i < 15) || i == 16 || i == 19 || (i > 23 && i < 31)
-                || i == 33
+                || i == 33 || i > 36
         ) return bytes32(VM.parseJsonUint(j, q));
         return VM.parseJsonBytes32(j, q);
     }
