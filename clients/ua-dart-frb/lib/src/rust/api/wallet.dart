@@ -480,7 +480,7 @@ Future<UaPqzScopedKey> walletPqzScopedKey({
   required PlatformInt64 account,
   required PlatformInt64 index,
   required List<int> ua,
-  required int kind,
+  required PlatformInt64 kind,
   required List<int> chainUid,
   required List<int> token,
   required BigInt version,

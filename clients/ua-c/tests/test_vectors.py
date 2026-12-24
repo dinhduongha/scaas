@@ -325,7 +325,7 @@ def record_sig(r):
 
 class Vectors(unittest.TestCase):
     def test_table_groups_purposes_constants(self):
-        self.assertEqual(L.abi_version(), 8)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8
+        self.assertEqual(L.abi_version(), 9)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8; MOK-0014: 8 -> 9
         self.assertEqual(L.kind_count(), len(K["kinds"]))
         for i, r in enumerate(K["kinds"]):
             with self.subTest(r["name"]):
@@ -1765,8 +1765,8 @@ class WalletCase(unittest.TestCase):
 
 
 class WalletAbi(WalletCase):
-    def test_abi_version_is_8(self):
-        self.assertEqual(L.abi_version(), 8)
+    def test_abi_version_is_9(self):
+        self.assertEqual(L.abi_version(), 9)
 
     def test_features_bits(self):
         f = L.features()

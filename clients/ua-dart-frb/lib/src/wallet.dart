@@ -17,8 +17,8 @@ import 'rust/api/ua.dart' show UAError;
 import 'rust/api/wallet.dart' as g;
 import 'rust/api/wallet.dart' show SecretBytes;
 
-/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 8).
-const int kAbiVersion = 8;
+/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 9).
+const int kAbiVersion = 9;
 
 /// The bits of `scaas_ua_features()`.
 abstract final class UaFeature {

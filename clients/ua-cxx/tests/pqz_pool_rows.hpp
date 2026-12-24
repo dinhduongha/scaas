@@ -425,8 +425,13 @@ static json entries_bodies(const json &fx) {
 static void pqz_key_handles_in_their_slots() {
     json fx = qvec("entries-fixture.json"), ua = qvec("delivery.json")["payee"], q = entries_bodies(fx);
     json body = accepted("keyed", qdoor("keyed", merge(q, {{"ua", ua}}), qvspend(ua)));
-    auto auditor = W("pq_kat").pqzScopedKey(0, 0, bytes(ua), 0x0130, bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
+    auto auditor =
+        W("pq_kat").pqzScopedKey(0, 0, bytes(ua), 0x0130, bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
     EQ(auditor.pk() == bytes(body["pk"]), true, "the scope's own key");
+    auto msig = [&] {
+        W("pq_kat").pqzScopedKey(0, 0, bytes(ua), 0x0120, bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
+    };
+    EQ(code_of(msig), "UAArgument", "an msig's key is held, never derived (MOK-0014)");
     auto signer = W("pq_kat").uaKey(0x0131, 0, 0);
     auto pqz = W("pq_kat").pqzKey(0, 0);
     PqzPoolHandles hs[5]; // signers, auditor, PQZ, UA, none

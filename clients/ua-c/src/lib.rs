@@ -25,8 +25,9 @@ use ua::wallet as uw;
 
 /// Bumped on any breaking signature or layout change; compare with `scaas_ua_abi_version()`. 5 -> 6: ua-rs-sign T12. 6 -> 7:
 /// T26 A2-1, `current_json` after `accepted_json` in the container openers. 7 -> 8: ICP T1, `ScaasUaKind.lengths` holds
-/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two.
-pub const SCAAS_UA_ABI_VERSION: u32 = 8;
+/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two. 8 -> 9: `scaas_ua_wallet_pqz_scoped_key` takes
+/// the holder's `kind` after `ua32` (MOK-0014).
+pub const SCAAS_UA_ABI_VERSION: u32 = 9;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
 // The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
@@ -2266,7 +2267,7 @@ pub extern "C" fn scaas_ua_wallet_imported_ua_key(
 }
 
 /// A vault of label `manifest` (the manifest JSON), `native-import:<network>:<n>` (that imported key) or
-/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a PQZ key rebuilt by `scaas_ua_wallet_pqz_reconstruct`, its seed32) under
+/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a rebuilt PQZ key, its seed32) under
 /// `vault_passphrase` (the new-passphrase policy), as `scaas_ua_wallet_seal_vault`; SCAAS_UA_ERR_ARGUMENT for another label or a
 /// key the wallet does not hold. Each call makes a new vault (a size query too).
 #[no_mangle]
@@ -4204,7 +4205,7 @@ pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
         };
         #[cfg(not(feature = "pqz"))]
         {
-            let _ = (w, account, index, ua32, chain_uid32, token20, version);
+            let _ = (w, account, index, ua32, kind, chain_uid32, token20, version);
             Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
         }
     })
@@ -4950,7 +4951,7 @@ pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
     run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key `w` rebuilt (`scaas_ua_wallet_pqz_reconstruct`) or reopened from its `pqz-held:` vault, by its key hash
+/// The PQZ key `w` reopened from its `pqz-held:` vault, a backup or a link, by its key hash
 /// `pqz_key_hash32`: SCAAS_UA_ERR_ARGUMENT unless the manifest lists it and the wallet holds it (after unlock, open its vault
 /// first); SCAAS_UA_ERR_WALLET_LOCKED while locked. Account and index u32::MAX.
 #[no_mangle]
@@ -5065,8 +5066,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_version_is_8() {
-        assert_eq!(scaas_ua_abi_version(), 8);
+    fn abi_version_is_9() {
+        assert_eq!(scaas_ua_abi_version(), 9);
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.
@@ -5160,6 +5161,10 @@ mod tests {
             let u = ua.as_ptr();
             scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0130, u, ptr::null(), 1, o)
         });
+        // MOK-0014: an `msig`'s key is held, never derived
+        let (u, mut o) = (ua.as_ptr(), ptr::null_mut());
+        let msig = scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0120, u, ptr::null(), 1, &mut o);
+        assert_eq!((msig, o.is_null()), (SCAAS_UA_ERR_ARGUMENT, true));
         let kem = made(|o| scaas_ua_wallet_payment_kem_key(w, ua.as_ptr(), 2, 1, o));
         let none: *mut u8 = ptr::without_provenance_mut(0x10);
         let all: [*mut u8; 7] = [

@@ -126,17 +126,22 @@ void main() {
     final w = await W('pq_kat'), h = await pqzPoolHandlesNew(), key = await w.pqzKey(account: 0, index: 0);
     h.setPqz(k: key);
     eq((await free('poolLabel', body, h)).$1, 'Argument', 'a handle not taken');
-    Future<UaPqzScopedKey> scoped(BigInt v) => walletPqzScopedKey(
+    Future<UaPqzScopedKey> scoped(BigInt v, [int kind = 0x0130]) => walletPqzScopedKey(
       w: w,
       account: 0,
       index: 0,
       ua: Uint8List(32),
-      kind: 0x0130,
+      kind: kind,
       chainUid: Uint8List(32),
       token: const [],
       version: v,
     );
     eq(await codeOf(() => scoped((BigInt.one << 64) + BigInt.one)), 'UAArgument', 'a version outside u64');
+    eq(await codeOf(() => scoped(BigInt.one)), '', 'the control');
+    // MOK-0014: an `msig`'s key is held, never derived; a kind outside u16 is no kind, never its low half
+    for (final kind in [0x0120, 65536 + 0x0130]) {
+      eq(await codeOf(() => scoped(BigInt.one, kind)), 'UAArgument', '$kind');
+    }
     done();
   });
 

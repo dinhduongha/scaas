@@ -387,6 +387,8 @@ public partial class PoolTests
         var body = Ok("keyed", QDoor("keyed", Merge(q, O(("ua", ua))), QVSpend(ua)));
         var auditor = Keep(W("pq_kat").PqzScopedKey(0, 0, B(ua), 0x0130, B(fx["chainUid"]), B(t["address"]), 2));
         Assert.Equal(S(body["pk"]), "0x" + Convert.ToHexString(auditor.PublicKey()).ToLowerInvariant());
+        // MOK-0014: an msig's key is held, never derived
+        Assert.Equal("UAArgument", Code(() => W("pq_kat").PqzScopedKey(0, 0, B(ua), 0x0120, B(fx["chainUid"]), B(t["address"]), 2)));
         var signer = Keep(W("pq_kat").UAKey(0x0131, 0, 0));
         PqzPoolHandles?[] hs = [new(Signers: [signer]), new(AuditorKey: auditor), new(PqzKey: Keep(W("pq_kat").PqzKey(0, 0))), new(UAKey: signer), null];
         foreach (var (cmd, field, own) in new[] { ("poolSignAspRoot", "signAspRoot", 0), ("poolLinkRead", "linkRead", 1) })

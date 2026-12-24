@@ -530,6 +530,8 @@ func TestPqzPoolKeyHandlesInTheirSlots(t *testing.T) {
 	aud := must(f.wal.PqzScopedKey(0, 0, b32(ua), 0x0130, b32(fx["chainUid"]), &token, 2))
 	t.Cleanup(aud.Close)
 	eq(t, "the scope's own key", hx(must(aud.PublicKey())), body["pk"])
+	_, err := f.wal.PqzScopedKey(0, 0, b32(ua), 0x0120, b32(fx["chainUid"]), &token, 2)
+	eq(t, "an msig's key is held, never derived (MOK-0014)", errCode(err), "Argument")
 	pqz := must(f.wal.PqzKey(0, 0))
 	t.Cleanup(pqz.Close)
 	signer := f.key(f.wal, 0x0131, 0, 0)
