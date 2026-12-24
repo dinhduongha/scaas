@@ -329,18 +329,18 @@ impl PqzKeyHandle {
                 .with(&self.chain_uid, &c.token, |g| check_recipient(ok, g, leg))
                 .map_err(|_| Refused::Input(NOT_CHECKED))
         })?;
-        let digits = read.as_ref().map(|r| r.0);
+        let digits = read.as_ref().map(|r| r.d);
         let outcome = self.outcome(c.token, c.index, content, c.reads, digits);
         // the outcome is final: what follows is read out of an accepted credit and changes nothing above
         let reference = main.as_ref().and_then(|b| {
-            let (_, _, seed) = read.as_ref()?;
+            let seed = &read.as_ref()?.seed;
             b.ref_context(c.record, &self.chain_uid, &c.token)
                 .open(seed, b.sealed_ref?)
         });
         Ok(TaxChecked {
             outcome,
             leg,
-            other: read.as_ref().and_then(|r| r.1.as_ref().map(amount)),
+            other: read.as_ref().and_then(|r| r.other.as_ref().map(amount)),
             pay_id: main.map(|b| b.pay_id),
             reference,
         })

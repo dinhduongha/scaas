@@ -13,6 +13,8 @@ publish = false
 pqz-ffi = { path = "../../ffi", default-features = false, features = ["pqzl-rust"] }
 pqzh-ligero = { path = "../../pqzh/ligero", default-features = false, features = ["stage-clock"] }
 pqz-stmt = { path = "../../stmt" }
+# src/bin/op_verify.rs: the verifier service's entry, which also serves an opening token's split ids
+pqz-offchain = { path = "../../ffi/offchain", default-features = false }
 
 [features]
 default = ["set-n2304-kmax4096"]
