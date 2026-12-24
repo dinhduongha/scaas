@@ -3,8 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 33 but for what waits.
-Waiting: Task 34's run on a machine with no other heavy work; Task 15's close for the custody confirmation of the PQZ L3 round;
+**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 34 but for what waits.
+Waiting: Task 34's run (its two cases compile, not run yet) on a machine with no other heavy work; Task 15's close for the custody confirmation of the PQZ L3 round;
 Task 27's two auditor histories with a proved copy for the vectors' generator; Task 35 for CI and the owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record

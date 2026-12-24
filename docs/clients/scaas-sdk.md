@@ -548,8 +548,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0).
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
-A Zether UA's own published request, and a group kind's or an `msig`'s deposit, exit, exclusion and ASP root, are refused
-(`Argument`). After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`).
+A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and
+ASP root, are refused (`Argument`); an `msig` excludes, the one UA kind the contract gives `FREEZE` to. After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`).
 PLANNED: the custody confirmation of the PQZ L3 round.
 
 <a id="CLI-SDK-0040"></a>**CLI-SDK-0040** — **A preview of a decrypting operation shows in no request and leaves nothing behind**

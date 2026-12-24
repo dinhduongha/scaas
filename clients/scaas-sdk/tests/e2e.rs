@@ -29,6 +29,9 @@ const PASS: &str = "river-otter-7 ünï";
 #[path = "common/anvil.rs"]
 mod anvil_chain;
 use anvil_chain::*;
+#[cfg(feature = "zether-anon")]
+#[path = "common/fake_http.rs"]
+mod fake_http;
 
 #[allow(dead_code)]
 /// `req` reviewed, then signed (ZAP-0077).
@@ -260,7 +263,24 @@ async fn register_with_sdk(
     account: u32,
     kem: bool,
 ) -> String {
-    use scaas_sdk::account::{Register, RegisterAttrs};
+    let attrs = scaas_sdk::account::RegisterAttrs {
+        pqz_key: false,
+        kem,
+        payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
+    };
+    register_attrs(sdk, seed, kind, account, attrs).await
+}
+
+/// As [`register_with_sdk`], with `attrs`.
+#[cfg(feature = "account")]
+async fn register_attrs(
+    sdk: &Arc<Sdk>,
+    seed: &str,
+    kind: u16,
+    account: u32,
+    attrs: scaas_sdk::account::RegisterAttrs,
+) -> String {
+    use scaas_sdk::account::Register;
     let acc = sdk.account();
     let writes = reviewed_and_signed(
         &acc,
@@ -272,11 +292,7 @@ async fn register_with_sdk(
                 index: 0,
             },
             chain: "anvil".into(),
-            attrs: RegisterAttrs {
-                pqz_key: false,
-                kem,
-                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
-            },
+            attrs,
             payer: KeyRef::Native {
                 seed: seed.into(),
                 network: "evm".into(),
@@ -307,10 +323,21 @@ async fn register_with_sdk(
 fn zether_token(rpc: &str, factory: &str, holder: &str) -> String {
     let z = format!("0x{}", "00".repeat(32));
     let a = format!("0x{}", "00".repeat(20));
+    let off = format!("(2,[],0,false,0,{z},0)");
+    let reg = format!("({a},0,0,{z},{z})");
+    zether_token_of(rpc, factory, holder, ["2", "1", &z, &z, &off, &reg])
+}
+
+/// As [`zether_token`], of `[kind, features, admin, issuer, zetherPool, regulated]`.
+#[cfg(feature = "zether")]
+fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) -> String {
+    let [kind, features, admin, issuer, pool, reg] = of;
+    let z = format!("0x{}", "00".repeat(32));
+    let a = format!("0x{}", "00".repeat(20));
     let cfg = format!(
-        "(Zether e2e,zE2E,6,1,0,{z},({z},{z},{z},{z},{z},{z}),1000000,{holder},[],(0,0),\
+        "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
          (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
-         (2,[],0,false,0,{z},0)),0,{a},0,0,({a},0,0,{z},{z}))"
+         {pool}),0,{a},0,0,{reg})"
     );
     let init = cast(&[
         "abi-encode",
@@ -322,7 +349,7 @@ fn zether_token(rpc: &str, factory: &str, holder: &str) -> String {
     ]);
     let sig = "createToken(uint8,uint64,bytes,bytes32)";
     let salt = format!("0x{}", "5a".repeat(32));
-    let base = ["--rpc-url", rpc, factory, sig, "2", "1", &init, &salt];
+    let base = ["--rpc-url", rpc, factory, sig, kind, "1", &init, &salt];
     let t = cast(&[&["call", "--from", DEPLOYER_ADDRESS][..], &base[..]].concat());
     cast(&[&["send", "--private-key", DEPLOYER][..], &base[..]].concat());
     format!("0x{}", &t[t.len() - 40..]).to_ascii_lowercase()
@@ -2939,4 +2966,601 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         regular: None,
     });
     rows
+}
+
+/// `x` as a native id: `0x` + 24 zeros + the address.
+#[cfg(feature = "zether-anon")]
+fn padded(x: &str) -> String {
+    format!("0x{}{}", "00".repeat(12), x[2..].to_ascii_lowercase())
+}
+
+/// A local gateway fixture (L4 Task 34): it lists `token` with every priced entry at fee [`PoolGate::FEE`] and the fee-0
+/// ones, serves the vectors' transcript, builds each posted entry's calldata from its named fields and sends it on anvil by
+/// the deployer, whom it names as its relayer. No node: the real node's run is another.
+#[cfg(feature = "zether-anon")]
+struct PoolGate {
+    url: String,
+    token: Arc<std::sync::Mutex<String>>,
+    /// `(entry, intent id)` of each post, as sent
+    posts: Arc<std::sync::Mutex<Vec<(String, String)>>>,
+}
+
+#[cfg(feature = "zether-anon")]
+impl PoolGate {
+    const FEE: &'static str = "2";
+
+    async fn new(rpc: &str, uid: &str) -> PoolGate {
+        use serde_json::{json, Value};
+        let token: Arc<std::sync::Mutex<String>> = Arc::default();
+        let posts: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
+        let (t, sent, rpc, uid) = (token.clone(), posts.clone(), rpc.to_owned(), uid.to_owned());
+        let answer = move |_: &str, path: &str, body: &[u8]| -> (u16, Vec<u8>) {
+            let t = t.lock().unwrap().clone();
+            let out = |s: u16, v: Value| (s, serde_json::to_vec(&v).unwrap());
+            if path == "/transcript" {
+                return (200, transcript());
+            }
+            if path == "/v1/gateway" {
+                let fee = PoolGate::FEE;
+                let pool = json!({"token": t, "design": "zether", "relayer": padded(DEPLOYER_ADDRESS),
+                    "fee_min": {"withdraw": fee, "withdraw_hidden": fee, "deposit_hidden": fee},
+                    "fee0_entries": ["mtxPoolDepositPublic", "mtxPoolRagequit"]});
+                return out(
+                    200,
+                    json!({"api": 1, "chains": [{"chain": 31337, "chain_key": "evm:31337", "chain_uid": uid,
+                        "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]}),
+                );
+            }
+            if let Some(id) = path.strip_prefix("/v1/intents/") {
+                return match sent.lock().unwrap().iter().any(|(_, i)| i == id) {
+                    true => out(200, json!({"intent_id": id, "state": "sent"})),
+                    false => out(404, json!({"code": "NOT_FOUND"})),
+                };
+            }
+            assert_eq!(path, "/v1/op");
+            let body: Value = serde_json::from_slice(body).unwrap();
+            let (op, id) = (&body["op"], body["intent_id"].as_str().unwrap());
+            assert_eq!(body["chain"], 31337);
+            assert_eq!(op["token"], json!(t));
+            cast(&[
+                "send",
+                "--rpc-url",
+                &rpc,
+                "--private-key",
+                DEPLOYER,
+                &t,
+                &pool_calldata(op, &t),
+            ]);
+            let entry = op["entry"].as_str().unwrap().to_owned();
+            sent.lock().unwrap().push((entry, id.to_owned()));
+            out(202, json!({"status": "queued", "intent_id": id}))
+        };
+        let (url, _) = fake_http::serve(Arc::new(answer)).await;
+        PoolGate { url, token, posts }
+    }
+
+    /// The chain profile that names this gateway and its transcript.
+    fn profile(&self, rpc: &str, registry: &str) -> ChainProfile {
+        let mut p = registry_profile(rpc, registry, Some(1 << 24));
+        p.gateways = vec![endpoint(&self.url)];
+        p.gas = with_tx(GasRows::default());
+        p.zether_pool = Some(scaas_sdk::config::ZetherPoolRelease {
+            transcript: vec![endpoint(&format!("{}/transcript", self.url))],
+            transcript_sha256: hex32(&scaas_ua::sha256(&transcript())),
+            valid_blocks: None,
+        });
+        p
+    }
+
+    /// `p` through this gateway to its landing: one more post, of `entry`; the operation.
+    async fn lands(&self, sdk: &Arc<Sdk>, entry: &str, p: Arc<scaas_sdk::op::Prepared>) -> String {
+        assert_eq!(p.entry(), entry);
+        let before = self.posts.lock().unwrap().len();
+        let q = sdk.op().quote(p.clone(), SubmitPath::Gateway).await;
+        let op = sdk.op().submit(p, q.unwrap()).await.unwrap();
+        landed(sdk, &op).await;
+        let posts = self.posts.lock().unwrap();
+        assert_eq!(posts.len(), before + 1, "{entry} is posted once");
+        assert_eq!(posts[before].0, entry);
+        op
+    }
+}
+
+#[cfg(feature = "zether-anon")]
+fn hex32(b: &[u8]) -> String {
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!("0x{h}")
+}
+
+#[cfg(feature = "zether-anon")]
+fn transcript() -> Vec<u8> {
+    let p = "/../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json";
+    std::fs::read(format!("{}{p}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+/// The calldata of the posted pool entry `op` on `token`, from its named fields alone.
+#[cfg(feature = "zether-anon")]
+fn pool_calldata(op: &serde_json::Value, token: &str) -> String {
+    use scaas_ua::wallet::entries::{entry, entry_rows, unsigned_entry, unsigned_rows};
+    let name = op["entry"].as_str().unwrap();
+    let to: Vec<u8> = (0..20)
+        .map(|i| u8::from_str_radix(&token[2 + 2 * i..4 + 2 * i], 16).unwrap())
+        .collect();
+    let to: [u8; 20] = to.try_into().unwrap();
+    let args = op["args"].as_object().unwrap();
+    if let Some(r) = unsigned_rows().iter().find(|r| r.entry == name) {
+        return hex32(&unsigned_entry(r.name, &to, &op["args"]).unwrap().calldata);
+    }
+    let rows = entry_rows();
+    let row = |r: &&_| -> bool {
+        let r: &scaas_ua::wallet::entries::EntryRow = r;
+        r.entry == name && r.kinds.contains(&"zether")
+    };
+    let r = rows.iter().find(row).unwrap();
+    let signed = |k: &str| r.fields.split(',').any(|f| f.ends_with(&format!(" {k}")));
+    let (m, x): (Vec<_>, Vec<_>) = args.clone().into_iter().partition(|(k, _)| signed(k));
+    let of =
+        |v: Vec<(String, serde_json::Value)>| serde_json::Value::Object(v.into_iter().collect());
+    let b = entry(r.name, "zether", &to, &of(m), &of(x), &op["auth"]).unwrap();
+    hex32(&b.calldata)
+}
+
+/// Zether anonymity L4 Task 34, over the gateway fixture [`PoolGate`]: public deposits for oneself and for a payee by its
+/// published request, a hidden deposit, the payee's scan, a withdraw to a public balance and one to a Zether account, a
+/// hidden-amount withdraw, a ragequit, and a wallet opened fresh from the same words that finds the same notes. UNAUDITED.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
+    use scaas_sdk::account::{PaymentKemAttrs, RegisterAttrs};
+    use scaas_sdk::confidential::pool_deposit::{
+        ZetherAnonDepositHidden, ZetherAnonDepositPublic, ZetherAnonPayee,
+    };
+    use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
+    use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
+    use scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest;
+    use scaas_sdk::confidential::pool_withdraw::{
+        ZetherAnonLeg, ZetherAnonWithdraw, ZetherAnonWithdrawHidden,
+    };
+    use scaas_sdk::confidential::{
+        ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest, ZetherBalanceRequest,
+        ZetherRollOver, ZetherShield,
+    };
+    const ED25519: u16 = 0x0102;
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let port = rpc.rsplit(':').next().unwrap();
+    let holder = funded_holder(rpc);
+    let name = format!("local-31337-{port}-testnet");
+    let dep = deploy(rpc, &name, &[("DEPLOY_ZETHER", "true")]);
+    let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
+    let z = format!("0x{}", "00".repeat(32));
+    let reg = format!("(0x{},0,0,{z},{z})", "00".repeat(20));
+    let pool = format!("(1,[100],0,false,0,{z},0)");
+    let of = ["2", "1", &z, &z, &pool, &reg];
+    let token = zether_token_of(rpc, &at("token_factory"), &holder, of);
+    let gate = PoolGate::new(rpc, &chain_uid_at(rpc)).await;
+    token.clone_into(&mut gate.token.lock().unwrap());
+    let profile = gate.profile(rpc, &at("zether_registry"));
+    let (sdk, seed) = sdk_on(profile.clone()).await;
+    let conf = sdk.confidential();
+    conf.zether_anon_load_reference("anvil".into())
+        .await
+        .unwrap();
+
+    // the two Zether accounts and the payee, which publishes the request it is paid by
+    let ua0 = register_with_sdk(&sdk, &seed, 0x0141, 0, false).await;
+    let ua1 = register_with_sdk(&sdk, &seed, 0x0141, 1, false).await;
+    let kem = RegisterAttrs {
+        pqz_key: false,
+        kem: false,
+        payment_kem: PaymentKemAttrs {
+            zether_pool: true,
+            pqz_pool: false,
+        },
+    };
+    let payee = register_attrs(&sdk, &seed, ED25519, 20, kem).await;
+    let asked = conf.zether_anon_publish_request(ZetherAnonReceiveRequest {
+        seed: seed.clone(),
+        key: KeyRef::Ua {
+            seed: seed.clone(),
+            kind: ED25519,
+            account: 20,
+            index: 0,
+        },
+        chain: "anvil".into(),
+        token: token.clone(),
+        version: 1,
+        k: None,
+        dedicate: None,
+        unnamed_key: false,
+        no_republication: false,
+        payer: Some(key0(&seed)),
+    });
+    let plan = asked.await.unwrap();
+    let q = conf.zether_anon_receive_quote(plan.clone()).await.unwrap();
+    let terms = plan.terms();
+    let r = conf.zether_anon_receive_submit(plan, q, terms).await;
+    landed(&sdk, &r.unwrap().op.expect("the registry write")).await;
+
+    let block = || -> u64 { cast(&["block-number", "--rpc-url", rpc]).parse().unwrap() };
+    let me = padded(&holder);
+    let scan_of = |ua: &str, account: Option<u32>| ZetherAnonScanRequest {
+        seed: seed.clone(),
+        ua: ua.to_owned(),
+        chain: "anvil".into(),
+        token: token.clone(),
+        account,
+        table_bits: Some(18),
+        bound_bits: Some(20),
+        asp: None,
+    };
+    let public = || ZetherAnonDepositPublic {
+        seed: seed.clone(),
+        key: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        denomination: "100".into(),
+        payee: None,
+        confirmed: None,
+        valid_until_block: block() + 1000,
+        dummy: false,
+    };
+    let value = |v: &str| ZetherAnonAmount::Value { amount: v.into() };
+
+    // two public deposits for oneself, one for the payee
+    for _ in 0..2 {
+        let p = conf.zether_anon_deposit_public(public()).await.unwrap();
+        gate.lands(&sdk, "mtxPoolDepositPublic", p).await;
+    }
+    let to = ZetherAnonPayee::Published { ua: payee.clone() };
+    let shown = conf.zether_anon_payee_terms("anvil".into(), token.clone(), to.clone());
+    let paid = ZetherAnonDepositPublic {
+        confirmed: Some(shown.await.unwrap()),
+        payee: Some(to),
+        ..public()
+    };
+    let p = conf.zether_anon_deposit_public(paid).await.unwrap();
+    gate.lands(&sdk, "mtxPoolDepositPublic", p).await;
+
+    // a hidden deposit of account 0, shielded and rolled over first
+    let env = || Envelope {
+        valid_until: now() + 600,
+        mode: 0,
+        relayer: None,
+        fee: "0".into(),
+        fee_recipient: None,
+    };
+    let shield = conf.prepare_zether_shield(ZetherShield {
+        signer: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        to_ua: ua0.clone(),
+        amount: "5000".into(),
+        envelope: env(),
+    });
+    pool_self_relay(&sdk, &seed, shield.await.unwrap()).await;
+    let roll = conf.prepare_zether_roll_over(ZetherRollOver {
+        signer: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        ua: ua0.clone(),
+        n: "1".into(),
+        envelope: env(),
+    });
+    pool_self_relay(&sdk, &seed, roll.await.unwrap()).await;
+    let doors = conf.zether_anon_relayers("anvil".into(), token.clone());
+    let p = conf.zether_anon_deposit_hidden(ZetherAnonDepositHidden {
+        seed: seed.clone(),
+        account: 0,
+        chain: "anvil".into(),
+        token: token.clone(),
+        amount: "1000".into(),
+        payee: None,
+        confirmed: None,
+        valid_until_block: block() + 1000,
+        dummy: false,
+        relayer: doors.await.unwrap().remove(0),
+        auditor: None,
+        table_bits: Some(18),
+        bound_bits: Some(20),
+    });
+    gate.lands(&sdk, "mtxPoolDepositHidden", p.await.unwrap())
+        .await;
+
+    // each owner's scan finds its own notes
+    let spendable = |s: &Arc<Sdk>, ua: &str, account| {
+        let (c, r) = (s.confidential(), scan_of(ua, account));
+        async move {
+            let mut n = c.zether_anon_scan(r).await.unwrap().notes;
+            n.retain(|n| n.state == ZetherAnonNoteState::Spendable);
+            n
+        }
+    };
+    let mine = spendable(&sdk, &me, None).await;
+    assert_eq!(mine.len(), 2, "{mine:?}");
+    let received = spendable(&sdk, &payee, None).await;
+    assert_eq!(received.len(), 1, "{received:?}");
+    assert_eq!(received[0].value, value("100"));
+    let hidden = spendable(&sdk, &ua0, Some(0)).await;
+    assert_eq!(hidden.len(), 1, "{hidden:?}");
+    assert_eq!(hidden[0].value, value("1000"));
+
+    // the public leg from an own note, the Zether leg from the received one
+    let units = |a: &str| {
+        let at = [
+            "call",
+            "--rpc-url",
+            rpc,
+            &token,
+            "balanceOf(address)(uint256)",
+            a,
+        ];
+        let b = cast(&at);
+        b.split_whitespace().next().unwrap().parse::<u64>().unwrap()
+    };
+    let out = format!("0x{}", "77".repeat(20));
+    let doors = conf.zether_anon_withdraw_relayers("anvil".into(), token.clone(), false);
+    let doors = doors.await.unwrap();
+    assert_eq!(doors[0].fee, PoolGate::FEE);
+    let spend = |ua: &str, root, leg, to: &str, v: &str| ZetherAnonWithdraw {
+        scan: scan_of(ua, None),
+        note: ZetherAnonNoteRef::Root { root },
+        leg,
+        recipient: to.to_owned(),
+        amount: v.into(),
+        relayers: doors.clone(),
+        payee: None,
+        confirmed: None,
+        change: None,
+        valid_blocks: 256,
+    };
+    let w = spend(
+        &me,
+        mine[0].root,
+        ZetherAnonLeg::Public,
+        &padded(&out),
+        "30",
+    );
+    let p = conf.zether_anon_withdraw(w).await.unwrap();
+    let op = gate.lands(&sdk, "mtxPoolWithdraw", p).await;
+    assert_eq!(units(&out), 30, "the public leg");
+    let st = conf.zether_anon_withdraw_state(op.clone()).await.unwrap();
+    assert_eq!(st.landed, [op]);
+    let w = spend(&payee, received[0].root, ZetherAnonLeg::Zether, &ua1, "40");
+    let p = conf.zether_anon_withdraw(w).await.unwrap();
+    gate.lands(&sdk, "mtxPoolWithdraw", p).await;
+    let credit = conf.zether_balance(ZetherBalanceRequest {
+        seed: seed.clone(),
+        account: 1,
+        chain: "anvil".into(),
+        token: token.clone(),
+        pending: true,
+        table_bits: Some(18),
+        bound_bits: Some(20),
+    });
+    assert_eq!(credit.await.unwrap().amount, "40", "the Zether leg");
+
+    // a hidden amount of the hidden deposit, read by its recipient alone
+    let doors = conf.zether_anon_withdraw_relayers("anvil".into(), token.clone(), true);
+    let p = conf.zether_anon_withdraw_hidden(ZetherAnonWithdrawHidden {
+        scan: scan_of(&ua0, Some(0)),
+        note: ZetherAnonNoteRef::Root {
+            root: hidden[0].root,
+        },
+        recipient: ua1.clone(),
+        y_rcpt: conf.zether_key(seed.clone(), 1).await.unwrap().y,
+        amount: "250".into(),
+        relayers: doors.await.unwrap(),
+        auditor: None,
+        payee: None,
+        confirmed: None,
+        change: None,
+        valid_blocks: 256,
+    });
+    gate.lands(&sdk, "mtxPoolWithdrawHidden", p.await.unwrap())
+        .await;
+    let theirs = conf.zether_anon_scan(scan_of(&ua1, Some(1))).await.unwrap();
+    assert_eq!(theirs.credits.len(), 1);
+    assert_eq!(theirs.credits[0].amount, value("250"));
+
+    // the other own note taken back whole
+    let before = units(&holder);
+    let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        scan: scan_of(&me, None),
+        key: key0(&seed),
+        note: ZetherAnonNoteRef::Root { root: mine[1].root },
+        valid_until_block: block() + 1000,
+    });
+    gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
+    assert_eq!(units(&holder), before + 100, "the whole note");
+
+    // a wallet of the same words, no state of this one: the same notes, by the chain alone
+    let (fresh, id) = sdk_on(profile).await;
+    for (ua, account, left) in [
+        (&me, None, vec![value("68")]),
+        (&payee, None, vec![value("58")]),
+        (&ua0, Some(0), vec![value("748")]),
+    ] {
+        let old = spendable(&sdk, ua, account).await;
+        let r = ZetherAnonScanRequest {
+            seed: id.clone(),
+            ..scan_of(ua, account)
+        };
+        let mut new = fresh
+            .confidential()
+            .zether_anon_scan(r)
+            .await
+            .unwrap()
+            .notes;
+        new.retain(|n| n.state == ZetherAnonNoteState::Spendable);
+        assert_eq!(new, old, "{ua}");
+        let live: Vec<_> = new.into_iter().map(|n| n.live_value).collect();
+        assert_eq!(live, left, "{ua}");
+    }
+}
+
+/// `p`, no pool entry, self-relayed by the seed's EVM key 0 to its landing, at the app's own gas figure.
+#[cfg(feature = "zether-anon")]
+async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepared>) {
+    let path = SubmitPath::SelfRelay { payer: key0(seed) };
+    let q = sdk.op().quote_with_gas(p.clone(), path, 3_000_000).await;
+    let op = sdk.op().submit(p, q.unwrap()).await.unwrap();
+    landed(sdk, &op).await;
+}
+
+/// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
+/// `msig` UA (the only UA kind that role takes), the holder excludes a deposit's label through the router; the depositor's
+/// scan shows the note excluded, and its ragequit lands. UNAUDITED.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn zether_anon_exclusion_then_ragequit_on_anvil() {
+    use scaas_sdk::account::{msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister};
+    use scaas_sdk::admin::zether_anon::{ZetherAnonExclude, ZetherAnonExclusion};
+    use scaas_sdk::confidential::pool_deposit::ZetherAnonDepositPublic;
+    use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
+    use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
+    use scaas_sdk::confidential::{ZetherAnonNoteState, ZetherAnonScanRequest};
+    use scaas_sdk::op::MsigSlot;
+    const ED25519: u16 = 0x0102;
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let port = rpc.rsplit(':').next().unwrap();
+    let holder = funded_holder(rpc);
+    let deployer = padded(DEPLOYER_ADDRESS);
+    let dep = deploy(
+        rpc,
+        &format!("local-31337-{port}-testnet"),
+        &[
+            ("DEPLOY_ZETHER", "true"),
+            ("DEPLOY_REGULATED", "true"),
+            ("COMPLIANCE_ADMIN", &deployer),
+        ],
+    );
+    let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
+    let gate = PoolGate::new(rpc, &chain_uid_at(rpc)).await;
+    let mut profile = gate.profile(rpc, &at("zether_registry"));
+    profile.router = Some(at("governance_router"));
+    let (sdk, seed) = sdk_on(profile).await;
+    let (conf, acc) = (sdk.confidential(), sdk.account());
+    conf.zether_anon_load_reference("anvil".into())
+        .await
+        .unwrap();
+
+    // the issuer: a 2-of-2 `msig`, both slots accepted
+    let mut uas = vec![];
+    for account in 21..23 {
+        uas.push(register_with_sdk(&sdk, &seed, ED25519, account, false).await);
+    }
+    let member = |u: &String| MsigMemberArgs {
+        kind: ED25519,
+        id: u.clone(),
+        weight: 1,
+    };
+    let s = msig_structure(uas.iter().map(member).collect(), 2).unwrap();
+    let issuer = s.ua().unwrap();
+    let write = acc.prepare_msig_register(MsigRegister {
+        chain: "anvil".into(),
+        structure: s.clone(),
+        slots: vec![],
+        payer: key0(&seed),
+    });
+    land_write(&sdk, write.await.unwrap()[0].clone()).await;
+    let slot = |i: u16| {
+        let id = &s.members[usize::from(i)].id;
+        MsigSlot::Member {
+            index: i,
+            key: KeyRef::Ua {
+                seed: seed.clone(),
+                kind: ED25519,
+                account: 21 + uas.iter().position(|u| u == id).unwrap() as u32,
+                index: 0,
+            },
+        }
+    };
+    for i in [0, 1] {
+        let w = acc.prepare_accept_membership(AcceptMembership {
+            chain: "anvil".into(),
+            ua: issuer.clone(),
+            slot: slot(i),
+            payer: key0(&seed),
+        });
+        land_write(&sdk, w.await.unwrap().expect("not accepted yet")).await;
+    }
+
+    // PAYABLE, FREEZE, PAUSE, KYC; the pool `CREATOR` and `CHAIN_DERIVED`
+    let z = format!("0x{}", "00".repeat(32));
+    let features = (1u64 | 1 << 5 | 1 << 7 | 1 << 28).to_string();
+    let terms = format!("0x{}", "7e".repeat(32));
+    let reg = format!("({},0,1,{terms},{z})", at("compliance_registry"));
+    let pool = format!("(1,[100],1,false,1,{z},0)");
+    let of = ["10", &features, &deployer, &issuer, &pool, &reg];
+    let token = zether_token_of(rpc, &at("token_factory"), &holder, of);
+    token.clone_into(&mut gate.token.lock().unwrap());
+
+    let block = || -> u64 { cast(&["block-number", "--rpc-url", rpc]).parse().unwrap() };
+    let p = conf.zether_anon_deposit_public(ZetherAnonDepositPublic {
+        seed: seed.clone(),
+        key: key0(&seed),
+        chain: "anvil".into(),
+        token: token.clone(),
+        denomination: "100".into(),
+        payee: None,
+        confirmed: None,
+        valid_until_block: block() + 1000,
+        dummy: false,
+    });
+    gate.lands(&sdk, "mtxPoolDepositPublic", p.await.unwrap())
+        .await;
+    let scan = || ZetherAnonScanRequest {
+        seed: seed.clone(),
+        ua: padded(&holder),
+        chain: "anvil".into(),
+        token: token.clone(),
+        account: None,
+        table_bits: None,
+        bound_bits: None,
+        asp: None,
+    };
+    let note = conf.zether_anon_scan(scan()).await.unwrap().notes.remove(0);
+    assert_eq!(note.state, ZetherAnonNoteState::Spendable);
+
+    let admin = sdk.admin();
+    let got = admin.zether_anon_exclude(ZetherAnonExclude {
+        key: KeyRef::Msig {
+            ua: issuer,
+            slots: vec![slot(0), slot(1)],
+        },
+        chain: "anvil".into(),
+        token: token.clone(),
+        label: note.label.clone(),
+        reference: format!("0x{}", "c5".repeat(32)),
+        batch: "1".into(),
+        envelope: Envelope {
+            valid_until: now() + 600,
+            mode: 0,
+            relayer: None,
+            fee: "0".into(),
+            fee_recipient: None,
+        },
+    });
+    let ZetherAnonExclusion::Router(p) = got.await.unwrap() else {
+        panic!("a UA has no transaction of its own")
+    };
+    pool_self_relay(&sdk, &seed, p).await;
+    let after = conf.zether_anon_scan(scan()).await.unwrap().notes.remove(0);
+    assert_eq!(
+        (after.label, after.state),
+        (note.label, ZetherAnonNoteState::Excluded)
+    );
+    let p = conf.zether_anon_ragequit(ZetherAnonRagequit {
+        scan: scan(),
+        key: key0(&seed),
+        note: ZetherAnonNoteRef::Root { root: note.root },
+        valid_until_block: block() + 1000,
+    });
+    gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
 }

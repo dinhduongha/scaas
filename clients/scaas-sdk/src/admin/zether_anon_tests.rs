@@ -14,7 +14,7 @@ use crate::confidential::pool_read::tests::{
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be, W};
-use crate::op::{OpState, SubmitPath};
+use crate::op::{MsigSlot, OpState, SubmitPath};
 use std::sync::atomic::Ordering::SeqCst;
 
 const ROUTER: &str = "0x5ca00000000000000000000000000000000000a7";
@@ -189,6 +189,26 @@ async fn exclusion_digest_and_refusals() {
     for f in bad {
         assert_eq!(code(routed(&s, edit(f)).await), "Argument");
     }
+}
+
+/// The contract gives `FREEZE` to a contract or an `msig` UA alone: the `msig`'s exclusion is prepared for the router, `from`
+/// its UA.
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_by_an_msig_holder() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (s, seed) = issuer(&d).await;
+    let label = positions(&d.r.c, &d.r.token)[0].label;
+    let ua = hex(&[0x5a; 32]);
+    let slot = MsigSlot::Member {
+        index: 0,
+        key: key(&seed),
+    };
+    let msig = KeyRef::Msig {
+        ua: ua.clone(),
+        slots: vec![slot],
+    };
+    let p = routed(&s, request(&d, msig, &label)).await.unwrap();
+    assert_eq!(p.t.message["from"], json!(ua));
 }
 
 /// A native holder's own call: `poolExclude` with the label, the reference, the path and the chain word, to the token; a call

@@ -31,7 +31,9 @@ const NAMED_ASP: u8 = 2;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonExclude {
-    /// the holder of `FREEZE` on the token: a native EVM key, which sends the call itself, or a UA's key
+    /// the holder of `FREEZE` on the token: an `msig` UA by its slots, the one UA kind the contract gives the role to
+    /// (a contract holds it too, outside this SDK); another UA's key, or a native EVM key, which sends the call itself, is
+    /// refused by the chain unless the role takes it
     pub key: KeyRef,
     pub chain: String,
     pub token: String,
@@ -79,7 +81,7 @@ fn permanent() -> ReviewField {
 impl Admin {
     /// Prepares the exclusion of a label (ZAP-0077's issuer row); the 32 siblings are the SDK's, `reference` stays the
     /// caller's. `Argument`: a token whose pool is not `CHAIN_DERIVED`, a label it does not hold or already excluded, a zero
-    /// reference, a fee, a key that is neither a native EVM one nor a UA's; `SubmitPathNone`: a UA's on a chain profile
+    /// reference, a fee, a key that is neither a native EVM one, a UA's nor an `msig`'s; `SubmitPathNone`: a UA's on a chain profile
     /// without a router.
     pub async fn zether_anon_exclude(
         &self,
@@ -91,7 +93,8 @@ impl Admin {
             return Err(SdkError::Argument);
         }
         let native = matches!(req.key, KeyRef::Native { .. } | KeyRef::Imported { .. });
-        let ua = matches!(&req.key, KeyRef::Ua { kind, .. } if *kind != ZETHER_KIND);
+        let ua = matches!(&req.key, KeyRef::Ua { kind, .. } if *kind != ZETHER_KIND)
+            || matches!(req.key, KeyRef::Msig { .. });
         if !(native || ua) {
             return Err(SdkError::Argument);
         }
