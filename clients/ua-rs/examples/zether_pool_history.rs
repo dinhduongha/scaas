@@ -533,6 +533,7 @@ fn withdraw(r: &Value, keys: &PoolKeys) -> R<Value> {
         index,
         from: &TreeState::empty(),
         pages: &pages,
+        path: None,
         opening,
         association: None,
         payout,

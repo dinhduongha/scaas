@@ -190,6 +190,9 @@ impl Withdrawal {
             "aspRoot": to_hex(&o.asp_root), "nullifier": to_hex(&o.nf), "changeLeaf": to_hex(&o.change_leaf),
             "recipient": to_hex(&s.recipient), "relayer": to_hex(&s.relayer), "fee": s.fee.to_string(),
             "validUntilBlock": s.valid_until.to_string()});
+        let mut put = |k: &str, v: Value| {
+            w.as_object_mut().map(|m| m.insert(k.into(), v));
+        };
         let link = o.link.unwrap_or(LinkBytes {
             c_a: [0; 128],
             d_a: [0; 128],
@@ -209,16 +212,16 @@ impl Withdrawal {
         let delivery = delivery_value(self.delivery.as_ref());
         let proof = to_hex(&o.proof);
         let Some(c) = &o.credit else {
-            w["leg"] = json!(s.leg);
+            put("leg", json!(s.leg));
             // `w` is a u64 as a word (ZAP-0020)
             let amount =
                 o.w.iter()
                     .skip(24)
                     .fold(0u64, |a, b| (a << 8) | u64::from(*b));
-            w["amount"] = json!(amount.to_string());
+            put("amount", json!(amount.to_string()));
             return json!({"w": w, "delivery": delivery, "link": link, "proof": proof});
         };
-        w["wMemo"] = json!(to_hex(&o.wmemo));
+        put("wMemo", json!(to_hex(&o.wmemo)));
         let [a1, a2, a3, a4, a5] = c.a.map(|a| g1_value(&a));
         json!({"w": w,
             "credit": {"cW": g1_value(&c.c_w), "dW": g1_value(&c.d_w), "cWa": g1_value(&c.c_wa),

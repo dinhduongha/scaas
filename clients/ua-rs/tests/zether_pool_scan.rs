@@ -900,6 +900,7 @@ fn imported_entry_proves_without_the_record() {
         index: 0,
         from: &from,
         pages: &pages,
+        path: None,
         opening: NoteOpening::Kept {
             version: 1,
             entry: &kept[0],
