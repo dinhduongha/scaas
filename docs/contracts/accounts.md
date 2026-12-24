@@ -1695,6 +1695,9 @@ KV-1 … KV-5, KV-14). Status: **BUILT on EVM** (`UARegistry` gen 1 and gen 2, p
 class ([CTR-PQZ-0037](pq-zero-knowledge.md#CTR-PQZ-0037)); the per-UA marker `pqzKeyUsed` and `keyOwner` now span the scoped
 records of [CTR-UA-0043](#CTR-UA-0043) too, so key bytes stored in one class are refused in every other (`UAKeyInUse`).
 
+**Change (owner 2026-12-23; SPECIFIED, nothing built): the rotation lists.** Each version-0 store and each write of
+`current`, of this rule and of [CTR-UA-0043](#CTR-UA-0043), appends the UA to its list ([CTR-UA-0078](#CTR-UA-0078)).
+
 <a id="CTR-UA-0043"></a>**CTR-UA-0043** — **Scoped PQZ key records: a record space per `(ua, scope, version)` for the
 `offchain-shared` (scope `address(0)`) and `offchain-token` (scope the token) key classes, each with its own `R_REG` proof and,
 on an opening scope, its own opening KEM key** (owner 2026-11-13; spec
@@ -2628,7 +2631,7 @@ where the kind is verify-only here, else the holder directly; an `msig` fits `ve
   of 64, and `UA_CONSUMER_RESERVE_GAS` (350,000; measured 310,144 for an `mldsa65` UA's `mtxExecuteTransfer` with a fee beyond
   its `requireAuthorized`); the **write mode**, each derived member at its holder's path, the calldata, and the dearest write that
   fixes or uses the structure: `MSIG_REGISTER_GAS` (350,000; a 16-slot `registerMsig` measured 317,415 regular), `updateMsig`'s
-  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
+  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000, to rise with [CTR-UA-0078](#CTR-UA-0078)'s append: 2,591,640 measured and about 24,200 pass it; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
   leaves the state gas to the block) for a PQ-eligible structure. Over it: registration `UAKeyData(0x0120)`, `updateMsig`
   `UAMsigSlots(n)`, never at the write. A structure bound, not a disabled kind under ARCH-POS-0018. At 2^24: the treasury
   `{mldsa65 ×3} t=2` registers (consumer ≈ 12.6 M + the reserve, write ≈ 12.3 M + constants [estimates]); `{mldsa87 ×2} t=2`
@@ -2878,12 +2881,15 @@ generations; BUILT on EVM, `a40d8acc0`).
 - **Controller call (owner auto-run 2026-11-19).** `UARegistryAuxLib` had 24 B left: the scoped readers and `pqzPopOf` /
   `pqzKeySigOf` moved to `UARegistryCoreLib`; `registrationOf` stays in `UARegistryAuxLib`.
 
+**Change (owner 2026-12-23; SPECIFIED, nothing built): the rotation lists.** A list lives in the generation that holds
+the word and is read in every generation of a line ([CTR-UA-0078](#CTR-UA-0078)).
+
 <a id="CTR-UA-0072"></a>**CTR-UA-0072** — **Every generation carries the walked views, the walked interface is frozen, and a
 generation trusts its predecessors fully** (owner rulings W3, W4, W5, P13; M8; BUILT on EVM, `2bbe3380d`, `773ae4988`).
 Generation 1 carries `holderOf`, `kindHome`, `verifierOf`, `verifyOnly`, `pqzHomeOf`, `txGasCap` and a forwarding `expandedKeyOf`;
 each generation's constructor probes every predecessor for them and for `checkedOf`, `memberSigHashOf`, `msigStateOf`, `msigAt` (`try` …
 `catch` ⇒ `UAConfig(0)`), so a read of a predecessor fails only by gas. What a successor, the node and the SDK call on a
-predecessor is frozen and pinned by `RegistryWalkInterfaceIsPinned` (55 entries, `lineReaches` among them since the round's review, owner 2026-11-20: approved; `msigAt` since [CTR-UA-0074](#CTR-UA-0074), owner 2026-11-25; their full signatures with return types and
+predecessor is frozen and pinned by `RegistryWalkInterfaceIsPinned` (55 entries; 59 with the four list views of [CTR-UA-0078](#CTR-UA-0078) once built, whose two lengths the constructor's probe asks too, owner 2026-12-23; `lineReaches` among them since the round's review, owner 2026-11-20: approved; `msigAt` since [CTR-UA-0074](#CTR-UA-0074), owner 2026-11-25; their full signatures with return types and
 selectors and the list's hash; the error selectors `UAVerifyGas`, `UAKeyNotCached`, `UAKeyCache`, `UAKeyData`, `UAPoP`,
 `UAUnauthorized`, `UAVerifyOnly`; the `UASig` / `MemberSig` encodings; the verifier getters `PRECOMPILE()`, `KEY_FORM()`,
 `verifyCached`; the hold's `GAS_MARGIN` 5,000; `expandedKeyOf`'s pointer form): a change moves the pin old → new and needs the
@@ -2891,6 +2897,26 @@ owner. Trust: a middle generation answers before those below it, so wrong code t
 checks "same code"; the guards are the deploy's walk check against the book ([CTR-UA-0064](#CTR-UA-0064)) and the
 governance-published env ([CTR-UA-0067](#CTR-UA-0067)); the only recovery from a faulty generation is a sibling line from the one below
 it, losing the records of the faulty generation and every later one.
+
+<a id="CTR-UA-0078"></a>**CTR-UA-0078** — **The PQZ rotation lists: a generation appends a UA wherever it writes a field
+that UA's current PQZ word reads** (owner 2026-12-23: a registry change is normal while nothing is deployed, and the
+registry carries the lists; spec [PKR-0007](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0007), which
+holds the tests and mutants; SPECIFIED, nothing built; UNAUDITED design). Each generation keeps an append-only
+`bytes32[]` of UAs for its registry key (layout slot 31) and one for each scope, scope 0 and each token (slot 32), in
+the shape of `payKemList` (29). The UA is appended once where `register`, `setPqzKey` or `setPqzScopedKey` stores a key
+at version 0, never at the home's copy of one (`_pqzRecord`), and once in `_pqzCurrent` and `_scopedCurrent` after the
+`version < current` return, on equality too and whatever `listed` says. Nothing else appends; nothing is removed or
+reordered. **The property:** on a line of generations, a UA whose word through a token's registry (`pqzKeyOf`,
+`pqzScopedKeyOf`) differs between two blocks is in the tail of one of the line's lists between them. **Views:** for each
+of the two lists its length and a range from a start, at most 1,024 words whatever is asked, in the shape of `uaCount`
+and `uaPage`; they answer this generation's list alone and join the walked interface ([CTR-UA-0072](#CTR-UA-0072)). No
+event: `UAPqzKeyCurrent`, `UAPqzScopedKeyCurrent` and the key stores' events mark every append. **Gas of an append**
+[computed, not measured]: one new word, 97,920 state gas and about 24,200 regular; a list's first append also creates
+its length word (195,840 state gas); a first key appends twice, at its store and at its proof. **Size** (owner
+2026-12-23): a library that would pass its line gives functions to another linked external library, never a `fallback()`
+route ([ARCH-POS-0029](../decisions/ARCH-POS-0029.md)), with the sizes before and after in the commit; the same for
+`UARegistry`'s own functions (controller call 2026-12-23, the owner may override). The pins that move with the build are
+that spec's §8.
 
 <a id="CTR-UA-0073"></a>**CTR-UA-0073** — **A contract serves the UAs of its env's registry generation and the generations before it,
 never later ones** (owner 2026-11-24; BUILT: the code already behaves so; UNAUDITED).

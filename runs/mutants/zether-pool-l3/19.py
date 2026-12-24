@@ -145,7 +145,7 @@ TASKS["19"] += [
 # each killed by its row of tests/zether_pool_display.rs. The two records and ZetherPoolCustody on the generic route
 # have no line to mutate (no check of sign_scaas names a portable record: generic_route_refuses_the_records pins it).
 _I = f"{UA}/src/wallet/pool/issue.rs"
-_C = f"{UA}/src/wallet/pool/custody.rs"
+_C = f"{UA}/src/wallet/pool/custody_rule.rs"
 _PR = ua_test("--test zether_pool_display published_request_row")
 _GPR = ua_test("--test zether_pool_display group_published_request_row")
 _CU = ua_test("--test zether_pool_display custody_row")
@@ -163,8 +163,9 @@ TASKS["19"] += [
         "group pubreq: zero word without the limit, native true",
     ),
     (
+        # re-anchored after B6: its own-seed check sits between the shown terms and the signature
         "disp-pubreq-unchecked",
-        [(_I, "        request_shown(shown, r)?;\n        signed(key, r)", "        signed(key, r)")],
+        [(_I, "        request_shown(shown, r)?;\n        // the address against", "        // the address against")],
         _PR,
         "pubreq: chain",
     ),
@@ -192,7 +193,7 @@ TASKS["19"] += [
         _GPR,
         "group pubreq: another word, native true",
     ),
-    ("disp-custody-msig-unchecked", [(_C, *_off("terms.msig != self.ua"))], _CU, "custody: msig"),
+    ("disp-custody-msig-unchecked", [(_C, *_off("terms.msig != ua"))], _CU, "custody: msig"),
     ("disp-custody-member-unchecked", [(_C, *_off("terms.member != member"))], _CU, "custody: member"),
     ("disp-custody-role-unchecked", [(_C, *_off("terms.role != role"))], _CU, "custody: role"),
 ]

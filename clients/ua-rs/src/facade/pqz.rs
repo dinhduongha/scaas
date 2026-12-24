@@ -85,8 +85,18 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
+mod leg;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+/// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
+mod step1;
+pub(crate) use leg::CheckedAmount;
+#[cfg(feature = "vectors")]
+pub use leg::{LegCheck, OwnLeg};
+#[cfg(feature = "vectors")]
+pub use step1::Step1Drawn;
+pub(crate) use step1::{step1_system, SinkLeg};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(
@@ -1856,12 +1866,22 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
 
 /// A PQZ command as the facade runs it: its name, its fields (each on the command's allow-list), their typed values and, for a
 /// words command, the registered key the handle must hold. Public data only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzCmd {
     cmd: &'static str,
     v: Map<String, Value>,
     req: Req,
     key: Option<Vec<u8>>,
+}
+
+/// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
+/// 16's class), and the derived `Debug` of [`Req`] is reached through this one only.
+impl core::fmt::Debug for PqzCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzCmd {
@@ -1943,8 +1963,10 @@ impl PqzCmd {
 pub struct Draw {
     rnd32: [u8; 32],
     seed_enc: Option<[u8; 32]>,
-    #[cfg(feature = "vectors")]
+    /// The deposit's own fresh salt (step 1, which binds it in the commitment too), or the generator's; else drawn.
     salt: Option<[u8; 16]>,
+    /// Step 1 of a hidden pool deposit: op 1's `memoHash` word to the folded one (PQP-0020).
+    fold: Option<step1::Fold>,
     #[cfg(feature = "vectors")]
     memo_key: Option<[u8; 32]>,
 }
@@ -1954,15 +1976,14 @@ impl Draw {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
-            #[cfg(feature = "vectors")]
             salt: None,
+            fold: None,
             #[cfg(feature = "vectors")]
             memo_key: None,
         })
     }
-    /// A transfer's salt: fresh from the OS RNG (feature `vectors`: the generator's, when given).
+    /// A transfer's salt: fresh from the OS RNG, unless given (step 1's; feature `vectors`: the generator's).
     fn salt(&self) -> Result<[u8; 16]> {
-        #[cfg(feature = "vectors")]
         if let Some(s) = self.salt {
             return Ok(s);
         }
@@ -1988,6 +2009,7 @@ impl Draw {
             rnd32,
             seed_enc,
             salt,
+            fold: None,
             memo_key,
         }
     }
@@ -2047,6 +2069,8 @@ type Decrypted = ([i64; 16], [i64; 16]);
 /// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
 /// `InternalFault` when the core did not run, for which no ciphertext is the cause ([`pqzl::try_dec_win`], ARCH-POS-0013).
 fn value(d: core::result::Result<Option<Decrypted>, pqz_ffi::NodeFault>) -> Result<u64> {
+    #[cfg(feature = "vectors")]
+    DECRYPTS.with(|n| n.set(n.get() + 1));
     let (m, mut noise) = answered(d)?;
     noise.zeroize();
     let v = m
@@ -2078,7 +2102,11 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
         amount |= k << (4 * i);
         want.extend(((z + delta * k) % Q).to_be_bytes());
     }
-    (amount, want.ct_eq(v))
+    // a `v` cut at its end must not compare on the lanes left (Codex part A A-2, review OA-1)
+    (
+        amount,
+        want.ct_eq(v) & Choice::from(u8::from(v.len() == v0.len())),
+    )
 }
 
 /// `InternalFault` for code -1 alone: with the Rust core (this crate's) the worker or the `Ctx` was not there, before the
@@ -2117,6 +2145,14 @@ thread_local! {
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static VERIFIES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static DECRYPTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted (step 2 recovers its credit by
+/// re-encryption and decrypts none).
+#[cfg(feature = "vectors")]
+pub fn vectors_decrypts() -> usize {
+    DECRYPTS.with(|n| n.get())
 }
 
 /// Test-only (feature `vectors`): how many statements path (B) handed to `pqz_ffi::precompile` on this thread (T20d8: a request
@@ -2166,17 +2202,11 @@ fn seed_enc(
     chain_uid: &Word,
     token: &[u8; 20],
     from_ua: &Word,
-    send_counter: u64,
+    send_counter: &Word,
     salt: &[u8; 16],
 ) -> Result<[u8; 32]> {
-    let info = [
-        &chain_uid[..],
-        token,
-        from_ua,
-        &u64_word(send_counter),
-        salt,
-    ]
-    .concat();
+    // the counter's 32-byte word exactly as the statement holds it, no width conversion (CTR-PQZ-0019; Codex part A A-1)
+    let info = [&chain_uid[..], token, from_ua, send_counter, salt].concat();
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(ENC_SALT), seed32)
         .expand(&info, &mut out)
@@ -2458,6 +2488,11 @@ impl PqzKey {
     /// A read lease of the key's store, for a use of `seed32` after its guard (T21 L82).
     pub(crate) fn lease(&self) -> crate::wallet::Lease<'_> {
         self.secret.lease()
+    }
+
+    /// The key's store, as an identity.
+    pub(crate) fn store_id(&self) -> crate::wallet::StoreId {
+        self.secret.store_id()
     }
 
     /// `seed32` in the clear ([`crate::wallet::Wallet::export_pqz_leaf_raw`] and the k-of-n backup under a lease only).
@@ -2905,7 +2940,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -2920,12 +2955,16 @@ impl PqzKey {
         let v = |i: usize| c.0.vs.get(i).map(|v| &v[..]).ok_or(Error::Argument);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)`, the memo `salt ‖ sealedMemo` on HASH, empty on BUNDLE
         let tag = own_tag(seed32, &hd, &c.0.u[..], v(1)?)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo {
+        let m1 = match memo {
             #[cfg(feature = "vectors")]
             Memo::Given(w) => *w,
             Memo::Mode(_) => {
                 crate::keccak256(&[sealed.as_deref().unwrap_or_default(), &tag[..]].concat())
             }
+        };
+        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match &d.fold {
+            Some(fold) => fold(&m1)?,
+            None => m1,
         };
         let st = Debit {
             form,
@@ -3000,7 +3039,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -3186,7 +3225,14 @@ impl PqzKey {
             .ok_or(Error::Argument)?;
         Ok(Zeroizing::new(match d.seed_enc {
             Some(x) => x,
-            None => seed_enc(seed32, chain_uid, &token, from_ua, send_counter, salt)?,
+            None => seed_enc(
+                seed32,
+                chain_uid,
+                &token,
+                from_ua,
+                &u64_word(send_counter),
+                salt,
+            )?,
         }))
     }
 

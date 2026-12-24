@@ -1,0 +1,370 @@
+[
+ {
+  "mode": "agg",
+  "logn": 9,
+  "n": 8,
+  "proof_bytes": 60548,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 0.05,
+  "setup_s": 0.032,
+  "prove_s": 0.326,
+  "verify_ms_min5": 29.303,
+  "peak_rss_kib": 35924,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.1,
+  "load_after": 10.1
+ },
+ {
+  "mode": "agg",
+  "logn": 10,
+  "n": 8,
+  "proof_bytes": 60752,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 0.16,
+  "setup_s": 0.023,
+  "prove_s": 0.279,
+  "verify_ms_min5": 26.93,
+  "peak_rss_kib": 36080,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.1,
+  "load_after": 10.1
+ },
+ {
+  "mode": "agg",
+  "logn": 9,
+  "n": 64,
+  "proof_bytes": 63310,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 0.41,
+  "setup_s": 0.029,
+  "prove_s": 0.364,
+  "verify_ms_min5": 36.249,
+  "peak_rss_kib": 42628,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.1,
+  "load_after": 10.1
+ },
+ {
+  "mode": "agg",
+  "logn": 10,
+  "n": 64,
+  "proof_bytes": 63753,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 1.35,
+  "setup_s": 0.038,
+  "prove_s": 0.421,
+  "verify_ms_min5": 47.247,
+  "peak_rss_kib": 47392,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.1,
+  "load_after": 10.0
+ },
+ {
+  "mode": "agg",
+  "logn": 9,
+  "n": 256,
+  "proof_bytes": 73115,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 2.22,
+  "setup_s": 0.057,
+  "prove_s": 0.774,
+  "verify_ms_min5": 67.182,
+  "peak_rss_kib": 58480,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.0,
+  "load_after": 10.2
+ },
+ {
+  "mode": "agg",
+  "logn": 10,
+  "n": 256,
+  "proof_bytes": 73448,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 6.54,
+  "setup_s": 0.066,
+  "prove_s": 0.985,
+  "verify_ms_min5": 100.755,
+  "peak_rss_kib": 78128,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.2,
+  "load_after": 10.5
+ },
+ {
+  "mode": "agg",
+  "logn": 9,
+  "n": 1024,
+  "proof_bytes": 104294,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 7.95,
+  "setup_s": 0.075,
+  "prove_s": 1.068,
+  "verify_ms_min5": 167.512,
+  "peak_rss_kib": 93904,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 10.5,
+  "load_after": 11.3
+ },
+ {
+  "mode": "agg",
+  "logn": 10,
+  "n": 1024,
+  "proof_bytes": 105322,
+  "salt_found_in_proof": true,
+  "keygen_sign_s": 21.72,
+  "setup_s": 0.143,
+  "prove_s": 1.895,
+  "verify_ms_min5": 303.762,
+  "peak_rss_kib": 141684,
+  "negatives": [
+   {
+    "case": "changed_message",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_key",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_signature_salt_in_proof",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_proof_byte",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "one_signer_missing",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "prover_wrong_signature",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 11.3,
+  "load_after": 11.9
+ }
+]

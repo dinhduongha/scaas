@@ -214,12 +214,13 @@ public class PoolTests : IDisposable
     // --- the surface and the door ---
 
     [Fact]
-    public void StatusCodes44To51()
+    public void StatusCodes44To53()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
-            "UALeafMismatch", "UAAnonRequestUnverified"];
+            "UALeafMismatch", "UAAnonRequestUnverified",
+            "UAPqzSeedReused", "UAPqzSealerUnusable"];
         for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], UaLib.StatusName(44 + i));
-        Assert.Equal("UAStatusUnknown", UaLib.StatusName(52));
+        Assert.Equal("UAStatusUnknown", UaLib.StatusName(54));
     }
 
     [Fact]
@@ -962,7 +963,13 @@ public class PoolTests : IDisposable
             };
             var ta = twin["attestation"]!;
             var shown = new JsonObject { ["msig"] = C(sc["msig"]), ["member"] = C(ta["message"]!["member"]), ["role"] = role };
-            var (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = rec, ["shown"] = shown }, h);
+            // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
+            var (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = C(rec), ["shown"] = C(shown) }, h);
+            if (st == "")
+            {
+                shown["record"] = C(got!["record"]);
+                (st, got) = Sp(s, "poolCustodyAttest", new JsonObject { ["record"] = rec, ["shown"] = shown }, h);
+            }
             if (S(r["outcome"]) == "Argument")
             {
                 Eq(r["name"]!, A(st, got), A("UAArgument", null));
@@ -1049,7 +1056,7 @@ public class PoolTests : IDisposable
         var pk = Rows(Rows(D["paymentKem"])[0]!["versions"]);
         string[] hashes = [Hx(Kk(B(pk[0]!["kemPk"]))), Hx(Kk(B(pk[1]!["kemPk"])))];
         var sr = Rows(s["rows"]);
-        Assert.Equal(19, sr.Count);
+        Assert.Equal(23, sr.Count);
         foreach (var r in sr)
         {
             var body = Merge(Pick(r!, "words", "code", "payee", "seq", "agreed"), new JsonObject { ["chainUid"] = C(s["chainUid"]), ["token"] = C(s["token"]) });

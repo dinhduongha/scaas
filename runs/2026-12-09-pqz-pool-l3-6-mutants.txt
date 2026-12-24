@@ -1,0 +1,13 @@
+# 6 mutants at commit 0441c4b16 (name | outcome | test)
+issue-skips-same-seed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refused_kempkhash_of_other_seed
+issue-bundle-skips-openkemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refused_bundle_off_record
+issue-ignores-agreement | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refused_nodes_disagree
+payer-skips-token | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact payer_refuses_other_token
+note-only-allows-hidden-payout | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact note_only_request_refused_for_hidden_payout
+request-signed-before-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact published_request_ak_of_other_seed_not_signed
+request-digest-omits-kempkhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact request_digest_rows_zero_and_nonzero_word
+issue-signs-any-kempkhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refuses_any_other_kempkhash
+issue-seq-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact issue_refused_seq_not_current_count
+payer-skips-openkemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact payer_refuses_bundle_field
+address-matrix-from-caller | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_request -- --exact address_at_the_psid_instance
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

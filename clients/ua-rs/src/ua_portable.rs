@@ -1702,13 +1702,16 @@ pub fn replayed_member_sig(key_data: &[u8], index: u16, stored: &[u8]) -> Result
     let read = || -> Option<Vec<InnerSig>> {
         let n = w(stored, 32).filter(|n| *n <= 16 && w(stored, 0) == Some(32))?;
         let mut members = Vec::with_capacity(n);
+        // the copy budget (Codex P3-4): a canonical encoding holds each signature's bytes once, so the copies never
+        // pass the bytes given; refused before a copy past it
+        let mut budget = stored.len();
         for j in 0..n {
             let u = w(stored, 64 + 32 * j)?.checked_add(64)?;
             let o = u.checked_add(w(stored, u.checked_add(32)?)?)?;
             let start = o.checked_add(32)?;
-            let sig = stored
-                .get(start..start.checked_add(w(stored, o)?)?)?
-                .to_vec();
+            let len = w(stored, o)?;
+            budget = budget.checked_sub(len)?;
+            let sig = stored.get(start..start.checked_add(len)?)?.to_vec();
             members.push(InnerSig {
                 index: u16::try_from(w(stored, u)?).ok()?,
                 sig,
@@ -1723,14 +1726,18 @@ pub fn replayed_member_sig(key_data: &[u8], index: u16, stored: &[u8]) -> Result
     })
 }
 /// `abi.decode(blob, (MemberSig[]))`, canonical only (re-encoded and compared), at most 16 slots at each level: the type's depth of 2 is the
-/// depth bound. `None` for anything else, an empty blob included (it has no slots to return).
+/// depth bound. `None` for anything else, an empty blob included (it has no slots to return). The bytes copied out never pass
+/// the blob's own length (a canonical encoding holds each signature once; Codex P3-4): overlapping ranges are refused before the
+/// copy that would pass it, so the work and memory are bounded by the input's size whatever its offsets.
 pub fn decode_member_sigs(blob: &[u8]) -> Option<Vec<MemberSig>> {
     use crate::verify::word_usize as w;
+    let budget = core::cell::Cell::new(blob.len());
     let at = |base: usize, head: usize| {
         let o = base.checked_add(w(blob, head)?)?;
         let start = o.checked_add(32)?;
-        blob.get(start..start.checked_add(w(blob, o)?)?)
-            .map(<[u8]>::to_vec)
+        let len = w(blob, o)?;
+        budget.set(budget.get().checked_sub(len)?);
+        blob.get(start..start.checked_add(len)?).map(<[u8]>::to_vec)
     };
     let n = w(blob, 32).filter(|n| *n <= 16 && w(blob, 0) == Some(32))?;
     let mut out = Vec::with_capacity(n);

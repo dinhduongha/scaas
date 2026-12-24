@@ -177,6 +177,17 @@ FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) privat
 ZPG = "smartcontracts/evm/script/onchain/ZetherPool.s.sol"
 VFY = "smartcontracts/evm/script/onchain/verifiers.py"
 ZPP = "smartcontracts/evm/script/ZetherPoolProofs.sol"
+# the state writer's run (it lands real deposits at counters 0 to 4 and rebuilds each label from the stored word); its prover
+# built by PREPARE
+HISTORY18B = (
+    "cd smartcontracts/evm && ZETHER_POOL_HISTORY=$PWD/../../clients/ua-rs/target/release/examples/zether_pool_history "
+    "../../scripts/capped forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol"
+)
+FAR18B = forge("test/zether/pool/PoolDepositHidden.t.sol", "test_counterFarFromTheDeposits")
+PREPARE = {
+    "18b": "cd clients/ua-rs && ../../scripts/capped cargo build --locked --release --example zether_pool_history "
+    "--features zether,vectors,signers"
+}
 ONCHAIN36 = (
     'cd smartcontracts/evm && M=$(mktemp -d) && RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" '
     'MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | '
@@ -188,7 +199,6 @@ WZT = "smartcontracts/evm/src/zether/WrappedZetherToken.sol"
 DBS = "smartcontracts/evm/script/DeployBase.sol"
 POL = "clients/ua-rs/src/wallet/policy.rs"
 ZJS = "clients/clientkeys/src/zether.js"
-API = "clients/zether-prover/src/api.rs"
 ZTJ = "smartcontracts/evm/test/vectors/sdk_gas/ZetherToken.json"
 
 TASKS = {
@@ -601,6 +611,68 @@ TASKS = {
         ("dh-own-counter-copy", [(PLIB, PRE18, COPY18)], forge(T18, "test_staleCountersCostNoVerify"), "test_staleCountersCostNoVerify"),
         ("z2-sink-credits-pending", [(LIB, "        if (!pool) _creditLegs(s, pp.to, t.legs, dOut);", "        _creditLegs(s, pp.to, t.legs, dOut);")], forge(T18, "test_sinkNeverCredited"), "test_sinkNeverCredited"),
     ],
+    # Task 18's follow-up (ZAP-0010, "Sender counter"): the deposit record's `sendCounter`
+    "18b": [
+        (
+            # the account's counter after the transfer's increment
+            "dc-counter-incremented",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter + 1);")],
+            forge(T18, "test_acceptedDeposit"),
+            "the signed counter, before the increment",
+        ),
+        (
+            # a counter on a public deposit (a constant: reading the account's nonce there is too deep for the stack)
+            "dc-public-counter-set",
+            [(PLIB, "ZetherPoolTypes.SOURCE_PUBLIC, 0);", "ZetherPoolTypes.SOURCE_PUBLIC, 1);")],
+            forge("test/zether/pool/PoolDepositPublic.t.sol", "test_acceptedDeposit"),
+            "no sender counter on a public deposit",
+        ),
+        (
+            "dc-view-without-counter",
+            [(PLIB, "d.excluded, d.sendCounter);", "d.excluded, 0);")],
+            FAR18B,
+            "the keyed view's counter",
+        ),
+        (
+            "dc-page-without-counter",
+            [(PLIB, "            records[i] = poolDeposit(labels[i]);\n",
+              "            records[i] = poolDeposit(labels[i]);\n            records[i].sendCounter = 0;\n")],
+            FAR18B,
+            "the page's counter",
+        ),
+        (
+            "dc-counter-cut-to-8-bits",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint8(t.sendCounter));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            "dc-counter-cut-to-32-bits",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint32(t.sendCounter));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            # a counter taken from the deposits, not the signed one (a scan of the sender's own ran out of memory compiling)
+            "dc-deposit-count-as-counter",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint64(l.depositLabels.length));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            "dc-exclusion-clears-counter",
+            [(PLIB, "        d.excluded = true;\n", "        (d.excluded, d.sendCounter) = (true, 0);\n")],
+            forge(T18, "test_exclusionKeepsTheCounter"),
+            "only `excluded` moved",
+        ),
+        (
+            # never stored: only a later deposit of one sender shows it (the state writer's histories)
+            "dc-counter-not-stored",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, 0);")],
+            HISTORY18B,
+            "the label from the stored counter",
+        ),
+    ],
     # Task 19: the public-amount withdraw (ZAP-0019 to ZAP-0021, ZAP-0047); run before Task 21 (controller call 21's
     # change: mutants per task)
     "19": [
@@ -833,6 +905,26 @@ TASKS = {
             ONCHAIN36,
             "BAD zether-pool ZetherPoolVerifier.verify circuit 0 flipped",
         ),
+        (
+            # label 0 excluded by the issuer, not through the router: the same state, the router's entry never called
+            "op-relayed-exclude-dropped",
+            [(ZPG, "        (bool ok,) = gr.call(_routerExclude(l[0]));\n",
+              "        (bool ok,) = address(fw).call(_fwExclude(pt, l[0], _uidOf(pt)));\n")],
+            ONCHAIN36.replace(
+                "rm -rf $M; exit $r",
+                "python3 -I script/onchain/coverage.py note --net local | grep mtxZetherPoolExclude; rm -rf $M; exit $r",
+            ),
+            "NO REASON RECORDED",
+        ),
+        (
+            # P's withdraw proved for another token: refused where the script compares `ctx` with the library's, before the
+            # call the plan expected to fail (`BadProof`)
+            "op-fixture-other-token",
+            [(ZPP, '_f("circuitId", vm.toString(w.circuitId)), _f("token", _qs(vm.toString(w.t))));',
+              '_f("circuitId", vm.toString(w.circuitId)), _f("token", _qs(vm.toString(address(uint160(w.t) ^ 1)))));')],
+            ONCHAIN36,
+            "ctx is not the library's",
+        ),
     ],
     # Task 36, the slices of tokens L (the auditor link), A (NAMED_ASP) and D (CHAIN_DERIVED, the exclusions)
     "36lad": [
@@ -915,10 +1007,11 @@ TASKS = {
             "the calldata bound, before any digest or signature check",
         ),
         (
+            # the refusal is `pool_struct`'s since zether-pool L3 Task 16 (every key, the router's exclusion beside the four)
             "s6-native-signs-pool-structs",
-            [(POL, '            "AuditorConsent"\n                | "ZetherPoolDepositPublic"\n                | "ZetherPoolDepositHidden"\n'
-                   '                | "ZetherPoolRagequit"\n                | "ZetherPoolAspRoot"\n        ) {\n',
-              '            "AuditorConsent"\n        ) {\n')],
+            [(POL, '        "ZetherPoolDepositPublic"\n            | "ZetherPoolDepositHidden"\n            | "ZetherPoolRagequit"\n'
+                   '            | "ZetherPoolAspRoot"\n            | "UAZetherPoolExclude"\n',
+              '        "UAZetherPoolExclude"\n')],
             "cd clients/ua-rs && ../../scripts/capped cargo test --locked --offline -j2 --test sign_scaas native_key_refuses_the_pool_structs",
             "on an `Ok` value",
         ),
@@ -928,13 +1021,8 @@ TASKS = {
             "cd clients/clientkeys && ../../scripts/capped node --test --test-name-pattern 'zether-pool' test/zether.test.js",
             "a Zether UA does not sign purpose zether-pool",
         ),
-        (
-            "s7-prover-purpose-missing",
-            [(API, '                "zether-pool",\n', '                "zether-pool-x",\n')],
-            "cd clients/zether-prover && ../../scripts/capped cargo test --locked --offline -j2 --features hazmat --test vectors "
-            "api_roundtrip_mnemonic_keygen_prove_decrypt",
-            "`purpose` must be one of",
-        ),
+        # s7-prover-purpose-missing is gone: zether-pool L3 Task 16 (R3-4) turned its rule round, the prover's `uaSig` refuses
+        # `zether-pool` now; the opposite mutant guards that in runs/mutants/zether-pool-l3/16.py
         (
             # re-review R1-2: the relay E-2 names, on row 6 (the signed memo ends with the separator's first byte)
             "r12-relay-no-nested-bound",
