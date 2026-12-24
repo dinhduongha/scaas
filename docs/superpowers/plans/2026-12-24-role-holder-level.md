@@ -21,10 +21,13 @@ with it. No agent pushes or merges.
 **PR #160 does not wait for RH1.** `GovernanceLib` is one library for all kinds, so RH1 retires the masks of every kind,
 the Zether ones too, or nothing compiles. The branch that reaches `dev` second deletes the two `_contractOnlyBits()`
 overrides of kinds 10 and 11 (with `TAX_ACCOUNT` on `zether-tax-pool`) in its merge of `dev`; if #160 is first, that is
-RH1.
-**RH1 and Part 1 of the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** share a branch and files (the
-router, `entries.json`, `typed_ops.json`, the layout): one writer at a time, in either order; the second measures its
-sizes again.
+RH1. #160 merges when green; RH2 is built on `zether-tax-pool` after RH1 is in `dev`, inside #160 while it is still open,
+else as a follow-up PR from the same branch.
+**RH1 goes before Task 1 of the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (controller call,
+2026-12-24): both write the router, `entries.json`, `typed_ops.json` and the layout on `pqz-tax-contract`, and that
+plan's Task 1 Step 1 still waits for a sentence of ABS-0003. RH1 creates two linked external libraries: the level's
+(the setter and view bodies) and `GovernanceRouterLib`, holding `GovernanceRouterBase._preAt` only. From a face it moves
+only what its own two entries push over the row. Task 1 then measures every size again on RH1's tree.
 
 ## Rules for every task
 
@@ -67,7 +70,8 @@ what `gen_faces.py` writes; `test/v2/layout/`, `test/vectors/{selector_audit,sdk
 - **The setter and the view,** declared on all 12 token faces and the DEX: the admin, then the chain word, before any
   write; above 2 the setter's own error; the entry's table row by row; `D = max(noticePeriod(), grantDelay)` read at the
   call, by the token's existing `_auditorDelay()` and, on the DEX, from its own factory (never
-  `PqzStorage.noticePeriod`). Three events. The bodies go into `GovernanceLib`. Creation configs do not change.
+  `PqzStorage.noticePeriod`). Three events. The bodies go into a new linked external library of the level; `GovernanceLib` keeps only the level
+  read in `_check` and loses the mask arguments. Creation configs do not change.
 - **The router:** one merged `mtx<Op>` with the target, the new level and the chain word as typed fields, fee 0 allowed;
   `mtxSelectors()` stays empty.
 - **The ERC-165 id of `IGovernance`** moves if the two entries are declared there; its old value is searched as a hex
@@ -87,8 +91,10 @@ what `gen_faces.py` writes; `test/v2/layout/`, `test/vectors/{selector_audit,sdk
 - [ ] **Step 2: Build.** The tests that pin today's refusal become a grant at level 0 and a refusal at the level that
   refuses that holder, none deleted: `GovRelax`, `GovIdentity`, `metatx/GovernanceLib`, `RegulatedInit`, `RegConfig`,
   `Tier2`, `Wrapped`, `PqzTaxConfig`, and the mask tests and helpers (`RegulatedSkeleton`, `test/helpers/KindMasks.sol`,
-  `GovernanceLibHarness`). `runs/mutants/pqz-tax/C2.py`: its three mask mutants give way to the level's. Pins old → new:
-  the layout, the selectors, the setter's typehash, gas of the grant paths and of the setter (direct, relayed). **A gas
+  `GovernanceLibHarness`); when #160 is in `dev`, also `test/as/confidential/ConfTaxSuite.sol` (`test_bit34_msigGrant`,
+  `test_taxAccount_bit34Only`) and its caller `ZetherTaxConfig.t.sol`. `runs/mutants/pqz-tax/C2.py`: its three mask mutants give way to the level's. Pins old → new:
+  the layout, the selectors, the setter's typehash, gas of the grant paths and of the setter (direct, relayed), and the
+  catalogue's `LinkClosure` / `Catalogue.sol` pins of every changed kind, the DEX and the router (the release's test). **A gas
   pin of a role use that moves is a red.**
 - [ ] **Step 3: One commit for the bytes.** `typed_ops.json` from `clients/clientkeys/scripts/typed-ops-vectors.mjs`,
   with a case whose unbound `relayer` and `feeRecipient` are not zero. Tests in CI hold this file and `selector_audit/`
@@ -100,17 +106,19 @@ what `gen_faces.py` writes; `test/v2/layout/`, `test/vectors/{selector_audit,sdk
   `scaas-sdk/src/admin/delay.rs`) are searched by the file's name and changed only where a test holds the old text.
 - [ ] **Step 4: Sizes,** measured before anything is moved. Rows today: `GovernanceLib` 15,691 B, `GovernanceRouter`
   33,482, `SCaaSDex` 33,463, and the faces and modules measured their rows exactly on 2026-12-24 (the auditor-by-sender
-  plan's Size), so two entries put most of them over. `GovernanceLib` has room under 24,576 B: its row is raised, with
-  this reason. No other row is raised. The router: `_preAt` goes into the linked library that the auditor-by-sender plan
-  names, unless that plan already did it. The faces: that plan's ledger and check bodies, and for the DEX a body it
-  keeps; a new library moves the `LinkClosure` pins, `Catalogue.sol`, `DeployBase.sol`.
+  plan's Size), so two entries put most of them over. **No row is raised** without the owner's word with the measured
+  figure: `GovernanceLib` pays for the level read by the mask arguments it loses and stays under its row; the setter and
+  view bodies are in the level's library. The router: `_preAt` goes into `GovernanceRouterLib`. A face or the DEX moves
+  into a linked library only the bodies its two forwarders push over its row, sizes before → after. Each new library
+  moves the `LinkClosure` pins, `Catalogue.sol`, `DeployBase.sol`.
 - [ ] **Step 5: Commit. Mutants (five):** the level clause dropped from `_check`; a leaf written beside `_check`; the
   `kindOf` comparison dropped at level 1; a lower in force before its `eta`; the level in force not ending a pending
   lower.
 
 ## Task RH2: Zether kinds 10 and 11 (`zether-tax-pool`)
 
-**Files:** `test/as/confidential/{ConfTaxSuite.sol,PqzTaxConfig.t.sol}`, `test/zether/pool/PoolExclude.t.sol`; the two
+**Files:** the kinds 10 and 11 level tests in `test/as/confidential/{ConfTaxSuite.sol,PqzTaxConfig.t.sol}` (the
+bit-34 refusals there are RH1's when #160 is in `dev` first), `test/zether/pool/PoolExclude.t.sol`; the two
 overrides when this branch is second (above); `governance_bits.json` regenerated in the merge of `dev` (bit 34 on kinds
 10 to 13, `"holder": "any"`), with its JS test.
 
@@ -124,15 +132,16 @@ overrides when this branch is second (above); `governance_bits.json` regenerated
 
 ## Task RH3: `ua-rs` and `clientkeys` (`pqz-opening-debits`)
 
-**Files:** `clients/ua-rs/src/wallet/policy.rs`, `tests/{admin,wallet_typed,entries}.rs`;
+**Files:** `clients/ua-rs/src/admin.rs` (the setter's typed struct in `ADMIN_OPS`), `src/wallet/policy.rs`,
+`tests/{admin,wallet_typed,entries}.rs`;
 `clients/clientkeys/test/typed-ops.test.js`.
 
 **Required properties:** the setter is signed by the router's one merged entry, under the purpose every router op has,
 against the caller's expected target, level and chain word: a mismatch is refused before signing. The digest zeroes an
 unbound `relayer` and `feeRecipient` as `MetaTxLib.canon` does.
 
-- [ ] **Step 1: Tests, red:** the vector's struct hash, digest and calldata in both languages, the non-zero unbound case
-  included; a changed target, level and chain word each refused, the unchanged one signed.
+- [ ] **Step 1: Tests, red** (the vector's rows, built in RH1 Step 3, by the mutant): the vector's struct hash, digest
+  and calldata in both languages, the non-zero unbound case included; a changed target, level and chain word each refused, the unchanged one signed.
 - [ ] **Step 2: Build. Commit.** Mutants (two): the unbound `relayer` hashed as given; the level left out of the
   expected fields.
 
@@ -146,7 +155,7 @@ decoded error, zero sends. A note for operators on the new job kind.
 
 - [ ] **Step 1: Tests, red:** the setter's job at fee 0 lands on a token and on the DEX; both errors decoded by name and
   `dead`; the same job with its nonce spent is `consumed`; an unreadable nonce keeps it `queued`; the row against the
-  router's table and `selector_audit/` both directions.
+  router's table and `selector_audit/` both directions (built in RH1 Step 3: by the mutant).
 - [ ] **Step 2: Build. Commit.** Mutants (two): the out-of-range error undecoded; the consumption check skipped.
 
 ## Task RH5: SDK (the PQZ pool L4 stream)
