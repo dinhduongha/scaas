@@ -15,7 +15,7 @@ set -eu
 cd "$(dirname "$0")/.."
 L=$1 R=sv/runs/$1
 DIFF=${DIFF:-"4 4 2 1 10 12 12 12 12 2"} DIFF3=${DIFF3:-"2 2 2 2 10 6 6 6 6 1"} NF=${NF:-200} NG=${NG:-10}
-export PQZ_ARENA_MB=${PQZ_ARENA_MB:-2048} # R_TXM M = 8 (P6-ANON L2)
+export PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072} # R_TX_TAX at n2816-kmax65536
 ./build.sh native >"$R-build.txt" 2>&1
 ./build.sh native-x86v3 >>"$R-build.txt" 2>&1
 ./build.sh wasm >>"$R-build.txt" 2>&1

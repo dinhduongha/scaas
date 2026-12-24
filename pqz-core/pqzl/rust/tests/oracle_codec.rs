@@ -217,6 +217,10 @@ fn malformed_eq_c() {
     assert_eq!(c_test_mutate(0x42, &all[0].1, 99, 0, 0), None);
 }
 
+/// The parameter sets of oracle_shim.c's `P`: eight single forms, the eight of R_TX_TAX, six R_TXM (M = 1 shares R_TX's);
+/// two more oversize
+const NDCOMP: usize = if cfg!(feature = "oversize") { 24 } else { 22 };
+
 /// `use_ghint (y, r)` and `make_ghint (z, r)` of every relation's dcompress: 2,000 inputs each in their domains
 /// (r in [-(q-1)/2, (q-1)/2], every 4th poly in (-q, q) for use_ghint; y in (-m/2, m/2]; z in [-gamma/2, gamma/2]) with
 /// the edges (multiples of gamma +-1, +-(q-1)/2, +-gamma/2, the r1 = (q-1)/gamma wrap), Rust = C word for word
@@ -249,7 +253,7 @@ fn power2round_eq_c() {
         }
         i += 1;
     }
-    assert_eq!(i, if cfg!(feature = "oversize") { 16 } else { 14 });
+    assert_eq!(i, NDCOMP);
 }
 
 #[test]
@@ -281,7 +285,7 @@ fn ghint_eq_c() {
         }
         i += 1;
     }
-    assert_eq!(i, if cfg!(feature = "oversize") { 16 } else { 14 });
+    assert_eq!(i, NDCOMP);
     assert_eq!(c_ghint(i as u32, &[0; 192]), None, "C has more relations");
 }
 
