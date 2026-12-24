@@ -1469,6 +1469,8 @@ mod pool_link_read {
                     "a crafted (u, v), proof of {} bytes",
                     proof.len()
                 );
+                // a decrypted crafted pair may answer the same error: the key's use tells
+                assert_eq!(k.secret_loads(), 0, "a crafted (u, v) reached the key");
             }
         }
         assert_eq!(
