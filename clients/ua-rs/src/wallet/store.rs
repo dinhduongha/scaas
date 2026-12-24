@@ -470,8 +470,9 @@ pub(crate) struct Handle {
 
 #[cfg(feature = "wallet")]
 /// Whether `old` and `new` give every secret the arena holds outside the derivations the same entry: none left out, none
-/// listed under another entry (T21 L29, L74); and `new` keeps the key-lock mark of every held import `old` marks (an older
-/// manifest would put the key back into the backup and the link; CLI-UPR-0024, review B-4).
+/// listed under another entry (T21 L29, L74); `new` keeps the key-lock mark of every held import `old` marks (an older
+/// manifest would put the key back into the backup and the link; CLI-UPR-0024, review B-4), and every backup record and
+/// kept share of `old` (MOK-0005).
 fn keeps_held(a: &Arena, old: &Manifest, new: &Manifest) -> bool {
     fn same<E: PartialEq>(a: &Arena, old: &[E], new: &[E], id: impl Fn(&E) -> KeyId) -> bool {
         let held = |e: &&E| a.secret(id(e)).is_some();
@@ -485,11 +486,11 @@ fn keeps_held(a: &Arena, old: &Manifest, new: &Manifest) -> bool {
             .filter(|e| a.secret(KeyId::Import(e.n)).is_some())
             .all(|e| new.key_locked.contains(e));
     #[cfg(feature = "pqz")]
-    let imports = imports
-        && same(a, &old.pqz_held, &new.pqz_held, |p| {
-            KeyId::PqzHeld(p.pqz_key_hash)
-        });
+    let imports = imports && same(a, &old.pqz_held, &new.pqz_held, |p| p.key_id());
+    // a backup record or an accepted share leaves only by the person's own choice (MOK-0005)
     imports
+        && old.pqz_backups.iter().all(|b| new.pqz_backups.contains(b))
+        && old.pqz_shares.iter().all(|s| new.pqz_shares.contains(s))
 }
 
 #[cfg(feature = "wallet")]

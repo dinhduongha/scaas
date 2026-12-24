@@ -2392,6 +2392,7 @@ dependencies = [
  "p256",
  "pbkdf2",
  "pqz-ffi",
+ "pqzh-ligero",
  "rand_chacha",
  "rand_core 0.6.4",
  "ripemd",

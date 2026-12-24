@@ -119,8 +119,8 @@
 #                          core (plan T42: wallet with no fam-*: --lib core_only wallet_pairing bls_multi wallet_webauthn bip85 wallet_pq),
 #                          signers (--test groups_verify; tests/groups.rs, the generator, runs in the vectors cell), json (--test json), pq (--test pq --test ua_portable), wallet-mlock (wallet,mlock), zether-only (wallet,zether,mlock: --lib --test facade_zether),
 #                          pqz-n2048 (wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,fam-evm: --lib --bin pqz-read --test pqz_read facade_pqz_state facade_pqz pqz_backup no_oracle
-#                          and every pqz_pool_* test) and the same + vectors (facade_pqz_state facade_pqz pqz_backup no_oracle, every pqz_pool_* test),
-#                          pqz-n2560 (the same features at pqz-set-n2560-kmax16384: every pqz_pool_* test) and + vectors, pqz-n2816 (wallet,zether,pqz,
+#                          and every pqz_pool_* test) and the same + vectors (facade_pqz_state facade_pqz pqz_backup no_oracle, every pqz_pool_* test, tax_build pqz_sealer),
+#                          pqz-n2560 (the same features at pqz-set-n2560-kmax16384: every pqz_pool_* test) and + vectors (and tax_build pqz_sealer), pqz-n2816 (wallet,zether,pqz,
 #                          pqz-set-n2816-kmax65536,mlock, no pool: pqz_pool_{viewkey,wire,request,payout,surface}) and + vectors (and pqz_pool_delivery), pqvault (--test pqvault_pass: the Argon2id reproducer of vectors/pqvault/pass.json),
 #                          user-profile (--no-default-features --features user-profile, CLI-UPR-0032: the profile arena with no signing code; also
 #                          CAP= python3 runs/2026-11-27-key-handles-nm.py: no signing symbol in its rlib, the wallet build's as control),
@@ -1736,6 +1736,8 @@ jobs:
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
               --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
+              --test tax_build --test pqz_sealer
           # pqz-pool L3 Task 24: the pool's third set, every pool test (fam-evm: the typed and custody rows need it)
           - cell: pqz-n2560
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2560-kmax16384,mlock,fam-evm
@@ -1755,6 +1757,8 @@ jobs:
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
               --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
+              --test tax_build --test pqz_sealer
           # the set with no pool: it builds, and every pool command answers PqzSetMismatch (no fam-*: pqz without a family)
           - cell: pqz-n2816
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2816-kmax65536,mlock

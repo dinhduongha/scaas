@@ -144,21 +144,19 @@ public partial class PoolTests
         Assert.Equal((8, 6), (n, signs));
         var ty = QV("typed.json");
         var th = Rows(ty["typehashes"]).ToDictionary(r => S(r!["name"]), r => r!["typehash"]);
-        var built = 0;
+        int built = 0, tax = 0;
         foreach (var r in Rows(ty["ctx"]))
         {
             var q = O(("struct", r!["struct"]), ("domain", ty["signed"]![0]!["domain"]), ("message", r["value"]));
-            // the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+            // the taxed step B (PPX-0041): counted apart, a set has rows of it for the forms it admits
             if (S(r["struct"]) == "PqzPoolPayWithTax")
-            {
-                Assert.Equal("Argument", Q("poolTypedData", q).Item1);
-                continue;
-            }
-            built++;
+                tax++;
+            else
+                built++;
             var o = QOk("poolTypedData", q);
             Eq(S(r["struct"]), A(o["structHash"], o["typehash"]), A(r["ctx"], th[S(r["struct"])]));
         }
-        Assert.Equal((62, 12), (built, th.Count));
+        Assert.Equal((62, true, 12), (built, tax >= 10, th.Count));
         foreach (var r in Rows(s["custody"]))
         {
             var o = QOk("poolTypedCustody", r!["value"]!);
@@ -385,8 +383,10 @@ public partial class PoolTests
         var (fx, t, q) = EntriesBodies();
         var ua = QV("delivery.json")["payee"];
         var body = Ok("keyed", QDoor("keyed", Merge(q, O(("ua", ua))), QVSpend(ua)));
-        var auditor = Keep(W("pq_kat").PqzScopedKey(0, 0, B(ua), B(fx["chainUid"]), B(t["address"]), 2));
+        var auditor = Keep(W("pq_kat").PqzScopedKey(0, 0, B(ua), 0x0130, B(fx["chainUid"]), B(t["address"]), 2));
         Assert.Equal(S(body["pk"]), "0x" + Convert.ToHexString(auditor.PublicKey()).ToLowerInvariant());
+        // MOK-0014: an msig's key is held, never derived
+        Assert.Equal("UAArgument", Code(() => W("pq_kat").PqzScopedKey(0, 0, B(ua), 0x0120, B(fx["chainUid"]), B(t["address"]), 2)));
         var signer = Keep(W("pq_kat").UAKey(0x0131, 0, 0));
         PqzPoolHandles?[] hs = [new(Signers: [signer]), new(AuditorKey: auditor), new(PqzKey: Keep(W("pq_kat").PqzKey(0, 0))), new(UAKey: signer), null];
         foreach (var (cmd, field, own) in new[] { ("poolSignAspRoot", "signAspRoot", 0), ("poolLinkRead", "linkRead", 1) })

@@ -325,7 +325,7 @@ def record_sig(r):
 
 class Vectors(unittest.TestCase):
     def test_table_groups_purposes_constants(self):
-        self.assertEqual(L.abi_version(), 8)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8
+        self.assertEqual(L.abi_version(), 9)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8; MOK-0014: 8 -> 9
         self.assertEqual(L.kind_count(), len(K["kinds"]))
         for i, r in enumerate(K["kinds"]):
             with self.subTest(r["name"]):
@@ -1635,7 +1635,7 @@ for name, res, args in [
     ("pqz_pool_commands", st, [P, P]),
     ("wallet_pqz_pool_spend", st, [P, u8, P]),
     ("pqz_pool_spend_free", None, [P]),
-    ("wallet_pqz_scoped_key", st, [P, u32, u32, u8, u8, u8, u64, P]),
+    ("wallet_pqz_scoped_key", st, [P, u32, u32, u8, u16, u8, u8, u64, P]),
     ("pqz_scoped_key_public", st, [P, P, P]),
     ("pqz_scoped_key_free", None, [P]),
     ("pqz_pool_call", st, [u8, u8, P, P, P]),
@@ -1765,8 +1765,8 @@ class WalletCase(unittest.TestCase):
 
 
 class WalletAbi(WalletCase):
-    def test_abi_version_is_8(self):
-        self.assertEqual(L.abi_version(), 8)
+    def test_abi_version_is_9(self):
+        self.assertEqual(L.abi_version(), 9)
 
     def test_features_bits(self):
         f = L.features()
@@ -3284,58 +3284,31 @@ class WalletPqzBackup(WalletCase):
             once(L.pqz_seed_backup, self.pqz, self.op_key, self.msig_kd, len(self.msig_kd), 0, threshold, recs, 3)
         )
 
-    def rebuild(self, cs, ua=None, kh=None):
-        out = P()
-        status = L.wallet_pqz_reconstruct(
-            self.w(self.mids[0]),
-            self.kks[0],
-            jb(cs),
-            jb(self.expect(0)),
-            None,
-            None,
-            None,
-            ua or self.msig_ua,
-            0,
-            kh or self.kh,
-            C.byref(out),
-        )
-        if status == OK:
-            self.addCleanup(L.pqz_key_free, out)
-        return name_of(status), out
-
     def warn(self, backups, version=0):
         m = bl()
         ok(L.pqz_seed_backup_warning(0x0120, self.msig_ua, version, self.pk, len(self.pk), jb(backups), C.byref(m)))
         return m.value
 
-    def test_two_of_three_rebuild_through_the_abi(self):
+    def test_backup_deals_and_takes_no_share_without_reads(self):
+        """MOK-0005: the two calls that take no read of the registry refuse by name, with nothing sealed or installed."""
         self.pk = var(L.pqz_public, self.pqz)
         b = self.deal()
-        self.kh = bytes.fromhex(b["pqzKeyHash"][2:])
         self.assertEqual((b["k"], b["n"], b["version"], b["msigUa"]), (2, 3, 0, hx(self.msig_ua)))
         self.assertEqual(len(b["shares"]), 3)
-        # member 1 seals its share on to member 0, who rebuilds from its own and that one
-        r0 = self.rec(0)
-        fwd = json.loads(
-            once(
-                L.pqz_share_reseal,
-                self.kks[1],
-                jb(b["shares"][1]),
-                jb(self.expect(1)),
-                None,
-                None,
-                None,
-                C.byref(r0),
-                self.mkeys[1],
-            )
+        r0, buf, n = self.rec(0), C.create_string_buffer(1 << 16), sz(1 << 16)
+        share, no = jb(b["shares"][1]), [None] * 3
+        status = L.pqz_share_reseal(
+            self.kks[1], share, jb(self.expect(1)), *no, C.byref(r0), self.mkeys[1], buf, C.byref(n)
         )
-        st_, k = self.rebuild([b["shares"][0], fwd])
-        self.assertEqual(st_, "")
-        self.assertEqual(var(L.pqz_public, k), self.pk, "the rebuilt key is the operator's")
-        self.assertEqual(self.rebuild([b["shares"][0]])[0], "UAArgument", "k - 1 shares")
-        other = bytes([self.msig_ua[0] ^ 1]) + self.msig_ua[1:]
-        self.assertEqual(self.rebuild([b["shares"][0], fwd], ua=other)[0], "UAArgument", "another msig")
-        self.assertEqual(self.rebuild([b["shares"][0], fwd], kh=bytes(32))[0], "UAArgument", "another key hash")
+        self.assertEqual((name_of(status), buf.raw), ("UAKindUnavailable", bytes(1 << 16)))
+        w, kh, out = self.w(self.mids[0]), bytes.fromhex(b["pqzKeyHash"][2:]), P()
+        all_of = jb(b["shares"][:1])
+        status = L.wallet_pqz_reconstruct(
+            w, self.kks[0], all_of, jb(self.expect(0)), *no, self.msig_ua, 0, kh, C.byref(out)
+        )
+        self.assertEqual((name_of(status), out.value), ("UAKindUnavailable", None))
+        self.assertIn(b"PQZ_BACKUP_NEEDS_READS", L.last_error())
+        self.assertEqual(name_of(L.wallet_pqz_held_key(w, kh, C.byref(P()))), "UAArgument", "none held")
         # the warning: missing without a backup, cleared by this one; never a refusal (a status OK either way)
         self.assertTrue(self.warn(None))
         self.assertTrue(self.warn([]))
@@ -3344,69 +3317,6 @@ class WalletPqzBackup(WalletCase):
         m = bl()
         ok(L.pqz_seed_backup_warning(0x0130, self.mua[0], 0, self.pk, len(self.pk), None, C.byref(m)))
         self.assertFalse(m.value, "a single key needs no backup")
-
-    def test_rebuilt_key_after_lock_and_unlock(self):
-        """T16b (owner 2026-11-06): the rebuilt key persists in the rebuilder's pqz-held vault; after unlock it is held again
-        once that vault opens, checked against its pqzKeyHash."""
-        self.pk = var(L.pqz_public, self.pqz)
-        b = self.deal()
-        self.kh = bytes.fromhex(b["pqzKeyHash"][2:])
-        w = mnemonic_wallet(self.mids[0])  # a wallet of its own: it is locked below
-        self.addCleanup(L.wallet_free, w)
-        out = P()
-        ok(
-            L.wallet_pqz_reconstruct(
-                w,
-                self.kks[0],
-                jb(
-                    b["shares"][:1]
-                    + [
-                        json.loads(
-                            once(
-                                L.pqz_share_reseal,
-                                self.kks[1],
-                                jb(b["shares"][1]),
-                                jb(self.expect(1)),
-                                None,
-                                None,
-                                None,
-                                C.byref(self.rec(0)),
-                                self.mkeys[1],
-                            )
-                        )
-                    ]
-                ),
-                jb(self.expect(0)),
-                None,
-                None,
-                None,
-                self.msig_ua,
-                0,
-                self.kh,
-                C.byref(out),
-            )
-        )
-        self.addCleanup(L.pqz_key_free, out)
-        self.assertEqual(
-            json.loads(text(L.wallet_manifest_json, w))["pqzHeld"],
-            [{"ua": hx(self.msig_ua), "version": 0, "pqzKeyHash": hx(self.kh)}],
-        )
-        label = f"pqz-held:{hx(self.msig_ua)}:0:{hx(self.kh)}".encode()
-        seed_v = text(L.wallet_seal_vault, w, b"correct horse 9").encode()
-        held_v = text(L.wallet_seal_label_vault, w, label, b"correct horse 9").encode()
-        ok(L.wallet_lock(w))
-        self.assertEqual(name_of(L.wallet_pqz_held_key(w, self.kh, C.byref(P()))), "UAWalletLocked")
-        ok(L.wallet_unlock(w, seed_v, b"correct horse 9", None, b""))
-        self.assertEqual(
-            name_of(L.wallet_pqz_held_key(w, self.kh, C.byref(P()))),
-            "UAArgument",
-            "listed, not held before its vault opens",
-        )
-        ok(L.wallet_open_label_vault(w, held_v, b"correct horse 9", None))
-        k = handle(L.wallet_pqz_held_key, w, self.kh)
-        self.addCleanup(L.pqz_key_free, k)
-        self.assertEqual(var(L.pqz_public, k), self.pk, "the operator's key again")
-        self.assertEqual(name_of(L.wallet_pqz_held_key(w, bytes(32), C.byref(P()))), "UAArgument", "another key hash")
 
     def test_k_and_recipients_checked(self):
         self.assertEqual(self.deal(3)["k"], 3)
@@ -4900,7 +4810,7 @@ class PqzPoolDoor:
         k = {
             "signers": self.case.key("pq_kat", 0x0131),
             "pqz_key": handle(L.wallet_pqz_key, self.wallet, 0, 0),
-            "auditor_key": handle(L.wallet_pqz_scoped_key, self.wallet, 0, 0, ua, chain, token, version),
+            "auditor_key": handle(L.wallet_pqz_scoped_key, self.wallet, 0, 0, ua, 0x0130, chain, token, version),
         }
         self.case.addCleanup(L.pqz_key_free, k["pqz_key"])
         self.case.addCleanup(L.pqz_scoped_key_free, k["auditor_key"])

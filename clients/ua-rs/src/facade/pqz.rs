@@ -85,18 +85,52 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
+mod cosign;
 /// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
 mod leg;
+/// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
+pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
+mod tax;
+/// The taxed payment's stored blobs and the sender's own read of them.
+pub(crate) mod tax_blob;
+/// The taxed payment's builder and its single key's signature.
+pub(crate) mod tax_build;
+/// The taxed payment's build read.
+pub(crate) mod tax_read;
+/// The rebuild of a past taxed statement.
+mod tax_rebuild;
+pub(crate) mod token_key;
+pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
 pub use leg::{LegCheck, OwnLeg};
+/// `salt ‖ payNo`: what a payment's reference opens to.
+pub use pqz_ffi::tax::Reference;
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
+pub use tax::{TaxAmounts, TaxTerms};
+pub use tax_blob::{
+    BlobRefusal, FeeBlob, MainBlob, PoolTerms, ReferenceKeys, SentAt, SentTax, SharedFee,
+    StoredEnvelope, TaxedBlob,
+};
+pub use tax_build::{
+    HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,
+};
+pub use tax_read::{
+    AuditorRead, BuildRead, KemLatest, KeyCache, KeyEntry, KeyRecord, PartyRead, PaymentKemRead,
+    PaymentKemRecord, Served, TaxError, TermsRead, TokenKeyClass,
+};
+pub use tax_rebuild::{
+    FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,
+    Rebuilt, TaxCall, TaxRebuild,
+};
+pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(
@@ -195,7 +229,7 @@ pub fn check_set(deployed: &PqzSet) -> Result<()> {
 }
 
 /// `id` if it is one of this build's `proofSystemId`s, else `PqzSetMismatch`.
-fn system(id: &Word) -> Result<Word> {
+pub(crate) fn system(id: &Word) -> Result<Word> {
     if *id == PQZL_ID || (pqz_ffi::PQZH && *id == PQZH_ID) {
         Ok(*id)
     } else {
@@ -711,7 +745,7 @@ fn stand_in(x: usize) -> [u8; PK_BYTES] {
 
 /// The debit header words a caller gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Header {
+pub(crate) struct Header {
     chain_id: u64,
     token: [u8; 20],
     registry: [u8; 20],
@@ -873,11 +907,53 @@ pub fn pqz_auth_message(op: u8, stmt: &[u8], proof: &[u8]) -> Result<Value> {
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
-    if stmt.len() < 640 {
-        return Err(Error::Argument);
+    auth_message(op, stmt, 640, proof)
+}
+
+/// The typed `PqzTaxAuth` message of a taxed statement (PTX-0032): [`pqz_auth_message`]'s fields, the rule block's twelve words by
+/// name, the class, and `bodyHash` over the statement after header and block.
+pub(crate) fn pqz_tax_auth_message(stmt: &[u8], tax_class: u8, proof: &[u8]) -> Result<Value> {
+    let head = 640 + pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
+    let mut m = auth_message(pqz_ffi::stmt::tax::OP_TRANSFER_TAX, stmt, head, proof)?;
+    let words = stmt.get(640..head).ok_or(Error::Argument)?.as_chunks().0;
+    let o = m.as_object_mut().ok_or(Error::InternalFault)?;
+    for (i, (name, w)) in TAX_BLOCK_NAMES.iter().zip(words).enumerate() {
+        let v = if (3..10).contains(&i) {
+            crate::wallet::u256_to_dec(w)
+        } else {
+            to_hex(w)
+        };
+        o.insert((*name).into(), v.into());
     }
-    let (head, body) = stmt.split_at(640);
-    let words: Vec<Word> = head.as_chunks::<32>().0.to_vec();
+    o.insert("taxClass".into(), tax_class.into());
+    Ok(m)
+}
+
+/// PTX-0001's block words, in order.
+const TAX_BLOCK_NAMES: [&str; 12] = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+];
+
+/// The header's words by name; `bodyHash` over the statement from byte `body_at`.
+fn auth_message(op: u8, stmt: &[u8], body_at: usize, proof: &[u8]) -> Result<Value> {
+    let body = stmt.get(body_at..).ok_or(Error::Argument)?;
+    let words: Vec<Word> = stmt
+        .get(..640)
+        .ok_or(Error::Argument)?
+        .as_chunks::<32>()
+        .0
+        .to_vec();
     let w = |i: usize| -> Word { words.get(i).copied().unwrap_or_default() };
     let n = |i: usize| crate::wallet::u256_to_dec(&w(i));
     let a = |i: usize| to_hex(w(i).get(12..).unwrap_or_default());
@@ -1320,6 +1396,32 @@ impl Entry {
         } else {
             Err(Error::Argument)
         }
+    }
+}
+
+/// What a token's raw slot 0 says of its keys (CTR-PQZ-0037): `pqzVerifyMode` is `OFFCHAIN`, the key's scope is the token
+/// (`pqzOwnKey`), credits carry a sealed opening (`pqzOpening`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TokenModes {
+    pub(crate) offchain: bool,
+    pub(crate) own_key: bool,
+    pub(crate) opening: bool,
+}
+
+impl TokenModes {
+    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorEpoch` is set.
+    pub(crate) fn of(slot0: &Word) -> Result<Self> {
+        only_low(slot0, 30)?;
+        let flag = |at| match lo_u64(slot0, at, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        Ok(Self {
+            offchain: flag(22)?,
+            own_key: flag(24)?,
+            opening: flag(25)?,
+        })
     }
 }
 
@@ -2168,7 +2270,7 @@ pub struct Draw {
 }
 
 impl Draw {
-    fn os() -> Result<Draw> {
+    pub(crate) fn os() -> Result<Draw> {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
@@ -2332,11 +2434,17 @@ fn only_a_missing_worker_is_an_internal_fault() {
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
     #[cfg(feature = "vectors")]
     PROVER_CALLS.with(|n| n.set(n.get() + 1));
-    pqz_ffi::prove(op, stmt, wit, rnd32).map_err(prove_error)
+    let proof = pqz_ffi::prove(op, stmt, wit, rnd32).map_err(prove_error);
+    #[cfg(feature = "vectors")]
+    if let Some(f) = PROVED.with(|p| p.borrow_mut().take()) {
+        f();
+    }
+    proof
 }
 
 #[cfg(feature = "vectors")]
 thread_local! {
+    static PROVED: core::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { core::cell::RefCell::new(None) };
     static PROVER_CALLS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -2378,6 +2486,13 @@ pub fn vectors_key_uses() -> usize {
 #[cfg(feature = "vectors")]
 pub fn vectors_prover_calls() -> usize {
     PROVER_CALLS.with(|n| n.get())
+}
+
+/// Test-only (feature `vectors`): `f` runs once, on this thread, when its next proof is made, before anything of the call that
+/// asked for it ends: a test then knows that `lock()` waits for the proof, with no clock.
+#[cfg(feature = "vectors")]
+pub fn vectors_pause_in_prove(f: impl FnOnce() + 'static) {
+    PROVED.with(|p| *p.borrow_mut() = Some(Box::new(f)));
 }
 
 /// A debit's answer with the `p` it was proven at (the transaction's `p`).
@@ -2515,6 +2630,55 @@ impl zeroize::ZeroizeOnDrop for PqzKey {}
 fn keygen(seed32: &[u8]) -> Result<Sk> {
     let seed: &[u8; 32] = seed32.try_into().map_err(|_| Error::Argument)?;
     Ok(Sk(answered(pqzl::try_keygen(seed))?))
+}
+
+/// Op 2's encryption, statement and proof (burn, refresh), under the header's own proof system: the registry key's debit and the
+/// opening token's ([`opening`]). `dr` the new balance's digits: `(stmt, proof, ownTag)`.
+#[allow(clippy::too_many_arguments)]
+fn own_debit(
+    seed32: &[u8],
+    sk: &Sk,
+    d: &Draw,
+    form: Form,
+    mut hd: [Word; 20],
+    t: &[u8],
+    dr: [u8; 16],
+    memo_hash: Option<&Word>,
+) -> Result<(Vec<u8>, Vec<u8>, Word)> {
+    let seed = Zeroizing::new(match d.seed_enc {
+        Some(s) => s,
+        None => os32()?,
+    });
+    let c = Wiped(answered(pqzl::try_enc_win(
+        &[&sk.0.pk],
+        None,
+        &[dr],
+        &seed,
+    ))?);
+    let v_f = c.0.vs.first().ok_or(Error::Argument)?;
+    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
+    let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
+    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
+        Some(w) => *w,
+        None => crate::keccak256(&tag),
+    };
+    let st = Debit {
+        form,
+        header: hd,
+        pk_f: &sk.0.pk[..],
+        pk_t: None,
+        pk_a: None,
+        t,
+        u: &c.0.u[..],
+        v_t: None,
+        v_f,
+        v_a: None,
+        u_f: None,
+    };
+    let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
+    let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
+    let proof = prove(form.op(), &stmt, &wit, &d.rnd32)?;
+    Ok((stmt, proof, tag))
 }
 
 /// Op 3 `R_REG` over `message` of the key of `seed32` under proof system `id` (this build's): `(stmt, proof)`. The three-key handle's
@@ -2706,6 +2870,16 @@ impl PqzKey {
         #[cfg(feature = "vectors")]
         KEY_USES.with(|n| n.set(n.get() + 1));
         self.secret.with(|seed32| f(seed32, &keygen(seed32)?))?
+    }
+
+    /// `f` over the sender's side of a debit whose total ciphertext is `t`, opened with this key inside the store's guard.
+    fn with_sender<T>(&self, t: &[u8], f: impl FnOnce(&opening::Sender) -> Result<T>) -> Result<T> {
+        #[cfg(feature = "vectors")]
+        KEY_USES.with(|n| n.set(n.get() + 1));
+        self.secret.with(|seed32| {
+            let seed32 = seed32.try_into().map_err(|_| Error::Argument)?;
+            f(&opening::Sender::open(seed32, t)?)
+        })?
     }
 
     /// Command `cmd` of [`COMMANDS`] on `request_json` (named fields, `0x` hex bytes, `u64` numbers) with this handle's key:
@@ -3044,49 +3218,15 @@ impl PqzKey {
         sk: &Sk,
         d: &Draw,
         form: Form,
-        mut hd: [Word; 20],
+        hd: [Word; 20],
         t: &[u8],
         debit: Option<u64>,
         memo_hash: Option<&Word>,
     ) -> Result<Value> {
         system(hd.get(1).ok_or(Error::Argument)?)?;
         let (_, dr) = Self::rest(sk, t, debit)?;
-        let seed = Zeroizing::new(match d.seed_enc {
-            Some(s) => s,
-            None => os32()?,
-        });
-        let c = Wiped(answered(pqzl::try_enc_win(
-            &[&sk.0.pk],
-            None,
-            &[dr],
-            &seed,
-        ))?);
-        let v_f = c.0.vs.first().ok_or(Error::Argument)?;
-        // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
-        let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
-            Some(w) => *w,
-            None => crate::keccak256(&tag),
-        };
-        let st = Debit {
-            form,
-            header: hd,
-            pk_f: &sk.0.pk[..],
-            pk_t: None,
-            pk_a: None,
-            t,
-            u: &c.0.u[..],
-            v_t: None,
-            v_f,
-            v_a: None,
-            u_f: None,
-        };
-        let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
-        let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
-        Ok(with_tag(
-            proved(&stmt, &prove(form.op(), &stmt, &wit, &d.rnd32)?),
-            &tag,
-        ))
+        let (stmt, proof, tag) = own_debit(seed32, sk, d, form, hd, t, dr, memo_hash)?;
+        Ok(with_tag(proved(&stmt, &proof), &tag))
     }
 
     /// Op 1: `Enc([pk_t, pk_f, pk_a], [amount, balance − amount − fee, amount])` from CTR-PQZ-0019's `seed_enc`; on `HASH` the

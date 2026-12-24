@@ -95,9 +95,22 @@ After `pqzkeys` (its holders, bob's records): dave and erin (`_holder` 85-99), t
 the refresh, the auditor's outcomes, the modified wallet (`PqzWalletRoll` 240-357). The wallet tool `pqz-wallet-sim` (through
 ua-rs `pqz3k::PqzKeyHandle`) is driven as forge drives it, by its JSON on stdin. Its records' `R_REG`: decision D3.
 
+### `pqzspend` (`mldsa_on_pqz.py` `g_pqzspend`; no forge group)
+
+**BUILT** (the own Nethermind copy, set `mldsa-on`: 73 / 73 txs, `runs/2026-12-24-pqz-opening-debits-copy.txt`).
+
+The holder's debits on `OFFCHAIN` tokens by ua-rs's release entries (`pqz-wallet-sim` `debit`, `roll`, `plain`), each proof
+checked by the tool's `verify` before the verdict is signed, each statement compared with the token's own view. Three kind-4
+tokens, auditor erin (`OPTIONAL`): `s2` (`offchain-shared`), `s3o` (`offchain-token` with the opening), `s3n` (`offchain-token`
+without it). On `s2` and `s3o` frank receives a shield and a planted junk credit of bob's, checks both, marks the junk and rolls
+both over in one signed call, sends to grace with erin's copy, accepts grace's send back, registers key version 1, migrates the
+whole account to it and burns from it. On `s3n`, which has no opening to check, the same without the check and the marks. It
+stands alone: `--groups pqzspend`. Its records carry the
+wallet's own `R_REG` proofs (`PqzKeyHandle::prove_reg`): on this registry a new key version is current only once proven.
+
 ## Design
 
-- **One script**, `script/onchain/mldsa_on.py`, groups by name (`--groups mldsa,tokens,pqchat,pqzkeys,pqzwallet`, the default all
+- **One script**, `script/onchain/mldsa_on.py`, groups by name (`--groups mldsa,tokens,pqchat,pqzkeys,pqzwallet,pqzspend`, the default all
   in that order). It imports `script/pqz/e2e.py` as `pq.py` does (its `rpc`, `Sender`, ABI encoder `cd` / `enc`, `PQ`: ML-DSA by
   `mldsa.mjs` over clientkeys' `@noble/post-quantum`, `R_REG` proofs by pqz-ffi's `pqz_prove`; `K` = `pqz_kat` for KeyGen and the
   `R_REG` statement) and `pq.py`'s `create_cfg` (the factory's `TokenConfig`). No new signer, prover or digest reproducer: every

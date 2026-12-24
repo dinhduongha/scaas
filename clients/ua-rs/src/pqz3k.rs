@@ -81,9 +81,39 @@ vectors_pub! {
 /// only (T21 O5).
 fn open_kem_seed(seed: &[u8; 64], ua: &[u8; 32], chain_uid: &[u8; 32], token: Option<&[u8; 20]>, v: u64) -> Zeroizing<[u8; 96]> {
     let label: &[u8] = if token.is_some() { b"scaas.kem.pqz-opening-token.1" } else { b"scaas.kem.pqz-opening.1" };
-    let info = [label, ua, chain_uid, token.map_or(&[][..], |t| &t[..]), &v.to_be_bytes()].concat();
-    hkdf(b"scaas.ua.kem.v1", seed, &info)
+    kem_seed(seed, label, ua, chain_uid, token, v)
 }
+}
+
+#[cfg(feature = "wallet")]
+vectors_pub! {
+/// MOK-0002: the opening KEM seed of a key held for an `msig`, 96 bytes: K3-0006b's derivation from the group's `seed32` under two
+/// labels nothing else uses; `ua` the group's, `v` the record's version. `pub` under `vectors` only.
+fn held_open_kem_seed(seed32: &[u8; 32], ua: &[u8; 32], chain_uid: &[u8; 32], token: Option<&[u8; 20]>, v: u64) -> Zeroizing<[u8; 96]> {
+    let label: &[u8] = if token.is_some() { b"scaas.kem.pqz-opening-held-token.1" } else { b"scaas.kem.pqz-opening-held.1" };
+    kem_seed(seed32, label, ua, chain_uid, token, v)
+}
+}
+
+/// `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64 v, L = 96)`.
+#[cfg(feature = "wallet")]
+fn kem_seed(
+    ikm: &[u8],
+    label: &[u8],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> Zeroizing<[u8; 96]> {
+    let info = [
+        label,
+        ua,
+        chain_uid,
+        token.map_or(&[][..], |t| &t[..]),
+        &v.to_be_bytes(),
+    ]
+    .concat();
+    hkdf(b"scaas.ua.kem.v1", ikm, &info)
 }
 
 /// K3-0004: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`, `keccak256(pk_t)` given.
@@ -349,6 +379,18 @@ pub fn scoped_key_digest(
         pqz_key_hash,
     ]))
 }
+/// The message a scoped key's `R_REG` proof is over: `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, scoped_key_digest(..))`.
+pub fn scoped_reg_message(
+    ua: &[u8; 32],
+    key_class: u8,
+    chain_uid: &[u8; 32],
+    token: &[u8; 20],
+    version: u64,
+    pqz_key_hash: &[u8; 32],
+) -> Result<[u8; 32], crate::UAError> {
+    let digest = scoped_key_digest(ua, key_class, chain_uid, token, version, pqz_key_hash);
+    crate::ua_message(crate::PQZ_SCHEME, &purpose_pqz_scoped_key(), &digest)
+}
 /// typed(`UAPqzScopedKeyRecord`): what `setPqzScopedKey`'s `sig` signs, as `uaMessage(kind, PURPOSE_PQZ_SCOPED_KEY, ·)`;
 /// `open_kem_hash = keccak256(kemPk)` of the opening KEM key, 0 without one.
 #[allow(clippy::too_many_arguments)]
@@ -383,3 +425,7 @@ pub fn scoped_key_record_digest(
 mod handle;
 #[cfg(feature = "pqz")]
 pub use handle::*;
+#[cfg(feature = "pqz")]
+mod reader;
+#[cfg(feature = "pqz")]
+pub use reader::{ReaderKeys, ReaderRecord};

@@ -233,13 +233,21 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "withdraw.rs",
         "spend",
-        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out,})",
+        "Ok(Spending{built:PqzPoolWithdrawBuilt{op,stmt,proof,out,},value:s.note.v,change:s.change_v,deposit_no:s.note.deposit_no,creator_knows:rules.creator&&!own&&(s.note.by_deposit||s.note.beta),})",
     ),
     (
         "withdraw.rs",
         "prove_withdraw_step_b",
         "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:Some(out),})",
     ),
+    // the owner's own total, to split it again
+    ("tax.rs", "prepare_tax_step_b", "Ok(a.amount())"),
+    (
+        "tax.rs",
+        "prove_tax_step_b",
+        "Ok(PqzPoolTaxBuilt{op,out,stmt,proof,})",
+    ),
+    ("tax_read.rs", "read_tax_payment", "l.tax_paid(t,at)"),
     (
         "exit.rs",
         "prove_ragequit",

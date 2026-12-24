@@ -11,10 +11,11 @@ use scaas_ua::facade::pqz::PqzKey;
 use scaas_ua::facade::pqz_backup::{
     seed_backup_warning, PqzSeedBackup, PURPOSE_PQZ_SHARE, SEED_BACKUP_MISSING,
 };
+use scaas_ua::pqz3k::{GroupRecord, Reads};
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::wallet::{
-    ContainerExpect, Error, ExpectedSender, KemKeyPair, Manifest, Recipient, SealedContainer,
-    UaKey, Unlock, Vault, Wallet, PURPOSE_BACKUP,
+    seal_container, ContainerExpect, ContainerSigner, Error, ExpectedSender, KemKeyPair, Manifest,
+    Recipient, SealedContainer, UaKey, Unlock, Vault, Wallet, PURPOSE_BACKUP,
 };
 use serde_json::Value;
 
@@ -115,8 +116,9 @@ impl Group {
             sender: ExpectedSender::Set(&set),
             recipient: kk.recipient(),
         };
-        kk.reseal_pqz_share(c, &e, &none, &|_| None, None, &self.recipient(0), k)
-            .unwrap()
+        let pt = kk.open_container(c, &e, &none, &|_| None, None).unwrap();
+        let by = ContainerSigner::Key(k);
+        seal_container(&self.recipient(0), PURPOSE_PQZ_SHARE, &by, 1, &pt, None).unwrap()
     }
     fn rebuild(
         &self,
@@ -132,7 +134,36 @@ impl Group {
             sender: ExpectedSender::Set(&set),
             recipient: kk.recipient(),
         };
-        w.reconstruct_pqz_seed(kk, cs, &e, &none, &|_| None, None, msig_ua, version, kh)
+        let r = GroupRecord {
+            ua: *msig_ua,
+            kind: MSIG,
+            key_class: 1,
+            chain_uid: [0xC5; 32],
+            token: [0; 20],
+            opening: false,
+            version,
+            pqz_key_hash: *kh,
+            open_kem_hash: [0; 32],
+            proof_stored: true,
+            current: version,
+            latest: version,
+            reads: Reads {
+                block: 90,
+                finalized: true,
+                strict_majority: true,
+            },
+        };
+        for (class, kind, agreed) in [(2, MSIG, true), (1, PQ, true), (1, MSIG, false)] {
+            let mut x = GroupRecord {
+                kind,
+                key_class: class,
+                ..r
+            };
+            x.reads.strict_majority = agreed;
+            let got = w.reconstruct_pqz_seed(kk, cs, &e, &none, &|_| None, None, &x);
+            assert!(got.is_err(), "class {class}, kind {kind}, agreed {agreed}");
+        }
+        w.reconstruct_pqz_seed(kk, cs, &e, &none, &|_| None, None, &r)
     }
 }
 
@@ -463,12 +494,12 @@ fn a_missing_backup_warns_and_never_refuses() {
     );
 }
 
-/// A share is sealed on only from a share container: a container of another purpose is `Argument`.
+/// A share is read only from a share container: one of another purpose is refused, a malformed payload is `Argument`.
 #[test]
-fn reseal_takes_share_containers_only() {
+fn only_share_containers_are_read() {
     unlock();
     let g = group(2);
-    let (_, k1, kk1) = &g.members[1];
+    let (_, _, kk1) = &g.members[1];
     let set = g.senders();
     let e = ContainerExpect {
         purpose: PURPOSE_PQZ_SHARE,
@@ -476,53 +507,33 @@ fn reseal_takes_share_containers_only() {
         recipient: kk1.recipient(),
     };
     let b = g.deal(None);
-    assert!(
-        kk1.reseal_pqz_share(
-            &b.shares[1],
-            &e,
-            &none,
-            &|_| None,
-            None,
-            &g.recipient(0),
-            k1
-        )
-        .is_ok(),
-        "control"
-    );
+    let header = |c: &SealedContainer| kk1.pqz_share_header(c);
+    assert_eq!(header(&b.shares[1]).unwrap(), b.header, "control");
     // a container of another purpose that carries a well-formed share: only the purpose refuses it
     let share_pt = kk1
         .open_container(&b.shares[1], &e, &none, &|_| None, None)
         .unwrap();
-    let other = scaas_ua::wallet::seal_container(
+    let other = seal_container(
         &g.recipient(1),
         "scaas/backup/v1",
-        &scaas_ua::wallet::ContainerSigner::Key(&g.op_key),
+        &ContainerSigner::Key(&g.op_key),
         1,
         &share_pt,
         None,
     )
     .unwrap();
-    let e2 = ContainerExpect {
-        purpose: "scaas/backup/v1",
-        ..e
-    };
-    assert_eq!(
-        kk1.reseal_pqz_share(&other, &e2, &none, &|_| None, None, &g.recipient(0), k1)
-            .err(),
-        Some(Error::Argument)
-    );
-    let bad = scaas_ua::wallet::seal_container(
+    assert!(header(&other).is_err());
+    let bad = seal_container(
         &g.recipient(1),
         PURPOSE_PQZ_SHARE,
-        &scaas_ua::wallet::ContainerSigner::Key(&g.op_key),
+        &ContainerSigner::Key(&g.op_key),
         1,
         b"{}",
         None,
     )
     .unwrap();
     assert_eq!(
-        kk1.reseal_pqz_share(&bad, &e, &none, &|_| None, None, &g.recipient(0), k1)
-            .err(),
+        header(&bad).err(),
         Some(Error::Argument),
         "malformed payload"
     );
@@ -672,6 +683,7 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
         ua: g.msig_ua,
         version: 0,
         pqz_key_hash: kh,
+        opening: None,
     };
     assert_eq!(w.manifest().pqz_held, [entry]);
     assert_eq!(
@@ -684,6 +696,31 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
         Some(Error::Argument),
         "another hash"
     );
+    // XPQZ2-5: an `msig`'s held key runs nothing on a token with the opening, refused before any key use (the scoped handle
+    // refuses an `msig`'s signer by its own name)
+    #[cfg(feature = "vectors")]
+    let uses = scaas_ua::facade::pqz::vectors_key_uses();
+    for cmd in [
+        "balance",
+        "proveTransfer",
+        "proveTransferMulti",
+        "proveBurn",
+        "proveRefresh",
+    ] {
+        let req = format!(
+            r#"{{"psid":"0x{}"}}"#,
+            hex::encode(scaas_ua::facade::pqz::PQZL_SPLIT_ID)
+        );
+        for key in [&k, &w.pqz_held_key(&kh).unwrap()] {
+            assert_eq!(
+                key.call(cmd, req.as_bytes()).err(),
+                Some(Error::PqzSetMismatch),
+                "{cmd}"
+            );
+        }
+    }
+    #[cfg(feature = "vectors")]
+    assert_eq!(scaas_ua::facade::pqz::vectors_key_uses(), uses);
     let label = held_label(&g.msig_ua, 0, &kh);
     let seed_v = w.seal_vault(PIN, None).unwrap();
     let held_v = Vault::from_json(
@@ -892,7 +929,8 @@ fn a_held_vault_is_checked_against_its_key_hash() {
         [scaas_ua::wallet::PqzHeldEntry {
             ua: g.msig_ua,
             version: 0,
-            pqz_key_hash: kh
+            pqz_key_hash: kh,
+            opening: None,
         }]
     );
 }

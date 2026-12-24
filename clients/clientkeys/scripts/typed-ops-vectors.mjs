@@ -34,6 +34,7 @@ import * as ua from "../src/ua.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
 import { sigmaHash } from "./zether-pool-typed-vectors.mjs";
 import { POOL_SINK } from "../src/pqz-pool.js";
+import { nestedNative, nestedTwice, innerDigests, leafAuth } from "./ua-portable-vectors.mjs";
 
 const VECTORS = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VECTORS, "typed");
@@ -483,6 +484,49 @@ function consentRows(op, at) {
     },
   };
 }
+// CLI-SGN-0088: a struct signed by an `msig` with `msig` members, one of nested.json's (it registers them, each slot accepted): the
+// member message of each level, a native leaf over the registry's `UAAuth` (context A, generation 1). `PqzTaxAuth` (PTX-0042): two
+// `msig` slots, the unsplit form's id at n2304-kmax4096, `bodyHash` and `proofHash` the hashes of the row's `body` and `proof`.
+const MSIG_ROW = {
+  UACancelNonce: { kind: "token", s: nestedNative, purpose: ua.purposeTag("metatx") },
+  PqzTaxAuth: {
+    kind: "pqz",
+    s: nestedTwice,
+    purpose: keccak_256(utf8ToBytes("scaas.ua.purpose.pqz-tax-auth.v1")),
+    bytes: { body: filler("msig.PqzTaxAuth.body", 96), proof: filler("msig.PqzTaxAuth.proof", 64) },
+    message: {
+      opTag: hex(keccak_256(utf8ToBytes("SCAAS-PQZ-OP-TRANSFER-TAX-V1"))),
+      psid: hex(keccak_256(utf8ToBytes("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1"))),
+      to: "0x" + "00".repeat(32),
+      recipient: "0x" + "00".repeat(32),
+    },
+  },
+};
+function msigRow({ s, purpose, bytes = {}, message = {} }, op, at, base) {
+  const hashes = Object.fromEntries(
+    Object.entries(bytes).map(([k, b]) => [`${k}Hash`, hex(keccak_256(typeof b === "string" ? fromHex(b) : b))]),
+  );
+  const td = OP_BUILDERS[`${op.builder}TypedData`]({
+    ...at,
+    message: { ...base, from: hex(s.ua), ...message, ...hashes },
+  });
+  const digest = hashTypedData(td);
+  const msg = ua.uaMessage(0x0120, purpose, digest);
+  const md = ua.memberDigest(s.ua, msg);
+  return {
+    ua: hex(s.ua),
+    keyData: hex(s.keyData),
+    inner: s.members.filter((m) => m.kind === 0x0120).map((m) => ({ ua: hex(m.ua), keyData: hex(m.keyData) })),
+    purposeTag: hex(purpose),
+    message: td.message,
+    ...bytes,
+    digest: hex(digest),
+    uaMessage: hex(msg),
+    memberDigest: hex(md),
+    innerDigests: innerDigests({ memberDigest: hex(md) }, s),
+    uaSig: ua.uaSig({ members: s.memberList(md, digest, [0, 1], leafAuth) }),
+  };
+}
 ROW.UASetMaxSupply = { maxSupply: 1000000000, mode: 0, fee: 0 };
 ROW.UASetMaxWrapSupply = { maxWrapSupply: 500000000, mode: 0, fee: 0 };
 // The Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder, `UASetWrapLimits` and the two
@@ -722,6 +766,7 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
         lane: String(plan.lane),
         routerCalldata: hex(plan.calldata(signature)),
       });
+    if (MSIG_ROW[name]?.kind === kind) d.msig = msigRow(MSIG_ROW[name], op, at, message);
     row.domains[kind] = d;
   }
   // round 3r (spec §5.6): the factory's key of the approved release, checked on the factory by FactoryAdmin.t.sol
@@ -749,6 +794,8 @@ const out = {
     "`depositProofHash`, ZAP-15; `proof`: what `mtxPoolRagequit` takes unsigned, its hash the signed `proofHash`, ZAP-22; " +
     "`mtxPoolSetAspRoot` takes no extra, ZAP-26). `ZetherPoolPayWithTaxCtx` (ZPX-3) is a context a proof is made over, with no " +
     "entry of its own; its domain's `withoutEnvelopes` is the second row, no envelope sent. " +
+    "`msig` (CLI-SGN-0088): the struct signed by an `msig` of vectors/ua/nested.json, " +
+    "with each level's member message. " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +

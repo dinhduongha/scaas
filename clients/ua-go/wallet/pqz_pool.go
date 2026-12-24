@@ -104,9 +104,9 @@ func (w *Wallet) PqzPoolSpend(ua [32]byte) (*PqzPoolSpend, error) {
 	}}}), nil
 }
 
-// PqzScopedKey is the PQZ key of an OFFCHAIN scope: the holder ua on chainUID, of token or (nil) shared by the chain's
+// PqzScopedKey is the PQZ key of an OFFCHAIN scope: the holder ua of kind (an msig's is refused) on chainUID, of token or (nil) shared by the chain's
 // tokens, at key version.
-func (w *Wallet) PqzScopedKey(account, index uint32, ua, chainUID [32]byte, token *[20]byte, version uint64) (*PqzScopedKey, error) {
+func (w *Wallet) PqzScopedKey(account, index uint32, ua [32]byte, kind uint16, chainUID [32]byte, token *[20]byte, version uint64) (*PqzScopedKey, error) {
 	var k *C.ScaasUaPqzScopedKey
 	if err := w.h.use(func(p unsafe.Pointer) error {
 		return call(func() C.ScaasUaStatus {
@@ -115,7 +115,7 @@ func (w *Wallet) PqzScopedKey(account, index uint32, ua, chainUID [32]byte, toke
 				t = (*C.uint8_t)(&token[0])
 			}
 			return C.scaas_ua_wallet_pqz_scoped_key(wp(p), C.uint32_t(account), C.uint32_t(index), (*C.uint8_t)(&ua[0]),
-				(*C.uint8_t)(&chainUID[0]), t, C.uint64_t(version), &k)
+				C.uint16_t(kind), (*C.uint8_t)(&chainUID[0]), t, C.uint64_t(version), &k)
 		})
 	}); err != nil {
 		return nil, err

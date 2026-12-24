@@ -1,0 +1,12 @@
+# PD1 mutants at commit 902930760 (name | outcome | test)
+step-as-salt-taken-for-step-b | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_build pool_tax_salt_source
+fee-mode-left-to-the-token | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_build pool_tax_fee_mode
+step-b-for-another-epochs-auditor | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_build pool_tax_only_checked_build_proves
+a-changed-value-confirmed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_confirm pool_tax_shown_values_complete
+step-a-proved-from-other-inputs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_confirm pool_tax_shown_values_complete
+a-foreign-blob-read-without-the-comparison | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_payer_reads_by_reencryption
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# PD1 mutants at commit 32c1c8eed (name | outcome | test)
+epoch-left-out-of-the-fee-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_payer_reads_by_reencryption
+taxed-blob-read-in-op-1s-layout | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_reader_checks_record
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
