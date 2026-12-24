@@ -442,6 +442,31 @@ fn verify_part(
     })
 }
 
+/// The verify part of signer kind `signer` alone, its signature's bytes counted ([`verify_part`]); `None`: no row, or one that
+/// counts something of the signer.
+#[cfg(feature = "pqz")]
+pub(crate) fn signature_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    signer: u16,
+    registry: Option<&str>,
+    precompiled: &[u16],
+) -> Option<u64> {
+    let uncounted = |p: &Option<GasPerItem>| p.is_none().then_some(0);
+    verify_part(
+        chain,
+        opt_in,
+        tables,
+        signer,
+        registry,
+        precompiled,
+        true,
+        &uncounted,
+    )
+    .map(|v| v.0)
+}
+
 /// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;
 /// without both, the app's figure (one total); `None`: no figure. The base row adds (owner 2026-11-19) its per-byte part
 /// times the input's length (ruling B; an input the operation lacks: the row does not answer), its `save` when the operation

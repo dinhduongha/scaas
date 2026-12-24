@@ -469,6 +469,27 @@ the SDK's reads of an opening token, its `prepare` / `submit` and its choice of 
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
+**The PQZ payment with a hidden tax** ([PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015),
+[PTX-0043](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0043),
+[PTX-0044](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0044); BUILT for a holder of a registry key by plan tasks
+E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `tests/confidential_tax*.rs`; UNAUDITED).
+- **The read.** Every rule word, class, account and key a payment is built from is read at one block, by one node the user or
+  the wallet named, or by the agreement of three nodes or more. The first read is kept with the payment; a rebuild after a
+  refusal reads again only through `pqz_tax_reread`, which names every change, and builds only after `pqz_tax_confirm`.
+- **The payment.** `prepare_pqz_tax_payment` shows the class, the tax, the fee, the payee and the tax account before the
+  signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
+- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
+  refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
+- **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
+  record and the tax words of the landed call; `pqz_tax_seller_match` compares one with the invoice. Without the landed
+  call the terms are not read and nothing matches.
+- **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
+  account and one payee's; the warning on a least amount that hides too little comes before the signature.
+- **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
+  a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
+  sealed opening; a payment by an `msig`.
+
 **Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
 UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,
 `PqzWrapShield`, `WrapOrder`: `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`)

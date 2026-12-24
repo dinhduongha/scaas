@@ -40,8 +40,10 @@ use scaas_ua::facade::pqz_pack::ACC_WORDS;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
+pub(crate) use crate::line::pqz_root as root;
+
 /// The PQZ kinds of the factory record (`IOpenFactory.TokenKind`).
-const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
+pub(crate) const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
 /// The registry's `pqzKey` (slot 2, keyed `(ua, version)`: `ptr(160) ‖ proven(8) ‖ added(8)`) and `pqzVersions` (slot 17),
 /// held to `test/ua/UAStoreLayout.t.sol` by `pqz-read`.
 const REG_PQZ_KEY_SLOT: u64 = 2;
@@ -56,21 +58,6 @@ const INLINE_MAX_PQZH: u64 = 10;
 /// The account's `flags` bit: `acc` materialised in `accWords`.
 const MAT: u64 = 1;
 
-/// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.
-pub(crate) fn root() -> W {
-    let mut m = scaas_ua::keccak256(b"scaas.pqz");
-    for b in m.iter_mut().rev() {
-        let borrow = *b == 0;
-        *b = b.wrapping_sub(1);
-        if !borrow {
-            break;
-        }
-    }
-    let mut r = scaas_ua::keccak256(&m);
-    r[31] = 0;
-    r
-}
-
 /// `STATE_LAYOUT`'s `(slot, inner, byte, width)` of `label`.
 fn lay(label: &str) -> (u64, u64, usize, usize) {
     STATE_LAYOUT
@@ -80,7 +67,7 @@ fn lay(label: &str) -> (u64, u64, usize, usize) {
 }
 
 /// The namespace slot of `label`.
-fn ns(label: &str) -> W {
+pub(crate) fn ns(label: &str) -> W {
     add(&root(), lay(label).0)
 }
 

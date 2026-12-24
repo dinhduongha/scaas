@@ -476,7 +476,8 @@ fn exported(bytes: Zeroizing<Vec<u8>>) -> Result<Zeroizing<Vec<u8>>, Error> {
 
 /// `sdk.state` with every operation a chain fact has not ended (`landed`, `reverted`, `consumed`, `expired`) marked
 /// `imported` in its `state`: none is sent or followed without the user's word; its `cursors` dropped (review B-10: a
-/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again), and each
+/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again), its `tax`
+/// dropped (PTX-0043: the keys a payment is encrypted to come from the SDK's own read, never the export author's), and each
 /// operation's `refusal` (reviews R2-E-1, R2-F-1: the reason `Op::refusal` shows is the SDK's own). Its other
 /// keys keep their order (the SDK's own: `rev` first). A state of no such form (`ops`, each with a string `state`) is
 /// refused (`item`).
@@ -488,7 +489,7 @@ fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
     }
     let mut v: Ordered = serde_json::from_slice(bytes).map_err(|_| no("item"))?;
     if let Ordered::Object(f) = &mut v {
-        f.retain(|(k, _)| k != "cursors");
+        f.retain(|(k, _)| k != "cursors" && k != "tax");
     }
     let Some(Ordered::Array(ops)) = field(&mut v, "ops") else {
         return Err(no("item"));

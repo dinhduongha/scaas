@@ -85,6 +85,9 @@ pub(crate) struct Typed {
     pub relay_call: Option<(Value, Vec<u8>)>,
     /// the statement signed before the entry, with its check and the slot its signature goes in
     pub owner: Option<(TypedData, Expect, &'static str)>,
+    /// a taxed payment's proof: its holder's statement is signed by it alone, over the terms it was built with (PTX-0042)
+    #[cfg(feature = "pqz")]
+    pub tax: std::sync::OnceLock<scaas_ua::facade::pqz::ProvenTax>,
     /// the signing key's index in a `SmartKeyAccount`
     pub key_index: U256,
     /// the entry's contract when it is not the domain's
@@ -309,7 +312,7 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolSetAspRoot", &["zether"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
-    // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
+    // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
 ];
 
@@ -564,6 +567,18 @@ impl Reads {
     /// The lane's next nonce read (`None`: no lane was asked).
     pub(crate) fn nonce(&self) -> Option<U256> {
         self.nonce
+    }
+
+    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn tax_fits(
+        &self,
+        sdk: &Sdk,
+        chain_profile: &crate::ChainProfile,
+        f: &crate::tax::fit::TaxForm,
+    ) -> Result<(), SdkError> {
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        q.tax_fits(sdk, chain_profile, f)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -890,6 +905,8 @@ impl Op {
                 ids: d.ids,
                 relay_call: d.relay_call,
                 owner,
+                #[cfg(feature = "pqz")]
+                tax: std::sync::OnceLock::new(),
                 key_index: d.key_index,
                 target: d.target,
                 signed,

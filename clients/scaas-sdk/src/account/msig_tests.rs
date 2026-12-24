@@ -54,6 +54,44 @@ fn word32(n: u64) -> Vec<u8> {
     U256::from(n).to_be_bytes::<32>().to_vec()
 }
 
+const TOKEN: &str = "0x5ca00000000000000000000000000000000000a3";
+
+/// The struct `name` with `fields` on [`TOKEN`] by the signer `from`, its check as the SDK builds one, its digest.
+fn asked(name: &str, kind: &str, from: &[u8; 32], fields: Value) -> (TypedData, Expect, [u8; 32]) {
+    let (contract, uid) = (
+        crate::op::addr20(TOKEN).unwrap(),
+        id32(&fake_chain::uid()).unwrap(),
+    );
+    let mut m = json!({"from": hex(from), "batch": 0, "nonce": 0, "validUntil": 100, "mode": 0, "fee": 0,
+        "relayer": hex(&[0; 20]), "feeRecipient": hex(&[0; 20])});
+    for (k, v) in fields.as_object().unwrap() {
+        m[k] = v.clone();
+    }
+    let domain = crate::op::domain_name(kind).unwrap();
+    let chain_id = CHAIN_ID;
+    let td = scaas_ua::wallet::scaas_typed_data(name, Some(domain), &contract, chain_id, &uid, &m);
+    let td = td.unwrap();
+    let expect = Expect::Op {
+        op: name.into(),
+        contract,
+        chain_id,
+        chain_uid: uid,
+        message: td.to_value()["message"].clone(),
+        max_fee: "0".into(),
+        fee_recipient: None,
+        relayer: None,
+        now: 1,
+        max_window: 1_000,
+    };
+    let digest = td.digest().unwrap();
+    (td, expect, digest)
+}
+
+/// A cancel of lane `n`: an operation every token takes.
+fn cancel(from: &[u8; 32], n: u64) -> (TypedData, Expect, [u8; 32]) {
+    asked("UACancelNonce", "token", from, json!({"lane": n}))
+}
+
 struct T {
     sdk: Arc<Sdk>,
     chain: Fake,
@@ -72,20 +110,37 @@ async fn setup_auth(
     authenticator: Option<Arc<dyn crate::platform::Authenticator>>,
     pinned_reads: bool,
 ) -> T {
+    setup_nodes(registry, uid, authenticator, pinned_reads, 1).await
+}
+
+async fn setup_nodes(
+    registry: &str,
+    uid: Option<&str>,
+    authenticator: Option<Arc<dyn crate::platform::Authenticator>>,
+    pinned_reads: bool,
+    nodes: usize,
+) -> T {
     let chain = fake();
     chain.lock().unwrap().no_block_0 = uid.is_some();
-    let url = serve(chain.clone()).await;
+    let mut urls = vec![];
+    for _ in 0..nodes {
+        urls.push(serve(chain.clone()).await);
+    }
+    let url = urls[0].clone();
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
         chain_uid: uid.map_or_else(fake_chain::uid, String::from),
-        rpc: vec![EndpointConfig {
-            url: url.clone(),
-            class: scaas_rpc::Class::Named,
-            label: None,
-            auth: None,
-        }],
+        rpc: urls
+            .into_iter()
+            .map(|url| EndpointConfig {
+                url,
+                class: scaas_rpc::Class::Named,
+                label: None,
+                auth: None,
+            })
+            .collect(),
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
         registry: Some(registry.into()),
@@ -299,10 +354,12 @@ async fn msig_minimal_sets() {
         record(&t, REGISTRY, kd, kd, 0, 0b11, 0b11);
     }
     let lookup = members(&[inner_pq.clone(), heavy.clone(), outer.clone()]);
-    let (purpose, digest) = (scaas_ua::purpose_tag("metatx").unwrap(), [7u8; 32]);
+    let purpose = scaas_ua::purpose_tag("metatx").unwrap();
+    let (td, ex, digest) = cancel(&[7; 32], 7);
     let sign = |kd: &[u8], slots: Vec<MsigSlot>| {
         let (sdk, ua) = (t.sdk.clone(), scaas_ua::derive_ua(MSIG, kd, false).unwrap());
-        async move { uasig(&sdk, "local", &ua, &slots, &purpose, &digest).await }
+        let (td, ex) = (&td, &ex);
+        async move { uasig(&sdk, "local", &ua, &slots, td, ex).await }
     };
     let verify = |kd: &[u8], s: &UASig| {
         let ua = scaas_ua::derive_ua(MSIG, kd, false).unwrap();
@@ -548,9 +605,10 @@ async fn update_msig_current() {
             .unwrap(),
         "this update's structure"
     );
-    let (purpose, digest) = (scaas_ua::purpose_tag("metatx").unwrap(), [9u8; 32]);
+    let purpose = scaas_ua::purpose_tag("metatx").unwrap();
+    let (op, ex, digest) = cancel(&ua, 9);
     let by_current = [member(&t, 1, MLDSA65, 1), member(&t, 3, FNDSA512, 0)];
-    let s = uasig(&t.sdk, "local", &ua, &by_current, &purpose, &digest)
+    let s = uasig(&t.sdk, "local", &ua, &by_current, &op, &ex)
         .await
         .unwrap();
     let en: [u8; 32] = U256::from(0b1011).to_be_bytes();
@@ -580,7 +638,7 @@ async fn update_msig_current() {
         "Argument"
     );
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &quorum(), &purpose, &digest).await),
+        code(uasig(&t.sdk, "local", &ua, &quorum(), &op, &ex).await),
         "MsigSlotInactive",
         "a disabled slot"
     );
@@ -884,7 +942,9 @@ async fn msig_members_apart() {
         ms.iter().position(|m| m.kind == FNDSA512).unwrap() as u16,
         ms.iter().position(|m| m.kind == 0x0101).unwrap() as u16,
     );
-    let (purpose, digest) = (scaas_ua::purpose_tag("metatx").unwrap(), [5u8; 32]);
+    let purpose = scaas_ua::purpose_tag("metatx").unwrap();
+    let (td, ex, digest) = cancel(&ua, 5);
+    let one = Asked::of(&t.sdk, "local", &ua, &td, &ex).await.unwrap();
     // the fndsa512 slot on its own device
     let (vs, _) = views(&t.sdk, "local", &[ua]).await.unwrap();
     let m = slot_sig(
@@ -893,9 +953,7 @@ async fn msig_members_apart() {
         &kd,
         &ua,
         &member(&t, fi, FNDSA512, 0),
-        &purpose,
-        &digest,
-        None,
+        &one,
         None,
     )
     .await
@@ -927,9 +985,7 @@ async fn msig_members_apart() {
             member: j.clone(),
         },
     ];
-    let s = uasig(&t.sdk, "local", &ua, &slots, &purpose, &digest)
-        .await
-        .unwrap();
+    let s = uasig(&t.sdk, "local", &ua, &slots, &td, &ex).await.unwrap();
     assert_eq!(
         se.n.load(std::sync::atomic::Ordering::SeqCst),
         1,
@@ -970,7 +1026,7 @@ async fn msig_members_apart() {
         },
     ];
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &wrong, &purpose, &digest).await),
+        code(uasig(&t.sdk, "local", &ua, &wrong, &td, &ex).await),
         "Argument"
     );
     let twice = vec![
@@ -984,7 +1040,7 @@ async fn msig_members_apart() {
         },
     ];
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &twice, &purpose, &digest).await),
+        code(uasig(&t.sdk, "local", &ua, &twice, &td, &ex).await),
         "Argument"
     );
     // F1 / T10: a slot from another device over another digest (its own preparation), one naming nothing, one past a
@@ -1001,7 +1057,8 @@ async fn msig_members_apart() {
     };
     let at = |w: Vec<MsigSlot>| {
         let t = &t;
-        async move { code(uasig(&t.sdk, "local", &ua, &w, &purpose, &digest).await) }
+        let (td, ex) = (&td, &ex);
+        async move { code(uasig(&t.sdk, "local", &ua, &w, td, ex).await) }
     };
     assert_eq!(at(with(bound(&[6u8; 32]))).await, "PreparedStale");
     // M5: another `ua`, another `purpose` (the same digest): each its own stale case
@@ -1047,7 +1104,7 @@ async fn msig_members_apart() {
     record(&t, REGISTRY, &kd, &kd, 0, 0b11, 1 << fi);
     let n = se.n.load(std::sync::atomic::Ordering::SeqCst);
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &slots, &purpose, &digest).await),
+        code(uasig(&t.sdk, "local", &ua, &slots, &td, &ex).await),
         "MsigSlotInactive"
     );
     assert_eq!(
@@ -1055,6 +1112,78 @@ async fn msig_members_apart() {
         n,
         "no device asked"
     );
+}
+
+/// PTX-0044, CLI-SGN-0088: a member's slot is signed by the checked member call alone. An operation other than the one its check
+/// expects, an expectation that approves anything and a shield to the group's own UA on a token whose opening no
+/// majority of nodes denied are each refused with the member's device asked 0 times; the controls sign.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_msig_uses_checked_call() {
+    for nodes in [3, 1] {
+        let se = Arc::new(Se::default());
+        let t = setup_nodes(REGISTRY, None, Some(se.clone()), true, nodes).await;
+        let policy = crate::platform::KeyPolicy {
+            biometry_current_set: true,
+            invalidated_by_enrollment: true,
+        };
+        let key = crate::account::CreateSeKey {
+            seed: t.seed.clone(),
+            name: "element".into(),
+            policy,
+        };
+        let key = t.sdk.account().create_se_key(key).await.unwrap();
+        let se_kd = se_key().verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec();
+        let kd = MsigStructure {
+            threshold: 1,
+            members: vec![MsigMember {
+                kind: 0x0101,
+                id: scaas_ua::derive_ua(0x0101, &se_kd, false).unwrap(),
+                weight: 1,
+            }],
+        }
+        .key_data();
+        let ua = scaas_ua::derive_ua(MSIG, &kd, false).unwrap();
+        record(&t, REGISTRY, &kd, &kd, 0, 1, 1);
+        let slots = [MsigSlot::Member { index: 0, key }];
+        let counted = || se.n.load(std::sync::atomic::Ordering::SeqCst);
+        let sign = async |td: &TypedData, ex: &Expect| {
+            let before = counted();
+            let r = code(uasig(&t.sdk, "local", &ua, &slots, td, ex).await);
+            (r, counted() - before)
+        };
+        let ok = ("Ok", 1);
+        let refused = |c: &'static str| (c, 0);
+        let (td, ex, _) = cancel(&ua, 1);
+        let (_, other, _) = cancel(&ua, 2);
+        assert_eq!(sign(&td, &ex).await, ok, "the control");
+        assert_eq!(sign(&td, &other).await, refused("PolicyRefused"));
+        let any = Expect::Any(scaas_ua::wallet::AllowAnyTypedData);
+        assert_eq!(sign(&td, &any).await, refused("Argument"));
+        // a shield to another UA, then to the group's own
+        let shield = |to: &[u8; 32]| {
+            asked(
+                "UAShield",
+                "pqz",
+                &ua,
+                json!({"toUA": hex(to), "amount": 5}),
+            )
+        };
+        let (td, ex, _) = shield(&[8; 32]);
+        assert_eq!(sign(&td, &ex).await, ok);
+        let (td, ex, _) = shield(&ua);
+        if nodes == 1 {
+            let (code, n) = sign(&td, &ex).await;
+            assert_ne!(code, "Ok", "one node is no majority");
+            assert_eq!(n, 0);
+            continue;
+        }
+        assert_eq!(sign(&td, &ex).await, ok, "no opening");
+        let slot0 = (TOKEN.to_string(), hex(&crate::line::pqz_root()));
+        let mut word = [0u8; 32];
+        word[31 - 25] = 1;
+        t.chain.lock().unwrap().storage.insert(slot0, hex(&word));
+        assert_eq!(sign(&td, &ex).await, refused("Argument"), "the opening");
+    }
 }
 
 /// Extra item 3 (controller call, owner auto-run 2026-11-19): an `msig` auditor's PQZ consent (`AuditorConsent` under

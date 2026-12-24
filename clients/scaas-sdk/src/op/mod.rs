@@ -22,6 +22,8 @@ pub use gas::{GasFrom, GasSources};
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
+#[cfg(feature = "pqz")]
+pub(crate) use prepared::Reads;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 pub use prepared::{Prepared, ReviewField, Source};
 pub use quote::{SubmitPath, SubmitQuote};

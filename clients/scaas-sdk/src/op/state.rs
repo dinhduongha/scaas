@@ -150,7 +150,15 @@ struct State {
     /// (merged-tree review M1, 2026-11-20)
     #[serde(default)]
     pops: std::collections::BTreeMap<String, String>,
+    /// a taxed payment's kept build read by the caller's id of the payment (PTX-0043): public data; one that is lost is read
+    /// again. Dropped from an import: what a payment is encrypted to comes from this SDK's own reads alone
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    tax: std::collections::BTreeMap<String, Value>,
 }
+
+/// The most kept build reads: past it the first by id gives way, and is read again at its next build.
+#[cfg(feature = "pqz")]
+const TAX_MAX: usize = 64;
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
 /// what no operation call could load.
@@ -257,6 +265,24 @@ pub(crate) async fn keep_pop(sdk: &Sdk, ua: &str, pop: Option<&str>) -> Result<(
         None => {
             st.pops.remove(ua);
         }
+    })
+    .await
+}
+
+/// The kept build read of the taxed payment `payment`, if any.
+#[cfg(feature = "pqz")]
+pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, SdkError> {
+    Ok(load(sdk).await?.1.tax.get(payment).cloned())
+}
+
+/// Keeps `read` for the taxed payment `payment`.
+#[cfg(feature = "pqz")]
+pub(crate) async fn keep_tax(sdk: &Sdk, payment: &str, read: &Value) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        while st.tax.len() >= TAX_MAX && !st.tax.contains_key(payment) {
+            st.tax.pop_first();
+        }
+        st.tax.insert(payment.to_owned(), read.clone());
     })
     .await
 }

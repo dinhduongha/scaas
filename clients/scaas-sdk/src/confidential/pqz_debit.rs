@@ -172,7 +172,7 @@ fn num(s: &str) -> Result<u64, SdkError> {
 }
 
 /// An address as an ABI word (`None`: 0).
-fn addr_word(a: &Option<String>) -> Result<W, SdkError> {
+pub(crate) fn addr_word(a: &Option<String>) -> Result<W, SdkError> {
     let mut w = [0u8; 32];
     if let Some(a) = a {
         w[12..].copy_from_slice(&addr20(&a.to_ascii_lowercase())?);
@@ -187,7 +187,7 @@ fn part(stmt: &[u8], off: usize, n: usize) -> Result<String, SdkError> {
 
 /// The empty `PqzSignedVerdict`: a `PRECOMPILE` token never reads it; an `OFFCHAIN` debit carries it until `submit` attaches
 /// the checked one.
-fn no_verdict() -> Value {
+pub(crate) fn no_verdict() -> Value {
     let z = hex(&[0u8; 32]);
     json!({"pqzVerdict": {"token": ZERO20, "chainId": "0", "proofSystemId": z, "statementHash": z, "proofHash": z,
         "pqzVerifierEpoch": "0", "validUntil": "0"}, "sig": {"keyData": "0x", "signature": "0x", "members": []}})

@@ -973,6 +973,9 @@ pub struct TxAt {
     pub block_number: Option<u64>,
     pub from: Address,
     pub nonce: u64,
+    /// `None`: a creation
+    pub to: Option<Address>,
+    pub input: Bytes,
 }
 
 /// The most keys of one batch call by its form: the words' hash, the words (128 of 128 B stay under EIP-170's code size).
@@ -1498,6 +1501,8 @@ impl EvmPool {
             block_number: t.block_number,
             from: t.inner.signer(),
             nonce: t.nonce(),
+            to: t.to(),
+            input: t.input().clone(),
         }))
     }
     /// A receipt as of the read's block: counted only when its block is at or below it and its block hash is this endpoint's

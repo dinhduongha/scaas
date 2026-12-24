@@ -13,8 +13,14 @@ pub(crate) mod pqz;
 mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
+#[cfg(feature = "pqz")]
+mod pqz_tax;
 #[cfg(feature = "zether")]
 pub(crate) mod read;
+#[cfg(feature = "pqz")]
+mod tax_read;
+#[cfg(feature = "pqz")]
+mod tax_seller;
 #[cfg(feature = "pqz")]
 mod verdict;
 pub(crate) mod words;
@@ -25,6 +31,12 @@ mod zether;
 pub use pqz::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
+#[cfg(feature = "pqz")]
+pub use pqz_tax::*;
+#[cfg(feature = "pqz")]
+pub use tax_read::{PqzTaxChange, PqzTaxReread};
+#[cfg(feature = "pqz")]
+pub use tax_seller::*;
 #[cfg(feature = "pqz")]
 pub(crate) use verdict::epoch as verdict_epoch;
 #[cfg(feature = "pqz")]
@@ -223,11 +235,14 @@ impl Confidential {
 /// verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 7] = [
+    const SOURCES: [(&str, &str); 10] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
+        ("pqz_tax.rs", include_str!("pqz_tax.rs")),
         ("read.rs", include_str!("read.rs")),
+        ("tax_read.rs", include_str!("tax_read.rs")),
+        ("tax_seller.rs", include_str!("tax_seller.rs")),
         ("verdict.rs", include_str!("verdict.rs")),
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),

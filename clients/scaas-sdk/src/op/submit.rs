@@ -128,6 +128,12 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     // digest approved, then signed under its check
     let mut extra = p.t.extra.clone();
     if let Some((td, ex, slot)) = &p.t.owner {
+        #[cfg(feature = "pqz")]
+        let o = match p.t.tax.get() {
+            Some(t) => t.sign(t.shown(), k.signer()).map_err(SdkError::from)?,
+            None => sign_one(sdk, &k, td, ex).await?,
+        };
+        #[cfg(not(feature = "pqz"))]
         let o = sign_one(sdk, &k, td, ex).await?;
         extra.as_object_mut().ok_or(SdkError::Internal)?.insert(
             (*slot).into(),
