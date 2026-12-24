@@ -2615,13 +2615,18 @@ mod rows {
             };
             assert_eq!(h(&f["poolPsid"]), t.pool_psid);
             let all = tk["rows"].as_array().unwrap();
-            // the one spend's note: the token's one hidden deposit
-            let d = all
-                .iter()
-                .find(|r| r["entry"] == "mtxPoolDepositComplete")
-                .unwrap();
+            // the one spend's note: the token's one hidden deposit; a taxed token's script has a public one alone
+            let row = |x: &str| all.iter().find(|r| r["entry"] == x);
             let word = |v: &Value| u32::try_from(v.as_u64().unwrap()).unwrap();
-            let at = (word(&d["leafIndex"]), word(&d["args"]["depositNo"]));
+            let (leaf, at) = if name.contains("-TAX") {
+                assert!(row("mtxPoolDepositComplete").is_none(), "{name}");
+                let d = row("mtxPoolDepositPublic").unwrap();
+                (&d["leaf"], (word(&d["leafIndex"]), word(&d["depositNo"])))
+            } else {
+                let d = row("mtxPoolDepositComplete").unwrap();
+                let a = &d["args"];
+                (&a["leaf"], (word(&d["leafIndex"]), word(&a["depositNo"])))
+            };
             for r in all
                 .iter()
                 .filter(|r| entries.iter().any(|x| r["entry"] == *x))
@@ -2634,7 +2639,7 @@ mod rows {
                 if r.get("refusal").is_some() {
                     assert!(r["args"].is_null());
                     // any spend of the token's gives the terms; the one thing refused is the form
-                    let mut a = json!({"root": d["args"]["leaf"], "aspRoot": d["args"]["leaf"], "fee": 1, "feeB": 1, "feeL": 1,
+                    let mut a = json!({"root": leaf, "aspRoot": leaf, "fee": 1, "feeB": 1, "feeL": 1,
                         "salt": hx(&SALT), "recipient": hx(&UA), "relayer": hx(&[0; 20]), "feeRecipient": hx(&UA),
                         "wMemo": hx(&[0; 8]), "validUntilBlock": 1, "recipientKeyVersion": 0, "openingsHash": hx(&[0; 32])});
                     a["delivery"] = json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"});
@@ -2698,7 +2703,8 @@ mod rows {
         // public, step A, step B, hidden
         let want = match set().name() {
             "n2048-kmax1024" => [(2, 0), (1, 2), (1, 0), (1, 6)],
-            "n2304-kmax4096" => [(2, 0), (9, 4), (9, 0), (1, 12)],
+            // six of the step A and six of the refused hidden rows: the taxed tokens'
+            "n2304-kmax4096" => [(2, 0), (15, 4), (9, 0), (1, 18)],
             "n2560-kmax16384" => [(2, 0), (2, 0), (2, 0), (0, 8)],
             s => panic!("{s}"),
         };
