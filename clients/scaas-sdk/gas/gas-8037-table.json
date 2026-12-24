@@ -2636,6 +2636,33 @@
    "misfit": []
   },
   {
+   "row": "sdk gov_router_mtxRetireConfTaxClass_fresh_pqz_reg",
+   "regular": 85615,
+   "state": 195840,
+   "total": 281455,
+   "old": 281455,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxRetireConfTaxClass_ua_pqz_reg",
+   "regular": 100741,
+   "state": 195840,
+   "total": 296581,
+   "old": 296581,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxRetireConfTaxClass_used_pqz_reg",
+   "regular": 85615,
+   "state": 97920,
+   "total": 183535,
+   "old": 183535,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk gov_router_mtxRevokeApproval_fresh_factory",
    "regular": 65576,
    "state": 97920,
@@ -3122,6 +3149,114 @@
    "misfit": []
   },
   {
+   "row": "sdk gov_router_mtxSetConfFeeFloors_fresh_pqz_reg",
+   "regular": 90091,
+   "state": 195840,
+   "total": 285931,
+   "old": 285931,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfFeeFloors_ua_pqz_reg",
+   "regular": 105219,
+   "state": 195840,
+   "total": 301059,
+   "old": 301059,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfFeeFloors_used_pqz_reg",
+   "regular": 90091,
+   "state": 97920,
+   "total": 188011,
+   "old": 188011,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfMinAmt_fresh_pqz_reg",
+   "regular": 85801,
+   "state": 195840,
+   "total": 281641,
+   "old": 281641,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfMinAmt_ua_pqz_reg",
+   "regular": 100927,
+   "state": 195840,
+   "total": 296767,
+   "old": 296767,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfMinAmt_used_pqz_reg",
+   "regular": 85801,
+   "state": 97920,
+   "total": 183721,
+   "old": 183721,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxAccount_fresh_pqz_reg",
+   "regular": 98412,
+   "state": 195840,
+   "total": 294252,
+   "old": 294252,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxAccount_ua_pqz_reg",
+   "regular": 110658,
+   "state": 195840,
+   "total": 306498,
+   "old": 306498,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxAccount_used_pqz_reg",
+   "regular": 98412,
+   "state": 97920,
+   "total": 196332,
+   "old": 196332,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxClass_fresh_pqz_reg",
+   "regular": 103523,
+   "state": 293760,
+   "total": 397283,
+   "old": 397283,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxClass_ua_pqz_reg",
+   "regular": 118652,
+   "state": 293760,
+   "total": 412412,
+   "old": 412412,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetConfTaxClass_used_pqz_reg",
+   "regular": 103523,
+   "state": 195840,
+   "total": 299363,
+   "old": 299363,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk gov_router_mtxSetDenied_fresh_regulated",
    "regular": 62200,
    "state": 97920,
@@ -3523,6 +3658,33 @@
    "state": 0,
    "total": 76524,
    "old": 76524,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetTaxAccountOf_fresh_pqz_reg",
+   "regular": 100751,
+   "state": 195840,
+   "total": 296591,
+   "old": 296591,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetTaxAccountOf_ua_pqz_reg",
+   "regular": 100751,
+   "state": 195840,
+   "total": 296591,
+   "old": 296591,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk gov_router_mtxSetTaxAccountOf_used_pqz_reg",
+   "regular": 100751,
+   "state": 97920,
+   "total": 198671,
+   "old": 198671,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -19031,6 +19193,24 @@
    "misfit": []
   },
   {
+   "row": "reference gov_router mtxRetireConfTaxClass fresh",
+   "regular": 85615,
+   "state": 195840,
+   "total": 281455,
+   "old": 282000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxRetireConfTaxClass used",
+   "regular": 85615,
+   "state": 97920,
+   "total": 183535,
+   "old": 184000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
    "row": "reference gov_router mtxRevokeApproval fresh",
    "regular": 65576,
    "state": 97920,
@@ -19189,6 +19369,78 @@
    "state": 0,
    "total": 54503,
    "old": 55000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfFeeFloors fresh",
+   "regular": 90091,
+   "state": 195840,
+   "total": 285931,
+   "old": 286000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfFeeFloors used",
+   "regular": 90091,
+   "state": 97920,
+   "total": 188011,
+   "old": 189000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfMinAmt fresh",
+   "regular": 85801,
+   "state": 195840,
+   "total": 281641,
+   "old": 282000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfMinAmt used",
+   "regular": 85801,
+   "state": 97920,
+   "total": 183721,
+   "old": 184000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfTaxAccount fresh",
+   "regular": 98412,
+   "state": 195840,
+   "total": 294252,
+   "old": 295000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfTaxAccount used",
+   "regular": 98412,
+   "state": 97920,
+   "total": 196332,
+   "old": 197000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfTaxClass fresh",
+   "regular": 103523,
+   "state": 293760,
+   "total": 397283,
+   "old": 398000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetConfTaxClass used",
+   "regular": 103523,
+   "state": 195840,
+   "total": 299363,
+   "old": 300000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
@@ -19369,6 +19621,24 @@
    "state": 0,
    "total": 76524,
    "old": 77000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetTaxAccountOf fresh",
+   "regular": 100751,
+   "state": 195840,
+   "total": 296591,
+   "old": 297000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference gov_router mtxSetTaxAccountOf used",
+   "regular": 100751,
+   "state": 97920,
+   "total": 198671,
+   "old": 199000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },

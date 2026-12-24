@@ -36,8 +36,18 @@ pub fn rows() -> Vec<PoolRow> {
         .collect()
 }
 
+/// the witness of [`prove`] and the types inside it (pqz-pool L3 Task 12b: `ua-rs` builds one from named fields), with
+/// [`d8`], a digest's eight words as the field words those fields hold. Each type wipes itself when dropped and its `Debug`
+/// prints its name alone (`rel.rs`'s `secret!`). A field read out of one is a plain `Copy` word: neither holds for it.
+/// `d8` checks nothing: a word `>= q` is [`prove`]'s `Pqzh("witness")`.
+///
+/// Two fields are not read, so a wrong value there is no error: `RagequitWit::v` when `out` is given (a hidden ragequit's
+/// value is `out.digits`), and `ChangeWit::rho2` of a kept change of a note at `beta` 1.
 #[cfg(feature = "pqzh")]
-pub use pqzh_ligero::pool::rel::Wit;
+pub use pqzh_ligero::pool::rel::{
+    d8, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
+    WithdrawWit,
+};
 
 /// test-hooks: the honest statements and witnesses of every pool relation, for this crate's and `pqz-offchain`'s tests
 #[cfg(all(feature = "pqzh", feature = "test-hooks"))]

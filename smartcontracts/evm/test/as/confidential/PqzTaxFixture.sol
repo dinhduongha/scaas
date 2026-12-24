@@ -147,6 +147,11 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         if (dMode == 1) t.sealedMemo = _slice(_blob(seed + 70, 160), 0, f ? 122 : 82);
     }
 
+    /// `t` in class 2 (`T3`, 5 units): its four tax words are pairwise distinct, so a swap of two of them shows.
+    function _class2(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal pure {
+        (t.taxClass, t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap) = (2, 0, 5, 1_000_000, type(uint64).max);
+    }
+
     function _envelopes(IPqzTaxedPayment.PqzPayWithTaxArgs memory t, bool e0, bool e1) internal {
         _kem(e0 ? t.payee : bytes32(0), 3, keccak256("kem0"));
         _kem(e1 ? t.taxAccount : bytes32(0), 4, keccak256("kem1"));
@@ -306,7 +311,13 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         );
     }
 
-    /// PTX-0034's `R` and main blob, and the fee blob, from the arguments; every key version 0.
+    /// The version of the key `ua` is credited at on `tok`, from the registry.
+    function _ver(bytes32 ua) internal view returns (uint64 v) {
+        if (tok.pqzVerifyConfig().pqzVerifyMode == PqzCore.OFFCHAIN) (v,,,) = reg.pqzScopedKeyOf(ua, address(tok));
+        else (v,,,) = reg.pqzKeyOf(ua);
+    }
+
+    /// PTX-0034's `R` and main blob, and the fee blob, from the arguments and the parties' current key versions.
     function _rRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal pure returns (bytes memory) {
         bytes memory legs = bytes.concat(
             _packed(t.vNet),
@@ -325,27 +336,29 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         );
     }
 
-    function _mainRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal pure returns (bytes memory) {
-        uint256 k = t.vNetAuditor.length != 0 ? 3 : 2;
+    function _mainRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal view returns (bytes memory) {
+        bool a_ = t.vNetAuditor.length != 0;
         return bytes.concat(
             _rRef(t),
             _packed(t.uFrom),
             _packed(t.vFrom),
             bytes.concat(_openRefOr(t.openingPayee), _openRefOr(t.openingTax), _openRefOr(t.openingAuditor)),
             t.ownTag,
-            new bytes(8 * k),
-            bytes1(uint8(k))
+            bytes.concat(
+                bytes8(_ver(t.payee)), bytes8(_ver(t.taxAccount)), a_ ? abi.encodePacked(_ver(aud)) : bytes("")
+            ),
+            bytes1(a_ ? 3 : 2)
         );
     }
 
-    function _feeRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal pure returns (bytes memory) {
-        uint256 k = t.vFeeAuditor.length != 0 ? 2 : 1;
+    function _feeRef(IPqzTaxedPayment.PqzPayWithTaxArgs memory t) internal view returns (bytes memory) {
+        bool a_ = t.vFeeAuditor.length != 0;
         return bytes.concat(
             bytes.concat(_packed(t.uFee), _packed(t.vFee), _packed(t.vFeeAuditor), t.feePayee),
             _openRefOr(t.openingFeePayee),
             _openRefOr(t.openingFeeAuditor),
-            new bytes(8 * k),
-            bytes1(uint8(k))
+            bytes.concat(bytes8(_ver(t.feePayee)), a_ ? abi.encodePacked(_ver(aud)) : bytes("")),
+            bytes1(a_ ? 2 : 1)
         );
     }
 

@@ -1,0 +1,7 @@
+# b2 mutants at commit f7b191869 (name | outcome | test)
+cosign-k-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_issue -- --exact cosigner_kem_pk_hash_word
+custody-role3-k-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact role3_k_zero_refused
+from-hex-sign | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_wire -- --exact request_fields_exact
+registration-any-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact family_2_built_then_signed
+digest-lanes-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact digest_lanes_below_q
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

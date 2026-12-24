@@ -93,13 +93,25 @@ pub struct RecoverInput<'a> {
 }
 
 /// A pool amount: known, `unknown` (the handle lacks it), `above bound` (a discrete log above the device's bound), or
-/// `unverified` (a `wMemo` amount on a line of unknown value).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// `unverified` (a `wMemo` amount on a line of unknown value). `Debug` prints the variant, never the amount, so no answer
+/// that holds one (a line, a spend, a credit, the run's output) prints it (review B0 item 1, row 16's class).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PoolAmount {
     Value(u64),
     Unknown,
     AboveBound,
     Unverified(u64),
+}
+
+impl core::fmt::Debug for PoolAmount {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            PoolAmount::Value(_) => "Value(..)",
+            PoolAmount::Unknown => "Unknown",
+            PoolAmount::AboveBound => "AboveBound",
+            PoolAmount::Unverified(_) => "Unverified(..)",
+        })
+    }
 }
 
 /// How a line's root was found.

@@ -1,0 +1,29 @@
+# pqz-pool L3 Task 1 (R1-2): the listing read of pqz_ffi::pool::hash::{compress, tcompress, sponge} as ua-rs compiles
+# them, native (x86_64-unknown-linux-gnu) and wasm32 (wasm32-unknown-unknown). Findings only: nothing under pqz-core/
+# changed. Full listings stayed in a mktemp -d directory (<tmp>), never committed. UNAUDITED.
+#
+# toolchain: rustc 1.100.1 (20ddd0171 2026-11-25), cargo 1.100.1 (3acc79c0c 2026-11-05), root rust-toolchain.toml
+# tree: 459653c5f (pqz-core/ffi/src/pool_hash.rs as merged from dev a6003c00e, L2 Task 4b)
+# profile: ua-rs's release profile (no [profile.release] override: no LTO, default codegen units)
+#
+# commands (from clients/ua-rs, each through ../../scripts/capped, CARGO_TARGET_DIR=<tmp>/...):
+#   cargo rustc --locked --release -p pqz-ffi --lib -- --emit=asm
+#   cargo rustc --locked --release -p pqz-ffi --lib --target wasm32-unknown-unknown -- --emit=asm
+#   cargo rustc --locked --release --lib -- --emit=asm                      (scaas-ua, default features)
+#   cargo rustc --locked --release --lib --features vectors -- --emit=asm   (scaas-ua with the callers live)
+#
+# check | result
+where the code lives | scaas-ua's own object defines no pool::hash symbol in either build; with feature vectors it calls pqz_ffi's sponge (1x) and tcompress (2x) through the GOT (callq *...@GOTPCREL), compress not yet called (Task 1's chain uses H_13 = sponge, C_14 and C_3 = tcompress). The default build calls none (Task 1's derive functions are pub(crate), used only by the vectors accessors). So pqz_ffi's own object is the code ua-rs runs; it was read.
+native compress: operand copy | none: each operand word is read into a register (movq (%rdx), %rdx), compared to q (cmpq 88(%r14); sbbq -> mask), the mask passes through the black_box slot 0(%rsp) and is reloaded, the word is ANDed with it and stored into the state 16..143(%rsp). No raw l or r word is stored to the frame.
+native compress: clearing | state 16..143(%rsp) zeroed before the absorb (8x movaps %xmm0) and after permute (8x movaps %xmm3 = 0), then black_box over (ptr, 16); the mask slot 0(%rsp) is overwritten by that pointer. Output written to the caller's out only.
+native compress: branches | none on a word's value: the loop's jumps are on the chain iterator's pointer and the 128-byte index; the instance is picked by set and matrix (public); the reduction is SIMD (pcmpgtd / pand / pandn / por); the result is masked by the all-canonical mask and the status is branch-free (negq; sbbl; orb $2).
+native tcompress: operand copy | none: tag and the zero domain go to the state lanes (tag < tag count checked with jb/jae: a public argument); each l and r word into a register, cmpq q / sbbq mask, black_box slot 0(%rsp), ANDed, added into the state 16..143(%rsp) with a cmovs reduction. 22 cmov + sbb pairs, no jcc on a word.
+native tcompress: clearing | state zeroed before (8x movaps) and after permute (8x movdqa %xmm0 = 0), black_box over (ptr, 16), mask slot overwritten by the pointer; out masked by the all-canonical mask (4x pand), status negq; sbbl; orb $2.
+native sponge: operand copy | none: each input word into a register, cmpq q / sbbq mask through the black_box slot, ANDed, added into the state with cmovs; length (len-20 <= -20 test) and tag (< tag count) checks are public; the absorb loop's jne is on the counter (min(len, 8)).
+native sponge: clearing | state zeroed before the absorb and after the squeeze (8x movaps), black_box over (ptr, 16), mask slot overwritten; on a refused argument the out buffer is zeroed (4x movdqu) and black_boxed.
+native permute / ext | permute's frame (56 B) holds pointers, counters and round-constant bounds only; the S-box reduction is cmov based; ext clears its 128-byte copy (8x movaps) and black_boxes it; no state word stored in permute's own frame.
+wasm32 compress | frame 144 B: state at 8..135, black_box slot 136. Each word is a wasm local (i64.load into local.tee), the mask is i64.select(-1, 0, word < q) stored to 136 and black_boxed, the masked word stored to the state; no raw word stored to linear memory. memory.fill 0 over 8..135 before the absorb and after permute; slot 136 overwritten by the (ptr, 16) black_box pair. Branches (br_if) only on the iterator pointer and the index; reduction by i64.select.
+wasm32 tcompress | frame 144 B, same layout: 22 masks through slot 136, 44 i64.select, one br_if (tag >= tag count, public); memory.fill 0 before and after permute; slot 136 overwritten by the pointer pair.
+wasm32 sponge | frame 144 B, same layout: memory.fill 0 before the absorb and after the squeeze; 4 br_if: the length check, the tag check (public), the absorb loop counter and the block counter; reduction by i64.select.
+what remains (best effort) | (1) wasm32: the canonical test and the reduction are i64.select; whether a wasm engine lowers select to a branch-free instruction is the engine's choice and is not read here; wasm locals live in engine registers or engine spill slots outside linear memory, also not read. (2) Native, as L2 E-1 recorded: the caller-saved registers at return hold the output words; the mask slot's last value is overwritten by the pointer pair before return. (3) A build with LTO or with a caller that inlines pqz_ffi (none today: ua-rs has no LTO and calls through the GOT) would need its own read. (4) Values the caller holds (Task 1's Zeroizing outputs in derive.rs) are outside this read.
+verdict | native and wasm32 as ua-rs compiles them: no operand copy left in the frame, the state and scratch cleared, no per-word branch on canonicality. Matches the L2 E-1 read at 47fa9202f / 7ed6586a5 for native.

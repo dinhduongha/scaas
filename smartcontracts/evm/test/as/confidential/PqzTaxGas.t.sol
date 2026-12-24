@@ -3,20 +3,26 @@ pragma solidity ^0.8.24;
 
 import {console2, Vm} from "forge-std/Test.sol";
 import {PqzTaxFixture} from "./PqzTaxFixture.sol";
-import {GasBurner} from "../../pqz/PqzStateGas.t.sol";
+import {GasBurner, RowBurner} from "../../pqz/PqzStateGas.t.sol";
 import {ecdsa} from "../../metatx/NamedEntry.t.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {IPqzTaxedPayment} from "../../../src/pqz/IPqzTaxedPayment.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
+import {PqzTaxLib} from "../../../src/pqz/PqzTaxLib.sol";
+import {deployKindModules} from "../../../script/KindModules.sol";
+import {regArgs} from "../../helpers/Catalogue.sol";
 
 /// @notice PTX-0041, the spec's §8: the taxed payment as a relayed full transaction (`mtxExecute`, an ECDSA envelope, outer fee 0,
 ///         the buyer's `mldsa65` authorization), regular and state gas apart, per form `(S, F, A)` with its envelopes or its
 ///         reference, at `n2304-kmax4096` with proofs of the lengths `R_TX_TAX` measured there. Each figure is pinned and held to
 ///         its own limit: regular gas to `2^24` (EIP-7825), the sum to a block of 100 M (EIP-8037); whether it fits a block of
-///         60 M is logged. The `PQZ` price of op 16 is not calibrated: a stand-in burns the provisional `R_TX` price (6,761,250
-///         at 52,624 B) in proportion to the proof [estimate], `ML65` its measured 151,718. UNAUDITED.
+///         60 M is logged. `PQZ` op 16 costs its row of the tree's own schedule (`chain/engine-pqz.json`, provisional: not
+///         calibrated) and the input charge, `ML65` its measured 151,718; the proof and the buyer's signature are
+///         pseudo-random bytes, as real ones cost. The state measured: the buyer never debited, one shield pending; KYC off;
+///         the payment KEM records mocked. UNAUDITED.
 contract PqzTaxGasTest is PqzTaxFixture {
     uint256 internal constant TX = uint256(1) << 24;
     uint256 internal constant BLOCK = 100_000_000;
@@ -36,14 +42,14 @@ contract PqzTaxGasTest is PqzTaxFixture {
 
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 8_599_654, 22_200_300);
-        r[1] = Row(false, false, true, 0, 8_748_266, 22_494_060);
-        r[2] = Row(false, false, true, 1, 8_783_873, 25_076_700);
-        r[3] = Row(false, false, true, 2, 8_819_213, 27_659_340);
-        r[4] = Row(false, true, false, 0, 11_737_745, 43_152_120);
-        r[5] = Row(false, true, true, 0, 11_981_488, 43_598_880);
-        r[6] = Row(false, true, true, 1, 12_020_216, 46_181_520);
-        r[7] = Row(false, true, true, 2, 12_067_494, 48_764_160);
+        r[0] = Row(false, false, false, 0, 7_667_412, 22_200_300);
+        r[1] = Row(false, false, true, 0, 7_965_834, 22_494_060);
+        r[2] = Row(false, false, true, 1, 8_001_453, 25_076_700);
+        r[3] = Row(false, false, true, 2, 8_036_793, 27_659_340);
+        r[4] = Row(false, true, false, 0, 8_368_422, 43_152_120);
+        r[5] = Row(false, true, true, 0, 9_437_506, 43_598_880);
+        r[6] = Row(false, true, true, 1, 9_476_246, 46_181_520);
+        r[7] = Row(false, true, true, 2, 9_523_524, 48_764_160);
         r[8] = Row(true, false, false, 0, 7_234_456, 47_512_620);
         r[9] = Row(true, false, true, 0, 7_402_392, 50_327_820);
         r[10] = Row(true, false, true, 1, 7_408_536, 50_450_220);
@@ -95,7 +101,7 @@ contract PqzTaxGasTest is PqzTaxFixture {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(x.s, x.f, x.a, 1);
         if (x.s && x.env != 0) t.sealedRef = _blob(77, 80);
         if (!x.s && x.env != 0) _envelopes(t, true, x.env == 2);
-        bytes memory proof = _blob(5, plen);
+        bytes memory proof = _random(plen);
         MetaTxLib.UAMetaTransaction memory m;
         MetaTxLib.UAEnvelope memory u = _envOf(false);
         (m.from, m.batch, m.nonce, m.validUntil) = (u.from, u.batch, u.nonce, u.validUntil);
@@ -105,11 +111,11 @@ contract PqzTaxGasTest is PqzTaxFixture {
             y.proofSystemId = PqzSet.PQZL_TAX_SPLIT_ID;
             v = _sign(tok, VKEY, y);
         }
-        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, proof, _pqAuth(), "", v));
+        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, proof, _sigBytes(), "", v));
         bytes memory call = abi.encodeCall(tok.mtxExecute, (m, _uaSig(ecdsa(PK, tok.mtxDigest(m)))));
         vm.clearMockedCalls();
         if (!x.s && x.env != 0) _envelopes(t, true, x.env == 2); // the registry's records only
-        vm.etch(PQZ, address(new GasBurner(6_761_250 * plen / 52_624 - 2_900)).code);
+        if (!x.s) vm.etch(PQZ, address(new RowBurner(_price(x.f, x.a))).code); // an opening token makes no precompile call
         vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         (bool ok, bytes memory ret) = address(tok).call(call);
         if (!ok) {
@@ -119,7 +125,61 @@ contract PqzTaxGasTest is PqzTaxFixture {
         (g, st) = (used.gasTotalUsed, uint256(int256(used.gasStateUsed)));
     }
 
-    /// A proof over `MAX_PROOF` is `ProofRejected`: the entry has no length, gas or set branch of its own (PTX-0041).
+    /// Op 16's price of the form with `S` = 0: the row of its statement length in the schedule in force last.
+    function _price(bool f, bool a_) internal view returns (uint256) {
+        string memory j = vm.readFile("../../pqz-core/nethermind/chain/engine-pqz.json");
+        uint256 last;
+        while (vm.keyExistsJson(j, string.concat(".schedules[", vm.toString(last + 1), "]"))) ++last;
+        uint256 len = f
+            ? (a_ ? PqzSet.STMT_TRANSFER_TAX_011 : PqzSet.STMT_TRANSFER_TAX_010)
+            : (a_ ? PqzSet.STMT_TRANSFER_TAX_001 : PqzSet.STMT_TRANSFER_TAX_000);
+        string memory rows = string.concat(".schedules[", vm.toString(last), "].pqz[");
+        for (uint256 i;; ++i) {
+            string memory r = string.concat(rows, vm.toString(i), "]");
+            if (vm.parseJsonUint(j, string.concat(r, ".op")) != 16) continue;
+            if (vm.parseJsonUint(j, string.concat(r, ".stmtLen")) != len) continue;
+            assertEq(vm.parseJsonBytes32(j, string.concat(r, ".id")), PqzSet.PQZL_TAX_ID);
+            return vm.parseJsonUint(j, string.concat(r, ".gas"));
+        }
+        revert("no row"); // unreachable: a missing row fails the parse
+    }
+
+    function _random(uint256 n) internal pure returns (bytes memory p) {
+        p = new bytes((n + 31) / 32 * 32);
+        for (uint256 i; i < n; i += 32) {
+            bytes32 w = keccak256(abi.encode("random", i));
+            assembly ("memory-safe") { mstore(add(add(p, 32), i), w) }
+        }
+        assembly ("memory-safe") { mstore(p, n) }
+    }
+
+    function _sigBytes() internal pure returns (IUARegistry.UASig memory s) {
+        s.signature = _random(3_309);
+    }
+
+    /// PTX-0041: the code a taxed payment runs, the library and every body module of the kind, reads no GASLIMIT and no GASPRICE.
+    function test_noBlockOpcode_inEntry() public {
+        assertEq(_blockOps(address(PqzTaxLib).code), 0, "PqzTaxLib");
+        (address[] memory ms,) = deployKindModules(12, address(0xFAC), regArgs());
+        for (uint256 i; i < ms.length; ++i) {
+            assertEq(_blockOps(ms[i].code), 0, "a module");
+        }
+        assertEq(_blockOps(hex"6045453a00fe"), 2, "control: push data skipped, both opcodes counted");
+    }
+
+    /// GASPRICE (0x3a) and GASLIMIT (0x45) up to the last INVALID, push data skipped.
+    function _blockOps(bytes memory c) internal pure returns (uint256 n) {
+        uint256 end = c.length;
+        while (end > 0 && c[end - 1] != 0xfe) --end;
+        for (uint256 i; i < end; ++i) {
+            uint8 op = uint8(c[i]);
+            if (op == 0x3a || op == 0x45) ++n;
+            if (op >= 0x60 && op <= 0x7f) i += op - 0x5f;
+        }
+    }
+
+    /// The bound on a proof is the verifier's, not the entry's (PTX-0041): over `MAX_PROOF` the precompile answers 0
+    /// (`ProofRejected`), and on an opening token form (1,1,1) lands on its verdict whatever the proof's length.
     function test_noGasCondition_inEntry() public {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, false, true, 1);
         bytes memory long = new bytes(98_305);
@@ -131,5 +191,13 @@ contract PqzTaxGasTest is PqzTaxFixture {
         x.mtxConfidentialPayWithTax(t, long, _pqAuth(), "", noVerdict());
         long = new bytes(98_304); // control: at the bound
         x.mtxConfidentialPayWithTax(t, long, _pqAuth(), "", noVerdict());
+        _useOffchain(true, "length");
+        t = _pay(true, true, true, 1);
+        long = new bytes(98_305);
+        IPqzToken.PqzVerdict memory y = _verdict(tok, _tax().taxStatement(t, 0), long);
+        y.proofSystemId = PqzSet.PQZL_TAX_SPLIT_ID;
+        IPqzToken.PqzSignedVerdict memory v = _sign(tok, VKEY, y);
+        _tax().mtxConfidentialPayWithTax(t, long, _pqAuth(), "", v);
+        assertEq(tok.pqzAccount(alice, 0).sendCounter, 1);
     }
 }

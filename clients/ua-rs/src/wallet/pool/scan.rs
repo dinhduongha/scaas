@@ -54,7 +54,7 @@ pub struct PoolPages<'a> {
 }
 
 /// An accepted note's public outputs (ZAP-0074; never `ρ` or an owner).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ScanNote {
     pub position: u64,
     pub v: u64,
@@ -65,6 +65,13 @@ pub struct ScanNote {
     /// note under versions without its own, or `k = 0`: review A-8, never 0 in its place).
     pub kem_version: Option<u64>,
     pub nullifier: Option<Word>,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
+impl core::fmt::Debug for ScanNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ScanNote").finish_non_exhaustive()
+    }
 }
 
 /// What a scan returns: its notes, the box returned and the positions of the entries found stale.
@@ -418,7 +425,7 @@ impl ZetherPoolSpend {
 }
 
 /// Where the payer's resend takes the opening from (ZAP-0054; ZAP-0076 "What the payer resends"; fix rounds 3-5).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub enum ResendFrom<'a> {
     /// Under `LINEAGE`, this handle's outgoing entries of the label (Task 16): the one whose leaf the pages hold at the
     /// label's index resends; each other is reported stale by its own name (fix round 5, R5-1).
@@ -434,6 +441,17 @@ pub enum ResendFrom<'a> {
     /// Under `CREATOR`, the change of an in-pool transfer this handle made: its value `v′` (by the landed record's fee),
     /// the line's label and the spent note's nullifier (`ρ′_free` over it and the request's `a_k`).
     Change { v: u64, label: Word, nf: Word },
+}
+
+/// Prints the variant alone: a log line must not tell a value it holds (row 16's class).
+impl core::fmt::Debug for ResendFrom<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            ResendFrom::Entries(_) => "Entries(..)",
+            ResendFrom::Deposit { .. } => "Deposit { .. }",
+            ResendFrom::Change { .. } => "Change { .. }",
+        })
+    }
 }
 
 /// The payer's resend: ZAP-0076's form, and the names `(label, leaf)` of the entries found stale.

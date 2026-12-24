@@ -12,7 +12,10 @@
 #   deploy without it: the ML-DSA-65 cache path), groups A T. Project pqznopool: a chain whose engine holds only the first
 #   schedule (no pool row), group N. Each accepted entry alone in its block (transactionIndex 0, checked per row). Group R
 #   (a subset of B) is not in the plan's Step 1 and was not run. Both copies down after the run.
-# The kind 5 and 13 faces are the default profile's, not the release's via-IR ones (the L2 review's G-6).
+# The kind 5 and 13 faces are the release build's via-IR ones (the L2 review's G-6, fixed). Corrected 2026-12-22: this line
+#   said "the default profile's", written on 2026-12-19 for the scout run and carried over. At this run's commit 549eea047
+#   e2e.py `run` calls pin_release before it sends anything and refuses an EVM_OUT whose faces of kinds 5 and 13 are not
+#   via-IR (a5a991966). Read from the driver's code; no address or gas figure of this record was compared again.
 step | commit | rc | counts
 B registry B, the fixture's variants (deploy) | 549eea047 | 0 | 994 ok, 0 FAIL, 88 accepted pool entries (3,397 s)
 S registry B, the chain scripts                | 549eea047 | 0 | 236 ok, 0 FAIL, 24 accepted (630 s)
