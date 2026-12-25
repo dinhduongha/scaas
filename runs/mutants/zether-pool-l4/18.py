@@ -18,9 +18,9 @@ TASKS["18"] = [
         [
             (
                 _D,
-                "            let i = gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;\n"
+                "            let i = gateway_of(sdk, &row.chain, source, &token, of, (relayer, fee)).await?;\n"
                 "            Ok(vec![i])",
-                "            gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;\n"
+                "            gateway_of(sdk, &row.chain, source, &token, of, (relayer, fee)).await?;\n"
                 "            Ok(announces(sdk, &row.chain, None).await?.into_iter().map(|(i, _)| i).collect())",
             )
         ],
@@ -109,14 +109,14 @@ TASKS["18"] = [
     (
         # an entry whose gateway left the list written all the same (review finding 3)
         "door-gone-gateway-admitted",
-        [(_D, "            gateway_of(sdk, &chain, &door.source, &token, &entry, paid).await?;\n", "")],
+        [(_D, "            gateway_of(sdk, &chain, &door.source, &token, (&entry, row), paid).await?;\n", "")],
         sdk_test(f"{_DT}::relayer_bound_entry_names_its_gateway", POOL),
         'right: "SubmitPathNone"',
     ),
     (
         # the withdraw's payee read elsewhere than in its statement (review finding 1)
         "door-withdraw-payee-pointer",
-        [(_D, '"/w/relayer"', '"/w/recipient"')],
+        [(_D, '(w.get("relayer")?,', '(w.get("recipient")?,')],
         sdk_test(f"{_DT}::withdraw_path_by_its_statement", POOL),
         "mtxPoolWithdraw",
     ),

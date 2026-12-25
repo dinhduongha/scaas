@@ -43,7 +43,7 @@ _LISTED = sdk_test(f"{_BT}::pool_reads_are_whole_pages_of_hidden_records", POOL)
 TASKS["B"] = [
     ("delivery-of-any-length", [(_R, "if c.len() != record_len {", "if c.is_empty() {")], _LEN, "a code of another length"),
     ("delivery-length-of-the-other-mode", [(_R, "if creator { CREATOR_MEMO_LEN } else { 0 }", "if creator { 0 } else { CREATOR_MEMO_LEN }")], _LEN, "code_of_another_length_is_a_failed_read"),
-    ("pointed-code-unbounded", [(_R, "code_within(pool, at, a, BYTES_MAX as usize + 1)", "code_within(pool, at, a, usize::MAX)")], _LEN, "a code of another length"),
+    ("pointed-code-unbounded", [(_W, "code_within(pool, at, a, BYTES_MAX as usize + 1)", "code_within(pool, at, a, usize::MAX)")], _LEN, "a code of another length"),
     ("token-code-unbounded", [(_W, "pub(crate) const CODE_MAX: usize = 1 << 17;", "pub(crate) const CODE_MAX: usize = usize::MAX;")], _LEN, "131073: TokenUncatalogued"),
     # the runs: their bounds, their one block, the records behind the checkpoint first, an ask in the run of its leaf
     ("leaves-in-one-run", [(_R, "                .min(from.tree.next.saturating_add(RUN))\n", "")], _HIST, "runs of"),
