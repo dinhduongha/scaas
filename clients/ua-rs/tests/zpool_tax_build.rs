@@ -8,6 +8,7 @@ mod zpool_tax;
 mod ztax;
 use scaas_ua::facade::tax_read::*;
 use scaas_ua::facade::zether_pool::tree::TreeState;
+use scaas_ua::facade::zether_pool::typed::{pay_with_tax, PoolDomain};
 use scaas_ua::facade::zether_tax::*;
 use scaas_ua::tax::{StatedTax, TaxRefusal};
 use scaas_ua::ua_portable::UASig;
@@ -92,6 +93,37 @@ fn zpool_tax_builds_the_entry() {
             let got = &op["args"]["p"][k];
             let got = got.as_str().map_or(got.to_string(), String::from);
             assert_eq!(got, v.as_str().unwrap(), "{k}");
+        }
+        // the statement rebuilt from the entry's own fields is the proven one
+        let mut f = e.clone();
+        let m = f.as_object_mut().unwrap();
+        for k in ["sigma", "rangeProofs", "proof"] {
+            m.remove(k);
+        }
+        m.insert("linkOn".into(), json!(link));
+        m["p"].as_object_mut().unwrap().remove("chainUid");
+        let d = PoolDomain {
+            contract: r.token,
+            chain_id: r.chain_id,
+            chain_uid: r.chain_uid,
+        };
+        let digest = |f: &serde_json::Value| {
+            let t = pay_with_tax(&d, f).unwrap();
+            t.statement.unwrap().digest().unwrap()
+        };
+        assert_eq!(digest(&f), got.out.digest);
+        for (at, v) in [("/p/fee", "6"), ("/splitMemo", "0x00"), ("/p/feePayee", "")] {
+            let mut other = f.clone();
+            let zero = hw(&x.erin.ua);
+            *other.pointer_mut(at).unwrap() = json!(if v.is_empty() { &zero } else { v });
+            let same = at == "/p/feePayee" && fee_leg;
+            assert_eq!(digest(&other) == got.out.digest, same, "{at}");
+        }
+        // an envelope without its version, or a version without its envelope
+        for (at, v) in [("/envelopePayee", "0x"), ("/p/kemVersionTax", "0")] {
+            let mut bad = f.clone();
+            *bad.pointer_mut(at).unwrap() = json!(v);
+            assert!(pay_with_tax(&d, &bad).is_err(), "{at}");
         }
         let p = &e["p"];
         assert_eq!(p["payee"], hw(&x.bob.ua));

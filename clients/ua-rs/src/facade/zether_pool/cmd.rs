@@ -28,8 +28,9 @@ use crate::facade::pool_door::{
     kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
     structures, u64v, with_record_signer, F, MEMBERS_MAX,
 };
+use crate::facade::tax_read::{KemCache, TaxPayment};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
-use crate::facade::zether_tax::SentReference;
+use crate::facade::zether_tax::{SentReference, ZetherBuildRead, ZetherTaxError};
 use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
@@ -38,11 +39,11 @@ use crate::wallet::{
     CustodyAttestation, CustodyRecord, CustodyShown, CustodyVerdict, Dedication, DeliveryRecord,
     DepositShown, DepositSigner, Error, ExcludeShown, KemRecordPair, KeptRead, LabelRecord,
     LineEnd, LineRoot, NoteOpening, PaymentKemKey, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecoverInput, RecoverOut,
-    RequestShown, ResendFrom, Result, ScanNote, Signer, TransferShown, UaKey, ViewFull,
-    ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs, WithdrawAuditor,
-    WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle, POOL_KEPT_MAX,
-    POOL_KNOWN_VERSIONS_MAX,
+    PoolSpendRecord, PoolTaxArgs, PoolTaxPayment, PublicDepositArgs, RagequitArgs, RagequitShown,
+    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, TransferShown,
+    UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
+    WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
+    POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
@@ -1520,6 +1521,23 @@ fn recover_with(
     Ok(recover_json(&o, kem)?.to_string())
 }
 
+/// The fields of a payout's note side ([`ZetherPoolSpend::with_note`]).
+const NOTE: &[&str] = &[
+    "domain",
+    "creator",
+    "auditorLink",
+    "index",
+    "from",
+    "pages",
+    "path",
+    "opening",
+    "association",
+    "relayer",
+    "fee",
+    "validUntilBlock",
+    "payee",
+];
+
 fn withdraw_auditor(v: Option<&Value>) -> Result<Option<([u8; 128], u64, bool)>> {
     v.map(|a| {
         let a = of(a, &["key", "epoch", "full"])?;
@@ -1789,29 +1807,14 @@ impl ZetherPoolSpend {
         Ok(out.to_string())
     }
 
-    fn withdraw_cmd(&self, f: &F<'_>) -> Result<Value> {
-        let a = f.obj(
-            "args",
-            &[
-                "domain",
-                "creator",
-                "auditorLink",
-                "auditor",
-                "index",
-                "from",
-                "pages",
-                "path",
-                "opening",
-                "association",
-                "payout",
-                "recipient",
-                "amount",
-                "relayer",
-                "fee",
-                "validUntilBlock",
-                "payee",
-            ],
-        )?;
+    /// `run` over the note's side of a payout from the pool: the domain, the note, its place, its change and the relayer, as
+    /// `{args, shown}` names them; what is paid is the caller's (`payout`, `recipient`, `amount`, `auditor`: none here).
+    fn with_note<R>(
+        &self,
+        a: &F<'_>,
+        shown: Option<&Value>,
+        run: impl FnOnce(&WithdrawArgs<'_>, Option<&TransferShown>) -> R,
+    ) -> Result<R> {
         let domain = pool_domain(a.v("domain")?)?;
         let from = tree_state(a.opt("from"))?;
         let pages = leaf_pages(a.v("pages")?, RUN_MAX_PAGES)?;
@@ -1825,7 +1828,6 @@ impl ZetherPoolSpend {
             })
             .transpose()?;
         let ob = delivery_bytes(a.v("opening")?)?;
-        let aud = withdraw_auditor(a.opt("auditor"))?;
         let association = a
             .opt("association")
             .map(|v| {
@@ -1839,6 +1841,90 @@ impl ZetherPoolSpend {
                 })
             })
             .transpose()?;
+        let payee = a
+            .opt("payee")
+            .map(|p| wire::request_check(p, &self.chain_uid(), &self.token()))
+            .transpose()?;
+        let shown = shown
+            .map(|s| {
+                let s = of(s, &["payee", "amount"])?;
+                Ok::<_, Error>(TransferShown {
+                    payee: payee_terms(s.v("payee")?)?,
+                    amount: s.u64("amount")?,
+                })
+            })
+            .transpose()?;
+        let args = WithdrawArgs {
+            domain: &domain,
+            creator: a.bool("creator")?,
+            auditor_link: a.bool("auditorLink")?,
+            auditor: None,
+            index: a.u32("index")?,
+            from: &from,
+            pages: &refs,
+            path: path.as_ref(),
+            opening: note_opening(a.v("opening")?, &ob)?,
+            association: association.as_ref(),
+            payout: WithdrawPayout::Public { leg: 0 },
+            recipient: [0; 32],
+            amount: 0,
+            relayer: a.word("relayer")?,
+            fee: a.u64("fee")?,
+            valid_until_block: a.u64("validUntilBlock")?,
+            payee: payee.as_ref(),
+        };
+        Ok(run(&args, shown.as_ref()))
+    }
+
+    /// The proven `mtxPoolPayWithTax` of the note `json` names: `{args, shown}` as `poolWithdraw`'s, without its payout and with
+    /// the auditor key's `auditorEpoch` (0: none). `r` is the build read, which carries the keys as handed values and so is no
+    /// field of a command; `pay` what is paid. The proof is checked here by the verifier's own rule before it is handed out.
+    /// UNAUDITED.
+    pub fn pool_pay_with_tax(
+        &self,
+        json: &[u8],
+        r: &ZetherBuildRead<'_>,
+        pay: &TaxPayment,
+        cache: &mut KemCache,
+    ) -> core::result::Result<PoolTaxPayment, ZetherTaxError> {
+        let v = bounded::json(json, CMD_MAX, CMD_DEPTH)?;
+        let f = of(&v, &["args", "shown"])?;
+        let a = f.obj("args", &[NOTE, &["auditorEpoch"]].concat())?;
+        let epoch = a.u64("auditorEpoch")?;
+        let keys = keys()?;
+        let p = self.with_note(&a, f.opt("shown"), |n, shown| {
+            if (n.domain.contract, n.domain.chain_id, n.domain.chain_uid)
+                != (r.token, r.chain_id, r.chain_uid)
+            {
+                return Err(ZetherTaxError::Wallet(Error::Argument));
+            }
+            let args = PoolTaxArgs {
+                creator: n.creator,
+                auditor_link: n.auditor_link,
+                auditor_epoch: epoch,
+                index: n.index,
+                from: n.from,
+                pages: n.pages,
+                path: n.path,
+                opening: n.opening,
+                association: n.association,
+                relayer: n.relayer,
+                fee: n.fee,
+                valid_until_block: n.valid_until_block,
+                payee: n.payee,
+            };
+            self.pay_with_tax(keys, &args, r, pay, cache, shown)
+        })??;
+        let vk = keys.key(p.circuit_id)?.vk();
+        zether_pool::tax_bytes::verify_tax_withdraw_bytes(vk, p.circuit_id, &p.statement, &p.out)
+            .map_err(|_| Error::InternalFault)?;
+        Ok(p)
+    }
+
+    fn withdraw_cmd(&self, f: &F<'_>) -> Result<Value> {
+        let own: &[&str] = &["auditor", "payout", "recipient", "amount"];
+        let a = f.obj("args", &[NOTE, own].concat())?;
+        let aud = withdraw_auditor(a.opt("auditor"))?;
         let p = a.obj("payout", &["public", "hidden"])?;
         if p.0.len() != 1 {
             return Err(Error::Argument);
@@ -1856,47 +1942,23 @@ impl ZetherPoolSpend {
                 auditor_copy: x.bool("auditorCopy")?,
             }
         };
-        let payee = a
-            .opt("payee")
-            .map(|p| wire::request_check(p, &self.chain_uid(), &self.token()))
-            .transpose()?;
-        let shown = f
-            .opt("shown")
-            .map(|s| {
-                let s = of(s, &["payee", "amount"])?;
-                Ok::<_, Error>(TransferShown {
-                    payee: payee_terms(s.v("payee")?)?,
-                    amount: s.u64("amount")?,
-                })
-            })
-            .transpose()?;
-        let w = self.withdraw(
-            keys()?,
-            &WithdrawArgs {
-                domain: &domain,
-                creator: a.bool("creator")?,
-                auditor_link: a.bool("auditorLink")?,
-                auditor: aud.as_ref().map(|(key, epoch, full)| WithdrawAuditor {
-                    key,
-                    epoch: *epoch,
-                    full: *full,
-                }),
-                index: a.u32("index")?,
-                from: &from,
-                pages: &refs,
-                path: path.as_ref(),
-                opening: note_opening(a.v("opening")?, &ob)?,
-                association: association.as_ref(),
+        let (recipient, amount) = (a.word("recipient")?, a.u64("amount")?);
+        let auditor = aud.as_ref().map(|(key, epoch, full)| WithdrawAuditor {
+            key,
+            epoch: *epoch,
+            full: *full,
+        });
+        let keys = keys()?;
+        let w = self.with_note(&a, f.opt("shown"), |n, shown| {
+            let args = WithdrawArgs {
+                auditor,
                 payout,
-                recipient: a.word("recipient")?,
-                amount: a.u64("amount")?,
-                relayer: a.word("relayer")?,
-                fee: a.u64("fee")?,
-                valid_until_block: a.u64("validUntilBlock")?,
-                payee: payee.as_ref(),
-            },
-            shown.as_ref(),
-        )?;
+                recipient,
+                amount,
+                ..*n
+            };
+            self.withdraw(keys, &args, shown)
+        })??;
         let o = &w.out;
         let credit = o.credit.as_ref().map(|c| {
             json!({"cW": hx(&c.c_w), "dW": hx(&c.d_w), "cWa": hx(&c.c_wa), "dWa": hx(&c.d_wa),

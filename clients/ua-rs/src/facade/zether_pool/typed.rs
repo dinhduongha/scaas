@@ -13,6 +13,7 @@ use crate::wallet::{
     scaas_typed_data, to_hex, Error, PoolFamily, Result, TypedData,
 };
 use serde_json::{Map, Value};
+use zether_prover::tax_build::{env_hash, Envelope, Role};
 
 const Z: &str = "SCaaS ZetherToken";
 const ROUTER: &str = "SCaaS GovernanceRouter";
@@ -227,6 +228,31 @@ const WH: [&str; 9] = [
     "validUntilBlock",
 ];
 
+const PT: [&str; 22] = [
+    "root",
+    "aspRoot",
+    "nullifier",
+    "changeLeaf",
+    "wMemo",
+    "relayer",
+    "fee",
+    "validUntilBlock",
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "kemVersionPayee",
+    "kemVersionTax",
+    "taxClass",
+];
+
 /// The withdraw's own fields, `chainUid` from the domain.
 fn w_of(d: &PoolDomain, w: &Value, names: &[&str], ty: &str) -> Result<Value> {
     if obj(w)?.len() != names.len() {
@@ -274,6 +300,51 @@ pub fn withdraw_hidden(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
         "auditorLinkHash": link_hash(get(f, "link")?, on)?,
     });
     let (std, ctx) = statement("ZetherPoolWithdrawHiddenCtx", d, &m)?;
+    Ok(PoolTyped {
+        statement: Some(std),
+        ctx: Some(ctx),
+        signed: None,
+        purpose: None,
+    })
+}
+
+/// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
+/// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
+/// `kemVersion…` is not 0.
+pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
+    if obj(f)?.len() != 8 {
+        return Err(Error::Argument);
+    }
+    let p = w_of(d, get(f, "p")?, &PT, "ZetherPoolPayWithTax")?;
+    let on = get(f, "linkOn")?.as_bool().ok_or(Error::Argument)?;
+    let mut envelopes = vec![];
+    for (role, name, version) in [
+        (Role::Payee, "envelopePayee", "kemVersionPayee"),
+        (Role::TaxAccount, "envelopeTax", "kemVersionTax"),
+    ] {
+        let bytes = get(f, name)?.as_str().and_then(crate::wallet::from_hex);
+        let bytes = bytes.ok_or(Error::Argument)?;
+        let v = get(&p, version)?.as_str().and_then(|v| v.parse().ok());
+        let kem_version: u64 = v.ok_or(Error::Argument)?;
+        match (bytes.is_empty(), kem_version) {
+            (true, 0) => {}
+            (false, 1..) => envelopes.push(Envelope {
+                role,
+                kem_version,
+                bytes,
+            }),
+            _ => return Err(Error::Argument),
+        }
+    }
+    let m = serde_json::json!({
+        "p": p,
+        "envHash": to_hex(&env_hash(&envelopes)),
+        "creditHash": keccak_hex(&abi_encode(&["ZetherPoolTaxCredit"], &[get(f, "credit")?])?),
+        "memoHash": bytes_hash(get(f, "splitMemo")?)?,
+        "deliveryHash": delivery_hash(get(f, "delivery")?)?,
+        "auditorLinkHash": link_hash(get(f, "link")?, on)?,
+    });
+    let (std, ctx) = statement("ZetherPoolPayWithTaxCtx", d, &m)?;
     Ok(PoolTyped {
         statement: Some(std),
         ctx: Some(ctx),

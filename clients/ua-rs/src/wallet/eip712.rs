@@ -1324,7 +1324,7 @@ const POOL_STATEMENTS: [&str; 4] = [
     "ZetherPoolWithdrawHiddenCtx",
 ];
 
-/// A pool statement struct `primary` ([`POOL_STATEMENTS`]) in the Zether token's salted domain, its message canonical.
+/// A pool statement struct `primary` ([`POOL_STATEMENTS`], or the taxed payment's) in the Zether token's salted domain, its message canonical.
 /// `Argument`: another struct, a value its type refuses.
 #[cfg(feature = "zether")]
 pub fn pool_statement_typed_data(
@@ -1334,6 +1334,10 @@ pub fn pool_statement_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
+    // the taxed payment's (ZPX-0003) is a row of the typed-data table itself
+    if primary == "ZetherPoolPayWithTaxCtx" {
+        return scaas_typed_data(primary, Some(Z), contract, chain_id, chain_uid, message);
+    }
     let primary = POOL_STATEMENTS
         .iter()
         .find(|p| **p == primary)
