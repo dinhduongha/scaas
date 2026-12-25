@@ -720,7 +720,7 @@
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_regular": 1298855,
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_state": 0,
   "pqz_pool_poolExclude_k12_precompile_p2_chain_A1C1L0U1_tx": 1315339,
-  "pqz_pool_release_rest_standard": 9700552,
+  "pqz_pool_release_rest_standard": 9700775,
   "pqz_verifier_eoa_createToken": 3477117,
   "pqz_verifier_eoa_createToken_calldata": 2404,
   "pqz_verifier_eoa_createToken_calldataGas": 11716,
