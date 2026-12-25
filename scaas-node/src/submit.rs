@@ -2561,11 +2561,19 @@ impl Submitter {
             let Some(s) = self.inflight.get(&n) else {
                 continue;
             };
-            // review I1: a live priced relay-fee job never signs above its fee ceiling (at it, it waits and expires; the
-            // gap-fill that then takes the nonce is the operator's cap, it runs no job)
-            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until >= now());
+            // a PQZ debit lives to its envelope's deadline: past its verdict's alone, the fill below renews the verdict or the
+            // job goes back to the queue, never `dead` (Fable recheck R-1, E N-3)
+            let mut live = s
+                .work
+                .as_ref()
+                .filter(|w| {
+                    w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
+                })
+                .cloned();
+            // review I1: a live priced job never signs above its fee ceiling, renewed verdict or not (at it, it waits and expires;
+            // the gap-fill that then takes the nonce is the operator's cap, it runs no job)
             let cap = u128::from(self.cfg.max_fee_cap_gwei) * 1_000_000_000;
-            let cap = match s.ceiling.filter(|_| live_now) {
+            let cap = match s.ceiling.filter(|_| live.is_some()) {
                 Some(c) => cap.min(c),
                 None => cap,
             };
@@ -2579,15 +2587,6 @@ impl Submitter {
                 }
                 continue;
             }
-            // a PQZ debit lives to its envelope's deadline: past its verdict's alone, the fill below renews the verdict or the
-            // job goes back to the queue, never `dead` (Fable recheck R-1, E N-3)
-            let mut live = s
-                .work
-                .as_ref()
-                .filter(|w| {
-                    w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
-                })
-                .cloned();
             let expired_job = match (&s.work, &live) {
                 (Some(w), None) => w.job_id,
                 _ => None,
@@ -12394,6 +12393,45 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             w.envelope_until.min(v2),
             "the deadline follows the renewed verdict"
         );
+    }
+
+    /// CTR-MTX-0027, PTX-0040: a stuck priced taxed payment whose verdict has run out while its envelope lives is renewed and re-sent
+    /// at or under the ceiling it was priced at, and waits there; once its envelope is over, the gap-fill (no job) takes the
+    /// operator's cap.
+    #[tokio::test]
+    async fn a_renewed_taxed_debit_stays_under_its_fee_ceiling() {
+        let (url, rpc) = fake_evm(tax_evm(U256::from(1), 0)).await;
+        let (external_pull, o) = fake_external_pull(Fake {
+            jobs: vec![tax_fee_job(u64::MAX)],
+            tokens: toks(),
+            ..Default::default()
+        })
+        .await;
+        let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
+            relay_params(c, &[converting("1")])
+        })
+        .await
+        .unwrap();
+        s.poll_outbox().await;
+        for _ in 0..8 {
+            let w = s.inflight.values_mut().next().unwrap().work.as_mut();
+            w.expect("live").valid_until = now() - 1; // each replacement renews it
+            s.track().await;
+        }
+        let fees = rpc.lock().unwrap().fees.clone();
+        let ceiling = guard::fee_ceiling(fees[0]);
+        assert_eq!(s.inflight.get(&0).unwrap().ceiling, Some(ceiling));
+        assert!(
+            fees.len() >= 3 && fees.iter().all(|f| *f <= ceiling),
+            "replaced, never above {ceiling}: {fees:?}"
+        );
+        let w = s.inflight.values_mut().next().unwrap().work.as_mut();
+        let w = w.expect("still its job's");
+        (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
+        s.track().await;
+        assert_eq!(states(&o).last().unwrap(), "dead");
+        let last = *rpc.lock().unwrap().fees.last().unwrap();
+        assert!(last > ceiling, "the gap-fill: {last} against {ceiling}");
     }
 
     /// NODE-JOB-0022 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,

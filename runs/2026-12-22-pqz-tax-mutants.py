@@ -87,6 +87,7 @@ ORDER += ["PE1"]  # Part PE's rules: PE1.py holds PE2's and PE3's list too
 ORDER += ["ACV"]  # the key version in the list consent (ABS-0006, review row A-1)
 ORDER += ["NF", "ABN"]  # the node: Tasks F1 to F3; the auditor plan's Task 3 and the role-holder level plan's RH4
 ORDER += ["ABV"]  # the verifier service: the auditor the sender names (the auditor plan's Task 3, 3P)
+ORDER += ["NR1"]  # the fixes of the review of the node round's part 1
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
