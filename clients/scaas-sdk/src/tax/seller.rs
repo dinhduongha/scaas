@@ -41,10 +41,11 @@ pub struct TaxOpened {
     pub tax: Option<u64>,
 }
 
-crate::text::name_only!(TaxOpened);
+// CLI-SDK-0002: a log line never holds the net, the tax or the price
+crate::text::name_only!(TaxOpened, TaxKnown, TaxSellerMatch);
 
 /// What the seller knows of the tax paid, in shielded units.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum TaxKnown {
@@ -77,7 +78,7 @@ pub enum TaxDifference {
 }
 
 /// The comparison, each value beside the invoice's.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxSellerMatch {

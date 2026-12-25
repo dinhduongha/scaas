@@ -20,9 +20,11 @@ use pqz_world::*;
 use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
-    InvoiceChoice, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
+    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
 };
-use scaas_sdk::tax::seller::{seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived};
+use scaas_sdk::tax::seller::{
+    seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
+};
 use scaas_sdk::tax::TaxClassView;
 use scaas_sdk::SdkError;
 use serde_json::{json, Value};
@@ -914,6 +916,25 @@ async fn tax_received_not_from_a_discovered_node_alone() {
 #[test]
 fn tax_debug_shows_no_amount_and_no_reference() {
     let p = payment("seed", "a");
+    let offer = InvoiceOffer {
+        classes: vec![],
+        untaxed: true,
+        price: Some("70000".into()),
+        price_fixed: true,
+        signed: false,
+    };
+    let compared = TaxSellerMatch {
+        paid: false,
+        differences: vec![],
+        pay_id: "p".into(),
+        invoice_pay_id: None,
+        net: Some(7),
+        invoice_net: Some(7),
+        tax_class: 1,
+        terms: None,
+        tax: TaxKnown::Opened { tax: 5 },
+        invoice_tax: Some(5),
+    };
     let shown = [
         format!("{p:?}"),
         format!("{:?}", p.pay),
@@ -922,6 +943,9 @@ fn tax_debug_shows_no_amount_and_no_reference() {
         format!("{:?}", TaxOpened { net: 7, tax: None }),
         format!("{:?}", invoice()),
         format!("{:?}", invoice().reference.unwrap()),
+        format!("{offer:?}"),
+        format!("{:?}", compared.tax),
+        format!("{compared:?}"),
     ];
     let names = [
         "PqzTaxPayment",
@@ -931,6 +955,9 @@ fn tax_debug_shows_no_amount_and_no_reference() {
         "TaxOpened",
         "TaxInvoice",
         "InvoiceReference",
+        "InvoiceOffer",
+        "TaxKnown",
+        "TaxSellerMatch",
     ];
     assert_eq!(shown, names);
 }

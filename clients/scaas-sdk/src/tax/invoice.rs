@@ -108,10 +108,16 @@ pub struct InvoicePayment {
 }
 
 // CLI-SDK-0002: a log line never holds the hidden price or the reference
-crate::text::name_only!(InvoiceReference, TaxInvoice, InvoiceChoice, InvoicePayment);
+crate::text::name_only!(
+    InvoiceReference,
+    TaxInvoice,
+    InvoiceChoice,
+    InvoicePayment,
+    InvoiceOffer
+);
 
 /// What to show of an invoice before the person chooses.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct InvoiceOffer {
