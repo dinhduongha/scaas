@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use alloy::eips::{BlockId, RpcBlockHash};
 use alloy::network::TransactionBuilder;
-use alloy::primitives::{keccak256, Address, B256};
+use alloy::primitives::{b256, keccak256, Address, B256};
 use alloy::providers::{DynProvider, Provider};
 use alloy::rpc::types::{Filter, Log, TransactionRequest};
 use alloy::sol_types::{SolCall, SolEvent};
@@ -1187,6 +1187,19 @@ async fn auditor_view<C: SolCall>(
     }
 }
 
+/// `auditorList` of `PqzStorage` and of `ZetherStorage` (ABS-0008: the token was created with bit 32; clearing the bit later does not
+/// clear it, and no view gives it): the namespace's slot 0 and the byte in it, the contracts' layout pin.
+const AUDITOR_LIST: [(B256, usize); 2] = [
+    (
+        b256!("0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500"),
+        30,
+    ),
+    (
+        b256!("0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00"),
+        26,
+    ),
+];
+
 /// The canonical block of hash `h` (EIP-1898): an endpoint where it no longer is refuses the read.
 fn at_hash(h: B256) -> BlockId {
     BlockId::Hash(RpcBlockHash {
@@ -1214,9 +1227,13 @@ async fn entry_auditor(
     let recorded = !ua.is_zero() || meta.shared || meta.auditorCheck != 0 || meta.epoch != 0;
     if !recorded {
         // ABS-0008: on a token created with bit 32 `AUDITOR` two empty words are an entry without an auditor
-        let f = auditor_view(p, state, token, L::featuresCall {}).await?;
-        if f.unwrap_or_default().bit(32) {
-            return Ok(None);
+        // (a token has one family's namespace, the other's word is 0)
+        for (slot, byte) in AUDITOR_LIST {
+            let w = p.get_storage_at(token, slot.into());
+            let w = w.block_id(at_hash(state)).await?;
+            if w.byte(byte) != 0 {
+                return Ok(None);
+            }
         }
     }
     let shared = L::auditorUAOfCall { entryRef: entry };
@@ -2545,11 +2562,29 @@ mod tests {
                 log(PQZ, 13, 2, paid(3)),
                 log(PQZ, 13, 3, taxed.encode_log_data()),
                 log(ZETHER, 14, 0, ztaxed.encode_log_data()),
+                log(ZETHER, 14, 1, paid(3)),
                 log(PLAIN, 15, 0, paid(3)),
             ]});
         }
         if r["method"] == "eth_getBlockByNumber" {
             return header(r);
+        }
+        // the token's `features()` are not asked (the call reverts below): the admin can clear bit 32
+        if r["method"] == "eth_getStorageAt" {
+            assert_eq!(r["params"][2]["blockHash"], json!(STATE), "pinned too");
+            // slot 0 of the family's namespace: `auditorList`, beside other words' bytes
+            let (token, slot) = (&r["params"][0], &r["params"][1]);
+            let pqz = "0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500";
+            let zether = "0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00";
+            let (byte, off) = match (*token == json!(ZETHER), slot.as_str()) {
+                (false, Some(s)) if s == pqz => (30, 26),
+                (true, Some(s)) if s == zether => (26, 30),
+                _ => return json!({"result": B256::ZERO}),
+            };
+            let mut w = [0u8; 32];
+            w[31 - off] = 1;
+            w[31 - byte] = u8::from(*token != json!(PLAIN));
+            return json!({"result": B256::from(w)});
         }
         assert_eq!(
             r["params"][1],
@@ -2570,8 +2605,6 @@ mod tests {
                 2 => (true, U256::from(1), U256::from(4)).abi_encode(),
                 _ => (false, U256::ZERO, U256::ZERO).abi_encode(),
             },
-            L::featuresCall::SELECTOR if to == PLAIN => U256::ZERO.abi_encode(),
-            L::featuresCall::SELECTOR => (U256::from(1u8) << 32usize).abi_encode(),
             L::auditorUAOfCall::SELECTOR if to != ZETHER => SHARED.abi_encode(),
             L::auditorKeyOfCall::SELECTOR if to == ZETHER => {
                 alloy::primitives::Bytes::from(vec![7u8; 48]).abi_encode()
@@ -2594,7 +2627,8 @@ mod tests {
 
     /// ABS-0008, ABS-0012: the index takes the list and the assignments from their events and an entry's auditor and flag from the
     /// entry's record in state: a list entry's UA; a shared one's of its epoch (PQZ `auditorUAOf`, Zether the UA of
-    /// `auditorKeyOf`); two empty words are no auditor on a token with bit 32 and "not recorded" on one without. A range read
+    /// `auditorKeyOf`); two empty words are no auditor on a token created with bit 32, cleared since or not (review M-5), and "not
+    /// recorded" on one created without. A range read
     /// again after a reorganisation takes the first read's rows back.
     #[tokio::test]
     async fn auditor_index_reads_the_entries_records() {
@@ -2663,6 +2697,22 @@ mod tests {
         );
         assert!(of(PQZ, A).await.is_empty());
         assert_eq!(of(PQZ, SHARED).await, [(12, 0, true, 1, 4, true)]);
+    }
+
+    /// ABS-0008: `auditorList` is where the contracts' layout pin has it, for each family, and no other byte is read.
+    #[test]
+    fn auditor_list_is_the_pinned_byte() {
+        let pin = include_str!("../../smartcontracts/evm/test/v2/layout/namespaces.json");
+        let pin: Value = serde_json::from_str(pin).unwrap();
+        for (family, (slot, byte)) in ["pqz", "zether"].into_iter().zip(AUDITOR_LIST) {
+            let p = &pin[family];
+            let labels = p["labels"].as_array().unwrap();
+            let i = labels.iter().position(|l| l == "auditorList").unwrap();
+            let at = |k: &str| p[k][i].as_u64().unwrap();
+            assert_eq!(p["root"], json!(slot), "{family}");
+            assert_eq!((at("slots"), at("inner"), at("widths")), (0, 0, 1));
+            assert_eq!(at("bytes"), byte as u64, "{family}");
+        }
     }
 
     /// ARCH-POS-0015, review M-3: a range's logs and records are one read, of the first endpoint at one block's hash. A read of

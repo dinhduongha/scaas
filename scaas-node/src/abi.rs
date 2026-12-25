@@ -475,7 +475,6 @@ sol! {
         function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
-        function features() external view returns (uint256);
     }
 
     /// PQZ's taxed payment event (PTX-0035).

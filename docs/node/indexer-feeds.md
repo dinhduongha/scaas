@@ -451,8 +451,9 @@ one store transaction before the client's cursor moves:
   (ABS-0008): for each `ConfidentialTransfer`, `ConfidentialTransferMulti` and `ConfidentialPaymentTaxed` (PQZ and Zether)
   the node calls `entryAuditorUA(entryRef)` and `entryAuditorMeta(entryRef)`. A list entry is recorded under its UA; an
   entry of the shared auditor under the shared auditor of its recorded epoch (PQZ `auditorUAOf(entryRef)`; Zether the UA
-  of `auditorKeyOf(entryRef)`). Two empty words on a token created with bit 32 are an entry with no auditor: no row. On a
-  token without the list (no bit 32) two empty words give a row with `recorded = false` under the shared auditor of epoch
+  of `auditorKeyOf(entryRef)`). Two empty words on a token created with bit 32 are an entry with no auditor: no row.
+  Creation decides, not `features()` now, whose bit the admin can clear: the node reads the token's `auditorList` byte in
+  storage (no view gives it; test `auditor_list_is_the_pinned_byte`). On a token created without bit 32 two empty words give a row with `recorded = false` under the shared auditor of epoch
   0; such an entry may carry no auditor copy. A token without these views gives no rows.
 - **One source, one block** ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md); test
   `auditor_index_reads_one_source_at_one_block`): a range's logs and records come from the first endpoint alone, never failed

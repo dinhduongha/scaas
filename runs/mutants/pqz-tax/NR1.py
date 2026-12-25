@@ -65,4 +65,16 @@ TASKS["NR1"] = [
         node("auditor_index_reads_the_entries_records"),
         "a state read is pinned",
     ),
+    (
+        "m5-the-creation-flag-of-one-family-only",
+        [(f"{NODE}/indexer.rs", "for (slot, byte) in AUDITOR_LIST {", "for (slot, byte) in &AUDITOR_LIST[..1] {\n            let (slot, byte) = (*slot, *byte);")],
+        node("auditor_index_reads_the_entries_records"),
+        "auditor_index_reads_the_entries_records",
+    ),
+    (
+        "m5-another-byte-of-the-slot",
+        [(f"{NODE}/indexer.rs", "        26,\n    ),\n];", "        27,\n    ),\n];")],
+        node("auditor_list_is_the_pinned_byte"),
+        "auditor_list_is_the_pinned_byte",
+    ),
 ]
