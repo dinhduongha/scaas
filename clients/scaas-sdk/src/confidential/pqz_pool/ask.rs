@@ -118,7 +118,8 @@ impl Ask {
         };
         for l in &mut kept.lives {
             for k in SHARED {
-                l.request[k] = request.get(k).cloned().unwrap_or_default();
+                let of = l.request.as_object_mut().ok_or(SdkError::Internal)?;
+                of.insert(k.into(), request.get(k).cloned().unwrap_or_default());
             }
         }
         let margin = sdk.limits.verdict_margin_secs;

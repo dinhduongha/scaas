@@ -271,6 +271,8 @@ async fn committed_resume_asks_the_same_request() {
     assert_eq!(shelf.put.lock().unwrap().len(), 1);
     configure(&again, &shelf);
     shelf.full.store(false, SeqCst);
+    // a minute on, a new request would name other times
+    t.chain.lock().unwrap().timestamp += 60;
     assert_eq!(again.op().resume().await.unwrap(), 0);
     let put = shelf.put.lock().unwrap().clone();
     assert_eq!(put.len(), 2);

@@ -1393,5 +1393,49 @@ async fn an_msig_verifier_is_read_by_its_accepted_slots() {
     assert_eq!(slots, [all[0].clone(), all[2].clone()]);
 }
 
+/// PQP-0098, VS-0007: a `webauthn-p256` signer, whose longest result fits no JSON answer, is counted where an endpoint takes its request in
+/// ABI, never by a store alone; it is then asked in ABI, and no store gets a row of it.
+#[tokio::test]
+async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
+    let mut q = Quorum::new(1, &[1], 0, 1);
+    let Verifier::Msig { slots, .. } = &mut q.side.verifier else {
+        panic!("a quorum");
+    };
+    slots[0].kind = 0x0100;
+    let ua = slots[0].ua;
+    let (url, _, seen) = endpoint(vec![pending()]).await;
+    let shelf = Arc::new(Shelf::default());
+    let (both, store) = (
+        paths(vec![(ua, client(&[&url]))], vec![(ua, shelf.clone())]),
+        paths(vec![], vec![(ua, shelf.clone())]),
+    );
+    let asked = super::super::price::Asked {
+        chain_id: 22779,
+        epoch: 7,
+        valid_until: NOON,
+        auth: &[65],
+        margin: 180,
+    };
+    let count = |p: &Paths| {
+        let r = reach(&q.side, p, |_| (7_856, 600, 600));
+        super::super::price::counted(&q.side.verifier.signers()[0], true, &r, &asked)
+    };
+    assert_eq!(count(&store), None);
+    assert_eq!(count(&both), Some(Encoding::Abi));
+    let sig = json!({"keyData": "0x", "signature": hex(&[0x77; 65]), "members": []});
+    let admitted = Admission {
+        signers: vec![(0, Encoding::Abi)],
+        worst: Worst::default(),
+    };
+    let times = t(at(12, 2, 0), at(12, 10, 0));
+    let mut l = Life::with_auth(&about(), &q.side, times, ("requestSig", sig), &admitted).unwrap();
+    q.round(&mut l, &both, NOON).await;
+    let abi = pqz_request_abi(&l.request).unwrap();
+    let sent = seen.lock().unwrap()[0].clone();
+    assert_eq!(sent.0, "POST /v1/pqz-verify");
+    assert_eq!(sent.1, String::from_utf8_lossy(&abi));
+    assert!(shelf.put.lock().unwrap().is_empty());
+}
+
 #[path = "carrier_tests.rs"]
 mod carrier;

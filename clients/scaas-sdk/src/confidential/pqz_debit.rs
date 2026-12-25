@@ -28,6 +28,7 @@
 //! leg count outside the set's built ones.
 //! UNAUDITED.
 use super::pqz::{call, field as sfield, holder, read};
+use super::pqz_pool::ask;
 use super::verdict::PqzVerdictRequest;
 use crate::op::{
     addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
@@ -376,6 +377,13 @@ impl super::Confidential {
                 // the words first (§9.4): every check of them runs before anything else is read or proven
                 let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, &others).await?;
                 let offchain = sfield(&r.slot0, "pqzVerifyMode") == 1;
+                let entry = scaas_ua::wallet::entries::entry_rows()
+                    .into_iter()
+                    .find(|row| row.name == d.name && row.kinds.contains(&"pqz"))
+                    .map(|row| row.entry)
+                    .ok_or(SdkError::Internal)?;
+                // the review field `commitment`, by the configuration alone, before anything is proven
+                let at_request = offchain && ask::at_request(&sdk, &d.chain, entry);
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
                 let batch = dec(&json!(d.batch))?;
@@ -555,11 +563,6 @@ impl super::Confidential {
                         vop.insert("unwrap".into(), u);
                     }
                 }
-                let entry = scaas_ua::wallet::entries::entry_rows()
-                    .into_iter()
-                    .find(|row| row.name == d.name && row.kinds.contains(&"pqz"))
-                    .map(|row| row.entry)
-                    .ok_or(SdkError::Internal)?;
                 message.insert("from".into(), json!(hex(&ua)));
                 message.insert("args".into(), Value::Object(args.clone()));
                 if !others.is_empty() {
@@ -570,7 +573,6 @@ impl super::Confidential {
                         vop.insert(k.into(), message.get(k).cloned().unwrap_or_default());
                     }
                 }
-                let at_request = offchain && super::pqz_pool::ask::at_request(&sdk, &d.chain, entry);
                 let vop = if at_request {
                     // VS-0007: every integer of 64 bits a decimal string, as the job names them
                     vop.insert("entry".into(), json!(entry));
@@ -590,7 +592,7 @@ impl super::Confidential {
                     // OPL-0005 (b): the request carries `pqzAuth`, so what lands the debit leaves with it
                     d.review.push(field("commitment", "at-request", "at-request", Source::Derived));
                     let of = (d.chain.as_str(), d.token.as_str());
-                    Some(super::pqz_pool::ask::stored(of, vop, (&stmt, &proof), &ua))
+                    Some(ask::stored(of, vop, (&stmt, &proof), &ua))
                 } else if offchain {
                     let q = PqzVerdictRequest {
                         chain: d.chain.clone(),
