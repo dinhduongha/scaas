@@ -7914,6 +7914,12 @@ async fn liquidity_pre_checks_on_a_chain() {
     j9["op"]["args"]["p"]["order"]["validUntil"] = json!((now() - 1).to_string());
     sign_liquidity(&mut j9, dom, &alice);
     state.lock().unwrap().jobs.extend([j6, j7, j8, j9]);
+    // NODE-LANE-0009: job 9 is `dead` only at a block past its deadline, and anvil makes none without a transaction
+    let _: Value = ProviderBuilder::new()
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
+        .raw_request("evm_mine".into(), ())
+        .await
+        .unwrap();
     run_outbox(&mut s).await;
     want(6, "consumed", "LIQUIDITY_ORDER_CLOSED");
     want(7, "dead", "BAD_SIGNATURE");
