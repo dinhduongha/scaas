@@ -284,7 +284,7 @@ CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_
 CREATE TABLE auditor_hold (chain_key TEXT NOT NULL, job_id BIGINT NOT NULL, token BLOB NOT NULL, pending BLOB NOT NULL,
   proposer BLOB NOT NULL, held_at BIGINT NOT NULL, PRIMARY KEY (chain_key, job_id));
 -- the auditor index (NODE-IDX-0010, ABS-0012; BUILT on SQLite, 0003_auditor_index.sql, schema_version 4). The token's
--- state is the authority; a row is an aid. No retention: rows are never purged.
+-- state is the authority; a row is an aid. No retention: a row on the line is never purged.
 -- auditor_line: the blocks this store has read of a contract without a gap; an answer covers these alone
 CREATE TABLE auditor_line (chain_key TEXT NOT NULL, contract BLOB NOT NULL, from_block INTEGER NOT NULL,
   to_block INTEGER NOT NULL, PRIMARY KEY (chain_key, contract));

@@ -456,12 +456,12 @@ one store transaction before the client's cursor moves:
   0; such an entry may carry no auditor copy. A token without these views gives no rows.
 - **Not read:** a pool payout's record (ABS-0009: pools keep the shared auditor; its index comes with the pool jobs).
 - **The blocks covered.** Per token the index keeps one line `(from_block, to_block)`: the blocks it has read without a gap.
-  A range that starts past `to_block + 1` starts the line again at its own first block: what lies before a gap is not known
-  to be complete. A node started after a token's first list event covers only the blocks from its start on; an earlier
+  A range that starts past `to_block + 1` starts the line again at its own first block and takes the token's rows below it
+  out, in the same transaction: what lies before a gap is not known to be complete, so no question is answered from it. A node started after a token's first list event covers only the blocks from its start on; an earlier
   history needs the indexer's cursor set back.
 - **A range read again** (a reorganisation under a soft finality rule, a cursor set back) first takes back every row of
   the token at or above its first block, in the same transaction, so the index holds one reading of each block.
-- **Retention:** none. Rows are never purged: an old entry stays findable for as long as the store lives.
+- **Retention:** none. No row on the line is ever purged: an old entry stays findable for as long as the store lives.
 
 **The read routes** (SPECIFIED), on the gateway listener, under the gateway's auth mode, its concurrency limit and its
 error contract ([NODE-GW-0006](gateway.md#NODE-GW-0006)):

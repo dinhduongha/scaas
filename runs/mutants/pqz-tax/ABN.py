@@ -42,8 +42,8 @@ TASKS["ABN"] = [
         [
             (
                 f"{NODE}/store/sqlite.rs",
-                '"DELETE FROM auditor_event WHERE chain_key = ? AND contract = ? AND block >= ?"',
-                '"DELETE FROM auditor_event WHERE chain_key = ? AND contract = ? AND block > ? + 9"',
+                "(block >= ?3 OR block < ",
+                "(block > ?3 + 9 OR block < ",
             )
         ],
         node("auditor_index_answers_after_changes_and_a_reorg"),

@@ -1926,9 +1926,22 @@ async fn auditor_index_answers_after_changes_and_a_reorg() {
         s.auditor_subjects(CHAIN, &c, Some(0), &[], 9).await,
         Err(StoreError::Invalid(_))
     ));
-    // a gap starts the line again
-    put(40, 49, vec![], vec![]).await;
+    // a gap starts the line again, and nothing read before it is answered: a disable, a regrouping or a reorganisation inside it
+    // was not seen; the control is the read before it
+    assert_eq!(
+        (listed(vec![], 9).await.len(), group(7).await.len()),
+        (1, 2)
+    );
+    put(40, 49, vec![], vec![entry(a, 41, 0)]).await;
     assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((40, 49)));
+    assert!(listed(vec![], 9).await.is_empty());
+    assert!(group(7).await.is_empty());
+    assert_eq!(entries(a, (-1, -1), 9).await, [(41, 0)]);
+    assert!(entries(b, (-1, -1), 9).await.is_empty());
+    // the next range goes on from there
+    put(50, 59, vec![(50, 0, Listed(b, Some(70)))], vec![]).await;
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((40, 59)));
+    assert_eq!(entries(a, (-1, -1), 9).await, [(41, 0)]);
 }
 
 #[tokio::test]

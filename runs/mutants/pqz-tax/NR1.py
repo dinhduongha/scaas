@@ -29,4 +29,10 @@ TASKS["NR1"] = [
         node("tax_hex_args_refused"),
         "/args/pqz_verdict/auth",
     ),
+    (
+        "m2-rows-before-a-gap-kept",
+        [(f"{NODE}/store/sqlite.rs", "(block >= ?3 OR block < ", "(block >= ?3 OR -1 > ")],
+        node("auditor_index_answers_after_changes_and_a_reorg"),
+        "auditor_index_answers_after_changes_and_a_reorg",
+    ),
 ]

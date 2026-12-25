@@ -868,7 +868,8 @@ pub trait Backend: Send + Sync {
     async fn release_auditor(&self, chain_key: &str, job_id: i64) -> Result<()>;
 
     /// ABS-0012: the auditor rows of blocks `from..=to` of each contract, in one transaction with fencing. Every row a contract
-    /// has at `from` or above is taken back first, so a range read again (a reorganisation, a cursor set back) replaces it.
+    /// has at `from` or above is taken back first, so a range read again (a reorganisation, a cursor set back) replaces it;
+    /// a range past the line's end (a gap) also takes out every row before it.
     async fn index_auditors(
         &self,
         chain_key: &str,

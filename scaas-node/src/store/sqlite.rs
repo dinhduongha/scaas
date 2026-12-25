@@ -753,23 +753,24 @@ impl Backend for SqliteStore {
     ) -> Result<()> {
         let mut tx = self.begin().await?;
         for (contract, r) in rows {
-            for sql in [
-                "DELETE FROM auditor_event WHERE chain_key = ? AND contract = ? AND block >= ?",
-                "DELETE FROM auditor_entry WHERE chain_key = ? AND contract = ? AND block >= ?",
-            ] {
-                sqlx::query(sql)
-                    .bind(chain_key)
-                    .bind(contract)
-                    .bind(from)
-                    .execute(&mut *tx)
-                    .await?;
-            }
             // a gap (`from` past the last block read) starts the line again: what lies before it is not known to be complete
             sqlx::query("INSERT INTO auditor_line (chain_key, contract, from_block, to_block) VALUES (?, ?, ?, ?) \
                          ON CONFLICT (chain_key, contract) DO UPDATE SET to_block = excluded.to_block, from_block = \
                          CASE WHEN excluded.from_block > to_block + 1 THEN excluded.from_block \
                          ELSE min(from_block, excluded.from_block) END")
                 .bind(chain_key).bind(contract).bind(from).bind(to).execute(&mut *tx).await?;
+            // the range's blocks are read again; what lies below the line (before a gap) is no longer answered
+            for table in ["auditor_event", "auditor_entry"] {
+                sqlx::query(AssertSqlSafe(format!(
+                    "DELETE FROM {table} WHERE chain_key = ?1 AND contract = ?2 AND (block >= ?3 OR block < \
+                     (SELECT from_block FROM auditor_line WHERE chain_key = ?1 AND contract = ?2))"
+                )))
+                .bind(chain_key)
+                .bind(contract)
+                .bind(from)
+                .execute(&mut *tx)
+                .await?;
+            }
             for (block, log, c) in &r.changes {
                 let (kind, subject, value, eta) = c.row();
                 sqlx::query("INSERT INTO auditor_event (chain_key, contract, kind, subject, block, log_index, value, eta) \
