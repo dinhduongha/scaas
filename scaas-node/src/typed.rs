@@ -2571,7 +2571,8 @@ impl Op {
                 bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields in args, the node builds the calldata");
             }
         }
-        // PTX-0040: a PQZ debit's `args`, a record at any level, `pqzAuth` or `auth` as one hex string is refused alike
+        // PTX-0040: a PQZ debit's `args`, a record or a list at any level of it, of `pqzAuth` or of `auth` as one hex string is
+        // refused alike (the verdict's below)
         if verdict_slot(row).is_some() {
             let args = o.get("args");
             let of =
@@ -2580,7 +2581,7 @@ impl Op {
             if args.is_some_and(Value::is_string)
                 || named.any(of)
                 || extras(row).into_iter().any(|(n, t)| of((t, n)))
-                || o.get("auth").is_some_and(Value::is_string)
+                || o.get("auth").is_some_and(|v| hexed("UASig", v))
             {
                 bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields, the node builds the calldata");
             }
@@ -2620,9 +2621,10 @@ impl Op {
             }
         }
         // group 3f (spec §11.1): a PQZ debit's verdict is the named `pqz_verdict` sub-object, read into `Typed`, never into the
-        // bytes (the node rebuilds the `PqzVerdict` and appends it, `crate::pqz`); a hex verdict in either name is refused by name
+        // bytes (the node rebuilds the `PqzVerdict` and appends it, `crate::pqz`); a hex verdict in either name, or a record or a list
+        // of it as hex, is refused by name
         for k in ["pqz_verdict", "pqzVerdict"] {
-            if args.get(k).is_some_and(Value::is_string) {
+            if args.get(k).is_some_and(|v| hexed("PqzVerdictJob", v)) {
                 bail!("HEX_ARGS_REFUSED: args.{k}: a PQZ verdict is the named pqz_verdict {{pqzVerifierEpoch, validUntil, auth}}; the \
                     node rebuilds the PqzVerdict it signs");
             }

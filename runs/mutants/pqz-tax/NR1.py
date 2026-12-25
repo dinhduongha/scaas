@@ -17,4 +17,16 @@ TASKS["NR1"] = [
         "replaced, never above",
     ),
     ("m1-the-gap-fill-keeps-the-ceiling", [(f"{NODE}/submit.rs", _CEILING, "match s.ceiling {")], _STAYS, "the gap-fill"),
+    (
+        "m4-the-auth-not-walked",
+        [(f"{NODE}/typed.rs", '|v| hexed("UASig", v))', "Value::is_string)")],
+        node("tax_hex_args_refused"),
+        "/auth ",
+    ),
+    (
+        "m4-the-verdict-not-walked",
+        [(f"{NODE}/typed.rs", '|v| hexed("PqzVerdictJob", v))', "Value::is_string)")],
+        node("tax_hex_args_refused"),
+        "/args/pqz_verdict/auth",
+    ),
 ]

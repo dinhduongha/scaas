@@ -11273,6 +11273,22 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             assert!(e.starts_with("HEX_ARGS_REFUSED: "), "{at}: {e}");
         }
         let slot = json!({"index": 0, "members": [], "sig": "0x01"});
+        // at any level of a signature too: the verdict's own, its members and a member's members
+        assert!(
+            refused("/args/pqz_verdict/auth", json!("0x1234")).starts_with("HEX_ARGS_REFUSED: ")
+        );
+        for at in ["/args/pqz_verdict/auth", "/args/pqzAuth", "/auth"] {
+            let mut inner = slot.clone();
+            inner["members"] = json!("0x1234");
+            for v in [json!("0x1234"), json!(["0x1234"]), json!([inner])] {
+                let e = refused(&format!("{at}/members"), v.clone());
+                assert!(e.starts_with("HEX_ARGS_REFUSED: "), "{at} {v}: {e}");
+            }
+            // `keyData` and `signature` are bytes: their hex is no record's
+            let mut op = good["op"].clone();
+            op.pointer_mut(at).unwrap()["signature"] = json!("0x1234");
+            work_of_op(Some(7), &op, None).unwrap();
+        }
         for at in ["/args/pqzAuth/members", "/auth/members"] {
             assert!(refused(at, json!(vec![slot.clone(); 17])).contains("more than 16 slots"));
             let mut deep = slot.clone();
