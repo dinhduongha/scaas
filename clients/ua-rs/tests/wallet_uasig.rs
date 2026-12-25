@@ -2120,6 +2120,9 @@ fn tax_shown(r: &MemberRow) -> Expect {
         fee_floor: int("feeFloor"),
         pay_id: b32(&m["payId"]),
         auditor_on: m["auditorOn"].as_bool().unwrap(),
+        auditor: b32(&m["auditorUA"]),
+        auditor_key_version: int("auditorKeyVersion"),
+        auditor_check: int("auditorCheck") as u8,
         valid_until_block: int("validUntilBlock"),
     }
 }
@@ -2217,6 +2220,9 @@ fn tax_member_checked_call() {
             "auditorOn",
             (!terms.auth()["auditorOn"].as_bool().unwrap()).into(),
         ),
+        ("auditorUA", word(1)),
+        ("auditorKeyVersion", 99.into()),
+        ("auditorCheck", 9.into()),
         ("shieldIn", 1.into()),
         ("chainUid", word(1)),
         ("payee", word(1)),

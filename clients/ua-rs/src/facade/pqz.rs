@@ -923,14 +923,25 @@ pub fn pqz_auth_message(
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
-    auth_message(op, stmt, 640, proof)
+    auth_message(op, stmt, 640, proof, auditor)
 }
 
 /// The typed `PqzTaxAuth` message of a taxed statement (PTX-0032): [`pqz_auth_message`]'s fields, the rule block's twelve words by
 /// name, the class, and `bodyHash` over the statement after header and block.
-pub(crate) fn pqz_tax_auth_message(stmt: &[u8], tax_class: u8, proof: &[u8]) -> Result<Value> {
+pub(crate) fn pqz_tax_auth_message(
+    stmt: &[u8],
+    tax_class: u8,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     let head = 640 + pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
-    let mut m = auth_message(pqz_ffi::stmt::tax::OP_TRANSFER_TAX, stmt, head, proof)?;
+    let mut m = auth_message(
+        pqz_ffi::stmt::tax::OP_TRANSFER_TAX,
+        stmt,
+        head,
+        proof,
+        auditor,
+    )?;
     let words = stmt.get(640..head).ok_or(Error::Argument)?.as_chunks().0;
     let o = m.as_object_mut().ok_or(Error::InternalFault)?;
     for (i, (name, w)) in TAX_BLOCK_NAMES.iter().zip(words).enumerate() {
@@ -961,8 +972,14 @@ const TAX_BLOCK_NAMES: [&str; 12] = [
     "envHash",
 ];
 
-/// The header's words by name; `bodyHash` over the statement from byte `body_at`.
-fn auth_message(op: u8, stmt: &[u8], body_at: usize, proof: &[u8]) -> Result<Value> {
+/// The header's words by name; `bodyHash` over the statement from byte `body_at`; the named `auditor`.
+fn auth_message(
+    op: u8,
+    stmt: &[u8],
+    body_at: usize,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     let body = stmt.get(body_at..).ok_or(Error::Argument)?;
     let words: Vec<Word> = stmt
         .get(..640)

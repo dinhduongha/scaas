@@ -316,6 +316,10 @@ pub enum Expect {
         fee_floor: u64,
         pay_id: [u8; 32],
         auditor_on: bool,
+        /// The auditor the payment names (ABS-0001), its key version and the check flag; 0, 0 and 0 without a copy.
+        auditor: [u8; 32],
+        auditor_key_version: u64,
+        auditor_check: u8,
         valid_until_block: u64,
     },
     /// No SCaaS check: the standard digest of the values as supplied.
@@ -1180,6 +1184,9 @@ fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
             fee_floor,
             pay_id,
             auditor_on,
+            auditor,
+            auditor_key_version,
+            auditor_check,
             valid_until_block,
         } => {
             let zero = || Value::from(to_hex(&[0; 32]));
@@ -1213,6 +1220,9 @@ fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
                 ("feeFloor", (*fee_floor).into()),
                 ("payId", to_hex(pay_id).into()),
                 ("auditorOn", (*auditor_on).into()),
+                ("auditorUA", to_hex(auditor).into()),
+                ("auditorKeyVersion", (*auditor_key_version).into()),
+                ("auditorCheck", (*auditor_check).into()),
                 ("validUntilBlock", (*valid_until_block).into()),
             ] {
                 m.insert(k.into(), v);

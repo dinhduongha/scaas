@@ -109,9 +109,11 @@ fn node() -> Node {
         rest[..rest.find("\n];").unwrap()].to_string()
     };
     let konst = |name: &str| -> String {
-        let head = format!("const {name}: &str = \"");
+        // rustfmt may put the literal on its own line
+        let head = format!("const {name}: &str =");
         let i = src.find(&head).unwrap_or_else(|| panic!("{name}"));
-        let rest = &src[i + head.len()..];
+        let rest = src[i + head.len()..].trim_start();
+        let rest = rest.strip_prefix('"').unwrap_or_else(|| panic!("{name}"));
         rest[..rest.find('"').unwrap()].to_string()
     };
     let kinds = |name: &str| -> Vec<String> {

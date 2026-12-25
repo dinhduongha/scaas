@@ -611,7 +611,8 @@ fn group_change_asks_nothing_of_keys() {
             (id == g0.ua).then(|| (later.clone(), word(&[0, 1, 3]), 1))
         };
         let sig = msig_combine(&g0.first, &at, &sigs).unwrap();
-        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof()).unwrap();
+        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof(), b.auditor())
+            .unwrap();
         let td = scaas_ua::wallet::scaas_typed_data("PqzAuth", None, &T1, 22779, &CU, &m).unwrap();
         let keys = |id: [u8; 32]| {
             let m = list.iter().find(|m| m.ua == id)?;
