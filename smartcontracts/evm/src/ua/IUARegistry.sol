@@ -157,8 +157,10 @@ interface IUARegistry is IERC5267 {
 
     /// Every `register` argument but `pop`, which comes as `popHash = keccak256(pop)` (`keccak256("")` for an empty
     /// `pop`; CTR-UA-0033, owner 2026-10-30: one rule on every family, an `msig` PoP of ML-DSA members overflows Soroban's
-    /// 16,384 B events limit), and the three `checkedOf` values at registration. `pop` itself is in state (`popOf`,
-    /// `registrationOf`): the record is copyable from the log plus `popOf`.
+    /// 16,384 B events limit), and the three `checkedOf` values at registration. A single key's `pop` is in state
+    /// (`popOf`, `registrationOf`): its record is copyable from the log plus `popOf`. An `msig`'s state keeps hashes
+    /// only (`popOf` = `keccak256(abi.encode(MemberSig[]))`, `popSlotsOf`, `memberSigHashOf`): its `pop` is rebuilt
+    /// from the slots' `UAMemberSig` events, emitted before this one, each checked against its hash.
     event UARegistered(
         bytes32 indexed ua,
         uint16 indexed kind,
