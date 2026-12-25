@@ -476,6 +476,9 @@ A token without a list resolves to its shared auditor.
   Nothing is built then: a build without `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between
   as `PreparedStale`; prepare again with the same `rebuilds`. A row knows its payment by a tag keyed from the Zether key under a
   random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
+- **A PQZ payment** (BUILT, UNAUDITED) is built again by the same two rules: `rebuilds` of `prepare_pqz_transfer`,
+  `prepare_pqz_transfer_multi` and their compact forms, the tag keyed from the PQZ key under a label of its own. The auditor and
+  its key version are the ones read then; a decoy is owed nothing, so another draw is the same payment.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.

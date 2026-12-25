@@ -38,7 +38,7 @@ use crate::facade::pqz_pack::unpack;
 use crate::ua_portable::{
     abi_bytes, msig_prefix, version_tag, Accepted, MemberSig, Members, MsigAt, UASig,
 };
-use crate::wallet::entries::abi_encode;
+use crate::wallet::entries::{abi_call, abi_encode, abi_fields};
 use crate::wallet::{
     encode_atom, from_hex, pqz_verdict_typed_data, pqz_verify_request_typed_data, to_hex, Error,
     Result, TypedData,
@@ -46,6 +46,7 @@ use crate::wallet::{
 use crate::Domain;
 use pqz_ffi::stmt::{max_proof, u64_word, MAX_INPUT};
 use serde_json::{json, Map, Value};
+use std::borrow::Cow;
 
 type Word = [u8; 32];
 
@@ -84,7 +85,8 @@ impl Auth {
 struct Entry {
     name: &'static str,
     auth: Auth,
-    /// Its `<Args>` (VS-0007; `wallet::entries`): a pool entry's statement view's parameters, a debit's argument struct.
+    /// Its `<Args>` (VS-0007; `wallet::entries`): a pool entry's or a payment's statement view's parameters without
+    /// `binding`, a burn's argument struct.
     args: &'static str,
     /// The fields of `op` it names beside `entry` and `args`; any other is refused, and zero in the ABI form (VS-0001).
     named: &'static [&'static str],
@@ -103,16 +105,20 @@ const fn e(
     }
 }
 const BINDING: &[&str] = &["binding"];
+/// The auditor a payment names: `op`'s own fields in JSON, `<Args>`' last three in ABI, so in `requestId` (VS-0007's Change of
+/// 2026-12-26).
+const AUDITOR: [&str; 3] = ["auditorUA", "auditorKeyVersion", "auditorCheck"];
+const PAYMENT: &[&str] = &["binding", AUDITOR[0], AUDITOR[1], AUDITOR[2]];
 const fn out(op: u8) -> Auth {
     Auth::Request(PqzPoolVerifyClass::NoteOut, op)
 }
 #[rustfmt::skip]
 static MAP: [Entry; 17] = [
-    e("mtxConfidentialTransferSingle", Auth::Pqz, "PqzTransferArgs", BINDING),
-    e("mtxConfidentialTransferSingleCompact", Auth::Pqz, "PqzTransferArgs", BINDING),
-    e("mtxConfidentialTransfer", Auth::Pqz, "PqzMultiArgs", BINDING),
-    e("mtxConfidentialTransferCompact", Auth::Pqz, "PqzMultiArgs", BINDING),
-    e("mtxConfidentialPayWithTax", Auth::Pqz, "PqzPayWithTaxArgs", BINDING),
+    e("mtxConfidentialTransferSingle", Auth::Pqz, "PqzVerifySingle", PAYMENT),
+    e("mtxConfidentialTransferSingleCompact", Auth::Pqz, "PqzVerifySingle", PAYMENT),
+    e("mtxConfidentialTransfer", Auth::Pqz, "PqzVerifyMulti", PAYMENT),
+    e("mtxConfidentialTransferCompact", Auth::Pqz, "PqzVerifyMulti", PAYMENT),
+    e("mtxConfidentialPayWithTax", Auth::Pqz, "PqzVerifyTax", PAYMENT),
     e("mtxUnshield", Auth::Pqz, "PqzBurnArgs", &["binding", "amount", "recipient"]),
     e("mtxUnshieldUnwrap", Auth::Pqz, "PqzBurnArgs", &["binding", "unwrap"]),
     e("mtxPoolDepositHidden", Auth::Pqz, "PqzVerifyDepositHidden", BINDING),
@@ -197,6 +203,22 @@ impl<'a> Parts<'a> {
         }
     }
 
+    /// `<Args>` by its named fields: `op.args`, or a payment's with the auditor it names. `Argument`: a check flag above 2, which the
+    /// service refuses.
+    fn view_args(&self) -> Result<Cow<'_, Value>> {
+        if self.of.named != PAYMENT {
+            return Ok(Cow::Borrowed(self.args));
+        }
+        let mut v = json!({"t": self.args});
+        for k in AUDITOR {
+            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();
+        }
+        if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(2) {
+            return Err(Error::Argument);
+        }
+        Ok(Cow::Owned(v))
+    }
+
     /// VS-0002: `keccak256(abi.encode(PqzVerifyRequestWire))`, the three `UASig`s empty.
     fn id(&self) -> Result<Word> {
         Ok(crate::keccak256(&self.wire(None)?))
@@ -209,6 +231,7 @@ impl<'a> Parts<'a> {
             json!({"underlying": to_hex(&[0; 20]), "recipient": zero, "amount": 0, "minOut": 0});
         // a field the entry does not name is not there (`of`)
         let named = |k: &str, or| self.op.get(k).unwrap_or(or);
+        let args = self.view_args()?;
         let op = abi_encode(
             &[
                 "string",
@@ -220,7 +243,7 @@ impl<'a> Parts<'a> {
             ],
             &[
                 &self.of.name.into(),
-                self.args,
+                &args,
                 named("binding", &zero),
                 named("amount", &0.into()),
                 named("recipient", &zero),
@@ -329,7 +352,13 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
         }
         Some(_) => return Err(Error::Argument),
         // every word 0 but the offset of the empty signature
-        None => [u64_word(32).to_vec(), vec![0; 8 * 32], u64_word(9 * 32).to_vec(), empty_sig()].concat(),
+        None => [
+            u64_word(32).to_vec(),
+            vec![0; 8 * 32],
+            u64_word(9 * 32).to_vec(),
+            empty_sig(),
+        ]
+        .concat(),
     };
     // both tuples without the offset of a lone dynamic value
     let tuple = |b: &'_ [u8]| b.get(32..).map(<[u8]>::to_vec).ok_or(Error::InternalFault);
@@ -341,6 +370,55 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
     out.extend(request);
     out.extend(form);
     Ok(out)
+}
+
+/// The calldata of the direct form of `request`'s operation with the signed verdict `verdict` (`{pqzVerdict, sig}`; CTR-PQZ-0028): the
+/// entry's own arguments, the proof, the operation's own authentication where it has one and an empty `accHint` beside a `pqzAuth`, the
+/// verdict. It encodes; whether the verdict is the request's is the caller's check. `Argument` as [`pqz_request_abi`], and for a signed
+/// form, whose proof is over its envelope (`binding` not 0), and a disclosure, which is no entry.
+pub fn pqz_direct_calldata(request: &Value, verdict: &Value) -> Result<Vec<u8>> {
+    let (p, _) = whole(request)?;
+    let binding = p.op.get("binding");
+    let signed = match binding {
+        Some(b) => encode_atom("bytes32", Some(b))? != [0; 32],
+        None => false,
+    };
+    if signed || p.of.name == "verifyTransferAmount" {
+        return Err(Error::Argument);
+    }
+    let args = p.view_args()?;
+    let empty: Value = "0x".into();
+    let fields = match p.of.args {
+        // a burn's view takes its struct alone; the rest is `op`'s
+        "PqzBurnArgs" => vec![("PqzBurnArgs".to_owned(), String::new())],
+        t => abi_fields(t)?,
+    };
+    let mut call: Vec<(&str, &Value)> = vec![];
+    for (ty, name) in &fields {
+        let v = if name.is_empty() {
+            Some(&*args)
+        } else {
+            args.get(name)
+        };
+        call.push((ty.as_str(), v.ok_or(Error::Argument)?));
+    }
+    for (ty, name) in [
+        ("uint256", "amount"),
+        ("bytes32", "recipient"),
+        ("PqzVerifyUnwrap", "unwrap"),
+    ] {
+        call.extend(p.op.get(name).map(|v| (ty, v)));
+    }
+    let of = |k: &str| request.get(k).ok_or(Error::Argument);
+    call.push(("bytes", of("proof")?));
+    match p.of.auth {
+        Auth::Pqz => call.extend([("UASig", of("pqzAuth")?), ("bytes", &empty)]),
+        Auth::Pool => call.push(("UASig", of("poolAuth")?)),
+        Auth::Request(..) => {}
+    }
+    call.push(("PqzSignedVerdict", verdict));
+    let (tys, vals): (Vec<&str>, Vec<&Value>) = call.into_iter().unzip();
+    abi_call(p.of.name, &tys, &vals)
 }
 
 /// A whole request's parts and its ABI form.

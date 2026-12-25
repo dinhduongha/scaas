@@ -2,7 +2,8 @@
 //! A debit's or step 1's request on a store for others to land (spec §20, PQP-0096, VS-0032): what the holder puts beside the request,
 //! and a carrier's steps over a row anyone may have written: its id recomputed, a result used once its verdict and its signature are
 //! checked, the node job built from the named fields and posted, the job followed. The node and the token check everything again, so a
-//! wrong row costs its carrier a refusal. A direct form is no node's job, and `scaas-ua` builds no calldata of one yet: refused here.
+//! wrong row costs its carrier a refusal. A direct form is no node's job: its carrier sends the transaction itself, [`Carried::direct`].
+//! A row in ABI, put for a signer whose result fits no JSON, is not read here: a row a carrier cannot decode is skipped.
 //! UNAUDITED.
 use super::price::{Admission, Encoding, Worst};
 use super::verifier::{
@@ -11,7 +12,7 @@ use super::verifier::{
 use crate::op::{addr20, hex, unhex};
 use crate::{Sdk, SdkError};
 use scaas_rpc::node::NodeClient;
-use scaas_ua::facade::pqz_pool::{pqz_request_id, PqzPoolDomain};
+use scaas_ua::facade::pqz_pool::{pqz_direct_calldata, pqz_request_id, PqzPoolDomain};
 use scaas_ua::wallet::entries::{entry, entry_rows, Built};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -237,6 +238,15 @@ impl Carried {
         )?;
         let message = Value::Object(message);
         Ok(entry(row.name, "pqz", &to, &message, &extra, &form.auth)?)
+    }
+
+    /// Step 4: the calldata of a direct form with `verdict`, for the carrier's own transaction to the token (PQP-0096: no node takes it as a
+    /// job). `Argument`: a row with a signed form, or a request whose proof is over one.
+    pub(crate) fn direct(&self, verdict: &Value) -> Result<Vec<u8>, SdkError> {
+        if self.form.is_some() {
+            return Err(SdkError::Argument);
+        }
+        Ok(pqz_direct_calldata(&self.life.request, verdict)?)
     }
 
     /// Step 3's post, to the node `i` of `node` under the carrier's own namespace `scope`: the `uid` of the job to follow, this one's or that

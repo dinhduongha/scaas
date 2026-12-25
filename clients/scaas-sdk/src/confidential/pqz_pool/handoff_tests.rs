@@ -17,10 +17,9 @@ use alloy::primitives::{B256, U256};
 use scaas_ua::facade::pqz::{Mode, Verification};
 use scaas_ua::facade::pqz_ffi::{opening::pack, stmt as st};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_key_hash, pqz_request_id,
-    verify_request_typed_data, Elem, PqzPoolCompleteArgs,
-    PqzPoolDepositComplete, PqzPoolDomain, PqzPoolModes, PqzPoolStep1Args, PqzPoolStep1Shown,
-    PqzPoolStep1Terms, PqzPoolVerifyClass,
+    deposit_lines, pqz_key_hash, pqz_request_id, verify_request_typed_data, Elem,
+    PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain, PqzPoolModes, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolVerifyClass,
 };
 use scaas_ua::wallet::pqz_pool_typed_data;
 use std::sync::OnceLock;
@@ -337,7 +336,8 @@ async fn an_own_hidden_amount_is_read_from_its_step_one() {
 async fn a_matching_handoff_is_signed() {
     let w = world().await;
     // a wallet that has not scanned the pool holds no deposit
-    w.refused("before a scan", &handoff(), "HandoffMismatch").await;
+    w.refused("before a scan", &handoff(), "HandoffMismatch")
+        .await;
     w.scan().await;
     let (_, head) = {
         let (_, _, pool) = evm(&w.sdk, "local").unwrap();
@@ -383,8 +383,14 @@ async fn handoff_naming_another_thing_refused() {
         ("a short leaf", of(&|h| h.leaf = "0x00".into())),
         ("another last block", of(&|h| h.valid_until_block += 1)),
         ("another statement", with_statement(&real().later)),
-        ("another statement hash", of(&|h| h.statement_hash = flip(&h.statement_hash))),
-        ("another proof hash", of(&|h| h.proof_hash = flip(&h.proof_hash))),
+        (
+            "another statement hash",
+            of(&|h| h.statement_hash = flip(&h.statement_hash)),
+        ),
+        (
+            "another proof hash",
+            of(&|h| h.proof_hash = flip(&h.proof_hash)),
+        ),
         ("another verifier", of(&|h| h.verifier = flip(&h.verifier))),
         ("another epoch", of(&|h| h.pqz_verifier_epoch = 6)),
         ("no hex", of(&|h| h.statement = "0xzz".into())),
@@ -397,10 +403,19 @@ async fn handoff_naming_another_thing_refused() {
     let seed = words_in(&sdk, OWNER).await;
     let mut r = w.r.clone();
     r.seed.clone_from(&seed);
-    r.signer = Some(KeyRef::Ua { seed, kind: KIND, account: 0, index: 0 });
+    r.signer = Some(KeyRef::Ua {
+        seed,
+        kind: KIND,
+        account: 0,
+        index: 0,
+    });
     sdk.confidential().pqz_anon_scan(r.clone()).await.unwrap();
     let e = sdk.confidential().pqz_anon_request_auth(r, h).await;
-    assert_eq!(e.unwrap_err().code(), "HandoffMismatch", "another's deposit");
+    assert_eq!(
+        e.unwrap_err().code(),
+        "HandoffMismatch",
+        "another's deposit"
+    );
 }
 
 /// PQP-0104: the proof is held to its relation's bound, then verified; its outcome is kept by what was checked.
@@ -412,7 +427,8 @@ async fn a_handed_proof_that_fails_gets_no_signature_and_is_checked_once() {
     let mut junk = proof.clone();
     let at = junk.len() / 2;
     junk[at] ^= 1;
-    w.refused("changed", &with_proof(&junk), "ProofNotValid").await;
+    w.refused("changed", &with_proof(&junk), "ProofNotValid")
+        .await;
     w.refused("empty", &with_proof(&[]), "ProofNotValid").await;
     let max = max_proof(Entry::DepositComplete, &Modes::default()).unwrap();
     w.refused("too long", &with_proof(&vec![1; max + 1]), "ProofNotValid")
@@ -432,11 +448,14 @@ async fn a_handed_proof_that_fails_gets_no_signature_and_is_checked_once() {
         let r = real();
         let psid = token().pool_psid;
         let max = Some(usize::MAX);
-        _ = p.check((&psid, NOTE_IN), &r.done.stmt, &r.done.proof, max, || Ok(false));
+        _ = p.check((&psid, NOTE_IN), &r.done.stmt, &r.done.proof, max, || {
+            Ok(false)
+        });
     };
     *w.sdk.handed.lock().unwrap() = Proofs::default();
     failed(&mut w.sdk.handed.lock().unwrap());
-    w.refused("kept as failed", &handoff(), "ProofNotValid").await;
+    w.refused("kept as failed", &handoff(), "ProofNotValid")
+        .await;
 }
 
 /// R9-1: a handed `verdictValidUntil` still within every signer's limits is kept; one outside them is not.
@@ -453,9 +472,15 @@ fn a_handed_valid_until_is_kept_within_the_limits() {
     let t = of(&two, None).unwrap();
     assert_eq!((t.expires_at, t.valid_until), (60_300, 60_900));
     let kept = |v| of(&two, Some(v)).unwrap();
-    assert_eq!((kept(60_600).expires_at, kept(60_600).valid_until), (60_300, 60_600));
+    assert_eq!(
+        (kept(60_600).expires_at, kept(60_600).valid_until),
+        (60_300, 60_600)
+    );
     // sooner than the request's own end: that comes down with it
-    assert_eq!((kept(60_120).expires_at, kept(60_120).valid_until), (60_120, 60_120));
+    assert_eq!(
+        (kept(60_120).expires_at, kept(60_120).valid_until),
+        (60_120, 60_120)
+    );
     for (what, v) in [
         ("past the shortest limit", 60_960),
         ("inside the margin", 60_060),
@@ -469,7 +494,10 @@ fn a_handed_valid_until_is_kept_within_the_limits() {
     assert_eq!((t.expires_at, t.valid_until), (60_600, 61_200));
     let t = of(&[signer(1 << 40, 1 << 40)], Some(head + 3_660)).unwrap();
     assert_eq!(t.valid_until, 61_200);
-    assert_eq!(of(&[signer(600, 0)], None).unwrap_err().code(), "VerdictRefused");
+    assert_eq!(
+        of(&[signer(600, 0)], None).unwrap_err().code(),
+        "VerdictRefused"
+    );
 }
 
 /// PQP-0116: no view handle authorizes a request, and no request is signed without the depositor's key.

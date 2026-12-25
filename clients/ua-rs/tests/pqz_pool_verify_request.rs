@@ -16,14 +16,15 @@ use pqz_ffi::pqzl::{enc, keygen, Key};
 use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_key_hash, pqz_request_abi, pqz_request_id, pqz_request_row_abi, sign_verify_request,
-    verify_request_typed_data, Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain,
-    PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput,
-    PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords,
-    PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature,
-    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
-    PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifier,
-    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
+    deposit_lines, pqz_direct_calldata, pqz_key_hash, pqz_request_abi, pqz_request_id,
+    pqz_request_row_abi, sign_verify_request, verify_request_typed_data, Elem, PqzPoolCompleteArgs,
+    PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor,
+    PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords,
+    PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules,
+    PqzPoolSender, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo,
+    PqzPoolToken, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
+    PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -315,7 +316,12 @@ fn a_store_row_has_an_abi_form() {
     let l = list(&f, "verifyStoreRows");
     for r in l {
         let abi = pqz_request_row_abi(&r["row"]).unwrap();
-        assert_eq!(Some(abi.len() as u64), r["abiBytes"].as_u64(), "{}", r["name"]);
+        assert_eq!(
+            Some(abi.len() as u64),
+            r["abiBytes"].as_u64(),
+            "{}",
+            r["name"]
+        );
         assert_eq!(keccak256(&abi), arr(&r["abiKeccak256"]), "{}", r["name"]);
     }
     assert_eq!(l.len(), 2);
@@ -325,16 +331,156 @@ fn a_store_row_has_an_abi_form() {
     let with = |v: Value| merge(row.clone(), v);
     for (what, x) in [
         ("another version", with(json!({"v": 2}))),
-        ("another verifier", with(json!({"verifier": hx(&[0x77; 32])}))),
+        (
+            "another verifier",
+            with(json!({"verifier": hx(&[0x77; 32])})),
+        ),
         ("another expiry", with(json!({"expiresAt": "1"}))),
         ("a field beside", with(json!({"more": 1}))),
-        ("no signature", with(json!({"signedForm": merge(form.clone(), json!({"auth": none}))}))),
-        ("no auth", with(json!({"signedForm": {"envelope": form["envelope"]}}))),
-        ("a field in the form", with(json!({"signedForm": merge(form.clone(), json!({"accHint": "0x"}))}))),
-        ("a step 2's", merge(other.clone(), json!({"signedForm": form}))),
+        (
+            "no signature",
+            with(json!({"signedForm": merge(form.clone(), json!({"auth": none}))})),
+        ),
+        (
+            "no auth",
+            with(json!({"signedForm": {"envelope": form["envelope"]}})),
+        ),
+        (
+            "a field in the form",
+            with(json!({"signedForm": merge(form.clone(), json!({"accHint": "0x"}))})),
+        ),
+        (
+            "a step 2's",
+            merge(other.clone(), json!({"signedForm": form})),
+        ),
     ] {
         assert_eq!(pqz_request_row_abi(&x), Err(Error::Argument), "{what}");
     }
+}
+
+/// VS-0007's Change of 2026-12-26: a payment's auditor is in its `<Args>`; the rows clientkeys and the service read too.
+fn payments() -> Vec<Value> {
+    let f = include_str!("../../../smartcontracts/vectors/pqz/verify_request.json");
+    let f: Value = serde_json::from_str(f).unwrap();
+    let l = list(&f, "payments").to_vec();
+    assert_eq!(
+        l.iter()
+            .map(|r| r["op"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        [1, 7, 16]
+    );
+    l
+}
+fn auditor() -> [(&'static str, Value); 3] {
+    let ua = json!(hx(&[0x5a; 32]));
+    [
+        ("auditorUA", ua),
+        ("auditorKeyVersion", json!("3")),
+        ("auditorCheck", json!(1)),
+    ]
+}
+
+#[test]
+fn payment_request_rows_agree() {
+    for r in payments() {
+        let q = &r["request"];
+        assert_eq!(pqz_request_id(q), Ok(arr(&r["requestId"])), "{}", r["op"]);
+        assert_eq!(pqz_request_abi(q), Ok(h(&r["abi"])), "{}", r["op"]);
+    }
+}
+
+#[test]
+fn request_id_moves_with_each_auditor_field() {
+    for r in payments() {
+        for (k, v) in auditor() {
+            let mut x = r["request"].clone();
+            x["op"][k] = v;
+            assert_ne!(
+                pqz_request_id(&x).unwrap(),
+                arr(&r["requestId"]),
+                "{}: {k}",
+                r["op"]
+            );
+            assert_ne!(
+                pqz_request_abi(&x).unwrap(),
+                h(&r["abi"]),
+                "{}: {k}",
+                r["op"]
+            );
+        }
+    }
+}
+
+#[test]
+fn payment_without_an_auditor_field_is_bad_request() {
+    for r in payments() {
+        for (k, _) in auditor() {
+            let x = without(&r["request"], true, k);
+            assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{}: {k}", r["op"]);
+        }
+        let mut x = r["request"].clone();
+        x["op"]["auditorCheck"] = json!(3);
+        assert_eq!(
+            pqz_request_id(&x),
+            Err(Error::Argument),
+            "{}: above 2",
+            r["op"]
+        );
+    }
+}
+
+#[test]
+fn auditor_field_on_another_entry_is_bad_request() {
+    let f = rows();
+    for r in list(&f, "verifyWire") {
+        let q = &r["request"];
+        if q["op"].get("auditorUA").is_some() {
+            continue;
+        }
+        for (k, v) in auditor() {
+            let mut x = q.clone();
+            x["op"][k] = v;
+            assert_eq!(
+                pqz_request_id(&x),
+                Err(Error::Argument),
+                "{}: {k}",
+                r["name"]
+            );
+        }
+    }
+}
+
+/// CTR-PQZ-0028: each entry's direct call, the entry's own parameters with the verdict last; no signed form, no disclosure.
+#[test]
+fn a_request_has_its_direct_call() {
+    let f = rows();
+    let (l, verdict) = (list(&f, "verifyCalls"), &f["verifyVerdict"]);
+    let wire = list(&f, "verifyWire");
+    let of = |n: &Value| wire.iter().find(|r| r["name"] == *n).unwrap()["request"].clone();
+    for r in l {
+        let (name, mut q) = (&r["name"], of(&r["name"]));
+        if q["op"].get("binding").is_some() {
+            assert_eq!(
+                pqz_direct_calldata(&q, verdict),
+                Err(Error::Argument),
+                "{name}: signed"
+            );
+            q["op"]["binding"] = json!(hx(&[0; 32]));
+        }
+        let call = pqz_direct_calldata(&q, verdict).unwrap();
+        assert_eq!(hx(&call[..4]), r["selector"], "{name}");
+        assert_eq!(Some(call.len() as u64), r["callBytes"].as_u64(), "{name}");
+        assert_eq!(keccak256(&call), arr(&r["callKeccak256"]), "{name}");
+        let unsigned = json!({"pqzVerdict": verdict["pqzVerdict"]});
+        assert_eq!(
+            pqz_direct_calldata(&q, &unsigned),
+            Err(Error::Argument),
+            "{name}"
+        );
+    }
+    assert_eq!(l.len(), 17);
+    let q = of(&json!("verifyTransferAmount"));
+    assert_eq!(pqz_direct_calldata(&q, verdict), Err(Error::Argument));
 }
 
 /// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113);

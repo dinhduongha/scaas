@@ -15,9 +15,7 @@ use super::zether_tax_read::{refresh, sealer, Ask, Built, Chosen, Place, Record,
 use super::{call, handle, read, set, ZETHER_KIND};
 use crate::op::rebuild::{self, attempt, payment_words, reopened};
 use crate::op::state::{self, Row};
-use crate::op::{
-    dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
-};
+use crate::op::{dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::tax::invoice::{fields, invoice_payment};
 use crate::tax::invoice::{InvoiceChoice, InvoicePayment, InvoiceToken, TaxInvoice};
 use crate::wallet::{put_envelope, Envelope};

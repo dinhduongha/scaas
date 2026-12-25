@@ -93,9 +93,8 @@ pub(super) fn within(
     margin: u64,
     pick: impl FnOnce(u64) -> u64,
 ) -> Result<Times, SdkError> {
-    let least = |of: fn(&PqzAnonAskedSigner) -> u64, max: u64| {
-        signers.iter().map(of).fold(max, u64::min)
-    };
+    let least =
+        |of: fn(&PqzAnonAskedSigner) -> u64, max: u64| signers.iter().map(of).fold(max, u64::min);
     let caps = (
         least(|s| s.request_max_secs, REQUEST_MAX),
         least(|s| s.valid_max_secs, VALID_MAX),
@@ -116,10 +115,19 @@ pub(super) fn within(
 }
 
 /// The five fields for the job of `h`, over the pool `on` reads.
-pub(crate) async fn request_auth(on: &On<'_>, h: &PqzAnonHandoff) -> Result<PqzAnonRequestAuth, SdkError> {
+pub(crate) async fn request_auth(
+    on: &On<'_>,
+    h: &PqzAnonHandoff,
+) -> Result<PqzAnonRequestAuth, SdkError> {
     on.who.tier.may(Restricted::RequestAuth)?;
     let (sdk, ua) = (on.who.sdk, on.who.ua);
-    let Some(KeyRef::Ua { seed, kind, account, index }) = on.who.signer else {
+    let Some(KeyRef::Ua {
+        seed,
+        kind,
+        account,
+        index,
+    }) = on.who.signer
+    else {
         return Err(SdkError::Argument);
     };
     let (_, chain_id, pool) = evm(sdk, on.chain)?;
@@ -136,9 +144,9 @@ pub(crate) async fn request_auth(on: &On<'_>, h: &PqzAnonHandoff) -> Result<PqzA
     let f = &seen.facts;
     let token = token_json(&reader, f);
     let w = Words::new(&on.who, (&kept, &st.held, f), token.clone());
-    let own = w.deposit(h.deposit_no).filter(|d| {
-        d.depositor.0 == ua && (d.source, d.status) == (HIDDEN, SUNK)
-    });
+    let own = w
+        .deposit(h.deposit_no)
+        .filter(|d| d.depositor.0 == ua && (d.source, d.status) == (HIDDEN, SUNK));
     own.ok_or(SdkError::HandoffMismatch)?;
 
     // before a byte of the proof is parsed
@@ -200,7 +208,10 @@ pub(crate) async fn request_auth(on: &On<'_>, h: &PqzAnonHandoff) -> Result<PqzA
         "shown": shown, "by": {"ua": 0},
         "registry": {"generation": d.generation, "chainId": d.chain_id, "registry": hex(&d.registry),
             "chainUid": hex(&d.chain_uid)}});
-    let signer = sdk.open_seed(seed)?.wallet.ua_key(*kind, *account, *index)?;
+    let signer = sdk
+        .open_seed(seed)?
+        .wallet
+        .ua_key(*kind, *account, *index)?;
     let signers: [&dyn scaas_ua::wallet::Signer; 1] = [&signer];
     let keys = PqzPoolHandles {
         signers: &signers,
@@ -212,16 +223,20 @@ pub(crate) async fn request_auth(on: &On<'_>, h: &PqzAnonHandoff) -> Result<PqzA
     sdk.handed
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .check((&f.psid, NOTE_IN), &about.statement, &about.proof, max, || {
-            match ask() {
+        .check(
+            (&f.psid, NOTE_IN),
+            &about.statement,
+            &about.proof,
+            max,
+            || match ask() {
                 Ok(s) => {
                     signed = Some(s);
                     Ok(true)
                 }
                 Err(SdkError::ProofNotValid) => Ok(false),
                 Err(e) => Err(e),
-            }
-        })?;
+            },
+        )?;
     let mut signed = match signed {
         Some(s) => s,
         // verified before: `scaas-ua` signs over nothing it has not verified itself

@@ -236,10 +236,12 @@ pub(crate) async fn reopened(
 ) -> Result<(Reads, Vec<String>), SdkError> {
     e.unspent(sdk, reads.nonce().ok_or(SdkError::Internal)?)
         .await?;
-    Ok(match e.opens(reads.held(), |tag| same(&unhex(tag)?), holds)? {
-        Some(beside) => (reads.opened(), beside),
-        None => (reads, vec![]),
-    })
+    Ok(
+        match e.opens(reads.held(), |tag| same(&unhex(tag)?), holds)? {
+            Some(beside) => (reads.opened(), beside),
+            None => (reads, vec![]),
+        },
+    )
 }
 
 /// The attempt that `prepared` is of the payment of `tag`: the next of `e`'s, or a first one.

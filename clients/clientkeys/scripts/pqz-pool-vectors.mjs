@@ -20,7 +20,7 @@
 // L3 Task 11, PQP-0112) writes <set>/typed-signer.json: per struct signed under the pool's purpose, its hashStruct and what
 // each form of signer signs, whole rows computed here and held to typed.json's and auth.json's; and (Task 9, PQP-0112) the
 // custody attestation's rows, each with the record it attests. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | payments | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (`signed` with `--set` writes that set alone; auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -78,6 +78,7 @@ import {
   pqzVerifyRequestId,
   pqzVerifyRequestAbi,
   pqzRequestRowAbi,
+  pqzDirectCalldata,
   pqzVerifyRequestDigest,
   PQZ_VERIFY_ENTRIES,
   PQZ_WIRE_STRUCTS,
@@ -1884,7 +1885,7 @@ function custodyRows(set) {
 // `verifyWire`, one row per entry of VS-0003's map, the request with its authentication: `requestId` and the length and keccak256
 // of its ABI form (VS-0007), every field another value, so the authentication's bytes are its layout alone; the last row,
 // `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074). `verifyStoreRows`: a store's
-// row in ABI (VS-0032), with its `signedForm` and without.
+// row in ABI (VS-0032), with its `signedForm` and without; `verifyCalls`: each entry's direct call of its `verifyWire` row, `binding` 0, with `verifyVerdict`.
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -1911,6 +1912,57 @@ function sampler() {
     if (t.startsWith("bytes")) return hex(fill(Number(t.slice(5)), n));
     return /^uint(8|16|32)$/.test(t) ? n : (2n ** 60n + BigInt(n)).toString();
   };
+}
+
+/// `op` of a request for `entry`, every field another value: a payment's auditor beside its arguments (VS-0001)
+function verifyOp(entry, next) {
+  const [, args, , names] = PQZ_VERIFY_ENTRIES[entry];
+  const value = Object.fromEntries(args.map((f) => [f.name, next(f.type)]));
+  const { t, ...auditor } = value;
+  const payment = names.includes("auditorUA");
+  const op = { entry, args: payment ? t : value };
+  if (payment) Object.assign(op, auditor, { auditorCheck: 2 });
+  const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
+  for (const n of names) op[n] ??= next(typed[n]);
+  return op;
+}
+
+// The stage `payments` (VS-0007's Change of 2026-12-26, VS-0080): one file for every set, smartcontracts/vectors/pqz/verify_request.json,
+// one row per payment op (1, 7, 16), its request (short bytes, not a proof's), `requestId` and whole ABI form; the service, ua-rs and
+// this package read the same rows.
+const PAYMENTS_FILE = "pqz/verify_request.json";
+const paymentsPath = `${ROOT}smartcontracts/vectors/${PAYMENTS_FILE}`;
+function payments() {
+  const entries = [
+    [1, "mtxConfidentialTransferSingle"],
+    [7, "mtxConfidentialTransfer"],
+    [16, "mtxConfidentialPayWithTax"],
+  ];
+  const rows = entries.map(([op, entry]) => {
+    const next = sampler();
+    const request = {
+      v: 1,
+      chainId: 22779,
+      token: next("address"),
+      verifier: next("bytes32"),
+      pqzVerifierEpoch: next("uint32"),
+      op: verifyOp(entry, next),
+      statement: next("bytes"),
+      proof: next("bytes"),
+      verdictValidUntil: "1800000420",
+      expiresAt: "1800000240",
+      subject: next("bytes32"),
+      pqzAuth: { ...next("UASig"), members: [] },
+    };
+    return { op, request, requestId: pqzVerifyRequestId(request), abi: hex(pqzVerifyRequestAbi(request)) };
+  });
+  return dump({
+    file: "pqz/verify_request.json",
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs payments",
+    description:
+      "a payment's verifier request with the auditor it names (VS-0001, VS-0007): requestId and the ABI form. UNAUDITED",
+    payments: rows,
+  });
 }
 
 function verifyRows(set) {
@@ -2045,11 +2097,9 @@ function verifyRows(set) {
   };
   const wire = [...Object.keys(PQZ_VERIFY_ENTRIES), "mtxPoolDepositComplete/msig"].map((name) => {
     const [entry, msig] = name.split("/");
-    const [, args, auth, names] = PQZ_VERIFY_ENTRIES[entry];
+    const auth = PQZ_VERIFY_ENTRIES[entry][2];
     const next = sampler();
-    const op = { entry, args: Object.fromEntries(args.map((f) => [f.name, next(f.type)])) };
-    const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
-    for (const n of names) op[n] = next(typed[n]);
+    const op = verifyOp(entry, next);
     const sig = next("UASig");
     const request = {
       ...base.request,
@@ -2068,6 +2118,16 @@ function verifyRows(set) {
       abiKeccak256: hex(keccak_256(abi)),
     };
   });
+  // each entry's direct call over its row's request (`binding` 0) and one signed verdict
+  const verdict = sampler()("PqzSignedVerdict");
+  const calls = wire
+    .filter((r) => r.request.op.entry !== "verifyTransferAmount")
+    .map(({ name, request }) => {
+      const op = { ...request.op };
+      if ("binding" in op) op.binding = hex(fill(32, 0));
+      const call = pqzDirectCalldata({ ...request, op }, verdict);
+      return { name, selector: hex(call.slice(0, 4)), callBytes: call.length, callKeccak256: hex(keccak_256(call)) };
+    });
   // a store's row (VS-0032) of an operation in the signed form, and of a step 2, which has none
   const store = ["mtxPoolDepositHidden", "mtxPoolDepositComplete"].map((name) => {
     const { auth, request } = wire.find((r) => r.name === name);
@@ -2089,6 +2149,8 @@ function verifyRows(set) {
     verifyRefusals: refusals,
     verifyWire: wire,
     verifyStoreRows: store,
+    verifyVerdict: verdict,
+    verifyCalls: calls,
   };
 }
 
@@ -2304,6 +2366,8 @@ function check(deriveOnly) {
     if (!sg.length && readFileSync(gj, "utf8") !== signedRows(set)) bad.push(`${set}/${SIGNED_FILE} differs`);
   }
   if (deriveOnly) return bad;
+  if (!existsSync(paymentsPath) || readFileSync(paymentsPath, "utf8") !== payments())
+    bad.push(`${PAYMENTS_FILE} differs`);
   // the stage forms' one file, read by every pool build: checked whatever `--set` names
   if (!existsSync(`${DIR}/${FORMS_FILE}`)) bad.push(`missing ${FORMS_FILE}`);
   else {
@@ -2357,6 +2421,9 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/${SIGNED_FILE}`, signedRows(set));
     console.log(`wrote ${set}/${SIGNED_FILE}`);
   }
+} else if (args[0] === "payments") {
+  writeFileSync(paymentsPath, payments());
+  console.log(`wrote ${PAYMENTS_FILE}`);
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -2365,11 +2432,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json, trees.json, typed-signer.json and viewkeys.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json, trees.json, typed-signer.json, viewkeys.json and pqz/verify_request.json"} byte-identical`,
   );
 } else {
   console.error(
-    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <dir>]",
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | payments | --check [derive] [--set <set>] [--dir <dir>]",
   );
   process.exit(2);
 }

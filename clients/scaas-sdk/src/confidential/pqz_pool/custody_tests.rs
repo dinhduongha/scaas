@@ -3,8 +3,12 @@
 //! member B's. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use super::super::fixture::{arr, row, token, vectors, wallet, SET};
+use super::super::records::tests::{again, shelf, with_seed};
 use super::*;
+use crate::confidential::pool_shelf::testing::Recording;
+use crate::confidential::pool_shelf::{names, Scope};
 use scaas_ua::wallet::{NativeKey, Network, UaKey};
+use std::sync::Arc;
 
 struct Scene {
     rows: Value,
@@ -293,4 +297,44 @@ fn a_request_is_held_to_the_kept_attestation_of_its_version() {
     let of_another = look(std::slice::from_ref(&k), [1; 32], true);
     assert_eq!(code(of_another), "KemHashMismatch");
     assert_ne!(code(look(&[k], own, false)), "ok");
+}
+
+/// PQP-0117, PQP-0090: the approved role-2 attestation is kept sealed under the `msig`'s own scope, and a published request is held to
+/// what this cosigner kept of its version, read back by another session; nothing of it is in the store in clear.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approved_version_is_kept_and_holds_the_request() {
+    let s = scene();
+    let (a, b) = (s.side(0), s.side(1));
+    let kem = &s.record("A/kem")["kemRecord"];
+    let k = s.attest(&a, "A/kem");
+    let req = &s.row("A/request")["record"]["value"];
+    let own = (arr(&kem["kemPkHash"]), true);
+    let zero = &s.row("B/request/zero")["record"]["value"];
+    let (by_a, by_b) = (s.attest(&a, "A/request"), s.attest(&b, "B/request/zero"));
+
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let ua = Scope::Ua { ua: s.g.msig };
+    let at = shelf(&sdk, &seed, &ua);
+    // none kept: shown, not verified
+    let c = check_request(&at, &b.h, &s.g, req, own, &by_a).await.unwrap();
+    assert_eq!(c.member, None);
+    // what is not approved is not kept: the other member's of the same record's name
+    let other = keep_version(&at, &b.h, &s.g, kem, &s.attest(&b, "B/kem")).await;
+    assert_eq!(code(other), "CustodyAttestationRefused");
+    assert!(names(&at).await.unwrap().is_empty());
+    keep_version(&at, &b.h, &s.g, kem, &k).await.unwrap();
+    // each version's are read alone
+    for (version, n) in [(1, 1), (2, 0), (11, 0)] {
+        assert_eq!(kept_of(&at, &b.h, version).await.unwrap().len(), n);
+    }
+    drop(sdk);
+    let sdk = again(store.clone(), &seed).await;
+    let at = shelf(&sdk, &seed, &ua);
+    let c = check_request(&at, &b.h, &s.g, req, own, &by_a).await.unwrap();
+    assert_eq!((c.role, c.member), (3, Some(hex(&a.id))));
+    let c = check_request(&at, &b.h, &s.g, zero, own, &by_b).await;
+    assert_eq!(code(c), "CustodyAttestationRefused");
+    let digest: W = arr(&k["recordDigest"]);
+    assert!(!store.holds_in_clear(&digest) && !store.holds_in_clear(b"recordDigest"));
 }

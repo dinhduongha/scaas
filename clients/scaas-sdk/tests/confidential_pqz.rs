@@ -2360,11 +2360,11 @@ fn verdict_pending() -> scaas_sdk::op::OpState {
     }
 }
 
-/// OPL-0005 (b) (PQZ pool L4 Task 25): where the verifier takes authenticated requests, a burn reviews `at-request`, asks nothing in
-/// `prepare`, and its request is the one `scaas-ua` names from the operation's own fields, with its `pqzAuth`; the row is Committed
-/// and not dropped. The control: a payment, whose request names no auditor yet, stays `at-send` on the same configuration.
+/// OPL-0005 (b) (PQZ pool L4 Task 25): where the verifier takes authenticated requests, a burn and a payment review `at-request`, ask
+/// nothing in `prepare`, and their request is the one `scaas-ua` names from the operation's own fields, a payment's auditor among them
+/// (VS-0001), with its `pqzAuth`; the row is Committed and not dropped.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_burn_with_an_authenticated_request_is_committed() {
+async fn a_debit_with_an_authenticated_request_is_committed() {
     use alloy::sol_types::SolValue;
     use scaas_sdk::confidential::PqzUnshield;
     let (s, seed, c, a, _, store) = debit_setup(true).await;
@@ -2391,7 +2391,7 @@ async fn a_burn_with_an_authenticated_request_is_committed() {
             .clone()
     };
     let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
-    assert_eq!(commitment(&pay), "at-send");
+    assert_eq!(commitment(&pay), "at-request");
     let p = s
         .confidential()
         .prepare_pqz_unshield(PqzUnshield {
@@ -2411,7 +2411,7 @@ async fn a_burn_with_an_authenticated_request_is_committed() {
     let asked = |c: &Fake| -> Vec<Value> {
         let r = c.lock().unwrap().requests.clone();
         let of = r.iter().filter_map(|b| serde_json::from_str(b).ok());
-        of.filter(|b: &Value| b["op"]["entry"] == "mtxUnshield")
+        of.filter(|b: &Value| b["op"]["entry"].is_string() && b.get("pqzAuth").is_some())
             .collect()
     };
     assert!(asked(&c).is_empty(), "none in prepare");
@@ -2434,6 +2434,17 @@ async fn a_burn_with_an_authenticated_request_is_committed() {
         "not the other route"
     );
     assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    let q = s.op().quote(pay.clone(), path).await.unwrap();
+    let op = s.op().submit(pay, q).await.unwrap();
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    let sent = asked(&c);
+    assert_eq!(sent.len(), 2);
+    let (o, m) = (&sent[1]["op"], &r["message"]);
+    for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
+        assert!(!m[k].is_null());
+        assert_eq!(o[k], m[k], "{k}");
+    }
 }
 
 /// G-1 (+ codex D-4): a refused verdict at `submit` answers the written-ahead row's id, its state `VerdictPending`, nothing

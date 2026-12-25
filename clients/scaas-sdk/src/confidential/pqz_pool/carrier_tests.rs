@@ -55,7 +55,10 @@ fn row(q: &Quorum, e: &'static str, m: Option<&Value>) -> (Value, Life) {
     let f = sig_field(e).unwrap();
     let mut l = Life::with_auth(&a, &q.side, T, (f, auth), &q.admission(&[0])).unwrap();
     l.signed_form = m.map(|m| signed_form(e, m, &sig()).unwrap());
-    (serde_json::from_slice(&l.row(super::Encoding::Json).unwrap().0).unwrap(), l)
+    (
+        serde_json::from_slice(&l.row(super::Encoding::Json).unwrap().0).unwrap(),
+        l,
+    )
 }
 
 fn sig() -> Value {
@@ -233,20 +236,25 @@ async fn carrier_trusts_a_result_only_after_its_checks() {
 #[test]
 fn step1_request_in_json_and_abi_carried_as_the_named_job() {
     let q = Quorum::new(1, &[1], 0, 1);
+    let pay = "mtxConfidentialTransferSingle";
     for (e, name) in [
+        (pay, "UAPqzTransferSingle"),
         ("mtxPoolDepositHidden", "UAPqzPoolDepositHidden"),
         (BURN, "UAPqzUnshield"),
     ] {
         let (a, auth) = of(e);
         let own = if e == BURN {
             json!({"args": a.args, "amount": a.named["amount"], "recipient": a.named["recipient"]})
+        } else if e == pay {
+            let n = &a.named;
+            json!({"args": a.args, "auditorUA": n["auditorUA"], "auditorKeyVersion": n["auditorKeyVersion"], "auditorCheck": n["auditorCheck"]})
         } else {
             json!({"args": a.args["t"], "commitment": a.args["commitment"], "delivery": a.args["delivery"]})
         };
         let m = message(own);
         let (r, life) = row(&q, e, Some(&m));
         // VS-0007: the integers of 64 bits and more are decimal strings in the row, and the two encodings are one request
-        let p = if e == BURN {
+        let p = if e != "mtxPoolDepositHidden" {
             &r["request"]["op"]["args"]["p"]
         } else {
             &r["request"]["op"]["args"]["t"]["p"]
@@ -265,12 +273,26 @@ fn step1_request_in_json_and_abi_carried_as_the_named_job() {
         let refused = read(&q, &bare).unwrap().operation(&verdict);
         assert_eq!(refused.err().map(|e| e.code()), Some("Argument"));
     }
-    // a payment binds an auditor its request does not name
-    let e = "mtxConfidentialTransferSingle";
-    let (r, life) = row(&q, e, Some(&message(json!({}))));
+}
+
+/// Step 4: a direct form's row is the carrier's own transaction, the entry's own parameters with the verdict last; none for a signed form,
+/// nor for a request whose proof is over an envelope nobody put beside it.
+#[test]
+fn a_direct_form_is_the_carriers_own_call() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let (r, life) = row(&q, "mtxPoolRagequit", None);
     let verdict = signed(life.expected.json(), &single(&[], &[0x66; 65]));
-    let refused = read(&q, &r).unwrap().operation(&verdict);
-    assert_eq!(refused.err().map(|e| e.code()), Some("Argument"));
+    let call = read(&q, &r).unwrap().direct(&verdict).unwrap();
+    assert_eq!(
+        call,
+        pqz_direct_calldata(&life.request, &verdict).unwrap(),
+        "the row's own request"
+    );
+    for m in [None, Some(message(json!({})))] {
+        let (signed_form, _) = row(&q, BURN, m.as_ref());
+        let refused = read(&q, &signed_form).unwrap().direct(&verdict);
+        assert_eq!(refused.err().map(|e| e.code()), Some("Argument"));
+    }
 }
 
 /// Steps 3 and 4 at the node: the job under the request's id, and where another job of the operation lives its uid followed.

@@ -1022,16 +1022,24 @@ const fieldList = (s) =>
     return { type, name };
   });
 /// VS-0003's map as VS-0007 encodes it: per entry the class of an entry `requestSig` authenticates, its `<Args>` (a pool
-/// entry's statement view's parameters without `binding`, a debit's argument struct), the authentication field, and the
+/// entry's or a payment's statement view's parameters without `binding`, a burn's argument struct), the authentication field, and the
 /// fields of `op` it names beside `entry` and `args` (VS-0001: any other is absent in JSON and zero in ABI)
 const ownAuth = (args, auth, op = "") => [undefined, args, auth, op.split(" ").filter(Boolean)];
+/// a payment: its arguments in `op.args`, the auditor it names in `op` beside them and in `<Args>` (VS-0007's Change of 2026-12-26)
+const AUDITOR = ["auditorUA", "auditorKeyVersion", "auditorCheck"];
+const payment = (t) =>
+  ownAuth(
+    fieldList(`${t} t,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck`),
+    "pqzAuth",
+    `binding ${AUDITOR.join(" ")}`,
+  );
 const requestAuth = (cls, args) => [cls, fieldList(args), "requestSig", []];
 export const PQZ_VERIFY_ENTRIES = Object.freeze({
-  mtxConfidentialTransferSingle: ownAuth(STRUCTS.PqzTransferArgs, "pqzAuth", "binding"),
-  mtxConfidentialTransferSingleCompact: ownAuth(STRUCTS.PqzTransferArgs, "pqzAuth", "binding"),
-  mtxConfidentialTransfer: ownAuth(STRUCTS.PqzMultiArgs, "pqzAuth", "binding"),
-  mtxConfidentialTransferCompact: ownAuth(STRUCTS.PqzMultiArgs, "pqzAuth", "binding"),
-  mtxConfidentialPayWithTax: ownAuth(STRUCTS.PqzPayWithTaxArgs, "pqzAuth", "binding"),
+  mtxConfidentialTransferSingle: payment("PqzTransferArgs"),
+  mtxConfidentialTransferSingleCompact: payment("PqzTransferArgs"),
+  mtxConfidentialTransfer: payment("PqzMultiArgs"),
+  mtxConfidentialTransferCompact: payment("PqzMultiArgs"),
+  mtxConfidentialPayWithTax: payment("PqzPayWithTaxArgs"),
   mtxUnshield: ownAuth(STRUCTS.PqzBurnArgs, "pqzAuth", "binding amount recipient"),
   mtxUnshieldUnwrap: ownAuth(STRUCTS.PqzBurnArgs, "pqzAuth", "binding unwrap"),
   mtxPoolDepositHidden: ownAuth(
@@ -1115,10 +1123,16 @@ function wireValue(types, t, value) {
 
 /// a request's wire value and the types it is encoded by, `sigs` its authentication
 function wireRequest(request, sigs) {
-  const { entry, args, ...rest } = request.op;
+  let { entry, args, ...rest } = request.op;
   const row = Object.hasOwn(PQZ_VERIFY_ENTRIES, entry) ? PQZ_VERIFY_ENTRIES[entry] : refuse(`op.entry ${entry}`);
   if (Object.keys(rest).length !== row[3].length || !row[3].every((n) => Object.hasOwn(rest, n)) || request.v !== 1)
     refuse("op, v");
+  if (row[3].includes("auditorUA")) {
+    const { auditorUA, auditorKeyVersion, auditorCheck, ...others } = rest;
+    if (wireUint(8, auditorCheck) > 2n) refuse(`auditorCheck ${auditorCheck}`);
+    args = { t: args, auditorUA, auditorKeyVersion, auditorCheck };
+    rest = others;
+  }
   const body = Object.fromEntries(Object.entries(request).filter(([k]) => !VERIFY_AUTH.includes(k)));
   const none = Object.fromEntries(VERIFY_AUTH.map((k) => [k, NO_SIG]));
   const value = { ...body, op: { entry, args, ...WIRE_ZERO, ...rest }, ...none, ...sigs };
@@ -1148,6 +1162,29 @@ function present(sig) {
 }
 /// VS-0007's binary form of a request with the one authentication field its entry names
 export const pqzVerifyRequestAbi = (request) => verifyWire(request, wireAuth(request));
+
+/// The calldata of the direct form of a request's operation with the signed verdict `verdict` (`{pqzVerdict, sig}`; CTR-PQZ-0028): the
+/// entry's own arguments, the proof, the operation's own authentication where it has one and an empty `accHint` beside a `pqzAuth`, the
+/// verdict. `Argument`: a signed form, whose proof is over its envelope (`binding` not 0), a disclosure, a verdict missing a field
+export function pqzDirectCalldata(request, verdict) {
+  const sigs = wireAuth(request);
+  const { types, value } = wireRequest(request, sigs);
+  const { entry, args, binding, amount, recipient, unwrap } = value.op;
+  const [cls, fields, auth] = PQZ_VERIFY_ENTRIES[entry];
+  if (cls === "disclose" || BigInt(binding) !== 0n) refuse("no direct form");
+  const params =
+    fields === STRUCTS.PqzBurnArgs ? [["PqzBurnArgs", args]] : fields.map(({ type, name }) => [type, args[name]]);
+  if (entry === "mtxUnshield") params.push(["uint256", amount], ["bytes32", recipient]);
+  if (entry === "mtxUnshieldUnwrap") params.push(["Unwrap", unwrap]);
+  params.push(["bytes", request.proof]);
+  if (auth !== "requestSig") params.push(["UASig", sigs[auth]]);
+  if (auth === "pqzAuth") params.push(["bytes", "0x"]);
+  params.push(["PqzSignedVerdict", verdict]);
+  const tys = params.map(([t]) => wireType(types, t));
+  const sel = keccak_256(utf8ToBytes(`${entry}(${tys.join(",")})`)).slice(0, 4);
+  const values = params.map(([t, v]) => wireValue(types, t, v));
+  return new Uint8Array([...sel, ...abiEncode(tys, values)]);
+}
 
 const NO_FORM = {
   envelope: {

@@ -367,4 +367,4 @@ pub(crate) async fn kept<T: serde::de::DeserializeOwned>(
 
 #[cfg(test)]
 #[path = "records_tests.rs"]
-mod tests;
+pub(crate) mod tests;

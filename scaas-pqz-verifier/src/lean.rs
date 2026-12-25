@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The wire of the lean routes (VS-0001, VS-0007, VS-0010, VS-0020): the request's head decoded strictly, the request of a step 2 and of
-//! a taxed pool payment (PPX-0063) in ABI, a result written in both encodings, the routes' codes and statuses. SPECIFIED: no route serves
+//! The wire of the lean routes (VS-0001, VS-0007, VS-0010, VS-0020): the request's head decoded strictly, the request of a step 2, of
+//! a taxed pool payment (PPX-0063) and of a payment from a balance (op 1, 7, 16, with the auditor it names) in ABI, a result written in both encodings, the routes' codes and statuses. SPECIFIED: no route serves
 //! it yet; the generator of `pqz/verdict_wire.json` writes the file's `lean` rows with it (VWF-0012), and the round that builds the routes
-//! takes it over and answers the same rows. Its independent known answers are clientkeys' (`pqz-pool/<set>/typed-signer.json`); the taxed
-//! payment has none there yet. UNAUDITED.
+//! takes it over and answers the same rows. Its independent known answers are clientkeys' (`pqz-pool/<set>/typed-signer.json`, and
+//! `pqz/verify_request.json` for the payments from a balance). UNAUDITED.
 
+use crate::abi::{PqzMultiArgs, PqzPayWithTaxArgs, PqzTransferArgs};
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::SolValue;
 use serde::Deserialize;
@@ -94,27 +95,11 @@ alloy::sol! {
     #[serde(deny_unknown_fields)]
     struct PayWithTaxArgs { PayWithTax b; TaxOutput out; }
     #[derive(Debug, Default)]
-    struct Unwrap { address underlying; bytes32 recipient; uint256 amount; uint256 minOut; }
-    #[derive(Debug, Default)]
-    struct Op { string entry; NoteInArgs args; bytes32 binding; uint256 amount; bytes32 recipient; Unwrap unwrap; }
-    #[derive(Debug, Default)]
-    struct TaxOp { string entry; PayWithTaxArgs args; bytes32 binding; uint256 amount; bytes32 recipient; Unwrap unwrap; }
-    #[derive(Debug, Default)]
     struct Inner { uint16 index; bytes sig; }
     #[derive(Debug, Default)]
     struct Member { uint16 index; Inner[] members; bytes sig; }
     #[derive(Debug, Default)]
     struct Sig { bytes keyData; bytes signature; Member[] members; }
-    #[derive(Debug, Default)]
-    struct RequestWire {
-        uint8 v; uint256 chainId; address token; bytes32 verifier; uint32 pqzVerifierEpoch; Op op; bytes statement; bytes proof;
-        uint64 verdictValidUntil; uint64 expiresAt; bytes32 subject; Sig pqzAuth; Sig poolAuth; Sig requestSig;
-    }
-    #[derive(Debug, Default)]
-    struct TaxRequestWire {
-        uint8 v; uint256 chainId; address token; bytes32 verifier; uint32 pqzVerifierEpoch; TaxOp op; bytes statement; bytes proof;
-        uint64 verdictValidUntil; uint64 expiresAt; bytes32 subject; Sig pqzAuth; Sig poolAuth; Sig requestSig;
-    }
     #[derive(Debug, Default)]
     struct Verdict {
         address token; uint256 chainId; bytes32 proofSystemId; bytes32 statementHash; bytes32 proofHash; uint32 pqzVerifierEpoch;
@@ -147,13 +132,13 @@ pub struct Request {
     #[serde(deserialize_with = "decimal")]
     expires_at: u64,
     subject: B256,
-    pqz_auth: Option<Value>,
+    pqz_auth: Option<SigJson>,
     pool_auth: Option<Value>,
     request_sig: Option<SigJson>,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[allow(dead_code)]
 struct OpJson {
     entry: String,
@@ -162,6 +147,12 @@ struct OpJson {
     amount: Option<String>,
     recipient: Option<B256>,
     unwrap: Option<Value>,
+    // a payment's alone, all three (VS-0001)
+    #[serde(rename = "auditorUA")]
+    auditor_ua: Option<B256>,
+    #[serde(default, deserialize_with = "some_decimal")]
+    auditor_key_version: Option<u64>,
+    auditor_check: Option<u8>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -181,53 +172,189 @@ fn decimal<'d, D: serde::Deserializer<'d>>(d: D) -> Result<u64, D::Error> {
     n.ok_or_else(|| serde::de::Error::custom("not a decimal string"))
 }
 
-/// `abi.encode(PqzVerifyRequestWire)` of the request `r` whose arguments are `args`, and its `requestId` (VS-0002: the same bytes, the
+fn some_decimal<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Option<u64>, D::Error> {
+    decimal(d).map(Some)
+}
+
+/// The entries that name an auditor (op 1, op 7, op 16; VS-0007's Change of 2026-12-26).
+const PAYMENTS: [&str; 5] = [
+    "mtxConfidentialTransferSingle",
+    "mtxConfidentialTransferSingleCompact",
+    "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact",
+    "mtxConfidentialPayWithTax",
+];
+
+/// VS-0001's request, `BAD_REQUEST` for an unknown field, and for the auditor's three on an entry that is no payment, one of them missing
+/// on a payment, or a check flag above 2.
+pub fn request(body: &Value) -> Result<Request, String> {
+    let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
+    let op = &r.op;
+    let named = [
+        op.auditor_ua.is_some(),
+        op.auditor_key_version.is_some(),
+        op.auditor_check.is_some(),
+    ];
+    if named != [PAYMENTS.contains(&&*op.entry); 3] || op.auditor_check > Some(2) {
+        return Err(format!("op: not the auditor of {}", op.entry));
+    }
+    Ok(r)
+}
+
+/// A component of an ABI tuple: its words, or a dynamic one's encoding without the offset to it.
+enum Part {
+    Static(Vec<u8>),
+    Dynamic(Vec<u8>),
+}
+
+fn word(x: impl Into<U256>) -> Part {
+    Part::Static(x.into().to_be_bytes::<32>().to_vec())
+}
+
+/// A value's own encoding as a dynamic component.
+fn dynamic(x: &impl SolValue) -> Part {
+    Part::Dynamic(x.abi_encode()[32..].to_vec())
+}
+
+fn tuple(parts: &[Part]) -> Vec<u8> {
+    let head: usize = parts
+        .iter()
+        .map(|p| if let Part::Static(w) = p { w.len() } else { 32 })
+        .sum();
+    let (mut out, mut tail) = (Vec::with_capacity(head), Vec::new());
+    for p in parts {
+        match p {
+            Part::Static(w) => out.extend(w),
+            Part::Dynamic(x) => {
+                out.extend(U256::from(head + tail.len()).to_be_bytes::<32>());
+                tail.extend(x);
+            }
+        }
+    }
+    out.extend(tail);
+    out
+}
+
+/// `abi.encode(PqzVerifyRequestWire)` of the request `r` whose `<Args>` is `args`, and its `requestId` (VS-0002: the same bytes, the
 /// authentication empty).
-macro_rules! wire {
-    ($wire:ident, $op:ident, $r:ident, $args:expr) => {{
-        let mut w = $wire {
-            v: $r.v,
-            chainId: U256::from($r.chain_id),
-            token: $r.token,
-            verifier: $r.verifier,
-            pqzVerifierEpoch: $r.pqz_verifier_epoch,
-            op: $op {
-                entry: $r.op.entry,
-                args: $args,
-                ..$op::default()
-            },
-            statement: $r.statement,
-            proof: $r.proof,
-            verdictValidUntil: $r.verdict_valid_until,
-            expiresAt: $r.expires_at,
-            subject: $r.subject,
-            ..$wire::default()
-        };
-        let id = keccak256(w.abi_encode());
-        if let Some(s) = $r.request_sig {
+fn wire(r: Request, args: Part) -> (Vec<u8>, B256) {
+    let unwrap = Part::Static(vec![0; 4 * 32]);
+    let op = Part::Dynamic(tuple(&[
+        dynamic(&r.op.entry),
+        args,
+        Part::Static(r.op.binding.unwrap_or_default().to_vec()),
+        word(0u8),
+        word(0u8),
+        unwrap,
+    ]));
+    let sig = |s: Option<SigJson>| {
+        let s = s.map(|s| {
             assert!(s.members.is_empty(), "a single key's here");
-            w.requestSig = Sig {
+            Sig {
                 keyData: s.key_data,
                 signature: s.signature,
                 members: vec![],
-            };
-        }
-        Ok((w.abi_encode(), id))
-    }};
+            }
+        });
+        dynamic(&s.unwrap_or_default())
+    };
+    let mut parts = vec![
+        word(r.v),
+        word(r.chain_id),
+        Part::Static(r.token.into_word().to_vec()),
+        Part::Static(r.verifier.to_vec()),
+        word(r.pqz_verifier_epoch),
+        op,
+        dynamic(&r.statement),
+        dynamic(&r.proof),
+        word(r.verdict_valid_until),
+        word(r.expires_at),
+        Part::Static(r.subject.to_vec()),
+    ];
+    let whole = |p: &[Part]| [&U256::from(32).to_be_bytes::<32>()[..], &tuple(p)].concat();
+    let bare = parts.len();
+    parts.extend([sig(None), sig(None), sig(None)]);
+    let id = keccak256(whole(&parts));
+    parts.truncate(bare);
+    parts.extend([sig(r.pqz_auth), sig(None), sig(r.request_sig)]);
+    (whole(&parts), id)
 }
 
 /// A taxed pool payment's request in ABI and its `requestId`.
 pub fn pay_with_tax(body: &Value) -> Result<(Vec<u8>, B256), String> {
-    let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
+    let r = request(body)?;
     let args = PayWithTaxArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
-    wire!(TaxRequestWire, TaxOp, r, args)
+    Ok(wire(r, dynamic(&args)))
 }
 
 /// A step 2's request in ABI and its `requestId`.
 pub fn note_in(body: &Value) -> Result<(Vec<u8>, B256), String> {
-    let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
+    let r = request(body)?;
     let args = NoteInArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
-    wire!(RequestWire, Op, r, args)
+    // every field static: no offset
+    Ok(wire(r, Part::Static(args.abi_encode())))
+}
+
+/// The integers of a payment's arguments of 64 bits and more, decimal strings here and never numbers (VS-0007): the `uint64`s, which the
+/// kept route takes as numbers, and the `uint256`s.
+const U64S: [&str; 8] = [
+    "p",
+    "keyVersion",
+    "taxFloor",
+    "taxCap",
+    "minAmt",
+    "feeFloor",
+    "kemVersionPayee",
+    "kemVersionTax",
+];
+const U256S: [&str; 3] = ["validUntilBlock", "shieldIn", "decoyFee"];
+
+/// `op.args` of a payment as the kept route's structs read it.
+fn numbers<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, String> {
+    let mut args = args.clone();
+    let of = args.as_object_mut().ok_or("op.args")?;
+    for k in U64S {
+        if let Some(v) = of.get_mut(k) {
+            *v = decimal(&*v).map_err(|e| e.to_string())?.into();
+        }
+    }
+    for k in U256S {
+        let canonical = |v: &Value| {
+            let n = v.as_str().and_then(|s| Some((s, s.parse::<U256>().ok()?)));
+            n.is_some_and(|(s, n)| n.to_string() == s)
+        };
+        if of.get(k).is_some_and(|v| !canonical(v)) {
+            return Err(format!("{k}: not a decimal string"));
+        }
+    }
+    serde_json::from_value(args).map_err(|e| e.to_string())
+}
+
+/// The request of a payment from a balance (op 1, op 7, op 16) in ABI and its `requestId`: `<Args>` its statement view's tuple without
+/// `binding`, `(t, auditorUA, auditorKeyVersion, auditorCheck)`, the three beside `args` in JSON.
+pub fn payment(body: &Value) -> Result<(Vec<u8>, B256), String> {
+    let r = request(body)?;
+    let a = &r.op.args;
+    let t = match &*r.op.entry {
+        "mtxConfidentialTransferSingle" | "mtxConfidentialTransferSingleCompact" => {
+            dynamic(&numbers::<PqzTransferArgs>(a)?)
+        }
+        "mtxConfidentialTransfer" | "mtxConfidentialTransferCompact" => {
+            dynamic(&numbers::<PqzMultiArgs>(a)?)
+        }
+        "mtxConfidentialPayWithTax" => Part::Dynamic(numbers::<PqzPayWithTaxArgs>(a)?.abi_encode()),
+        e => return Err(format!("{e} is no payment")),
+    };
+    let (Some(ua), Some(version), Some(check), Some(_)) = (
+        r.op.auditor_ua,
+        r.op.auditor_key_version,
+        r.op.auditor_check,
+        r.op.binding,
+    ) else {
+        return Err("op: the auditor, binding".into());
+    };
+    let args = tuple(&[t, Part::Static(ua.to_vec()), word(version), word(check)]);
+    Ok(wire(r, Part::Dynamic(args)))
 }
 
 /// VS-0010's outcomes.
@@ -386,4 +513,97 @@ pub const CODES: [(&str, u16, &[&str]); 37] = [
 /// A pending record's answer, whatever the request's encoding.
 pub fn pending() -> Value {
     json!({"status": "pending"})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// clientkeys' known answers, one row per payment op.
+    fn rows() -> Vec<Value> {
+        let f = include_str!("../../smartcontracts/vectors/pqz/verify_request.json");
+        let f: Value = serde_json::from_str(f).unwrap();
+        let l = f["payments"].as_array().unwrap().clone();
+        assert_eq!(
+            l.iter()
+                .map(|r| r["op"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            [1, 7, 16]
+        );
+        l
+    }
+    fn auditor() -> [(&'static str, Value); 3] {
+        let ua = json!(B256::repeat_byte(0x5a));
+        [
+            ("auditorUA", ua),
+            ("auditorKeyVersion", json!("3")),
+            ("auditorCheck", json!(1)),
+        ]
+    }
+
+    #[test]
+    fn payment_request_rows_agree() {
+        for r in rows() {
+            let (abi, id) = payment(&r["request"]).unwrap();
+            assert_eq!(json!(id), r["requestId"], "op {}", r["op"]);
+            assert_eq!(json!(Bytes::from(abi)), r["abi"], "op {}", r["op"]);
+        }
+    }
+
+    #[test]
+    fn request_id_moves_with_each_auditor_field() {
+        for r in rows() {
+            for (k, v) in auditor() {
+                let mut x = r["request"].clone();
+                x["op"][k] = v;
+                let (abi, id) = payment(&x).unwrap();
+                assert_ne!(json!(id), r["requestId"], "op {}: {k}", r["op"]);
+                assert_ne!(json!(Bytes::from(abi)), r["abi"], "op {}: {k}", r["op"]);
+            }
+        }
+    }
+
+    #[test]
+    fn payment_without_an_auditor_field_is_bad_request() {
+        for r in rows() {
+            for (k, _) in auditor() {
+                let mut x = r["request"].clone();
+                x["op"].as_object_mut().unwrap().remove(k).unwrap();
+                assert!(request(&x).is_err(), "op {}: {k}", r["op"]);
+            }
+            // a check above 2, and an integer of 64 bits or more as a number
+            for (at, v) in [
+                ("/op/auditorCheck", json!(3)),
+                ("/op/auditorKeyVersion", json!(3)),
+                ("/op/args/keyVersion", json!(3)),
+                ("/op/args/shieldIn", json!(3)),
+            ] {
+                let mut x = r["request"].clone();
+                *x.pointer_mut(at).unwrap() = v;
+                assert!(payment(&x).is_err(), "op {}: {at}", r["op"]);
+            }
+        }
+    }
+
+    #[test]
+    fn auditor_field_on_another_entry_is_bad_request() {
+        let f =
+            include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json");
+        let f: Value = serde_json::from_str(f).unwrap();
+        let mut others = 0;
+        for r in f["verifyWire"].as_array().unwrap() {
+            let q = &r["request"];
+            assert!(request(q).is_ok(), "{}", r["name"]);
+            if q["op"].get("auditorUA").is_some() {
+                continue;
+            }
+            others += 1;
+            for (k, v) in auditor() {
+                let mut x = q.clone();
+                x["op"][k] = v;
+                assert!(request(&x).is_err(), "{}: {k}", r["name"]);
+            }
+        }
+        assert_eq!(others, 13);
+    }
 }

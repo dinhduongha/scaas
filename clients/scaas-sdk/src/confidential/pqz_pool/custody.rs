@@ -2,11 +2,14 @@
 //! Group custody (PQZ anonymity L4 Task 17; PQP-0116's group-custody row, PQP-0090, PQP-0112): the building member of an `msig`
 //! attests the record it built, and a cosigner checks that before it approves the group's deposit (role 1), payment KEM version
 //! (2) or published request (3). `scaas-ua` rebuilds every digest from the named fields, signs only what the seed built and
-//! verifies the member. UNAUDITED.
+//! verifies the member. Kept here, sealed under the UA, are the role-2 attestations this cosigner approved, the only evidence of who
+//! made a version (PQP-0117). UNAUDITED.
 use super::door::{free, set, Handle, Restricted, Tier, W};
+use super::records::{hashed, keep, open, Kind, Name, PqzShelf};
+use crate::confidential::pool_shelf::stored;
 use crate::text::hex;
 use crate::SdkError;
-use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+use scaas_ua::facade::pqz_pool::{PqzPoolHandles, PqzPoolRecordScope};
 use scaas_ua::wallet::Signer;
 use serde_json::{json, Value};
 
@@ -197,12 +200,72 @@ pub(crate) fn check(g: &Group, asked: &Asked<'_>, a: &Value) -> Result<Custody, 
     }
 }
 
-/// The version of the role-2 attestation `a` this cosigner approves and keeps, checked again first; the caller seals `a` under it.
-pub(crate) fn approve_version(g: &Group, record: &Value, a: &Value) -> Result<u64, SdkError> {
+/// The version of the role-2 attestation `a` this cosigner approves, checked again first.
+fn approve_version(g: &Group, record: &Value, a: &Value) -> Result<u64, SdkError> {
     let c = check(g, &Asked::KemVersion(record), a)?;
     c.member.ok_or(SdkError::CustodyAttestationRefused)?;
-    let v = record.get("version").ok_or(SdkError::Argument)?;
-    crate::op::dec(v)?
+    number(record, "version")
+}
+
+fn prefix(version: u64) -> String {
+    format!("kem-{version}-")
+}
+
+/// Keeps the role-2 attestation `a` this cosigner approves for the version `record`, on `at` of the `msig`'s own scope; another one of the
+/// version stands beside it.
+pub(crate) async fn keep_version(
+    at: &PqzShelf<'_>,
+    h: &Handle,
+    g: &Group,
+    record: &Value,
+    a: &Value,
+) -> Result<(), SdkError> {
+    let version = approve_version(g, record, a)?;
+    // the check held both to the record and to a member's id
+    let of = |k: &str| a.get(k).and_then(Value::as_str).ok_or(SdkError::Internal);
+    let id = format!("{}{}", of("recordDigest")?, of("member")?).to_ascii_lowercase();
+    let key = format!("{}{}", prefix(version), hashed(&id));
+    let kind = (Kind::Attestation, key.as_str());
+    keep(at, h, &PqzPoolRecordScope::Ua, kind, a).await
+}
+
+/// The role-2 attestations this cosigner kept of `version`. One that does not open is a store fault.
+async fn kept_of(at: &PqzShelf<'_>, h: &Handle, version: u64) -> Result<Vec<Value>, SdkError> {
+    let of = stored(at).await?;
+    let mut out = vec![];
+    for n in of.names()? {
+        let ours = matches!(&n, Name::Record { kind, key }
+            if *kind == Kind::Attestation as u8 && key.starts_with(&prefix(version)));
+        if ours {
+            let sealed = of.get(&n).await?.ok_or(SdkError::VaultFormat)?;
+            out.push(open(h, Kind::Attestation, &PqzPoolRecordScope::Ua, &sealed)?);
+        }
+    }
+    Ok(out)
+}
+
+/// [`check`] of the published request `record` against the attestations this cosigner itself kept, never one handed with it.
+pub(crate) async fn check_request(
+    at: &PqzShelf<'_>,
+    h: &Handle,
+    g: &Group,
+    record: &Value,
+    (registered, reads_agreed): (W, bool),
+    a: &Value,
+) -> Result<Custody, SdkError> {
+    let version = number(record, "kemVersion")?;
+    let kept = kept_of(at, h, version).await?;
+    let asked = Asked::Request {
+        record,
+        registered,
+        reads_agreed,
+        kept: &kept,
+    };
+    check(g, &asked, a)
+}
+
+fn number(record: &Value, k: &str) -> Result<u64, SdkError> {
+    crate::op::dec(record.get(k).ok_or(SdkError::Argument)?)?
         .try_into()
         .map_err(|_| SdkError::Argument)
 }

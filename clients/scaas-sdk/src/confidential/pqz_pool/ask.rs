@@ -29,9 +29,12 @@ pub(crate) struct Lean {
     pub caps: BTreeMap<W, (usize, u64, u64)>,
 }
 
-/// The entries whose request `scaas-ua` can name whole and whose own signature authenticates it. A payment's names no auditor yet, which
-/// its statement binds: it stays `at-send`.
-const AT_REQUEST: [&str; 4] = [
+/// The entries whose own signature authenticates their request. The taxed payment's row does not ask here yet: it stays `at-send`.
+const AT_REQUEST: [&str; 8] = [
+    "mtxConfidentialTransferSingle",
+    "mtxConfidentialTransferSingleCompact",
+    "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact",
     "mtxUnshield",
     "mtxUnshieldUnwrap",
     "mtxPoolDepositHidden",
@@ -290,7 +293,7 @@ impl Ask {
             }
         }
         for (n, ua, action, asked) in said {
-            let abi = lean.paths.endpoints.contains_key(&ua) && asked == Some(Encoding::Json);
+            let abi = asked == Some(Encoding::Json);
             match action {
                 Action::FixRequest | Action::EndStatement | Action::EndProof => kept.ended.push(ua),
                 Action::AskInAbi if !abi => kept.ended.push(ua),

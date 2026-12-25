@@ -193,7 +193,12 @@ impl Sim {
         if self.creator {
             h.sponge(2, &[n.at.into()], &n.rho)
         } else {
-            h.two(10, &[n.at.into()], &n.rho, &derived(by, &self.t(), Line::Nk))
+            h.two(
+                10,
+                &[n.at.into()],
+                &n.rho,
+                &derived(by, &self.t(), Line::Nk),
+            )
         }
     }
     pub fn request(&self, version: u64, k: u32) -> PqzPoolRequest {

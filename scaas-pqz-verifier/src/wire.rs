@@ -415,7 +415,7 @@ fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), String
 /// payment's ([`tax_row`]); each outcome and the pending answer in both encodings; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     use crate::lean::{
-        note_in, pay_with_tax, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
+        note_in, pay_with_tax, pending, request, result_abi, result_json, Outcome, Verdict, CODES,
     };
     let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
     let signer: Value = serde_json::from_str(SIGNER).unwrap();
@@ -423,8 +423,7 @@ fn lean() -> Value {
     for r in signer["verifyRequests"].as_array().unwrap() {
         let mut body = r["request"].clone();
         body["requestSig"] = json!({"keyData": "0x", "signature": x(0x77, 65), "members": []});
-        serde_json::from_value::<Request>(body.clone())
-            .unwrap_or_else(|e| panic!("{}: {e}", r["name"]));
+        request(&body).unwrap_or_else(|e| panic!("{}: {e}", r["name"]));
         let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
         if r["class"] == "poolNoteIn" {
             let (abi, id) = note_in(&row["body"]).unwrap();
