@@ -79,7 +79,7 @@ Change (controller 2026-12-19, the L2 build's re-review R2-1, items 2 and 3 of t
 |---|---|---|
 | `n2048-kmax1024` | 9,486,131 (release faces; forge 9,483,021) -> 9,487,000 | 9,485,000 -> **9,864,000** |
 | `n2304-kmax4096` | 9,700,165 (forge 9,697,127) -> 9,701,000 | 9,699,000 -> **10,078,000** |
-| `n2560-kmax16384` | 10,361,572 (forge 10,358,474) -> 10,362,000 | 10,360,000 -> **10,739,000** |
+| `n2560-kmax16384` | 10,361,572 (forge 10,358,474) -> 10,362,000; since 10,362,182 -> 10,363,000 (the named auditor's words, controller 2026-12-25) | 10,360,000 -> **10,739,000**, since **10,740,000** |
 | `n2816-kmax65536` | no pool: 4,650,000 unmoved; since 4,665,000 (owner 2026-12-25, as above) | 4,650,000 -> **5,027,000**, since **5,042,000** |
 
 **Admission that flips at `n2304-kmax4096` with this Change and the previous one** (accepted -> refused `PqzVerifierGas`; the bound before the re-review R2-1 at 9,699,000 against today's, `MSIG_SLOT_GAS` a slot and 21 `A`, at 10,078,000; `n`-of-`n` quorums to eight members at the deployed caps, written by `script/pqz/verifier_admission.py`, whose whole output, with the holders of [CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016)'s Change of this date, is [the run file](../../smartcontracts/evm/runs/2026-12-20-pqz-verifier-admission.txt)). No single key in either configuration (the cached `mldsa65` keeps 575,852 of headroom). With ML-DSA checked in Solidity, 44 of 308 admitted quorums (264 stay); with ML-DSA on its precompile, 434 of 4,013 (3,579 stay), each named in the run file. Recorded under R5 (the owner's ruling of 2026-12-19: a flip is recorded, not a stop).
