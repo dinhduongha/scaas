@@ -529,7 +529,12 @@ a lease that journaled a transaction** (`leased → signed`; Change 2026-12-26, 
 is SPECIFIED, not built). A lease put back with zero sends is no attempt: a refusal the lane names as one that may lift
 ([NODE-LANE-0009](#NODE-LANE-0009)'s `queued` classes, `AUDITOR_REFUSED` and a waiting `AUDITOR_KEY_MOVED` among them), a
 transport or read failure, a digest in flight elsewhere. Such a job waits until its `validUntil` or a spent nonce and is
-never ended by the cap: a payment refused for its auditor may still land with the same bytes (ABS-0012). Each family doc keeps its own code → class table (Hedera, Aptos,
+never ended by the cap: a payment refused for its auditor may still land with the same bytes (ABS-0012). A job whose own
+row never reaches `signed` (a direct public-wraps job: its sends are rows of their own) counts none. **Until the durable
+door is built** (plan SH-1) the store counts every lease and takes the count back on a put-back the lane marks uncounted
+(`attempt_count − 1`; [job-api.md](job-api.md#states) states that built form in its states table and two notes); the
+build moves the count to `leased → signed` and drops the uncounted put-back with it, since a count taken back from a
+lease that added none would go below 0, and changes those lines with the code. Each family doc keeps its own code → class table (Hedera, Aptos,
 Solana, Cosmos, Soroban, Sui, GRAM). A genuinely transient billed failure costs the payer a re-sign after two tries.
 
 <a id="grief"></a><a id="NODE-LANE-0015"></a>**NODE-LANE-0015** — **Per-subject grief score, node-wide, every family.**
@@ -597,7 +602,7 @@ intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per 
 subject nonce: its consumption read is its own record, also while it waits ([NODE-JOB-0031](job-api.md#NODE-JOB-0031); SPECIFIED). After the consumption
 check, a simulation revert that a later block may lift on a regulated token (`Frozen`, `TokenPaused`, `NotEligible`,
 `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of a party not the job's subject) is a named refusal: `queued` with `REGULATED_REFUSED:
-<error>`, never `dead` while the payload may still land; expiry or the attempt cap ([NODE-LANE-0014](#NODE-LANE-0014)) ends it
+<error>`, never `dead` while the payload may still land; expiry ends it, never the attempt cap ([NODE-LANE-0014](#NODE-LANE-0014))
 (BUILT, ua-mtx-merge T35; regulated-kinds spec §7). A wrapped hybrid's wrap-limit refusal (`WrapLimitExceeded`,
 `WrapCapExceeded`, `UnwrapAboveNetWrapped`, `WrapperNotListed`, `UnwrapperNotListed`: a window ends, a member is added, a
 redeemer is granted, a later wrap raises the entitlement) is the same class: `queued` with `WRAP_LIMIT_REFUSED: <error>`,
@@ -624,8 +629,8 @@ never `dead` (BUILT, branch `ua-mtx-wraplimit`, group 3l; wrap limits spec 2026-
 | `RoleNotContract(bit, account)`, `RoleHolderLevelInvalid(level)` | the router's `mtxSetRoleHolderLevel` (CTR-GOV-0038; BUILT, `submit::tests::role_holder_level_verdicts`) | `dead`, by name; a spent nonce is `consumed` first, an unreadable one waits `queued` |
 
 Two rows are a **rule change**: before 3zb + 3zc no supply-cap and no grant refusal had a class here, so a wrap or a mint
-above `maxSupply` (`MaxSupplyExceeded`) and a mint whose window was spent went `dead`; now they wait in the queue (expiry or the
-attempt cap ends them). `GrantExhausted(3)`
+above `maxSupply` (`MaxSupplyExceeded`) and a mint whose window was spent went `dead`; now they wait in the queue (expiry ends them, not the
+attempt cap). `GrantExhausted(3)`
 on any other op, and `GrantNotReady` of another bit, keep their `dead` verdict. A wrong chain word (`ChainUidMismatch`) on any op
 stays `dead` by name. Such a refusal is no billed failure, so it never counts in the grief
 score ([NODE-LANE-0015](#NODE-LANE-0015), not built). One classifier holds every class of this section and the PQZ ones

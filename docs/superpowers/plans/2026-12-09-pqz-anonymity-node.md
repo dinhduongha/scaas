@@ -311,8 +311,10 @@ The review of the written text by a fresh Fable agent (Task 1's Step 4) is still
 ### SH-1: the durable EVM door
 
 **Files:** Modify `N/gateway.rs` (`post_op`, `post_ua_metatx`, `enqueue`, `get_intent`, `gateway_origin`),
-`N/external_pull.rs` (`OwnQueue`, `GATEWAY_NAMESPACE`), `N/submit.rs`, `N/main.rs`, `N/store/mod.rs` and
-`N/store/sqlite.rs` (the queue query, the expired rows, the cap per chain); the in-memory feed that is replaced moves
+`N/external_pull.rs` (`OwnQueue`, `GATEWAY_NAMESPACE`), `N/submit.rs`, `N/adapter.rs` (the family lanes' round: the
+expiry step in front of the breaker's gate, the read past skipped rows), `N/main.rs`, `N/store/mod.rs` and
+`N/store/sqlite.rs` (the queue query, the expired rows, the cap per chain, the hashes of a nonce, the attempt count);
+the in-memory feed that is replaced moves
 to `scaas-node/legacy/` (backup, not delete); Test in those modules, `N/store/tests.rs` and `scaas-node/tests/e2e.rs`.
 
 **After SH-2** (review of 2026-12-25, S-1): the built `job.kind` check refuses `ua_metatx`, the doors' main kind, so the
@@ -338,12 +340,26 @@ its paragraphs, and a property it states that is not repeated here is required t
   chains; the built `/v1/ops` door takes the same count;
 - the lease ([its paragraph](../../node/gateway.md#door-lease)): a lane is offered only rows it may send (the hint,
   the hold and the deadline in the store's query); rows are offered by their last entry into `queued`, then `uid`, so
-  a row put back goes behind the rows that entered before it; at lease the consumption read comes first; each round
-  the chain's lanes end the expired `queued` rows after the consumption read; a put-back with zero sends is no attempt;
+  a row put back goes behind the rows that entered before it; a row whose digest or call key is in flight is skipped
+  before the claim, with no write, and the lane reads past it; at lease the consumption read comes first;
+- the expiry step: each round, whatever its breaker and its room in flight, a lane ends the expired `queued` rows it
+  may lease, after the consumption read and **through a lease** (`queued → leased → consumed` or `dead`): the store's
+  transition table and `tests/api/transitions.json` do not change; rows that stay unreadable do not hold the step (of
+  *k* expired rows each is read within ⌈*k* / window⌉ rounds); a row with no consumption read, or whose work cannot be
+  built, ends `dead` with no read;
+- the attempt count ([NODE-LANE-0014](../../node/submit-lanes.md#NODE-LANE-0014)): `attempt_count` grows at
+  `leased → signed` only; the uncounted put-back (`Fields::uncounted`, the `attempt_count − 1` write) leaves the store
+  with it, and the tests that pin the old figures move, old → new in the commit;
 - two posts of one digest with different bytes leave one row, the second answered `200`; an item bound to a relayer is
   simulated at intake from the lane its hint names;
 - a `queued` or `leased` row past `valid_until` is `dead` ("expired before submit"); a `signed` or `broadcast` row is
-  never `dead` by the clock, only at its gap-filler's receipt; no gateway route cancels a row;
+  never `dead` by the clock and leaves that state for `queued` only by a receipt at its outer nonce
+  ([in flight](../../node/gateway.md#door-in-flight)): its own transaction's receipt settles it, only the gap-filler's
+  puts it back, and from the gap-filler's row on only gap-fillers are sent at the nonce; no gateway route cancels a row;
+- every hash at a door row's outer nonce (the first, each replacement, the gap-filler) is a `pool_nonce_tx` row
+  committed before that hash is sent; at start the lane tracks all of them, and a journaled row whose transaction the
+  chain does not show is gap-filled and waits for the receipt, never requeued at start; a used nonce with no receipt
+  is read nonce first, then every kept hash's receipt again at the same node;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
   transitions and recovers its live rows at start; nothing is broadcast without a committed `signed` row holding the
   lane, the outer nonce and the transaction hash (NODE-GEN-0002);
@@ -357,12 +373,23 @@ its paragraphs, and a property it states that is not repeated here is required t
   `evm_door_item_survives_a_restart_before_broadcast` (today the item is lost: the red);
   `evm_door_second_post_answers_200_one_row` with `…_of_a_mined_row_answers_200_zero_simulations`;
   `evm_door_at_the_live_job_cap_answers_quota_nothing_inserted`; `evm_door_store_failure_answers_503_nothing_queued`;
-  `expired_queued_row_is_dead_a_signed_one_only_at_its_gap_filler`; `evm_door_digest_live_once_across_door_and_pull`;
+  `expired_queued_row_is_dead_a_signed_one_is_queued_only_at_its_gap_filler`; `evm_door_digest_live_once_across_door_and_pull`;
   `evm_lane_journals_in_the_store_before_send`; `intents_route_answers_an_evm_door_row` beside
   `…_404_for_a_job_of_another_origin`; `pulled_job_unchanged`; the lease:
-  `row_hinted_to_another_lane_is_not_offered`; `ten_waiting_rows_do_not_hold_the_window` (ten rows put back under a
-  named refusal, an eleventh inserted after: it is leased in the next round); `put_back_row_goes_behind_older_entries`;
-  `expired_row_never_leased_ends_dead_or_consumed` (a spent nonce `consumed`, an unreadable one left `queued`);
+  `row_hinted_to_another_lane_is_not_offered`; `ten_waiting_rows_do_not_hold_the_window` (a window of rows put back
+  under a named refusal, one more inserted after: the window's rows are offered once more, then the new row is leased,
+  in the round after next; ordered by `uid` alone it is never leased); `put_back_row_goes_behind_older_entries`;
+  `row_with_its_digest_in_flight_is_skipped_and_read_past`;
+  `expired_row_never_leased_ends_dead_or_consumed` (a spent nonce `consumed` through a lease, an unreadable one left
+  `queued` with no write; `tests/api/transitions.json` byte-identical);
+  `expiry_step_runs_with_the_breaker_open_and_no_room` (the EVM lane and a family lane);
+  `unreadable_expired_rows_do_not_hold_the_expiry_step` (a window of unreadable rows, one readable behind them: it ends
+  within two rounds); `expired_row_without_a_consumption_read_or_buildable_work_is_dead`;
+  `refused_re_fill_then_first_transaction_mined_gives_mined` (the row `broadcast` in between) beside
+  `…_then_the_gap_filler_mined_gives_queued`; `replaced_row_after_a_restart_settles_by_its_first_hash` (H1 replaced by
+  H2, restart, H1 mined: `mined` with H1; H1 reverted: the consumption read, then `reverted` or `consumed`; a `PqChat`
+  record: `reverted`, never left `broadcast`); `signed_row_unseen_at_start_is_gap_filled_and_waits`;
+  `attempt_is_counted_at_signed_only` (five put-backs with zero sends: `attempt_count` 0);
   `consumption_is_read_before_the_deadline_and_the_simulation`; `one_chain_at_its_cap_leaves_another_chain_open` (the EVM door) and
   `ops_door_cap_is_per_chain` (the built `/v1/ops` door: a family chain at its cap answers `429 QUOTA`, another
   chain's post is taken; before this build the cap was the namespace's over all chains);
@@ -374,11 +401,15 @@ its paragraphs, and a property it states that is not repeated here is required t
 - [ ] **Step 6: Mutants:** `door-202-before-commit`; `door-second-post-new-row`; `lane-send-before-journal`;
   `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`;
   `queue-query-without-the-hint`; `queue-ordered-by-uid`; `expired-row-dead-without-the-consumption-read`;
-  `cap-counted-over-all-chains`; each killed by its test.
+  `cap-counted-over-all-chains`; `expiry-step-behind-the-breaker`; `row-queued-before-the-gap-filler-receipt`;
+  `replacement-hash-not-kept`; `attempt-counted-at-lease`; each killed by its test.
 - [ ] **Step 6a:** the note for clients and operators in `D/ops.md` §14, written by the code's writer with this
   commit: `202` gains `intent_id`; a repeat is `200` with the row's state, a `dead` or `reverted` row included, until
   the row is purged; a wallet whose row ended so signs again; `429 QUOTA` is per chain, on `/v1/ops` too, and the
-  store's bound is the cap times the configured chains.
+  store's bound is the cap times the configured chains. With the same commit the writer brings `D/job-api.md`'s lines
+  on the attempt count to the built form: the states table's lease row (`attempt_count + 1`) and its put-back row, and
+  the two notes that a put-back writes `attempt_count − 1` (at NODE-JOB-0022's "Attempts" and at the direct
+  public-wraps job).
 - [ ] **Step 7: Commit** `pool-node SH-1: the durable EVM door`.
 
 ### SH-2: the store migration
@@ -395,7 +426,11 @@ before SH-1:
 - `job.valid_until_block`, 32 bytes big-endian, NULL for every job that has no block bound; compared bytewise as a
   number;
 - `pool_spend_claim` and `pool_nonce_tx` as the rule writes them, `restore_epoch` taken from the store's identity
-  (`mark_restored`);
+  (`mark_restored`); `pool_nonce_tx` holds the hashes of every journaled EVM door row, not of pool jobs alone (SH-1
+  writes them; the name is kept, NODE-STO-0011 and both pool specs use it);
+- the index of the door's queue order (the chain, the namespace, `queued`, the time of the row's last entry into
+  `queued`, `uid`) is created with the rebuilt `job`; that time is `job.updated_at`
+  ([store.md](../../node/store.md#door-store) says why it serves and when it would not);
 - `chain.pool_max_valid_for_secs` (default 2,592,000) and `namespace.pool_work_per_minute` (default 6, `~gateway`
   included), imported from `node.toml` at start as every row of [NODE-STO-0003](../../node/store.md#NODE-STO-0003)
   is; **(admin API)** the same two validated by the admin route;
@@ -407,7 +442,7 @@ The tables only one pool uses are that pool's own migration, in its own plan.
 
 - [ ] **Step 1: Write the failing tests:** `block_bound_2_pow_63_and_above_2_pow_64_stored_and_compared` (the rule's
   pin); `claim_second_insert_refused_by_constraint` beside `…_another_class_or_token_inserted`;
-  `nonce_tx_rows_keep_every_hash_and_kind`; `migration_on_a_populated_store_keeps_rows` (with `job`'s indexes present after it);
+  `nonce_tx_rows_keep_every_hash_and_kind`; `migration_on_a_populated_store_keeps_rows` (with `job`'s indexes present after it, the queue order's among them);
   `ua_metatx_row_inserted_with_its_digest_refused_without`;
   `pool_settings_default_and_imported`.
 - [ ] **Steps 2–4:** red; implement; `../scripts/capped cargo test store::`; clippy.

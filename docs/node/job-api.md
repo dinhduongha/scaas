@@ -627,8 +627,9 @@ node's, for every consumer. **UNAUDITED.**
   origin key. So a post of a proof-carrying PQZ entry whose highest-generation `~gateway` row is `dead` is a first
   post, whatever its bytes: the door's own fill and simulation run; passed, it is inserted under the next origin
   generation ([NODE-JOB-0004](#NODE-JOB-0004), unchanged: the lower generation is terminal); refused, the door answers
-  that refusal and inserts nothing; a post while the highest generation's row is live answers `200` with its state
-  (the same bytes) or the mismatch (another verdict), as today, and inserts nothing. The door chooses the generation
+  that refusal and inserts nothing; a post while the highest generation's row is live answers `200` with its state,
+  the same bytes or not (another verdict, another signature: the stored payload is neither compared nor replaced,
+  [NODE-GW-0011](gateway.md#NODE-GW-0011) "Deduplication"), and inserts nothing. The door chooses the generation
   (the highest row `dead`: its generation + 1; otherwise that row's) inside the insert's transaction, so two posts
   at once make one row and the second answers as a post onto a live row. **The same holds for
   every door-A pool entry of both designs, signed or not** (Change 2026-12-25; the pool node specs' PQP-0129, PQP-0169,

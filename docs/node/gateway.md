@@ -241,7 +241,8 @@ second mechanism, and the in-memory queue leaves the build.
   the wallet reads the result on chain), and
   against a pulled job, which has no store row while the legacy pull path lasts, by the chain's in-flight set at lease: of a
   door row and a pulled job with one digest or one call key, the second to be leased is not sent while the first is in
-  flight, and a door row held back this way returns to `queued`.
+  flight: a door row held back this way is skipped before the claim, so it stays `queued` with no write, no attempt and
+  its place kept, and the lane reads past it ([the lease](#door-lease)).
 - **The bound of the queue.** The `~gateway` namespace's `max_live_jobs` ([store.md](store.md#schema); default 10,000), read
   in the insert transaction and **counted per chain**: a chain holds at most that many live `~gateway` rows, of this door
   and of `/v1/ops` together; at the cap the answer is `429 QUOTA` and nothing is inserted. One chain's backlog never
@@ -258,37 +259,76 @@ second mechanism, and the in-memory queue leaves the build.
   leased; the properties hold for every lane that takes `~gateway` rows, the family lanes' too:
   - *Offered.* The queue call gives a lane only rows it may send: `queued`, not held, `valid_until` not passed,
     `lane_hint` empty or the lane's own label. The filter is in the store's query, before the window's limit: a row
-    hinted to another lane, or to a lane whose breaker is open, never takes a place in this lane's window.
+    hinted to another lane, or to a lane whose breaker is open, never takes a place in this lane's window. A row the
+    lane skips because its digest or call key is in the chain's in-flight set takes no place either: the lane reads
+    on past it, at most as many rows further as the set holds entries (bounded by the lanes' `max_inflight`,
+    [NODE-LANE-0024](submit-lanes.md#NODE-LANE-0024)). Only a digest that enters the set between the read and the
+    claim costs a lease and a put-back.
   - *Order.* By the time the row last entered `queued` (its insert, or its last put-back), oldest first, then by `uid`.
     A row put back goes behind every row that entered `queued` before the put-back: a row that entered at time *t* is
     offered before any row put back after *t*. Rows that wait under a named refusal therefore take turns with the rest
-    and cannot hold the window; a write that is no entry into `queued` does not move a row's place.
+    and cannot hold the window; a write that is no entry into `queued` does not move a row's place. **Accepted cost:**
+    a new row is offered after every row that entered `queued` before it, waiting ones included, so it waits one
+    round more for each window of them.
   - *At lease*, in this order: the consumption read ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009): a spent nonce is
     `consumed`; an unreadable one puts the row back, no verdict), the deadline, the guard, the simulation.
-  - *A row never leased still ends.* Each round, before it polls, a lane takes the chain's `queued` `~gateway` rows whose
-    `valid_until` passed, oldest first, at most one window of them, whatever their hint or hold, and ends each after
-    the consumption read: spent, `consumed`; not spent, `dead` "expired before submit"; unreadable, left for the next
-    round. The step is the store's compare-and-set from `queued`, so two lanes ending one row end it once. No row stays
-    live past its deadline for want of a lease, so expired rows never fill the cap.
+  - *A row never leased still ends.* Each round a lane takes the chain's `queued` `~gateway` rows whose `valid_until`
+    passed and that it may lease (not held, the hint empty or its own label), oldest first, and ends each **through
+    a lease**, after the consumption read: spent, `queued → leased → consumed`; not spent, `queued → leased → dead`
+    "expired before submit"; unreadable, no write, and the row is left for a later round. The store has no step from
+    `queued` to `consumed` for these rows and gets none: the transitions the clients share
+    ([job-api.md](job-api.md#states)) stay as they are, and the `queued → leased` compare-and-set makes two lanes
+    end one row once. The step sends nothing, so it runs whatever the lane's breaker and its room in flight, apart
+    from the poll. A round makes at most one window of consumption reads and goes on where the round before
+    stopped, so rows that stay unreadable do not hold the step: of *k* expired rows each is read within
+    ⌈*k* / window⌉ rounds. Two rows end with no read: one whose work cannot be built from its payload is `dead`
+    "bad payload", and one that has no consumption read (no subject nonce the node reads: a `PqChat` topic record,
+    a family operation whose adapter names none) is `dead` "expired before submit". A row hinted to a lane the node
+    does not run waits for that lane, since only it may lease the row. No other row stays live past its deadline for
+    want of a lease, so expired rows do not fill the cap.
   - *Waiting is not an attempt.* A row put back with zero sends is not counted against the attempt cap
     ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): it waits until its deadline or a spent nonce.
 - **The journal.** The EVM lane takes door rows by the store's `queued → leased` step under its lane label and reports by the
   store's transitions. `leased → signed`, with the lane, the outer nonce and the transaction hash, commits before
-  `eth_sendRawTransaction` ([NODE-GEN-0002](README.md#NODE-GEN-0002), [the journal](submit-lanes.md#journal)); a
-  replacement's hash is written before it is sent. No row, no send.
+  `eth_sendRawTransaction` ([NODE-GEN-0002](README.md#NODE-GEN-0002), [the journal](submit-lanes.md#journal)). **Every
+  hash at the row's outer nonce is kept:** the first, each replacement and the gap-filler are rows of `pool_nonce_tx`
+  ([NODE-STO-0011](store.md#NODE-STO-0011): kind `operation` or `gap_filler`, the table's columns and rules as stated
+  there), each committed before that hash is sent, the first in the `leased → signed` transaction, and kept until a
+  receipt at that nonce. `job.tx_hash` holds the latest hash only and is what the status route shows. The table keeps
+  its name; it holds the hashes of every journaled EVM door row, a pool job's or not. No row, no send.
+- <a id="door-in-flight"></a>**In flight.** A `signed` or `broadcast` row has a transaction of this node that may
+  land. It leaves that state for `queued` only once its outer nonce is taken, by a receipt at it (or by the unknown
+  transaction of the last case below), whatever is decided for the nonce meanwhile. A passed deadline, or a replacement that the guard or the fill refuses, gives the nonce to the gap-filler
+  ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)): its `gap_filler` row is that decision, the reason is written to
+  the job row with it, only gap-fillers are sent at the nonce from then on, a restart included, and the row stays
+  `broadcast` beside them. The receipt of one of the row's own transactions, the first or any replacement, settles
+  it: `mined`; reverted, the consumption read, then `consumed`, `reverted`, or `queued` where the lane's rules name
+  that revert as one that may lift. **Only the gap-filler's receipt puts a row that did not land back in `queued`**,
+  under the stored reason, its deadline passed or not; there it is leased again or ended by
+  [the lease](#door-lease)'s rules, after the consumption read. A subject nonce read as spent while the row is in
+  flight is `consumed` at once: that is final whichever transaction lands. A lane nonce found used with no receipt
+  of a kept hash (the lane's key signed outside this node) is read in this order at one node: the nonce, then every
+  kept hash's receipt again; still none, the row returns to `queued` and its next lease decides (the consumption read,
+  or the simulation for a row that has none).
+  So a `queued` row never has a transaction of this node that can still land.
 - **A restart.** Every accepted item is in the store, so a restart loses none. A `queued` row is leased again at its lane's first
   round (a door row has no cancel to wait for; `lease_hold_after_start_secs` is the job API's). A `leased` row has no journal entry, so nothing was sent for it: it returns to `queued`. A
-  `signed` or `broadcast` row is read by its lane at start with its nonce and hash and tracked from there, as the family
-  lanes' rows and the `~node` rows are; it is never requeued or ended at start, and it settles by the receipt of one of its
-  hashes or of the gap-filler at its nonce ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)). What a restart does not keep
+  `signed` or `broadcast` row is read by its lane at start with its nonce and every hash kept for that nonce and tracked
+  from there, as the family lanes' rows and the `~node` rows are. It is never requeued or ended at start, also when the
+  chain shows none of its transactions: its nonce is gap-filled and the row waits for the receipt (the legacy pull
+  path's cold start puts such a job back in the queue at once; a door row does not). It settles as
+  [in flight](#door-in-flight), by the receipt of any of its hashes: a replacement or a first transaction that landed
+  before the restart is found by its own hash, never reported from the used nonce alone. What a restart does not keep
   is what its own rule keeps in memory: the buckets of NODE-GW-0001 (d) and NODE-GW-0009, the [UA record cache](#ua-cache).
 - **Expiry and cancel.** No gateway route cancels a door row, and none is specified: the door knows no caller to cancel for.
   The subject's cancel is the contract's (`cancelMetaNonce`, [job-api.md](job-api.md#cancel)), and the lane's consumption
   check then ends the row ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)). A `queued` or `leased` row whose `valid_until`
   passed is `dead`, "expired before submit", after the consumption read (a spent nonce is `consumed`, [the lease](#door-lease)):
-  it has no journal entry, so no transaction of this node can land for it. A
-  `signed` or `broadcast` row is never `dead` by the clock: its nonce is gap-filled, and the row is `dead` only at the
-  gap-filler's receipt, or `mined`, `reverted` or `consumed` if one of its own hashes or another sender's lands first
+  no transaction of this node can land for it, since it was never journaled or a receipt took its outer nonce
+  ([in flight](#door-in-flight)). A
+  `signed` or `broadcast` row is never `dead` by the clock: its nonce is gap-filled and the row stays `broadcast`; it is
+  `mined`, `reverted` or `consumed` if one of its own transactions or another sender's lands first, and at the
+  gap-filler's receipt it returns to `queued`, where the expiry above ends it
   (never `dead` while a transaction may still land). A terminal row is purged by the store's retention
   ([job-api.md](job-api.md#states)); from then on the status route answers `404`. **For a client:** a repeat of the same
   bytes is `200` with the row's state, a `dead` or `reverted` row included, until the row is purged, and is never queued
@@ -309,7 +349,9 @@ item accepted and not yet sent survives a restart and lands; a second post answe
 once across the door and the pull path; nothing is sent without a committed `signed` row; the status route answers an EVM
 door row and `404` for a row of another origin; a pulled job is unchanged; a row hinted to another lane is not offered; a
 row put back is offered behind the rows that entered `queued` before it; an expired row that was never leased ends, `consumed`
-when its nonce is spent; one chain at its cap leaves another chain's door open.
+when its nonce is spent, through a lease, the shared transitions unchanged; one chain at its cap leaves another chain's
+door open; a row whose re-fill is refused stays `broadcast` and is `mined` when its first transaction lands; a replaced
+row whose first hash landed before a restart is settled by that hash.
 
 <a id="NODE-GW-0009"></a>**NODE-GW-0009** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
 [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`

@@ -411,8 +411,16 @@ creates `job`'s indexes again, in the migration's transaction; no table referenc
 holds jobs reads every row back unchanged, and a `ua_metatx` row without a digest is still refused. PostgreSQL and MySQL
 carry the same two checks in their own migration when those backends are built. Three properties of the same build, each
 with its test in SH-1: the queue query filters by `lane_hint`, hold and `valid_until` and orders by the row's last entry
-into `queued`, then `uid`, served by an index (`updated_at` is that time only if no other write to a `queued` row moves
-it; else a column of its own); a second query gives the expired `queued` rows of a chain, oldest first, bounded; and for
+into `queued`, then `uid`, served by an index the migration creates with the rebuilt `job`. That time is
+`job.updated_at`: the only writes to a `queued` `~gateway` row are its insert and its put-back (`publish` and a
+cancel's hold move `updated_at` too, and neither reaches a `~gateway` row, which is never published and has no cancel);
+a build that brings another write to such a row gives the order a column of its own. A second query gives a lane the
+expired `queued` rows of its chain that it may lease, oldest first, bounded, going on after the last row of the round
+before; such a row ends through a lease, so no transition is added to the store's table or to
+`tests/api/transitions.json`. `pool_nonce_tx` ([NODE-STO-0011](#NODE-STO-0011)), made by the same migration, holds
+every hash at the outer nonce of every journaled EVM door row, a pool job's or not (the first, each replacement, the
+gap-filler; each row committed before its hash is sent, kept until a receipt at the nonce); `job.tx_hash` stays the
+latest hash, and the table keeps its name. And for
 `~gateway` the count behind `max_live_jobs` is the chain's live rows, not the namespace's over all chains, so the
 store's live `~gateway` rows are at most `max_live_jobs` times the configured chains; the built `/v1/ops` door, which
 writes the same namespace, changes with it.
