@@ -668,14 +668,14 @@ impl Reads {
     }
 
     /// The live operations that hold the lane's nonce.
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn held(&self) -> &[super::state::Row] {
         &self.committed
     }
 
     /// The lane's nonce taken as the operation's own: each that holds it is a refused attempt of the same payment
-    /// ([`super::rebuild::Earlier::opens`]).
-    #[cfg(feature = "zether")]
+    /// ([`super::rebuild::Earlier::opens`]), or the operation is only reviewed.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn opened(mut self) -> Self {
         self.committed.clear();
         self

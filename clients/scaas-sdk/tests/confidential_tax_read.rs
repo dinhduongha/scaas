@@ -30,8 +30,11 @@ use tax_world::*;
 
 const UNVERIFIED: &str = "TAX_READ_UNVERIFIED";
 
+/// The payment's read, kept, then the payment built from it.
 async fn pay(w: &World, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
-    w.s.confidential().prepare_pqz_tax_payment(r).await
+    let cf = w.s.confidential();
+    cf.pqz_tax_fit(r.clone()).await?;
+    cf.prepare_pqz_tax_payment(r).await
 }
 
 fn of(p: &Prepared, k: &str) -> String {

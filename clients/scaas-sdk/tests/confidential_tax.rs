@@ -561,6 +561,7 @@ async fn tax_fit_before_the_proof() {
             .pqz_tax_fit(over("c"))
             .await
             .unwrap()
+            .fit
             .unwrap();
     // the fit's read is the payment's one read
     let reads = w.asked::<confTaxClassesCall>();
@@ -571,7 +572,8 @@ async fn tax_fit_before_the_proof() {
     // an audited payment of a token with an auditor list writes its auditor's word (ABS-0008), one part more
     w.all(|c| set_auditor(c, &ua(4), 1));
     let a = w.s.confidential().pqz_tax_fit(over("d")).await;
-    assert_eq!(a.unwrap().unwrap().total_gas, f.total_gas + 26_000_000);
+    let a = a.unwrap().fit.unwrap();
+    assert_eq!(a.total_gas, f.total_gas + 26_000_000);
 }
 
 /// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.
@@ -785,10 +787,21 @@ async fn stored(w: &World) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_pqz_live_binds() {
     let w = one_node().await;
-    sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    let (op, q) = (sent(&w, p).await, q.unwrap());
+    // its own bytes go out again as they were
+    w.s.op().resend(op.clone(), q).await.unwrap();
+    let bodies = w.nodes[0].lock().unwrap().bodies.clone();
+    assert!(bodies.len() == 2 && bodies[0] == bodies[1]);
     let held = stored(&w).await;
     let (row, tax) = (held["ops"][0].clone(), held["tax"].clone());
     let name = row["payment"].as_str().unwrap().to_owned();
+    // its review goes on, and says what may land and when it no longer can
+    let v = w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
+    let of = v.warnings.iter().find(|f| f.name == "warning.live");
+    let (said, until) = (&of.unwrap().value, row["valid_until"].to_string());
+    assert!(said.contains(&op) && said.contains(&until), "{said}");
     let live = "LaneCommitted";
     for (what, state, detail, stub, want, confirmed) in [
         ("sent", "sent", "Queued", None, live, live),

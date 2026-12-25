@@ -154,7 +154,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async prepare_pqz_unshield / prepare_pqz_unshield_blocking (r: PqzUnshield) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_unshield_unwrap / prepare_pqz_unshield_unwrap_blocking (r: PqzUnshieldUnwrap) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_tax_payment / prepare_pqz_tax_payment_blocking (r: PqzTaxPayment) -> Arc<Prepared>;
-                #[cfg(feature = "pqz")] async pqz_tax_fit / pqz_tax_fit_blocking (r: PqzTaxPayment) -> Option<TaxFit>;
+                #[cfg(feature = "pqz")] async pqz_tax_fit / pqz_tax_fit_blocking (r: PqzTaxPayment) -> PqzTaxReview;
                 #[cfg(feature = "pqz")] async pqz_invoice_offer / pqz_invoice_offer_blocking (chain: String, buyer: String, invoice: IssuedInvoice) -> InvoiceOffer;
                 #[cfg(feature = "pqz")] async pqz_tax_reread / pqz_tax_reread_blocking (payment: String, fee_payee: Option<String>) -> PqzTaxReread;
                 #[cfg(feature = "pqz")] async pqz_tax_confirm / pqz_tax_confirm_blocking (payment: String, confirm: String) -> ();
