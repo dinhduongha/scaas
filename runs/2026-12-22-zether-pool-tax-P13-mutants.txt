@@ -1,0 +1,9 @@
+# P13 mutants at commit 012060931 (name | outcome | test)
+proven-without-the-word | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_confirmation_gate
+a-hidden-deposit-is-sure | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_effective_set_warning
+ragequits-ignored | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_effective_set_warning
+deposits-of-the-newest-pages | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_pending_record_reused
+a-hidden-fee-to-a-stranger-counts | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_announce_fields
+retried-from-the-refused-record | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_auditor_replaced
+a-limit-read-after-the-review-ignored | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_block_read
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
