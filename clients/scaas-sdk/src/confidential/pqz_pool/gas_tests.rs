@@ -64,7 +64,11 @@ fn variant_columns_are_the_generators() {
         assert_eq!(serde_json::json!(names), columns[e.name()], "{}", e.name());
     }
     let rows = table().rows.base;
-    assert_eq!(rows.iter().filter(|r| r.variant.is_some()).count(), 49);
+    // the PQZ kind's rows alone: the Zether pool's entries have variants of their own (ZAP-0080)
+    let pqz = rows
+        .iter()
+        .filter(|r| r.kind == "pqz" && r.variant.is_some());
+    assert_eq!(pqz.count(), 49);
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.
