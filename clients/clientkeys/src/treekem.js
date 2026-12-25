@@ -714,7 +714,8 @@ const ZERO_HASH = `0x${"00".repeat(32)}`;
  *  `accepted`: the signers' registry records): a version above 0 as `{ kemPk, sig }`, `setKemKey`'s signature over
  *  `kemRecordDigest(ua, version, kemPk)`; version 0 (C-7, ua-rs `KemRecord::Registration`) as `{ kemPk, attrs, pop }`, the
  *  registration's attributes committing to `kemPk` (in full, or by `kemPkHash`) and its proof of possession over them (the
- *  registration of a single key: no `msig` members are read, as ua-rs). A key that fails: `TreeKemRecord`. */
+ *  registration of a single key: no `msig` members are read, as ua-rs). A key that fails: `TreeKemRecord`; one the public key
+ *  check refuses (CTR-UA-0079): `KemCheck`. */
 export function recordKey(ua, keyId, rec, uaRecordOf, accepted) {
   if (!Number.isSafeInteger(keyId) || keyId < 0 || !isObj(rec) || !isHex(rec.kemPk) || b(rec.kemPk).length === 0)
     refuse("TreeKemRecord");
@@ -735,6 +736,7 @@ export function recordKey(ua, keyId, rec, uaRecordOf, accepted) {
     }
   } catch (e) {
     notVerifiable(e);
+    if (e?.code === "UAKemCheck") refuse("KemCheck"); // CTR-UA-0079: the key itself, whatever its record says
     refuse("TreeKemRecord");
   }
   return rec.kemPk;

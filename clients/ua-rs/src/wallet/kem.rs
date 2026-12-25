@@ -895,12 +895,18 @@ impl KemRecord {
 }
 
 /// The key of `(ua, version)` if its registry record `rec` authenticates it: the check of `tree_public::kem_record_key`, in every
-/// wallet build (MOK-0005 seals a share only to a key that passed it).
+/// wallet build (MOK-0005 seals a share only to a key that passed it). `None`: it does not; `KemCheck`: the key fails the public
+/// check a record of it runs (CTR-UA-0079).
 #[cfg(feature = "wallet")]
 #[cfg_attr(not(any(feature = "app-core", feature = "pqz")), allow(dead_code))]
-pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Option<Vec<u8>> {
+pub(crate) fn stored_kem_key(
+    ua: &[u8; 32],
+    version: u64,
+    rec: &KemRecord,
+) -> Result<Option<Vec<u8>>> {
+    use crate::{ua_portable, UAError};
     let none = |_: [u8; 32]| None;
-    let ok = match rec {
+    let checked = match rec {
         KemRecord::Version {
             kind,
             key_data,
@@ -908,8 +914,7 @@ pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Op
             sig,
         } => {
             // version 0 is the registration's: `KemVersion` there
-            crate::ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
-                .is_ok()
+            ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
         }
         KemRecord::Registration {
             kind,
@@ -923,15 +928,22 @@ pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Op
             } else {
                 crate::keccak256(kem_pk) == attrs.kem_pk_hash
             };
-            version == 0
+            if version == 0
                 && !kem_pk.is_empty()
                 && committed
                 && crate::derive_ua(*kind, key_data, false).ok() == Some(*ua)
-                && crate::ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
-                    .is_ok()
+            {
+                ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
+            } else {
+                Err(UAError::Unauthorized)
+            }
         }
     };
-    ok.then(|| rec.kem_pk().to_vec())
+    match checked {
+        Ok(()) => Ok(Some(rec.kem_pk().to_vec())),
+        Err(UAError::KemCheck) => Err(Error::KemCheck),
+        Err(_) => Ok(None),
+    }
 }
 
 /// Test-only entry points (feature `vectors`, never in a release build).

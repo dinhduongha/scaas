@@ -966,10 +966,11 @@ pub use super::kem::KemRecord;
 /// The key of `(ua, version)` once its registry record authenticates it, in one call (spec §8 step 5): the registration key
 /// data hashes to `ua`; a version above 0 by its kept signature over `kemRecordDigest(ua, version, kemPk)` under that key; version
 /// 0 by the registration's proof of possession over its committed key (in full, or `kemPkHash`, the key hashing to it).
-/// Anything else, a record of another form than its version included: `TreeKemRecord`. Only a key that passed reaches an
-/// encapsulation (the admission check follows, `KemCheck`).
+/// Anything else, a record of another form than its version included: `TreeKemRecord`; a key the public check refuses
+/// (CTR-UA-0079): `KemCheck`, here or, for one committed by its hash, at the admission check that follows. Only a key that
+/// passed both reaches an encapsulation.
 pub fn kem_record_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Result<Vec<u8>> {
-    match super::kem::stored_kem_key(ua, version, rec) {
+    match super::kem::stored_kem_key(ua, version, rec)? {
         Some(k) => Ok(k),
         None => refuse(TreeError::KemRecord),
     }

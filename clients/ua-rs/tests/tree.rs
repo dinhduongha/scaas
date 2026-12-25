@@ -1896,8 +1896,8 @@ fn tree_refusals_beside_twins() {
     let d_rec = world.record(&add.ua, add.key_id);
     assert!(build(&keys, &mut h0, vec![(add.clone(), d_rec.clone())]).is_ok());
     // bit 255 of pk_X set: X25519 ignores it (encapsulation alone would pass). No record of such a key can be signed or
-    // authenticated (CTR-UA-0079: `UAKemCheck` in the record's own digest), so the build refuses it at its record, before the
-    // admission check behind it (`kem_admission`'s rows: tests/wallet_kem.rs)
+    // authenticated (CTR-UA-0079: `UAKemCheck` in the record's own digest): the build answers that refusal, `KemCheck`, not a
+    // record that is not authentic (`flipped` below)
     let mut bad = kd.kem_pk();
     *bad.last_mut().unwrap() |= 0x80;
     let bad_add = Add {
@@ -1915,7 +1915,7 @@ fn tree_refusals_beside_twins() {
     *kem_pk = bad.clone();
     assert_eq!(
         code(build(&keys, &mut h0, vec![(bad_add, bad_rec)])),
-        "TreeKemRecord"
+        "KemCheck"
     );
     // the registry record check before an encapsulation (spec §8 step 5, codex-1), each refusal beside the twin above: an
     // added key whose record does not authenticate it (its signature flipped), an added key its record authenticates but the
