@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The fixes of the pre-merge review of PQZ pool L4 PR 1 in the taxed payment (T-, S-, L4P1- rows) and in the operation's row
-(O- rows): five of each."""
+(O- rows), and of its fix check (T-4, T-5, T-7, L4P1-01)."""
 
 _P = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 _R = "clients/scaas-sdk/src/confidential/tax_read.rs"
 _S = "clients/scaas-sdk/src/confidential/tax_seller.rs"
 _O = "clients/scaas-sdk/src/op/state.rs"
+_G = "clients/scaas-sdk/src/op/submit.rs"
+_M = "clients/scaas-sdk/src/tax/seller.rs"
 
 
 def _rl4(where, test, edits):
@@ -116,6 +118,62 @@ TASKS["RL4"] = [
             "--lib",
             "a_paid_payments_salts_outlive_the_unused_reads",
             [(_O, ".find(|(_, v)| !of_a_row(v))", ".find(|(_, v)| of_a_row(v) || !of_a_row(v))")],
+        ),
+    ),
+    (
+        "T-4-gateways-refusal-without-its-data",
+        *_rl4(
+            "--test confidential_tax",
+            "tax_rebuild_after_a_gateways_refusal",
+            [
+                (
+                    _G,
+                    "let all = [Some(code.as_str()), data, detail.as_deref()];",
+                    "let all = [Some(code.as_str()), data.and(None), detail.as_deref()];",
+                )
+            ],
+        ),
+    ),
+    (
+        "T-5-refused-statement-is-no-change",
+        *_rl4(
+            "--test confidential_tax",
+            "tax_second_in_flight_refused_then_rebuilt",
+            [(_P, '    "AuthRejected()",\n', '    "AuthAccepted()",\n')],
+        ),
+    ),
+    (
+        "T-7-S-4-payee-read-first",
+        *_rl4(
+            "--test confidential_tax_read",
+            "tax_read_batch",
+            [
+                (
+                    _R,
+                    "let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();",
+                    "let also = ask.also.iter().copied().filter(|s| *s != ask.payee);\n"
+                    "    let sellers: Vec<W> = [ask.payee].into_iter().chain(also).collect();",
+                ),
+                (
+                    _R,
+                    "let mut accounts = sellers.clone();",
+                    "let mut accounts: BTreeSet<W> = sellers.iter().copied().collect();",
+                ),
+            ],
+        ),
+    ),
+    (
+        "L4P1-01-unscaled-price-refused",
+        *_rl4(
+            "--test confidential_tax",
+            "tax_seller_match",
+            [
+                (
+                    _M,
+                    "invoice_net: price.and_then(|p| shielded(p, scale).ok()),",
+                    "invoice_net: price.map(|p| shielded(p, scale)).transpose()?,",
+                )
+            ],
         ),
     ),
 ]

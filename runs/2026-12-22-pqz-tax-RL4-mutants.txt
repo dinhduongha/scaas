@@ -10,3 +10,12 @@ O-1-verdict-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped car
 O-2-any-kinds-target-in-the-lane | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_target_is_of_the_lane_on_a_router_alone
 S-3-a-sent-rows-record-gives-way | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_paid_payments_salts_outlive_the_unused_reads
 10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# RL4 mutants at commit ba757f8d5 (name | outcome | test)
+T-4-gateways-refusal-without-its-data | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_rebuild_after_a_gateways_refusal
+T-5-refused-statement-is-no-change | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_second_in_flight_refused_then_rebuilt
+T-7-S-4-payee-read-first | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read tax_read_batch
+L4P1-01-unscaled-price-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_seller_match
+4 mutants, 3 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# RL4 mutants at commit 6830c486e (name | outcome | test)
+T-7-S-4-payee-read-first | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read tax_read_batch
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
