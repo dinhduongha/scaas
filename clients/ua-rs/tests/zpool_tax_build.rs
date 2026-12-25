@@ -7,6 +7,7 @@ mod zpool_tax;
 #[path = "support/ztax.rs"]
 mod ztax;
 use scaas_ua::facade::tax_read::*;
+use scaas_ua::facade::zether_pool::keys::PoolKeys;
 use scaas_ua::facade::zether_pool::tree::TreeState;
 use scaas_ua::facade::zether_pool::typed::{pay_with_tax, PoolDomain};
 use scaas_ua::facade::zether_tax::*;
@@ -201,6 +202,32 @@ fn zpool_tax_envelope_kem_record_checked() {
         assert_eq!(got, Some(tax(TaxRefusal::RecipientKeyMismatch)), "leg {i}");
     }
     verified(&pay(&h, &l, false, &r, &p).unwrap());
+    // a key the public check refuses, its holder's signature over it good. It is refused before the note is looked at (the index
+    // is no note's here) and before a proof, which builds its circuit's key first
+    let mut x = x;
+    x.bob = over_q(&x.w);
+    p.payee = x.bob.ua;
+    let bad = x.read();
+    let mut good = x.read();
+    good.payment_kem[0] = x.bob.read(2);
+    let string = PoolKeys::vectors_test_string();
+    let (from, pages) = (TreeState::empty(), [&l.leaf[..]]);
+    let mut at = args(&from, &pages, 0, own(&l), false);
+    let mut run = |index: u32, r: &ZetherBuildRead| {
+        at.index = index;
+        let got = h.pay_with_tax(&string, &at, r, &p, &mut KemCache::default(), None);
+        (got.err(), string.vectors_key_builds())
+    };
+    let refused = tax(TaxRefusal::PayEnvelopeKeyUnverified);
+    let (note, builds) = run(9, &good);
+    assert!(
+        note.is_some_and(|e| e != refused) && builds == 0,
+        "no such note"
+    );
+    for index in [9, 0] {
+        assert_eq!(run(index, &bad), (Some(refused.clone()), 0));
+    }
+    assert_eq!(run(0, &good), (None, 1), "control: the good key it signed");
 }
 
 /// What the note does not hold, and a link the token cannot have.
