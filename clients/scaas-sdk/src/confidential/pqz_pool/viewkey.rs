@@ -14,6 +14,7 @@ use super::scan::{
     self, word32, On, PqzAnonAspLists, PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest,
 };
 use crate::confidential::pool_shelf::{Scope, Shelf};
+use crate::confidential::receive::AnonDedication;
 use crate::confidential::words::PURPOSE;
 use crate::op::{evm, final_block};
 use crate::text::hex;
@@ -286,23 +287,18 @@ pub struct PqzAnonViewScope {
     pub version: Option<u64>,
 }
 
-/// A payment KEM version dedicated to one pool (PQP-0126).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[serde(deny_unknown_fields)]
-pub struct PqzAnonDedication {
-    pub chain_uid: String,
-    pub token: String,
-    pub version: u64,
-}
-
 /// What a registered version is for.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonVersionUse {
+    /// to this pool alone; for one of the chain asked about, `point` the block its key landed at (absent when the logs are not
+    /// served) and `earlier` the shared versions listed before it, under which the token may have received: display data the
+    /// wallet has and an imported key does not
     Dedicated {
         chain_uid: String,
         token: String,
+        point: Option<u64>,
+        earlier: Vec<u64>,
     },
     Shared,
     /// the key's bytes do not know it: nothing is issued on this chain until a new export
@@ -345,7 +341,7 @@ pub struct PqzAnonViewImport {
     /// one of them is [`PqzAnonVersionUse::Unconfirmed`]: the handle issues nothing on this chain until a new export
     pub issues_nothing_here: bool,
     /// one version's key: what it issues for; empty: it watches only
-    pub pools: Vec<PqzAnonDedication>,
+    pub pools: Vec<AnonDedication>,
 }
 
 /// An imported view handle (opaque, of this process).
@@ -375,14 +371,18 @@ impl PqzAnonViewKey {
 }
 
 impl PqzAnonViewKey {
-    fn kept(&self) -> Kept {
+    pub(super) fn handle(&self) -> &Handle {
+        &self.h
+    }
+
+    pub(super) fn kept(&self) -> Kept {
         self.kept
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
-    fn request(&self, token: String, asp: Option<PqzAnonAspLists>) -> PqzAnonScanRequest {
+    pub(super) fn request(&self, token: String, asp: Option<PqzAnonAspLists>) -> PqzAnonScanRequest {
         PqzAnonScanRequest {
             seed: self.scope.seed.clone(),
             ua: self.scope.ua.clone(),
@@ -517,7 +517,12 @@ async fn imported(
         used: match used {
             VersionUse::Dedicated(p) => {
                 let (chain_uid, token) = dedicated(p);
-                PqzAnonVersionUse::Dedicated { chain_uid, token }
+                PqzAnonVersionUse::Dedicated {
+                    chain_uid,
+                    token,
+                    point: None,
+                    earlier: vec![],
+                }
             }
             VersionUse::Shared => PqzAnonVersionUse::Shared,
             VersionUse::Unconfirmed => PqzAnonVersionUse::Unconfirmed,
@@ -525,7 +530,7 @@ async fn imported(
     };
     let pool = |p| {
         let (chain_uid, token) = dedicated(p);
-        PqzAnonDedication {
+        AnonDedication {
             chain_uid,
             token,
             // a per-version key's entries are of its version (`scaas-ua` holds them to it)

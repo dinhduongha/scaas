@@ -53,6 +53,10 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    pub(crate) fn of(code: u8) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| *k as u8 == code)
+    }
+
     pub(crate) const ALL: [Kind; 13] = [
         Kind::Deposit,
         Kind::Outgoing,
@@ -299,11 +303,20 @@ pub(crate) fn seal<T: serde::Serialize>(
     pool: &PqzPoolRecordScope,
     v: &T,
 ) -> Result<String, SdkError> {
-    let (plain, scope) = (json_bytes(v)?, scope_of(kind, pool));
+    seal_bytes(h, kind, pool, &json_bytes(v)?)
+}
+
+pub(crate) fn seal_bytes(
+    h: &Handle,
+    kind: Kind,
+    pool: &PqzPoolRecordScope,
+    plain: &[u8],
+) -> Result<String, SdkError> {
+    let scope = scope_of(kind, pool);
     Ok(match h {
-        Handle::Spend(h) => h.pool_record_seal(kind as u8, scope, &plain)?,
-        Handle::Full(h) => h.pool_record_seal(kind as u8, scope, &plain)?,
-        Handle::Incoming(h) => h.pool_record_seal(kind as u8, scope, &plain)?,
+        Handle::Spend(h) => h.pool_record_seal(kind as u8, scope, plain)?,
+        Handle::Full(h) => h.pool_record_seal(kind as u8, scope, plain)?,
+        Handle::Incoming(h) => h.pool_record_seal(kind as u8, scope, plain)?,
     })
 }
 
@@ -314,13 +327,21 @@ pub(crate) fn open<T: serde::de::DeserializeOwned>(
     pool: &PqzPoolRecordScope,
     sealed: &str,
 ) -> Result<T, SdkError> {
+    serde_json::from_slice(&open_bytes(h, kind, pool, sealed)?).map_err(|_| SdkError::VaultFormat)
+}
+
+pub(crate) fn open_bytes(
+    h: &Handle,
+    kind: Kind,
+    pool: &PqzPoolRecordScope,
+    sealed: &str,
+) -> Result<Zeroizing<Vec<u8>>, SdkError> {
     let scope = scope_of(kind, pool);
-    let plain = match h {
+    Ok(match h {
         Handle::Spend(h) => h.pool_record_open(kind as u8, scope, sealed)?,
         Handle::Full(h) => h.pool_record_open(kind as u8, scope, sealed)?,
         Handle::Incoming(h) => h.pool_record_open(kind as u8, scope, sealed)?,
-    };
-    serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
+    })
 }
 
 fn scope_of(kind: Kind, pool: &PqzPoolRecordScope) -> &PqzPoolRecordScope {

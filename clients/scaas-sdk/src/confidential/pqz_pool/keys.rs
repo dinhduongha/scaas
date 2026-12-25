@@ -606,6 +606,54 @@ async fn part_at(
     Ok((b, hash))
 }
 
+/// A UA's current key at the scope a token reads it at: PQP-0092's `scope` (1 the registry key, 2 the shared scoped one, 3 the
+/// token's own), its version, and its parts as [`part_at`] reads them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Current {
+    pub scope: u8,
+    pub version: u64,
+    /// the PQZ key and its hash; the opening KEM key, empty where the record has none, and its hash
+    pub key: (Vec<u8>, W),
+    pub open_kem: (Vec<u8>, W),
+}
+
+/// `ua`'s [`Current`] key at `at`'s block; `None`: it has none.
+pub(crate) async fn current(
+    pool: &EvmPool,
+    at: &At,
+    space: &KeySpace,
+    ua: W,
+) -> Result<Option<Current>, ReadError> {
+    let raw = pool
+        .call_at(at, space.registry, space.call(ua).into())
+        .await?;
+    let Some((version, ptr)) =
+        word_of(&raw).ok_or_else(|| malformed(at, "a current-key word"))?
+    else {
+        return Ok(None);
+    };
+    let of = |opening| PartOf {
+        ua,
+        version,
+        ptr,
+        opening,
+    };
+    let scope = match space.scope {
+        None => 1,
+        Some(Address::ZERO) => 2,
+        Some(_) => 3,
+    };
+    Ok(Some(Current {
+        scope,
+        version,
+        key: part_at(pool, at, space, &of(false)).await?,
+        open_kem: match scope {
+            1 => (vec![], [0; 32]),
+            _ => part_at(pool, at, space, &of(true)).await?,
+        },
+    }))
+}
+
 /// The opening KEM key of `ua`'s record at `version` ([`part_at`]).
 pub(crate) async fn open_kem(
     pool: &EvmPool,

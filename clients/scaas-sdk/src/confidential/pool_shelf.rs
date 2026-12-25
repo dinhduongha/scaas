@@ -159,6 +159,18 @@ pub(super) fn digits(b: &[u8]) -> String {
     crate::text::hex(b).trim_start_matches("0x").to_owned()
 }
 
+/// The open set `id` names: a seed's main set, or a hidden set of this session (CLI-SDK-0004). `WalletLocked`.
+pub(crate) fn open_set(sdk: &Sdk, id: &str) -> Result<Arc<OpenSeed>, SdkError> {
+    sdk.open_seed(id).or_else(|e| {
+        sdk.hidden
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(id)
+            .map(|(_, s)| s.clone())
+            .ok_or(e)
+    })
+}
+
 /// Where one call keeps a scope's items, and the scope: chosen once, from the open set the call holds, and handed to every
 /// read and write of it. A hidden set's is its session's to the end: after its lock each is `WalletLocked`, never the
 /// persistent store.

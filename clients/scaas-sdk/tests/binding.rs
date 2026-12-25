@@ -159,11 +159,23 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 49] = [
 ];
 
 /// The PQZ pool's, in the same place until its own L6 (PQP-0116).
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 12] = [
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 25] = [
+    ("Confidential", "pqz_anon_dedications_confirm"),
     ("Confidential", "pqz_anon_import_opening"),
     ("Confidential", "pqz_anon_notes"),
+    ("Confidential", "pqz_anon_publish_kem"),
+    ("Confidential", "pqz_anon_publish_request"),
+    ("Confidential", "pqz_anon_published_request"),
+    ("Confidential", "pqz_anon_receive_next"),
+    ("Confidential", "pqz_anon_receive_owed"),
+    ("Confidential", "pqz_anon_receive_quote"),
+    ("Confidential", "pqz_anon_receive_resume"),
+    ("Confidential", "pqz_anon_receive_submit"),
+    ("Confidential", "pqz_anon_request"),
     ("Confidential", "pqz_anon_request_auth"),
     ("Confidential", "pqz_anon_scan"),
+    ("Confidential", "pqz_anon_versions"),
+    ("Confidential", "pqz_anon_view_dedications_confirm"),
     ("Confidential", "pqz_anon_view_import_opening"),
     ("Confidential", "pqz_anon_view_key_check_confirm"),
     ("Confidential", "pqz_anon_view_key_export"),
@@ -171,6 +183,7 @@ const PQZ_POOL_UNTIL_L6: [(&str, &str); 12] = [
     ("Confidential", "pqz_anon_view_key_import_notice"),
     ("Confidential", "pqz_anon_view_key_terms"),
     ("Confidential", "pqz_anon_view_notes"),
+    ("Confidential", "pqz_anon_view_request"),
     ("Confidential", "pqz_anon_view_scan"),
 ];
 

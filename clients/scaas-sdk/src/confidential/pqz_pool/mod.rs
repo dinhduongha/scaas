@@ -22,6 +22,7 @@ pub(crate) mod ops;
 pub(crate) mod pages;
 pub(crate) mod price;
 pub(crate) mod ragequit;
+pub(crate) mod receive;
 pub(crate) mod records;
 pub(crate) mod relay;
 pub(crate) mod request;

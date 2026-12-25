@@ -265,6 +265,14 @@ pub(crate) struct Facts {
     pub versions: Vec<(u64, W)>,
 }
 
+/// What an issuance reads of its token.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Issuance {
+    pub token: super::door::Token,
+    /// the UA's own current key, where a hidden payout is offered
+    pub own: Option<super::keys::Current>,
+}
+
 /// A pin's answer to [`Reader::facts`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Told {
@@ -431,38 +439,79 @@ impl Reader<'_> {
         Ok(a.await?.value)
     }
 
-    /// The token, its registry and the lists' lengths at `at`'s block, in one unit.
-    async fn facts(&self, at: At, last: Option<Block>) -> Result<Told, ReadError> {
-        let (pool, token, at) = (self.pool, self.token, &at);
-        let refused = |r| Ok(Told::Refused(r));
+    /// The token at `at`'s block: catalogued, of this chain, its pool on; its modes, the word of its disclosure, and where it reads
+    /// a UA's key.
+    async fn config(
+        &self,
+        at: &At,
+    ) -> Result<Result<(PqzPoolConfig, W, KeySpace), Refusal>, ReadError> {
+        let (pool, token) = (self.pool, self.token);
         let rec = word(pool, at, self.factory, &rec_slot(&token.into_array())).await?;
         let code = pool.code_at(at, token).await?;
         let (class, kind) = class_kind(&rec);
         let Some((_, env)) = scaas_ua::factory::clone_env(&code)
             .filter(|_| class == CLASS_TOKEN && PQZ_KINDS.contains(&kind))
         else {
-            return refused(Refusal::Uncatalogued);
+            return Ok(Err(Refusal::Uncatalogued));
         };
         if env.chain_uid != self.chain_uid {
-            return refused(Refusal::OtherChain);
+            return Ok(Err(Refusal::OtherChain));
         }
         if !view_at(pool, at, token, poolOnCall {}).await? {
-            return refused(Refusal::NoPool);
+            return Ok(Err(Refusal::NoPool));
         }
-        let registry = Address::from(env.registry);
         let config = view_at(pool, at, token, poolConfigCall {}).await?;
         let slot0 = word(pool, at, token, &ns("disclosureMode")).await?;
-        let opening = field(&slot0, "pqzOpening") == 1;
         let own = field(&slot0, "pqzOwnKey") == 1;
-        let scope = (field(&slot0, "pqzVerifyMode") == 1).then_some(match own {
-            true => token,
-            false => Address::ZERO,
-        });
         let space = KeySpace {
-            registry,
-            scope,
-            opening,
+            registry: Address::from(env.registry),
+            scope: (field(&slot0, "pqzVerifyMode") == 1).then_some(match own {
+                true => token,
+                false => Address::ZERO,
+            }),
+            opening: field(&slot0, "pqzOpening") == 1,
         };
+        Ok(Ok((config, slot0, space)))
+    }
+
+    /// What an issuance reads of the token at one final block, and where it `offers` a hidden payout the UA's own current key record at
+    /// the token's scope with the bundle that names it (PQP-0092). `PayoutBundleNotCurrent`: the UA has no such key.
+    pub(crate) async fn issuance(&self, offers: bool) -> Result<Issuance, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Finalized, PURPOSE, |at| async move {
+            let at = &at;
+            let (config, _, space) = match self.config(at).await? {
+                Ok(c) => c,
+                Err(r) => return Ok(Err(r)),
+            };
+            let t = super::door::Token {
+                pool: (self.chain_uid, token.into_array()),
+                set: scaas_ua::facade::pqz::pqz_set().name,
+                hash_matrix: config.hashMatrix,
+                pool_psid: view_at(pool, at, token, poolPsidCall {}).await?.0,
+            };
+            let own = match offers {
+                true => super::keys::current(pool, at, &space, self.ua).await?,
+                false => None,
+            };
+            Ok(Ok((t, own)))
+        });
+        let (token, own) = a.await?.value?;
+        if offers && own.is_none() {
+            return Err(SdkError::PayoutBundleNotCurrent);
+        }
+        Ok(Issuance { token, own })
+    }
+
+    /// The token, its registry and the lists' lengths at `at`'s block, in one unit.
+    async fn facts(&self, at: At, last: Option<Block>) -> Result<Told, ReadError> {
+        let (pool, token, at) = (self.pool, self.token, &at);
+        let refused = |r| Ok(Told::Refused(r));
+        let (config, slot0, space) = match self.config(at).await? {
+            Ok(c) => c,
+            Err(r) => return refused(r),
+        };
+        let (registry, opening) = (space.registry, space.opening);
         let line = Line::read(pool, at, registry).await?.gens().to_vec();
         for g in &line {
             match super::keys::length(pool, at, &space, *g).await {

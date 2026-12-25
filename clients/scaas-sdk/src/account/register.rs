@@ -89,7 +89,7 @@ pub(crate) enum Landed {
     PaymentKem(u8, u64),
     /// `paymentRequestCount(ua, family, token) > seq` and the request at `seq` this one ([`request_hash`]): the token's request
     /// published (ZAP-0054; append-only: another one there keeps the place, OPL §4)
-    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
     PaymentRequest(u8, [u8; 20], u32, [u8; 32]),
 }
 
@@ -319,7 +319,7 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
 }
 
 /// The hash of a payment request's own fields, its signature left out: two signatures of one request are one request.
-#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
 pub(crate) fn request_hash(version: u64, kem_pk_hash: &[u8; 32], k: u32, a_k: &[u8]) -> [u8; 32] {
     let head = [&version.to_be_bytes()[..], kem_pk_hash, &k.to_be_bytes()].concat();
     scaas_ua::keccak256(&[&head, a_k].concat())

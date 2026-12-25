@@ -925,7 +925,7 @@ async fn unrequested_note_held_apart() {
     assert_eq!(apart(&w.scan().await), [None, None]);
     let h = spend_handle(&w.sdk, &w.r).unwrap();
     let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
-    let made = Dedications::of_new_seed();
+    let made = Dedications::first();
     let of = (Kind::Dedications, DEDICATIONS);
     let ua = on.of_ua.as_ref().unwrap();
     super::super::records::keep(ua, &h, &PqzPoolRecordScope::Ua, of, &made)
@@ -1100,8 +1100,9 @@ async fn pending_imports_complete_in_reverse_order() {
     w.garbled(1);
     w.land();
     assert_eq!(w.scan().await.notes, []);
-    for r in again {
-        assert_eq!(w.import_opening(r).await.unwrap().state, S::Pending);
+    for (no, r) in (0..).zip(again) {
+        let n = w.import_opening(r).await.unwrap();
+        assert_eq!((n.id, n.state), (deposit(no), S::Pending));
     }
     for n in [&b, &a] {
         w.sim.completed(n);
@@ -1211,12 +1212,18 @@ async fn replacement_at_a_reused_position() {
     w.land();
     w.scan().await;
     assert_eq!(w.import_opening(again).await.unwrap().value, value(1_000));
-    let was = std::mem::replace(&mut w.sim.hist, empty);
+    let was = std::mem::replace(&mut w.sim.hist, empty.clone());
     let reorg = |w: &mut World| {
         let last = w.node.c.lock().unwrap().finalized;
         w.node.s.lock().unwrap().reorged.insert(last);
         w.land();
     };
+    // a note no key here opens has the place first: nothing answers for it
+    w.sim.paid(3_000, false, (1, 7));
+    w.garbled(0);
+    reorg(&mut w);
+    assert!(w.scan().await.notes.is_empty());
+    w.sim.hist = empty;
     w.sim.paid(2_000, false, (1, 6));
     reorg(&mut w);
     let got = w.scan().await;
@@ -1270,7 +1277,7 @@ async fn knows(w: &World, d: &Dedications) {
         .unwrap();
 }
 fn list(versions: &[u64]) -> Dedications {
-    let mut d = Dedications::of_new_seed();
+    let mut d = Dedications::first();
     for v in versions {
         d = d.publish(*v, None, false).unwrap();
     }

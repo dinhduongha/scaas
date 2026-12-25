@@ -3720,7 +3720,8 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
             assert_eq!(code(again(&|_| {}).await), want, "{name}");
         }
         assert_eq!(code(again(&|t| t.rebuilds = None).await), "LaneCommitted");
-        let edits: [(&dyn Fn(&mut scaas_sdk::confidential::PqzTransfer), &str); 6] = [
+        type Edit<'a> = &'a dyn Fn(&mut scaas_sdk::confidential::PqzTransfer);
+        let edits: [(Edit<'_>, &str); 6] = [
             (&|t| t.amount = "99".into(), "LaneCommitted"),
             (&|t| t.to_ua = hx(&b), "LaneCommitted"),
             (&|t| t.batch = "1".into(), "Argument"),

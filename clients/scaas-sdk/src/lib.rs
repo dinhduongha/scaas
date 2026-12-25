@@ -373,7 +373,7 @@ pub struct Sdk {
     #[cfg(feature = "zether-anon")]
     pub(crate) pool_opened: Mutex<confidential::pool_store::Opened>,
     /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
     /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
     #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
@@ -823,7 +823,7 @@ impl Sdk {
             pool_session: Mutex::default(),
             #[cfg(feature = "zether-anon")]
             pool_opened: Mutex::default(),
-            #[cfg(feature = "zether-anon")]
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             receives: Mutex::default(),
             #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
             session_ops: Mutex::default(),

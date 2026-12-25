@@ -19,8 +19,8 @@ const B: W = [0xb2; 32];
 const T: [u8; 20] = [0x11; 20];
 const U: [u8; 20] = [0x22; 20];
 
-fn e(chain: &W, token: &[u8; 20], version: u64) -> ZetherAnonDedication {
-    ZetherAnonDedication {
+fn e(chain: &W, token: &[u8; 20], version: u64) -> AnonDedication {
+    AnonDedication {
         chain_uid: hex(chain),
         token: hex(token),
         version,
@@ -137,7 +137,7 @@ async fn dedications_confirmed_and_kept() {
 fn dedication_lists_refused() {
     let listed = on(&[(A, &[1, 2, 3]), (B, &[2, 4])]);
     let held = Held::default().confirm(&[e(&A, &T, 2)], &listed).unwrap();
-    let ok: [&[ZetherAnonDedication]; 5] = [
+    let ok: [&[AnonDedication]; 5] = [
         &[],
         &[e(&A, &T, 2)],
         // one token on each of two chains under one version: its explicit choice
@@ -158,7 +158,7 @@ fn dedication_lists_refused() {
     assert!(held.confirm(&many[1..], &listed).is_ok(), "1,024 entries");
     let mut short = e(&A, &T, 2);
     short.token.pop();
-    let bad: [(&str, &[ZetherAnonDedication]); 8] = [
+    let bad: [(&str, &[AnonDedication]); 8] = [
         ("an unlisted version", &[e(&A, &U, 4)]),
         ("a chain with no list read", &[e(&[9; 32], &U, 1)]),
         ("the held token under another version", &[e(&A, &T, 3)]),
@@ -276,34 +276,6 @@ fn dedication_point_is_display_data() {
     ] {
         let r = |h: &Held| h.may_issue(&A, &token, v).map_err(|e| e.code());
         assert_eq!(r(&with), r(&without), "{v}");
-    }
-}
-
-/// The payment notice follows the published count and the signed requests: a pending one at count zero is no published
-/// request, and is pending until the count passes its `seq`.
-#[test]
-fn payment_notice_follows_the_count() {
-    let n = |published, pending| ZetherAnonPaymentNotice { published, pending };
-    for (what, count, latest, signed, want) in [
-        ("nothing", 0, None, &[][..], n(None, false)),
-        ("signed, not landed", 0, None, &[0][..], n(None, true)),
-        ("landed", 1, Some(4), &[0][..], n(Some(4), false)),
-        (
-            "republication signed",
-            1,
-            Some(4),
-            &[0, 1][..],
-            n(Some(4), true),
-        ),
-        (
-            "the republication landed",
-            2,
-            Some(6),
-            &[1][..],
-            n(Some(6), false),
-        ),
-    ] {
-        assert_eq!(payment_notice(count, latest, signed), want, "{what}");
     }
 }
 

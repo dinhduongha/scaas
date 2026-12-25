@@ -90,7 +90,7 @@ fn a_view_handle_keeps_no_confirmation() {
 
 #[test]
 fn a_used_version_is_dedicated_only_to_what_it_already_is() {
-    let own = Dedications::of_new_seed();
+    let own = Dedications::first();
     let one = own.publish(2, Some(A), false).unwrap();
     // the same call again, landed or not
     assert_eq!(one.publish(2, Some(A), true).unwrap(), one);
@@ -118,7 +118,7 @@ fn a_used_version_is_dedicated_only_to_what_it_already_is() {
 
 #[test]
 fn the_issue_gate_of_each_tier() {
-    let mut own = Dedications::of_new_seed().publish(1, None, false).unwrap();
+    let mut own = Dedications::first().publish(1, None, false).unwrap();
     own = own.publish(2, Some(A), false).unwrap();
     let gate = |d: &Dedications, t, p: Pool, v, l: &[u64]| code(d.may_issue(t, &p, v, l));
     assert_eq!(gate(&own, Tier::Spend, A, 2, &[1, 2, 9]), "ok");
@@ -156,7 +156,7 @@ fn the_issue_gate_of_each_tier() {
         assert_eq!(gate(&own, t, B, 2, &[1, 2]), "KemVersionDedicated");
     }
     // one version's key: from its entries alone
-    let mut one = Dedications::of_new_seed();
+    let mut one = Dedications::first();
     one.entries.push(d(A, 2));
     assert_eq!(code(one.before_reads(Tier::Version(2), &A, 2)), "ok");
     assert_eq!(gate(&one, Tier::Version(2), A, 2, &[7, 8]), "ok");
@@ -309,33 +309,4 @@ fn a_published_request_is_signed_by_its_own_ua_at_the_count() {
     assert_ne!(code(sign_published(&h, Tier::Spend, &key, &bad)), "ok");
     let bad = Publish { k: 2, ..p };
     assert_ne!(code(sign_published(&h, Tier::Spend, &key, &bad)), "ok");
-}
-
-#[test]
-fn the_notice_names_the_published_version_and_a_request_that_may_still_land() {
-    let n = |published, pending| Notice { published, pending };
-    assert_eq!(notice(0, None, &[]), n(None, false));
-    assert_eq!(notice(0, Some(1), &[0]), n(None, true));
-    assert_eq!(notice(3, Some(2), &[2]), n(Some(2), false));
-    assert_eq!(notice(3, Some(2), &[2, 3]), n(Some(2), true));
-}
-
-#[test]
-fn a_first_receive_owes_only_the_versions_not_held() {
-    use Step::{Kem, Request};
-    let d = Dedications::of_new_seed();
-    let s = |held: &'static [u64], v, r| steps(&d, v, |x| held.contains(&x), r).unwrap();
-    assert_eq!(s(&[], 1, true), [Kem(1), Request(1)]);
-    assert_eq!(s(&[1], 1, true), [Request(1)]);
-    assert_eq!(s(&[1], 1, false), []);
-    assert_eq!(s(&[], 2, true), [Kem(1), Kem(2), Request(2)]);
-    // a dedicated version published first does not stand for version 1
-    assert_eq!(s(&[2], 2, true), [Kem(1), Request(2)]);
-    let mut own = d.clone();
-    own.entries.push(Dedicated {
-        pool: A,
-        version: 1,
-    });
-    assert_eq!(code(steps(&own, 2, |_| false, true)), "KemVersionDedicated");
-    assert_eq!(code(steps(&own, 1, |_| true, true)), "ok");
 }

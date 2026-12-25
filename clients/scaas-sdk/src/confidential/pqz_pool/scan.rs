@@ -866,13 +866,7 @@ async fn issued(on: &On<'_>, kept_: &Kept<'_>) -> Result<Option<BTreeSet<(u64, u
         Err(SdkError::PoolIndexRefused) => false,
         Err(e) => return Err(e),
     };
-    let of = kept_.names.iter().filter_map(|n| match n {
-        Name::Record { kind, key } if *kind == Kind::Issued as u8 => {
-            let (v, k) = key.split_once('-')?;
-            Some((v.parse().ok()?, k.parse().ok()?))
-        }
-        _ => None,
-    });
+    let of = kept_.names.iter().filter_map(super::receive::issued);
     Ok(whole.then(|| of.collect()))
 }
 

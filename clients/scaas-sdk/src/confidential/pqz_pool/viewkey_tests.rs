@@ -12,7 +12,7 @@ fn code<T>(r: Result<T, SdkError>) -> &'static str {
 }
 /// Version 1 known, nothing dedicated.
 fn known() -> Kept {
-    let d = Dedications::of_new_seed().publish(1, None, false).unwrap();
+    let d = Dedications::first().publish(1, None, false).unwrap();
     Kept::spend(d)
 }
 
@@ -88,7 +88,7 @@ fn an_export_waits_for_the_list_and_every_listed_version() {
         export(&k, Tier::Full, Some(&[1])).unwrap().lines,
         [PUBLISH_CONDITION]
     );
-    let fresh = Kept::spend(Dedications::of_new_seed());
+    let fresh = Kept::spend(Dedications::first());
     let e = export(&fresh, Tier::Full, Some(&[])).unwrap();
     assert_eq!(e.lines, [PUBLISH_CONDITION, NONE_REGISTERED]);
 }

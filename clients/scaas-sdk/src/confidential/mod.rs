@@ -64,6 +64,13 @@ pub use pool_notes::{
 /// Zether anonymity L4 Task 5: the pool's sealed records
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub(crate) mod pool_shelf;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub mod receive;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub use receive::{
+    AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest,
+    AnonReceiveStep, AnonReceiveTerm, AnonReceived,
+};
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;
 #[cfg(feature = "pqz")]
@@ -75,13 +82,15 @@ pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
 #[cfg(feature = "pqz")]
+pub use pqz_pool::receive::PqzAnonVersions;
+#[cfg(feature = "pqz")]
 pub use pqz_pool::scan::{
     PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
     PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
 };
 #[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
-    PqzAnonDedication, PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport,
+    PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport,
     PqzAnonViewImport, PqzAnonViewKey, PqzAnonViewScope,
 };
 #[cfg(feature = "pqz")]

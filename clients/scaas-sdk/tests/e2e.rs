@@ -3122,7 +3122,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     };
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
-    use scaas_sdk::confidential::pool_receive::ZetherAnonReceiveRequest;
+    use scaas_sdk::confidential::receive::AnonReceiveRequest;
     use scaas_sdk::confidential::pool_withdraw::{
         ZetherAnonLeg, ZetherAnonWithdraw, ZetherAnonWithdrawHidden,
     };
@@ -3164,7 +3164,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         },
     };
     let payee = register_attrs(&sdk, &seed, ED25519, 20, kem).await;
-    let asked = conf.zether_anon_publish_request(ZetherAnonReceiveRequest {
+    let asked = conf.zether_anon_publish_request(AnonReceiveRequest {
         seed: seed.clone(),
         key: KeyRef::Ua {
             seed: seed.clone(),

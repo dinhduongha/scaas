@@ -43,18 +43,7 @@ pub(crate) fn view_import(
 pub(crate) fn keys_load(transcript: &[u8]) -> Result<(), SdkError> {
     Ok(pool_keys_load(transcript)?)
 }
-
-/// The open set `id` names: a seed's main set, or a hidden set of this session (CLI-SDK-0004). `WalletLocked`.
-pub(crate) fn open_set(sdk: &Sdk, id: &str) -> Result<Arc<OpenSeed>, SdkError> {
-    sdk.open_seed(id).or_else(|e| {
-        sdk.hidden
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(id)
-            .map(|(_, s)| s.clone())
-            .ok_or(e)
-    })
-}
+pub(crate) use super::pool_shelf::open_set;
 
 /// The session id of the hidden set `id` names, none for a seed's main set. `WalletLocked`: neither is open.
 pub(crate) fn hidden_id(sdk: &Sdk, id: &str) -> Result<Option<String>, SdkError> {

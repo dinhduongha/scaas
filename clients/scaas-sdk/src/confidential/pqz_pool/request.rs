@@ -33,7 +33,8 @@ impl Dedicated {
 pub(crate) struct Dedications {
     /// the user confirmed the list here, or this wallet made the seed; an import carries its exporter's
     pub confirmed: bool,
-    /// this wallet made the seed: what its records say it issued is all it ever did (PQP-0117)
+    /// this wallet published the UA's first version and every one since: what its records say it issued is all it ever did
+    /// (PQP-0117)
     #[serde(default)]
     pub made_here: bool,
     /// the versions known: published here, covered by a confirmation, or an import's `knownVersions`
@@ -50,8 +51,9 @@ pub(crate) enum VersionUse {
 }
 
 impl Dedications {
-    /// The list of a wallet that just made its seed: complete, and empty. A restored one starts from `default()`.
-    pub(crate) fn of_new_seed() -> Self {
+    /// The list of a wallet whose UA no registry it uses lists a version of: complete, and empty. A restored one starts from
+    /// `default()`.
+    pub(crate) fn first() -> Self {
         Dedications {
             confirmed: true,
             made_here: true,
@@ -106,6 +108,9 @@ impl Dedications {
                 out.entries.push(*e);
             }
         }
+        // a version this wallet did not publish is another device's, its requests with it
+        let theirs = |v: &u64| self.what(*v) == VersionUse::Unconfirmed;
+        out.made_here &= !listed.values().flatten().any(theirs);
         out.known.extend(listed.values().flatten());
         out.confirmed = true;
         Ok(out)
@@ -319,55 +324,6 @@ pub(crate) fn sign_published(
         .map_err(not_own)?;
     let sig = named(&out, "signature").ok_or(SdkError::Internal)?;
     Ok((record, sig.to_owned()))
-}
-
-/// The payment notice (ARCH-POS-0031's late dedication): the version of the latest published request, none at count zero (a payment
-/// by UA is then `AnonRequestNone`), and whether a request signed here may still land: anyone can land it until the count passes
-/// its `seq`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Notice {
-    pub published: Option<u64>,
-    pub pending: bool,
-}
-
-pub(crate) fn notice(count: u32, latest: Option<u64>, signed: &[u32]) -> Notice {
-    Notice {
-        published: latest.filter(|_| count > 0),
-        pending: signed.iter().any(|seq| *seq >= count),
-    }
-}
-
-/// A write or an issuance of a receiving call, each made only once the one before it is final: nothing signed waits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Step {
-    /// `setPaymentKemKey` of the version
-    Kem(u64),
-    /// the request the call names, under the version
-    Request(u64),
-}
-
-/// The steps of a receiving call that names `version`, `held` telling the versions `paymentKemAt` holds (never their count: a
-/// dedicated version published first does not stand for version 1). `request`: the call issues or publishes one, or a pool with a
-/// published or pending request is republished. A version held is never sent again. `KemVersionDedicated`: version 1 is due and the
-/// store has it as a pool's.
-pub(crate) fn steps(
-    d: &Dedications,
-    version: u64,
-    held: impl Fn(u64) -> bool,
-    request: bool,
-) -> Result<Vec<Step>, SdkError> {
-    if !held(1) && d.of_version(1).is_some() {
-        return Err(SdkError::KemVersionDedicated);
-    }
-    let mut due = vec![1];
-    due.extend((version != 1).then_some(version));
-    let mut out: Vec<Step> = due
-        .into_iter()
-        .filter(|v| !held(*v))
-        .map(Step::Kem)
-        .collect();
-    out.extend(request.then_some(Step::Request(version)));
-    Ok(out)
 }
 
 #[cfg(test)]
