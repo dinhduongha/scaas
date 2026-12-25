@@ -16,6 +16,7 @@ import {
   EMPTY_DELIVERY,
   POOL_SINK,
   pqzVerifyRequestId,
+  pqzVerifyRequestAbi,
   pqzVerifyRequestDigest,
 } from "../src/pqz-pool.js";
 import {
@@ -304,4 +305,44 @@ test("requestId covers every bound field and no authentication field; the refusa
   const op = { ...request.op, binding: `0x${"00".repeat(32)}` };
   assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, "a field the entry does not name");
   assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...op, entry: "mtxPoolRagequit" } }), refused);
+});
+
+const WIRE = [
+  ...["Single", "SingleCompact", "", "Compact"].map((x) => [`mtxConfidentialTransfer${x}`, "pqzAuth"]),
+  ["mtxConfidentialPayWithTax", "pqzAuth"],
+  ["mtxUnshield", "pqzAuth"],
+  ["mtxUnshieldUnwrap", "pqzAuth"],
+  ["mtxPoolDepositHidden", "pqzAuth"],
+  ["mtxPoolRagequit", "poolAuth"],
+  ["mtxPoolDepositComplete", "requestSig"],
+];
+
+test("requestId and the ABI form of the entries the operation's own signature authenticates", () => {
+  const refused = { code: "Argument" };
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    assert.deepEqual(
+      f.verifyWire.map((r) => [r.name, r.auth]),
+      WIRE,
+    );
+    for (const { name, auth, request, requestId, abiBytes, abiKeccak256 } of f.verifyWire) {
+      const at = `${set} ${name}`;
+      const abi = pqzVerifyRequestAbi(request);
+      assert.deepEqual([abi.length, hex(keccak_256(abi))], [abiBytes, abiKeccak256], at);
+      const { [auth]: sig, ...bare } = request;
+      assert.equal(requestId, pqzVerifyRequestId(request), at);
+      assert.equal(requestId, pqzVerifyRequestId(bare), `${at}: no authentication in the id`);
+      // the form without its signature is the id's preimage: the two differ in the authentication's tail alone
+      assert.notEqual(abiKeccak256, requestId, at);
+      const other = auth === "poolAuth" ? "pqzAuth" : "poolAuth";
+      for (const x of [bare, { ...bare, [other]: sig }, { ...request, [other]: sig }])
+        assert.throws(() => pqzVerifyRequestAbi(x), refused, at);
+      for (const k of Object.keys(request.op)) {
+        const { [k]: _, ...op } = request.op;
+        assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, `${at}: no ${k}`);
+      }
+      if (auth !== "requestSig")
+        assert.throws(() => pqzVerifyRequestDigest({}, { requestId, request }), refused, `${at}: nothing to sign`);
+    }
+  }
 });

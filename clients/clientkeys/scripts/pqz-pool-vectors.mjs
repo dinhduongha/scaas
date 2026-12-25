@@ -76,8 +76,10 @@ import {
   poolAssocLeaves,
   poolAspTree,
   pqzVerifyRequestId,
+  pqzVerifyRequestAbi,
   pqzVerifyRequestDigest,
   PQZ_VERIFY_ENTRIES,
+  PQZ_WIRE_STRUCTS,
   PQZ_VERIFY_TYPES,
 } from "../src/pqz-pool.js";
 import {
@@ -1874,6 +1876,8 @@ function custodyRows(set) {
 // `PqzVerifyRequest`'s fields, hashStruct, digest and what its subject signs: a native id (a relayer) `UAAuth` under the
 // registry's domain, a UA `uaMessage`; `verifyIds`, the first row's `requestId` after one field was set: unmoved by an
 // authentication field, moved by every bound one; `verifyRefusals`, S6's list: a class and an id beside the ones that hold.
+// `verifyWire`, one row per entry the operation's own `pqzAuth` or `poolAuth` authenticates and a step 2 of an `msig`, the
+// request with its authentication: `requestId` and the length and keccak256 of its ABI form (VS-0007), every field another value.
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -1887,6 +1891,20 @@ const wireJson = (name, value) =>
       return [n, /^uint(64|256)$/.test(type) ? BigInt(v).toString() : v];
     }),
   );
+
+/// values by type, no two alike in one request, in VS-0007's JSON spelling
+function sampler() {
+  let n = 0;
+  return function next(t) {
+    if (t.endsWith("[]")) return [next(t.slice(0, -2)), next(t.slice(0, -2))];
+    if (PQZ_WIRE_STRUCTS[t]) return Object.fromEntries(PQZ_WIRE_STRUCTS[t].map((f) => [f.name, next(f.type)]));
+    n += 1;
+    if (t === "bytes") return hex(fill(20 + n, n));
+    if (t === "address") return hex(fill(20, n));
+    if (t.startsWith("bytes")) return hex(fill(Number(t.slice(5)), n));
+    return /^uint(8|16|32)$/.test(t) ? n : (2n ** 60n + BigInt(n)).toString();
+  };
+}
 
 function verifyRows(set) {
   const ctx = JSON.parse(readFileSync(`${DIR}/${set}/typed.json`, "utf8")).ctx;
@@ -2000,6 +2018,31 @@ function verifyRows(set) {
     if ((r.twin === undefined) !== (twin === undefined)) throw new Error(`${set}: ${name}: ${r.error ?? "accept"}`);
     return { name, of: base.name, class: cls, requestId, ...r };
   });
+  const wire = Object.entries(PQZ_VERIFY_ENTRIES)
+    .filter(([entry, r]) => r[2] !== "requestSig" || entry === "mtxPoolDepositComplete")
+    .map(([entry, [, args, auth, names]]) => {
+      const next = sampler();
+      const op = { entry, args: Object.fromEntries(args.map((f) => [f.name, next(f.type)])) };
+      const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
+      for (const n of names) op[n] = next(typed[n]);
+      const sig = next("UASig");
+      const request = {
+        ...base.request,
+        op,
+        subject: next("bytes32"),
+        // a single key's beside an `msig`'s, its members' `members` among them
+        [auth]: entry === "mtxUnshield" ? { ...sig, members: [] } : sig,
+      };
+      const abi = pqzVerifyRequestAbi(request);
+      return {
+        name: entry,
+        auth,
+        request,
+        requestId: pqzVerifyRequestId(request),
+        abiBytes: abi.length,
+        abiKeccak256: hex(keccak_256(abi)),
+      };
+    });
   return {
     verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
       struct,
@@ -2009,6 +2052,7 @@ function verifyRows(set) {
     verifyRequests: rows,
     verifyIds: ids,
     verifyRefusals: refusals,
+    verifyWire: wire,
   };
 }
 

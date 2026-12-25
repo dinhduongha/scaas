@@ -232,7 +232,12 @@ appended with ABI 8 kept:
 - 55 `PqzScopedKeyUnsupported`: a PQZ pool deposit from an `OFFCHAIN` account under a scoped key, whose step 1 this build does
   not make;
 - 56 `PqzSinkCreditNeeded`: a proving call on a token that carries openings, over a received note, without its line's deposit
-  record or, of a hidden deposit, its step-1 credit; hand them; nothing proved.
+  record or, of a hidden deposit, its step-1 credit; hand them; nothing proved;
+- 57 `HandoffMismatch` (appended with ABI 9 kept, as 58): a PQZ verifier request whose statement is not the one its entry and the
+  records rebuild, or a step 2 of another deposit or leaf
+  ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
+- 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
+  signed.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -778,7 +783,11 @@ but the rules both share (the payment KEM record, the published request, a group
   for that one deposit learns which line pays this wallet. A deposit's own delivery handed without its deposit record has no
   words to open against: it is left out and not named.
 - **The verifier request and the verdict** ([PQP-0113](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0113), PQP-0099):
-  `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`).
+  `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`). `poolRequestId` answers every entry of
+  [VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s map but the taxed pool payout's: the debits, step 1 and
+  the ragequit too, whose own `pqzAuth` / `poolAuth` authenticates the request, so there is nothing more to sign. In the Rust crate
+  alone, `pqz_request_abi` encodes the whole request in VS-0007's binary form. A refused signature is `HandoffMismatch` for another
+  statement, deposit or leaf, `ProofNotValid` for the proof, `Argument` for the rest.
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
   through the bounded reader (T22), ua-c, ua-py, ua-go, ua-cs, ua-cxx, ua-qt and ua-dart-frb over them (T23), all in `3d87329c1`;
   wasm32 and the CI cells per pool set (T24 `cc5e1ce0b`). A build at `n2816-kmax65536` (no pool) answers every pool command
