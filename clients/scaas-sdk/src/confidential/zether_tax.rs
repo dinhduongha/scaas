@@ -13,7 +13,7 @@ use super::zether::{
     attempt, binding, payment_words, reopened, ZetherAuditorChoice, ZetherAuditorOf,
 };
 use super::zether_tax_fit::{bounds, TaxForm};
-use super::zether_tax_read::{refresh, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
+use super::zether_tax_read::{refresh, sealer, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
 use super::{call, handle, read, set, ZETHER_KIND};
 use crate::op::state::{self, Row};
 use crate::op::{
@@ -40,7 +40,7 @@ pub(super) const PAYMENT_MAX: usize = 128;
 const CALLDATA: usize = 4 + 32 * 102;
 
 /// What is paid.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherTaxPay {
@@ -60,7 +60,7 @@ pub enum ZetherTaxPay {
 
 /// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
 /// units. An amount of 0 is no fee, and the payment carries none.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherHiddenFee {
@@ -84,7 +84,7 @@ pub enum ZetherTaxSeal {
 
 /// The payment's reference. Its commitment goes on chain with a fresh salt, one for every try of the payment; the salt and the
 /// number are in the review as `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxReference {
@@ -96,7 +96,7 @@ pub struct ZetherTaxReference {
 }
 
 /// A taxed confidential payment from the holder's Zether account (`seed`, `account`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxPayment {
@@ -126,6 +126,14 @@ pub struct ZetherTaxPayment {
     pub table_bits: Option<u32>,
     pub bound_bits: Option<u32>,
 }
+
+// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
+crate::text::name_only!(
+    ZetherTaxPay,
+    ZetherHiddenFee,
+    ZetherTaxReference,
+    ZetherTaxPayment
+);
 
 /// What a taxed payment will do, for the person to see before anything is proven.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -566,10 +574,12 @@ async fn plan(
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX || r.auditor_check > 2 {
         return Err(SdkError::Argument);
     }
-    let from = handle(sdk, &r.seed, r.account)?.1.ua();
+    let (seed, key) = handle(sdk, &r.seed, r.account)?;
+    let from = key.ua();
+    let h = sealer(&seed, from)?;
     let payee = r.pay.payee(sdk.now())?;
     let (ask, fee) = r.ask(from, payee)?;
-    let place = Place::State(sdk);
+    let place = Place::State(sdk, &h);
     let mut rows = state::rows(sdk).await?;
     if let (Some(why), Some(k)) = (reported, Record::load(place, &r.payment).await?) {
         k.report(sdk, &rows, why).await?;
@@ -592,7 +602,7 @@ async fn plan(
     if k.rows(&rows).iter().any(|(_, x)| x.state == "landed") {
         return Err(SdkError::PaymentLanded);
     }
-    let last = super::zether_tax_read::last_account(sdk, &r.payment, &k.read).await?;
+    let last = super::zether_tax_read::last_account(sdk, &seed, &r.payment, &k.read).await?;
     let at = (chain_profile.chain_uid.as_str(), sdk.now());
     k.meta = meta;
     r.plan(k, (from, fee), at, &rows, last)
@@ -734,6 +744,7 @@ async fn prepare(
         &r.envelope,
     )
     .await?;
+    let by = sealer(&key.0, ua)?;
     let payment = p.payment.clone();
     let (kept, auditor) = (p.record.read.clone(), p.auditor.clone());
     let account = serde_json::to_vec(&words).map_err(|_| SdkError::Internal)?;
@@ -816,7 +827,7 @@ async fn prepare(
         statement: hex(proven.statement()),
         note: None,
     });
-    record.keep(Place::State(sdk), &r.payment).await?;
+    record.keep(Place::State(sdk, &by), &r.payment).await?;
     Ok(out)
 }
 

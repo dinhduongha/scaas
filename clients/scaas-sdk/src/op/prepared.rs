@@ -22,7 +22,7 @@ pub enum Source {
 }
 
 /// One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewField {
@@ -30,6 +30,13 @@ pub struct ReviewField {
     pub value: String,
     pub display: String,
     pub source: Source,
+}
+
+/// Its name alone: the value may be a hidden amount, a reference or its salt, which no log line holds (CLI-SDK-0002).
+impl std::fmt::Debug for ReviewField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ReviewField({})", self.name)
+    }
 }
 
 /// A module's check builder: the chain's time and the canonical message give the `scaas-ua` check of what the user confirmed.
