@@ -15,6 +15,7 @@ The check fails when (RFP-0008 points 1-4):
    that signer's tree (`<path under clients/<signer>/>::<name>`; the name found as a definition in that file: `def`,
    `fn`, `func`, `function`, `void` + name + `(`, `test(` + a quoted title starting with it, or a name of a CMake
    `foreach(t ...)` list of tests; a name inside another name, a comment or a string is none, by the file's language).
+   A list whose readers are not signers names them in `others`, checked the same way under clients/.
 
 Scope today: the lists of the zether-pool L3 layer (its Task 26, controller call 26a) and of the pqz-pool L3 layer (its
 Task 25). S6's own round adds the lines of every other file and then widens FILES to the whole tree (outside legacy/).
@@ -65,6 +66,7 @@ def vocab(codes=True, words=(), accepted=()):
 # 25n); the spend and view doors reach a Qt app through ua-cxx's C++ API compiled into ua-qt, whose readers of those
 # lists run in ua-qt's own build (CMakeLists.txt: tst_pool_cxx, review D-2).
 DART_NONE = NONE + " (builders, digests and the display check only; ua-dart-frb reads it)"
+_WIRE_NONE = NONE + " (the verifier service's door; the line's `others` read it)"
 ZP_NONE = NONE + " (the pool's wallet calls are ua-rs')"
 
 
@@ -403,6 +405,35 @@ TABLE = [
             *pqz_wrappers("published_request_rows"),
         ),
     },
+    {
+        # the verdict exchange (VWF-0002): the verifier service's refusals of a request, its code and HTTP status; no signer
+        # has the entry point, its readers are the service and the clients' double of it
+        "file": "pqz/verdict_wire.json",
+        "path": "requestRefusals",
+        "class": "refusal",
+        "fields": {"error": vocab(), "status": vocab(codes=False, accepted=(400,))},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+        "others": (
+            "../scaas-pqz-verifier/src/wire.rs::verdict_wire_file_reads_back",
+            "scaas-sdk/tests/verdict_wire.rs::fake_verifier_refuses_a_refusal_rows_body_with_its_code",
+        ),
+    },
+    {
+        # what the service writes, no input refused
+        "file": "pqz/verdict_wire.json",
+        "path": "errorBodies",
+        "class": "not a refusal list",
+        "fields": {},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+    },
+    {
+        # the same of the lean routes (VWF-0012)
+        "file": "pqz/verdict_wire.json",
+        "path": "lean.errorBodies",
+        "class": "not a refusal list",
+        "fields": {},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+    },
 ]
 FILES = sorted({line["file"] for line in TABLE})  # the tripwire's reach (controller call 26a)
 CLASSES = ("refusal", "mixed", "wrong-answer", "not a refusal list")
@@ -540,8 +571,10 @@ def check(vectors, clients, table=TABLE, files=None):
                     errs.append(f"{where} row {name}: no outcome field {field!r} (point 1)")
                 elif v is not ABSENT and not in_vocab(v, voc):
                     errs.append(f"{where} row {name}: {field} {v!r} outside its vocabulary (point 1)")
-        for s in SIGNERS:
-            cell = line["readers"].get(s, "")
+        cells = [(s, line["readers"].get(s, "")) for s in SIGNERS]
+        # a list whose readers are not signers names them on its line (RFP-0008): paths under clients/
+        cells += [(".", cell) for cell in line.get("others", ())]
+        for s, cell in cells:
             if cell.startswith(NONE):
                 continue
             rel, _, test = cell.partition("::")

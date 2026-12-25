@@ -12,6 +12,11 @@ macro_rules! own_codes {
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
         pub enum SdkError {
             $($(#[$m])* $v,)*
+            /// A taxed payment that is not built, by the names of its rule (PTX-0012).
+            Tax(scaas_ua::tax::TaxRefusal),
+            /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+            /// figures, the limits and what fits instead (PTX-0041).
+            TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -27,6 +32,8 @@ macro_rules! own_codes {
             pub fn code(&self) -> &'static str {
                 match self {
                     $(SdkError::$v => stringify!($v),)*
+                    SdkError::Tax(e) => e.name(),
+                    SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                 }
@@ -219,6 +226,54 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
+    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+    LaneCommitted,
+    // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
+    /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+    /// expiry or reference salt
+    QrMalformed,
+    /// a payment request whose signature is wrong, or by another than its payee: nothing is built
+    QrSignatureInvalid,
+    /// a payment request past its expiry
+    QrExpired,
+    /// a payment request that names another payer
+    QrPayerMismatch,
+    /// a payment request that names another token or chain than the payment's
+    QrTokenNotAllowed,
+    /// a tax field or a reference on a token that has no live tax class
+    QrFieldUnknown,
+    /// another price than the one a request with a tax amount fixes
+    QrAmountNotAllowed,
+    /// a price that is no whole number of the token's shielded units
+    QrAmountNotScaled,
+    /// a payment request without a signature this wallet could check: built only once the person has confirmed it
+    InvoiceUnsigned,
+    /// a payment under a reference this wallet has already paid: built only once the person has confirmed it
+    PayIdPaid,
+    /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+    TaxReadUnconfirmed,
+    /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+    PoolSpendEventUnknown,
+    /// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+    /// was not read
+    AnonDepositUnavailable,
+    /// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+    AnonPayeeDepositUnfit,
+    /// a pool transaction whose regular and state gas together are above the chain's block gas limit
+    AnonBlockTooSmall,
+    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+    AnonContinuationUnfit,
+    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    AnonExitUnfit,
+    /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+    NoFittingPath,
+    /// the token's verifier could not be read from the chain: nothing asked
+    RecipientUnverified,
+    /// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+    ProofNotValid,
+    HandoffMismatch,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -241,6 +296,9 @@ pub const SHARED_CODES: &[&str] = &[
     "ArweaveItem",
     // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
     "PqzOpeningUnsupported",
+    // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
+    "ProofNotValid",
+    "HandoffMismatch",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -261,8 +319,17 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::ArweaveItem => SdkError::ArweaveItem,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            // PQP-0104: one name whichever of the two checked the handed proof or handoff
+            scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
+            scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,
             e => SdkError::Ua(e),
         }
+    }
+}
+
+impl From<scaas_ua::tax::TaxRefusal> for SdkError {
+    fn from(e: scaas_ua::tax::TaxRefusal) -> Self {
+        SdkError::Tax(e)
     }
 }
 

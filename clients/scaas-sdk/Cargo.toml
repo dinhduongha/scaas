@@ -254,6 +254,18 @@ name = "confidential_pqz"
 required-features = ["pqz"]
 
 [[test]]
+name = "confidential_tax"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_tax_read"
+required-features = ["pqz"]
+
+[[test]]
+name = "confidential_tax_invoice"
+required-features = ["pqz"]
+
+[[test]]
 name = "dex"
 required-features = ["dex"]
 

@@ -17,6 +17,7 @@ public interface OpInterface {
     /**
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */public boolean blsMultiPopPartOk(java.lang.String keyData, BlsMultiPart part);
+    public java.util.concurrent.CompletableFuture<java.lang.Long> deadline(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<SignedOpBlob> handOff(Prepared prepared) ;

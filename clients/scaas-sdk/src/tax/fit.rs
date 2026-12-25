@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Whether a taxed payment fits the connected chain, decided before its proof is made (PTX-0041): the measured regular and state
+//! gas of this payment, not of its form alone, against the chain's own two limits. No gas figure is here: the figures are base
+//! rows of the chain's gas tables under entry `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the
+//! opening, the hidden fee and the auditor's copy; [`Part`] the additions), and the buyer's verify row. A chain without a form row
+//! has no answer yet (the entry is unmeasured) and refuses nothing; a form row without the row of a part the payment has is
+//! `GasUnquoted`. UNAUDITED.
+
+/// Something that fits this chain where the payment asked for does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum TaxFitOffer {
+    /// the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
+    WithoutHiddenFee,
+    /// the same payment without its envelopes
+    WithoutEnvelope,
+    /// the same payment without its sealed reference
+    WithoutReference,
+}
+
+/// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
+/// would fit.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct TaxFit {
+    pub regular_gas: u64,
+    /// regular and state gas together
+    pub total_gas: u64,
+    pub regular_cap: Option<u64>,
+    pub block_gas_limit: u64,
+    pub fits: Vec<TaxFitOffer>,
+}
+
+#[cfg(feature = "pqz")]
+pub(crate) use chain::*;
+#[cfg(feature = "pqz")]
+mod chain {
+    use super::{TaxFit, TaxFitOffer};
+    use crate::op::gas;
+    use crate::{GasRows, GasTable, SdkError};
+
+    pub(crate) const ENTRY: &str = "mtxConfidentialPayWithTax";
+
+    /// What moves a payment's gas and is known before its proof.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    pub(crate) struct TaxForm {
+        pub opening: bool,
+        pub hidden_fee: bool,
+        pub audited: bool,
+        /// 0, 1 (the payee's) or 2 (and the tax account's)
+        pub envelopes: u8,
+        pub reference: bool,
+        /// the token's `proofStore`: 1 logs the proof, 2 keeps the public fee in a slot
+        pub proof_store: u8,
+        /// the entry records its auditor in a word of its own (`entryAuditorMeta`)
+        pub auditor_word: bool,
+        /// the buyer's kind
+        pub signer: u16,
+        /// credits the payment folds
+        pub credits: u64,
+        /// the account's `acc` is in state words and the payment gives no hint
+        pub materialised: bool,
+        /// signatures of the off-chain verifier's verdict, 0 without one
+        pub verdicts: u64,
+    }
+
+    /// The gas tables of one chain and the verifiers it has.
+    pub(crate) struct Tables<'a> {
+        /// the entry the rows are of
+        pub entry: &'static str,
+        pub rows: &'a GasRows,
+        pub opt_in: &'a [String],
+        pub registry: Option<&'a str>,
+        pub tables: &'a [GasTable],
+        pub precompiled: &'a [u16],
+    }
+
+    impl Tables<'_> {
+        /// The payment's `(regular, regular + state)` gas; `None`: no row of its form.
+        pub(crate) fn cost(&self, f: &TaxForm) -> Result<Option<(u64, u64)>, SdkError> {
+            let row = |kind: &str| {
+                gas::base_gas(self.rows, self.opt_in, self.tables, self.entry, kind, 0)
+                    .map(|r| r.map(|(total, regular, _)| (regular, total)))
+            };
+            let bit = u8::from;
+            let form = format!(
+                "pqz.{}{}{}",
+                bit(f.opening),
+                bit(f.hidden_fee),
+                bit(f.audited)
+            );
+            let Some(mut sum) = row(&form)? else {
+                return Ok(None);
+            };
+            let parts = [
+                ("pqz.envelope", u64::from(f.envelopes)),
+                ("pqz.reference", u64::from(f.reference)),
+                ("pqz.log", u64::from(f.proof_store == 1)),
+                ("pqz.fee-slot", u64::from(f.proof_store == 2)),
+                ("pqz.epoch", u64::from(f.auditor_word)),
+                ("pqz.credit", f.credits),
+                ("pqz.materialised", u64::from(f.materialised)),
+                ("pqz.verdict", f.verdicts),
+            ];
+            let mut add = |(regular, total): (u64, u64), n: u64| {
+                sum.0 = sum.0.saturating_add(regular.saturating_mul(n));
+                sum.1 = sum.1.saturating_add(total.saturating_mul(n));
+            };
+            for (kind, n) in parts {
+                if n > 0 {
+                    add(row(kind)?.ok_or(SdkError::GasUnquoted)?, n);
+                }
+            }
+            // the buyer's signature, all of it regular (as the quote holds a verify row)
+            let (v, _) = gas::signature_gas(
+                self.rows,
+                self.opt_in,
+                self.tables,
+                f.signer,
+                self.registry,
+                self.precompiled,
+                true,
+            )
+            .ok_or(SdkError::GasUnquoted)?;
+            add((v, v), 1);
+            Ok(Some(sum))
+        }
+    }
+
+    /// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).
+    pub(crate) fn within((regular, total): (u64, u64), cap: Option<u64>, block: u64) -> bool {
+        cap.is_none_or(|c| regular <= c) && total <= block
+    }
+
+    /// Refuses `f` where its regular gas is above `cap` or its regular and state gas together above `block` (EIP-8037), naming
+    /// the changes of it that fit; the payment itself is never changed.
+    pub(crate) fn fits(
+        t: &Tables,
+        f: &TaxForm,
+        cap: Option<u64>,
+        block: u64,
+    ) -> Result<(), SdkError> {
+        let within = |c| within(c, cap, block);
+        let Some(cost) = t.cost(f)?.filter(|c| !within(*c)) else {
+            return Ok(());
+        };
+        let without = [
+            (
+                f.hidden_fee,
+                TaxFitOffer::WithoutHiddenFee,
+                TaxForm {
+                    hidden_fee: false,
+                    ..*f
+                },
+            ),
+            (
+                f.envelopes > 0,
+                TaxFitOffer::WithoutEnvelope,
+                TaxForm { envelopes: 0, ..*f },
+            ),
+            (
+                f.reference,
+                TaxFitOffer::WithoutReference,
+                TaxForm {
+                    reference: false,
+                    ..*f
+                },
+            ),
+        ];
+        let fits = without
+            .into_iter()
+            .filter(|(has, _, g)| *has && matches!(t.cost(g), Ok(Some(c)) if within(c)))
+            .map(|(_, offer, _)| offer)
+            .collect();
+        Err(SdkError::TxExceedsChainLimit(Box::new(TaxFit {
+            regular_gas: cost.0,
+            total_gas: cost.1,
+            regular_cap: cap,
+            block_gas_limit: block,
+            fits,
+        })))
+    }
+}
+
+#[cfg(all(test, feature = "pqz"))]
+#[path = "fit_tests.rs"]
+mod tests;

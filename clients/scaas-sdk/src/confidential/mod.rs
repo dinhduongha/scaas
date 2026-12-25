@@ -11,8 +11,16 @@
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
 mod pqz_debit;
+#[cfg(feature = "pqz")]
+pub(crate) mod pqz_pool;
+#[cfg(feature = "pqz")]
+mod pqz_tax;
 #[cfg(feature = "zether")]
 pub(crate) mod read;
+#[cfg(feature = "pqz")]
+mod tax_read;
+#[cfg(feature = "pqz")]
+mod tax_seller;
 #[cfg(feature = "pqz")]
 mod verdict;
 pub(crate) mod words;
@@ -24,7 +32,15 @@ pub use pqz::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
+pub use pqz_tax::*;
+#[cfg(feature = "pqz")]
+pub use tax_read::{PqzTaxChange, PqzTaxReread};
+#[cfg(feature = "pqz")]
+pub use tax_seller::*;
+#[cfg(feature = "pqz")]
 pub(crate) use verdict::epoch as verdict_epoch;
+#[cfg(feature = "pqz")]
+pub(crate) use verdict::holds as verdict_holds;
 #[cfg(feature = "pqz")]
 pub(crate) use verdict::request as verdict_of;
 #[cfg(feature = "pqz")]
@@ -214,27 +230,31 @@ impl Confidential {
 }
 
 /// T5a property 5 (CLI-SDK-0010, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
-/// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`) or is a `PqzKeyHandle` gate
-/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3); a request is a pool read, a lane or head read, a `prepare` that reads, or a
+/// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`), is a `PqzKeyHandle` gate
+/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3) or opens a payment's envelope (`open_pay_envelope(`); a request is a pool read, a lane or head read, a `prepare` that reads, or a
 /// verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 7] = [
+    const SOURCES: [(&str, &str); 10] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
+        ("pqz_tax.rs", include_str!("pqz_tax.rs")),
         ("read.rs", include_str!("read.rs")),
+        ("tax_read.rs", include_str!("tax_read.rs")),
+        ("tax_seller.rs", include_str!("tax_seller.rs")),
         ("verdict.rs", include_str!("verdict.rs")),
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),
     ];
-    const FACADE: [&str; 6] = [
+    const FACADE: [&str; 7] = [
         "call(&sdk, key",
         "call(sdk, key",
         "decrypt(",
         ".check(",
         "open_debit(",
         ".prove_",
+        "open_pay_envelope(",
     ];
     const REQUESTS: [&str; 16] = [
         "read(",

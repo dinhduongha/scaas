@@ -312,6 +312,10 @@ sealed class Finality with _$Finality {
 class GasBase {
   final String entry;
   final String kind;
+
+  /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+  /// order; `None`: an entry without one
+  final String? variant;
   final bool fresh;
   final BigInt gas;
 
@@ -343,6 +347,7 @@ class GasBase {
   const GasBase({
     required this.entry,
     required this.kind,
+    this.variant,
     required this.fresh,
     required this.gas,
     this.perByte,
@@ -358,6 +363,7 @@ class GasBase {
   int get hashCode =>
       entry.hashCode ^
       kind.hashCode ^
+      variant.hashCode ^
       fresh.hashCode ^
       gas.hashCode ^
       perByte.hashCode ^
@@ -375,6 +381,7 @@ class GasBase {
           runtimeType == other.runtimeType &&
           entry == other.entry &&
           kind == other.kind &&
+          variant == other.variant &&
           fresh == other.fresh &&
           gas == other.gas &&
           perByte == other.perByte &&
@@ -668,6 +675,10 @@ class Limits {
   /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
   final List<NativeCap> maxNativeCost;
 
+  /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+  /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+  final BigInt verdictMarginSecs;
+
   const Limits({
     required this.maxFeePerGas,
     this.maxGas,
@@ -680,6 +691,7 @@ class Limits {
     required this.eventQueue,
     required this.stateRetentionSecs,
     required this.maxNativeCost,
+    required this.verdictMarginSecs,
   });
 
   static Future<Limits> default_() =>
@@ -697,7 +709,8 @@ class Limits {
       maxValidSecs.hashCode ^
       eventQueue.hashCode ^
       stateRetentionSecs.hashCode ^
-      maxNativeCost.hashCode;
+      maxNativeCost.hashCode ^
+      verdictMarginSecs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -714,7 +727,8 @@ class Limits {
           maxValidSecs == other.maxValidSecs &&
           eventQueue == other.eventQueue &&
           stateRetentionSecs == other.stateRetentionSecs &&
-          maxNativeCost == other.maxNativeCost;
+          maxNativeCost == other.maxNativeCost &&
+          verdictMarginSecs == other.verdictMarginSecs;
 }
 
 /// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,

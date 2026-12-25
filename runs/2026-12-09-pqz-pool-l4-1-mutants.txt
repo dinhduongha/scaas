@@ -1,0 +1,10 @@
+# 1 mutants at commit 9fc454a6e (name | outcome | test)
+sdk-sends-p-as-string | killed elsewhere | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib sdk_request_equals_a_request_row
+reader-chainid-number-only | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib answer_rows_read_to_their_values
+fake-accepts-any-body | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test verdict_wire fake_verifier_refuses_a_refusal_rows_body_with_its_code
+one-request-row-more | killed | ../../scripts/capped cargo test --locked --all-features --test verdict_wire section_counts_asserted
+service-takes-an-unknown-op-field | killed | ../scripts/capped cargo test --locked --lib verdict_wire_file_is_the_generators
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 1 mutants at commit 02d53f7d9 (name | outcome | test)
+sdk-sends-p-as-string | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib sdk_request_equals_a_request_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

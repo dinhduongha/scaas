@@ -16,7 +16,7 @@ import 'wallet.dart';
 part 'admin.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Row`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `admin`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Admin>>
@@ -138,6 +138,11 @@ abstract class Admin implements RustOpaqueInterface {
   ///Prepares `UARenounceRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRenounceRole({required UaRenounceRole req});
 
+  ///Prepares `UARetireConfTaxClass` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaRetireConfTaxClass({
+    required UaRetireConfTaxClass req,
+  });
+
   ///Prepares `UARevokeApproval` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeApproval({required UaRevokeApproval req});
 
@@ -166,6 +171,22 @@ abstract class Admin implements RustOpaqueInterface {
 
   ///Prepares `UASetCompliance` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetCompliance({required UaSetCompliance req});
+
+  ///Prepares `UASetConfFeeFloors` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaSetConfFeeFloors({
+    required UaSetConfFeeFloors req,
+  });
+
+  ///Prepares `UASetConfMinAmt` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaSetConfMinAmt({required UaSetConfMinAmt req});
+
+  ///Prepares `UASetConfTaxAccount` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaSetConfTaxAccount({
+    required UaSetConfTaxAccount req,
+  });
+
+  ///Prepares `UASetConfTaxClass` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaSetConfTaxClass({required UaSetConfTaxClass req});
 
   ///Prepares `UASetDenied` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetDenied({required UaSetDenied req});
@@ -200,6 +221,9 @@ abstract class Admin implements RustOpaqueInterface {
 
   ///Prepares `UASetProofStore` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetProofStore({required UaSetProofStore req});
+
+  ///Prepares `UASetTaxAccountOf` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
+  Future<ArcPrepared> adminUaSetTaxAccountOf({required UaSetTaxAccountOf req});
 
   ///Prepares `UASetTaxRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTaxRate({required UaSetTaxRate req});
@@ -249,6 +273,11 @@ abstract class Admin implements RustOpaqueInterface {
     required int bit,
     HolderKind? holder,
   });
+
+  /// What a wallet shows of power bit `bit` before its holder signs a use of it: the table's sentences, the general one first
+  /// (`RELAY_FEE_MIN` 33 and `TAX_ACCOUNT` 34 of a taxed confidential payment among them); empty for a bit the table does
+  /// not know. No read.
+  Future<List<String>> powerSentences({required int bit});
 
   /// The new auditor's consent on a PQZ token (`AuditorConsent`, for `UASetAuditorUA`): the auditor UA's `UASig` under
   /// `auditor-consent`, JSON (the `consent` argument). `PqzAuditorNative` for a native (address) auditor, before any read;
@@ -2327,6 +2356,55 @@ class UaRenounceRole {
 }
 
 /// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UARetireConfTaxClass
+class UaRetireConfTaxClass {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String taxClass;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaRetireConfTaxClass({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.taxClass,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      taxClass.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaRetireConfTaxClass &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          taxClass == other.taxClass &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARevokeApproval
 class UaRevokeApproval {
   final KeyRef signer;
@@ -2807,6 +2885,226 @@ class UaSetCompliance {
           accounts == other.accounts &&
           flags == other.flags &&
           until == other.until &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UASetConfFeeFloors
+class UaSetConfFeeFloors {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String feeRatePpm;
+  final String feeFloor;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaSetConfFeeFloors({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.feeRatePpm,
+    required this.feeFloor,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      feeRatePpm.hashCode ^
+      feeFloor.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaSetConfFeeFloors &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          feeRatePpm == other.feeRatePpm &&
+          feeFloor == other.feeFloor &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UASetConfMinAmt
+class UaSetConfMinAmt {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String minAmt;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaSetConfMinAmt({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.minAmt,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      minAmt.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaSetConfMinAmt &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          minAmt == other.minAmt &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UASetConfTaxAccount
+class UaSetConfTaxAccount {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String account;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaSetConfTaxAccount({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.account,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      account.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaSetConfTaxAccount &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          account == other.account &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UASetConfTaxClass
+class UaSetConfTaxClass {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String taxClass;
+  final String taxMode;
+  final String rateMinPpm;
+  final String rateMaxPpm;
+  final bool capped;
+  final String floor;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaSetConfTaxClass({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.taxClass,
+    required this.taxMode,
+    required this.rateMinPpm,
+    required this.rateMaxPpm,
+    required this.capped,
+    required this.floor,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      taxClass.hashCode ^
+      taxMode.hashCode ^
+      rateMinPpm.hashCode ^
+      rateMaxPpm.hashCode ^
+      capped.hashCode ^
+      floor.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaSetConfTaxClass &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          taxClass == other.taxClass &&
+          taxMode == other.taxMode &&
+          rateMinPpm == other.rateMinPpm &&
+          rateMaxPpm == other.rateMaxPpm &&
+          capped == other.capped &&
+          floor == other.floor &&
           chainUid == other.chainUid &&
           envelope == other.envelope;
 }
@@ -3329,6 +3627,59 @@ class UaSetProofStore {
           batch == other.batch &&
           target == other.target &&
           next == other.next &&
+          chainUid == other.chainUid &&
+          envelope == other.envelope;
+}
+
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+///UASetTaxAccountOf
+class UaSetTaxAccountOf {
+  final KeyRef signer;
+  final String chain;
+
+  /// the lane, decimal
+  final String batch;
+  final String target;
+  final String seller;
+  final String account;
+
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+  final String? chainUid;
+  final Envelope envelope;
+
+  const UaSetTaxAccountOf({
+    required this.signer,
+    required this.chain,
+    required this.batch,
+    required this.target,
+    required this.seller,
+    required this.account,
+    this.chainUid,
+    required this.envelope,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      batch.hashCode ^
+      target.hashCode ^
+      seller.hashCode ^
+      account.hashCode ^
+      chainUid.hashCode ^
+      envelope.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UaSetTaxAccountOf &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          batch == other.batch &&
+          target == other.target &&
+          seller == other.seller &&
+          account == other.account &&
           chainUid == other.chainUid &&
           envelope == other.envelope;
 }

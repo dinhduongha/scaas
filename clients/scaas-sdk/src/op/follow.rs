@@ -95,8 +95,9 @@ impl Op {
     /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
     /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
     /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
-    /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
-    /// the import). `Argument`: no such operation.
+    /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+    /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
+    /// import). `Argument`: no such operation.
     pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -111,6 +112,21 @@ impl Op {
             .await
     }
 
+    /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
+    /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
+    /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). A PQZ debit names a last
+    /// block too, `args.validUntilBlock` in its review: past it the token refuses it, before this time, and [`Op::resume`] no
+    /// longer sends it. `None`: it names no deadline. `Argument`: no such operation.
+    pub async fn deadline(&self, op: String) -> Result<Option<u64>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let until = state::row(&sdk, &op).await?.valid_until;
+                Ok((until != u64::MAX).then_some(until))
+            })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
     /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
     /// `InFlight { Imported }`. `Argument`: no such operation.
@@ -119,6 +135,7 @@ impl Op {
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
+                let held = row.clone();
                 let was = stored(&row);
                 if was.is_terminal() || row.state == "imported" {
                     return Ok(was);
@@ -278,7 +295,13 @@ impl Op {
                         }
                         OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
                     }
-                    state::put(&sdk, &row).await?;
+                    match state::put_held(&sdk, &row, &held).await? {
+                        state::Held::Written => {}
+                        // attached or sent meanwhile: the next read follows the row as it is now
+                        state::Held::Moved => return Ok(now),
+                        // removed meanwhile (OPL-0005 (a))
+                        state::Held::Gone => return Err(SdkError::Argument),
+                    }
                     sdk.emit(Event::OpState {
                         op: row.op.clone(),
                         state: now.clone(),

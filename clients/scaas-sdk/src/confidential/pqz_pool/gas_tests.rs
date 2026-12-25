@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ pool L4 Task 18: the pool's rows by variant, over the reference table the generator writes. UNAUDITED.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::*;
+use crate::op::gas::{reference_file, NATIVE_EVM, REFERENCE};
+
+fn table() -> GasTable {
+    GasTable::parse(reference_file()).unwrap()
+}
+
+fn on<T>(tables: &[GasTable], f: impl FnOnce(&Tables) -> T) -> T {
+    let (rows, opt_in) = (GasRows::default(), [REFERENCE.to_owned()]);
+    f(&Tables {
+        rows: &rows,
+        opt_in: &opt_in,
+        tables,
+        registry: None,
+        precompiled: &[0x0131],
+    })
+}
+
+fn pin(key: &str) -> u64 {
+    let f = include_str!("../../../../../smartcontracts/evm/test/vectors/sdk_gas/PqzToken.json");
+    let v: serde_json::Value = serde_json::from_str(f).unwrap();
+    v[format!("pqz_pool_{key}")].as_u64().unwrap()
+}
+
+const AUDITED: Modes = Modes {
+    association: false,
+    creator: true,
+    link: false,
+    audited: true,
+    poseidon2: false,
+    offchain: false,
+    opening: false,
+    pqzh_value: false,
+    assoc_step: 0,
+};
+
+/// Each entry's columns are the generator's, by name and order, and every reference row is one an entry here can name.
+#[test]
+fn variant_columns_are_the_generators() {
+    let inputs: serde_json::Value =
+        serde_json::from_str(include_str!("../../../gas/inputs.json")).unwrap();
+    let columns = inputs["pqz_pool"]["columns"].as_object().unwrap();
+    let d = Some(false);
+    let all = [
+        Entry::DepositHidden { delivery: d },
+        Entry::DepositComplete,
+        Entry::DepositPublic { delivery: d },
+        Entry::Withdraw { delivery: d },
+        Entry::WithdrawHidden { delivery: d },
+        Entry::StepA { delivery: d },
+        Entry::StepB,
+        Entry::Link,
+        Entry::Ragequit { hidden: true },
+        Entry::PostAspRoot,
+        Entry::Exclude,
+    ];
+    assert_eq!(all.len(), columns.len());
+    for e in all {
+        let v = e.variant(&AUDITED);
+        let names: Vec<_> = v.split(',').map(|c| c.split('=').next().unwrap()).collect();
+        assert_eq!(serde_json::json!(names), columns[e.name()], "{}", e.name());
+    }
+    let rows = table().rows.base;
+    assert_eq!(rows.iter().filter(|r| r.variant.is_some()).count(), 49);
+}
+
+/// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.
+#[test]
+fn withdraw_row_picked_by_variant() {
+    let t = [table()];
+    let kept = Entry::Withdraw {
+        delivery: Some(false),
+    };
+    let linked = Modes {
+        association: true,
+        link: true,
+        poseidon2: true,
+        ..AUDITED
+    };
+    for (m, run) in [
+        (AUDITED, "mtxPoolWithdraw_k4_precompile_mds_all_A0C1L0U1"),
+        (linked, "mtxPoolWithdraw_k4_precompile_p2_named_A1C1L1U1"),
+    ] {
+        let ((regular, total), from) = on(&t, |t| t.row(kept, &m)).unwrap();
+        assert_eq!(total, pin(run).next_multiple_of(1_000), "{run}");
+        assert_eq!(
+            regular,
+            pin(&format!("{run}_regular")).next_multiple_of(1_000)
+        );
+        assert_eq!(from, GasFrom::Reference);
+    }
+}
+
+/// The delivery and the matrix are columns of a withdraw's and a step A's key: four keys each, and a pass never takes the kept
+/// change's row.
+#[test]
+fn withdraw_and_step_a_rows_by_delivery_and_matrix() {
+    let t = [table()];
+    let entry: [fn(Option<bool>) -> Entry; 2] = [
+        |delivery| Entry::Withdraw { delivery },
+        |delivery| Entry::StepA { delivery },
+    ];
+    for of in entry {
+        let mut keys = std::collections::BTreeSet::new();
+        for poseidon2 in [false, true] {
+            for pass in [false, true] {
+                let m = Modes {
+                    poseidon2,
+                    ..AUDITED
+                };
+                keys.insert(of(Some(pass)).variant(&m));
+                assert!(
+                    !pass || on(&t, |t| t.row(of(Some(pass)), &m)).is_none(),
+                    "no pass is measured"
+                );
+            }
+        }
+        assert_eq!(keys.len(), 4);
+    }
+    // an opening token's step B and value proof never take the row of a token without openings
+    let off = Modes {
+        offchain: true,
+        ..AUDITED
+    };
+    let opening = Modes {
+        opening: true,
+        ..off
+    };
+    let step1 = Entry::DepositHidden {
+        delivery: Some(false),
+    };
+    for e in [Entry::StepB, step1] {
+        assert!(on(&t, |t| t.row(e, &off)).is_some(), "the control");
+        assert!(on(&t, |t| t.row(e, &opening)).is_none());
+    }
+    // a PQZH value proof is a class of its own
+    let pqzh = Modes {
+        pqzh_value: true,
+        ..off
+    };
+    assert!(on(&t, |t| t.row(step1, &pqzh)).is_none());
+}
+
+/// CLI-SDK-0009: each part of a quote names its own table: the entry's row the chain's, the signer's check the reference table's.
+#[test]
+fn a_quote_names_the_source_of_each_part() {
+    let t = [table()];
+    let row = |r: &&crate::GasBase| r.entry == "mtxPoolWithdrawStepB";
+    let mine = t[0].rows.base.iter().filter(row).cloned().collect();
+    let rows = crate::op::gas::with_tx(GasRows {
+        base: mine,
+        ..GasRows::default()
+    });
+    let opt_in = [REFERENCE.to_owned()];
+    let tables = Tables {
+        rows: &rows,
+        opt_in: &opt_in,
+        tables: &t,
+        registry: None,
+        precompiled: &[0x0131],
+    };
+    let m = Modes {
+        creator: false,
+        link: true,
+        ..AUDITED
+    };
+    let f = tables.quote(Entry::StepB, &m, 0x0131, 0, None).unwrap();
+    let want = GasSources {
+        base: GasFrom::Chain,
+        verify: GasFrom::Reference,
+    };
+    assert_eq!(f.from, want);
+}
+
+/// PQP-0118: a delivery the quote may not read takes the dearer row, and none where one of the two is not measured.
+#[test]
+fn unreadable_column_takes_the_dearest_row() {
+    let mut t = table();
+    let open = Entry::Withdraw { delivery: None };
+    let one = [table()];
+    assert!(on(&one, |t| t.row(open, &AUDITED)).is_none());
+    let mut dear = t
+        .rows
+        .base
+        .iter()
+        .find(|r| r.entry == "mtxPoolWithdraw")
+        .unwrap()
+        .clone();
+    let v = dear.variant.take().unwrap();
+    dear.variant = Some(v.replace("delivery=empty", "delivery=populated"));
+    dear.gas += 5_000;
+    dear.regular = dear.regular.map(|r| r - 1_000);
+    t.rows.base.push(dear.clone());
+    let kept = t
+        .rows
+        .base
+        .iter()
+        .find(|r| r.variant == Some(v.clone()))
+        .unwrap()
+        .clone();
+    let t = [t];
+    let read = |delivery| {
+        on(&t, |t| t.row(Entry::Withdraw { delivery }, &AUDITED))
+            .unwrap()
+            .0
+    };
+    assert_eq!(read(Some(true)), (dear.regular.unwrap(), dear.gas));
+    assert_eq!(read(Some(false)), (kept.regular.unwrap(), kept.gas));
+    assert_eq!(
+        read(None),
+        (kept.regular.unwrap(), dear.gas),
+        "each side by its own largest"
+    );
+}
+
+#[test]
+fn no_row_uses_the_estimate_rule_and_names_it() {
+    let t = [table()];
+    let pass = Entry::Withdraw {
+        delivery: Some(true),
+    };
+    assert_eq!(
+        on(&t, |t| t.quote(pass, &AUDITED, NATIVE_EVM, 1_000, None)),
+        None
+    );
+    let f = on(&t, |t| {
+        t.quote(pass, &AUDITED, NATIVE_EVM, 1_000, Some(9_000_000))
+    })
+    .unwrap();
+    assert_eq!(f.from, GasSources::both(GasFrom::App));
+    assert_eq!(
+        f.gas,
+        crate::op::gas::with_margin(9_000_000 + 21_000 + 64_000)
+    );
+}
+
+#[test]
+fn regular_and_state_apart_in_the_quote() {
+    let t = [table()];
+    let e = Entry::StepB;
+    let m = Modes {
+        creator: false,
+        link: true,
+        ..AUDITED
+    };
+    let ((regular, total), _) = on(&t, |t| t.row(e, &m)).unwrap();
+    let f = on(&t, |t| t.quote(e, &m, NATIVE_EVM, 0, None)).unwrap();
+    assert!(f.regular < f.gas, "{f:?}");
+    // the envelope's own signature: 96 bytes of calldata, its check in the row
+    let whole = |g| crate::op::gas::with_margin(g + 96 * 64 + 21_000);
+    assert_eq!((f.regular, f.gas), (whole(regular), whole(total)));
+    assert_eq!(f.from.base, GasFrom::Reference);
+    // a post-quantum envelope signer adds its verify row to both sides
+    let p = on(&t, |t| t.quote(e, &m, 0x0131, 0, None)).unwrap();
+    assert!(p.regular > f.regular && p.gas > f.gas);
+}
+
+/// The table format's own names: a `variant` is read, another key refused by name.
+#[test]
+fn unknown_key_field_refused() {
+    let of = |field: &str| {
+        let row = format!(
+            r#"{{"entry":"mtxPoolWithdraw","kind":"pqz",{field}"fresh":true,"gas":1000,"measured":1000,"source":"s"}}"#
+        );
+        let mut v: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
+        v["base"] = serde_json::json!([serde_json::from_str::<serde_json::Value>(&row).unwrap()]);
+        GasTable::parse(&v.to_string())
+    };
+    let t = of(r#""variant":"A=1,C=0,L=1","#).unwrap();
+    assert_eq!(t.rows.base[0].variant.as_deref(), Some("A=1,C=0,L=1"));
+    assert_eq!(
+        of(r#""variants":"A=1,C=0,L=1","#).unwrap_err().code(),
+        "GasFieldUnknown"
+    );
+    assert!(of(r#""variant":"A=1 C=0","#).is_err());
+}
+
+/// CLI-SDK-0009: the pool's modules hold no gas figure (a number above 9,999 that is no length the wire or a proof bounds).
+#[test]
+fn no_figure_in_sdk_source() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/confidential/pqz_pool");
+    let known = ["65_536", "64_512", "64_416"]; // VS-0034's result bound and §10's two assertion lengths under it
+    let mut read = 0;
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+        if f.to_str().unwrap().ends_with("_tests.rs") || f.extension().is_none_or(|x| x != "rs") {
+            continue;
+        }
+        read += 1;
+        for (n, line) in std::fs::read_to_string(&f).unwrap().lines().enumerate() {
+            let code = line.split("//").next().unwrap();
+            for w in code.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+                let digits: String = w.chars().filter(|c| *c != '_').collect();
+                let figure = digits.parse::<u64>().is_ok_and(|x| x > 9_999);
+                assert!(
+                    !figure || known.contains(&w),
+                    "{}:{}: {w}",
+                    f.display(),
+                    n + 1
+                );
+            }
+        }
+    }
+    assert!(read >= 4, "{read}");
+}

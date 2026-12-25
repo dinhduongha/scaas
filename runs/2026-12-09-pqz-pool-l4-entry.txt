@@ -1,0 +1,38 @@
+PQZ pool L4 (docs/superpowers/plans/2026-12-09-pqz-anonymity-l4.md), Task 0 with Task 8 of the key-refresh plan. UNAUDITED.
+Base: dev db297caa7 (2026-12-24). Branch pqz-pool-l4-build. CI suite counts of the base: the ci-full runs of PR #162 and
+#164, not copied here.
+
+Merged | L2 ac0d30873 (#119), 7d7ae5850 (#124) | L3 f60ea43ca (#152), db297caa7 (#164) | registry lists, tax contracts
+653a0c91a (#162) | key-refresh spec and plan d33159ebe (#150)
+
+artefact                                              | present | where
+the three handle tiers, the view keys                 | yes | clients/ua-rs/src/facade/pqz_pool/{keys,viewkey}.rs
+payment KEM key, its records, the wire forms          | yes | wallet/kem.rs, facade/pqz_pool/{wire,request}.rs
+issuance, payer's and published-request checks        | yes | facade/pqz_pool/request.rs
+delivery, creator memo, custody attestation           | yes | facade/pqz_pool/{delivery,custody}.rs
+the public tree calls (RUN_PAGES_MAX pages a run)     | yes | facade/pqz_pool/tree.rs
+typed builders, deposits, withdraws, exits, link      | yes | facade/pqz_pool/{typed,deposit,withdraw,exit,relayed}.rs
+poolScan, poolRecover, poolImport, poolLinkRead       | yes | facade/pqz_pool/{read,recover,link}.rs
+verify request, verdict assembly                      | yes | facade/pqz_pool/verdict.rs
+the four rotation views (key-refresh Task 1)          | yes | IUARegistry.sol pqzRotationCount, pqzRotationPage,
+                                                              pqzScopedRotationCount, pqzScopedRotationPage
+pool views, entries, exclusion, relay table           | yes | smartcontracts/evm/src/pqz (L2)
+entries-fixture.json, entries.json, max-proof-len     | yes | smartcontracts/vectors/pqz-pool/<three sets>/
+S5's file verdict_wire.json                           | NO  | Task 1 waits
+the lean verifier service                             | NO  | Tasks 21 to 25 and the OFFCHAIN steps wait
+the node's door for the PQZ pool (pool_tokens)        | NO  | the steps marked (door) wait
+
+(a) Controller call 2, built by the Zether pool's L4 on zether-pool-l4-build (c5daea499), not in dev: the profile's paged
+    pool index (scaas-profile store/pool.rs), the reads by a named group, the registration row of both payment KEM
+    families with its review, Op::end_preview and the wasm32 pause, the group id's row. This branch takes scaas-rpc from
+    it byte for byte; the rest waits for its merge and is not built a second time.
+(b) The gas format carries variants (gas/generate.py, `_also_<variant>`); the tables are gas/reference/<Contract>.json and
+    table.json. PqzToken.json has no pool row yet: Task 18 starts with L2 Task 26's rows.
+(c) scripts/vector_refusals.py exists: controller call 5 holds, a reader's name goes on its list's line.
+(d) S3 section 7: see the commits of Tasks 2 to 4.
+(e) Open points: none in the plan. Task 26 Step 1 (the classes in S3) is Fable's to write and a fresh Fable's to review
+    (ARCH-POS-0036): Part D and Tasks 26 to 34 wait for it.
+(f) L3's sealed entries: one record an entry, POOL_ENTRY_*; the bounds of a command are POOL_SCAN_MAX, POOL_RECORD_MAX,
+    STORED_MAX, RUN_PAGES_MAX, POOL_RECOVER_BLOBS_MAX.
+(g) HAS_POOL / POOL_MERGED_WITHDRAW: n2048-kmax1024 true/true, n2304-kmax4096 true/true, n2560-kmax16384 true/false,
+    n2816-kmax65536 false/false.

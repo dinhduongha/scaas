@@ -874,6 +874,7 @@ impl Probe for EvmPool {
     ) -> Result<u64, EndpointFailure> {
         let p = self.at(i, deadline);
         match choice {
+            BlockChoice::Number(n) => Ok(n),
             BlockChoice::Latest => p.get_block_number().await.map_err(|e| transport(i, &e)),
             BlockChoice::Depth(d) => Ok(p
                 .get_block_number()
@@ -972,6 +973,55 @@ pub struct TxAt {
     pub block_number: Option<u64>,
     pub from: Address,
     pub nonce: u64,
+    /// `None`: a creation
+    pub to: Option<Address>,
+    pub input: Bytes,
+}
+
+/// The most keys of one batch call by its form: the words' hash, the words (128 of 128 B stay under EIP-170's code size).
+pub const BATCH_HASH: usize = 1_024;
+pub const BATCH_WORDS: usize = 128;
+
+/// A stateless batch call (the key-refresh spec's §4, CLI-RPC-0004): creation code that asks one view for each key and
+/// returns one zero byte, then the `keccak256` of the answers in order or the answers themselves. A batch answered by any
+/// error of the call, or by another length, is halved and asked of the same endpoint again, each form apart; a refused
+/// batch of one key is the view's plain call, and a refused plain call is a failed call. A timeout or a transport failure is
+/// a failed call and halves nothing. One value for one whole read: the size an endpoint accepted holds for it until its end.
+pub struct BatchCall<'a> {
+    /// the creation code of a batch; `true`: the words, `false`: their hash
+    pub code: &'a (dyn Fn(&[B256], bool) -> Bytes + Send + Sync),
+    /// the view's plain call for one key
+    pub plain: &'a (dyn Fn(&B256) -> (Address, Bytes) + Send + Sync),
+    /// the bytes of one answer
+    pub word: usize,
+    sizes: std::sync::Mutex<std::collections::HashMap<(usize, bool), usize>>,
+}
+
+impl<'a> BatchCall<'a> {
+    pub fn new(
+        code: &'a (dyn Fn(&[B256], bool) -> Bytes + Send + Sync),
+        plain: &'a (dyn Fn(&B256) -> (Address, Bytes) + Send + Sync),
+        word: usize,
+    ) -> Self {
+        Self {
+            code,
+            plain,
+            word,
+            sizes: Default::default(),
+        }
+    }
+
+    /// The size held for an endpoint and form (0: it answers no batch of that form), after setting it to `new`.
+    fn size(&self, place: (usize, bool), new: Option<usize>) -> Option<usize> {
+        let mut s = self
+            .sizes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(n) = new {
+            s.insert(place, n);
+        }
+        s.get(&place).copied()
+    }
 }
 
 /// The tries of a sticky read ([`EvmPool::read_sticky`]) before `HeadMoving` (owner 2026-11-23: a small N; 3 covers a head
@@ -1001,16 +1051,43 @@ impl EvmPool {
         F: Fn(ReadAt<B256>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
+        self.read_at_block_from(choice, purpose, crate::pool::Source::Any, f)
+            .await
+    }
+
+    /// The group that may give the reads after one `members` answered ([`crate::pool::Pool::group_of`]).
+    pub fn group_of(
+        &self,
+        members: &[usize],
+        failed: &[Vec<usize>],
+        purpose: Purpose,
+    ) -> Option<Vec<usize>> {
+        self.pool.group_of(members, failed, purpose)
+    }
+
+    /// [`EvmPool::read_at_block`] answered by the endpoints `source` takes alone.
+    pub async fn read_at_block_from<T, F, Fut>(
+        &self,
+        choice: BlockChoice,
+        purpose: Purpose,
+        source: crate::pool::Source<'_>,
+        f: F,
+    ) -> Result<Agreed<T, B256>, RpcError>
+    where
+        T: Clone + PartialEq,
+        F: Fn(ReadAt<B256>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
         if !self.pinned_reads {
             return Err(RpcError::PinnedReadsUntrusted);
         }
         if self.pool.policy() == crate::Policy::StrictMajority {
-            return self.pool.agree(self, choice, purpose, f).await;
+            return self.pool.agree_from(self, choice, purpose, source, f).await;
         }
         let f = &f;
         let a = self
             .pool
-            .failover(self, purpose, |i| async move {
+            .failover_from(self, purpose, source, |i| async move {
                 let number = self.named(i, choice, None).await?;
                 let hash = self.header(i, number, None).await?;
                 let v = f(ReadAt {
@@ -1077,6 +1154,29 @@ impl EvmPool {
             return Err(RpcError::PinnedReadsUntrusted);
         }
         self.pool.agree_named(self, choice, purpose, f).await
+    }
+
+    /// How a read answered by `members` ([`Agreed::members`]) was made.
+    pub fn read_by(&self, members: &[usize]) -> crate::pool::ReadBy {
+        let e = self.list.endpoints();
+        crate::pool::ReadBy {
+            agreed: self.pool.policy() == crate::Policy::StrictMajority,
+            sources: members
+                .iter()
+                .filter_map(|&i| Some(e.get(i)?.source_id()))
+                .collect(),
+        }
+    }
+
+    /// Whether this list's policy would take the answer of a read made `by` now ([`Pool::accepts`]).
+    pub fn accepts(&self, by: &crate::pool::ReadBy, purpose: Purpose) -> bool {
+        let ids: Vec<String> = self
+            .list
+            .endpoints()
+            .iter()
+            .map(|e| e.source_id())
+            .collect();
+        self.pool.accepts(&ids, by, purpose)
     }
 
     /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
@@ -1172,6 +1272,106 @@ impl EvmPool {
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
     }
+    /// The words of `keys` at the read's block, in their order, by [`BatchCall`]. `held`: the words the caller holds, one place a
+    /// key; each batch is then asked its hash first, and one equal to the held words' stands for them, so endpoints of other
+    /// batch sizes give equal answers.
+    pub async fn batch_at(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        keys: &[B256],
+        held: Option<&[Option<Vec<u8>>]>,
+    ) -> Result<Vec<Vec<u8>>, ReadError> {
+        let mut out: Vec<Vec<u8>> = Vec::with_capacity(keys.len());
+        while out.len() < keys.len() {
+            let from = out.len();
+            let (n, hash) = match held {
+                Some(_) => match self.batch_step(at, b, &keys[from..], false).await? {
+                    (n, Some(answer)) => (n, answer),
+                    // no hash form at this endpoint: the word itself
+                    (_, None) => {
+                        out.push(self.plain_word(at, b, &keys[from]).await?);
+                        continue;
+                    }
+                },
+                None => (keys.len() - from, vec![]),
+            };
+            let of: Option<Vec<&[u8]>> = held.and_then(|h| {
+                let of = h.get(from..from + n)?;
+                of.iter().map(|w| w.as_deref()).collect()
+            });
+            if let Some(of) = of.filter(|w| scaas_ua::keccak256(&w.concat())[..] == hash[..]) {
+                out.extend(of.into_iter().map(<[u8]>::to_vec));
+                continue;
+            }
+            while out.len() < from + n {
+                let i = out.len();
+                match self.batch_step(at, b, &keys[i..from + n], true).await? {
+                    (_, Some(words)) => out.extend(words.chunks(b.word).map(<[u8]>::to_vec)),
+                    (_, None) => out.push(self.plain_word(at, b, &keys[i]).await?),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The first batch of `keys` this endpoint answers in one form: how many keys, and the answer after its zero byte.
+    /// `None`: it answers no batch of that form.
+    async fn batch_step(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        keys: &[B256],
+        words: bool,
+    ) -> Result<(usize, Option<Vec<u8>>), ReadError> {
+        let place = (at.endpoint, words);
+        let most = if words { BATCH_WORDS } else { BATCH_HASH };
+        let mut n = b.size(place, None).unwrap_or(most).min(keys.len());
+        while n > 0 {
+            let tx = TransactionRequest::default().with_input((b.code)(&keys[..n], words));
+            let r = self
+                .at(at.endpoint, at.deadline)
+                .call(tx)
+                .block(self.block_of(at))
+                .await;
+            let want = 1 + if words { n * b.word } else { 32 };
+            match r {
+                Ok(a) if a.len() == want && a[0] == 0 => return Ok((n, Some(a[1..].to_vec()))),
+                Err(e) if e.as_error_resp().is_none() => {
+                    return Err(ReadError::Failure(transport(at.endpoint, &e)))
+                }
+                _ => {
+                    n /= 2;
+                    b.size(place, Some(n));
+                }
+            }
+        }
+        Ok((0, None))
+    }
+
+    /// The view's plain call: a refusal of it, a revert included, is a failed call, as an answer of another length is.
+    async fn plain_word(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        key: &B256,
+    ) -> Result<Vec<u8>, ReadError> {
+        let (to, data) = (b.plain)(key);
+        let r = self
+            .at(at.endpoint, at.deadline)
+            .call(TransactionRequest::default().with_to(to).with_input(data))
+            .block(self.block_of(at))
+            .await
+            .map_err(|e| ReadError::Failure(transport(at.endpoint, &e)))?;
+        if r.len() != b.word {
+            return Err(ReadError::Failure(EndpointFailure::new(
+                at.endpoint,
+                FailureKind::AnswerMalformed,
+                "a view's answer of another length",
+            )));
+        }
+        Ok(r.to_vec())
+    }
     /// `eth_getStorageAt` at the read's block.
     pub async fn storage_at(
         &self,
@@ -1184,6 +1384,12 @@ impl EvmPool {
             .block_id(self.block_of(at))
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
+    }
+    /// Block `number`'s hash on the read's endpoint: a checkpoint's canonical check inside one pinned read (ZAP-0056).
+    pub async fn hash_at(&self, at: &ReadAt<B256>, number: u64) -> Result<B256, ReadError> {
+        self.header(at.endpoint, number, at.deadline)
+            .await
+            .map_err(ReadError::Failure)
     }
     /// `eth_getCode` at the read's block.
     pub async fn code_at(&self, at: &ReadAt<B256>, who: Address) -> Result<Bytes, ReadError> {
@@ -1295,6 +1501,8 @@ impl EvmPool {
             block_number: t.block_number,
             from: t.inner.signer(),
             nonce: t.nonce(),
+            to: t.to(),
+            input: t.input().clone(),
         }))
     }
     /// A receipt as of the read's block: counted only when its block is at or below it and its block hash is this endpoint's

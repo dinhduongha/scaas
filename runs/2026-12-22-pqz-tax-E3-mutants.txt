@@ -1,0 +1,10 @@
+# E3 mutants at commit 670e80430 (name | outcome | test)
+failed-signature-shown-as-unsigned | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_invoice -- --exact tax_invoice
+price-of-a-stated-tax-edited | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_invoice -- --exact tax_invoice_price
+invoice-value-rounded-down | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_invoice -- --exact tax_invoice_scale
+regular-gas-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- tax_fit_two_limits
+least-amount-warning-missing | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- tax_min_amt_collapse_warns
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# E3 mutants at commit b68456ccc (name | outcome | test)
+regular-gas-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- tax_fit_two_limits
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
