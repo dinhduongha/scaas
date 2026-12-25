@@ -488,35 +488,6 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
-     */
-    public static class AuditorNotListed extends SdkException {
-      public AuditorNotListed(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
-     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
-     * transfer resolve to several: refused before anything is proven.
-     */
-    public static class AuditorNotAssigned extends SdkException {
-      public AuditorNotAssigned(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
-     * The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
-     * nonce; `Op::state` of the earlier operation gives the landing.
-     */
-    public static class PaymentLanded extends SdkException {
-      public PaymentLanded(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
      * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
      * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
      * refused, nothing sent.
@@ -863,106 +834,12 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
-     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
-     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
      */
-    public static class KemKeyNotOwn extends SdkException {
-      public KemKeyNotOwn(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemVersionDedicated extends SdkException {
-      public KemVersionDedicated(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemDedicationsUnconfirmed extends SdkException {
-      public KemDedicationsUnconfirmed(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestForeign extends SdkException {
-      public AnonRequestForeign(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestNone extends SdkException {
-      public AnonRequestNone(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRequestUnverified extends SdkException {
-      public AnonRequestUnverified(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class KemHashMismatch extends SdkException {
-      public KemHashMismatch(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class HandoffMismatch extends SdkException {
-      public HandoffMismatch(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AspListRefused extends SdkException {
-      public AspListRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class OpeningRefused extends SdkException {
-      public OpeningRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class CustodyAttestationRefused extends SdkException {
-      public CustodyAttestationRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonTierRefused extends SdkException {
-      public AnonTierRefused(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class RegistryReleaseUnsupported extends SdkException {
-      public RegistryReleaseUnsupported(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class ViewKeyCheckUnconfirmed extends SdkException {
-      public ViewKeyCheckUnconfirmed(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    public static class AnonRecipientKeyMismatch extends SdkException {
-      public AnonRecipientKeyMismatch(java.lang.String message) {
-        super(message);
-      }
-    }
-    
-    /**
-     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
-     */
-    public static class NoFreeRelayer extends SdkException {
-      public NoFreeRelayer(java.lang.String message) {
+    public static class LaneCommitted extends SdkException {
+      public LaneCommitted(java.lang.String message) {
         super(message);
       }
     }
@@ -1050,10 +927,235 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * a payment under a reference this wallet has already paid: built only once the person has confirmed it
+     */
+    public static class PayIdPaid extends SdkException {
+      public PayIdPaid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
      */
     public static class TaxReadUnconfirmed extends SdkException {
       public TaxReadUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+     */
+    public static class PoolSpendEventUnknown extends SdkException {
+      public PoolSpendEventUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+    public static class AnonDepositUnavailable extends SdkException {
+      public AnonDepositUnavailable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+    public static class AnonPayeeDepositUnfit extends SdkException {
+      public AnonPayeeDepositUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+    public static class AnonBlockTooSmall extends SdkException {
+      public AnonBlockTooSmall(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+    public static class AnonContinuationUnfit extends SdkException {
+      public AnonContinuationUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     */
+    public static class AnonExitUnfit extends SdkException {
+      public AnonExitUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+    public static class NoFittingPath extends SdkException {
+      public NoFittingPath(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+    public static class RecipientUnverified extends SdkException {
+      public RecipientUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+    public static class ProofNotValid extends SdkException {
+      public ProofNotValid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class HandoffMismatch extends SdkException {
+      public HandoffMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+     */
+    public static class AuditorNotListed extends SdkException {
+      public AuditorNotListed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+     * transfer resolve to several: refused before anything is proven.
+     */
+    public static class AuditorNotAssigned extends SdkException {
+      public AuditorNotAssigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+     * nonce; `Op::state` of its attempts gives the landing.
+     */
+    public static class PaymentLanded extends SdkException {
+      public PaymentLanded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    public static class KemKeyNotOwn extends SdkException {
+      public KemKeyNotOwn(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemVersionDedicated extends SdkException {
+      public KemVersionDedicated(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemDedicationsUnconfirmed extends SdkException {
+      public KemDedicationsUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestForeign extends SdkException {
+      public AnonRequestForeign(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestNone extends SdkException {
+      public AnonRequestNone(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestUnverified extends SdkException {
+      public AnonRequestUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemHashMismatch extends SdkException {
+      public KemHashMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AspListRefused extends SdkException {
+      public AspListRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class OpeningRefused extends SdkException {
+      public OpeningRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class CustodyAttestationRefused extends SdkException {
+      public CustodyAttestationRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonTierRefused extends SdkException {
+      public AnonTierRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class RegistryReleaseUnsupported extends SdkException {
+      public RegistryReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ViewKeyCheckUnconfirmed extends SdkException {
+      public ViewKeyCheckUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRecipientKeyMismatch extends SdkException {
+      public AnonRecipientKeyMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    public static class NoFreeRelayer extends SdkException {
+      public NoFreeRelayer(java.lang.String message) {
         super(message);
       }
     }
@@ -1093,6 +1195,16 @@ public class SdkException extends java.lang.Exception {
      */
     public static class PoolIndexRefused extends SdkException {
       public PoolIndexRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+     * took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+     */
+    public static class PaymentNonceSpent extends SdkException {
+      public PaymentNonceSpent(java.lang.String message) {
         super(message);
       }
     }

@@ -9,8 +9,8 @@ public class GasBase {
     private java.lang.String entry;
     private java.lang.String kind;
     /**
-     * a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
-     * `None`: an entry without one
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
      */
     private java.lang.String variant;
     private boolean fresh;

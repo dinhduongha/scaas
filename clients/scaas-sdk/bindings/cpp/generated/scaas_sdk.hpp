@@ -205,8 +205,14 @@ struct PqzAccountOp;
 struct PqzBalance;
 struct PqzBalanceAll;
 struct PqzBalanceRequest;
+struct PqzHiddenFee;
 struct PqzLeg;
 struct PqzShield;
+struct PqzTaxChange;
+struct PqzTaxPayment;
+struct PqzTaxReceivedRequest;
+struct PqzTaxReference;
+struct PqzTaxReread;
 struct PqzTransfer;
 struct PqzTransferMulti;
 struct PqzUnshield;
@@ -250,6 +256,9 @@ struct SubmitQuote;
 struct TaxClassView;
 struct TaxFit;
 struct TaxInvoice;
+struct TaxOpened;
+struct TaxReceived;
+struct TaxSellerMatch;
 struct TokenBalance;
 struct TokenInfo;
 struct TradeOrder;
@@ -293,6 +302,7 @@ struct UaPublishTokenEnv;
 struct UaRecordOrder;
 struct UaRenounceAdmin;
 struct UaRenounceRole;
+struct UaRetireConfTaxClass;
 struct UaRevokeApproval;
 struct UaRevokeOrder;
 struct UaRevokeRole;
@@ -302,6 +312,10 @@ struct UaSetAuditorUA;
 struct UaSetChainEntries;
 struct UaSetClassKindEnabled;
 struct UaSetCompliance;
+struct UaSetConfFeeFloors;
+struct UaSetConfMinAmt;
+struct UaSetConfTaxAccount;
+struct UaSetConfTaxClass;
 struct UaSetDenied;
 struct UaSetExchangeTarget;
 struct UaSetFeeSplit;
@@ -313,6 +327,7 @@ struct UaSetMarket;
 struct UaSetMaxSupply;
 struct UaSetMaxWrapSupply;
 struct UaSetProofStore;
+struct UaSetTaxAccountOf;
 struct UaSetTaxRate;
 struct UaSetTaxRecipient;
 struct UaSetTokenKindEnabled;
@@ -391,6 +406,8 @@ struct NotPossible;
 struct OpState;
 struct PayBody;
 enum class Policy;
+struct PqzTaxPay;
+enum class PqzTaxSeal;
 enum class Presence;
 enum class ProfilePart;
 struct ProfileUnlock;
@@ -405,7 +422,9 @@ enum class Source;
 struct StoreError;
 struct SubmitPath;
 struct TaxChoice;
+enum class TaxDifference;
 enum class TaxFitOffer;
+struct TaxKnown;
 struct Unlock;
 enum class WrapKind;
 enum class ZetherAuditorChoice;
@@ -422,663 +441,6 @@ typedef bool ConfirmRebuildIndex;
 typedef MsigSlotValue MsigSlot;
 typedef std::string Secret;
 typedef std::string Value;
-
-
-/**
- * One value of a payment's build read that is no longer what it was.
- */
-struct ZetherTaxChange {
-    /**
-     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
-     */
-    std::string item;
-    /**
-     * `-`: not held before
-     */
-    std::string was;
-    std::string now;
-};
-
-
-/**
- * A `SubjectKey` by name: `kind` 1 a passkey (`x`, `y` P-256, `rpIdHash`, `originHash`), 2 a secp256k1 key (`x` its address
- * right-aligned, the rest 0); words as `0x` + 64 hex.
- */
-struct SubjectKeyArgs {
-    uint8_t kind;
-    std::string x;
-    std::string y;
-    std::string rp_id_hash;
-    std::string origin_hash;
-};
-
-
-struct KdfParams {
-    uint32_t m_kib;
-    uint32_t t;
-};
-
-
-/**
- * A seed as listed: public fields of the container entry, and whether it is unlocked (its MAC checked) in this session.
- */
-struct SeedInfo {
-    std::string id;
-    std::string label;
-    uint32_t words;
-    std::string origin;
-    std::string class_;
-    std::vector<std::string> warnings;
-    std::string backup;
-    bool unlocked;
-    /**
-     * the index MAC of this entry was checked in this session (spec §6.2)
-     */
-    bool verified;
-};
-
-namespace uniffi {
-struct FfiConverterFinality;
-} // namespace uniffi
-
-/**
- * The block of every decisive and decryption read (§9.4 requirement 3).
- */
-struct Finality {
-    friend uniffi::FfiConverterFinality;
-    struct kFinalized {
-    };
-    struct kDepth {
-        uint64_t v1;
-    };
-    Finality(kFinalized variant): variant(variant) {}
-    Finality(kDepth variant): variant(variant) {}
-
-    Finality(const Finality &other): variant(other.variant) {}
-    Finality(Finality &&other): variant(std::move(other.variant)) {}
-
-    Finality &operator=(const Finality &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    Finality &operator=(Finality &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kFinalized, kDepth> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kFinalized, kDepth> variant;
-
-    Finality();
-};
-
-
-/**
- * The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
- * be switched off (its key is then published at the first receive).
- */
-struct PaymentKemAttrs {
-    bool zether_pool;
-    bool pqz_pool;
-};
-
-
-/**
- * A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
- * units. An amount of 0 is no fee, and the payment carries none.
- */
-struct ZetherHiddenFee {
-    std::string payee;
-    std::string amount;
-};
-
-
-/**
- * A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
- */
-struct TaxClassView {
-    uint8_t id;
-    bool retired;
-    uint32_t rate_min_ppm;
-    uint64_t floor;
-    uint32_t rate_max_ppm;
-    uint64_t cap;
-};
-
-
-/**
- * One of the account's operations in `sdk.state` (spec §13.4).
- */
-struct OpItem {
-    std::string op;
-    std::string entry;
-    /**
-     * `signed`, `sent`, `landed`, `reverted`, `consumed`, `expired`
-     */
-    std::string state;
-    std::optional<uint64_t> landed_block;
-};
-
-
-/**
- * The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
- * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
- * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
- * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
- */
-enum class ZetherAuditorChoice: int32_t {
-    kInclude = 1,
-    kOmit = 2
-};
-
-
-/**
- * A token of a chain profile's reviewed list (spec §8.2).
- */
-struct ListedToken {
-    /**
-     * EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
-     */
-    std::string address;
-    std::string symbol;
-    uint8_t decimals;
-};
-
-namespace uniffi {
-struct FfiConverterRescueOp;
-} // namespace uniffi
-
-/**
- * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
- */
-struct RescueOp {
-    friend uniffi::FfiConverterRescueOp;
-    /**
-     * `setRescuer(seq, newRescuer)`, `new_rescuer` an address (not 0)
-     */
-    struct kSetRescuer {
-        uint64_t seq;
-        std::string new_rescuer;
-    };
-    /**
-     * `rotateAdmin(seq, newAdmin)`, `new_admin` a native UA (not 0)
-     */
-    struct kRotateAdmin {
-        uint64_t seq;
-        std::string new_admin;
-    };
-    RescueOp(kSetRescuer variant): variant(variant) {}
-    RescueOp(kRotateAdmin variant): variant(variant) {}
-
-    RescueOp(const RescueOp &other): variant(other.variant) {}
-    RescueOp(RescueOp &&other): variant(std::move(other.variant)) {}
-
-    RescueOp &operator=(const RescueOp &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    RescueOp &operator=(RescueOp &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kSetRescuer, kRotateAdmin> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kSetRescuer, kRotateAdmin> variant;
-
-    RescueOp();
-};
-
-
-namespace uniffi {
-    struct FfiConverterSeedBackup;
-} // namespace uniffi
-
-/**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
- */
-struct SeedBackup {
-    friend uniffi::FfiConverterSeedBackup;
-
-    SeedBackup() = delete;
-
-    SeedBackup(SeedBackup &&) = delete;
-
-    SeedBackup &operator=(const SeedBackup &) = delete;
-    SeedBackup &operator=(SeedBackup &&) = delete;
-
-    ~SeedBackup();
-    /**
-     * Three positions to ask (1-based).
-     */
-    std::vector<uint32_t> challenge();
-    /**
-     * The words, once (`Argument` after), as a secret read through the copy call.
-     */
-    std::shared_ptr<SecretBytes> reveal();
-    /**
-     * The user's three words (a secret) against the challenge.
-     */
-    bool verify(const std::shared_ptr<SecretBytes> &answers);
-
-    private:
-    SeedBackup(const SeedBackup &);
-
-    SeedBackup(uint64_t);
-
-    uint64_t _uniffi_internal_clone_handle() const;
-
-    uint64_t instance = 0;
-};
-
-
-/**
- * Which leg of a payment a credit is.
- */
-enum class ZetherTaxReceiver: int32_t {
-    /**
-     * the net
-     */
-    kPayee = 1,
-    /**
-     * the tax
-     */
-    kTaxAccount = 2,
-    /**
-     * the hidden fee
-     */
-    kFeePayee = 3
-};
-
-
-/**
- * The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
- */
-enum class WrapKind: int32_t {
-    kZether = 1,
-    kPqz = 2
-};
-
-namespace uniffi {
-struct FfiConverterNotNow;
-} // namespace uniffi
-
-/**
- * Why a place has no public wrap yet (PWR-0015's `not_now`).
- */
-struct NotNow {
-    friend uniffi::FfiConverterNotNow;
-    /**
-     * a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
-     */
-    struct kRelayLimit {
-    };
-    struct kNotYet {
-        uint64_t public_from;
-    };
-    struct kDeprecated {
-    };
-    struct kKindDisabled {
-    };
-    NotNow(kRelayLimit variant): variant(variant) {}
-    NotNow(kNotYet variant): variant(variant) {}
-    NotNow(kDeprecated variant): variant(variant) {}
-    NotNow(kKindDisabled variant): variant(variant) {}
-
-    NotNow(const NotNow &other): variant(other.variant) {}
-    NotNow(NotNow &&other): variant(std::move(other.variant)) {}
-
-    NotNow &operator=(const NotNow &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    NotNow &operator=(NotNow &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kRelayLimit, kNotYet, kDeprecated, kKindDisabled> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kRelayLimit, kNotYet, kDeprecated, kKindDisabled> variant;
-
-    NotNow();
-};
-
-namespace uniffi {
-struct FfiConverterZetherAuditorOf;
-} // namespace uniffi
-
-/**
- * Whose auditor a payment names on a token with an auditor list (ABS-0002, ABS-0012): what the assignments resolve for the
- * sender or for the recipient at the build read, or one auditor of the list by its UA. On a token without a list each is the
- * shared auditor. The multi-recipient form takes `Recipient` when its recipients share one auditor, else
- * `AuditorNotAssigned`: [`super::Confidential::zether_payment_auditors`] says which recipients go together.
- */
-struct ZetherAuditorOf {
-    friend uniffi::FfiConverterZetherAuditorOf;
-    struct kSender {
-    };
-    struct kRecipient {
-    };
-    struct kListed {
-        std::string ua;
-    };
-    ZetherAuditorOf(kSender variant): variant(variant) {}
-    ZetherAuditorOf(kRecipient variant): variant(variant) {}
-    ZetherAuditorOf(kListed variant): variant(variant) {}
-
-    ZetherAuditorOf(const ZetherAuditorOf &other): variant(other.variant) {}
-    ZetherAuditorOf(ZetherAuditorOf &&other): variant(std::move(other.variant)) {}
-
-    ZetherAuditorOf &operator=(const ZetherAuditorOf &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    ZetherAuditorOf &operator=(ZetherAuditorOf &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kSender, kRecipient, kListed> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kSender, kRecipient, kListed> variant;
-
-    ZetherAuditorOf();
-};
-
-namespace uniffi {
-struct FfiConverterNotPossible;
-} // namespace uniffi
-
-/**
- * Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
- * underlying's later `decimals()` may cure it.
- */
-struct NotPossible {
-    friend uniffi::FfiConverterNotPossible;
-    struct kDecimals {
-    };
-    struct kNoRelease {
-    };
-    struct kNoHook {
-    };
-    struct kNoPrecompile {
-    };
-    struct kNoPool {
-    };
-    struct kNoKeyKind {
-    };
-    struct kNotPqzl {
-    };
-    /**
-     * a refusal of the underlying by the release, by its error's name
-     */
-    struct kUnderlyingRefused {
-        std::string error;
-    };
-    NotPossible(kDecimals variant): variant(variant) {}
-    NotPossible(kNoRelease variant): variant(variant) {}
-    NotPossible(kNoHook variant): variant(variant) {}
-    NotPossible(kNoPrecompile variant): variant(variant) {}
-    NotPossible(kNoPool variant): variant(variant) {}
-    NotPossible(kNoKeyKind variant): variant(variant) {}
-    NotPossible(kNotPqzl variant): variant(variant) {}
-    NotPossible(kUnderlyingRefused variant): variant(variant) {}
-
-    NotPossible(const NotPossible &other): variant(other.variant) {}
-    NotPossible(NotPossible &&other): variant(std::move(other.variant)) {}
-
-    NotPossible &operator=(const NotPossible &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    NotPossible &operator=(NotPossible &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kDecimals, kNoRelease, kNoHook, kNoPrecompile, kNoPool, kNoKeyKind, kNotPqzl, kUnderlyingRefused> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kDecimals, kNoRelease, kNoHook, kNoPrecompile, kNoPool, kNoKeyKind, kNotPqzl, kUnderlyingRefused> variant;
-
-    NotPossible();
-};
-
-
-namespace uniffi {
-    struct FfiConverterRegistryWrite;
-} // namespace uniffi
-
-/**
- * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
- */
-struct RegistryWrite {
-    friend uniffi::FfiConverterRegistryWrite;
-
-    RegistryWrite() = delete;
-
-    RegistryWrite(RegistryWrite &&) = delete;
-
-    RegistryWrite &operator=(const RegistryWrite &) = delete;
-    RegistryWrite &operator=(RegistryWrite &&) = delete;
-
-    ~RegistryWrite();
-    std::string calldata();
-    std::string chain();
-    std::string entry();
-    std::string id();
-    KeyRef payer();
-    /**
-     * A registration carrying its PQZ key's proof: one transaction or two, each step's gas (owner 2026-11-20).
-     */
-    std::optional<RegistrationGas> registration_gas();
-    std::vector<ReviewField> review();
-    std::string ua();
-
-    private:
-    RegistryWrite(const RegistryWrite &);
-
-    RegistryWrite(uint64_t);
-
-    uint64_t _uniffi_internal_clone_handle() const;
-
-    uint64_t instance = 0;
-};
-
-
-/**
- * One token's balance.
- */
-struct TokenBalance {
-    std::string address;
-    std::string display;
-    uint8_t decimals;
-    /**
-     * the smallest unit, decimal; empty when `unknown` is set
-     */
-    std::string amount;
-    /**
-     * set when the balance cannot be read, with its reason (owner 2026-11-23, T26 B2-15: a frozen TON jetton wallet,
-     * `frozen`): the amount is unknown, never a false 0
-     */
-    std::optional<std::string> unknown;
-};
-
-
-namespace uniffi {
-    struct FfiConverterSecretBytes;
-} // namespace uniffi
-
-struct SecretBytes {
-    friend uniffi::FfiConverterSecretBytes;
-
-    SecretBytes() = delete;
-
-    SecretBytes(SecretBytes &&) = delete;
-
-    SecretBytes &operator=(const SecretBytes &) = delete;
-    SecretBytes &operator=(SecretBytes &&) = delete;
-
-    ~SecretBytes();
-
-    private:
-    SecretBytes(const SecretBytes &);
-
-    SecretBytes(uint64_t);
-
-    uint64_t _uniffi_internal_clone_handle() const;
-
-    uint64_t instance = 0;
-};
-
-
-enum class Class: int32_t {
-    kNamed = 1,
-    kDefault = 2,
-    kDiscovered = 3
-};
-
-
-/**
- * One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
- */
-struct PqzLeg {
-    std::string to_ua;
-    std::string amount;
-};
-
-
-/**
- * An L1 data fee model (plan T38).
- */
-enum class L1Fee: int32_t {
-    /**
-     * OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
-     */
-    kOpStack = 1,
-    /**
-     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
-     * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
-     */
-    kInEstimate = 2,
-    /**
-     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-     * transaction, never below the chain's own
-     */
-    kLinea = 3
-};
-
-
-/**
- * One slot of an `msig` as the registry holds it now.
- */
-struct MsigSlotState {
-    uint16_t kind;
-    std::string id;
-    uint16_t weight;
-    bool enabled;
-    /**
-     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
-     */
-    bool accepted;
-    /**
-     * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
-     */
-    std::string sig_hash;
-};
-
-
-/**
- * The envelope's terms the user chooses (the lane's nonce is read; a pay's lane is its `payLane(entryRef)`).
- */
-struct Envelope {
-    /**
-     * unix seconds on the chain's clock
-     */
-    uint64_t valid_until;
-    /**
-     * the fee mode: bit 0 binds `relayer`, bit 1 binds `fee_recipient` (an unbound one is 0 in what is signed), the fee kind
-     * above
-     */
-    uint32_t mode;
-    std::optional<std::string> relayer;
-    /**
-     * the fee to the relayer in the token's smallest unit, decimal; 0 is a value
-     */
-    std::string fee;
-    std::optional<std::string> fee_recipient;
-};
-
-
-/**
- * A token and an amount of a liquidity order's plan.
- */
-struct LiquidityToken {
-    std::string token;
-    std::string amount;
-};
-
-
-enum class Policy: int32_t {
-    kFailover = 1,
-    kStrictMajority = 2
-};
-
-
-/**
- * Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
- */
-enum class ZetherTaxSeal: int32_t {
-    /**
-     * not carried: the buyer hands `payNo` and the salt to the seller
-     */
-    kHandedOver = 1,
-    /**
-     * in an envelope to the payee
-     */
-    kPayee = 2,
-    /**
-     * in an envelope to the payee and one to its tax account
-     */
-    kPayeeAndTaxAccount = 3
-};
 
 namespace uniffi {
 struct FfiConverterGasFrom;
@@ -1150,48 +512,330 @@ private:
 
 
 /**
- * The second marker of `remove`, for a seed whose backup is `pending`.
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
-struct ConfirmRemoveUnbacked {
+struct ListedToken {
+    /**
+     * EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
+     */
+    std::string address;
+    std::string symbol;
+    uint8_t decimals;
+};
+
+namespace uniffi {
+struct FfiConverterRescueOp;
+} // namespace uniffi
+
+/**
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
+ */
+struct RescueOp {
+    friend uniffi::FfiConverterRescueOp;
+    /**
+     * `setRescuer(seq, newRescuer)`, `new_rescuer` an address (not 0)
+     */
+    struct kSetRescuer {
+        uint64_t seq;
+        std::string new_rescuer;
+    };
+    /**
+     * `rotateAdmin(seq, newAdmin)`, `new_admin` a native UA (not 0)
+     */
+    struct kRotateAdmin {
+        uint64_t seq;
+        std::string new_admin;
+    };
+    RescueOp(kSetRescuer variant): variant(variant) {}
+    RescueOp(kRotateAdmin variant): variant(variant) {}
+
+    RescueOp(const RescueOp &other): variant(other.variant) {}
+    RescueOp(RescueOp &&other): variant(std::move(other.variant)) {}
+
+    RescueOp &operator=(const RescueOp &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    RescueOp &operator=(RescueOp &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kSetRescuer, kRotateAdmin> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kSetRescuer, kRotateAdmin> variant;
+
+    RescueOp();
+};
+
+namespace uniffi {
+struct FfiConverterNotPossible;
+} // namespace uniffi
+
+/**
+ * Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+ * underlying's later `decimals()` may cure it.
+ */
+struct NotPossible {
+    friend uniffi::FfiConverterNotPossible;
+    struct kDecimals {
+    };
+    struct kNoRelease {
+    };
+    struct kNoHook {
+    };
+    struct kNoPrecompile {
+    };
+    struct kNoPool {
+    };
+    struct kNoKeyKind {
+    };
+    struct kNotPqzl {
+    };
+    /**
+     * a refusal of the underlying by the release, by its error's name
+     */
+    struct kUnderlyingRefused {
+        std::string error;
+    };
+    NotPossible(kDecimals variant): variant(variant) {}
+    NotPossible(kNoRelease variant): variant(variant) {}
+    NotPossible(kNoHook variant): variant(variant) {}
+    NotPossible(kNoPrecompile variant): variant(variant) {}
+    NotPossible(kNoPool variant): variant(variant) {}
+    NotPossible(kNoKeyKind variant): variant(variant) {}
+    NotPossible(kNotPqzl variant): variant(variant) {}
+    NotPossible(kUnderlyingRefused variant): variant(variant) {}
+
+    NotPossible(const NotPossible &other): variant(other.variant) {}
+    NotPossible(NotPossible &&other): variant(std::move(other.variant)) {}
+
+    NotPossible &operator=(const NotPossible &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    NotPossible &operator=(NotPossible &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kDecimals, kNoRelease, kNoHook, kNoPrecompile, kNoPool, kNoKeyKind, kNotPqzl, kUnderlyingRefused> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kDecimals, kNoRelease, kNoHook, kNoPrecompile, kNoPool, kNoKeyKind, kNotPqzl, kUnderlyingRefused> variant;
+
+    NotPossible();
+};
+
+
+enum class EndpointList: int32_t {
+    kRpc = 1,
+    kGateways = 2,
+    kVerifiers = 3
 };
 
 
 /**
- * An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
+ * Where a reviewed value comes from (spec §13.1).
  */
-struct InvoiceReference {
-    std::string salt;
-    std::string pay_no;
+enum class Source: int32_t {
+    /**
+     * a field of the signed struct (or committed to by it, as a pay's `PayMeta`), decoded
+     */
+    kSigned = 1,
+    /**
+     * what the request named and the signed struct holds only in encrypted form (a confidential amount, recipient)
+     */
+    kRequest = 2,
+    /**
+     * what the SDK chose or read: the contract, every token or market touched with its mark
+     */
+    kDerived = 3
+};
+
+namespace uniffi {
+struct FfiConverterPayBody;
+} // namespace uniffi
+
+/**
+ * The `PayMeta` body by schema (pay-meta-tax spec §7.1), named.
+ */
+struct PayBody {
+    friend uniffi::FfiConverterPayBody;
+    struct kNone {
+    };
+    struct kNote {
+        std::string note;
+    };
+    struct kCreditorRef {
+        std::string creditor_ref;
+        uint64_t due_date;
+    };
+    struct kBoundCall {
+        std::string chain_id;
+        std::string target;
+        std::string call_hash;
+    };
+    struct kCiphertext {
+        std::string ciphertext;
+    };
+    PayBody(kNone variant): variant(variant) {}
+    PayBody(kNote variant): variant(variant) {}
+    PayBody(kCreditorRef variant): variant(variant) {}
+    PayBody(kBoundCall variant): variant(variant) {}
+    PayBody(kCiphertext variant): variant(variant) {}
+
+    PayBody(const PayBody &other): variant(other.variant) {}
+    PayBody(PayBody &&other): variant(std::move(other.variant)) {}
+
+    PayBody &operator=(const PayBody &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    PayBody &operator=(PayBody &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kNone, kNote, kCreditorRef, kBoundCall, kCiphertext> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kNone, kNote, kCreditorRef, kBoundCall, kCiphertext> variant;
+
+    PayBody();
+};
+
+
+namespace uniffi {
+    struct FfiConverterSecretBytes;
+} // namespace uniffi
+
+struct SecretBytes {
+    friend uniffi::FfiConverterSecretBytes;
+
+    SecretBytes() = delete;
+
+    SecretBytes(SecretBytes &&) = delete;
+
+    SecretBytes &operator=(const SecretBytes &) = delete;
+    SecretBytes &operator=(SecretBytes &&) = delete;
+
+    ~SecretBytes();
+
+    private:
+    SecretBytes(const SecretBytes &);
+
+    SecretBytes(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
 };
 
 
 /**
- * A `registerWebAuthn` key, named.
+ * A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+ * units. An amount of 0 is no fee, and the payment carries none.
  */
-struct WebAuthnArgs {
+struct ZetherHiddenFee {
+    std::string payee;
+    std::string amount;
+};
+
+
+/**
+ * A `SubjectKey` by name: `kind` 1 a passkey (`x`, `y` P-256, `rpIdHash`, `originHash`), 2 a secp256k1 key (`x` its address
+ * right-aligned, the rest 0); words as `0x` + 64 hex.
+ */
+struct SubjectKeyArgs {
+    uint8_t kind;
     std::string x;
     std::string y;
     std::string rp_id_hash;
+    std::string origin_hash;
 };
 
+namespace uniffi {
+struct FfiConverterTaxKnown;
+} // namespace uniffi
 
 /**
- * A decrypted PQZ balance, for the holder only.
+ * What the seller knows of the tax paid, in shielded units.
  */
-struct PqzBalance {
+struct TaxKnown {
+    friend uniffi::FfiConverterTaxKnown;
     /**
-     * the smallest unit, decimal: what a debit at this block may spend (the account and the window `[rolled, p)`)
+     * an exact rate: the proof fixes the tax of the net opened
      */
-    std::string amount;
+    struct kExact {
+        uint64_t tax;
+    };
     /**
-     * the final block the words were read at
+     * read by the seller's own opening
      */
-    uint64_t block;
+    struct kOpened {
+        uint64_t tax;
+    };
     /**
-     * the window's end and the UA's `sendCounter` at that block
+     * within these two, and no more is known: never the invoice's figure
      */
-    uint64_t p;
-    uint64_t send_counter;
+    struct kBound {
+        uint64_t least;
+        uint64_t most;
+    };
+    /**
+     * the terms of the landing or the net were not read
+     */
+    struct kUnknown {
+    };
+    TaxKnown(kExact variant): variant(variant) {}
+    TaxKnown(kOpened variant): variant(variant) {}
+    TaxKnown(kBound variant): variant(variant) {}
+    TaxKnown(kUnknown variant): variant(variant) {}
+
+    TaxKnown(const TaxKnown &other): variant(other.variant) {}
+    TaxKnown(TaxKnown &&other): variant(std::move(other.variant)) {}
+
+    TaxKnown &operator=(const TaxKnown &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    TaxKnown &operator=(TaxKnown &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kExact, kOpened, kBound, kUnknown> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kExact, kOpened, kBound, kUnknown> variant;
+
+    TaxKnown();
 };
 
 
@@ -1202,31 +846,37 @@ struct ConfirmRemove {
 };
 
 namespace uniffi {
-struct FfiConverterCredentialKind;
+struct FfiConverterTaxChoice;
 } // namespace uniffi
 
-struct CredentialKind {
-    friend uniffi::FfiConverterCredentialKind;
-    struct kBearer {
+/**
+ * How the person pays an invoice that leaves it open.
+ */
+struct TaxChoice {
+    friend uniffi::FfiConverterTaxChoice;
+    /**
+     * in the tax class of this id
+     */
+    struct kClass {
+        uint8_t id;
     };
-    struct kHmac {
+    /**
+     * as a confidential transfer without tax, which carries no reference
+     */
+    struct kUntaxed {
     };
-    struct kHeader {
-        std::string v1;
-    };
-    CredentialKind(kBearer variant): variant(variant) {}
-    CredentialKind(kHmac variant): variant(variant) {}
-    CredentialKind(kHeader variant): variant(variant) {}
+    TaxChoice(kClass variant): variant(variant) {}
+    TaxChoice(kUntaxed variant): variant(variant) {}
 
-    CredentialKind(const CredentialKind &other): variant(other.variant) {}
-    CredentialKind(CredentialKind &&other): variant(std::move(other.variant)) {}
+    TaxChoice(const TaxChoice &other): variant(other.variant) {}
+    TaxChoice(TaxChoice &&other): variant(std::move(other.variant)) {}
 
-    CredentialKind &operator=(const CredentialKind &other) {
+    TaxChoice &operator=(const TaxChoice &other) {
         variant = other.variant;
         return *this;
     }
 
-    CredentialKind &operator=(CredentialKind &&other) {
+    TaxChoice &operator=(TaxChoice &&other) {
         variant = std::move(other.variant);
         return *this;
     }
@@ -1234,105 +884,76 @@ struct CredentialKind {
     /**
      * Returns the variant of this enum
      */
-    const std::variant<kBearer, kHmac, kHeader> &get_variant() const {
+    const std::variant<kClass, kUntaxed> &get_variant() const {
         return variant;
     }
 
 private:
-    std::variant<kBearer, kHmac, kHeader> variant;
+    std::variant<kClass, kUntaxed> variant;
 
-    CredentialKind();
+    TaxChoice();
 };
 
 
 /**
- * What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
+ * One chain's native cost cap (`Limits::max_native_cost`).
  */
-enum class InvoiceSignature: int32_t {
+struct NativeCap {
     /**
-     * the payee signed these fields
+     * the chain profile's key
      */
-    kValid = 1,
+    std::string chain;
     /**
-     * no signature, or one of a signer this wallet cannot check
+     * decimal, the chain's smallest unit (stroops on Soroban)
      */
-    kUnsigned = 2,
-    /**
-     * a signature that is wrong or another's
-     */
-    kInvalid = 3
+    std::string max;
 };
 
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
- * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
- * columns. Within one table no two verify rows share signer, registry, path, depth and write.
+ * One token's balance.
  */
-struct GasLine {
+struct TokenBalance {
+    std::string address;
+    std::string display;
+    uint8_t decimals;
     /**
-     * the registry the row was measured through (`0x` + 40 hex): a quote bound to it takes it first; `None`: a row of no one
-     * registry
+     * the smallest unit, decimal; empty when `unknown` is set
      */
-    std::optional<std::string> registry;
-    /**
-     * `cache`, `precompile` or `fallback` (the holder's verdict after the verify-only verifier gave no answer, §5); `None`:
-     * the holder's own check
-     */
-    std::optional<std::string> path;
-    /**
-     * the generations between the registry asked and the holder (0: the registry holds the record), at most 15
-     */
-    uint8_t depth;
-    /**
-     * the write path of W1 (a registry write whose signature the holder checks), never a consumer operation's quote
-     */
-    bool write;
-};
-
-
-/**
- * Whether the platform asks for the user before it gives the item.
- */
-enum class Presence: int32_t {
-    kNone = 1,
-    kRequired = 2
-};
-
-
-struct Caps {
-    std::optional<std::string> max_fee_per_gas;
-    std::optional<uint64_t> max_gas;
-    std::optional<std::string> max_cost;
-};
-
-
-/**
- * A wrap order as it was signed (`UAWrapOrder`'s named fields).
- */
-struct WrapOrderTerms {
-    std::string from;
-    std::string wrapped_token;
     std::string amount;
-    std::string min_minted;
-    std::string min_fill;
-    std::string fee;
-    std::string relayer;
-    std::string destination;
-    uint8_t flags;
-    std::string batch;
-    std::string nonce;
-    std::string valid_until;
+    /**
+     * set when the balance cannot be read, with its reason (owner 2026-11-23, T26 B2-15: a frozen TON jetton wallet,
+     * `frozen`): the amount is unknown, never a false 0
+     */
+    std::optional<std::string> unknown;
+};
+
+
+struct KdfParams {
+    uint32_t m_kib;
+    uint32_t t;
 };
 
 
 /**
- * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
+ * The payer's `UASig` over the payment (no members).
  */
-struct MsigMemberArgs {
-    uint16_t kind;
-    std::string id;
-    uint16_t weight;
+struct PayerAuth {
+    /**
+     * `0x` hex; `0x` for a native id
+     */
+    std::string key_data;
+    std::string signature;
+};
+
+
+/**
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * read at the `finalized` block, or endpoint 0's alone under `failover`.
+ */
+enum class Basis: int32_t {
+    kMajority = 1,
+    kOneEndpoint = 2
 };
 
 namespace uniffi {
@@ -1421,137 +1042,29 @@ private:
 
 
 /**
- * One step of a registration carrying its PQZ key's proof as quoted at prepare (owner 2026-11-20).
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
+ * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
+ * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */
-struct StepGas {
+struct GasLine {
     /**
-     * `register` (or `registerWebAuthn`, `registerMsig`), with or without the proof, or `storePqzPop`
+     * the registry the row was measured through (`0x` + 40 hex): a quote bound to it takes it first; `None`: a row of no one
+     * registry
      */
-    std::string entry;
+    std::optional<std::string> registry;
     /**
-     * the step's gas limit: max(the node's estimate, the gas table's figure), the table's with the intrinsic cost, the
-     * calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
-     * landed)
+     * `cache`, `precompile` or `fallback` (the holder's verdict after the verify-only verifier gave no answer, §5); `None`:
+     * the holder's own check
      */
-    std::optional<uint64_t> gas;
+    std::optional<std::string> path;
     /**
-     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
-     * the estimate, whole, where the table has no row
+     * the generations between the registry asked and the holder (0: the registry holds the record), at most 15
      */
-    std::optional<uint64_t> regular_gas;
-};
-
-
-/**
- * Where a reviewed value comes from (spec §13.1).
- */
-enum class Source: int32_t {
+    uint8_t depth;
     /**
-     * a field of the signed struct (or committed to by it, as a pay's `PayMeta`), decoded
+     * the write path of W1 (a registry write whose signature the holder checks), never a consumer operation's quote
      */
-    kSigned = 1,
-    /**
-     * what the request named and the signed struct holds only in encrypted form (a confidential amount, recipient)
-     */
-    kRequest = 2,
-    /**
-     * what the SDK chose or read: the contract, every token or market touched with its mark
-     */
-    kDerived = 3
-};
-
-
-/**
- * A position in a chain's logs: a page holds items strictly older than it.
- */
-struct Cursor {
-    uint64_t block;
-    uint64_t log_index;
-};
-
-
-/**
- * The payer's `UASig` over the payment (no members).
- */
-struct PayerAuth {
-    /**
-     * `0x` hex; `0x` for a native id
-     */
-    std::string key_data;
-    std::string signature;
-};
-
-
-/**
- * A reviewed position reader of a position manager (a liquidity order that receives a position names one).
- */
-struct PositionReader {
-    std::string manager;
-    std::string reader;
-};
-
-namespace uniffi {
-struct FfiConverterTaxChoice;
-} // namespace uniffi
-
-/**
- * How the person pays an invoice that leaves it open.
- */
-struct TaxChoice {
-    friend uniffi::FfiConverterTaxChoice;
-    /**
-     * in the tax class of this id
-     */
-    struct kClass {
-        uint8_t id;
-    };
-    /**
-     * as a confidential transfer without tax, which carries no reference
-     */
-    struct kUntaxed {
-    };
-    TaxChoice(kClass variant): variant(variant) {}
-    TaxChoice(kUntaxed variant): variant(variant) {}
-
-    TaxChoice(const TaxChoice &other): variant(other.variant) {}
-    TaxChoice(TaxChoice &&other): variant(std::move(other.variant)) {}
-
-    TaxChoice &operator=(const TaxChoice &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    TaxChoice &operator=(TaxChoice &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kClass, kUntaxed> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kClass, kUntaxed> variant;
-
-    TaxChoice();
-};
-
-
-/**
- * One chain's native cost cap (`Limits::max_native_cost`).
- */
-struct NativeCap {
-    /**
-     * the chain profile's key
-     */
-    std::string chain;
-    /**
-     * decimal, the chain's smallest unit (stroops on Soroban)
-     */
-    std::string max;
+    bool write;
 };
 
 
@@ -1572,6 +1085,183 @@ enum class Family: int32_t {
 
 
 /**
+ * An L1 data fee model (plan T38).
+ */
+enum class L1Fee: int32_t {
+    /**
+     * OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
+     */
+    kOpStack = 1,
+    /**
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
+     */
+    kInEstimate = 2,
+    /**
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * transaction, never below the chain's own
+     */
+    kLinea = 3
+};
+
+
+/**
+ * A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
+ * variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
+ * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+ */
+struct GasPerByte {
+    std::string input;
+    uint64_t gas;
+};
+
+
+/**
+ * One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
+ */
+struct ZetherLeg {
+    std::string to_ua;
+    std::string amount;
+};
+
+
+/**
+ * A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
+ */
+struct TaxClassView {
+    uint8_t id;
+    bool retired;
+    /**
+     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+     * payment, whose call carries the words alone
+     */
+    std::optional<uint8_t> mode;
+    uint32_t rate_min_ppm;
+    uint64_t floor;
+    uint32_t rate_max_ppm;
+    uint64_t cap;
+};
+
+
+/**
+ * One of the account's operations in `sdk.state` (spec §13.4).
+ */
+struct OpItem {
+    std::string op;
+    std::string entry;
+    /**
+     * `signed`, `sent`, `landed`, `reverted`, `consumed`, `expired`
+     */
+    std::string state;
+    std::optional<uint64_t> landed_block;
+};
+
+
+/**
+ * Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+ */
+enum class PqzTaxSeal: int32_t {
+    /**
+     * not carried: the buyer hands `payNo` and the salt to the seller
+     */
+    kHandedOver = 1,
+    /**
+     * in an envelope to the payee
+     */
+    kPayee = 2,
+    /**
+     * in an envelope to the payee and one to its tax account
+     */
+    kPayeeAndTaxAccount = 3
+};
+
+
+/**
+ * A reviewed position reader of a position manager (a liquidity order that receives a position names one).
+ */
+struct PositionReader {
+    std::string manager;
+    std::string reader;
+};
+
+
+/**
+ * Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+ */
+enum class ZetherTaxSeal: int32_t {
+    /**
+     * not carried: the buyer hands `payNo` and the salt to the seller
+     */
+    kHandedOver = 1,
+    /**
+     * in an envelope to the payee
+     */
+    kPayee = 2,
+    /**
+     * in an envelope to the payee and one to its tax account
+     */
+    kPayeeAndTaxAccount = 3
+};
+
+
+/**
+ * A part of the payment that differs from the invoice, or that could not be compared.
+ */
+enum class TaxDifference: int32_t {
+    /**
+     * another payment reference than the invoice's
+     */
+    kReference = 1,
+    /**
+     * another net than the invoice's price
+     */
+    kAmount = 2,
+    /**
+     * the net was not opened
+     */
+    kAmountNotOpened = 3,
+    /**
+     * the class of the landing does not match the invoice under the words of the landing
+     */
+    kClass = 4,
+    kTermsNotRead = 5,
+    /**
+     * the tax the seller read is not the invoice's
+     */
+    kTax = 6
+};
+
+
+/**
+ * One slot of an `msig` as the registry holds it now.
+ */
+struct MsigSlotState {
+    uint16_t kind;
+    std::string id;
+    uint16_t weight;
+    bool enabled;
+    /**
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
+     */
+    bool accepted;
+    /**
+     * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
+     */
+    std::string sig_hash;
+};
+
+
+/**
+ * The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+ * be switched off (its key is then published at the first receive).
+ */
+struct PaymentKemAttrs {
+    bool zether_pool;
+    bool pqz_pool;
+};
+
+
+/**
  * The KEM key of version 0 a hash-commit registration carries beside its arguments.
  */
 struct KemRecord {
@@ -1580,142 +1270,6 @@ struct KemRecord {
      * `0x` hex: `mlkemEk ‖ x25519` (`scaas-ua` `kem_pk`)
      */
     std::string kem_pk;
-};
-
-
-enum class EndpointList: int32_t {
-    kRpc = 1,
-    kGateways = 2,
-    kVerifiers = 3
-};
-
-
-/**
- * `KemKey`, named.
- */
-struct KemArgs {
-    uint8_t scheme;
-    std::string mlkem_ek;
-    std::string x25519;
-};
-
-namespace uniffi {
-struct FfiConverterPayBody;
-} // namespace uniffi
-
-/**
- * The `PayMeta` body by schema (pay-meta-tax spec §7.1), named.
- */
-struct PayBody {
-    friend uniffi::FfiConverterPayBody;
-    struct kNone {
-    };
-    struct kNote {
-        std::string note;
-    };
-    struct kCreditorRef {
-        std::string creditor_ref;
-        uint64_t due_date;
-    };
-    struct kBoundCall {
-        std::string chain_id;
-        std::string target;
-        std::string call_hash;
-    };
-    struct kCiphertext {
-        std::string ciphertext;
-    };
-    PayBody(kNone variant): variant(variant) {}
-    PayBody(kNote variant): variant(variant) {}
-    PayBody(kCreditorRef variant): variant(variant) {}
-    PayBody(kBoundCall variant): variant(variant) {}
-    PayBody(kCiphertext variant): variant(variant) {}
-
-    PayBody(const PayBody &other): variant(other.variant) {}
-    PayBody(PayBody &&other): variant(std::move(other.variant)) {}
-
-    PayBody &operator=(const PayBody &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    PayBody &operator=(PayBody &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kNone, kNote, kCreditorRef, kBoundCall, kCiphertext> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kNone, kNote, kCreditorRef, kBoundCall, kCiphertext> variant;
-
-    PayBody();
-};
-
-
-/**
- * Something that fits this chain where the payment asked for does not.
- */
-enum class TaxFitOffer: int32_t {
-    /**
-     * the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
-     */
-    kWithoutHiddenFee = 1,
-    /**
-     * the same payment without its envelopes
-     */
-    kWithoutEnvelope = 2,
-    /**
-     * the same payment without its sealed reference
-     */
-    kWithoutReference = 3
-};
-
-
-/**
- * The payment a payee fee co-signs (the contract's shape: fee none, relayer bound).
- */
-struct Payment {
-    std::string from;
-    std::string to;
-    std::string value;
-    uint64_t valid_until;
-    std::string relayer;
-};
-
-
-/**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
- * read at the `finalized` block, or endpoint 0's alone under `failover`.
- */
-enum class Basis: int32_t {
-    kMajority = 1,
-    kOneEndpoint = 2
-};
-
-
-/**
- * One log naming the account in an indexed field.
- */
-struct HistoryItem {
-    uint64_t block;
-    std::string tx_hash;
-    uint64_t log_index;
-    /**
-     * the token that emitted it, `0x` + 40 hex lower case
-     */
-    std::string contract;
-    /**
-     * `UATransfer`, `Transfer`, `PaymentSettled`, `Wrapped`, `Unwrapped`, `UnwrappedToUA`, else `unknown`
-     */
-    std::string event;
-    std::vector<std::string> topics;
-    std::string data;
 };
 
 
@@ -1797,11 +1351,12 @@ struct OrderTerms {
 
 
 /**
- * A platform key's access policy (biometry of the current enrollment, invalidated by a new one: research decision 8).
+ * One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
  */
-struct KeyPolicy {
-    bool biometry_current_set;
-    bool invalidated_by_enrollment;
+struct PublicWrapPlaces {
+    std::optional<std::string> d0;
+    std::optional<std::string> d2;
+    std::optional<std::string> d6;
 };
 
 
@@ -1827,36 +1382,6 @@ struct GasPerItem {
 
 
 /**
- * One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
- */
-struct ZetherLeg {
-    std::string to_ua;
-    std::string amount;
-};
-
-
-/**
- * One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
- */
-struct PublicWrapPlaces {
-    std::optional<std::string> d0;
-    std::optional<std::string> d2;
-    std::optional<std::string> d6;
-};
-
-
-/**
- * A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
- * variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
- * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
- */
-struct GasPerByte {
-    std::string input;
-    uint64_t gas;
-};
-
-
-/**
  * A warning shown before value moves into a wrap; none refuses.
  */
 enum class PublicWrapWarning: int32_t {
@@ -1872,159 +1397,315 @@ enum class PublicWrapWarning: int32_t {
 
 
 /**
- * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
+ * The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
  */
-struct ListedDex {
-    /**
-     * `0x` + 40 hex
-     */
-    std::string address;
-    bool liquidity;
-    std::vector<PositionReader> position_readers;
+enum class WrapKind: int32_t {
+    kZether = 1,
+    kPqz = 2
 };
 
 
 /**
- * One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
+ * Which leg of a payment a credit is.
  */
-struct ReviewField {
-    std::string name;
-    std::string value;
-    std::string display;
-    Source source;
+enum class ZetherTaxReceiver: int32_t {
+    /**
+     * the net
+     */
+    kPayee = 1,
+    /**
+     * the tax
+     */
+    kTaxAccount = 2,
+    /**
+     * the hidden fee
+     */
+    kFeePayee = 3
 };
 
 
 /**
- * A verify row (gas table v2): what a signer of UA kind `signer` (`0`: a native EVM key, the reference) adds over the
- * reference signer's execution gas.
+ * A decrypted PQZ balance, for the holder only.
  */
-struct GasVerify {
-    uint16_t signer;
-    uint64_t gas;
+struct PqzBalance {
     /**
-     * the signer kind's signature length in calldata, `UASig` key data and signature ABI-padded (owner 2026-11-19, ruling
-     * 2; for an `msig`, per member); the quote adds 64 gas a byte of it. Required in every row (owner 2026-11-19, A4); a
-     * variable-length kind's longest (A5)
+     * the smallest unit, decimal: what a debit at this block may spend (the account and the window `[rolled, p)`)
      */
-    uint64_t sig_bytes;
+    std::string amount;
     /**
-     * a safety margin added to the row's gas, where the kind's worst case cannot be determined and the row is the most
-     * expensive of many measurements (owner 2026-11-19, the sampled check's ruling 2 (b)); 0 when absent
+     * the final block the words were read at
      */
-    uint64_t margin;
+    uint64_t block;
     /**
-     * the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
+     * the window's end and the UA's `sendCounter` at that block
      */
-    std::optional<GasPerItem> per_item;
-    /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
-     * check on any registry (every row before the line)
-     */
-    GasLine line;
+    uint64_t p;
+    uint64_t send_counter;
 };
 
 
 /**
- * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
- * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
- * step's gas and the total.
+ * A wrap order as it was signed (`UAWrapOrder`'s named fields).
  */
-struct RegistrationGas {
-    /**
-     * 1 or 2
-     */
-    uint32_t transactions;
-    /**
-     * the steps prepared, in the order they land (after a restart between the two, the second alone)
-     */
-    std::vector<StepGas> steps;
-    /**
-     * the steps' gas added; `None` when a step's is not known
-     */
-    std::optional<uint64_t> total_gas;
+struct WrapOrderTerms {
+    std::string from;
+    std::string wrapped_token;
+    std::string amount;
+    std::string min_minted;
+    std::string min_fill;
+    std::string fee;
+    std::string relayer;
+    std::string destination;
+    uint8_t flags;
+    std::string batch;
+    std::string nonce;
+    std::string valid_until;
 };
 
 
 /**
- * What [`super::Confidential::zether_payment_auditors`] resolves: a payment from `from_ua` to `to_uas`, its two options as on
- * [`ZetherTransfer`]. Public data, no key.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
-struct ZetherPaymentAuditors {
-    std::string chain;
-    std::string token;
-    std::string from_ua;
-    std::vector<std::string> to_uas;
-    std::optional<ZetherAuditorOf> auditor_of;
-    uint8_t auditor_check;
+struct MsigMemberArgs {
+    uint16_t kind;
+    std::string id;
+    uint16_t weight;
 };
 
 
 /**
- * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
- * parameters (`None`: 64 MiB / 3).
+ * `KemKey`, named.
  */
-struct ImportChoices {
-    std::vector<uint32_t> confirm;
-    std::optional<KdfParams> kdf;
+struct KemArgs {
+    uint8_t scheme;
+    std::string mlkem_ek;
+    std::string x25519;
 };
 
-
-/**
- * `export`'s name typed again (spec §10.1), compared by `name_key`.
- */
-struct ConfirmExportProfile {
-    std::shared_ptr<SecretBytes> name;
-};
 
 namespace uniffi {
-struct FfiConverterSmartCall;
+    struct FfiConverterSeedBackup;
 } // namespace uniffi
 
 /**
- * The call of a `SmartKeyAccount`'s `Execute` (spec §13.2): decoded, or opaque under the marker.
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
-struct SmartCall {
-    friend uniffi::FfiConverterSmartCall;
-    /**
-     * an ERC-20 `transfer(to, amount)` of `token` held by the account
-     */
-    struct kTransfer {
-        std::string token;
-        std::string to;
-        std::string amount;
-    };
-    /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
-     */
-    struct kInitiateRecovery {
-        std::string account;
-        SubjectKeyArgs key;
-    };
-    /**
-     * any other call: `OpaqueCallRefused` without the marker
-     */
-    struct kOpaque {
-        std::string target;
-        std::string value;
-        std::string data;
-        std::optional<AllowOpaqueCall> allow;
-    };
-    SmartCall(kTransfer variant): variant(variant) {}
-    SmartCall(kInitiateRecovery variant): variant(variant) {}
-    SmartCall(kOpaque variant): variant(variant) {}
+struct SeedBackup {
+    friend uniffi::FfiConverterSeedBackup;
 
-    SmartCall(const SmartCall &other): variant(other.variant) {}
-    SmartCall(SmartCall &&other): variant(std::move(other.variant)) {}
+    SeedBackup() = delete;
 
-    SmartCall &operator=(const SmartCall &other) {
+    SeedBackup(SeedBackup &&) = delete;
+
+    SeedBackup &operator=(const SeedBackup &) = delete;
+    SeedBackup &operator=(SeedBackup &&) = delete;
+
+    ~SeedBackup();
+    /**
+     * Three positions to ask (1-based).
+     */
+    std::vector<uint32_t> challenge();
+    /**
+     * The words, once (`Argument` after), as a secret read through the copy call.
+     */
+    std::shared_ptr<SecretBytes> reveal();
+    /**
+     * The user's three words (a secret) against the challenge.
+     */
+    bool verify(const std::shared_ptr<SecretBytes> &answers);
+
+    private:
+    SeedBackup(const SeedBackup &);
+
+    SeedBackup(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+/**
+ * Whether the platform asks for the user before it gives the item.
+ */
+enum class Presence: int32_t {
+    kNone = 1,
+    kRequired = 2
+};
+
+
+/**
+ * One log naming the account in an indexed field.
+ */
+struct HistoryItem {
+    uint64_t block;
+    std::string tx_hash;
+    uint64_t log_index;
+    /**
+     * the token that emitted it, `0x` + 40 hex lower case
+     */
+    std::string contract;
+    /**
+     * `UATransfer`, `Transfer`, `PaymentSettled`, `Wrapped`, `Unwrapped`, `UnwrappedToUA`, else `unknown`
+     */
+    std::string event;
+    std::vector<std::string> topics;
+    std::string data;
+};
+
+
+/**
+ * A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+ * units. An amount of 0 is no fee, and the payment carries none.
+ */
+struct PqzHiddenFee {
+    std::string payee;
+    std::string amount;
+};
+
+
+namespace uniffi {
+    struct FfiConverterRegistryWrite;
+} // namespace uniffi
+
+/**
+ * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
+ */
+struct RegistryWrite {
+    friend uniffi::FfiConverterRegistryWrite;
+
+    RegistryWrite() = delete;
+
+    RegistryWrite(RegistryWrite &&) = delete;
+
+    RegistryWrite &operator=(const RegistryWrite &) = delete;
+    RegistryWrite &operator=(RegistryWrite &&) = delete;
+
+    ~RegistryWrite();
+    std::string calldata();
+    std::string chain();
+    std::string entry();
+    std::string id();
+    KeyRef payer();
+    /**
+     * A registration carrying its PQZ key's proof: one transaction or two, each step's gas (owner 2026-11-20).
+     */
+    std::optional<RegistrationGas> registration_gas();
+    std::vector<ReviewField> review();
+    std::string ua();
+
+    private:
+    RegistryWrite(const RegistryWrite &);
+
+    RegistryWrite(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+/**
+ * The second marker of `remove`, for a seed whose backup is `pending`.
+ */
+struct ConfirmRemoveUnbacked {
+};
+
+
+/**
+ * What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
+ */
+enum class InvoiceSignature: int32_t {
+    /**
+     * the payee signed these fields
+     */
+    kValid = 1,
+    /**
+     * no signature, or one of a signer this wallet cannot check
+     */
+    kUnsigned = 2,
+    /**
+     * a signature that is wrong or another's
+     */
+    kInvalid = 3
+};
+
+
+/**
+ * A seed as listed: public fields of the container entry, and whether it is unlocked (its MAC checked) in this session.
+ */
+struct SeedInfo {
+    std::string id;
+    std::string label;
+    uint32_t words;
+    std::string origin;
+    std::string class_;
+    std::vector<std::string> warnings;
+    std::string backup;
+    bool unlocked;
+    /**
+     * the index MAC of this entry was checked in this session (spec §6.2)
+     */
+    bool verified;
+};
+
+
+/**
+ * One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
+ */
+struct PqzLeg {
+    std::string to_ua;
+    std::string amount;
+};
+
+
+/**
+ * The payment a payee fee co-signs (the contract's shape: fee none, relayer bound).
+ */
+struct Payment {
+    std::string from;
+    std::string to;
+    std::string value;
+    uint64_t valid_until;
+    std::string relayer;
+};
+
+namespace uniffi {
+struct FfiConverterNotNow;
+} // namespace uniffi
+
+/**
+ * Why a place has no public wrap yet (PWR-0015's `not_now`).
+ */
+struct NotNow {
+    friend uniffi::FfiConverterNotNow;
+    /**
+     * a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+     */
+    struct kRelayLimit {
+    };
+    struct kNotYet {
+        uint64_t public_from;
+    };
+    struct kDeprecated {
+    };
+    struct kKindDisabled {
+    };
+    NotNow(kRelayLimit variant): variant(variant) {}
+    NotNow(kNotYet variant): variant(variant) {}
+    NotNow(kDeprecated variant): variant(variant) {}
+    NotNow(kKindDisabled variant): variant(variant) {}
+
+    NotNow(const NotNow &other): variant(other.variant) {}
+    NotNow(NotNow &&other): variant(std::move(other.variant)) {}
+
+    NotNow &operator=(const NotNow &other) {
         variant = other.variant;
         return *this;
     }
 
-    SmartCall &operator=(SmartCall &&other) {
+    NotNow &operator=(NotNow &&other) {
         variant = std::move(other.variant);
         return *this;
     }
@@ -2032,252 +1713,307 @@ struct SmartCall {
     /**
      * Returns the variant of this enum
      */
-    const std::variant<kTransfer, kInitiateRecovery, kOpaque> &get_variant() const {
+    const std::variant<kRelayLimit, kNotYet, kDeprecated, kKindDisabled> &get_variant() const {
         return variant;
     }
 
 private:
-    std::variant<kTransfer, kInitiateRecovery, kOpaque> variant;
+    std::variant<kRelayLimit, kNotYet, kDeprecated, kKindDisabled> variant;
 
-    SmartCall();
+    NotNow();
 };
 
 
 /**
- * A base row (gas table v2, owner 2026-11-19): the execution gas of `entry` (`mtxCancelNonce`, `mtxExecuteTransfer`, …) on a
- * contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
- * is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
+ * A `registerWebAuthn` key, named.
  */
-struct GasBase {
+struct WebAuthnArgs {
+    std::string x;
+    std::string y;
+    std::string rp_id_hash;
+};
+
+
+/**
+ * An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
+ */
+struct InvoiceReference {
+    std::string salt;
+    std::string pay_no;
+};
+
+
+/**
+ * The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+ * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+ * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+ * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+ */
+enum class ZetherAuditorChoice: int32_t {
+    kInclude = 1,
+    kOmit = 2
+};
+
+
+/**
+ * One step of a registration carrying its PQZ key's proof as quoted at prepare (owner 2026-11-20).
+ */
+struct StepGas {
+    /**
+     * `register` (or `registerWebAuthn`, `registerMsig`), with or without the proof, or `storePqzPop`
+     */
     std::string entry;
-    std::string kind;
     /**
-     * a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
-     * `None`: an entry without one
+     * the step's gas limit: max(the node's estimate, the gas table's figure), the table's with the intrinsic cost, the
+     * calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
+     * landed)
      */
-    std::optional<std::string> variant;
-    bool fresh;
-    uint64_t gas;
+    std::optional<uint64_t> gas;
     /**
-     * the part that grows with an input's length (owner 2026-11-19, ruling B)
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
-    std::optional<GasPerByte> per_byte;
-    /**
-     * the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
-     */
-    std::optional<uint64_t> save;
-    /**
-     * the gas added when the operation's fee is > 0, measured paying a recipient holding nothing (owner 2026-11-19, ruling 3)
-     */
-    std::optional<uint64_t> fee_extra;
-    /**
-     * the regular gas a derived-UA signer adds on this entry over the native reference signer, beyond its verify row (owner
-     * 2026-11-19, A1: a derived id's ledger debit); added when the signer is a derived UA. `None`: nothing added
-     */
-    std::optional<uint64_t> ua_extra;
-    /**
-     * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
-     */
-    std::optional<GasPerItem> per_item;
-    /**
-     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
-     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
-     */
-    std::optional<GasPerItem> per_item_also;
-    /**
-     * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
-     * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
-     * figure is held to the cap
-     */
-    std::optional<uint64_t> regular;
+    std::optional<uint64_t> regular_gas;
+};
+
+
+enum class Class: int32_t {
+    kNamed = 1,
+    kDefault = 2,
+    kDiscovered = 3
 };
 
 
 /**
- * What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+ * Something that fits this chain where the payment asked for does not.
  */
-struct PublicWrapFacts {
-    std::string wrap;
-    WrapKind wrap_kind;
-    uint8_t d;
+enum class TaxFitOffer: int32_t {
     /**
-     * always shown, never only its symbol
+     * the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
      */
-    std::string underlying;
+    kWithoutHiddenFee = 1,
     /**
-     * "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+     * the same payment without its envelopes
      */
-    std::optional<std::string> label;
+    kWithoutEnvelope = 2,
     /**
-     * `infoOf(wrap).creatorId`, `0x` + 64 hex
+     * the same payment without its sealed reference
      */
-    std::string creator_id;
-    bool admin_zero;
-    /**
-     * `features()`, `0x` hex
-     */
-    std::string features;
-    /**
-     * the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
-     */
-    std::string rate_num;
-    std::string rate_den;
-    /**
-     * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
-     */
-    std::string rescue_to;
-    /**
-     * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
-     */
-    bool pool_on;
-    uint64_t version;
-    /**
-     * `isTokenDeprecated(kind, version)`
-     */
-    bool deprecated;
-    /**
-     * the confidential side is classical (the Zether wrap)
-     */
-    bool classical;
-    std::vector<PublicWrapWarning> warnings;
+    kWithoutReference = 3
 };
 
 
 /**
- * `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
+ * The envelope's terms the user chooses (the lane's nonce is read; a pay's lane is its `payLane(entryRef)`).
  */
-struct ZetherUnshield {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string recipient;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-};
-
-
-/**
- * What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
- */
-struct RegisterAttrs {
-    bool pqz_key;
-    bool kem;
+struct Envelope {
     /**
-     * the payment KEM families published with the registration (ZAP-0077): both by default
+     * unix seconds on the chain's clock
      */
-    PaymentKemAttrs payment_kem;
-};
-
-
-/**
- * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
- */
-struct PayMeta {
+    uint64_t valid_until;
     /**
-     * `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
-     * the same pay lane, however its ids and amounts are spelt)
+     * the fee mode: bit 0 binds `relayer`, bit 1 binds `fee_recipient` (an unbound one is 0 in what is signed), the fee kind
+     * above
      */
-    std::optional<std::string> salt;
+    uint32_t mode;
+    std::optional<std::string> relayer;
     /**
-     * a UUIDv7 in its text form, or `0x` + 64 hex; `None`: no number
+     * the fee to the relayer in the token's smallest unit, decimal; 0 is a value
      */
-    std::optional<std::string> pay_no;
-    /**
-     * store the payment's record under `pay_no` on chain
-     */
-    bool save;
-    PayBody body;
-};
-
-
-/**
- * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
- * UA), the proof valid until block `valid_until_block`.
- */
-struct ZetherTransfer {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string to_ua;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    /**
-     * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
-     */
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-    /**
-     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
-     */
-    std::optional<ZetherAuditorChoice> auditor = std::nullopt;
-    /**
-     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
-     */
-    std::optional<ZetherAuditorOf> auditor_of = std::nullopt;
-    /**
-     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
-     */
-    uint8_t auditor_check = 0U;
-    /**
-     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
-     */
-    std::optional<std::string> rebuilds = std::nullopt;
-};
-
-
-struct Endpoint {
-    EndpointList list;
-    std::string label;
-    std::string url;
-    bool first;
-};
-
-
-/**
- * `vault.generate`'s request: the seed's label and its new vault passphrase (vault v1's rule).
- */
-struct Generate {
-    std::string label;
-    std::shared_ptr<SecretBytes> vault_passphrase;
+    std::string fee;
+    std::optional<std::string> fee_recipient;
 };
 
 namespace uniffi {
-struct FfiConverterEndpointAuth;
+struct FfiConverterFinality;
 } // namespace uniffi
 
-struct EndpointAuth {
-    friend uniffi::FfiConverterEndpointAuth;
-    struct kBearer {
-        Secret v1;
+/**
+ * The block of every decisive and decryption read (§9.4 requirement 3).
+ */
+struct Finality {
+    friend uniffi::FfiConverterFinality;
+    struct kFinalized {
     };
-    struct kHmac {
-        Secret v1;
+    struct kDepth {
+        uint64_t v1;
     };
-    struct kHeader {
-        std::string name;
-        Secret value;
-    };
-    EndpointAuth(kBearer variant): variant(variant) {}
-    EndpointAuth(kHmac variant): variant(variant) {}
-    EndpointAuth(kHeader variant): variant(variant) {}
+    Finality(kFinalized variant): variant(variant) {}
+    Finality(kDepth variant): variant(variant) {}
 
-    EndpointAuth(const EndpointAuth &other): variant(other.variant) {}
-    EndpointAuth(EndpointAuth &&other): variant(std::move(other.variant)) {}
+    Finality(const Finality &other): variant(other.variant) {}
+    Finality(Finality &&other): variant(std::move(other.variant)) {}
 
-    EndpointAuth &operator=(const EndpointAuth &other) {
+    Finality &operator=(const Finality &other) {
         variant = other.variant;
         return *this;
     }
 
-    EndpointAuth &operator=(EndpointAuth &&other) {
+    Finality &operator=(Finality &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kFinalized, kDepth> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kFinalized, kDepth> variant;
+
+    Finality();
+};
+
+
+/**
+ * A position in a chain's logs: a page holds items strictly older than it.
+ */
+struct Cursor {
+    uint64_t block;
+    uint64_t log_index;
+};
+
+
+/**
+ * One value of a payment's build read that is no longer what it was.
+ */
+struct PqzTaxChange {
+    /**
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+     */
+    std::string item;
+    /**
+     * `-`: not held before
+     */
+    std::string was;
+    std::string now;
+};
+
+
+struct Caps {
+    std::optional<std::string> max_fee_per_gas;
+    std::optional<uint64_t> max_gas;
+    std::optional<std::string> max_cost;
+};
+
+namespace uniffi {
+struct FfiConverterZetherAuditorOf;
+} // namespace uniffi
+
+/**
+ * Whose auditor a payment names on a token with an auditor list (ABS-0002, ABS-0012): what the assignments resolve for the
+ * sender or for the recipient at the build read, or one auditor of the list by its UA. On a token without a list each is the
+ * shared auditor. The multi-recipient form takes `Recipient` when its recipients share one auditor, else
+ * `AuditorNotAssigned`: [`super::Confidential::zether_payment_auditors`] says which recipients go together.
+ */
+struct ZetherAuditorOf {
+    friend uniffi::FfiConverterZetherAuditorOf;
+    struct kSender {
+    };
+    struct kRecipient {
+    };
+    struct kListed {
+        std::string ua;
+    };
+    ZetherAuditorOf(kSender variant): variant(variant) {}
+    ZetherAuditorOf(kRecipient variant): variant(variant) {}
+    ZetherAuditorOf(kListed variant): variant(variant) {}
+
+    ZetherAuditorOf(const ZetherAuditorOf &other): variant(other.variant) {}
+    ZetherAuditorOf(ZetherAuditorOf &&other): variant(std::move(other.variant)) {}
+
+    ZetherAuditorOf &operator=(const ZetherAuditorOf &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ZetherAuditorOf &operator=(ZetherAuditorOf &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kSender, kRecipient, kListed> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kSender, kRecipient, kListed> variant;
+
+    ZetherAuditorOf();
+};
+
+
+/**
+ * One value of a payment's build read that is no longer what it was.
+ */
+struct ZetherTaxChange {
+    /**
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+     */
+    std::string item;
+    /**
+     * `-`: not held before
+     */
+    std::string was;
+    std::string now;
+};
+
+
+/**
+ * A platform key's access policy (biometry of the current enrollment, invalidated by a new one: research decision 8).
+ */
+struct KeyPolicy {
+    bool biometry_current_set;
+    bool invalidated_by_enrollment;
+};
+
+
+/**
+ * A token and an amount of a liquidity order's plan.
+ */
+struct LiquidityToken {
+    std::string token;
+    std::string amount;
+};
+
+
+enum class Policy: int32_t {
+    kFailover = 1,
+    kStrictMajority = 2
+};
+
+namespace uniffi {
+struct FfiConverterCredentialKind;
+} // namespace uniffi
+
+struct CredentialKind {
+    friend uniffi::FfiConverterCredentialKind;
+    struct kBearer {
+    };
+    struct kHmac {
+    };
+    struct kHeader {
+        std::string v1;
+    };
+    CredentialKind(kBearer variant): variant(variant) {}
+    CredentialKind(kHmac variant): variant(variant) {}
+    CredentialKind(kHeader variant): variant(variant) {}
+
+    CredentialKind(const CredentialKind &other): variant(other.variant) {}
+    CredentialKind(CredentialKind &&other): variant(std::move(other.variant)) {}
+
+    CredentialKind &operator=(const CredentialKind &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    CredentialKind &operator=(CredentialKind &&other) {
         variant = std::move(other.variant);
         return *this;
     }
@@ -2292,7 +2028,7 @@ struct EndpointAuth {
 private:
     std::variant<kBearer, kHmac, kHeader> variant;
 
-    EndpointAuth();
+    CredentialKind();
 };
 
 
@@ -2313,6 +2049,25 @@ struct DeriveFromSignature {
     std::shared_ptr<SecretBytes> signature2;
     std::shared_ptr<SecretBytes> derivation_passphrase;
     std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+/**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+struct ImportChoices {
+    std::vector<uint32_t> confirm;
+    std::optional<KdfParams> kdf;
+};
+
+
+/**
+ * The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
+ */
+struct OwnerRelay {
+    std::string batch;
+    Envelope envelope;
 };
 
 namespace uniffi {
@@ -2383,22 +2138,117 @@ private:
 
 
 /**
- * How an item is kept: on this device only, out of cloud backups, behind user presence.
+ * What to show of an invoice before the person chooses.
  */
-struct StorePolicy {
-    bool device_only;
-    bool no_cloud_backup;
-    Presence user_presence;
+struct InvoiceOffer {
+    /**
+     * the classes the invoice can be paid in, in the token's order
+     */
+    std::vector<TaxClassView> classes;
+    /**
+     * the invoice states no tax: an untaxed payment is a choice too
+     */
+    bool untaxed;
+    /**
+     * the invoice's price; editable unless `price_fixed`
+     */
+    std::optional<std::string> price;
+    bool price_fixed;
+    bool signed_;
 };
 
 
 /**
- * `vault.derive_child`'s request: a stored seed (never a hidden set), the child's label and vault passphrase.
+ * A prepared update: its write and `scaas-ua`'s warnings (`plan_msig_update`, none a refusal), in their `Debug` form.
  */
-struct DeriveChild {
-    std::string parent;
-    std::string label;
-    std::shared_ptr<SecretBytes> vault_passphrase;
+struct MsigUpdatePlan {
+    std::shared_ptr<RegistryWrite> write;
+    std::vector<std::string> warnings;
+};
+
+
+/**
+ * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+ * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+ * step's gas and the total.
+ */
+struct RegistrationGas {
+    /**
+     * 1 or 2
+     */
+    uint32_t transactions;
+    /**
+     * the steps prepared, in the order they land (after a restart between the two, the second alone)
+     */
+    std::vector<StepGas> steps;
+    /**
+     * the steps' gas added; `None` when a step's is not known
+     */
+    std::optional<uint64_t> total_gas;
+};
+
+
+/**
+ * `UAAttrs`, named.
+ */
+struct AttrsArgs {
+    std::string pqz_key;
+    std::string pqz_pop_hash;
+    KemArgs kem;
+    std::string kem_pk_hash;
+};
+
+
+/**
+ * What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
+ */
+struct InvoiceToken {
+    std::string chain_uid;
+    std::string token;
+    std::string buyer;
+    std::vector<TaxClassView> classes;
+    /**
+     * public base units a shielded unit, decimal
+     */
+    std::string shield_scale;
+};
+
+
+/**
+ * Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
+ * would fit.
+ */
+struct TaxFit {
+    uint64_t regular_gas;
+    /**
+     * regular and state gas together
+     */
+    uint64_t total_gas;
+    std::optional<uint64_t> regular_cap;
+    uint64_t block_gas_limit;
+    std::vector<TaxFitOffer> fits;
+};
+
+
+/**
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
+ */
+struct PayMeta {
+    /**
+     * `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
+     * the same pay lane, however its ids and amounts are spelt)
+     */
+    std::optional<std::string> salt;
+    /**
+     * a UUIDv7 in its text form, or `0x` + 64 hex; `None`: no number
+     */
+    std::optional<std::string> pay_no;
+    /**
+     * store the payment's record under `pay_no` on chain
+     */
+    bool save;
+    PayBody body;
 };
 
 
@@ -2463,69 +2313,107 @@ struct SignedOpBlob {
 
 
 /**
- * A page of history.
+ * A taxed payment to the seller as the chain holds it.
  */
-struct HistoryPage {
-    std::vector<HistoryItem> items;
+struct TaxReceived {
+    std::string chain_uid;
+    std::string token;
+    std::string entry_ref;
+    uint64_t block;
+    std::string from;
+    std::string payee;
+    std::string tax_account;
+    std::string pay_id;
     /**
-     * on the first page (`before` none) only
+     * the class the payment's record names
      */
-    std::vector<OpItem> ops;
+    uint8_t tax_class;
     /**
-     * where the next page starts; `None` after block 0
+     * that class with the tax words the landed call carried; `None`: `terms not read`
      */
-    std::optional<Cursor> next;
+    std::optional<TaxClassView> terms;
+    /**
+     * the reference out of the payee's envelope, `None` without one it can open
+     */
+    std::optional<InvoiceReference> reference;
+    /**
+     * public base units a shielded unit, decimal
+     */
+    std::string shield_scale;
 };
 
 
 /**
- * `delete`'s name typed again (spec §10), compared by `name_key`.
+ * A new seed and its one reveal.
  */
-struct ConfirmDeleteProfile {
-    std::shared_ptr<SecretBytes> name;
+struct NewSeed {
+    SeedInfo info;
+    std::shared_ptr<SeedBackup> backup;
 };
 
 
 /**
- * What the buyer chose and confirmed.
+ * What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
  */
-struct InvoiceChoice {
+struct PublicWrapFacts {
+    std::string wrap;
+    WrapKind wrap_kind;
+    uint8_t d;
     /**
-     * the price, decimal public base units; `None`: the invoice's
+     * always shown, never only its symbol
      */
-    std::optional<std::string> price;
-    std::optional<TaxChoice> pay;
+    std::string underlying;
     /**
-     * the person saw that the invoice is not signed and goes on
+     * "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
      */
-    bool unsigned_confirmed;
+    std::optional<std::string> label;
+    /**
+     * `infoOf(wrap).creatorId`, `0x` + 64 hex
+     */
+    std::string creator_id;
+    bool admin_zero;
+    /**
+     * `features()`, `0x` hex
+     */
+    std::string features;
+    /**
+     * the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+     */
+    std::string rate_num;
+    std::string rate_den;
+    /**
+     * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+     */
+    std::string rescue_to;
+    /**
+     * `poolOn()`: the wrap's anonymity pool is on (PWR-0015's facts; review C-2 / E-4)
+     */
+    bool pool_on;
+    uint64_t version;
+    /**
+     * `isTokenDeprecated(kind, version)`
+     */
+    bool deprecated;
+    /**
+     * the confidential side is classical (the Zether wrap)
+     */
+    bool classical;
+    std::vector<PublicWrapWarning> warnings;
 };
 
 
 /**
- * The payment's reference. Its commitment goes on chain with a fresh salt, one for every try of the payment; the salt and the
- * number are in the review as `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+ * A new build read of a payment: what changed, and the word that confirms it.
  */
-struct ZetherTaxReference {
+struct PqzTaxReread {
     /**
-     * `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+     * empty: nothing changed, and there is nothing to confirm
      */
-    std::optional<std::string> pay_no;
-    ZetherTaxSeal seal;
+    std::vector<PqzTaxChange> changes;
     /**
-     * no reference at all, which the chain shows as such
+     * what [`super::Confidential::pqz_tax_confirm`] takes once the person has seen `changes`
      */
-    bool without;
-};
-
-
-/**
- * `vault.import_words`'s request: 12 to 24 English words as a secret.
- */
-struct ImportWords {
-    std::string label;
-    std::shared_ptr<SecretBytes> words;
-    std::shared_ptr<SecretBytes> vault_passphrase;
+    std::string confirm;
 };
 
 
@@ -2536,58 +2424,6 @@ struct Remove {
     std::string seed;
     ConfirmRemove confirm;
     std::optional<ConfirmRemoveUnbacked> unbacked;
-};
-
-
-/**
- * The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
- * against a runaway quote, never a value assumed of a chain.
- */
-struct Limits {
-    /**
-     * decimal wei
-     */
-    std::string max_fee_per_gas;
-    /**
-     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
-     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
-     */
-    std::optional<uint64_t> max_gas;
-    /**
-     * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
-     * none); a value lowers it
-     */
-    std::optional<uint64_t> max_regular_gas;
-    /**
-     * decimal wei
-     */
-    std::string max_cost;
-    uint64_t watch_poll_ms;
-    /**
-     * accounts × chains × tokens per poll
-     */
-    uint32_t max_watch;
-    /**
-     * scrypt, Argon2id, proofs, slow key generation at once
-     */
-    uint32_t max_concurrent_heavy;
-    /**
-     * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a chain profile names none
-     */
-    uint64_t max_valid_secs;
-    uint32_t event_queue;
-    /**
-     * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
-     * is never pruned (owner 2026-11-19, T13b ruling 2)
-     */
-    uint64_t state_retention_secs;
-    /**
-     * the most a family's native transaction may cost its payer, per chain profile, as a decimal string in the chain's
-     * smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
-     * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
-     */
-    std::vector<NativeCap> max_native_cost;
 };
 
 namespace uniffi {
@@ -2643,380 +2479,6 @@ private:
     std::variant<kTransfer, kOpaque> variant;
 
     ExecuteCall();
-};
-
-
-/**
- * What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
- */
-struct InvoiceToken {
-    std::string chain_uid;
-    std::string token;
-    std::string buyer;
-    std::vector<TaxClassView> classes;
-    /**
-     * public base units a shielded unit, decimal
-     */
-    std::string shield_scale;
-};
-
-
-/**
- * What to show of an invoice before the person chooses.
- */
-struct InvoiceOffer {
-    /**
-     * the classes the invoice can be paid in, in the token's order
-     */
-    std::vector<TaxClassView> classes;
-    /**
-     * the invoice states no tax: an untaxed payment is a choice too
-     */
-    bool untaxed;
-    /**
-     * the invoice's price; editable unless `price_fixed`
-     */
-    std::optional<std::string> price;
-    bool price_fixed;
-    bool signed_;
-};
-
-
-/**
- * Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
- * `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
- * word set (R1 to R7), decrypted by its own key.
- */
-struct PqzBalanceAll {
-    /**
-     * the sum, decimal
-     */
-    std::string amount;
-    /**
-     * version `i`'s balance at index `i`
-     */
-    std::vector<PqzBalance> versions;
-};
-
-
-/**
- * A verdict request (spec §9.3): the verifier's named fields of the operation (`op`: `{entry, args, binding?, amount?,
- * recipient?, unwrap?}`, the proof-carrying entry and its argument struct, as `POST /v1/pqz-verdict` takes them), the
- * statement the token rebuilds and the proof, `0x` hex.
- */
-struct PqzVerdictRequest {
-    std::string chain;
-    std::string token;
-    Value op;
-    std::string statement;
-    std::string proof;
-};
-
-
-/**
- * A new seed and its one reveal.
- */
-struct NewSeed {
-    SeedInfo info;
-    std::shared_ptr<SeedBackup> backup;
-};
-
-
-/**
- * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
- * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
- * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
- * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
- */
-struct ZetherTransferMulti {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::vector<ZetherLeg> recipients;
-    uint32_t decoys;
-    std::string decoy_fee;
-    uint64_t ua_signer_gas;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-    /**
-     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
-     */
-    std::optional<ZetherAuditorChoice> auditor = std::nullopt;
-    /**
-     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
-     */
-    std::optional<ZetherAuditorOf> auditor_of = std::nullopt;
-    /**
-     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
-     */
-    uint8_t auditor_check = 0U;
-    /**
-     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
-     */
-    std::optional<std::string> rebuilds = std::nullopt;
-};
-
-
-/**
- * A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
- */
-struct TaxInvoice {
-    std::string chain_uid;
-    std::string token;
-    /**
-     * the seller's UA
-     */
-    std::string to;
-    /**
-     * the only UA that may pay it
-     */
-    std::optional<std::string> payer;
-    /**
-     * the price before tax, decimal public base units
-     */
-    std::optional<std::string> amount;
-    std::optional<uint32_t> tax_rate_ppm;
-    std::optional<std::string> tax_amount;
-    std::optional<InvoiceReference> reference;
-    /**
-     * unix seconds
-     */
-    std::optional<uint64_t> valid_until;
-    InvoiceSignature signature;
-};
-
-
-/**
- * A prepared update: its write and `scaas-ua`'s warnings (`plan_msig_update`, none a refusal), in their `Debug` form.
- */
-struct MsigUpdatePlan {
-    std::shared_ptr<RegistryWrite> write;
-    std::vector<std::string> warnings;
-};
-
-
-/**
- * One taxed payment's credit to the account: its own leg's amount alone.
- */
-struct ZetherTaxReceived {
-    uint64_t pending_seq;
-    ZetherTaxReceiver receiver;
-    /**
-     * decimal, in shielded units
-     */
-    std::string amount;
-    std::string from_ua;
-    std::string entry_ref;
-    /**
-     * the class of the payment's record, which the payer named
-     */
-    uint8_t tax_class;
-    std::string pay_id;
-    std::string payee;
-    std::string tax_account;
-    /**
-     * out of the envelope sealed to this account; `None` without one it can open
-     */
-    std::optional<InvoiceReference> reference;
-};
-
-namespace uniffi {
-struct FfiConverterUnlock;
-} // namespace uniffi
-
-/**
- * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
- */
-struct Unlock {
-    friend uniffi::FfiConverterUnlock;
-    struct kPassphrase {
-        std::shared_ptr<SecretBytes> v1;
-    };
-    struct kPasskey {
-    };
-    struct kPlatform {
-    };
-    Unlock(kPassphrase variant): variant(variant) {}
-    Unlock(kPasskey variant): variant(variant) {}
-    Unlock(kPlatform variant): variant(variant) {}
-
-    Unlock(const Unlock &other): variant(other.variant) {}
-    Unlock(Unlock &&other): variant(std::move(other.variant)) {}
-
-    Unlock &operator=(const Unlock &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    Unlock &operator=(Unlock &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kPassphrase, kPasskey, kPlatform> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kPassphrase, kPasskey, kPlatform> variant;
-
-    Unlock();
-};
-
-
-/**
- * `vault.import_key`'s request (spec §6.7): a classical private key of `network` (32 bytes) as a leaf of a seed, sealed as the
- * new label vault `native-import:<network>:<n>` under the seed's vault passphrase.
- */
-struct ImportKey {
-    std::string seed;
-    /**
-     * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
-     */
-    std::string network;
-    std::shared_ptr<SecretBytes> secret;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-    /**
-     * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
-     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
-     */
-    std::shared_ptr<SecretBytes> key_passphrase;
-};
-
-
-/**
- * The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
- */
-struct OwnerRelay {
-    std::string batch;
-    Envelope envelope;
-};
-
-
-/**
- * `create_se_key`: a new secure-element P-256 key under `policy`, named `name` beside seed `seed`.
- */
-struct CreateSeKey {
-    std::string seed;
-    std::string name;
-    KeyPolicy policy;
-};
-
-
-/**
- * An `msig` structure: the threshold and the members, in slot order.
- */
-struct MsigStructureArgs {
-    uint16_t threshold;
-    std::vector<MsigMemberArgs> members;
-};
-
-
-/**
- * What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
- */
-struct ZetherTaxMeant {
-    std::string net;
-    uint8_t class_;
-    InvoiceReference reference;
-};
-
-namespace uniffi {
-struct FfiConverterProfileUnlock;
-} // namespace uniffi
-
-/**
- * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
- * authenticator's platform secret (plan W3b, spec §7.6).
- */
-struct ProfileUnlock {
-    friend uniffi::FfiConverterProfileUnlock;
-    struct kPassphrase {
-        std::shared_ptr<SecretBytes> v1;
-    };
-    struct kPlatform {
-    };
-    ProfileUnlock(kPassphrase variant): variant(variant) {}
-    ProfileUnlock(kPlatform variant): variant(variant) {}
-
-    ProfileUnlock(const ProfileUnlock &other): variant(other.variant) {}
-    ProfileUnlock(ProfileUnlock &&other): variant(std::move(other.variant)) {}
-
-    ProfileUnlock &operator=(const ProfileUnlock &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    ProfileUnlock &operator=(ProfileUnlock &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kPassphrase, kPlatform> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kPassphrase, kPlatform> variant;
-
-    ProfileUnlock();
-};
-
-
-/**
- * Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
- * would fit.
- */
-struct TaxFit {
-    uint64_t regular_gas;
-    /**
-     * regular and state gas together
-     */
-    uint64_t total_gas;
-    std::optional<uint64_t> regular_cap;
-    uint64_t block_gas_limit;
-    std::vector<TaxFitOffer> fits;
-};
-
-
-/**
- * The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
- * total, is `App` for both; a native send's estimate `Estimate` for both.
- */
-struct GasSources {
-    GasFrom base;
-    GasFrom verify;
-};
-
-
-/**
- * A slot of an inner `msig`: its index there and its key.
- */
-struct MsigLeafValue {
-    uint16_t index;
-    SlotKey key;
-};
-
-
-/**
- * `UAAttrs`, named.
- */
-struct AttrsArgs {
-    std::string pqz_key;
-    std::string pqz_pop_hash;
-    KemArgs kem;
-    std::string kem_pk_hash;
 };
 
 namespace uniffi {
@@ -3079,6 +2541,478 @@ private:
 
 
 /**
+ * `vault.import_words`'s request: 12 to 24 English words as a secret.
+ */
+struct ImportWords {
+    std::string label;
+    std::shared_ptr<SecretBytes> words;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+namespace uniffi {
+struct FfiConverterUnlock;
+} // namespace uniffi
+
+/**
+ * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
+ */
+struct Unlock {
+    friend uniffi::FfiConverterUnlock;
+    struct kPassphrase {
+        std::shared_ptr<SecretBytes> v1;
+    };
+    struct kPasskey {
+    };
+    struct kPlatform {
+    };
+    Unlock(kPassphrase variant): variant(variant) {}
+    Unlock(kPasskey variant): variant(variant) {}
+    Unlock(kPlatform variant): variant(variant) {}
+
+    Unlock(const Unlock &other): variant(other.variant) {}
+    Unlock(Unlock &&other): variant(std::move(other.variant)) {}
+
+    Unlock &operator=(const Unlock &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    Unlock &operator=(Unlock &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPassphrase, kPasskey, kPlatform> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPassphrase, kPasskey, kPlatform> variant;
+
+    Unlock();
+};
+
+
+/**
+ * The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
+ * against a runaway quote, never a value assumed of a chain.
+ */
+struct Limits {
+    /**
+     * decimal wei
+     */
+    std::string max_fee_per_gas;
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+     */
+    std::optional<uint64_t> max_gas;
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    std::optional<uint64_t> max_regular_gas;
+    /**
+     * decimal wei
+     */
+    std::string max_cost;
+    uint64_t watch_poll_ms;
+    /**
+     * accounts × chains × tokens per poll
+     */
+    uint32_t max_watch;
+    /**
+     * scrypt, Argon2id, proofs, slow key generation at once
+     */
+    uint32_t max_concurrent_heavy;
+    /**
+     * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
+     * a chain profile names none
+     */
+    uint64_t max_valid_secs;
+    uint32_t event_queue;
+    /**
+     * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
+     * is never pruned (owner 2026-11-19, T13b ruling 2)
+     */
+    uint64_t state_retention_secs;
+    /**
+     * the most a family's native transaction may cost its payer, per chain profile, as a decimal string in the chain's
+     * smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
+     * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
+     */
+    std::vector<NativeCap> max_native_cost;
+    /**
+     * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+     * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+     */
+    uint64_t verdict_margin_secs;
+};
+
+
+/**
+ * The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
+ * `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+ */
+struct PqzTaxReference {
+    /**
+     * `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+     */
+    std::optional<std::string> pay_no;
+    PqzTaxSeal seal;
+    /**
+     * no reference at all, which the chain shows as such
+     */
+    bool without;
+};
+
+
+struct Endpoint {
+    EndpointList list;
+    std::string label;
+    std::string url;
+    bool first;
+};
+
+
+/**
+ * A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
+ */
+struct TaxInvoice {
+    std::string chain_uid;
+    std::string token;
+    /**
+     * the seller's UA
+     */
+    std::string to;
+    /**
+     * the only UA that may pay it
+     */
+    std::optional<std::string> payer;
+    /**
+     * the price before tax, decimal public base units
+     */
+    std::optional<std::string> amount;
+    std::optional<uint32_t> tax_rate_ppm;
+    std::optional<std::string> tax_amount;
+    std::optional<InvoiceReference> reference;
+    /**
+     * unix seconds
+     */
+    std::optional<uint64_t> valid_until;
+    InvoiceSignature signature;
+};
+
+
+/**
+ * A slot of an inner `msig`: its index there and its key.
+ */
+struct MsigLeafValue {
+    uint16_t index;
+    SlotKey key;
+};
+
+
+/**
+ * One taxed payment's credit to the account: its own leg's amount alone.
+ */
+struct ZetherTaxReceived {
+    uint64_t pending_seq;
+    ZetherTaxReceiver receiver;
+    /**
+     * decimal, in shielded units
+     */
+    std::string amount;
+    std::string from_ua;
+    std::string entry_ref;
+    /**
+     * the class of the payment's record, which the payer named
+     */
+    uint8_t tax_class;
+    std::string pay_id;
+    std::string payee;
+    std::string tax_account;
+    /**
+     * out of the envelope sealed to this account; `None` without one it can open
+     */
+    std::optional<InvoiceReference> reference;
+};
+
+
+/**
+ * A page of history.
+ */
+struct HistoryPage {
+    std::vector<HistoryItem> items;
+    /**
+     * on the first page (`before` none) only
+     */
+    std::vector<OpItem> ops;
+    /**
+     * where the next page starts; `None` after block 0
+     */
+    std::optional<Cursor> next;
+};
+
+
+/**
+ * A verdict request (spec §9.3): the verifier's named fields of the operation (`op`: `{entry, args, binding?, amount?,
+ * recipient?, unwrap?}`, the proof-carrying entry and its argument struct, as `POST /v1/pqz-verdict` takes them), the
+ * statement the token rebuilds and the proof, `0x` hex.
+ */
+struct PqzVerdictRequest {
+    std::string chain;
+    std::string token;
+    Value op;
+    std::string statement;
+    std::string proof;
+};
+
+
+/**
+ * How an item is kept: on this device only, out of cloud backups, behind user presence.
+ */
+struct StorePolicy {
+    bool device_only;
+    bool no_cloud_backup;
+    Presence user_presence;
+};
+
+
+/**
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
+ */
+struct ListedDex {
+    /**
+     * `0x` + 40 hex
+     */
+    std::string address;
+    bool liquidity;
+    std::vector<PositionReader> position_readers;
+};
+
+
+/**
+ * An `msig` structure: the threshold and the members, in slot order.
+ */
+struct MsigStructureArgs {
+    uint16_t threshold;
+    std::vector<MsigMemberArgs> members;
+};
+
+
+/**
+ * What the buyer chose and confirmed.
+ */
+struct InvoiceChoice {
+    /**
+     * the price, decimal public base units; `None`: the invoice's
+     */
+    std::optional<std::string> price;
+    std::optional<TaxChoice> pay;
+    /**
+     * the person saw that the invoice is not signed and goes on
+     */
+    bool unsigned_confirmed;
+};
+
+
+/**
+ * The comparison, each value beside the invoice's.
+ */
+struct TaxSellerMatch {
+    /**
+     * the payment is the invoice's: nothing differs and everything the invoice states was compared
+     */
+    bool paid;
+    std::vector<TaxDifference> differences;
+    std::string pay_id;
+    /**
+     * the commitment of the invoice's reference
+     */
+    std::optional<std::string> invoice_pay_id;
+    std::optional<uint64_t> net;
+    /**
+     * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
+     */
+    std::optional<uint64_t> invoice_net;
+    uint8_t tax_class;
+    std::optional<TaxClassView> terms;
+    TaxKnown tax;
+    /**
+     * the tax the invoice asks of the net paid: its amount, or its rate of that net
+     */
+    std::optional<uint64_t> invoice_tax;
+};
+
+
+/**
+ * What [`super::Confidential::zether_payment_auditors`] resolves: a payment from `from_ua` to `to_uas`, its two options as on
+ * [`ZetherTransfer`]. Public data, no key.
+ */
+struct ZetherPaymentAuditors {
+    std::string chain;
+    std::string token;
+    std::string from_ua;
+    std::vector<std::string> to_uas;
+    std::optional<ZetherAuditorOf> auditor_of;
+    uint8_t auditor_check;
+};
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+struct ConfirmExportProfile {
+    std::shared_ptr<SecretBytes> name;
+};
+
+namespace uniffi {
+struct FfiConverterProfileUnlock;
+} // namespace uniffi
+
+/**
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+struct ProfileUnlock {
+    friend uniffi::FfiConverterProfileUnlock;
+    struct kPassphrase {
+        std::shared_ptr<SecretBytes> v1;
+    };
+    struct kPlatform {
+    };
+    ProfileUnlock(kPassphrase variant): variant(variant) {}
+    ProfileUnlock(kPlatform variant): variant(variant) {}
+
+    ProfileUnlock(const ProfileUnlock &other): variant(other.variant) {}
+    ProfileUnlock(ProfileUnlock &&other): variant(std::move(other.variant)) {}
+
+    ProfileUnlock &operator=(const ProfileUnlock &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ProfileUnlock &operator=(ProfileUnlock &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPassphrase, kPlatform> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPassphrase, kPlatform> variant;
+
+    ProfileUnlock();
+};
+
+
+/**
+ * What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+ */
+struct ZetherTaxMeant {
+    std::string net;
+    uint8_t class_;
+    InvoiceReference reference;
+};
+
+
+/**
+ * The payment's reference. Its commitment goes on chain with a fresh salt, one for every try of the payment; the salt and the
+ * number are in the review as `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+ */
+struct ZetherTaxReference {
+    /**
+     * `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+     */
+    std::optional<std::string> pay_no;
+    ZetherTaxSeal seal;
+    /**
+     * no reference at all, which the chain shows as such
+     */
+    bool without;
+};
+
+
+/**
+ * The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
+ * total, is `App` for both; a native send's estimate `Estimate` for both.
+ */
+struct GasSources {
+    GasFrom base;
+    GasFrom verify;
+};
+
+
+/**
+ * `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
+ */
+struct ZetherUnshield {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string recipient;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+/**
+ * Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
+ * `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
+ * word set (R1 to R7), decrypted by its own key.
+ */
+struct PqzBalanceAll {
+    /**
+     * the sum, decimal
+     */
+    std::string amount;
+    /**
+     * version `i`'s balance at index `i`
+     */
+    std::vector<PqzBalance> versions;
+};
+
+
+/**
+ * An account's balances at one block.
+ */
+struct Balances {
+    uint64_t block;
+    /**
+     * the native balance of an address or a native id (`None` for a derived UA: it holds no native coin)
+     */
+    std::optional<std::string> native;
+    std::vector<TokenBalance> tokens;
+};
+
+
+/**
+ * One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
+ */
+struct ReviewField {
+    std::string name;
+    std::string value;
+    std::string display;
+    Source source;
+};
+
+
+/**
  * `UAZetherUnshieldUnwrap` (`WRAPPED_ZETHER`): `amount` out of the holder's Zether account, unwrapped by leg `underlying` to
  * `recipient` (a 32-byte id: a native address zero-padded, or a derived UA in the leg's own ledger), at least `min_out` of
  * the leg. The burn proof binds `recipient` and `amount` (the contract's `unshieldWith(b, proof, x.amount, x.recipient, …)`);
@@ -3102,39 +3036,88 @@ struct ZetherUnshieldUnwrap {
 
 
 /**
- * `vault.derive_from_key`'s request (root (d)): a 32-byte key of `network` (`evm` only: `Argument` otherwise), the derivation
- * passphrase (empty, or ≥ 10 code points), the seed-set number `index`, the new seed's label and vault passphrase.
+ * `create_se_key`: a new secure-element P-256 key under `policy`, named `name` beside seed `seed`.
  */
-struct DeriveFromKey {
-    std::string label;
-    std::string network;
-    std::shared_ptr<SecretBytes> key;
-    std::shared_ptr<SecretBytes> derivation_passphrase;
-    uint32_t index;
-    std::shared_ptr<SecretBytes> vault_passphrase;
+struct CreateSeKey {
+    std::string seed;
+    std::string name;
+    KeyPolicy policy;
 };
 
 
 /**
- * An account's balances at one block.
+ * A verify row (gas table v2): what a signer of UA kind `signer` (`0`: a native EVM key, the reference) adds over the
+ * reference signer's execution gas.
  */
-struct Balances {
-    uint64_t block;
+struct GasVerify {
+    uint16_t signer;
+    uint64_t gas;
     /**
-     * the native balance of an address or a native id (`None` for a derived UA: it holds no native coin)
+     * the signer kind's signature length in calldata, `UASig` key data and signature ABI-padded (owner 2026-11-19, ruling
+     * 2; for an `msig`, per member); the quote adds 64 gas a byte of it. Required in every row (owner 2026-11-19, A4); a
+     * variable-length kind's longest (A5)
      */
-    std::optional<std::string> native;
-    std::vector<TokenBalance> tokens;
+    uint64_t sig_bytes;
+    /**
+     * a safety margin added to the row's gas, where the kind's worst case cannot be determined and the row is the most
+     * expensive of many measurements (owner 2026-11-19, the sampled check's ruling 2 (b)); 0 when absent
+     */
+    uint64_t margin;
+    /**
+     * the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
+     */
+    std::optional<GasPerItem> per_item;
+    /**
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
+     * check on any registry (every row before the line)
+     */
+    GasLine line;
 };
 
 
-struct CredentialRef {
-    std::string chain_profile;
-    EndpointList list;
-    std::string label;
-    CredentialKind kind;
-    std::optional<std::string> file;
-    std::optional<std::string> env;
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+struct ConfirmDeleteProfile {
+    std::shared_ptr<SecretBytes> name;
+};
+
+
+/**
+ * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
+ * UA), the proof valid until block `valid_until_block`.
+ */
+struct ZetherTransfer {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    /**
+     * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
+     */
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    std::optional<ZetherAuditorChoice> auditor = std::nullopt;
+    /**
+     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+     */
+    std::optional<ZetherAuditorOf> auditor_of = std::nullopt;
+    /**
+     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+     */
+    uint8_t auditor_check = 0U;
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     */
+    std::optional<std::string> rebuilds = std::nullopt;
 };
 
 namespace uniffi {
@@ -3213,74 +3196,82 @@ private:
 
 
 /**
- * [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
- * operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
+ * What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
  */
-struct PublicWrapsCreated {
-    WrapKind wrap_kind;
-    PublicWrapResult d0;
-    PublicWrapResult d2;
-    PublicWrapResult d6;
-    std::vector<std::string> sends;
-    std::vector<std::string> ops;
-};
-
-
-struct ReviewItem {
-    uint32_t id;
-    bool kept;
-    Setting setting;
+struct RegisterAttrs {
+    bool pqz_key;
+    bool kem;
+    /**
+     * the payment KEM families published with the registration (ZAP-0077): both by default
+     */
+    PaymentKemAttrs payment_kem;
 };
 
 
 /**
- * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
- * only and is built by the app from its own secret source.
+ * `vault.generate`'s request: the seed's label and its new vault passphrase (vault v1's rule).
  */
-struct EndpointConfig {
-    std::string url;
-    Class class_;
-    std::optional<std::string> label;
-    std::optional<EndpointAuth> auth;
+struct Generate {
+    std::string label;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+struct CredentialRef {
+    std::string chain_profile;
+    EndpointList list;
+    std::string label;
+    CredentialKind kind;
+    std::optional<std::string> file;
+    std::optional<std::string> env;
 };
 
 namespace uniffi {
-struct FfiConverterZetherTaxPay;
+struct FfiConverterSmartCall;
 } // namespace uniffi
 
 /**
- * What is paid.
+ * The call of a `SmartKeyAccount`'s `Execute` (spec §13.2): decoded, or opaque under the marker.
  */
-struct ZetherTaxPay {
-    friend uniffi::FfiConverterZetherTaxPay;
+struct SmartCall {
+    friend uniffi::FfiConverterSmartCall;
     /**
-     * the caller's own amounts, in shielded units (decimal), in tax class `class`
+     * an ERC-20 `transfer(to, amount)` of `token` held by the account
      */
-    struct kAmounts {
-        std::string payee;
-        std::string net;
-        std::string tax;
-        uint8_t class_;
+    struct kTransfer {
+        std::string token;
+        std::string to;
+        std::string amount;
     };
     /**
-     * a seller's invoice and what the buyer chose of it
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
-    struct kInvoice {
-        TaxInvoice invoice;
-        InvoiceChoice choice;
+    struct kInitiateRecovery {
+        std::string account;
+        SubjectKeyArgs key;
     };
-    ZetherTaxPay(kAmounts variant): variant(variant) {}
-    ZetherTaxPay(kInvoice variant): variant(variant) {}
+    /**
+     * any other call: `OpaqueCallRefused` without the marker
+     */
+    struct kOpaque {
+        std::string target;
+        std::string value;
+        std::string data;
+        std::optional<AllowOpaqueCall> allow;
+    };
+    SmartCall(kTransfer variant): variant(variant) {}
+    SmartCall(kInitiateRecovery variant): variant(variant) {}
+    SmartCall(kOpaque variant): variant(variant) {}
 
-    ZetherTaxPay(const ZetherTaxPay &other): variant(other.variant) {}
-    ZetherTaxPay(ZetherTaxPay &&other): variant(std::move(other.variant)) {}
+    SmartCall(const SmartCall &other): variant(other.variant) {}
+    SmartCall(SmartCall &&other): variant(std::move(other.variant)) {}
 
-    ZetherTaxPay &operator=(const ZetherTaxPay &other) {
+    SmartCall &operator=(const SmartCall &other) {
         variant = other.variant;
         return *this;
     }
 
-    ZetherTaxPay &operator=(ZetherTaxPay &&other) {
+    SmartCall &operator=(SmartCall &&other) {
         variant = std::move(other.variant);
         return *this;
     }
@@ -3288,108 +3279,211 @@ struct ZetherTaxPay {
     /**
      * Returns the variant of this enum
      */
-    const std::variant<kAmounts, kInvoice> &get_variant() const {
+    const std::variant<kTransfer, kInitiateRecovery, kOpaque> &get_variant() const {
         return variant;
     }
 
 private:
-    std::variant<kAmounts, kInvoice> variant;
+    std::variant<kTransfer, kInitiateRecovery, kOpaque> variant;
 
-    ZetherTaxPay();
+    SmartCall();
 };
 
 
 /**
- * A single-key registration's arguments by name, as `scaas-ua`'s `registration_args` gives them: `register` (`kind`,
- * `keyData`) or `registerWebAuthn` (`key`); bytes as `0x` hex.
+ * `vault.import_key`'s request (spec §6.7): a classical private key of `network` (32 bytes) as a leaf of a seed, sealed as the
+ * new label vault `native-import:<network>:<n>` under the seed's vault passphrase.
  */
-struct RegisterArgs {
+struct ImportKey {
+    std::string seed;
+    /**
+     * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
+     */
+    std::string network;
+    std::shared_ptr<SecretBytes> secret;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+    /**
+     * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    std::shared_ptr<SecretBytes> key_passphrase;
+};
+
+
+/**
+ * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
+ * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
+ * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
+ */
+struct ZetherTransferMulti {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::vector<ZetherLeg> recipients;
+    uint32_t decoys;
+    std::string decoy_fee;
+    uint64_t ua_signer_gas;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    std::optional<ZetherAuditorChoice> auditor = std::nullopt;
+    /**
+     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+     */
+    std::optional<ZetherAuditorOf> auditor_of = std::nullopt;
+    /**
+     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+     */
+    uint8_t auditor_check = 0U;
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     */
+    std::optional<std::string> rebuilds = std::nullopt;
+};
+
+
+/**
+ * `vault.derive_from_key`'s request (root (d)): a 32-byte key of `network` (`evm` only: `Argument` otherwise), the derivation
+ * passphrase (empty, or ≥ 10 code points), the seed-set number `index`, the new seed's label and vault passphrase.
+ */
+struct DeriveFromKey {
+    std::string label;
+    std::string network;
+    std::shared_ptr<SecretBytes> key;
+    std::shared_ptr<SecretBytes> derivation_passphrase;
+    uint32_t index;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+/**
+ * `vault.derive_child`'s request: a stored seed (never a hidden set), the child's label and vault passphrase.
+ */
+struct DeriveChild {
+    std::string parent;
+    std::string label;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+/**
+ * A base row (gas table v2, owner 2026-11-19): the execution gas of `entry` (`mtxCancelNonce`, `mtxExecuteTransfer`, …) on a
+ * contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
+ * is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
+ */
+struct GasBase {
     std::string entry;
-    std::optional<uint16_t> kind;
-    std::optional<std::string> key_data;
-    std::optional<WebAuthnArgs> key;
-    AttrsArgs attrs;
-    std::string pqz_pop;
-    std::string pop;
+    std::string kind;
+    /**
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
+     */
+    std::optional<std::string> variant;
+    bool fresh;
+    uint64_t gas;
+    /**
+     * the part that grows with an input's length (owner 2026-11-19, ruling B)
+     */
+    std::optional<GasPerByte> per_byte;
+    /**
+     * the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
+     */
+    std::optional<uint64_t> save;
+    /**
+     * the gas added when the operation's fee is > 0, measured paying a recipient holding nothing (owner 2026-11-19, ruling 3)
+     */
+    std::optional<uint64_t> fee_extra;
+    /**
+     * the regular gas a derived-UA signer adds on this entry over the native reference signer, beyond its verify row (owner
+     * 2026-11-19, A1: a derived id's ledger debit); added when the signer is a derived UA. `None`: nothing added
+     */
+    std::optional<uint64_t> ua_extra;
+    /**
+     * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
+     */
+    std::optional<GasPerItem> per_item;
+    /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    std::optional<GasPerItem> per_item_also;
+    /**
+     * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
+     * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
+     * figure is held to the cap
+     */
+    std::optional<uint64_t> regular;
+};
+
+namespace uniffi {
+struct FfiConverterEndpointAuth;
+} // namespace uniffi
+
+struct EndpointAuth {
+    friend uniffi::FfiConverterEndpointAuth;
+    struct kBearer {
+        Secret v1;
+    };
+    struct kHmac {
+        Secret v1;
+    };
+    struct kHeader {
+        std::string name;
+        Secret value;
+    };
+    EndpointAuth(kBearer variant): variant(variant) {}
+    EndpointAuth(kHmac variant): variant(variant) {}
+    EndpointAuth(kHeader variant): variant(variant) {}
+
+    EndpointAuth(const EndpointAuth &other): variant(other.variant) {}
+    EndpointAuth(EndpointAuth &&other): variant(std::move(other.variant)) {}
+
+    EndpointAuth &operator=(const EndpointAuth &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    EndpointAuth &operator=(EndpointAuth &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kBearer, kHmac, kHeader> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kBearer, kHmac, kHeader> variant;
+
+    EndpointAuth();
 };
 
 
 /**
- * [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
- * reason, and the facts of each wrap there.
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
  */
-struct PublicWraps {
-    std::string underlying;
-    PublicWrapPlaces zether;
-    PublicWrapPlaces pqz;
+struct ProfilesConfig {
+    uint32_t expect_api;
+    uint64_t need_features;
+    std::string root;
+    Limits limits;
     /**
-     * `decimals()` of the underlying at the read's block; none: unreadable
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
      */
-    std::optional<uint8_t> decimals;
-    WrapKind default_kind;
-    uint8_t default_d;
-    std::string default_reason;
-    std::vector<PublicWrapFacts> facts;
-};
-
-
-/**
- * One write of an unsigned registration as its reviewer sees it.
- */
-struct UnsignedWrite {
-    std::string entry;
-    /**
-     * every named field, a signature still to make among them as empty
-     */
-    std::vector<ReviewField> review;
-    /**
-     * the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
-     */
-    StepGas gas;
-    /**
-     * the most the transaction can cost, in wei, at the fees read for this review
-     */
-    std::string max_cost;
-    /**
-     * how many signatures of the UA it takes
-     */
-    uint32_t signatures;
-};
-
-
-struct ChainSettings {
-    std::vector<Endpoint> endpoints;
-    bool strict_majority;
-    Caps caps;
-};
-
-
-/**
- * The rows of a gas table: base and verify, looked up independently (spec §13.3). The quote's figure is base + verify.
- */
-struct GasRows {
-    std::vector<GasBase> base;
-    std::vector<GasVerify> verify;
-};
-
-
-/**
- * The taxed credits between `handled` and the last one read.
- */
-struct ZetherTaxCredits {
-    std::vector<ZetherTaxReceived> credits;
-    /**
-     * credits whose words do not hold together, or that are above the bound: named, never a value
-     */
-    std::vector<uint64_t> refused;
-    /**
-     * what the next call takes as `handled`
-     */
-    uint64_t handled;
-    /**
-     * the account's last credit is among them
-     */
-    bool complete;
+    uint32_t kdf_max_kib;
 };
 
 namespace uniffi {
@@ -3454,15 +3548,99 @@ private:
 
 
 /**
- * An invoice as its seller hands it over.
+ * The taxed credits between `handled` and the last one read.
  */
-struct ZetherTaxInvoice {
-    TaxInvoice invoice;
+struct ZetherTaxCredits {
+    std::vector<ZetherTaxReceived> credits;
     /**
-     * the seller's Zether key `Y` and its signature, `0x` hex; both or neither
+     * credits whose words do not hold together, or that are above the bound: named, never a value
      */
-    std::optional<std::string> key;
-    std::optional<std::string> signature;
+    std::vector<uint64_t> refused;
+    /**
+     * what the next call takes as `handled`
+     */
+    uint64_t handled;
+    /**
+     * the account's last credit is among them
+     */
+    bool complete;
+};
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, the transactions this call sent (`0x` + 64 hex) and their
+ * operations, each written ahead of its broadcast and followed by `Op::state` (CLI-SDK-0009; review Codex C-3).
+ */
+struct PublicWrapsCreated {
+    WrapKind wrap_kind;
+    PublicWrapResult d0;
+    PublicWrapResult d2;
+    PublicWrapResult d6;
+    std::vector<std::string> sends;
+    std::vector<std::string> ops;
+};
+
+namespace uniffi {
+struct FfiConverterPqzTaxPay;
+} // namespace uniffi
+
+/**
+ * What is paid.
+ */
+struct PqzTaxPay {
+    friend uniffi::FfiConverterPqzTaxPay;
+    /**
+     * the caller's own amounts, in shielded units (decimal), in tax class `class`
+     */
+    struct kAmounts {
+        std::string payee;
+        std::string net;
+        std::string tax;
+        uint8_t class_;
+    };
+    /**
+     * a seller's invoice and what the buyer chose of it
+     */
+    struct kInvoice {
+        TaxInvoice invoice;
+        InvoiceChoice choice;
+    };
+    PqzTaxPay(kAmounts variant): variant(variant) {}
+    PqzTaxPay(kInvoice variant): variant(variant) {}
+
+    PqzTaxPay(const PqzTaxPay &other): variant(other.variant) {}
+    PqzTaxPay(PqzTaxPay &&other): variant(std::move(other.variant)) {}
+
+    PqzTaxPay &operator=(const PqzTaxPay &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    PqzTaxPay &operator=(PqzTaxPay &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kAmounts, kInvoice> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kAmounts, kInvoice> variant;
+
+    PqzTaxPay();
+};
+
+
+/**
+ * The rows of a gas table: base and verify, looked up independently (spec §13.3). The quote's figure is base + verify.
+ */
+struct GasRows {
+    std::vector<GasBase> base;
+    std::vector<GasVerify> verify;
 };
 
 namespace uniffi {
@@ -3587,39 +3765,76 @@ private:
 
 
 /**
- * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
- * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ * An invoice as its seller hands it over.
  */
-struct ProfilesConfig {
-    uint32_t expect_api;
-    uint64_t need_features;
-    std::string root;
-    Limits limits;
+struct ZetherTaxInvoice {
+    TaxInvoice invoice;
     /**
-     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
-     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     * the seller's Zether key `Y` and its signature, `0x` hex; both or neither
      */
-    uint32_t kdf_max_kib;
+    std::optional<std::string> key;
+    std::optional<std::string> signature;
+};
+
+namespace uniffi {
+struct FfiConverterZetherTaxPay;
+} // namespace uniffi
+
+/**
+ * What is paid.
+ */
+struct ZetherTaxPay {
+    friend uniffi::FfiConverterZetherTaxPay;
+    /**
+     * the caller's own amounts, in shielded units (decimal), in tax class `class`
+     */
+    struct kAmounts {
+        std::string payee;
+        std::string net;
+        std::string tax;
+        uint8_t class_;
+    };
+    /**
+     * a seller's invoice and what the buyer chose of it
+     */
+    struct kInvoice {
+        TaxInvoice invoice;
+        InvoiceChoice choice;
+    };
+    ZetherTaxPay(kAmounts variant): variant(variant) {}
+    ZetherTaxPay(kInvoice variant): variant(variant) {}
+
+    ZetherTaxPay(const ZetherTaxPay &other): variant(other.variant) {}
+    ZetherTaxPay(ZetherTaxPay &&other): variant(std::move(other.variant)) {}
+
+    ZetherTaxPay &operator=(const ZetherTaxPay &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ZetherTaxPay &operator=(ZetherTaxPay &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kAmounts, kInvoice> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kAmounts, kInvoice> variant;
+
+    ZetherTaxPay();
 };
 
 
-/**
- * What a taxed payment will do, for the person to see before anything is proven.
- */
-struct ZetherTaxReview {
-    /**
-     * the amounts, the class with its bounds, the accounts, the auditor, who reads the reference, what to be wary of
-     * (`warning.…`)
-     */
-    std::vector<ReviewField> fields;
-    /**
-     * what a new read replaced since the person last confirmed this payment
-     */
-    std::vector<ZetherTaxChange> changes;
-    /**
-     * what [`super::Confidential::prepare_zether_tax_payment`] takes once the person has seen all of it
-     */
-    std::string confirm;
+struct ReviewItem {
+    uint32_t id;
+    bool kept;
+    Setting setting;
 };
 
 
@@ -3654,151 +3869,101 @@ struct MsigState {
     bool active;
 };
 
-namespace uniffi {
-struct FfiConverterKeyRef;
-} // namespace uniffi
 
 /**
- * A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
- * authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
+ * A single-key registration's arguments by name, as `scaas-ua`'s `registration_args` gives them: `register` (`kind`,
+ * `keyData`) or `registerWebAuthn` (`key`); bytes as `0x` hex.
  */
-struct KeyRef {
-    friend uniffi::FfiConverterKeyRef;
-    struct kUa {
-        std::string seed;
-        uint16_t kind;
-        uint32_t account;
-        uint32_t index;
-    };
-    struct kNative {
-        std::string seed;
-        /**
-         * a `scaas-ua` network name (`evm` for a payer)
-         */
-        std::string network;
-        uint32_t index;
-    };
-    /**
-     * an imported classical key (spec §6.7, `vault.import_key`): the seed's vault `native-import:<network>:<index>`
-     */
-    struct kImported {
-        std::string seed;
-        std::string network;
-        uint32_t index;
-    };
-    /**
-     * the stored key row `id` of seed `seed` (`AccountRow::Key`: a passkey `webauthn-p256` with its credential id, a
-     * secure-element `p256` key with its handle), signing through the `Authenticator` (`external`)
-     */
-    struct kKey {
-        std::string seed;
-        std::string id;
-    };
-    /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
-     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
-     */
-    struct kMsig {
-        std::string ua;
-        std::vector<MsigSlot> slots;
-    };
-    /**
-     * a `bls12381-multi` (`0x0121`) group (plan Task 17): the seed's member key `ua_key(0x0121, account, index)` (EIP-2333:
-     * index 0) and the group's key data `d` (`0x` hex, spec 2026-11-19-bls12381-multi §2); the signer's id is the group's
-     * UA, its signature the members' aggregate ([`Op::submit_bls_multi`])
-     */
-    struct kBlsMulti {
-        std::string seed;
-        uint32_t account;
-        uint32_t index;
-        std::string key_data;
-    };
-    /**
-     * an operation another party signed and handed off (`Op::import_signed`, spec §27.5 (c)): its signer's subject id (`0x`
-     * hex); nothing in this SDK signs for it
-     */
-    struct kSigned {
-        std::string signer;
-    };
-    KeyRef(kUa variant): variant(variant) {}
-    KeyRef(kNative variant): variant(variant) {}
-    KeyRef(kImported variant): variant(variant) {}
-    KeyRef(kKey variant): variant(variant) {}
-    KeyRef(kMsig variant): variant(variant) {}
-    KeyRef(kBlsMulti variant): variant(variant) {}
-    KeyRef(kSigned variant): variant(variant) {}
-
-    KeyRef(const KeyRef &other): variant(other.variant) {}
-    KeyRef(KeyRef &&other): variant(std::move(other.variant)) {}
-
-    KeyRef &operator=(const KeyRef &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    KeyRef &operator=(KeyRef &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kUa, kNative, kImported, kKey, kMsig, kBlsMulti, kSigned> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kUa, kNative, kImported, kKey, kMsig, kBlsMulti, kSigned> variant;
-
-    KeyRef();
+struct RegisterArgs {
+    std::string entry;
+    std::optional<uint16_t> kind;
+    std::optional<std::string> key_data;
+    std::optional<WebAuthnArgs> key;
+    AttrsArgs attrs;
+    std::string pqz_pop;
+    std::string pop;
 };
 
 
 /**
- * A taxed confidential payment from the holder's Zether account (`seed`, `account`).
+ * What a taxed payment will do, for the person to see before anything is proven.
  */
-struct ZetherTaxPayment {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
+struct ZetherTaxReview {
     /**
-     * the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+     * the amounts, the class with its bounds, the accounts, the auditor, who reads the reference, what to be wary of
+     * (`warning.…`)
      */
-    std::string payment;
-    ZetherTaxPay pay;
-    std::optional<ZetherHiddenFee> hidden_fee;
+    std::vector<ReviewField> fields;
     /**
-     * the hidden-fee accounts of other relayers a retry may turn to: read and kept with the payment's own
+     * what a new read replaced since the person last confirmed this payment
      */
-    std::vector<std::string> relayers;
+    std::vector<ZetherTaxChange> changes;
     /**
-     * give the auditor its copy where the token leaves it to the payer (`None`: the token's default)
+     * what [`super::Confidential::prepare_zether_tax_payment`] takes once the person has seen all of it
      */
-    std::optional<ZetherAuditorChoice> auditor;
+    std::string confirm;
+};
+
+
+struct ChainSettings {
+    std::vector<Endpoint> endpoints;
+    bool strict_majority;
+    Caps caps;
+};
+
+
+/**
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * only and is built by the app from its own secret source.
+ */
+struct EndpointConfig {
+    std::string url;
+    Class class_;
+    std::optional<std::string> label;
+    std::optional<EndpointAuth> auth;
+};
+
+
+/**
+ * [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+ * reason, and the facts of each wrap there.
+ */
+struct PublicWraps {
+    std::string underlying;
+    PublicWrapPlaces zether;
+    PublicWrapPlaces pqz;
     /**
-     * whose auditor the payment names (`None`: the sender's); the recipient's side is the payee's alone
+     * `decimals()` of the underlying at the read's block; none: unreadable
      */
-    std::optional<ZetherAuditorOf> auditor_of;
+    std::optional<uint8_t> decimals;
+    WrapKind default_kind;
+    uint8_t default_d;
+    std::string default_reason;
+    std::vector<PublicWrapFacts> facts;
+};
+
+
+/**
+ * One write of an unsigned registration as its reviewer sees it.
+ */
+struct UnsignedWrite {
+    std::string entry;
     /**
-     * 0 none, 1 the auditor is the sender's, 2 the payee's
+     * every named field, a signature still to make among them as empty
      */
-    uint8_t auditor_check;
-    ZetherTaxReference reference;
-    uint64_t valid_until_block;
-    Envelope envelope;
+    std::vector<ReviewField> review;
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
      */
-    std::vector<std::string> read_with;
+    StepGas gas;
     /**
-     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     * the most the transaction can cost, in wei, at the fees read for this review
      */
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
+    std::string max_cost;
+    /**
+     * how many signatures of the UA it takes
+     */
+    uint32_t signatures;
 };
 
 namespace uniffi {
@@ -3939,6 +4104,164 @@ private:
 
 
 /**
+ * A taxed confidential payment from the holder's Zether account (`seed`, `account`).
+ */
+struct ZetherTaxPayment {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    /**
+     * the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+     */
+    std::string payment;
+    ZetherTaxPay pay;
+    std::optional<ZetherHiddenFee> hidden_fee;
+    /**
+     * the hidden-fee accounts of other relayers a retry may turn to: read and kept with the payment's own
+     */
+    std::vector<std::string> relayers;
+    /**
+     * give the auditor its copy where the token leaves it to the payer (`None`: the token's default)
+     */
+    std::optional<ZetherAuditorChoice> auditor;
+    /**
+     * whose auditor the payment names (`None`: the sender's); the recipient's side is the payee's alone
+     */
+    std::optional<ZetherAuditorOf> auditor_of;
+    /**
+     * 0 none, 1 the auditor is the sender's, 2 the payee's
+     */
+    uint8_t auditor_check;
+    ZetherTaxReference reference;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    /**
+     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     */
+    std::vector<std::string> read_with;
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+struct ProfileSettings {
+    uint64_t rev;
+    ChainSettingsMap chains;
+    Caps caps;
+    std::optional<std::string> default_chain;
+    std::optional<uint64_t> idle_lock_s;
+    bool clipboard;
+    std::vector<CredentialRef> credentials;
+};
+
+namespace uniffi {
+struct FfiConverterKeyRef;
+} // namespace uniffi
+
+/**
+ * A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
+ * authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
+ */
+struct KeyRef {
+    friend uniffi::FfiConverterKeyRef;
+    struct kUa {
+        std::string seed;
+        uint16_t kind;
+        uint32_t account;
+        uint32_t index;
+    };
+    struct kNative {
+        std::string seed;
+        /**
+         * a `scaas-ua` network name (`evm` for a payer)
+         */
+        std::string network;
+        uint32_t index;
+    };
+    /**
+     * an imported classical key (spec §6.7, `vault.import_key`): the seed's vault `native-import:<network>:<index>`
+     */
+    struct kImported {
+        std::string seed;
+        std::string network;
+        uint32_t index;
+    };
+    /**
+     * the stored key row `id` of seed `seed` (`AccountRow::Key`: a passkey `webauthn-p256` with its credential id, a
+     * secure-element `p256` key with its handle), signing through the `Authenticator` (`external`)
+     */
+    struct kKey {
+        std::string seed;
+        std::string id;
+    };
+    /**
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
+     */
+    struct kMsig {
+        std::string ua;
+        std::vector<MsigSlot> slots;
+    };
+    /**
+     * a `bls12381-multi` (`0x0121`) group (plan Task 17): the seed's member key `ua_key(0x0121, account, index)` (EIP-2333:
+     * index 0) and the group's key data `d` (`0x` hex, spec 2026-11-19-bls12381-multi §2); the signer's id is the group's
+     * UA, its signature the members' aggregate ([`Op::submit_bls_multi`])
+     */
+    struct kBlsMulti {
+        std::string seed;
+        uint32_t account;
+        uint32_t index;
+        std::string key_data;
+    };
+    /**
+     * an operation another party signed and handed off (`Op::import_signed`, spec §27.5 (c)): its signer's subject id (`0x`
+     * hex); nothing in this SDK signs for it
+     */
+    struct kSigned {
+        std::string signer;
+    };
+    KeyRef(kUa variant): variant(variant) {}
+    KeyRef(kNative variant): variant(variant) {}
+    KeyRef(kImported variant): variant(variant) {}
+    KeyRef(kKey variant): variant(variant) {}
+    KeyRef(kMsig variant): variant(variant) {}
+    KeyRef(kBlsMulti variant): variant(variant) {}
+    KeyRef(kSigned variant): variant(variant) {}
+
+    KeyRef(const KeyRef &other): variant(other.variant) {}
+    KeyRef(KeyRef &&other): variant(std::move(other.variant)) {}
+
+    KeyRef &operator=(const KeyRef &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    KeyRef &operator=(KeyRef &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kUa, kNative, kImported, kKey, kMsig, kBlsMulti, kSigned> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kUa, kNative, kImported, kKey, kMsig, kBlsMulti, kSigned> variant;
+
+    KeyRef();
+};
+
+
+/**
  * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
  * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
  * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
@@ -3973,227 +4296,22 @@ struct RegistrationBlob {
 };
 
 
-struct ProfileSettings {
-    uint64_t rev;
-    ChainSettingsMap chains;
-    Caps caps;
-    std::optional<std::string> default_chain;
-    std::optional<uint64_t> idle_lock_s;
-    bool clipboard;
-    std::vector<CredentialRef> credentials;
-};
-
-
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADisableFeature
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
-struct UaDisableFeature {
-    KeyRef signer;
+struct AcceptMembership {
     std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveTokenRelease
- */
-struct UaApproveTokenRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string kind;
-    std::string version;
-    std::string env_version;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeApproval
- */
-struct UaRevokeApproval {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string key;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * The cancel of every order of one lane below `min_nonce` (`POST /v1/dex/cancel-all`).
- */
-struct CancelAll {
-    KeyRef signer;
-    std::string chain;
-    std::string sell_token;
-    /**
-     * the DEX whose factory names the sell token's form; on the chain profile's list
-     */
-    std::string dex;
-    std::string batch;
-    /**
-     * `None`: the lane's floor read now plus one (every order signed at the floor)
-     */
-    std::optional<std::string> min_nonce;
-};
-
-
-/**
- * The new auditor's consent to a set-auditor (spec 2026-11-18 set-auditor §5.2): `AuditorConsent(token, auditor, epoch,
- * chainUid)` in the confidential token's domain.
- */
-struct AuditorConsent {
-    /**
-     * PQZ: the auditor's UA key; Zether: the auditor's Zether UA (`kind` 0x0141)
-     */
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    uint32_t epoch;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACreateToken
- */
-struct UaCreateToken {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string kind;
-    std::string version;
-    std::string salt;
-    std::string config;
-    std::optional<std::string> pool;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveRelease
- */
-struct UaApproveRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    std::string version;
-    std::string env_version;
-    std::string init_selector;
-    std::string interface_id;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAProposeRate
- */
-struct UaProposeRate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string leg;
-    std::string num;
-    std::string den;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetUaAuditorGroup
- */
-struct UaSetUaAuditorGroup {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
     std::string ua;
-    std::string group;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
+    MsigSlot slot;
+    KeyRef payer;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveDexRelease
+ * UASetMarket
  */
-struct UaApproveDexRelease {
+struct UaSetMarket {
     KeyRef signer;
     std::string chain;
     /**
@@ -4201,13 +4319,9 @@ struct UaApproveDexRelease {
      */
     std::string batch;
     std::string target;
-    std::string version;
-    std::string env_version;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
+    std::string base;
+    std::string quote;
+    bool listed;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4217,216 +4331,41 @@ struct UaApproveDexRelease {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARenounceRole
+ * A taxed confidential payment from the holder's account (the UA key `signer`, PQZ key version `key_version`).
  */
-struct UaRenounceRole {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPayWithTax` (regulated kinds): the payer's payment and its tax.
- */
-struct PayWithTax {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string to;
-    std::string value;
-    PayMeta meta;
-    uint8_t tax_mode;
-    std::string tax;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelNonceFor
- */
-struct UaCancelNonceFor {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string lane;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
- */
-struct ZetherWrapShield {
+struct PqzTaxPayment {
     KeyRef signer;
     std::string chain;
     std::string token;
     std::string batch;
-    std::string underlying;
-    std::string amount_in;
-    std::string to_ua;
+    uint64_t key_version;
     /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
-     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     * the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
      */
-    bool underlying_fee_on_top;
+    std::string payment;
+    PqzTaxPay pay;
+    std::optional<PqzHiddenFee> hidden_fee;
+    /**
+     * give the auditor its copy where the token leaves it to the payer
+     */
+    bool audited;
+    PqzTaxReference reference;
+    uint64_t valid_until_block;
     Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetAuditorKey
- */
-struct UaSetAuditorKey {
-    KeyRef signer;
-    std::string chain;
     /**
-     * the lane, decimal
+     * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+     * read names its reader); no answer about them is kept
      */
-    std::string batch;
-    std::string target;
-    std::string new_key;
-    std::string epoch;
-    std::string pop;
+    std::vector<std::string> read_with;
     /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+     * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
      */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * The part every `SmartKeyAccount` entry shares: the account (`0x` + 40 hex), the key of it that signs, the lane, the envelope.
- * `key_index` (decimal) is the signer's index in the account; `None`: read from the account (S3).
- */
-struct SmartOp {
-    KeyRef signer;
-    std::optional<std::string> key_index;
-    std::string chain;
-    std::string account;
-    std::string batch;
-    Envelope envelope;
-};
-
-
-struct Burn {
-    KeyRef signer;
-    std::string chain;
+    bool read_agreed;
     /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     * the person saw that this reference, or this payment, is already paid and goes on
      */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetMaxSupply
- */
-struct UaSetMaxSupply {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string max_supply;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct SetMandate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    std::string delegate;
-    std::string max_per_payment;
-    std::string max_per_period;
-    std::string period_seconds;
-    std::string expiry;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelNonce
- */
-struct UaCancelNonce {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string lane;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetVerifierFee
- */
-struct UaSetVerifierFee {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string next;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
+    bool paid_confirmed;
 };
 
 
@@ -4454,28 +4393,27 @@ struct UaPublishClassEnv {
 };
 
 
-/**
- * `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
- * version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
- */
-struct PqzTransfer {
+struct RevokeMandate {
     KeyRef signer;
     std::string chain;
-    std::string token;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
     std::string batch;
-    uint64_t key_version;
-    std::string to_ua;
-    std::string amount;
-    uint64_t valid_until_block;
+    std::string token;
     Envelope envelope;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateToken
+ * UACancelNonceFor
  */
-struct UaDeprecateToken {
+struct UaCancelNonceFor {
     KeyRef signer;
     std::string chain;
     /**
@@ -4483,13 +4421,189 @@ struct UaDeprecateToken {
      */
     std::string batch;
     std::string target;
-    std::string kind;
-    std::string version;
-    std::string reason;
+    std::string lane;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAGrantRole
+ */
+struct UaGrantRole {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string account;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetExchangeTarget
+ */
+struct UaSetExchangeTarget {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string exchange_target;
+    bool listed;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct Unwrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string wrapped;
+    std::string recipient;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+/**
+ * The seller's incoming taxed payments between two blocks.
+ */
+struct PqzTaxReceivedRequest {
+    /**
+     * the seller's UA key
+     */
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    uint64_t from_block;
+    /**
+     * `None`: the final block; at most 10,000 blocks from `from_block`
+     */
+    std::optional<uint64_t> to_block;
+};
+
+
+/**
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
+ */
+struct LiquidityOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * a DEX of the chain profile's list with its liquidity mark
+     */
+    std::string dex;
+    std::vector<LiquidityToken> inputs;
+    std::vector<LiquidityToken> outputs;
+    std::optional<std::string> position_manager;
+    std::optional<std::string> position_reader;
+    std::string position_in;
+    /**
+     * `0x` + 64 hex; `None`: no position received
+     */
+    std::optional<std::string> position_pool;
+    int32_t tick_lower;
+    int32_t tick_upper;
+    std::string min_liquidity;
+    /**
+     * a 32-byte id; `None`: the signer
+     */
+    std::optional<std::string> recipient;
+    std::string fee;
+    std::string relayer;
+    uint8_t flags;
+    std::string batch;
+    /**
+     * the order's nonce (the planner's; no lane is read)
+     */
+    std::string nonce;
+    uint64_t valid_until;
+    /**
+     * tokens the plan counts beside its inputs and outputs (at most eight)
+     */
+    std::vector<std::string> extra_tokens;
+    /**
+     * a partial withdraw or fee collect (it must receive the position back)
+     */
+    bool partial;
+};
+
+
+/**
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
+ */
+struct RelayFee {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    /**
+     * the operation paid for: an operation id of this SDK (`Op::submit`'s), signed, on this chain, with a gateway job form;
+     * its contract is the signed `target`
+     */
+    std::string call;
+    std::string payee;
+    std::string value;
+    std::string batch;
+    uint64_t valid_until;
+    std::string relayer;
+};
+
+
+/**
+ * `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
+ * native `evm` key).
+ */
+struct Register {
+    KeyRef key;
+    std::string chain;
+    RegisterAttrs attrs;
+    KeyRef payer;
+};
+
+
+/**
+ * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
+ * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
+ */
+struct PqzTransferMulti {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::vector<PqzLeg> legs;
+    uint32_t decoys;
+    std::string decoy_fee;
+    uint64_t valid_until_block;
     Envelope envelope;
 };
 
@@ -4514,9 +4628,99 @@ struct PqzUnshieldUnwrap {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAFreeze
+ * UAEnrolAuditorKey
  */
-struct UaFreeze {
+struct UaEnrolAuditorKey {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string key;
+    std::string pop;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPayUnderMandate`: the delegate's payment from the mandate wallet, its `entryRef` `metaPayId(meta)`.
+ */
+struct PayUnderMandate {
+    KeyRef signer;
+    std::string chain;
+    std::string wallet;
+    std::string token;
+    std::string payee;
+    std::string amount;
+    std::string epoch;
+    std::string batch;
+    PayMeta meta;
+    Envelope envelope;
+};
+
+
+/**
+ * `prepare_native_send`'s request.
+ */
+struct NativeSend {
+    /**
+     * a native `evm` key
+     */
+    KeyRef key;
+    std::string chain;
+    /**
+     * `0x` + 40 hex
+     */
+    std::string to;
+    /**
+     * wei, decimal
+     */
+    std::string value;
+    /**
+     * `0x` hex calldata, or none
+     */
+    std::optional<std::string> data;
+    /**
+     * the EIP-2718 type asked: 0, 1 or 2 (2 only where the chain has a base fee); `None`: 2 where it has one, else 0.
+     * `TxTypeRefused` otherwise (3 and 4 never)
+     */
+    std::optional<uint8_t> tx_type;
+};
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s request.
+ */
+struct CreatePublicWraps {
+    std::string chain;
+    /**
+     * `0x` + 40 hex
+     */
+    std::string underlying;
+    WrapKind wrap_kind;
+    /**
+     * the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+     */
+    KeyRef payer;
+    /**
+     * the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+     * `UnderlyingFeeOnTop`, nothing built
+     */
+    bool underlying_fee_on_top;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAOperatorTransfer
+ */
+struct UaOperatorTransfer {
     KeyRef signer;
     std::string chain;
     /**
@@ -4525,8 +4729,112 @@ struct UaFreeze {
     std::string batch;
     std::string target;
     std::string account;
+    std::string to;
+    std::string amount;
     std::string ref_id;
-    std::string record_id;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPrepareAcc` (`half` 0 or 1 of the materialisation) and `UAPqzRollOver` (`n` pending entries) of `ua`'s account at key
+ * version `key_version`.
+ */
+struct PqzAccountOp {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string ua;
+    uint64_t key_version;
+    /**
+     * `half` for `UAPrepareAcc`, `n` for `UAPqzRollOver`
+     */
+    std::string value;
+    Envelope envelope;
+};
+
+
+/**
+ * `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
+ */
+struct PqzWrapShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string underlying;
+    std::string amount_in;
+    std::string to_ua;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetConfMinAmt
+ */
+struct UaSetConfMinAmt {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string min_amt;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct AddReserve {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string amount;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetVerifierFee
+ */
+struct UaSetVerifierFee {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string next;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4557,21 +4865,7 @@ struct UaSetTokenKindEnabled {
 };
 
 
-/**
- * `mtxPay`: a `UAMetaTransfer` whose `entryRef` is `metaPayId(meta)`, on its pay lane, signed under `Expect::PayMeta`.
- */
-struct Pay {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string to;
-    std::string value;
-    PayMeta meta;
-    Envelope envelope;
-};
-
-
-struct SetPayee {
+struct WrapLeg {
     KeyRef signer;
     std::string chain;
     /**
@@ -4582,40 +4876,22 @@ struct SetPayee {
      * the lane, decimal
      */
     std::string batch;
-    std::string token;
-    std::string payee;
-    bool allowed;
+    std::string underlying;
+    std::string amount;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
     Envelope envelope;
 };
 
 
 /**
- * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
- * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
- * **stored** structure, sent by `payer`.
- */
-struct UpdateMsig {
-    std::string chain;
-    std::string ua;
-    MsigStructureArgs structure;
-    std::vector<uint16_t> enabled;
-    uint64_t valid_until_block;
-    std::vector<MsigSlot> slots;
-    KeyRef payer;
-    /**
-     * the caller's facts for `plan_msig_update` (M4, owner 2026-11-19): a token names this `msig` as its PQZ verifier; the UA is
-     * in use on a family with no `msig` update yet. Whether it holds a PQZ key is read (`pqzKeyAt(ua, 0)`).
-     */
-    bool verifier;
-    bool family_without_update;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetCompliance
+ * UACreateInstance
  */
-struct UaSetCompliance {
+struct UaCreateInstance {
     KeyRef signer;
     std::string chain;
     /**
@@ -4623,9 +4899,11 @@ struct UaSetCompliance {
      */
     std::string batch;
     std::string target;
-    std::vector<std::string> accounts;
-    std::vector<std::string> flags;
-    std::vector<std::string> until;
+    std::string contract_class;
+    std::string kind;
+    std::string version;
+    std::string salt;
+    std::string init_call;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4635,24 +4913,60 @@ struct UaSetCompliance {
 
 
 /**
- * The transfer on ids (`UAMetaTransfer`, entry `mtxExecuteTransfer`, `POST /v1/ua-metatx`; owner 2026-11-18, ruling 6): a plain
- * transfer, `entryRef = 0` on the lane `batch` the caller names, its nonce read, signed under `Expect::Transfer` (owner
- * 2026-11-19, ruling D): not recorded on chain as a payment, and a retry of the same request reads the same lane nonce.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAMint
  */
-struct Transfer {
+struct UaMint {
     KeyRef signer;
     std::string chain;
-    std::string token;
-    /**
-     * the receiver's 32-byte id (a native address zero-padded, or a UA)
-     */
-    std::string to;
-    std::string value;
     /**
      * the lane, decimal
      */
     std::string batch;
+    std::string target;
+    std::string to;
+    std::string amount;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
     Envelope envelope;
+};
+
+
+/**
+ * A wrap order (`UAWrapOrder`, CTR-TOK wrap orders): `amount` of the SCaaS token `token` wrapped into `wrapped_token`, at least
+ * `min_minted` minted; fills whole (`min_fill` = `amount`).
+ */
+struct WrapOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the underlying: the order's domain
+     */
+    std::string token;
+    /**
+     * a wrapper of the chain profile's list
+     */
+    std::string wrapped_token;
+    std::string amount;
+    std::string min_minted;
+    std::string min_fill;
+    std::string fee;
+    std::string relayer;
+    std::optional<std::string> destination;
+    uint8_t flags;
+    std::string batch;
+    /**
+     * `None`: the lane's floor on the underlying
+     */
+    std::optional<std::string> nonce;
+    uint64_t valid_until;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
+     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
 };
 
 namespace uniffi {
@@ -4714,26 +5028,10 @@ private:
 
 
 /**
- * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
- */
-struct PayeeFee {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    Payment payment;
-    PayMeta meta;
-    PayerAuth payer_auth;
-    std::string fee;
-    std::string fee_recipient;
-    uint64_t valid_until;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeOrder
+ * UARevokeApproval
  */
-struct UaRevokeOrder {
+struct UaRevokeApproval {
     KeyRef signer;
     std::string chain;
     /**
@@ -4741,47 +5039,195 @@ struct UaRevokeOrder {
      */
     std::string batch;
     std::string target;
+    std::string key;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPause
+ */
+struct UaPause {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string ref_id;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * The cancel of one wrap order (`CancelUAWrapOrder` on the underlying `token`).
+ */
+struct CancelWrapOrder {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    WrapOrderTerms order;
+};
+
+
+/**
+ * The cancel of every order of one lane below `min_nonce` (`POST /v1/dex/cancel-all`).
+ */
+struct CancelAll {
+    KeyRef signer;
+    std::string chain;
+    std::string sell_token;
+    /**
+     * the DEX whose factory names the sell token's form; on the chain profile's list
+     */
+    std::string dex;
+    std::string batch;
+    /**
+     * `None`: the lane's floor read now plus one (every order signed at the floor)
+     */
+    std::optional<std::string> min_nonce;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACancelGrant
+ */
+struct UaCancelGrant {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string account;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct SetPayee {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string payee;
+    bool allowed;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetAllowed
+ */
+struct UaSetAllowed {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::vector<std::string> accounts;
+    bool on;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetMaxSupply
+ */
+struct UaSetMaxSupply {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string max_supply;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
+ */
+struct PqzShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+struct Burn {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAFreeze
+ */
+struct UaFreeze {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string account;
+    std::string ref_id;
     std::string record_id;
-    std::string reason_ref;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
- */
-struct PqzUnshield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::string recipient;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetAuditorUA
- */
-struct UaSetAuditorUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string new_auditor;
-    std::string epoch;
-    std::string consent;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4792,9 +5238,9 @@ struct UaSetAuditorUa {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPublishTokenEnv
+ * UAUnfreeze
  */
-struct UaPublishTokenEnv {
+struct UaUnfreeze {
     KeyRef signer;
     std::string chain;
     /**
@@ -4802,160 +5248,32 @@ struct UaPublishTokenEnv {
      */
     std::string batch;
     std::string target;
+    std::string account;
+    std::string ref_id;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADeprecateRelease
+ */
+struct UaDeprecateRelease {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string contract_class;
     std::string kind;
-    std::string env_version;
-    std::string env;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct RevokeMandate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAAcceptAdmin
- */
-struct UaAcceptAdmin {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct Unwrap {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string wrapped;
-    std::string recipient;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
- * native `evm` key).
- */
-struct Register {
-    KeyRef key;
-    std::string chain;
-    RegisterAttrs attrs;
-    KeyRef payer;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetChainEntries
- */
-struct UaSetChainEntries {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string entries;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct WrapToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string amount;
-    std::string to;
-    /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
-     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
-     */
-    bool underlying_fee_on_top;
-    Envelope envelope;
-};
-
-
-struct DelegateRevoke {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    std::string epoch;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetWrapLimits
- */
-struct UaSetWrapLimits {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string legs;
-    bool net_unwrap;
-    bool wrap_list;
-    bool unwrap_list;
+    std::string version;
+    std::string reason;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4965,18 +5283,9 @@ struct UaSetWrapLimits {
 
 
 /**
- * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * The ordered cancel of a lane's nonce on ids (a token kind or a mandate wallet).
  */
-struct MsigRegister {
-    std::string chain;
-    MsigStructureArgs structure;
-    std::vector<MsigSlot> slots;
-    KeyRef payer;
-};
-
-
-struct AddReserve {
+struct CancelNonce {
     KeyRef signer;
     std::string chain;
     /**
@@ -4987,22 +5296,16 @@ struct AddReserve {
      * the lane, decimal
      */
     std::string batch;
-    std::string underlying;
-    std::string amount;
-    /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
-     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
-     */
-    bool underlying_fee_on_top;
+    std::string lane;
     Envelope envelope;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetGroupAuditor
+ * UASetCompliance
  */
-struct UaSetGroupAuditor {
+struct UaSetCompliance {
     KeyRef signer;
     std::string chain;
     /**
@@ -5010,8 +5313,9 @@ struct UaSetGroupAuditor {
      */
     std::string batch;
     std::string target;
-    std::string group;
-    std::string auditor_ua;
+    std::vector<std::string> accounts;
+    std::vector<std::string> flags;
+    std::vector<std::string> until;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5045,9 +5349,9 @@ struct UaCreateDex {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAEnableFeature
+ * UASetConfTaxAccount
  */
-struct UaEnableFeature {
+struct UaSetConfTaxAccount {
     KeyRef signer;
     std::string chain;
     /**
@@ -5055,7 +5359,7 @@ struct UaEnableFeature {
      */
     std::string batch;
     std::string target;
-    std::string bit;
+    std::string account;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5066,9 +5370,9 @@ struct UaEnableFeature {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPqzSetVerifier
+ * UASetWrapMember
  */
-struct UaPqzSetVerifier {
+struct UaSetWrapMember {
     KeyRef signer;
     std::string chain;
     /**
@@ -5076,7 +5380,92 @@ struct UaPqzSetVerifier {
      */
     std::string batch;
     std::string target;
-    std::string next;
+    std::string account;
+    bool can_wrap;
+    bool can_unwrap;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ */
+struct PayeeFee {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    Payment payment;
+    PayMeta meta;
+    PayerAuth payer_auth;
+    std::string fee;
+    std::string fee_recipient;
+    uint64_t valid_until;
+};
+
+
+/**
+ * `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
+ * version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
+ */
+struct PqzTransfer {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::string to_ua;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetWrapLimits
+ */
+struct UaSetWrapLimits {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string legs;
+    bool net_unwrap;
+    bool wrap_list;
+    bool unwrap_list;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetConfTaxClass
+ */
+struct UaSetConfTaxClass {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string tax_class;
+    std::string tax_mode;
+    std::string rate_min_ppm;
+    std::string rate_max_ppm;
+    bool capped;
+    std::string floor;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5109,43 +5498,10 @@ struct UaSetGrant {
 
 
 /**
- * `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
- */
-struct ZetherRollOver {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string ua;
-    std::string n;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPrepareAcc` (`half` 0 or 1 of the materialisation) and `UAPqzRollOver` (`n` pending entries) of `ua`'s account at key
- * version `key_version`.
- */
-struct PqzAccountOp {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string ua;
-    uint64_t key_version;
-    /**
-     * `half` for `UAPrepareAcc`, `n` for `UAPqzRollOver`
-     */
-    std::string value;
-    Envelope envelope;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateDex
+ * UAPublishDexEnv
  */
-struct UaDeprecateDex {
+struct UaPublishDexEnv {
     KeyRef signer;
     std::string chain;
     /**
@@ -5153,8 +5509,8 @@ struct UaDeprecateDex {
      */
     std::string batch;
     std::string target;
-    std::string version;
-    std::string reason;
+    std::string env_version;
+    std::string env;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5165,9 +5521,9 @@ struct UaDeprecateDex {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADisableWrap
+ * UAEnableFeature
  */
-struct UaDisableWrap {
+struct UaEnableFeature {
     KeyRef signer;
     std::string chain;
     /**
@@ -5175,28 +5531,7 @@ struct UaDisableWrap {
      */
     std::string batch;
     std::string target;
-    std::string leg;
-    std::string reason;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARenounceAdmin
- */
-struct UaRenounceAdmin {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
+    std::string bit;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5228,24 +5563,10 @@ struct UaSetFeeSplit {
 
 
 /**
- * `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
- */
-struct PqzShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string to_ua;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelGrant
+ * UAApproveDexRelease
  */
-struct UaCancelGrant {
+struct UaApproveDexRelease {
     KeyRef signer;
     std::string chain;
     /**
@@ -5253,284 +5574,34 @@ struct UaCancelGrant {
      */
     std::string batch;
     std::string target;
-    std::string bit;
-    std::string account;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetTaxRate
- */
-struct UaSetTaxRate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string rate_ppm;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetAllowed
- */
-struct UaSetAllowed {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::vector<std::string> accounts;
-    bool on;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAEnrolAuditorKey
- */
-struct UaEnrolAuditorKey {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string key;
-    std::string pop;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPayUnderMandate`: the delegate's payment from the mandate wallet, its `entryRef` `metaPayId(meta)`.
- */
-struct PayUnderMandate {
-    KeyRef signer;
-    std::string chain;
-    std::string wallet;
-    std::string token;
-    std::string payee;
-    std::string amount;
-    std::string epoch;
-    std::string batch;
-    PayMeta meta;
-    Envelope envelope;
-};
-
-
-struct WrapLeg {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string amount;
-    /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
-     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
-     */
-    bool underlying_fee_on_top;
-    Envelope envelope;
-};
-
-
-/**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
- */
-struct LiquidityOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * a DEX of the chain profile's list with its liquidity mark
-     */
-    std::string dex;
-    std::vector<LiquidityToken> inputs;
-    std::vector<LiquidityToken> outputs;
-    std::optional<std::string> position_manager;
-    std::optional<std::string> position_reader;
-    std::string position_in;
-    /**
-     * `0x` + 64 hex; `None`: no position received
-     */
-    std::optional<std::string> position_pool;
-    int32_t tick_lower;
-    int32_t tick_upper;
-    std::string min_liquidity;
-    /**
-     * a 32-byte id; `None`: the signer
-     */
-    std::optional<std::string> recipient;
-    std::string fee;
-    std::string relayer;
-    uint8_t flags;
-    std::string batch;
-    /**
-     * the order's nonce (the planner's; no lane is read)
-     */
-    std::string nonce;
-    uint64_t valid_until;
-    /**
-     * tokens the plan counts beside its inputs and outputs (at most eight)
-     */
-    std::vector<std::string> extra_tokens;
-    /**
-     * a partial withdraw or fee collect (it must receive the position back)
-     */
-    bool partial;
-};
-
-
-/**
- * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
- * keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
- */
-struct AuditorListConsent {
-    /**
-     * the auditor's Zether UA (`kind` 0x0141)
-     */
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-};
-
-
-/**
- * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
- * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
- */
-struct PqzTransferMulti {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::vector<PqzLeg> legs;
-    uint32_t decoys;
-    std::string decoy_fee;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetMaxWrapSupply
- */
-struct UaSetMaxWrapSupply {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string max_wrap_supply;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct UnwrapToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string wrapped;
-    std::string to;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * `prepare_native_send`'s request.
- */
-struct NativeSend {
-    /**
-     * a native `evm` key
-     */
-    KeyRef key;
-    std::string chain;
-    /**
-     * `0x` + 40 hex
-     */
-    std::string to;
-    /**
-     * wei, decimal
-     */
-    std::string value;
-    /**
-     * `0x` hex calldata, or none
-     */
-    std::optional<std::string> data;
-    /**
-     * the EIP-2718 type asked: 0, 1 or 2 (2 only where the chain has a base fee); `None`: 2 where it has one, else 0.
-     * `TxTypeRefused` otherwise (3 and 4 never)
-     */
-    std::optional<uint8_t> tx_type;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateRelease
- */
-struct UaDeprecateRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
     std::string version;
-    std::string reason;
+    std::string env_version;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableAuditor
+ */
+struct UaDisableAuditor {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string auditor_ua;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5554,9 +5625,9 @@ struct ZetherRollOverBatch {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetProofStore
+ * UARenounceRole
  */
-struct UaSetProofStore {
+struct UaRenounceRole {
     KeyRef signer;
     std::string chain;
     /**
@@ -5564,7 +5635,184 @@ struct UaSetProofStore {
      */
     std::string batch;
     std::string target;
-    std::string next;
+    std::string bit;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetDenied
+ */
+struct UaSetDenied {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::vector<std::string> accounts;
+    bool on;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetUaAuditorGroup
+ */
+struct UaSetUaAuditorGroup {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string ua;
+    std::string group;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetKycProvider
+ */
+struct UaSetKycProvider {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string provider;
+    bool enabled;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
+ * **stored** structure, sent by `payer`.
+ */
+struct UpdateMsig {
+    std::string chain;
+    std::string ua;
+    MsigStructureArgs structure;
+    std::vector<uint16_t> enabled;
+    uint64_t valid_until_block;
+    std::vector<MsigSlot> slots;
+    KeyRef payer;
+    /**
+     * the caller's facts for `plan_msig_update` (M4, owner 2026-11-19): a token names this `msig` as its PQZ verifier; the UA is
+     * in use on a family with no `msig` update yet. Whether it holds a PQZ key is read (`pqzKeyAt(ua, 0)`).
+     */
+    bool verifier;
+    bool family_without_update;
+};
+
+
+/**
+ * `UAPayWithTax` (regulated kinds): the payer's payment and its tax.
+ */
+struct PayWithTax {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string to;
+    std::string value;
+    PayMeta meta;
+    uint8_t tax_mode;
+    std::string tax;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACancelNonce
+ */
+struct UaCancelNonce {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string lane;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACreateToken
+ */
+struct UaCreateToken {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string version;
+    std::string salt;
+    std::string config;
+    std::optional<std::string> pool;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAApproveTokenRelease
+ */
+struct UaApproveTokenRelease {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string version;
+    std::string env_version;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
+    std::string until;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5618,51 +5866,52 @@ struct TradeOrder {
 
 
 /**
- * The ordered cancel of a lane's nonce on ids (a token kind or a mandate wallet).
+ * The new auditor's consent to a set-auditor (spec 2026-11-18 set-auditor §5.2): `AuditorConsent(token, auditor, epoch,
+ * chainUid)` in the confidential token's domain.
  */
-struct CancelNonce {
+struct AuditorConsent {
+    /**
+     * PQZ: the auditor's UA key; Zether: the auditor's Zether UA (`kind` 0x0141)
+     */
     KeyRef signer;
     std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string lane;
-    Envelope envelope;
+    std::string token;
+    uint32_t epoch;
 };
 
 
 /**
- * [`Wallet::create_public_wraps`]'s request.
+ * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
+ * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
  */
-struct CreatePublicWraps {
+struct ImportExpect {
+    std::string chain;
+    std::vector<std::string> payee;
+    KeyRef payer;
+};
+
+
+/**
+ * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
+ * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
+ * index (spec §7).
+ */
+struct PqzBalanceRequest {
+    KeyRef signer;
     std::string chain;
     /**
-     * `0x` + 40 hex
+     * the token, `0x` + 40 hex
      */
-    std::string underlying;
-    WrapKind wrap_kind;
-    /**
-     * the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
-     */
-    KeyRef payer;
-    /**
-     * the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
-     * `UnderlyingFeeOnTop`, nothing built
-     */
-    bool underlying_fee_on_top;
+    std::string token;
+    uint64_t key_version;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAEnableAuditor
+ * UASetAuditorUA
  */
-struct UaEnableAuditor {
+struct UaSetAuditorUa {
     KeyRef signer;
     std::string chain;
     /**
@@ -5670,7 +5919,9 @@ struct UaEnableAuditor {
      */
     std::string batch;
     std::string target;
-    std::string auditor_ua;
+    std::string new_auditor;
+    std::string epoch;
+    std::string consent;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5681,9 +5932,9 @@ struct UaEnableAuditor {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetDenied
+ * UASetListedOnly
  */
-struct UaSetDenied {
+struct UaSetListedOnly {
     KeyRef signer;
     std::string chain;
     /**
@@ -5691,8 +5942,98 @@ struct UaSetDenied {
      */
     std::string batch;
     std::string target;
-    std::vector<std::string> accounts;
     bool on;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAUnpause
+ */
+struct UaUnpause {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string ref_id;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARecordOrder
+ */
+struct UaRecordOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string order_id;
+    std::string document_hash;
+    std::string subject;
+    std::string beneficiary;
+    std::string max_amount;
+    std::string freeze_until;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct Wrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string amount;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAProposeRate
+ */
+struct UaProposeRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string leg;
+    std::string num;
+    std::string den;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5724,109 +6065,105 @@ struct UaSetUaAuditor {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPqzCancelVerifier
+ * The transfer on ids (`UAMetaTransfer`, entry `mtxExecuteTransfer`, `POST /v1/ua-metatx`; owner 2026-11-18, ruling 6): a plain
+ * transfer, `entryRef = 0` on the lane `batch` the caller names, its nonce read, signed under `Expect::Transfer` (owner
+ * 2026-11-19, ruling D): not recorded on chain as a payment, and a retry of the same request reads the same lane nonce.
  */
-struct UaPqzCancelVerifier {
+struct Transfer {
     KeyRef signer;
     std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAMint
- */
-struct UaMint {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string to;
-    std::string amount;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAUnpause
- */
-struct UaUnpause {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string ref_id;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A wrap order (`UAWrapOrder`, CTR-TOK wrap orders): `amount` of the SCaaS token `token` wrapped into `wrapped_token`, at least
- * `min_minted` minted; fills whole (`min_fill` = `amount`).
- */
-struct WrapOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the underlying: the order's domain
-     */
     std::string token;
     /**
-     * a wrapper of the chain profile's list
+     * the receiver's 32-byte id (a native address zero-padded, or a UA)
      */
-    std::string wrapped_token;
-    std::string amount;
-    std::string min_minted;
-    std::string min_fill;
-    std::string fee;
-    std::string relayer;
-    std::optional<std::string> destination;
-    uint8_t flags;
-    std::string batch;
+    std::string to;
+    std::string value;
     /**
-     * `None`: the lane's floor on the underlying
+     * the lane, decimal
      */
-    std::optional<std::string> nonce;
-    uint64_t valid_until;
+    std::string batch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAForceTransfer
+ */
+struct UaForceTransfer {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string record_id;
+    std::string amount;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * The cancel of one order (`CancelUAOrder` on its SCaaS sell token, `CancelDexOrder` on the DEX for an outside token's).
+ */
+struct CancelOrder {
+    KeyRef signer;
+    std::string chain;
+    std::string sell_token;
+    OrderTerms order;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAExecuteRate
+ */
+struct UaExecuteRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
+ */
+struct ZetherWrapShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string underlying;
+    std::string amount_in;
+    std::string to_ua;
     /**
      * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
      * refused `UnderlyingFeeOnTop` before anything is read, built or signed
      */
     bool underlying_fee_on_top;
+    Envelope envelope;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAOperatorTransfer
+ * UASetProofStore
  */
-struct UaOperatorTransfer {
+struct UaSetProofStore {
     KeyRef signer;
     std::string chain;
     /**
@@ -5834,10 +6171,7 @@ struct UaOperatorTransfer {
      */
     std::string batch;
     std::string target;
-    std::string account;
-    std::string to;
-    std::string amount;
-    std::string ref_id;
+    std::string next;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5848,9 +6182,50 @@ struct UaOperatorTransfer {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACreateInstance
+ * UAAcceptAdmin
  */
-struct UaCreateInstance {
+struct UaAcceptAdmin {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct SetMandate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string delegate;
+    std::string max_per_payment;
+    std::string max_per_period;
+    std::string period_seconds;
+    std::string expiry;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAApproveRelease
+ */
+struct UaApproveRelease {
     KeyRef signer;
     std::string chain;
     /**
@@ -5861,8 +6236,540 @@ struct UaCreateInstance {
     std::string contract_class;
     std::string kind;
     std::string version;
-    std::string salt;
-    std::string init_call;
+    std::string env_version;
+    std::string init_selector;
+    std::string interface_id;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetGroupAuditor
+ */
+struct UaSetGroupAuditor {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string group;
+    std::string auditor_ua;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAExecute` on a mandate wallet: the owner's call, decoded only.
+ */
+struct Execute {
+    KeyRef signer;
+    std::string chain;
+    std::string wallet;
+    ExecuteCall call;
+    std::string batch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPublishTokenEnv
+ */
+struct UaPublishTokenEnv {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string env_version;
+    std::string env;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
+ */
+struct ZetherRollOver {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string ua;
+    std::string n;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARevokeRole
+ */
+struct UaRevokeRole {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string account;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetClassKindEnabled
+ */
+struct UaSetClassKindEnabled {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string contract_class;
+    std::string kind;
+    bool on;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
+ */
+struct ZetherShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAEnableAuditor
+ */
+struct UaEnableAuditor {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string auditor_ua;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADeprecateDex
+ */
+struct UaDeprecateDex {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string version;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct DelegateRevoke {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string epoch;
+    Envelope envelope;
+};
+
+
+/**
+ * `mtxPay`: a `UAMetaTransfer` whose `entryRef` is `metaPayId(meta)`, on its pay lane, signed under `Expect::PayMeta`.
+ */
+struct Pay {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string to;
+    std::string value;
+    PayMeta meta;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetMaxWrapSupply
+ */
+struct UaSetMaxWrapSupply {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string max_wrap_supply;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARetireConfTaxClass
+ */
+struct UaRetireConfTaxClass {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string tax_class;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPqzRevokeVerifier
+ */
+struct UaPqzRevokeVerifier {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UATransferAdmin
+ */
+struct UaTransferAdmin {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string new_admin;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableWrap
+ */
+struct UaDisableWrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string leg;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADeprecateToken
+ */
+struct UaDeprecateToken {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string version;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARevokeOrder
+ */
+struct UaRevokeOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string record_id;
+    std::string reason_ref;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct UnwrapLeg {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string wrapped;
+    std::string recipient;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
+ */
+struct PqzUnshield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::string recipient;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACancelRate
+ */
+struct UaCancelRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPqzSetVerifier
+ */
+struct UaPqzSetVerifier {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string next;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARenounceAdmin
+ */
+struct UaRenounceAdmin {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableFeature
+ */
+struct UaDisableFeature {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * The rescue vault's signature request: the vault's admin key (a native EVM key) and the operation.
+ */
+struct RescueVault {
+    KeyRef signer;
+    std::string vault;
+    RescueOp op;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetConfFeeFloors
+ */
+struct UaSetConfFeeFloors {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string fee_rate_ppm;
+    std::string fee_floor;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetTaxAccountOf
+ */
+struct UaSetTaxAccountOf {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string seller;
+    std::string account;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5893,10 +6800,136 @@ struct UaSetTaxRecipient {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAExecuteRate
+ * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+ * keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
  */
-struct UaExecuteRate {
+struct AuditorListConsent {
+    /**
+     * the auditor's Zether UA (`kind` 0x0141)
+     */
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+};
+
+
+/**
+ * The part every `SmartKeyAccount` entry shares: the account (`0x` + 40 hex), the key of it that signs, the lane, the envelope.
+ * `key_index` (decimal) is the signer's index in the account; `None`: read from the account (S3).
+ */
+struct SmartOp {
+    KeyRef signer;
+    std::optional<std::string> key_index;
+    std::string chain;
+    std::string account;
+    std::string batch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetTaxRate
+ */
+struct UaSetTaxRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string rate_ppm;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetAuditorKey
+ */
+struct UaSetAuditorKey {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string new_key;
+    std::string epoch;
+    std::string pop;
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct UnwrapToUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string wrapped;
+    std::string to;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+struct WrapToUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string amount;
+    std::string to;
+    /**
+     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+     */
+    bool underlying_fee_on_top;
+    Envelope envelope;
+};
+
+
+/**
+ * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ */
+struct MsigRegister {
+    std::string chain;
+    MsigStructureArgs structure;
+    std::vector<MsigSlot> slots;
+    KeyRef payer;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPqzCancelVerifier
+ */
+struct UaPqzCancelVerifier {
     KeyRef signer;
     std::string chain;
     /**
@@ -5914,9 +6947,9 @@ struct UaExecuteRate {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelRate
+ * UAMintToUA
  */
-struct UaCancelRate {
+struct UaMintToUa {
     KeyRef signer;
     std::string chain;
     /**
@@ -5924,49 +6957,7 @@ struct UaCancelRate {
      */
     std::string batch;
     std::string target;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPublishDexEnv
- */
-struct UaPublishDexEnv {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string env_version;
-    std::string env;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAForceTransfer
- */
-struct UaForceTransfer {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string record_id;
+    std::string to;
     std::string amount;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
@@ -6079,9 +7070,9 @@ struct ChainProfile {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetListedOnly
+ * UASetChainEntries
  */
-struct UaSetListedOnly {
+struct UaSetChainEntries {
     KeyRef signer;
     std::string chain;
     /**
@@ -6089,501 +7080,12 @@ struct UaSetListedOnly {
      */
     std::string batch;
     std::string target;
-    bool on;
+    std::string entries;
     /**
      * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
-};
-
-
-/**
- * The cancel of one wrap order (`CancelUAWrapOrder` on the underlying `token`).
- */
-struct CancelWrapOrder {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    WrapOrderTerms order;
-};
-
-
-/**
- * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
- * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
- */
-struct RelayFee {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    /**
-     * the operation paid for: an operation id of this SDK (`Op::submit`'s), signed, on this chain, with a gateway job form;
-     * its contract is the signed `target`
-     */
-    std::string call;
-    std::string payee;
-    std::string value;
-    std::string batch;
-    uint64_t valid_until;
-    std::string relayer;
-};
-
-
-/**
- * The rescue vault's signature request: the vault's admin key (a native EVM key) and the operation.
- */
-struct RescueVault {
-    KeyRef signer;
-    std::string vault;
-    RescueOp op;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetMarket
- */
-struct UaSetMarket {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string base;
-    std::string quote;
-    bool listed;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAUnfreeze
- */
-struct UaUnfreeze {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    std::string ref_id;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UAExecute` on a mandate wallet: the owner's call, decoded only.
- */
-struct Execute {
-    KeyRef signer;
-    std::string chain;
-    std::string wallet;
-    ExecuteCall call;
-    std::string batch;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetExchangeTarget
- */
-struct UaSetExchangeTarget {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string exchange_target;
-    bool listed;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
- */
-struct ZetherShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string to_ua;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
- * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
- */
-struct AcceptMembership {
-    std::string chain;
-    std::string ua;
-    MsigSlot slot;
-    KeyRef payer;
-};
-
-
-/**
- * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
- * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
- */
-struct ImportExpect {
-    std::string chain;
-    std::vector<std::string> payee;
-    KeyRef payer;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPause
- */
-struct UaPause {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string ref_id;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
- */
-struct PqzWrapShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string underlying;
-    std::string amount_in;
-    std::string to_ua;
-    /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015): set, the request is
-     * refused `UnderlyingFeeOnTop` before anything is read, built or signed
-     */
-    bool underlying_fee_on_top;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeRole
- */
-struct UaRevokeRole {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    std::string account;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct UnwrapLeg {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string wrapped;
-    std::string recipient;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAMintToUA
- */
-struct UaMintToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string to;
-    std::string amount;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetKycProvider
- */
-struct UaSetKycProvider {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string provider;
-    bool enabled;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetWrapMember
- */
-struct UaSetWrapMember {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    bool can_wrap;
-    bool can_unwrap;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
- * index (spec §7).
- */
-struct PqzBalanceRequest {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the token, `0x` + 40 hex
-     */
-    std::string token;
-    uint64_t key_version;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAGrantRole
- */
-struct UaGrantRole {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    std::string account;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPqzRevokeVerifier
- */
-struct UaPqzRevokeVerifier {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADisableAuditor
- */
-struct UaDisableAuditor {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string auditor_ua;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UATransferAdmin
- */
-struct UaTransferAdmin {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string new_admin;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARecordOrder
- */
-struct UaRecordOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string order_id;
-    std::string document_hash;
-    std::string subject;
-    std::string beneficiary;
-    std::string max_amount;
-    std::string freeze_until;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct Wrap {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string amount;
-    /**
-     * the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
-     * set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
-     */
-    bool underlying_fee_on_top;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetClassKindEnabled
- */
-struct UaSetClassKindEnabled {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    bool on;
-    /**
-     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * The cancel of one order (`CancelUAOrder` on its SCaaS sell token, `CancelDexOrder` on the DEX for an outside token's).
- */
-struct CancelOrder {
-    KeyRef signer;
-    std::string chain;
-    std::string sell_token;
-    OrderTerms order;
 };
 
 
@@ -6809,6 +7311,7 @@ struct Admin {
     std::shared_ptr<Prepared> admin_ua_record_order_blocking(const UaRecordOrder &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_renounce_admin_blocking(const UaRenounceAdmin &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_renounce_role_blocking(const UaRenounceRole &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_retire_conf_tax_class_blocking(const UaRetireConfTaxClass &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_revoke_approval_blocking(const UaRevokeApproval &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_revoke_order_blocking(const UaRevokeOrder &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_revoke_role_blocking(const UaRevokeRole &req, std::shared_ptr<CancelToken> cancel);
@@ -6818,6 +7321,10 @@ struct Admin {
     std::shared_ptr<Prepared> admin_ua_set_chain_entries_blocking(const UaSetChainEntries &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_class_kind_enabled_blocking(const UaSetClassKindEnabled &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_compliance_blocking(const UaSetCompliance &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_set_conf_fee_floors_blocking(const UaSetConfFeeFloors &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_set_conf_min_amt_blocking(const UaSetConfMinAmt &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_set_conf_tax_account_blocking(const UaSetConfTaxAccount &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_set_conf_tax_class_blocking(const UaSetConfTaxClass &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_denied_blocking(const UaSetDenied &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_exchange_target_blocking(const UaSetExchangeTarget &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_fee_split_blocking(const UaSetFeeSplit &req, std::shared_ptr<CancelToken> cancel);
@@ -6828,6 +7335,7 @@ struct Admin {
     std::shared_ptr<Prepared> admin_ua_set_max_supply_blocking(const UaSetMaxSupply &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_max_wrap_supply_blocking(const UaSetMaxWrapSupply &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_proof_store_blocking(const UaSetProofStore &req, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> admin_ua_set_tax_account_of_blocking(const UaSetTaxAccountOf &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_tax_rate_blocking(const UaSetTaxRate &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_tax_recipient_blocking(const UaSetTaxRecipient &req, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> admin_ua_set_token_kind_enabled_blocking(const UaSetTokenKindEnabled &req, std::shared_ptr<CancelToken> cancel);
@@ -6842,6 +7350,7 @@ struct Admin {
      */
     Create3Preview create3_address(const std::string &factory, const std::string &creator_id, uint16_t contract_class, uint16_t kind, const std::string &salt);
     std::vector<DelaySentence> governance_delay_blocking(const std::string &chain, const std::string &token, uint16_t bit, std::optional<HolderKind> holder, std::shared_ptr<CancelToken> cancel);
+    std::vector<std::string> power_sentences_blocking(uint16_t bit, std::shared_ptr<CancelToken> cancel);
     std::string sign_pqz_auditor_consent_blocking(const AuditorConsent &req, std::shared_ptr<CancelToken> cancel);
     SignedRescue sign_rescue_vault_blocking(const RescueVault &req, std::shared_ptr<CancelToken> cancel);
     std::string sign_zether_auditor_consent_blocking(const AuditorConsent &req, std::shared_ptr<CancelToken> cancel);
@@ -6911,9 +7420,16 @@ struct Confidential {
     ~Confidential();
     PqzBalanceAll pqz_balance_all_blocking(const PqzBalanceRequest &r, std::shared_ptr<CancelToken> cancel);
     PqzBalance pqz_balance_blocking(const PqzBalanceRequest &r, std::shared_ptr<CancelToken> cancel);
+    InvoiceOffer pqz_invoice_offer_blocking(const std::string &chain, const std::string &buyer, const TaxInvoice &invoice, std::shared_ptr<CancelToken> cancel);
+    void pqz_tax_confirm_blocking(const std::string &payment, const std::string &confirm, std::shared_ptr<CancelToken> cancel);
+    std::optional<TaxFit> pqz_tax_fit_blocking(const PqzTaxPayment &r, std::shared_ptr<CancelToken> cancel);
+    std::vector<TaxReceived> pqz_tax_received_blocking(const PqzTaxReceivedRequest &r, std::shared_ptr<CancelToken> cancel);
+    PqzTaxReread pqz_tax_reread_blocking(const std::string &payment, std::optional<std::string> fee_payee, std::shared_ptr<CancelToken> cancel);
+    TaxSellerMatch pqz_tax_seller_match_blocking(const TaxReceived &received, const TaxInvoice &invoice, std::optional<TaxOpened> opened, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_prepare_acc_blocking(const PqzAccountOp &r, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_roll_over_blocking(const PqzAccountOp &r, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_shield_blocking(const PqzShield &r, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Prepared> prepare_pqz_tax_payment_blocking(const PqzTaxPayment &r, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_transfer_blocking(const PqzTransfer &r, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_transfer_compact_blocking(const PqzTransfer &r, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> prepare_pqz_transfer_multi_blocking(const PqzTransferMulti &r, std::shared_ptr<CancelToken> cancel);
@@ -7082,6 +7598,7 @@ struct Op {
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */
     bool bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &part);
+    std::optional<uint64_t> deadline_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     void drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     /**
      * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
@@ -8156,6 +8673,18 @@ struct SignedRescue {
 struct StoredItem {
     std::vector<uint8_t> bytes;
     uint64_t rev;
+};
+
+
+/**
+ * What the seller's own key opened of the payment, in shielded units.
+ */
+struct TaxOpened {
+    uint64_t net;
+    /**
+     * on a token with the opening alone
+     */
+    std::optional<uint64_t> tax;
 };
 
 
@@ -9813,62 +10342,6 @@ protected:
 };
 
 /**
- * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
- */
-struct AuditorNotListed: SdkError {
-
-    AuditorNotListed() : SdkError("") {}
-    AuditorNotListed(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 67;
-    }
-};
-
-/**
- * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
- * transfer resolve to several: refused before anything is proven.
- */
-struct AuditorNotAssigned: SdkError {
-
-    AuditorNotAssigned() : SdkError("") {}
-    AuditorNotAssigned(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 68;
-    }
-};
-
-/**
- * The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
- * nonce; `Op::state` of the earlier operation gives the landing.
- */
-struct PaymentLanded: SdkError {
-
-    PaymentLanded() : SdkError("") {}
-    PaymentLanded(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 69;
-    }
-};
-
-/**
  * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
  * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
  * refused, nothing sent.
@@ -9884,7 +10357,7 @@ struct GasAboveBlockShare: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 70;
+        return 67;
     }
 };
 
@@ -9903,7 +10376,7 @@ struct ImportKindRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 71;
+        return 68;
     }
 };
 
@@ -9921,7 +10394,7 @@ struct ImportNotPayee: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 72;
+        return 69;
     }
 };
 
@@ -9939,7 +10412,7 @@ struct ImportRelayerBound: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 73;
+        return 70;
     }
 };
 
@@ -9957,7 +10430,7 @@ struct ImportFeeRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 74;
+        return 71;
     }
 };
 
@@ -9976,7 +10449,7 @@ struct ImportExpired: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 75;
+        return 72;
     }
 };
 
@@ -9995,7 +10468,7 @@ struct ImportConsumed: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 76;
+        return 73;
     }
 };
 
@@ -10013,7 +10486,7 @@ struct ImportedOpRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 77;
+        return 74;
     }
 };
 
@@ -10032,7 +10505,7 @@ struct PayerUnavailable: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 78;
+        return 75;
     }
 };
 
@@ -10050,7 +10523,7 @@ struct PaymentRequired: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 79;
+        return 76;
     }
 };
 
@@ -10068,7 +10541,7 @@ struct UploadRejected: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 80;
+        return 77;
     }
 };
 
@@ -10086,7 +10559,7 @@ struct UploadUnsettled: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 81;
+        return 78;
     }
 };
 
@@ -10105,7 +10578,7 @@ struct ArweaveItem: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 82;
+        return 79;
     }
 };
 
@@ -10123,7 +10596,7 @@ struct FileTooLarge: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 83;
+        return 80;
     }
 };
 
@@ -10141,7 +10614,7 @@ struct FileHashMismatch: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 84;
+        return 81;
     }
 };
 
@@ -10159,7 +10632,7 @@ struct Cancelled: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 85;
+        return 82;
     }
 };
 
@@ -10174,7 +10647,7 @@ struct ProfileInUse: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 86;
+        return 83;
     }
 };
 
@@ -10189,7 +10662,7 @@ struct ProfileOpen: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 87;
+        return 84;
     }
 };
 
@@ -10207,7 +10680,7 @@ struct ProfileUnknown: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 88;
+        return 85;
     }
 };
 
@@ -10222,7 +10695,7 @@ struct ProfileNameTaken: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 89;
+        return 86;
     }
 };
 
@@ -10237,7 +10710,7 @@ struct ProfileNameInvalid: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 90;
+        return 87;
     }
 };
 
@@ -10252,7 +10725,7 @@ struct ProfileLimit: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 91;
+        return 88;
     }
 };
 
@@ -10267,7 +10740,7 @@ struct ProfileHiddenLimit: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 92;
+        return 89;
     }
 };
 
@@ -10282,7 +10755,7 @@ struct ProfilePartFull: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 93;
+        return 90;
     }
 };
 
@@ -10297,7 +10770,7 @@ struct ProfileRootUnsafe: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 94;
+        return 91;
     }
 };
 
@@ -10312,7 +10785,7 @@ struct ProfilePassphraseRequired: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 95;
+        return 92;
     }
 };
 
@@ -10327,7 +10800,7 @@ struct ProfilePassphraseWeak: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 96;
+        return 93;
     }
 };
 
@@ -10342,7 +10815,7 @@ struct ProfileFormat: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 97;
+        return 94;
     }
 };
 
@@ -10357,7 +10830,7 @@ struct ProfileVersion: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 98;
+        return 95;
     }
 };
 
@@ -10372,7 +10845,7 @@ struct ProfileKdfTooLarge: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 99;
+        return 96;
     }
 };
 
@@ -10387,7 +10860,7 @@ struct ProfileKdfOutOfMemory: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 100;
+        return 97;
     }
 };
 
@@ -10402,7 +10875,7 @@ struct ProfileSearchTooLarge: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 101;
+        return 98;
     }
 };
 
@@ -10417,7 +10890,7 @@ struct ProfileImportOpen: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 102;
+        return 99;
     }
 };
 
@@ -10432,7 +10905,7 @@ struct ProfileExportTooLarge: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 103;
+        return 100;
     }
 };
 
@@ -10447,7 +10920,7 @@ struct ProfileLocked: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 104;
+        return 101;
     }
 };
 
@@ -10465,7 +10938,7 @@ struct ProfileBusy: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 105;
+        return 102;
     }
 };
 
@@ -10480,7 +10953,7 @@ struct KeyLocked: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 106;
+        return 103;
     }
 };
 
@@ -10498,7 +10971,7 @@ struct ProfileRollback: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 107;
+        return 104;
     }
 };
 
@@ -10513,7 +10986,7 @@ struct ProfileDamaged: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 108;
+        return 105;
     }
 };
 
@@ -10531,7 +11004,7 @@ struct ProfileHiddenAmbiguous: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 109;
+        return 106;
     }
 };
 
@@ -10549,7 +11022,7 @@ struct CredentialMissing: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 110;
+        return 107;
     }
 };
 
@@ -10568,7 +11041,7 @@ struct CredentialFileReadable: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 111;
+        return 108;
     }
 };
 
@@ -10587,7 +11060,7 @@ struct UnderlyingFeeOnTop: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 112;
+        return 109;
     }
 };
 
@@ -10606,7 +11079,460 @@ struct PublicWrapsUnfinished: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
+        return 110;
+    }
+};
+
+/**
+ * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+ * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+ * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+ */
+struct LaneCommitted: SdkError {
+
+    LaneCommitted() : SdkError("") {}
+    LaneCommitted(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 111;
+    }
+};
+
+/**
+ * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+ * expiry or reference salt
+ */
+struct QrMalformed: SdkError {
+
+    QrMalformed() : SdkError("") {}
+    QrMalformed(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 112;
+    }
+};
+
+/**
+ * a payment request whose signature is wrong, or by another than its payee: nothing is built
+ */
+struct QrSignatureInvalid: SdkError {
+
+    QrSignatureInvalid() : SdkError("") {}
+    QrSignatureInvalid(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
         return 113;
+    }
+};
+
+/**
+ * a payment request past its expiry
+ */
+struct QrExpired: SdkError {
+
+    QrExpired() : SdkError("") {}
+    QrExpired(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 114;
+    }
+};
+
+/**
+ * a payment request that names another payer
+ */
+struct QrPayerMismatch: SdkError {
+
+    QrPayerMismatch() : SdkError("") {}
+    QrPayerMismatch(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 115;
+    }
+};
+
+/**
+ * a payment request that names another token or chain than the payment's
+ */
+struct QrTokenNotAllowed: SdkError {
+
+    QrTokenNotAllowed() : SdkError("") {}
+    QrTokenNotAllowed(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 116;
+    }
+};
+
+/**
+ * a tax field or a reference on a token that has no live tax class
+ */
+struct QrFieldUnknown: SdkError {
+
+    QrFieldUnknown() : SdkError("") {}
+    QrFieldUnknown(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 117;
+    }
+};
+
+/**
+ * another price than the one a request with a tax amount fixes
+ */
+struct QrAmountNotAllowed: SdkError {
+
+    QrAmountNotAllowed() : SdkError("") {}
+    QrAmountNotAllowed(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 118;
+    }
+};
+
+/**
+ * a price that is no whole number of the token's shielded units
+ */
+struct QrAmountNotScaled: SdkError {
+
+    QrAmountNotScaled() : SdkError("") {}
+    QrAmountNotScaled(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 119;
+    }
+};
+
+/**
+ * a payment request without a signature this wallet could check: built only once the person has confirmed it
+ */
+struct InvoiceUnsigned: SdkError {
+
+    InvoiceUnsigned() : SdkError("") {}
+    InvoiceUnsigned(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 120;
+    }
+};
+
+/**
+ * a payment under a reference this wallet has already paid: built only once the person has confirmed it
+ */
+struct PayIdPaid: SdkError {
+
+    PayIdPaid() : SdkError("") {}
+    PayIdPaid(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 121;
+    }
+};
+
+/**
+ * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+ */
+struct TaxReadUnconfirmed: SdkError {
+
+    TaxReadUnconfirmed() : SdkError("") {}
+    TaxReadUnconfirmed(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 122;
+    }
+};
+
+/**
+ * a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+ */
+struct PoolSpendEventUnknown: SdkError {
+
+    PoolSpendEventUnknown() : SdkError("") {}
+    PoolSpendEventUnknown(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 123;
+    }
+};
+
+/**
+ * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+ * was not read
+ */
+struct AnonDepositUnavailable: SdkError {
+
+    AnonDepositUnavailable() : SdkError("") {}
+    AnonDepositUnavailable(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 124;
+    }
+};
+
+/**
+ * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+ */
+struct AnonPayeeDepositUnfit: SdkError {
+
+    AnonPayeeDepositUnfit() : SdkError("") {}
+    AnonPayeeDepositUnfit(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 125;
+    }
+};
+
+/**
+ * a pool transaction whose regular and state gas together are above the chain's block gas limit
+ */
+struct AnonBlockTooSmall: SdkError {
+
+    AnonBlockTooSmall() : SdkError("") {}
+    AnonBlockTooSmall(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 126;
+    }
+};
+
+/**
+ * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+ */
+struct AnonContinuationUnfit: SdkError {
+
+    AnonContinuationUnfit() : SdkError("") {}
+    AnonContinuationUnfit(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 127;
+    }
+};
+
+/**
+ * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+ */
+struct AnonExitUnfit: SdkError {
+
+    AnonExitUnfit() : SdkError("") {}
+    AnonExitUnfit(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 128;
+    }
+};
+
+/**
+ * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+ */
+struct NoFittingPath: SdkError {
+
+    NoFittingPath() : SdkError("") {}
+    NoFittingPath(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 129;
+    }
+};
+
+/**
+ * the token's verifier could not be read from the chain: nothing asked
+ */
+struct RecipientUnverified: SdkError {
+
+    RecipientUnverified() : SdkError("") {}
+    RecipientUnverified(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 130;
+    }
+};
+
+/**
+ * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+ */
+struct ProofNotValid: SdkError {
+
+    ProofNotValid() : SdkError("") {}
+    ProofNotValid(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 131;
+    }
+};
+
+struct HandoffMismatch: SdkError {
+
+    HandoffMismatch() : SdkError("") {}
+    HandoffMismatch(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 132;
+    }
+};
+
+/**
+ * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+ */
+struct AuditorNotListed: SdkError {
+
+    AuditorNotListed() : SdkError("") {}
+    AuditorNotListed(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 133;
+    }
+};
+
+/**
+ * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+ * transfer resolve to several: refused before anything is proven.
+ */
+struct AuditorNotAssigned: SdkError {
+
+    AuditorNotAssigned() : SdkError("") {}
+    AuditorNotAssigned(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 134;
+    }
+};
+
+/**
+ * The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+ * nonce; `Op::state` of its attempts gives the landing.
+ */
+struct PaymentLanded: SdkError {
+
+    PaymentLanded() : SdkError("") {}
+    PaymentLanded(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 135;
     }
 };
 
@@ -10627,7 +11553,7 @@ struct KemKeyNotOwn: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 114;
+        return 136;
     }
 };
 
@@ -10642,7 +11568,7 @@ struct KemVersionDedicated: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 115;
+        return 137;
     }
 };
 
@@ -10657,7 +11583,7 @@ struct KemDedicationsUnconfirmed: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 116;
+        return 138;
     }
 };
 
@@ -10672,7 +11598,7 @@ struct AnonRequestForeign: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 117;
+        return 139;
     }
 };
 
@@ -10687,7 +11613,7 @@ struct AnonRequestNone: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 118;
+        return 140;
     }
 };
 
@@ -10702,7 +11628,7 @@ struct AnonRequestUnverified: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 119;
+        return 141;
     }
 };
 
@@ -10717,22 +11643,7 @@ struct KemHashMismatch: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 120;
-    }
-};
-
-struct HandoffMismatch: SdkError {
-
-    HandoffMismatch() : SdkError("") {}
-    HandoffMismatch(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 121;
+        return 142;
     }
 };
 
@@ -10747,7 +11658,7 @@ struct AspListRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 122;
+        return 143;
     }
 };
 
@@ -10762,7 +11673,7 @@ struct OpeningRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 123;
+        return 144;
     }
 };
 
@@ -10777,7 +11688,7 @@ struct CustodyAttestationRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 124;
+        return 145;
     }
 };
 
@@ -10792,7 +11703,7 @@ struct AnonTierRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 125;
+        return 146;
     }
 };
 
@@ -10807,7 +11718,7 @@ struct RegistryReleaseUnsupported: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 126;
+        return 147;
     }
 };
 
@@ -10822,7 +11733,7 @@ struct ViewKeyCheckUnconfirmed: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 127;
+        return 148;
     }
 };
 
@@ -10837,7 +11748,7 @@ struct AnonRecipientKeyMismatch: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 128;
+        return 149;
     }
 };
 
@@ -10855,188 +11766,7 @@ struct NoFreeRelayer: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 129;
-    }
-};
-
-/**
- * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
- * expiry or reference salt
- */
-struct QrMalformed: SdkError {
-
-    QrMalformed() : SdkError("") {}
-    QrMalformed(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 130;
-    }
-};
-
-/**
- * a payment request whose signature is wrong, or by another than its payee: nothing is built
- */
-struct QrSignatureInvalid: SdkError {
-
-    QrSignatureInvalid() : SdkError("") {}
-    QrSignatureInvalid(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 131;
-    }
-};
-
-/**
- * a payment request past its expiry
- */
-struct QrExpired: SdkError {
-
-    QrExpired() : SdkError("") {}
-    QrExpired(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 132;
-    }
-};
-
-/**
- * a payment request that names another payer
- */
-struct QrPayerMismatch: SdkError {
-
-    QrPayerMismatch() : SdkError("") {}
-    QrPayerMismatch(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 133;
-    }
-};
-
-/**
- * a payment request that names another token or chain than the payment's
- */
-struct QrTokenNotAllowed: SdkError {
-
-    QrTokenNotAllowed() : SdkError("") {}
-    QrTokenNotAllowed(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 134;
-    }
-};
-
-/**
- * a tax field or a reference on a token that has no live tax class
- */
-struct QrFieldUnknown: SdkError {
-
-    QrFieldUnknown() : SdkError("") {}
-    QrFieldUnknown(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 135;
-    }
-};
-
-/**
- * another price than the one a request with a tax amount fixes
- */
-struct QrAmountNotAllowed: SdkError {
-
-    QrAmountNotAllowed() : SdkError("") {}
-    QrAmountNotAllowed(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 136;
-    }
-};
-
-/**
- * a price that is no whole number of the token's shielded units
- */
-struct QrAmountNotScaled: SdkError {
-
-    QrAmountNotScaled() : SdkError("") {}
-    QrAmountNotScaled(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 137;
-    }
-};
-
-/**
- * a payment request without a signature this wallet could check: built only once the person has confirmed it
- */
-struct InvoiceUnsigned: SdkError {
-
-    InvoiceUnsigned() : SdkError("") {}
-    InvoiceUnsigned(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 138;
-    }
-};
-
-/**
- * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
- */
-struct TaxReadUnconfirmed: SdkError {
-
-    TaxReadUnconfirmed() : SdkError("") {}
-    TaxReadUnconfirmed(const std::string &what_arg) : SdkError(what_arg) {}
-
-    void throw_underlying() override {
-        throw *this;
-    }
-
-protected:
-    int32_t get_variant_idx() const override {
-        return 139;
+        return 150;
     }
 };
 
@@ -11054,7 +11784,7 @@ struct TaxRefusalStands: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 140;
+        return 151;
     }
 };
 
@@ -11072,7 +11802,7 @@ struct RollOverNeeded: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 141;
+        return 152;
     }
 };
 
@@ -11091,7 +11821,7 @@ struct PoolReleaseUnsupported: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 142;
+        return 153;
     }
 };
 
@@ -11111,7 +11841,26 @@ struct PoolIndexRefused: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 143;
+        return 154;
+    }
+};
+
+/**
+ * The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+ * took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+ */
+struct PaymentNonceSpent: SdkError {
+
+    PaymentNonceSpent() : SdkError("") {}
+    PaymentNonceSpent(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 155;
     }
 };
 
@@ -11129,7 +11878,7 @@ struct Tax: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 144;
+        return 156;
     }
 };
 
@@ -11148,7 +11897,7 @@ struct TxExceedsChainLimit: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 145;
+        return 157;
     }
 };
 
@@ -11166,7 +11915,7 @@ struct Ua: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 146;
+        return 158;
     }
 };
 
@@ -11184,7 +11933,7 @@ struct Rpc: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 147;
+        return 159;
     }
 };
 } // namespace sdk_error
@@ -12608,6 +13357,14 @@ struct FfiConverterTypePqzBalanceRequest {
     static uint64_t allocation_size(const PqzBalanceRequest &);
 };
 
+struct FfiConverterTypePqzHiddenFee {
+    static PqzHiddenFee lift(RustBuffer);
+    static RustBuffer lower(const PqzHiddenFee &);
+    static PqzHiddenFee read(RustStream &);
+    static void write(RustStream &, const PqzHiddenFee &);
+    static uint64_t allocation_size(const PqzHiddenFee &);
+};
+
 struct FfiConverterTypePqzLeg {
     static PqzLeg lift(RustBuffer);
     static RustBuffer lower(const PqzLeg &);
@@ -12622,6 +13379,46 @@ struct FfiConverterTypePqzShield {
     static PqzShield read(RustStream &);
     static void write(RustStream &, const PqzShield &);
     static uint64_t allocation_size(const PqzShield &);
+};
+
+struct FfiConverterTypePqzTaxChange {
+    static PqzTaxChange lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxChange &);
+    static PqzTaxChange read(RustStream &);
+    static void write(RustStream &, const PqzTaxChange &);
+    static uint64_t allocation_size(const PqzTaxChange &);
+};
+
+struct FfiConverterTypePqzTaxPayment {
+    static PqzTaxPayment lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxPayment &);
+    static PqzTaxPayment read(RustStream &);
+    static void write(RustStream &, const PqzTaxPayment &);
+    static uint64_t allocation_size(const PqzTaxPayment &);
+};
+
+struct FfiConverterTypePqzTaxReceivedRequest {
+    static PqzTaxReceivedRequest lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxReceivedRequest &);
+    static PqzTaxReceivedRequest read(RustStream &);
+    static void write(RustStream &, const PqzTaxReceivedRequest &);
+    static uint64_t allocation_size(const PqzTaxReceivedRequest &);
+};
+
+struct FfiConverterTypePqzTaxReference {
+    static PqzTaxReference lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxReference &);
+    static PqzTaxReference read(RustStream &);
+    static void write(RustStream &, const PqzTaxReference &);
+    static uint64_t allocation_size(const PqzTaxReference &);
+};
+
+struct FfiConverterTypePqzTaxReread {
+    static PqzTaxReread lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxReread &);
+    static PqzTaxReread read(RustStream &);
+    static void write(RustStream &, const PqzTaxReread &);
+    static uint64_t allocation_size(const PqzTaxReread &);
 };
 
 struct FfiConverterTypePqzTransfer {
@@ -12968,6 +13765,30 @@ struct FfiConverterTypeTaxInvoice {
     static uint64_t allocation_size(const TaxInvoice &);
 };
 
+struct FfiConverterTypeTaxOpened {
+    static TaxOpened lift(RustBuffer);
+    static RustBuffer lower(const TaxOpened &);
+    static TaxOpened read(RustStream &);
+    static void write(RustStream &, const TaxOpened &);
+    static uint64_t allocation_size(const TaxOpened &);
+};
+
+struct FfiConverterTypeTaxReceived {
+    static TaxReceived lift(RustBuffer);
+    static RustBuffer lower(const TaxReceived &);
+    static TaxReceived read(RustStream &);
+    static void write(RustStream &, const TaxReceived &);
+    static uint64_t allocation_size(const TaxReceived &);
+};
+
+struct FfiConverterTypeTaxSellerMatch {
+    static TaxSellerMatch lift(RustBuffer);
+    static RustBuffer lower(const TaxSellerMatch &);
+    static TaxSellerMatch read(RustStream &);
+    static void write(RustStream &, const TaxSellerMatch &);
+    static uint64_t allocation_size(const TaxSellerMatch &);
+};
+
 struct FfiConverterTypeTokenBalance {
     static TokenBalance lift(RustBuffer);
     static RustBuffer lower(const TokenBalance &);
@@ -13312,6 +14133,14 @@ struct FfiConverterTypeUaRenounceRole {
     static uint64_t allocation_size(const UaRenounceRole &);
 };
 
+struct FfiConverterTypeUaRetireConfTaxClass {
+    static UaRetireConfTaxClass lift(RustBuffer);
+    static RustBuffer lower(const UaRetireConfTaxClass &);
+    static UaRetireConfTaxClass read(RustStream &);
+    static void write(RustStream &, const UaRetireConfTaxClass &);
+    static uint64_t allocation_size(const UaRetireConfTaxClass &);
+};
+
 struct FfiConverterTypeUaRevokeApproval {
     static UaRevokeApproval lift(RustBuffer);
     static RustBuffer lower(const UaRevokeApproval &);
@@ -13382,6 +14211,38 @@ struct FfiConverterTypeUaSetCompliance {
     static UaSetCompliance read(RustStream &);
     static void write(RustStream &, const UaSetCompliance &);
     static uint64_t allocation_size(const UaSetCompliance &);
+};
+
+struct FfiConverterTypeUaSetConfFeeFloors {
+    static UaSetConfFeeFloors lift(RustBuffer);
+    static RustBuffer lower(const UaSetConfFeeFloors &);
+    static UaSetConfFeeFloors read(RustStream &);
+    static void write(RustStream &, const UaSetConfFeeFloors &);
+    static uint64_t allocation_size(const UaSetConfFeeFloors &);
+};
+
+struct FfiConverterTypeUaSetConfMinAmt {
+    static UaSetConfMinAmt lift(RustBuffer);
+    static RustBuffer lower(const UaSetConfMinAmt &);
+    static UaSetConfMinAmt read(RustStream &);
+    static void write(RustStream &, const UaSetConfMinAmt &);
+    static uint64_t allocation_size(const UaSetConfMinAmt &);
+};
+
+struct FfiConverterTypeUaSetConfTaxAccount {
+    static UaSetConfTaxAccount lift(RustBuffer);
+    static RustBuffer lower(const UaSetConfTaxAccount &);
+    static UaSetConfTaxAccount read(RustStream &);
+    static void write(RustStream &, const UaSetConfTaxAccount &);
+    static uint64_t allocation_size(const UaSetConfTaxAccount &);
+};
+
+struct FfiConverterTypeUaSetConfTaxClass {
+    static UaSetConfTaxClass lift(RustBuffer);
+    static RustBuffer lower(const UaSetConfTaxClass &);
+    static UaSetConfTaxClass read(RustStream &);
+    static void write(RustStream &, const UaSetConfTaxClass &);
+    static uint64_t allocation_size(const UaSetConfTaxClass &);
 };
 
 struct FfiConverterTypeUaSetDenied {
@@ -13470,6 +14331,14 @@ struct FfiConverterTypeUaSetProofStore {
     static UaSetProofStore read(RustStream &);
     static void write(RustStream &, const UaSetProofStore &);
     static uint64_t allocation_size(const UaSetProofStore &);
+};
+
+struct FfiConverterTypeUaSetTaxAccountOf {
+    static UaSetTaxAccountOf lift(RustBuffer);
+    static RustBuffer lower(const UaSetTaxAccountOf &);
+    static UaSetTaxAccountOf read(RustStream &);
+    static void write(RustStream &, const UaSetTaxAccountOf &);
+    static uint64_t allocation_size(const UaSetTaxAccountOf &);
 };
 
 struct FfiConverterTypeUaSetTaxRate {
@@ -14069,6 +14938,20 @@ struct FfiConverterPolicy {
     static void write(RustStream &, const Policy &);
     static uint64_t allocation_size(const Policy &);
 };
+struct FfiConverterPqzTaxPay {
+    static PqzTaxPay lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxPay &);
+    static PqzTaxPay read(RustStream &);
+    static void write(RustStream &, const PqzTaxPay &);
+    static uint64_t allocation_size(const PqzTaxPay &);
+};
+struct FfiConverterPqzTaxSeal {
+    static PqzTaxSeal lift(RustBuffer);
+    static RustBuffer lower(const PqzTaxSeal &);
+    static PqzTaxSeal read(RustStream &);
+    static void write(RustStream &, const PqzTaxSeal &);
+    static uint64_t allocation_size(const PqzTaxSeal &);
+};
 struct FfiConverterPresence {
     static Presence lift(RustBuffer);
     static RustBuffer lower(const Presence &);
@@ -14169,12 +15052,26 @@ struct FfiConverterTaxChoice {
     static void write(RustStream &, const TaxChoice &);
     static uint64_t allocation_size(const TaxChoice &);
 };
+struct FfiConverterTaxDifference {
+    static TaxDifference lift(RustBuffer);
+    static RustBuffer lower(const TaxDifference &);
+    static TaxDifference read(RustStream &);
+    static void write(RustStream &, const TaxDifference &);
+    static uint64_t allocation_size(const TaxDifference &);
+};
 struct FfiConverterTaxFitOffer {
     static TaxFitOffer lift(RustBuffer);
     static RustBuffer lower(const TaxFitOffer &);
     static TaxFitOffer read(RustStream &);
     static void write(RustStream &, const TaxFitOffer &);
     static uint64_t allocation_size(const TaxFitOffer &);
+};
+struct FfiConverterTaxKnown {
+    static TaxKnown lift(RustBuffer);
+    static RustBuffer lower(const TaxKnown &);
+    static TaxKnown read(RustStream &);
+    static void write(RustStream &, const TaxKnown &);
+    static uint64_t allocation_size(const TaxKnown &);
 };
 struct FfiConverterUnlock {
     static Unlock lift(RustBuffer);
@@ -14393,6 +15290,13 @@ struct FfiConverterOptionalTypeMigratedSeeds {
     static void write(RustStream &stream, const std::optional<MigratedSeeds>& value);
     static uint64_t allocation_size(const std::optional<MigratedSeeds> &val);
 };
+struct FfiConverterOptionalTypePqzHiddenFee {
+    static std::optional<PqzHiddenFee> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<PqzHiddenFee>& val);
+    static std::optional<PqzHiddenFee> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<PqzHiddenFee>& value);
+    static uint64_t allocation_size(const std::optional<PqzHiddenFee> &val);
+};
 struct FfiConverterOptionalTypeRegistrationGas {
     static std::optional<RegistrationGas> lift(RustBuffer buf);
     static RustBuffer lower(const std::optional<RegistrationGas>& val);
@@ -14413,6 +15317,27 @@ struct FfiConverterOptionalTypeSubmitQuote {
     static std::optional<SubmitQuote> read(RustStream &stream);
     static void write(RustStream &stream, const std::optional<SubmitQuote>& value);
     static uint64_t allocation_size(const std::optional<SubmitQuote> &val);
+};
+struct FfiConverterOptionalTypeTaxClassView {
+    static std::optional<TaxClassView> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<TaxClassView>& val);
+    static std::optional<TaxClassView> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<TaxClassView>& value);
+    static uint64_t allocation_size(const std::optional<TaxClassView> &val);
+};
+struct FfiConverterOptionalTypeTaxFit {
+    static std::optional<TaxFit> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<TaxFit>& val);
+    static std::optional<TaxFit> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<TaxFit>& value);
+    static uint64_t allocation_size(const std::optional<TaxFit> &val);
+};
+struct FfiConverterOptionalTypeTaxOpened {
+    static std::optional<TaxOpened> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<TaxOpened>& val);
+    static std::optional<TaxOpened> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<TaxOpened>& value);
+    static uint64_t allocation_size(const std::optional<TaxOpened> &val);
 };
 struct FfiConverterOptionalTypeWebAuthnArgs {
     static std::optional<WebAuthnArgs> lift(RustBuffer buf);
@@ -14737,6 +15662,14 @@ struct FfiConverterSequenceTypePqzLeg {
     static uint64_t allocation_size(const std::vector<PqzLeg> &);
 };
 
+struct FfiConverterSequenceTypePqzTaxChange {
+    static std::vector<PqzTaxChange> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<PqzTaxChange> &);
+    static std::vector<PqzTaxChange> read(RustStream &);
+    static void write(RustStream &, const std::vector<PqzTaxChange> &);
+    static uint64_t allocation_size(const std::vector<PqzTaxChange> &);
+};
+
 struct FfiConverterSequenceTypePublicWrapFacts {
     static std::vector<PublicWrapFacts> lift(RustBuffer);
     static RustBuffer lower(const std::vector<PublicWrapFacts> &);
@@ -14783,6 +15716,14 @@ struct FfiConverterSequenceTypeTaxClassView {
     static std::vector<TaxClassView> read(RustStream &);
     static void write(RustStream &, const std::vector<TaxClassView> &);
     static uint64_t allocation_size(const std::vector<TaxClassView> &);
+};
+
+struct FfiConverterSequenceTypeTaxReceived {
+    static std::vector<TaxReceived> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<TaxReceived> &);
+    static std::vector<TaxReceived> read(RustStream &);
+    static void write(RustStream &, const std::vector<TaxReceived> &);
+    static uint64_t allocation_size(const std::vector<TaxReceived> &);
 };
 
 struct FfiConverterSequenceTypeTokenBalance {
@@ -14871,6 +15812,14 @@ struct FfiConverterSequencePublicWrapWarning {
     static std::vector<PublicWrapWarning> read(RustStream &);
     static void write(RustStream &, const std::vector<PublicWrapWarning> &);
     static uint64_t allocation_size(const std::vector<PublicWrapWarning> &);
+};
+
+struct FfiConverterSequenceTaxDifference {
+    static std::vector<TaxDifference> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<TaxDifference> &);
+    static std::vector<TaxDifference> read(RustStream &);
+    static void write(RustStream &, const std::vector<TaxDifference> &);
+    static uint64_t allocation_size(const std::vector<TaxDifference> &);
 };
 
 struct FfiConverterSequenceTaxFitOffer {
