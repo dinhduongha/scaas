@@ -238,7 +238,12 @@ async fn kept_of(at: &PqzShelf<'_>, h: &Handle, version: u64) -> Result<Vec<Valu
             if *kind == Kind::Attestation as u8 && key.starts_with(&prefix(version)));
         if ours {
             let sealed = of.get(&n).await?.ok_or(SdkError::VaultFormat)?;
-            out.push(open(h, Kind::Attestation, &PqzPoolRecordScope::Ua, &sealed)?);
+            out.push(open(
+                h,
+                Kind::Attestation,
+                &PqzPoolRecordScope::Ua,
+                &sealed,
+            )?);
         }
     }
     Ok(out)

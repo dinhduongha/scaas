@@ -39,6 +39,7 @@ use scaas_ua::factory::{clone_runtime, ChainEnv};
 use scaas_ua::wallet::{SecretBytes, Wallet};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub(super) const OWNER: &str =
@@ -100,6 +101,8 @@ pub(super) struct Served {
     pub blob: Option<usize>,
     /// the block of every state request
     pub blocks: BTreeSet<u64>,
+    /// how often the list of the reader's payment KEM versions was asked for
+    pub kem_reads: Arc<AtomicUsize>,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -282,7 +285,10 @@ impl Served {
                 })
             }
             auditorUAOfCall::SELECTOR => vec![0; 32],
-            paymentKemCountCall::SELECTOR => be(self.kems.len()),
+            paymentKemCountCall::SELECTOR => {
+                self.kem_reads.fetch_add(1, Ordering::SeqCst);
+                be(self.kems.len())
+            }
             paymentKemVersionsCall::SELECTOR => {
                 let v = self.kems.iter().map(|k| k.0).collect();
                 paymentKemVersionsCall::abi_encode_returns(&v)

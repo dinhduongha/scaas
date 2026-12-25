@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The view keys (PQZ anonymity L4 Task 16; PQP-0116's view-key row, PQP-0114's export row, PQP-0126 with its Changes of
 //! 2026-12-14 and 2026-12-22): what an export and an import are held to beside `scaas-ua`'s own checks, and what each shows. The
-//! dedications an export carries and what an import keeps are [`Dedications`]. UNAUDITED.
+//! dedications an export carries and what an import keeps are [`Dedications`].
+//!
+//! An imported handle lives in this process; the bytes it came from are its caller's to keep. That its `check` was compared is kept,
+//! sealed by the handle itself in the store of the set it was imported beside, and holds for the same bytes imported again. It takes
+//! no other call of the pool: each of those takes a set's own handle, so [`Tier::may`]'s refusal is its type's. UNAUDITED.
 use super::door::{answer, bytes, set, Handle, Tier, W};
+use super::pages::kem_versions;
+use super::records::{keep, kept, Kind, PqzShelf};
 use super::request::{Dedications, VersionUse};
+use super::scan::{
+    self, word32, On, PqzAnonAspLists, PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest,
+};
+use crate::confidential::pool_shelf::{Scope, Shelf};
+use crate::confidential::words::PURPOSE;
+use crate::op::{evm, final_block};
 use crate::text::hex;
-use crate::SdkError;
-use scaas_ua::facade::pqz_pool::{pqz_pool_view_import, PqzPoolHandles, PqzPoolViewHandle};
-use scaas_ua::wallet::Wallet;
+use crate::{Sdk, SdkError};
+use scaas_ua::facade::pqz_pool::{
+    pqz_pool_view_import, PqzPoolHandles, PqzPoolRecordScope, PqzPoolViewHandle,
+};
+use scaas_ua::wallet::{SecretBytes, Wallet};
 use serde_json::{json, Value};
+use std::sync::{Arc, Mutex, PoisonError};
 use zeroize::Zeroizing;
 
 /// What the sealed store keeps with a handle.
@@ -243,6 +258,429 @@ fn field<const N: usize>(v: &Value, k: &str) -> Result<[u8; N], SdkError> {
     crate::text::unhex(s)?
         .try_into()
         .map_err(|_| SdkError::Internal)
+}
+
+/// A view key's tier (PQP-0126).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PqzAnonTier {
+    /// every note and spend, watched
+    Full,
+    /// the received notes alone, every version's or one version's
+    Incoming,
+}
+
+/// The key a view-key call names, and the chain whose registry it is held to.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonViewScope {
+    /// the open set: whose pool keys are exported, or beside which an import is kept
+    pub seed: String,
+    /// the UA, `0x` + 64 hex; an import's: the watched one, as its user names it
+    pub ua: String,
+    pub chain: String,
+    pub tier: PqzAnonTier,
+    /// one payment KEM version's incoming key; none: the shared key, or the full one
+    #[serde(default)]
+    pub version: Option<u64>,
+}
+
+/// A payment KEM version dedicated to one pool (PQP-0126).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonDedication {
+    pub chain_uid: String,
+    pub token: String,
+    pub version: u64,
+}
+
+/// What a registered version is for.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PqzAnonVersionUse {
+    Dedicated {
+        chain_uid: String,
+        token: String,
+    },
+    Shared,
+    /// the key's bytes do not know it: nothing is issued on this chain until a new export
+    Unconfirmed,
+}
+
+/// A registered version and its use.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonVersion {
+    pub version: u64,
+    pub used: PqzAnonVersionUse,
+}
+
+/// What the user is shown of an export before its bytes are given out (PQP-0114's view-key row).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonViewExport {
+    /// all 32 bytes, which the importing device shows too
+    pub check: String,
+    /// `scaas-ua`'s terms as JSON text: what the key reads, and its dedications
+    pub terms: String,
+    /// what the publication of a payment KEM version decides about these bytes
+    pub lines: Vec<String>,
+}
+
+/// What the user is shown of an import.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonViewImport {
+    /// the value to compare with the exporting device's
+    pub check: String,
+    /// these bytes were compared here before
+    pub confirmed: bool,
+    /// a shared or a full key: every version registered on the chain
+    pub versions: Vec<PqzAnonVersion>,
+    /// one of them is [`PqzAnonVersionUse::Unconfirmed`]: the handle issues nothing on this chain until a new export
+    pub issues_nothing_here: bool,
+    /// one version's key: what it issues for; empty: it watches only
+    pub pools: Vec<PqzAnonDedication>,
+}
+
+/// An imported view handle (opaque, of this process).
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
+pub struct PqzAnonViewKey {
+    h: Handle,
+    scope: PqzAnonViewScope,
+    kept: Mutex<Kept>,
+    shown: PqzAnonViewImport,
+}
+
+impl std::fmt::Debug for PqzAnonViewKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PqzAnonViewKey")
+            .field("scope", &self.scope)
+            .finish()
+    }
+}
+
+impl PqzAnonViewKey {
+    pub fn scope(&self) -> PqzAnonViewScope {
+        self.scope.clone()
+    }
+    pub fn shown(&self) -> PqzAnonViewImport {
+        self.shown.clone()
+    }
+}
+
+impl PqzAnonViewKey {
+    fn kept(&self) -> Kept {
+        self.kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn request(&self, token: String, asp: Option<PqzAnonAspLists>) -> PqzAnonScanRequest {
+        PqzAnonScanRequest {
+            seed: self.scope.seed.clone(),
+            ua: self.scope.ua.clone(),
+            chain: self.scope.chain.clone(),
+            token,
+            signer: None,
+            asp,
+        }
+    }
+}
+
+/// `Argument`: a full key of one version.
+fn form(s: &PqzAnonViewScope) -> Result<Tier, SdkError> {
+    match (s.tier, s.version) {
+        (PqzAnonTier::Full, None) => Ok(Tier::Full),
+        (PqzAnonTier::Full, Some(_)) => Err(SdkError::Argument),
+        (PqzAnonTier::Incoming, None) => Ok(Tier::Incoming),
+        (PqzAnonTier::Incoming, Some(v)) => Ok(Tier::Version(v)),
+    }
+}
+
+/// The UA's payment KEM versions on `chain` at its final block, under the rule of a read a decryption depends on.
+async fn registered(sdk: &Sdk, chain: &str, ua: W) -> Result<Vec<(u64, W)>, SdkError> {
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    let (registry, pool) = crate::line::bound(sdk, chain)?;
+    let p = &pool;
+    let read = pool.read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
+        kem_versions(p, &at, registry, ua).await
+    });
+    read.await?.value.ok_or(SdkError::Argument)
+}
+
+/// The UA's own items in the store of the set `s` names.
+fn shelf<'a>(sdk: &'a Sdk, s: &PqzAnonViewScope, ua: W) -> Result<PqzShelf<'a>, SdkError> {
+    Shelf::of(sdk, &s.seed, &sdk.open_seed(&s.seed)?, &Scope::Ua { ua })
+}
+
+/// The export `s` from its set's spend handle or the imported `from`: its terms, and its bytes for the `check` `confirmed`.
+async fn exported(
+    sdk: &Sdk,
+    s: &PqzAnonViewScope,
+    from: Option<&PqzAnonViewKey>,
+    confirmed: Option<&str>,
+) -> Result<(PqzAnonViewExport, Option<SecretBytes>), SdkError> {
+    let (form, ua) = (form(s)?, word32(&s.ua)?);
+    let own;
+    let (h, state) = match from {
+        Some(v) => {
+            let same = |a: &PqzAnonViewScope| (a.seed.clone(), a.chain.clone(), word32(&a.ua).ok());
+            if same(s) != same(&v.scope) {
+                return Err(SdkError::Argument);
+            }
+            (&v.h, v.kept())
+        }
+        None => {
+            own = Handle::Spend(sdk.open_seed(&s.seed)?.wallet.pqz_pool_spend(ua)?);
+            let at = shelf(sdk, s, ua)?;
+            let of = (Kind::Dedications, scan::DEDICATIONS);
+            let list = kept(&at, &own, &PqzPoolRecordScope::Ua, of).await?;
+            (&own, Kept::spend(list.unwrap_or_default()))
+        }
+    };
+    // what needs no read is refused before any
+    state.tier.may_export(form)?;
+    state.compared()?;
+    if !state.dedications.confirmed {
+        return Err(SdkError::KemDedicationsUnconfirmed);
+    }
+    let listed: Option<Vec<u64>> = match reads_versions(form) {
+        true => {
+            let l = registered(sdk, &s.chain, ua).await?;
+            Some(l.into_iter().map(|(v, _)| v).collect())
+        }
+        false => None,
+    };
+    let e = export(&state, form, listed.as_deref())?;
+    let terms = e.terms(h)?;
+    let check = terms.get("check").and_then(Value::as_str);
+    let out = PqzAnonViewExport {
+        check: check.ok_or(SdkError::Internal)?.to_owned(),
+        terms: terms.to_string(),
+        lines: e.lines.iter().map(|l| (*l).to_owned()).collect(),
+    };
+    let bytes = match confirmed {
+        None => None,
+        Some(c) if c.eq_ignore_ascii_case(&out.check) => {
+            Some(SecretBytes::from_zeroizing(e.bytes(h, &terms)?)?)
+        }
+        // what the user confirmed is not what this key is now
+        Some(_) => return Err(SdkError::Argument),
+    };
+    Ok((out, bytes))
+}
+
+/// The record that the `check` of an imported handle was compared, under the `check` itself.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Compared {
+    check: String,
+}
+
+fn compared_name(check: &str) -> (Kind, &str) {
+    (Kind::ViewCheck, check.trim_start_matches("0x"))
+}
+
+/// `bytes` as the key `s` names, its versions held to the chain's registry at one final block.
+async fn imported(
+    sdk: &Sdk,
+    key: &SecretBytes,
+    s: PqzAnonViewScope,
+) -> Result<PqzAnonViewKey, SdkError> {
+    let (form, ua) = (form(&s)?, word32(&s.ua)?);
+    let set = sdk.open_seed(&s.seed)?;
+    let (chain_profile, _, _) = evm(sdk, &s.chain)?;
+    let chain_uid = word32(&chain_profile.chain_uid)?;
+    let records = registered(sdk, &s.chain, ua).await?;
+    let (h, mut state, shown) =
+        key.with(|b| import(&set.wallet, b, &ua, &chain_uid, &records, true))?;
+    if state.tier != form {
+        return Err(SdkError::Argument);
+    }
+    let at = shelf(sdk, &s, ua)?;
+    let name = compared_name(&shown.check);
+    let before: Option<Compared> = kept(&at, &h, &PqzPoolRecordScope::Ua, name).await?;
+    let confirmed = before.is_some_and(|c| c.check == shown.check);
+    if confirmed {
+        state.confirm_check(&word32(&shown.check)?)?;
+    }
+    let dedicated = |(uid, token): super::door::Pool| (hex(&uid), hex(&token));
+    let version = |(version, used)| PqzAnonVersion {
+        version,
+        used: match used {
+            VersionUse::Dedicated(p) => {
+                let (chain_uid, token) = dedicated(p);
+                PqzAnonVersionUse::Dedicated { chain_uid, token }
+            }
+            VersionUse::Shared => PqzAnonVersionUse::Shared,
+            VersionUse::Unconfirmed => PqzAnonVersionUse::Unconfirmed,
+        },
+    };
+    let pool = |p| {
+        let (chain_uid, token) = dedicated(p);
+        PqzAnonDedication {
+            chain_uid,
+            token,
+            // a per-version key's entries are of its version (`scaas-ua` holds them to it)
+            version: s.version.unwrap_or_default(),
+        }
+    };
+    let shown = PqzAnonViewImport {
+        confirmed,
+        versions: shown.versions.into_iter().map(version).collect(),
+        issues_nothing_here: shown.issues_nothing_here,
+        pools: shown.pools.into_iter().map(pool).collect(),
+        check: shown.check,
+    };
+    Ok(PqzAnonViewKey {
+        h,
+        scope: s,
+        kept: Mutex::new(state),
+        shown,
+    })
+}
+
+/// `check` compared on `v`: kept, then said by the handle.
+async fn confirm(sdk: &Sdk, v: &PqzAnonViewKey, check: &str) -> Result<(), SdkError> {
+    let mut state = v.kept();
+    state.confirm_check(&word32(check)?)?;
+    let at = shelf(sdk, &v.scope, word32(&v.scope.ua)?)?;
+    let (name, of) = (compared_name(&v.shown.check), &PqzPoolRecordScope::Ua);
+    let check = v.shown.check.clone();
+    keep(&at, &v.h, of, name, &Compared { check }).await?;
+    *v.kept.lock().unwrap_or_else(PoisonError::into_inner) = state;
+    Ok(())
+}
+
+impl crate::confidential::Confidential {
+    /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
+    /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,
+    /// `ViewKeyCheckUnconfirmed`, `KemDedicationsUnconfirmed`; a shared or a full key's own read of the registry, whose failure
+    /// exports nothing.
+    pub async fn pqz_anon_view_key_terms(
+        &self,
+        scope: PqzAnonViewScope,
+        from: Option<Arc<PqzAnonViewKey>>,
+    ) -> Result<PqzAnonViewExport, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { Ok(exported(&sdk, &scope, from.as_deref(), None).await?.0) })
+            .await
+    }
+
+    /// The view key's bytes once the user confirmed `check`, the one [`Self::pqz_anon_view_key_terms`] answered (`Argument`: another,
+    /// or a key that changed since); else that call's errors.
+    pub async fn pqz_anon_view_key_export(
+        &self,
+        scope: PqzAnonViewScope,
+        from: Option<Arc<PqzAnonViewKey>>,
+        check: String,
+    ) -> Result<Arc<SecretBytes>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let e = exported(&sdk, &scope, from.as_deref(), Some(&check)).await?;
+                e.1.map(Arc::new).ok_or(SdkError::Internal)
+            })
+            .await
+    }
+
+    /// The notice to show before an import of `scope`, and before it alone: the nodes learn which UA this device watches. Asks nothing.
+    pub fn pqz_anon_view_key_import_notice(
+        &self,
+        scope: PqzAnonViewScope,
+    ) -> Result<String, SdkError> {
+        Ok(before_import(&word32(&scope.ua)?))
+    }
+
+    /// Imports a view key as `scope` names it. `ConfirmationMissing`, before any read, until the user was shown
+    /// [`Self::pqz_anon_view_key_import_notice`] (`told`). `Argument`, nothing kept: the bytes are not that key, or the registry
+    /// holds no version of it. The handle scans and reads; it issues and exports once
+    /// [`Self::pqz_anon_view_key_check_confirm`] was called for these bytes.
+    pub async fn pqz_anon_view_key_import(
+        &self,
+        bytes: Arc<SecretBytes>,
+        scope: PqzAnonViewScope,
+        told: bool,
+    ) -> Result<Arc<PqzAnonViewKey>, SdkError> {
+        if !told {
+            return Err(SdkError::ConfirmationMissing);
+        }
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { Ok(Arc::new(imported(&sdk, &bytes, scope).await?)) })
+            .await
+    }
+
+    /// The user compared `check`, the import's, with what the exporting device showed. Kept with the handle, for the same bytes imported
+    /// again too. `Argument`: another value, nothing kept.
+    pub async fn pqz_anon_view_key_check_confirm(
+        &self,
+        view: Arc<PqzAnonViewKey>,
+        check: String,
+    ) -> Result<(), SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { confirm(&sdk, &view, &check).await })
+            .await
+    }
+
+    /// [`Self::pqz_anon_scan`] of the pool of `token` on an imported handle: a full one's notes as watched, an incoming one's
+    /// received notes.
+    pub async fn pqz_anon_view_scan(
+        &self,
+        view: Arc<PqzAnonViewKey>,
+        token: String,
+        asp: Option<PqzAnonAspLists>,
+    ) -> Result<PqzAnonNotes, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let r = view.request(token, asp);
+                let on = On::of(&sdk, &r, &view.h, view.kept().tier)?;
+                Ok(scan::scan(&on, &r, None).await?.0)
+            })
+            .await
+    }
+
+    /// [`Self::pqz_anon_notes`] on an imported handle.
+    pub async fn pqz_anon_view_notes(
+        &self,
+        view: Arc<PqzAnonViewKey>,
+        token: String,
+    ) -> Result<PqzAnonNotes, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let r = view.request(token, None);
+                scan::notes(&On::of(&sdk, &r, &view.h, view.kept().tier)?).await
+            })
+            .await
+    }
+
+    /// [`Self::pqz_anon_import_opening`] on an imported handle.
+    pub async fn pqz_anon_view_import_opening(
+        &self,
+        view: Arc<PqzAnonViewKey>,
+        token: String,
+        opening: String,
+    ) -> Result<PqzAnonNote, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let r = view.request(token, None);
+                let on = On::of(&sdk, &r, &view.h, view.kept().tier)?;
+                scan::import(&on, &r, &opening).await
+            })
+            .await
+    }
 }
 
 #[cfg(test)]

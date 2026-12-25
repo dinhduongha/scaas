@@ -219,7 +219,7 @@ pub(crate) struct On<'a> {
     pub of_ua: Option<PqzShelf<'a>>,
 }
 
-fn word32(s: &str) -> Result<W, SdkError> {
+pub(crate) fn word32(s: &str) -> Result<W, SdkError> {
     unhex(&s.to_ascii_lowercase())?
         .try_into()
         .map_err(|_| SdkError::Argument)

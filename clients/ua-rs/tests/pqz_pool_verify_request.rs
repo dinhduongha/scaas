@@ -538,7 +538,7 @@ fn own_signature_requests_name_their_own_fields_and_are_never_signed() {
             }
         }
     }
-    assert_eq!(signed, 8);
+    assert_eq!(signed, 9);
 }
 
 // ------------------------------------------------------------------------------------------------------------ live spends

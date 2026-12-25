@@ -4,7 +4,7 @@
 use super::super::super::carrier::{signed_form, Carried};
 use super::*;
 use scaas_rpc::node::NodeClient;
-use scaas_ua::facade::pqz_pool::pqz_request_abi;
+use scaas_ua::facade::pqz_pool::{pqz_direct_calldata, pqz_request_abi};
 use scaas_ua::wallet::entries::entry;
 
 const WIRE: &str =

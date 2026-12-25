@@ -8,6 +8,7 @@
     clippy::panic
 )]
 
+use super::super::records::keep;
 use super::super::world::*;
 use super::*;
 use crate::confidential::pool_shelf::put;
@@ -1243,4 +1244,194 @@ async fn a_short_page_is_the_nodes_fault() {
     assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
     w.node.s.lock().unwrap().short = false;
     assert_eq!(one(&w.scan().await).live_value, value(686));
+}
+
+// ------------------------------------------------------------------ Task 16: the view keys
+
+use super::super::viewkey::*;
+
+fn view_scope(w: &World, tier: PqzAnonTier, version: Option<u64>) -> PqzAnonViewScope {
+    PqzAnonViewScope {
+        seed: w.r.seed.clone(),
+        ua: w.r.ua.clone(),
+        chain: "local".into(),
+        tier,
+        version,
+    }
+}
+/// The wallet's own dedication list, as a publication of version 1 leaves it.
+async fn knows(w: &World, d: &Dedications) {
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let at = (Kind::Dedications, DEDICATIONS);
+    let of = &PqzPoolRecordScope::Ua;
+    keep(on.of_ua.as_ref().unwrap(), &h, of, at, d)
+        .await
+        .unwrap();
+}
+fn list(versions: &[u64]) -> Dedications {
+    let mut d = Dedications::of_new_seed();
+    for v in versions {
+        d = d.publish(*v, None, false).unwrap();
+    }
+    d
+}
+/// How often the node was asked for the list since the last call.
+fn kem_reads(w: &World) -> usize {
+    let s = w.node.s.lock().unwrap();
+    s.kem_reads.swap(0, Ordering::SeqCst)
+}
+fn hash_of(w: &World, v: u64) -> (u64, W) {
+    let h = opened(w, PAYEE_UA);
+    (v, h.payment_kem_key(v).unwrap().kem_pk_hash())
+}
+
+/// PQP-0116's view-key row, PQP-0126: each form exported for the confirmed `check` alone, imported on a device of another seed as
+/// what it is, and scanned with; the reads each makes.
+#[tokio::test(flavor = "multi_thread")]
+async fn view_keys_exported_imported_and_scanned_with() {
+    use PqzAnonTier::*;
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.sim.theirs(&a, 300);
+    w.land();
+    knows(&w, &list(&[1])).await;
+    w.asked();
+    let (c, token) = (w.sdk.confidential(), w.r.token.clone());
+    let device = sdk_on(MemoryStore::new(), &[&w.node.url]).await;
+    let theirs = words_in(&device, OWNER).await;
+    let d = device.confidential();
+    for (tier, version, state) in [
+        (Full, None, S::Watched),
+        (Incoming, None, S::Received),
+        (Incoming, Some(1), S::Received),
+    ] {
+        let s = view_scope(&w, tier, version);
+        let t = c.pqz_anon_view_key_terms(s.clone(), None).await.unwrap();
+        assert_eq!(t.lines.len(), 1, "version 1 is known");
+        let reads = kem_reads(&w);
+        assert_eq!(reads > 0, version.is_none(), "{version:?}: {reads}");
+        let other = c.pqz_anon_view_key_export(s.clone(), None, hex(&[9; 32]));
+        assert_eq!(code(other.await), "Argument");
+        let get = c.pqz_anon_view_key_export(s.clone(), None, t.check.clone());
+        let bytes = get.await.unwrap();
+        let there = PqzAnonViewScope {
+            seed: theirs.clone(),
+            ..s.clone()
+        };
+        kem_reads(&w);
+        let untold = d.pqz_anon_view_key_import(bytes.clone(), there.clone(), false);
+        assert_eq!(code(untold.await), "ConfirmationMissing");
+        assert_eq!(kem_reads(&w), 0);
+        // another key's name for these bytes
+        let (tier, version) = match (tier, version) {
+            (Incoming, None) => (Incoming, Some(1)),
+            _ => (Incoming, None),
+        };
+        let wrong = PqzAnonViewScope {
+            tier,
+            version,
+            ..there.clone()
+        };
+        let wrong = d.pqz_anon_view_key_import(bytes.clone(), wrong, true);
+        assert_eq!(code(wrong.await), "Argument");
+        let v = d
+            .pqz_anon_view_key_import(bytes, there, true)
+            .await
+            .unwrap();
+        let shown = v.shown();
+        assert_eq!((&shown.check, shown.confirmed), (&t.check, false));
+        assert_eq!(shown.versions.len(), usize::from(s.version.is_none()));
+        assert!(!shown.issues_nothing_here && shown.pools.is_empty());
+        let got = d.pqz_anon_view_scan(v.clone(), token.clone(), None);
+        let got = got.await.unwrap();
+        assert_eq!(one(&got).state, state);
+        let again = d.pqz_anon_view_notes(v.clone(), token.clone()).await;
+        assert_eq!(again.unwrap().notes, got.notes);
+        let taken = d.pqz_anon_view_import_opening(v, token.clone(), w.resend(0));
+        assert_eq!(taken.await.unwrap().state, state);
+    }
+    assert!(d
+        .pqz_anon_view_key_import_notice(view_scope(&w, Full, None))
+        .unwrap()
+        .contains(&w.r.ua));
+}
+
+/// PQP-0126: a view key's own export waits for its compared `check`, kept for the same bytes imported again after a restart; its list
+/// is its import's, so a version its exporter did not know refuses it, before a confirmation and after.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_view_keys_export_waits_for_its_check_and_its_versions() {
+    use PqzAnonTier::*;
+    let mut w = World::payee(false).await;
+    let s = view_scope(&w, Full, None);
+    let shared = view_scope(&w, Incoming, None);
+    let one_version = view_scope(&w, Incoming, Some(1));
+    // a restored wallet confirms its list first: no read
+    let c = w.sdk.confidential();
+    for s in [&s, &shared, &one_version] {
+        let e = c.pqz_anon_view_key_terms(s.clone(), None).await;
+        assert_eq!(code(e), "KemDedicationsUnconfirmed");
+    }
+    assert_eq!(kem_reads(&w), 0);
+    // the publish notice, by what the store knows
+    knows(&w, &list(&[])).await;
+    let e = c.pqz_anon_view_key_terms(one_version.clone(), None).await;
+    assert_eq!(e.unwrap().lines.len(), 2);
+    knows(&w, &list(&[1])).await;
+
+    let t = c.pqz_anon_view_key_terms(s.clone(), None).await.unwrap();
+    let get = c.pqz_anon_view_key_export(s.clone(), None, t.check.clone());
+    let bytes = get.await.unwrap();
+    let import = || {
+        let (c, bytes, s) = (w.sdk.confidential(), bytes.clone(), s.clone());
+        async move { c.pqz_anon_view_key_import(bytes, s, true).await.unwrap() }
+    };
+    let v = import().await;
+    let from = |s: &PqzAnonViewScope, v: &Arc<PqzAnonViewKey>| {
+        let (c, s, v) = (w.sdk.confidential(), s.clone(), v.clone());
+        async move { c.pqz_anon_view_key_terms(s, Some(v)).await }
+    };
+    assert_eq!(code(from(&s, &v).await), "AnonTierRefused");
+    assert_eq!(code(from(&shared, &v).await), "ViewKeyCheckUnconfirmed");
+    let other = c.pqz_anon_view_key_check_confirm(v.clone(), hex(&[9; 32]));
+    assert_eq!(code(other.await), "Argument");
+    assert_eq!(code(from(&shared, &v).await), "ViewKeyCheckUnconfirmed");
+    assert!(!import().await.shown().confirmed);
+    let ok = c.pqz_anon_view_key_check_confirm(v.clone(), t.check.clone());
+    ok.await.unwrap();
+    // the full key's shared one is the wallet's own
+    let own = c.pqz_anon_view_key_terms(shared.clone(), None).await;
+    assert_eq!(from(&shared, &v).await.unwrap(), own.unwrap());
+    let mut elsewhere = shared.clone();
+    elsewhere.ua = hex(&[0x77; 32]);
+    assert_eq!(code(from(&elsewhere, &v).await), "Argument");
+    // nothing of the confirmation in clear
+    let check = t.check.trim_start_matches("0x");
+    for (name, bytes) in w.mem.items().clone() {
+        assert!(!name.contains(check) && !String::from_utf8_lossy(&bytes).contains(check));
+    }
+
+    drop(v);
+    let url = w.node.url.clone();
+    w.reopen(&[&url], Policy::Failover).await;
+    let c = w.sdk.confidential();
+    let v = c.pqz_anon_view_key_import(bytes.clone(), s.clone(), true);
+    let v = v.await.unwrap();
+    assert!(v.shown().confirmed);
+    let go = |s: &PqzAnonViewScope| c.pqz_anon_view_key_terms(s.clone(), Some(v.clone()));
+    assert_eq!(code(go(&shared).await), "Ok");
+    // version 2 published by another device
+    let second = hash_of(&w, 2);
+    w.node.s.lock().unwrap().kems.push(second);
+    assert_eq!(code(go(&shared).await), "KemDedicationsUnconfirmed");
+    assert_eq!(code(go(&one_version).await), "Ok", "it reads no list");
+    let own = c.pqz_anon_view_key_terms(shared.clone(), None).await;
+    assert_eq!(code(own), "KemDedicationsUnconfirmed");
+    let later = c.pqz_anon_view_key_import(bytes, s, true).await.unwrap();
+    let shown = later.shown();
+    assert!(shown.issues_nothing_here);
+    assert_eq!(shown.versions[1].used, PqzAnonVersionUse::Unconfirmed);
+    // known to the wallet, its new export says so
+    knows(&w, &list(&[1, 2])).await;
+    assert_eq!(code(c.pqz_anon_view_key_terms(shared, None).await), "Ok");
 }

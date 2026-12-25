@@ -317,7 +317,9 @@ async fn an_approved_version_is_kept_and_holds_the_request() {
     let ua = Scope::Ua { ua: s.g.msig };
     let at = shelf(&sdk, &seed, &ua);
     // none kept: shown, not verified
-    let c = check_request(&at, &b.h, &s.g, req, own, &by_a).await.unwrap();
+    let c = check_request(&at, &b.h, &s.g, req, own, &by_a)
+        .await
+        .unwrap();
     assert_eq!(c.member, None);
     // what is not approved is not kept: the other member's of the same record's name
     let other = keep_version(&at, &b.h, &s.g, kem, &s.attest(&b, "B/kem")).await;
@@ -331,7 +333,9 @@ async fn an_approved_version_is_kept_and_holds_the_request() {
     drop(sdk);
     let sdk = again(store.clone(), &seed).await;
     let at = shelf(&sdk, &seed, &ua);
-    let c = check_request(&at, &b.h, &s.g, req, own, &by_a).await.unwrap();
+    let c = check_request(&at, &b.h, &s.g, req, own, &by_a)
+        .await
+        .unwrap();
     assert_eq!((c.role, c.member), (3, Some(hex(&a.id))));
     let c = check_request(&at, &b.h, &s.g, zero, own, &by_b).await;
     assert_eq!(code(c), "CustodyAttestationRefused");

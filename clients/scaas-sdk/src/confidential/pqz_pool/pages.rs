@@ -374,6 +374,43 @@ fn ring(r: &[Digest; 30], n: u64) -> Vec<El> {
     (0..n.min(30)).filter_map(at).collect()
 }
 
+/// The payment KEM versions `ua` published in this pool's family, each with its key's hash, in the order of their publication. `None`:
+/// more than [`VERSIONS_MAX`].
+pub(crate) async fn kem_versions(
+    pool: &EvmPool,
+    at: &At,
+    registry: Address,
+    ua: W,
+) -> Result<Option<Vec<(u64, W)>>, ReadError> {
+    let kems = paymentKemCountCall {
+        ua: ua.into(),
+        family: FAMILY,
+    };
+    let kems = view_at(pool, at, registry, kems).await?;
+    let Some(kems) = u64::try_from(kems).ok().filter(|n| *n <= VERSIONS_MAX) else {
+        return Ok(None);
+    };
+    let versions = each(pages(0, kems), |(from, n)| async move {
+        let c = paymentKemVersionsCall {
+            ua: ua.into(),
+            family: FAMILY,
+            from: alloy::primitives::U256::from(from),
+            n: alloy::primitives::U256::from(n),
+        };
+        whole(at, view_at(pool, at, registry, c).await?, n)
+    });
+    let versions = each(versions.await?.concat(), |version| async move {
+        let c = paymentKemAtCall {
+            ua: ua.into(),
+            family: FAMILY,
+            version,
+        };
+        let k = view_at(pool, at, registry, c).await?;
+        Ok((version, k.kemPkHash.0))
+    });
+    Ok(Some(versions.await?))
+}
+
 impl Reader<'_> {
     /// The rings at the head, one node's answer for all of them. The answer names no label and no leaf.
     pub(crate) async fn head(&self) -> Result<Head, SdkError> {
@@ -442,32 +479,9 @@ impl Reader<'_> {
             auditors = earlier.await?;
             auditors.push(word(pool, at, token, &ns("auditorUA")).await?);
         }
-        let kems = paymentKemCountCall {
-            ua: self.ua.into(),
-            family: FAMILY,
-        };
-        let kems = view_at(pool, at, registry, kems).await?;
-        let Some(kems) = u64::try_from(kems).ok().filter(|n| *n <= VERSIONS_MAX) else {
+        let Some(versions) = kem_versions(pool, at, registry, self.ua).await? else {
             return refused(Refusal::ManyVersions);
         };
-        let versions = each(pages(0, kems), |(from, n)| async move {
-            let c = paymentKemVersionsCall {
-                ua: self.ua.into(),
-                family: FAMILY,
-                from: alloy::primitives::U256::from(from),
-                n: alloy::primitives::U256::from(n),
-            };
-            whole(at, view_at(pool, at, registry, c).await?, n)
-        });
-        let versions = each(versions.await?.concat(), |version| async move {
-            let c = paymentKemAtCall {
-                ua: self.ua.into(),
-                family: FAMILY,
-                version,
-            };
-            let k = view_at(pool, at, registry, c).await?;
-            Ok((version, k.kemPkHash.0))
-        });
         let notes = view_at(pool, at, token, poolRootsCall {}).await?;
         let assoc = view_at(pool, at, token, poolAssocRootsCall {}).await?;
         let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
@@ -505,7 +519,7 @@ impl Reader<'_> {
             epoch: assoc.assocEpoch,
             asp: ring(&asp.roots, asp.aspSeq),
             asp_seq: asp.aspSeq,
-            versions: versions.await?,
+            versions,
         })))
     }
 

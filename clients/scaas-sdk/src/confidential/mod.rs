@@ -80,6 +80,11 @@ pub use pqz_pool::scan::{
     PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_pool::viewkey::{
+    PqzAnonDedication, PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport,
+    PqzAnonViewImport, PqzAnonViewKey, PqzAnonViewScope,
+};
+#[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "zether")]
 pub(crate) mod read;
