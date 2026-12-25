@@ -993,17 +993,29 @@ contract PqzStatePinGasTest is PqzSlots {
     function _nOp1(bool aud, bool compact, string memory key) internal freed {
         IPqzToken.PqzTransferArgs memory t = _ts(_payload(0, 0, carol, bob, alice, _out(77, aud), ""));
         if (compact) t.sealedMemo = _slice(_blob(1, 64), 0, PqzCore.SEALED);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferSingleCompact" : "PqzTransferSingle";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashT(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp1Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// The entry's calldata, the named auditor (ABS-0001) after the args: the shared one with the auditor copies, else none.
+    function _nOp1Data(string memory op, IPqzToken.PqzTransferArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashT(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nOp7(uint256 m, bool aud, bool compact, string memory key) internal freed {
@@ -1020,17 +1032,29 @@ contract PqzStatePinGasTest is PqzSlots {
             )
         );
         if (compact) t.sealedMemo = _slice(_blob(2, 352), 0, 2 + 40 * m);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferCompact" : "PqzTransfer";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashM(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp7Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, " M = ", vm.toString(m), aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// As `_nOp1Data`, for op 7.
+    function _nOp7Data(string memory op, IPqzToken.PqzMultiArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashM(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nBurnArgs() internal view returns (IPqzToken.PqzBurnArgs memory) {
