@@ -72,7 +72,8 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-0007
 
 ```json
 { "v": 1, "chainId": 22779, "token": "0x…", "verifier": "0x…", "pqzVerifierEpoch": 2,
-  "op": { "entry": "mtxConfidentialTransfer", "args": {…}, "binding": "0x…" },
+  "op": { "entry": "mtxConfidentialTransfer", "args": {…}, "binding": "0x…",
+          "auditorUA": "0x…", "auditorKeyVersion": "3", "auditorCheck": 1 },
   "statement": "0x…", "proof": "0x…", "verdictValidUntil": "1800000420", "expiresAt": "1800000240",
   "subject": "0x…", "pqzAuth": { "keyData": "0x", "signature": "0x…", "members": [] } }
 ```
@@ -84,7 +85,7 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-0007
 | `token` | address | the token; a `PqzVerdict` field |
 | `verifier` | bytes32 | the verifier UA the request asks (a single signer, or the `msig` whose member is asked) |
 | `pqzVerifierEpoch` | uint32 | the epoch the verdict carries |
-| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`), `binding` always present for a debit and step 1, zero in a direct call; the token's statement view rebuilds `statement` from them |
+| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`), `binding` always present for a debit and step 1, zero in a direct call; for a payment (op 1, op 7, op 16) also `auditorUA` (bytes32), `auditorKeyVersion` (uint64) and `auditorCheck` (0, 1 or 2), the auditor the sender names, all three required (VS-0003's Change of 2026-12-25); the token's statement view rebuilds `statement` from them |
 | `statement`, `proof` | bytes | the public statement and the proof |
 | `verdictValidUntil` | uint64, unix s | the verdict's `validUntil` (VS-0004) |
 | `expiresAt` | uint64, unix s | no work starts after it (VS-0004) |
@@ -226,6 +227,42 @@ for this entry alone:
   relayer restriction of the signed form's envelope: one signed with `MODE_RESTRICT_RELAYER` is landed by the
   relayer it names and by no one else (`MetaTxUnauthorizedRelayer`), on this entry as on every built debit.
 
+**Change (2026-12-25; auditor by sender, [ABS-0010](2026-12-24-auditor-by-sender.md#ABS-0010) and
+[ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012); SPECIFIED on the routes of this spec, which are not served, so
+nothing is migrated; UNAUDITED): a payment names its auditor in three fields of `op`.** The signed payment carries
+`auditorUA`, `auditorKeyVersion` and `auditorCheck` since ABS-0010, and ABS-0012 asks them of the verifier service as
+named inputs; the request of VS-0001 had no field for them. For the entries of op 1, op 7 and op 16
+(`mtxConfidentialTransferSingle[Compact]`, `mtxConfidentialTransfer[Compact]`, `mtxConfidentialPayWithTax`), and for no
+other entry:
+
+- **Fields.** `op.auditorUA` (bytes32, the auditor the sender names), `op.auditorKeyVersion` (uint64, that auditor's key
+  version the sender encrypted to) and `op.auditorCheck` (uint8: 0 no check, 1 the sender's auditor, 2 the recipient's;
+  [ABS-0015](2026-12-24-auditor-by-sender.md#ABS-0015)). All three are required; a payment without the auditor copy
+  states them as 0, as the token takes them. One of them missing is `BAD_REQUEST`; `auditorCheck` above 2 is
+  `BAD_REQUEST` (no state lifts it). On any other entry a non-zero value is `BAD_REQUEST` (VS-0001). They are inside
+  `Op` (VS-0007), so inside `requestId` (VS-0002): a request that names another auditor is another request.
+- **The digests.** `authDigest` is the token's typed digest of `PqzAuth` and `taxAuthDigest` of `PqzTaxAuth`; both
+  structs end, after `proofHash`, with the words `bytes32 auditorUA`, `uint64 auditorKeyVersion`, `uint8 auditorCheck`
+  (ABS-0010). The verifier takes these three words from `op` and everything before them as stated above (the op byte
+  from the map, the header words, for op 16 the block words and `taxClass`, `bodyHash`, `proofHash`). A `pqzAuth`
+  signed over other values of the three is `SUBJECT_SIG_INVALID`. `poolAuth` and `requestDigest` do not change: no pool
+  entry names an auditor ([ABS-0009](2026-12-24-auditor-by-sender.md#ABS-0009)).
+- **The statement** (VS-0018 step 6). The token's statement view takes the three fields beside `op.args` and
+  `op.binding` (`transferSingleStatement`, `transferStatement` and the taxed statement view, each
+  `(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`) and holds them against the chain as the landing does. A
+  refusal there is the contract's, answered by name with the contract's error and its words (public state only):
+  `AUDITOR_REFUSED` for `AuditorNotListed` and `AuditorNotAssigned` (the list or the assignment may flip back: ask
+  again), `AUDITOR_KEY_MOVED` for `AuditorKeyMoved` (final only when `signedVersion` is below `currentVersion`); any
+  other revert stays `STATEMENT_VIEW_REVERTED`. The statement's format does not change: the auditor's key is bound through
+  `bodyHash`.
+- **The key** (VS-0018 step 7). With `auditorOn` the auditor's key that passes CTR-PQZ-0030 is the **named**
+  auditor's record at `auditorKeyVersion`, at the token's scope: never the key of the token's `auditorUA()` of the
+  current epoch. A pool entry and a disclosure are unchanged (the token's shared auditor of the recorded epoch; the
+  entry's auditor, `auditorUAOf(entryRef)`).
+- **The code.** The kept route `POST /v1/pqz-verdict` of the reference service takes the same three names in `op` and
+  applies the statement and key rules above (BUILT, UNAUDITED; its README). The request of VS-0001 and VS-0007, the
+  digests the service builds for `pqzAuth` and both transports of this spec: SPECIFIED.
+
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
 `VALID_UNTIL_RANGE`. Both caps are service configuration; a client learns them by refusal or from the operator.
@@ -254,7 +291,7 @@ proof check. No failed-proof bound.
 
 ```text
 PqzVerifyRequestWire(uint8 v,uint256 chainId,address token,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig)
-Op(string entry,<Args> args,bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap)
+Op(string entry,<Args> args,bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)
 Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)
 PqzVerifyResultWire(uint8 v,bytes32 requestId,bytes32 writer,uint8 outcome,PqzVerdict pqzVerdict,UASig pqzVerdictSig,MemberSig part,Refusal refusal)
 PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)
@@ -274,7 +311,9 @@ the whole object by that entry's type, and re-encodes it; an unknown entry, or b
 `op.args` and outside it (`op.amount`, `op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-0001), is a decimal
 string, so no reader loses a bit above 2^53; the one exception is `chainId`, a JSON number in requests and results (a
 served chain's id is at most 2^53 − 1, else the service refuses to start) (the old route alone also takes today's spellings, VS-0020). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
-`application/x-scaas-pqzv-abi`; a mailbox row is one object in one of them, its `request` or `result` nested by its named
+`application/x-scaas-pqzv-abi`. `Op`'s last three fields are the auditor a payment names (VS-0003's Change of 2026-12-25): in
+JSON `auditorKeyVersion` is a decimal string and `auditorCheck` a number; for every entry that is no payment they are absent
+in JSON and zero in ABI. A mailbox row is one object in one of them, its `request` or `result` nested by its named
 fields (a JSON object, an ABI tuple), never as bytes, and a store keeps its content type with it. Every signed digest is over
 raw bytes and hashes, never an encoding.
 
