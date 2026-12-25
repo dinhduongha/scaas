@@ -222,9 +222,9 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; ABS-0003 to ABS-0005: 63 -> 69, the auditor list's six
     assert_eq!(
-        n, 63,
+        n, 69,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
     );
 }

@@ -21,7 +21,6 @@ use super::quote::{
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
-use crate::events::Event;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::BroadcastOutcome;
@@ -127,6 +126,12 @@ pub(crate) fn unsigned(p: &Prepared) -> Result<Built, SdkError> {
 /// an imported operation's own, made elsewhere (spec §27.5 (c)). A stored key row (a passkey, a secure-element key) signs
 /// through the platform's authenticator (`external`); [`build`] makes the entry of both.
 pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value), SdkError> {
+    #[cfg(feature = "zether-anon")]
+    if let Some((call, body)) = p.t.signs.get() {
+        let key = p.signer();
+        let sig = crate::confidential::pool_deposit::sign_call(sdk, &key, call, body).await?;
+        return Ok((sig, p.t.extra.clone()));
+    }
     if let Some((sig, _)) = &p.t.signed {
         return Ok((sig.clone(), p.t.extra.clone()));
     }
@@ -625,6 +630,7 @@ impl Op {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    hidden: None,
                     relayer_bound: envelope(&prepared.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)
@@ -633,6 +639,14 @@ impl Op {
                     verdict: pending,
                     door,
                     pool: prepared.t.pool.get().cloned(),
+                };
+                #[cfg(feature = "zether-anon")]
+                let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {
+                    Ok(hidden) => Row { hidden, ..row },
+                    Err(e) => {
+                        put_back(&sdk, &prepared);
+                        return Err(e);
+                    }
                 };
                 #[cfg(feature = "zether-anon")]
                 if let Err(e) = crate::confidential::pool_deposit::keep(&sdk, &prepared).await {
@@ -953,12 +967,8 @@ async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), S
     row.detail = format!("{:?}", InFlight::VerdictPending);
     row.refusal = Some(e.code().into());
     state::put(sdk, row).await?;
-    sdk.emit(Event::OpState {
-        op: row.op.clone(),
-        state: OpState::InFlight {
-            detail: InFlight::VerdictPending,
-        },
-    });
+    let detail = InFlight::VerdictPending;
+    state::announce(sdk, row, OpState::InFlight { detail });
     Ok(())
 }
 
@@ -1179,10 +1189,7 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     }
     row.detail = format!("{detail:?}");
     if state::put(sdk, &row).await.is_ok() {
-        sdk.emit(Event::OpState {
-            op: row.op.clone(),
-            state: OpState::InFlight { detail },
-        });
+        state::announce(sdk, &row, OpState::InFlight { detail });
     }
 }
 

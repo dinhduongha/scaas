@@ -64,6 +64,8 @@ alloy::sol! {
     struct StoredKem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
     function kemKeyAt(bytes32 ua, uint64 version) external view returns (StoredKem kem, bytes sig);
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (StoredKem kem, bytes32 kemPkHash, bytes sig);
+    struct StoredRequest { uint64 kemVersion; bytes32 kemPkHash; uint32 k; bytes aK; bytes sig; }
+    function paymentRequests(bytes32 ua, uint8 family, address token, uint256 from, uint256 n) external view returns (StoredRequest[] requests);
 }
 
 /// The record that shows a registry write landed (read at the chain profile's final block).
@@ -85,9 +87,10 @@ pub(crate) enum Landed {
     Cached(u64),
     /// `paymentKemAt(ua, family, v).kem.scheme != 0`: the payment KEM record published (ZAP-0054; write-once)
     PaymentKem(u8, u64),
-    /// `paymentRequestCount(ua, family, token) > seq`: the token's request `seq` published (ZAP-0054; append-only)
+    /// `paymentRequestCount(ua, family, token) > seq` and the request at `seq` this one ([`request_hash`]): the token's request
+    /// published (ZAP-0054; append-only: another one there keeps the place, OPL §4)
     #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
-    PaymentRequest(u8, [u8; 20], u32),
+    PaymentRequest(u8, [u8; 20], u32, [u8; 32]),
 }
 
 impl Landed {
@@ -100,8 +103,9 @@ impl Landed {
             Landed::MsigUpdate(v, h) => format!("msigUpdate:{v}:{}", crate::op::hex(&h)),
             Landed::Cached(p) => format!("cached:{p}"),
             Landed::PaymentKem(f, v) => format!("paymentKem:{f}:{v}"),
-            Landed::PaymentRequest(f, t, n) => {
-                format!("paymentRequest:{f}:{}:{n}", crate::op::hex(&t))
+            Landed::PaymentRequest(f, t, n, h) => {
+                let (t, h) = (crate::op::hex(&t), crate::op::hex(&h));
+                format!("paymentRequest:{f}:{t}:{n}:{h}")
             }
         }
     }
@@ -122,10 +126,12 @@ impl Landed {
                 Some(Landed::PaymentKem(f.parse().ok()?, v.parse().ok()?))
             }
             Some(("paymentRequest", r)) => {
-                let mut p = r.splitn(3, ':');
-                let (f, t, n) = (p.next()?, p.next()?, p.next()?);
+                let mut p = r.splitn(4, ':');
+                let (f, t, n, h) = (p.next()?, p.next()?, p.next()?, p.next()?);
                 let t = crate::op::unhex(t).ok()?.try_into().ok()?;
-                Some(Landed::PaymentRequest(f.parse().ok()?, t, n.parse().ok()?))
+                let h = crate::op::unhex(h).ok()?.try_into().ok()?;
+                let (f, n) = (f.parse().ok()?, n.parse().ok()?);
+                Some(Landed::PaymentRequest(f, t, n, h))
             }
             _ => None,
         }
@@ -301,7 +307,7 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
             d.extend_from_slice(&word_u64(f.into()));
             d.extend_from_slice(&word_u64(v));
         }
-        Landed::PaymentRequest(f, t, _) => {
+        Landed::PaymentRequest(f, t, ..) => {
             d.extend_from_slice(&word_u64(f.into()));
             d.extend_from_slice(&[0; 12]);
             d.extend_from_slice(&t);
@@ -312,8 +318,26 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
     Bytes::from(d)
 }
 
-/// The second view of `landed` on `ua`, read when the first holds (M3: `msigOf(ua)`, the current structure).
+/// The hash of a payment request's own fields, its signature left out: two signatures of one request are one request.
+#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+pub(crate) fn request_hash(version: u64, kem_pk_hash: &[u8; 32], k: u32, a_k: &[u8]) -> [u8; 32] {
+    let head = [&version.to_be_bytes()[..], kem_pk_hash, &k.to_be_bytes()].concat();
+    scaas_ua::keccak256(&[&head, a_k].concat())
+}
+
+/// The second view of `landed` on `ua`, read when the first holds (M3: `msigOf(ua)`, the current structure; ZAP-0054:
+/// `paymentRequests(..)`, the request at its place).
 pub(crate) fn record_call2(landed: Landed, ua: &[u8; 32]) -> Option<Bytes> {
+    if let Landed::PaymentRequest(family, token, seq, _) = landed {
+        let c = paymentRequestsCall {
+            ua: (*ua).into(),
+            family,
+            token: token.into(),
+            from: U256::from(seq),
+            n: U256::from(1),
+        };
+        return Some(c.abi_encode().into());
+    }
     let Landed::MsigUpdate(..) = landed else {
         return None;
     };
@@ -322,8 +346,16 @@ pub(crate) fn record_call2(landed: Landed, ua: &[u8; 32]) -> Option<Bytes> {
     Some(Bytes::from(d))
 }
 
-/// The second view's answer: the current structure (`msigOf`), its key data's keccak256 the update's; `None` for another shape.
+/// The second view's answer: the current structure (`msigOf`), its key data's keccak256 the update's, or the request at the
+/// place, its fields the write's; `None` for another shape.
 pub(crate) fn record_holds2(landed: Landed, out: &[u8]) -> Option<bool> {
+    if let Landed::PaymentRequest(.., h) = landed {
+        let r = paymentRequestsCall::abi_decode_returns(out).ok()?;
+        let [q] = &r[..] else {
+            return None;
+        };
+        return Some(request_hash(q.kemVersion, &q.kemPkHash.0, q.k, &q.aK) == h);
+    }
     let Landed::MsigUpdate(_, h) = landed else {
         return Some(true);
     };
@@ -361,7 +393,7 @@ pub(crate) fn record_holds(landed: Landed, out: &[u8]) -> Option<bool> {
             let r = paymentKemAtCall::abi_decode_returns(out).ok()?;
             (paymentKemAtCall::abi_encode_returns(&r) == out).then_some(r.kem.scheme != 0)
         }
-        Landed::PaymentRequest(_, _, n) => {
+        Landed::PaymentRequest(_, _, n, _) => {
             (out.len() == 32).then(|| word(out, 0).is_some_and(|w| w > U256::from(n)))
         }
         // `(uint64 version, uint256 enabled, uint256 accepted)`
@@ -1550,6 +1582,7 @@ impl Account {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    hidden: None,
                     relayer_bound: false,
                     gas_limit: Some(quote.gas_limit),
                     signer_kind: None,

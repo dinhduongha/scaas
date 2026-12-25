@@ -204,7 +204,7 @@ async fn reorganised_checkpoint_discarded() {
         }
     };
     let staged = vec![(e(4), "e4".to_owned()), (e(5), "e5".to_owned())];
-    put(None, staged, vec![], ck(&mark)).await.unwrap();
+    put(0, staged, vec![], ck(&mark)).await.unwrap();
     let (held, base) = checkpoint(&s, seed, &scope, TIER).await.unwrap();
     assert_eq!(held, Some(ck(&mark)));
     assert_eq!(
@@ -279,7 +279,7 @@ async fn kept_pages_are_whole_or_none() {
     };
     let leaves: Vec<W> = (0..5_000).map(|i| w(1, i)).collect();
     let spends: Vec<[W; 3]> = (0..4_100).map(|i| [w(2, i), w(3, i), w(4, i)]).collect();
-    let deposits: Vec<[W; 2]> = (0..4_097).map(|i| [w(5, i), w(6, i)]).collect();
+    let deposits: Vec<[W; 3]> = (0..4_097).map(|i| [w(5, i), w(6, i), w(7, i)]).collect();
     let mut all: Vec<Name> = vec![];
     let mut kept = Kept::default();
     // three scans' pages: the short last item written again longer, the full ones left
@@ -439,7 +439,7 @@ async fn replay_rechecks_kept_openings() {
         &scope,
         Commit {
             tier: TIER,
-            base: None,
+            base: 0,
             staged: &first.staged,
             removed: &[],
             next: Checkpoint::of(&mark, BTreeMap::new(), BTreeMap::new()),
@@ -514,6 +514,8 @@ enum Fault {
     Entry(usize),
     /// the scope's index (the checkpoint's publication) fails, nothing written
     Publish,
+    /// a deletion fails
+    Delete,
 }
 
 type OnGet = Box<dyn Fn(&str) + Send>;
@@ -585,6 +587,10 @@ impl SecureStore for Faulty {
         self.inner.put_if(name, prev, bytes, policy).await
     }
     async fn delete(&self, name: String) -> Result<(), StoreError> {
+        if *self.fault.lock().unwrap() == Some(Fault::Delete) {
+            *self.fault.lock().unwrap() = None;
+            return Err(StoreError::Io);
+        }
         self.inner.delete(name).await
     }
     async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
@@ -999,5 +1005,67 @@ async fn replaced_item_stands_until_the_publication() {
             "the winner's"
         );
         assert_eq!(f.entries.load(Ordering::SeqCst), 0, "a loser wrote");
+    }
+}
+
+/// ARCH-POS-0031 "Storage failure": once the names are published, a replaced item whose deletion fails takes nothing back:
+/// the scan is done, and its caller tells its events.
+#[tokio::test(flavor = "multi_thread")]
+async fn failed_deletion_after_publication_is_no_failure() {
+    let f = Faulty::over(MemoryStore::new());
+    let s = sdk_on(f.clone()).await;
+    let scope = Scope::Ua { ua: [4; 32] };
+    prior(&s, &scope).await;
+    f.arm(Fault::Delete);
+    let again = vec![(entries(0, 1)[0].0.clone(), "another".to_owned())];
+    scan_commit(&s, &scope, &again, ck(2)).await.unwrap();
+    assert!(f.fault.lock().unwrap().is_none(), "a deletion failed");
+    assert_eq!(held(&s, &scope).await.0, Some(ck(2)));
+}
+
+/// ZAP-0078: a request issued while a scan reads is kept and costs the scan nothing; an item a scan writes, replaced or
+/// removed since, refuses its commit.
+#[tokio::test(flavor = "multi_thread")]
+async fn request_issued_during_a_scan_keeps_both() {
+    use crate::confidential::pool_store::by_id::{get, put, remove};
+    let issued = Name::Record {
+        kind: 3,
+        key: "issued-1".into(),
+    };
+    let line = Name::Record {
+        kind: 8,
+        key: "line-0".into(),
+    };
+    let entry = entries(0, 1)[0].0.clone();
+    let scope = Scope::Ua { ua: [4; 32] };
+    for (name, removed, want) in [
+        (&issued, false, "Ok"),
+        (&issued, true, "Ok"),
+        (&line, false, "StoreConflict"),
+        (&entry, false, "StoreConflict"),
+        (&entry, true, "StoreConflict"),
+    ] {
+        let s = sdk_on(MemoryStore::new()).await;
+        prior(&s, &scope).await;
+        if removed {
+            put(&s, "main", &scope, name, "was").await.unwrap();
+        }
+        let (_, base) = checkpoint(&s, "main", &scope, TIER).await.unwrap();
+        match removed {
+            true => remove(&s, "main", &scope, name).await.unwrap(),
+            false => put(&s, "main", &scope, name, "now").await.unwrap(),
+        }
+        let staged = entries(5, 1);
+        let c = Commit {
+            tier: TIER,
+            base,
+            staged: &staged,
+            removed: &[],
+            next: ck(2),
+        };
+        let r = commit(&s, "main", &scope, c).await;
+        assert_eq!(r.map_or_else(|e| e.code(), |_| "Ok"), want, "{name:?}");
+        let now = get(&s, "main", &scope, name).await.unwrap();
+        assert_eq!(now.is_none(), removed, "{name:?}");
     }
 }

@@ -12,7 +12,7 @@
 use super::pool::{free, json_bytes, Door as _};
 use super::pool_deposit::{At, Depositor};
 use super::pool_gas::{PoolEntry, PoolFacts};
-use super::pool_notes::{label_source, scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
+use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
 use crate::op::pool_door::{fee0_gateways, Ends, PoolRow};
@@ -20,7 +20,7 @@ use crate::op::{
     dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
 };
 use crate::{Sdk, SdkError};
-use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::wallet::ZetherPoolSpend;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -108,13 +108,10 @@ pub(crate) async fn front(
 }
 
 /// `{depositor, source, nonce}` of the label's deposit record.
-async fn record(at: &At<'_>, depositor: W, label: W) -> Result<(u8, Value), SdkError> {
-    let (uid, token) = (at.chain_uid, at.token);
-    let found = at
-        .sdk
-        .heavy(move || Ok(label_source(&uid, &token, &depositor, &label)));
+fn record(at: &At<'_>, now: &Now, depositor: W, label: W) -> Result<(u8, Value), SdkError> {
+    let made = now.label_source(&at.chain_uid, &at.token, &label);
     // a record whose label its depositor cannot have made
-    let (source, nonce) = found.await?.ok_or(super::pool_read::node_fault())?;
+    let (source, nonce) = made.ok_or_else(super::pool_read::node_fault)?;
     let v = json!({"depositor": hex(&depositor), "source": source, "nonce": nonce});
     Ok((source, v))
 }
@@ -218,10 +215,6 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         &json!({"domain": domain, "ragequit": fields, "record": x.record.1, "shown": shown,
         "by": x.by.by}),
     )?;
-    let sig =
-        x.by.sign(x.at.sdk, |k| Ok(pool_call("poolSignRagequit", &body, k)?))?;
-    let sig: Value = serde_json::from_str(&sig).map_err(|_| SdkError::Internal)?;
-    let signature = sig.get("ua").cloned().ok_or(SdkError::Internal)?;
     let typed = free(
         "poolTypedRagequit",
         &json!({"domain": domain, "fields": fields}),
@@ -269,7 +262,9 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         key_index: alloy::primitives::U256::ZERO,
         target: None,
     };
-    let p = Op::build(x.at.sdk, d, Some((signature, x.by.kind)), reads, None)?;
+    // signed at `submit`, once these terms are confirmed
+    let unsigned = Some((Value::Null, x.by.kind));
+    let p = Op::build(x.at.sdk, d, unsigned, reads, None)?;
     let digest = typed.get("signedDigest").and_then(Value::as_str);
     if Some(p.id().as_str()) != digest {
         return Err(SdkError::Internal);
@@ -294,7 +289,9 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         until: x.f.valid_until_block,
         attempt: None,
     };
-    let kept = p.t.gas_variants.set(variants).is_ok() && p.t.pool.set(row).is_ok();
+    let kept = p.t.gas_variants.set(variants).is_ok()
+        && p.t.pool.set(row).is_ok()
+        && p.t.signs.set(("poolSignRagequit", body)).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
@@ -312,7 +309,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     // a note another deposited: its exit is the cooperative one (ZAP-0046)
     let depositor = now.depositor(&label).filter(|d| *d == by.ua);
     let depositor = depositor.ok_or(SdkError::Argument)?;
-    let record = record(&at, depositor, label).await?;
+    let record = record(&at, &now, depositor, label)?;
     let f = prove(
         &at,
         front.0.creator,
@@ -350,7 +347,7 @@ async fn ragequit_prove(
     if now.depositor(&label) != Some(depositor) {
         return Err(SdkError::Argument);
     }
-    let (_, record) = record(&at, depositor, label).await?;
+    let (_, record) = record(&at, &now, depositor, label)?;
     prove(
         &at,
         t.creator,
@@ -379,6 +376,8 @@ async fn ragequit_sign(
     }
     let value = units(&r.value)?;
     let front = front(&at, &r.key, ENTRY).await?;
+    let (_, _, pool) = evm(sdk, at.chain)?;
+    let (head, _) = crate::op::head(&pool).await?;
     let (_, now) = scanned(sdk, &r.scan).await?;
     let f = r.handoff;
     let other = |_| SdkError::HandoffMismatch;
@@ -390,7 +389,7 @@ async fn ragequit_sign(
         && f.leaf_index < now.kept.leaves.len() as u64
         && !now.spent(&nf)
         && f.amount == value
-        && f.valid_until_block > now.block;
+        && f.valid_until_block > head;
     if !matches {
         return Err(SdkError::HandoffMismatch);
     }
@@ -398,7 +397,7 @@ async fn ragequit_sign(
     verify(&at, front.0.creator, &now, &f)
         .await
         .map_err(other)?;
-    let record = record(&at, by.ua, label).await?;
+    let record = record(&at, &now, by.ua, label)?;
     exit(Exit {
         at: &at,
         by: &by,

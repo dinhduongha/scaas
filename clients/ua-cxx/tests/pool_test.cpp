@@ -343,7 +343,7 @@ static void commands_are_the_facade_list() {
             FAIL("doors " + c.dump());
     }
     EQ(got, names, "the list");
-    EQ(names.size(), 53, "count");
+    EQ(names.size(), 54, "count");
 }
 
 static void refusals_at_the_door() {

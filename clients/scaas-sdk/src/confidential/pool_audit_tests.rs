@@ -14,8 +14,8 @@ use super::*;
 use crate::confidential::pool::rows_tests::load;
 use crate::confidential::pool_read::tests::fake_chain::{serve, Fake};
 use crate::confidential::pool_read::tests::{
-    forget, get, history, hx, is_node_fault, keyed, log, pin_slot, pool_fake, put, sdk_with,
-    token_slots, w32,
+    forget, get, history, hx, is_node_fault, keyed, pin_slot, pool_fake, put, sdk_with,
+    token_slots, trace, w32,
 };
 use crate::vault::store::{MemoryStore, StoreError, StoreLock, StorePolicy, StoredItem};
 use crate::vault::{ImportWords, SecureStore};
@@ -189,9 +189,7 @@ impl A {
         };
         let got = self.s.confidential().zether_anon_audit_scan(r).await;
         assert_eq!(self.store.1.load(SeqCst), before, "the store was used");
-        let sent = log(&self.c);
-        let sent = sent.iter().map(|x| json!([x["method"], x["params"]]));
-        (got, sent.collect())
+        (got, trace(&self.c))
     }
 }
 

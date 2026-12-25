@@ -18,7 +18,7 @@ use super::pool_notes::{open, scanned_k, seal};
 use super::pool_read::{registered, Versions};
 use super::pool_store::{get, names, put, remove, replace, Name, Scope, Shelf};
 use super::words::{add, be, code_within, held_at, map_slot, pad, word, PURPOSE, W};
-use crate::account::{standalone, Landed, RegistryWrite};
+use crate::account::{request_hash, standalone, Landed, RegistryWrite};
 use crate::op::{evm, final_block, hex, unhex, Key, KeyRef, SubmitQuote};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -191,6 +191,10 @@ struct Owed {
     call: ZetherAnonReceiveCall,
     req: ZetherAnonReceiveRequest,
     waits_for: u64,
+    /// what the call's last write lands, written before its operation row: a stop between the two leaves the row to say
+    /// whether the call is done ([`next`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sent: Option<String>,
 }
 
 /// A signed request that did not land yet (ZAP-0077): public data, which anyone may land while the token's count is `seq`.
@@ -460,17 +464,23 @@ struct Plan {
     /// whether a registry the wallet uses lists the version; the pairs it is dedicated to by this call
     listed: bool,
     any: bool,
+    /// the versions of the registries read, in the order of their publication
+    orders: BTreeMap<W, Vec<u64>>,
 }
 
 /// The versions this call publishes, applied to the kept list.
-fn publishes(held: Held, me: &Me<'_>, p: (bool, bool), v1_missing: bool) -> Result<Held, SdkError> {
-    let (listed, any) = p;
+fn publishes(
+    held: Held,
+    me: &Me<'_>,
+    (listed, any, orders): (bool, bool, &BTreeMap<W, Vec<u64>>),
+    v1_missing: bool,
+) -> Result<Held, SdkError> {
     let mut held = held.known_here(any)?;
     if v1_missing {
         held = held.share(1)?;
     }
     match me.pairs()? {
-        Some(pairs) => held.dedicate(me.req.version, &pairs, listed),
+        Some(pairs) => held.dedicate(me.req.version, &pairs, listed, orders),
         // a version of its own published before under a dedication keeps it
         None if listed || !held.pairs(me.req.version).is_empty() => Ok(held),
         None => held.share(me.req.version),
@@ -487,18 +497,21 @@ async fn plan(call: ZetherAnonReceiveCall, me: &Me<'_>) -> Result<Plan, SdkError
     let missing = version != 1 && !has(version);
     let (mut listed, mut any) = (has(version), !facts_here.versions.is_empty());
     // a version's key is one on every chain: what publishes or dedicates one looks at every registry the wallet uses
+    let mut orders = BTreeMap::from([(me.h.chain_uid(), facts_here.order.clone())]);
     if v1_missing || missing || req.dedicate.is_some() {
         let mut others = vec![];
         for (uid, chain) in registries(me.sdk) {
             if uid != me.h.chain_uid() {
-                others.push(facts(me.sdk, &chain, ua, token).await?);
+                let f = facts(me.sdk, &chain, ua, token).await?;
+                orders.insert(uid, f.order.clone());
+                others.push(f);
             }
         }
         listed |= others.iter().any(|f| f.versions.contains_key(&version));
         any |= others.iter().any(|f| !f.versions.is_empty());
     }
     let was = dedications::held(&me.ua_at, &me.h).await?;
-    let held = publishes(was, me, (listed, any), v1_missing)?;
+    let held = publishes(was, me, (listed, any, &orders), v1_missing)?;
     let own = |v: u64| -> Result<W, SdkError> { Ok(me.h.kem_pk_hash(v)?) };
     // the record a request is issued under is this seed's own (ZAP-0053)
     if let Some(hash) = facts_here.versions.get(&version) {
@@ -564,12 +577,12 @@ async fn plan(call: ZetherAnonReceiveCall, me: &Me<'_>) -> Result<Plan, SdkError
         }
         Some(ZetherAnonReceiveStep::PublishRequest { .. }) => {
             let seq = u32::try_from(facts_here.count).map_err(|_| SdkError::Argument)?;
-            Some(Landed::PaymentRequest(FAMILY, token, seq))
+            Some(Landed::PaymentRequest(FAMILY, token, seq, [0; 32]))
         }
         _ => None,
     };
     if let Some(l) = first {
-        if in_flight(me.sdk, &req.chain, &ua, l).await? {
+        if in_flight(me.sdk, &req.chain, &ua, l).await?.is_some() {
             return Err(SdkError::PreparedStale);
         }
     }
@@ -579,6 +592,7 @@ async fn plan(call: ZetherAnonReceiveCall, me: &Me<'_>) -> Result<Plan, SdkError
         facts: facts_here,
         listed,
         any,
+        orders,
     })
 }
 
@@ -648,7 +662,8 @@ async fn write_of(
                 a_k,
                 signature: sig,
             };
-            let l = Landed::PaymentRequest(FAMILY, record.token, seq);
+            let own = request_hash(*version, &record.kem_pk_hash, *k, &record.a_k);
+            let l = Landed::PaymentRequest(FAMILY, record.token, seq, own);
             ("setPaymentRequest", args, l, Some(kept))
         }
         ZetherAnonReceiveStep::Request { .. } => return Err(SdkError::Internal),
@@ -779,10 +794,17 @@ async fn submit(
             call: r.call,
             req: r.req.clone(),
             waits_for: *version,
+            sent: None,
         };
         put(&me.ua_at, &owed_at, &seal_owed(&me.h, &o)?).await?;
         confirmed(sdk).insert(r.group.clone());
         out.owed = Some(r.group.clone());
+    } else if let Some(t) = get(&me.ua_at, &owed_at).await? {
+        let o = Owed {
+            sent: Some(w.landed.name()),
+            ..open_owed(&me.h, &t)?
+        };
+        put(&me.ua_at, &owed_at, &seal_owed(&me.h, &o)?).await?;
     }
     match sdk.account().submit_registry_write(w, quote).await {
         Ok(op) => {
@@ -807,7 +829,7 @@ async fn submit(
 async fn keep_versions(me: &Me<'_>, p: &Plan) -> Result<(), SdkError> {
     let v1 = !p.facts.versions.contains_key(&1);
     dedications::change(&me.ua_at, &me.h, |h| {
-        publishes(h, me, (p.listed, p.any), v1)
+        publishes(h, me, (p.listed, p.any, &p.orders), v1)
     })
     .await
 }
@@ -856,10 +878,22 @@ async fn next(
     let me = Me::of(sdk, at).await?;
     let sealed = get(&me.ua_at, &owed_name(group)).await?;
     let o = open_owed(&me.h, &sealed.ok_or(SdkError::Argument)?)?;
+    // the last write's own row, landed or able to land: the call is done, nothing is offered again
+    if let Some(name) = &o.sent {
+        let rows = crate::op::state::rows(sdk).await?;
+        for r in rows.into_iter().filter(|r| r.batch == *name) {
+            let st = sdk.op().state(r.op).await?;
+            if !st.is_terminal() || matches!(st, crate::op::OpState::Landed { .. }) {
+                remove(&me.ua_at, &owed_name(group)).await?;
+                return Ok(None);
+            }
+        }
+    }
     let here = facts(sdk, &o.req.chain, me.h.ua(), me.h.token()).await?;
     if !here.versions.contains_key(&o.waits_for) {
         let l = Landed::PaymentKem(FAMILY, o.waits_for);
-        if !in_flight(sdk, &o.req.chain, &me.h.ua(), l).await? {
+        let alive = in_flight(sdk, &o.req.chain, &me.h.ua(), l).await?;
+        if alive.is_none() {
             remove(&me.ua_at, &owed_name(group)).await?;
         }
         return Ok(None);
@@ -875,13 +909,25 @@ async fn next(
     }
 }
 
-/// Whether a write of this wallet that lands `l` of `ua` on `chain` may still land.
-async fn in_flight(sdk: &Arc<Sdk>, chain: &str, ua: &W, l: Landed) -> Result<bool, SdkError> {
-    let (name, ua) = (l.name(), hex(ua));
-    let mut alive = false;
+/// The operation of this wallet that writes `l` of `ua` on `chain` (a request at its place, whichever) and may still land.
+async fn in_flight(
+    sdk: &Arc<Sdk>,
+    chain: &str,
+    ua: &W,
+    l: Landed,
+) -> Result<Option<String>, SdkError> {
+    let ua = hex(ua);
+    let same = |b: &str| match (Landed::parse(b), l) {
+        (Some(Landed::PaymentRequest(f, t, n, _)), Landed::PaymentRequest(g, u, m, _)) => {
+            (f, t, n) == (g, u, m)
+        }
+        (of, l) => of == Some(l),
+    };
+    let mut alive = None;
     for r in crate::op::state::rows(sdk).await? {
-        if r.batch == name && r.from == ua && r.chain == chain {
-            alive |= !sdk.op().state(r.op).await?.is_terminal();
+        if same(&r.batch) && r.from == ua && r.chain == chain {
+            let live = !sdk.op().state(r.op.clone()).await?.is_terminal();
+            alive = live.then_some(r.op).or(alive);
         }
     }
     Ok(alive)
@@ -1062,7 +1108,16 @@ async fn published_reads(
         // ponytail: every structure back to the first, within one call's bounds; `ua-rs`'s resumable step takes a longer
         // chain, and a member that is an `msig` itself, once a payee has one
         let mut next = blob;
+        let mut seen = vec![key_ptr];
         while let Some(prev) = next.last_chunk::<20>().filter(|p| **p != [0; 20]) {
+            // no write makes a structure its own ancestor: a node's answer alone does
+            if seen.contains(prev) {
+                return Err(super::pool_read::malformed(
+                    at,
+                    "a cycle of msig structures",
+                ));
+            }
+            seen.push(*prev);
             next = r.code(*prev).await?;
         }
         let members = r.list(map_slot(payee, &be(6)), PUB_CODE_MAX as u64).await?;

@@ -23,6 +23,8 @@ pub use msig::{
     msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister, MsigSlotState, MsigState,
     MsigStructureArgs, MsigUpdatePlan, UpdateMsig,
 };
+#[cfg(feature = "zether-anon")]
+pub(crate) use register::request_hash;
 #[cfg(feature = "evm")]
 pub(crate) use register::{keep, record_call, record_call2, record_holds, record_holds2, Landed};
 #[cfg(feature = "evm")]

@@ -20,3 +20,15 @@ mutants 13 | 6803317af | 0 | 5 of 5 killed (one by its deadline)
 mutants 26, 28, 31 | 115763a41 | 0 | 5, 7, 5: all killed
 mutants 21 | 95bf588fd | 0 | 5 of 5 killed (one of them in a second run)
 mutants 9, 10, 12, 15, 17 | - | not run | the tasks' older lists, for the sharded sweep of Task 35
+mutants 7 | 7bc4b0e92 | - | in part: 21 of the list's 45 have a row (read-by-disagreed-majority survived and two died elsewhere; 70b6eb8ad corrected the test and the two texts, not run again); not run, for the sweep of Task 35: scan-skips-the-lines-digest, scan-rematches-an-unchanged-nullifier, scan-first-match-only, scan-matches-a-gained-nullifier-from-the-checkpoint, scan-later-version-from-the-checkpoint, scan-later-version-not-tried, scan-spend-ordinal-lost, mismatch-drops-every-entry, scan-keeps-no-spend-pages, scan-rereads-spends-for-a-waiting-line, scan-reads-spends-from-a-kept-ordinal, scan-uses-kept-pages-past-a-differing-count, short-read-commits-a-waiting-line, scan-drops-an-entry-above-the-leaf-count, behind-read-discards-the-checkpoint, scan-discarded-keeps-its-cursor, stale-deletes-an-imported-entry, marked-entry-handed-to-a-run, unused-mark-never-cleared, notes-full-tier-spendable, notes-incoming-as-balance, notes-incoming-as-a-line-record, scan-view-of-another-pool, scan-coverage-skips-nonmatch
+mutants of the L3 list 14 | - | not run | vk-terms-watch-only-unsaid, added on this branch: for the same sweep
+
+After the pre-merge review's fixes (2026-12-25), n2304-kmax4096 alone.
+scaas-sdk lib confidential, op, account, admin (P) | db5c303c2 | 0 | 411 passed
+clippy scaas-sdk --all-targets -D warnings (P) | db5c303c2 | 0 |
+clippy scaas-sdk (U), ua-rs, scaas-rpc; wasm32 check with and without the pool | db5c303c2 less the `finalized` read of `op/follow.rs` | 0 |
+ua-rs zether_pool_withdraw; zether_pool_display, pqz_pool_typed (list J's baselines) | 6d3a7663b | 0 | 16 passed; green
+forge PoolWithdrawHidden | 6d3a7663b | 0 | 12 passed
+scaas-cli cli | db5c303c2 less the same read | 0 | 37 passed
+mutants G, H, I, J | scratch commits of the same tree | 0 | 5 of 5, 9 of 9, 13 of 13, 6 of 6 killed at their last run (H: one survived the first run; I: four survived or did not load at first, one more was cut while it compiled: tests and texts corrected, run again)
+the wrappers' suites (X-1, X-2) | - | not run | CI's

@@ -198,7 +198,7 @@ class WalletPool(PoolRows):
         names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block[: block.index("\n];")])
         lst = json.loads(W.pool_commands())
         self.assertEqual([c["name"] for c in lst], names)
-        self.assertEqual(len(names), 53)
+        self.assertEqual(len(names), 54)
         self.assertEqual(len(set(names)), len(names))
         for c in lst:
             self.assertTrue(c["doors"] and c["doors"] & ~15 == 0, c)

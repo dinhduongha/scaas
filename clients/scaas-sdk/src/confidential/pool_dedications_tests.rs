@@ -306,3 +306,22 @@ fn payment_notice_follows_the_count() {
         assert_eq!(payment_notice(count, latest, signed), want, "{what}");
     }
 }
+
+/// ZAP-0078: a version this wallet dedicates keeps the shared ones its chain listed before it, each chain its own; one
+/// dedicated already is no shared one.
+#[test]
+fn dedicated_version_keeps_the_earlier_shared_ones() {
+    let held = Held::default()
+        .confirm(&[e(&A, &U, 2)], &on(&[(A, &[1, 2, 3])]))
+        .unwrap();
+    let orders = BTreeMap::from([(A, vec![1, 2, 3]), (B, vec![3])]);
+    let pairs = [(A, T), (B, U)];
+    let got = held.dedicate(7, &pairs, false, &orders).unwrap();
+    for (chain, listed, want) in [(A, &[1, 2, 3, 7][..], vec![1, 3]), (B, &[3, 7], vec![3])] {
+        let uses = got.uses(&chain, &on(&[(chain, listed)])[&chain]);
+        let Some((7, ZetherAnonVersionUse::Dedicated { earlier, .. })) = uses.last() else {
+            panic!("{uses:?}");
+        };
+        assert_eq!(*earlier, want);
+    }
+}

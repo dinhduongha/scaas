@@ -6,7 +6,6 @@
 //! replaced self-relay transaction are none of them an end (the signed operation is public and may still land).
 use super::state::{self, Row};
 use super::{dec, evm, final_block, nonce_call, unhex, InFlight, Op, OpState};
-use crate::events::Event;
 use crate::SdkError;
 use alloy::primitives::{Address, B256, U256};
 use alloy::rpc::types::Filter;
@@ -281,10 +280,7 @@ impl Op {
                         OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
                     }
                     state::put(&sdk, &row).await?;
-                    sdk.emit(Event::OpState {
-                        op: row.op.clone(),
-                        state: now.clone(),
-                    });
+                    state::announce(&sdk, &row, now.clone());
                 }
                 Ok(now)
             })
@@ -344,6 +340,16 @@ fn own_record(
     Ok(same && delivered)
 }
 
+/// Whether the delivery records of `s` reach the change of its spend `i`: they rise with their leaves, or
+/// there are no more.
+#[cfg(feature = "zether-anon")]
+fn delivered_by(s: &crate::confidential::pool_read::Since, i: usize) -> bool {
+    use crate::confidential::pool_read::{change_index, RUN};
+    let at = s.spends.get(i).map(|(_, r)| change_index(r));
+    // fewer than a run of them: the list's end
+    s.deliveries.last().map(|d| d.0) >= at || (s.deliveries.len() as u64) < RUN
+}
+
 /// How a Zether pool entry stands at one final block (ZAP-0077 "When an operation ends"): told from the pool's records past
 /// its prepare, its depositor's own counters and the block alone, never from a gateway.
 #[cfg(feature = "zether-anon")]
@@ -355,6 +361,10 @@ pub(crate) enum Ended {
     /// an ASP post whose slot has left the ring: state no longer tells whose root took its `seq`
     Passed,
     Live,
+    /// told by no record of these, and the pool has more; with its withdraw's spend at this place of them, whose delivery record
+    /// is still to come
+    More,
+    Further(usize),
 }
 
 #[cfg(feature = "zether-anon")]
@@ -402,6 +412,9 @@ pub(crate) fn ended(
         Ends::Withdraw { nf, .. } => {
             let nf = w(nf)?;
             if let Some(i) = s.spends.iter().position(|d| d.0 == nf) {
+                if s.next.is_some() && !delivered_by(s, i) {
+                    return Ok(Ended::Further(i));
+                }
                 return Ok(match own_record(&p.ends, s, i)? {
                     true => Ended::Landed,
                     false => Ended::Consumed,
@@ -423,6 +436,10 @@ pub(crate) fn ended(
             false
         }
     };
+    // its record may be one of those not read yet: neither a counter nor a block says it is not there
+    if s.next.is_some() {
+        return Ok(Ended::More);
+    }
     Ok(match absent {
         true => Ended::Consumed,
         false if block > p.until => Ended::Expired,
@@ -446,29 +463,47 @@ async fn pool_state(
         Ends::Deposit { ua, .. } => unhex(ua)?.try_into().map_err(|_| SdkError::Internal)?,
         _ => [0; 32],
     };
-    let (ua, from) = (&ua, p.from);
-    let deliveries = p.attempt.as_ref().map(|a| a.deliveries);
-    let read = |choice| {
+    let ua = &ua;
+    let read = |choice, from| {
         pool.read_at_block(choice, Purpose::Plain, move |at| async move {
-            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from, deliveries)
-                .await?;
+            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from).await?;
             Ok::<_, ReadError>((s, at.number, format!("{:#x}", at.hash)))
         })
     };
-    let a = read(choice).await?;
+    let mut from = crate::confidential::pool_read::LookFrom {
+        deposit: p.from.0,
+        spend: p.from.1,
+        delivery: p.attempt.as_ref().map(|a| a.deliveries),
+    };
     let strict = pool.pool().policy() == Policy::StrictMajority;
-    if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
-        return Ok(OpState::InFlight {
-            detail: detail_of(&row.detail),
-        });
-    }
-    let (mut s, mut block, mut hash) = a.value;
-    let mut e = ended(&p, &s, block)?;
-    // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`
-    if !matches!(e, Ended::Landed | Ended::Live) && strict && choice != BlockChoice::Finalized {
-        (s, block, hash) = read(BlockChoice::Finalized).await?.value;
-        e = ended(&p, &s, block)?;
-    }
+    let mut choice_now = choice;
+    // a run of the records since the prepare at a time, each a read of its own at a block no older: records are only added, so
+    // one that was not among those read before never is
+    let (mut e, block, hash) = loop {
+        let a = read(choice_now, from).await?;
+        if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
+            return Ok(OpState::InFlight {
+                detail: detail_of(&row.detail),
+            });
+        }
+        let (s, block, hash) = a.value;
+        let e = ended(&p, &s, block)?;
+        match (e, s.next) {
+            (Ended::More, Some(next)) => from = next,
+            (Ended::Further(i), Some(next)) => {
+                let spend = from.spend + i as u64;
+                from = crate::confidential::pool_read::LookFrom { spend, ..next };
+            }
+            // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`
+            _ if strict
+                && !matches!(e, Ended::Landed | Ended::Live)
+                && choice_now != BlockChoice::Finalized =>
+            {
+                choice_now = BlockChoice::Finalized;
+            }
+            _ => break (e, block, hash),
+        }
+    };
     if let (Ended::Passed, Ends::AspRoot { root, seq }) = (e, &p.ends) {
         let own = [unhex(root)?, U256::from(*seq).to_be_bytes::<32>().to_vec()].concat();
         let filter = Filter::new()
@@ -503,7 +538,7 @@ async fn pool_state(
         Ended::Landed => OpState::Landed { block, hash },
         Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
         Ended::Expired => OpState::Expired { basis },
-        Ended::Live => OpState::InFlight {
+        Ended::Live | Ended::More | Ended::Further(_) => OpState::InFlight {
             detail: detail_of(&row.detail),
         },
     })
@@ -591,6 +626,17 @@ async fn registry_state(
     if let Some(s) = first.landed() {
         return Ok(s);
     }
+    // append-only: this write can no longer take its place, whatever its transaction does
+    if first.other && first.decisive {
+        let strict = pool.pool().policy() == Policy::StrictMajority;
+        let last = scaas_rpc::pool::BlockChoice::Finalized;
+        // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`
+        if !strict || choice == last || record_at(pool, row, last).await?.other {
+            return Ok(OpState::Consumed {
+                basis: crate::events::Basis::of(strict),
+            });
+        }
+    }
     let in_flight = |detail| OpState::InFlight { detail };
     Ok(match native_state(pool, row, choice).await {
         OpState::Landed { .. } => in_flight(InFlight::TxIncluded),
@@ -614,6 +660,8 @@ async fn registry_state(
 #[cfg(feature = "account")]
 struct RecordRead {
     holds: bool,
+    /// another payment request holds the place of this one
+    other: bool,
     block: u64,
     hash: String,
     decisive: bool,
@@ -683,19 +731,23 @@ async fn record_of(
                 ))
             };
             let mut holds = record_holds(landed, &out).ok_or_else(bad)?;
+            let there = holds;
             // M3: an update's structure too, at the same block
             if let (true, Some(c2)) = (holds, record_call2(landed, &ua)) {
                 let out = pool.call_at(&at, registry, c2).await?;
                 holds = record_holds2(landed, &out).ok_or_else(bad)?;
             }
-            Ok::<_, ReadError>((holds, at.number, format!("{:#x}", at.hash)))
+            let placed = matches!(landed, crate::account::Landed::PaymentRequest(..));
+            let other = placed && there && !holds;
+            Ok::<_, ReadError>((holds, other, at.number, format!("{:#x}", at.hash)))
         })
         .await?;
     let strict = pool.pool().policy() == Policy::StrictMajority;
     let decisive = strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
-    let (holds, block, hash) = a.value;
+    let (holds, other, block, hash) = a.value;
     Ok(RecordRead {
         holds,
+        other,
         block,
         hash,
         decisive,
@@ -785,6 +837,59 @@ mod ended_tests {
             assert_eq!(at(8, 0, vec![], UNTIL), Ended::Consumed);
             assert_eq!(at(7, 0, vec![], UNTIL + 1), Ended::Expired);
         }
+    }
+
+    /// ZAP-0077 over a look that ends before the pool's records do: nothing is said to be absent; a spend whose delivery record
+    /// is past the look waits for it; one whose change's leaf the look reached is told.
+    #[test]
+    fn a_look_that_is_not_the_last_says_nothing_is_absent() {
+        use crate::confidential::pool_read::{Change, LookFrom, RUN};
+        let next = LookFrom {
+            deposit: RUN,
+            spend: RUN,
+            delivery: Some(RUN),
+        };
+        let part = |deliveries: Vec<(u64, [u8; 32])>, spends: Vec<([u8; 32], [u8; 32])>| Since {
+            changes: vec![Change::default(); spends.len()],
+            spends,
+            deliveries,
+            send_counter: 8,
+            pool_nonce: 8,
+            next: Some(next),
+            ..Since::default()
+        };
+        let deposit = Ends::Deposit {
+            ua: hex(&[1; 32]),
+            label: hex(&[2; 32]),
+            leaf: hex(&[3; 32]),
+            hidden: false,
+            counter: 7,
+        };
+        assert_eq!(of(deposit, &part(vec![], vec![]), UNTIL + 1), Ended::More);
+        let withdraw = Ends::Withdraw {
+            nf: hex(&[1; 32]),
+            leaf: hex(&[0; 32]),
+            fee: 0,
+            amount: Some(0),
+            credit: None,
+            delivery: Some(hex(&[6; 32])),
+        };
+        let mut r = [0; 32];
+        // kind 1, its change at leaf 1000
+        (r[31], r[30], r[29]) = (1, 0xe8, 3);
+        let to = |last: u64| {
+            let deliveries = (last - RUN + 1..=last).map(|i| (i, [6; 32])).collect();
+            let s = part(deliveries, vec![([1; 32], r)]);
+            of(withdraw.clone(), &s, 1)
+        };
+        assert_eq!(to(999), Ended::Further(0));
+        assert_eq!(to(1000), Ended::Landed);
+        let few = part(vec![(1, [6; 32])], vec![([1; 32], r)]);
+        assert_eq!(
+            of(withdraw.clone(), &few, 1),
+            Ended::Consumed,
+            "no more of them"
+        );
     }
 
     /// ZAP-0077: a withdraw by its nullifier's record in every public field of its own build, each changed alone: a record

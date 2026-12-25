@@ -17,10 +17,9 @@ use super::pool_deposit::{
 };
 use super::pool_gas::{PoolEntry, PoolFacts};
 use super::pool_notes::{
-    keep_paid, label_source, open, scanned, seal, Now, Paid, ZetherAnonNoteRef,
-    ZetherAnonScanRequest,
+    keep_paid, open, scanned_with_head, seal, Now, Paid, ZetherAnonNoteRef, ZetherAnonScanRequest,
 };
-use super::pool_read::{audited, head_roots, terms, Audited, HeadRoots, HIDDEN};
+use super::pool_read::{audited, terms, Audited, HeadRoots, HIDDEN};
 use super::pool_store::{get, put, Name, Scope, Shelf};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
@@ -210,6 +209,15 @@ pub(crate) async fn keep(sdk: &Arc<Sdk>, p: &Prepared, op: &str) -> Result<(), S
     put(&shelf, &choice_name(op), &seal(&h, CHOICE_RECORD, &choice)?).await
 }
 
+/// The hidden set whose note `p` spends, whose row the session alone keeps (ZAP-0078); none for a main set's and for any
+/// other operation (a signed one is a main set's: `Sdk::open_seed`). `WalletLocked`: the set is no longer open.
+pub(crate) fn hidden_set(sdk: &Sdk, p: &Prepared) -> Result<Option<String>, SdkError> {
+    match p.t.choice.get() {
+        Some(k) => super::pool::hidden_id(sdk, &k.choice.scan.seed),
+        None => Ok(None),
+    }
+}
+
 /// The choice kept with the row `row`, in the wallet of this session that made it; none: no open one did.
 async fn kept(sdk: &Arc<Sdk>, row: &Row) -> Result<Option<Choice>, SdkError> {
     let at = At::of(sdk, &row.chain, &row.contract)?;
@@ -264,9 +272,22 @@ struct Group {
 impl Group {
     async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Group, SdkError> {
         let op = Op { sdk: sdk.clone() };
+        let all = rows_of(sdk, id).await?;
+        let mut states = vec![];
+        for r in &all {
+            states.push(op.state(r.op.clone()).await?);
+        }
+        // one nullifier: an attempt whose own look came before the block that ended another one is looked at again
+        let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
+        if states.iter().any(over) {
+            for (r, st) in all.iter().zip(&mut states) {
+                if !st.is_terminal() {
+                    *st = op.state(r.op.clone()).await?;
+                }
+            }
+        }
         let mut rows = vec![];
-        for r in rows_of(sdk, id).await? {
-            let st = op.state(r.op.clone()).await?;
+        for (r, st) in all.into_iter().zip(states) {
             let mut row = state::row(sdk, &r.op).await?;
             let job = match st.is_terminal() || row.state == "imported" {
                 true => Job::Unasked,
@@ -477,19 +498,19 @@ async fn build(
         .await?
         .with_quote(sdk, at.chain, &signer, at.token)
         .await?;
-    let (h, now) = scanned(sdk, &scan).await?;
-    // the note's own refusals wait for the head's read: a request less would tell
+    let (h, mut now) = scanned_with_head(sdk, &scan).await?;
+    // --- and nothing asked from here: the head was read before the scan matched anything, whatever the note ---
+    let mut head = now.head.take().ok_or(SdkError::Internal)?;
     let live = now.live(&c.note);
     let position = live.as_ref().ok().map(|l| l.position);
     let label_at = live.as_ref().ok().and_then(|l| {
         let i = now.kept.deposits.iter().position(|d| d[0] == l.label)?;
         u64::try_from(i).ok()
     });
-    let deposit = (t.association == CHAIN_DERIVED).then(|| label_at.unwrap_or(0));
-    let (chain, token) = (at.chain, &scan.token);
-    let below = &now.kept.leaves;
-    let head = head_roots(sdk, chain, token, &now.cursor, below, position, deposit).await?;
-    // --- and nothing asked from here ---
+    let deposit = label_at.filter(|_| t.association == CHAIN_DERIVED);
+    // a store another scan moved on since: the head's read does not start where these pages end
+    let follow = head.follow(&now.kept.leaves, position, deposit);
+    follow.map_err(|_| SdkError::VaultFormat)?;
     let door = match &group {
         None => confirmed(doors, c.relayers.first().ok_or(SdkError::Argument)?)?,
         Some(g) => doors
@@ -526,17 +547,26 @@ async fn build(
     };
     c.position = Some(s.position);
     c.rest = rest;
+    let copy = auditor_copy(&c, &aud)?;
     let until = head.block.checked_add(c.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
     let out = prove(
         &at,
         h,
-        (&now, &head, &aud),
+        (&now, &head, &aud, copy),
         (&c, &s, &door),
         t.creator,
         until,
     )
     .await?;
+    // another operation's attempts over the same note, still able to land (ZAP-0059)
+    let nf = text(out.pointer("/out").ok_or(SdkError::Internal)?, "nf")?.to_owned();
+    let mut others = state::rows(sdk).await?;
+    others.retain(|r| {
+        let same = matches!(r.pool.as_ref().map(|p| &p.ends), Some(Ends::Withdraw { nf: n, .. }) if *n == nf);
+        let own = |g: &Group| attempt(r).is_some_and(|a| a.group == g.id);
+        same && !r.terminal() && !group.as_ref().is_some_and(own)
+    });
     finish(Built {
         at: &at,
         ua,
@@ -549,6 +579,8 @@ async fn build(
         reads,
         signer,
         link: aud.link,
+        copy,
+        others,
         facts: PoolFacts {
             association: t.association,
             creator: t.creator,
@@ -561,11 +593,25 @@ async fn build(
     })
 }
 
+/// Whether a hidden payout carries the auditor's copy (ZAP-0077's `auditorCopy`); none of a public one, whose amount all read.
+fn auditor_copy(c: &Choice, aud: &Audited) -> Result<Option<bool>, SdkError> {
+    let Payout::Hidden { auditor, .. } = &c.payout else {
+        return Ok(None);
+    };
+    let mode = match (&aud.key, aud.full) {
+        (None, _) => 0,
+        (_, true) => 1,
+        _ => 2,
+    };
+    let key = aud.key.as_ref().map(|(k, _)| k.as_slice());
+    auditor_on(mode, key, *auditor).map(Some)
+}
+
 /// The proof, off the runtime's own threads: `ua-rs` holds the payee's terms and its amount to what it builds.
 async fn prove(
     at: &At<'_>,
     h: ZetherPoolSpend,
-    (now, head, aud): (&Now, &HeadRoots, &Audited),
+    (now, head, aud, copy): (&Now, &HeadRoots, &Audited, Option<bool>),
     (c, s, door): (&Choice, &Spend, &Door),
     creator: bool,
     until: u64,
@@ -576,18 +622,17 @@ async fn prove(
         .key
         .as_ref()
         .map(|(key, epoch)| json!({"key": hex(key), "epoch": epoch, "full": aud.full}));
+    #[cfg(test)]
+    if let Ok(mut proved) = at.sdk.proved_auditor.lock() {
+        *proved = json!(auditor);
+    }
     let payout = match &c.payout {
         Payout::Public(leg) => {
             json!({"public": {"leg": match leg { ZetherAnonLeg::Public => 1, ZetherAnonLeg::Zether => 2 }}})
         }
-        Payout::Hidden { y_rcpt, auditor } => {
-            let mode = match (&aud.key, aud.full) {
-                (None, _) => 0,
-                (_, true) => 1,
-                _ => 2,
-            };
-            let key = aud.key.as_ref().map(|(k, _)| k.as_slice());
-            json!({"hidden": {"yRcpt": y_rcpt, "auditorCopy": auditor_on(mode, key, *auditor)?}})
+        Payout::Hidden { y_rcpt, .. } => {
+            let copy = copy.ok_or(SdkError::Internal)?;
+            json!({"hidden": {"yRcpt": y_rcpt, "auditorCopy": copy}})
         }
     };
     let shown = c
@@ -625,6 +670,10 @@ struct Built<'a> {
     reads: crate::op::Reads,
     signer: KeyRef,
     link: bool,
+    /// a hidden payout's: whether the auditor reads its amount
+    copy: Option<bool>,
+    /// the rows of other operations over this note that may still land
+    others: Vec<Row>,
     facts: PoolFacts,
     group: Option<Group>,
 }
@@ -792,6 +841,9 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
             "an own account that sends it is public: the chain ties that account to this withdrawal",
         ),
     ];
+    if let Some(copy) = b.copy {
+        out.push(line("auditor", if copy { "include" } else { "omit" }));
+    }
     match &c.confirmed {
         None => out.push(line("payee", "self")),
         Some(p) => {
@@ -803,6 +855,10 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
                 named("payee.k", &p.k.to_string()),
                 named("payee.aK", &p.a_k),
                 line("payee.amount", &c.rest.to_string()),
+                line(
+                    "payee.rest",
+                    "the rest of the note leaves the pool in the same transaction",
+                ),
             ]);
         }
     }
@@ -816,7 +872,7 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
     }
     let whole = !hidden && c.amount.checked_add(d.fee) == Some(b.s.v);
     let source = match (whole, depositor) {
-        (true, Some(u)) => label_source(&b.at.chain_uid, &b.at.token, &u, &b.s.label),
+        (true, Some(_)) => b.now.label_source(&b.at.chain_uid, &b.at.token, &b.s.label),
         _ => None,
     };
     if source.is_some_and(|(s, _)| s == HIDDEN) {
@@ -825,15 +881,18 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
             "the whole note in public shows what its hidden deposit hid: its amount",
         ));
     }
-    if let Some(g) = &b.group {
-        for (r, ..) in g.live() {
-            let paid = r.pool.as_ref().and_then(|p| p.paid.as_ref());
-            let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
-            out.push(line(
-                &format!("live.{}", attempt(r).map_or(0, |a| a.n)),
-                &format!("still able to land: relayer {relayer}, fee {fee}"),
-            ));
-        }
+    let live = b.group.iter().flat_map(Group::live);
+    let live = live.map(|(r, ..)| (format!("live.{}", attempt(r).map_or(0, |a| a.n)), r));
+    let others = b.others.iter().enumerate();
+    // one note, one nullifier: at most one of them and this one lands
+    let others = others.map(|(i, r)| (format!("live.other.{i}"), r));
+    for (name, r) in live.chain(others) {
+        let paid = r.pool.as_ref().and_then(|p| p.paid.as_ref());
+        let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
+        out.push(line(
+            &name,
+            &format!("still able to land: relayer {relayer}, fee {fee}"),
+        ));
     }
     Ok(out)
 }
@@ -873,7 +932,7 @@ async fn again(
             c.amount = units(&w)?;
         }
     }
-    let p = build(sdk, c, Some(group.clone())).await?;
+    let p = Box::pin(build(sdk, c, Some(group.clone()))).await?;
     earlier(sdk, &group, &p).await?;
     Ok(p)
 }
@@ -979,7 +1038,7 @@ async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
         rest: 0,
         scan: r.scan,
     };
-    build(sdk, c, None).await
+    Box::pin(build(sdk, c, None)).await
 }
 
 impl super::Confidential {

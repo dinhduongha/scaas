@@ -523,7 +523,7 @@ impl ZetherPoolSpend {
         let y_a = args
             .auditor
             .filter(|_| args.auditor_link || copy)
-            .map(|au| (*au.key, au.epoch));
+            .map(|au| *au.key);
         let (leg, y_rcpt) = match args.payout {
             WithdrawPayout::Public { leg } => (leg, None),
             WithdrawPayout::Hidden { y_rcpt, .. } => (0, Some(*y_rcpt)),
@@ -549,8 +549,9 @@ impl ZetherPoolSpend {
                 None => [0; 32],
             },
             y_rcpt,
-            y_a: y_a.map(|y| y.0),
-            key_epoch: y_a.map_or(0, |y| y.1),
+            y_a,
+            // the token's auditor epoch, with the copy or without it: the contract absorbs it either way
+            key_epoch: args.auditor.map_or(0, |au| au.epoch),
             credit_copy: copy,
         };
         let id = 8 * u8::from(hidden)

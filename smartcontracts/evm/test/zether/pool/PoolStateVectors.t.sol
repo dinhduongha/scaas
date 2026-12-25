@@ -1546,9 +1546,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
 
     /// The request's `auditor`: `t`'s auditor key, in the histories whose hidden deposits carry the copy.
     function _copyFor(address t) internal view returns (string memory) {
-        return audited
-            ? string.concat(',"auditor":{', _s("key", vm.toString(NormalZetherToken(t).auditorKey())), "}")
-            : "";
+        return
+            audited ? string.concat(',"auditor":{', _s("key", vm.toString(NormalZetherToken(t).auditorKey())), "}") : "";
     }
 
     /// `t`'s auditor key replaced by the first seed's Zether key of `account`, for `epoch`.

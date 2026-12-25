@@ -38,7 +38,7 @@ TASKS["12"] = [
     ("ded-elsewhere-shown-as-shared", [(_D, "None if any => ZetherAnonVersionUse::DedicatedElsewhere,", "None if any && false => ZetherAnonVersionUse::DedicatedElsewhere,")], _ISS, "dedication_decides_the_issuance"),
     ("ded-unconfirmed-shown-as-shared", [(_D, "None if self.confirmed && self.known.contains(v) => {", "None if self.confirmed => {")], _ISS, "dedication_decides_the_issuance"),
     ("ded-earlier-names-a-dedicated-version", [(_D, ".filter(|v| !dedicated.contains(v))", ".filter(|_| true)")], _POINT, "dedication_point_is_display_data"),
-    ("ded-earlier-names-later-versions", [(_D, ".take_while(|v| *v != r.version)", ".filter(|v| *v != r.version)")], _POINT, "dedication_point_is_display_data"),
+    ("ded-earlier-names-later-versions", [(_D, ".take_while(|v| *v != version)", ".filter(|v| *v != version)")], _POINT, "dedication_point_is_display_data"),
     ("notice-published-at-count-zero", [(_D, "latest.filter(|_| count > 0)", "latest.or(Some(0))")], _NOTE, "nothing"),
     # the list in clear in the store
     ("ded-list-kept-in-clear", [(_D, "    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())\n}\n\n/// The list this wallet keeps", "    let _ = sealed;\n    Ok(hex(&plain))\n}\n\n/// The list this wallet keeps"), (_D, "    let r = on_handle(\n        h,\n        \"poolOpenRecord\",\n        &json!({\"recordType\": KIND, \"uaScope\": true, \"record\": sealed}),\n    )?;", "    let _ = h;\n    let r = json!({\"plaintext\": sealed});")], _KEPT, "the list sealed"),

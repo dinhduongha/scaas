@@ -123,7 +123,7 @@ pub(crate) enum List {
     Leaves,
     /// each spend record's `nf`, record word and `withdrawMemos[nf]`
     Spends,
-    /// each deposit's label and depositor
+    /// each deposit's label, its depositor and its record's third word with `excluded` cleared
     Deposits,
 }
 
@@ -133,12 +133,24 @@ impl List {
         match self {
             List::Leaves => ("l", 1),
             List::Spends => ("s", 3),
-            List::Deposits => ("d", 2),
+            List::Deposits => ("d", 3),
         }
     }
 }
 
 impl Name {
+    /// Whether a scan writes it: every item but the records other calls keep (ZAP-0074's types, a line's two excepted).
+    fn scanned(&self) -> bool {
+        let Name::Record { kind, .. } = self else {
+            return true;
+        };
+        [
+            super::pool_notes::DEPOSIT_RECORD,
+            super::pool_notes::LINE_RECORD,
+        ]
+        .contains(kind)
+    }
+
     fn text(&self) -> Result<String, SdkError> {
         let ok =
             |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
@@ -314,6 +326,10 @@ struct Index {
     /// published with the names it covers
     #[serde(default)]
     ckpts: BTreeMap<String, String>,
+    /// raised by every write a scan reads ([`Name::scanned`]): what a [`commit`] compares, so a request issued while a scan
+    /// reads costs it nothing
+    #[serde(default)]
+    scans: u64,
 }
 
 /// A final checkpoint (ZAP-0056 "Checkpoints"; ARCH-POS-0031 "Delivery coverage"): the final block it was read at
@@ -357,6 +373,9 @@ pub(crate) struct Checkpoint {
     pub excluded: Option<String>,
     /// the end of the token's pause at the block (unix seconds), past or not; none: not paused
     pub paused_until: Option<u64>,
+    /// the highest `k` a received note used, per payment KEM version, a note a ragequit ended since included: the default
+    /// of the next request (ZAP-0077 "a restore never issues a paid `k` again")
+    pub used: BTreeMap<u64, u32>,
     /// [`lines_digest`] of the scope's live and waiting lines at the commit
     pub lines_digest: String,
     /// [`names_digest`] of the scope at the commit
@@ -432,6 +451,7 @@ impl Checkpoint {
             reads: BTreeSet::new(),
             excluded: None,
             paused_until: None,
+            used: BTreeMap::new(),
             lines_digest: lines_digest(std::iter::empty()),
             names_digest: names_digest(std::iter::empty()),
         }
@@ -565,6 +585,7 @@ pub(crate) async fn replace<T>(
             .map_err(io)?;
         let old = ix.names.insert(text.clone(), item.clone());
         ix.rev = prev.map_or(1, |r| r.saturating_add(1));
+        ix.scans += u64::from(name.scanned());
         match write(at.sdk, &at.index(), prev, &ix).await {
             Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,
             r => {
@@ -599,6 +620,7 @@ pub(crate) async fn remove(at: &Shelf<'_>, name: &Name) -> Result<(), SdkError> 
             return Ok(());
         };
         ix.rev = prev.map_or(1, |r| r.saturating_add(1));
+        ix.scans += u64::from(name.scanned());
         match write(at.sdk, &at.index(), prev, &ix).await {
             Err(StoreError::Conflict) => continue,
             r => r.map_err(io)?,
@@ -620,7 +642,10 @@ pub(crate) struct Stored<'a> {
     /// each name and the item that holds it (a hidden set's: the key of its session)
     items: BTreeMap<String, String>,
     ckpts: BTreeMap<String, String>,
-    pub base: Option<u64>,
+    pub base: u64,
+    /// the index's store revision: how many writes the scope had
+    #[cfg(test)]
+    pub rev: Option<u64>,
 }
 
 /// What `at` keeps now.
@@ -628,7 +653,9 @@ pub(crate) async fn stored<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError
     let of = |items, ix: Option<Index>| Stored {
         at,
         items,
-        base: ix.as_ref().map(|i| i.rev),
+        base: ix.as_ref().map_or(0, |i| i.scans),
+        #[cfg(test)]
+        rev: ix.as_ref().map(|i| i.rev).filter(|r| *r > 0),
         ckpts: ix.map(|i| i.ckpts).unwrap_or_default(),
     };
     if let Some(id) = &at.hidden {
@@ -645,10 +672,8 @@ pub(crate) async fn stored<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError
     }
     // the anchor rule before the stored revision is read (a write that failed after publishing it)
     at.sdk.store.settle().await.map_err(io)?;
-    let (mut ix, rev) = index(at).await?;
-    let mut out = of(std::mem::take(&mut ix.names), Some(ix));
-    out.base = rev;
-    Ok(out)
+    let (mut ix, _) = index(at).await?;
+    Ok(of(std::mem::take(&mut ix.names), Some(ix)))
 }
 
 impl Stored<'_> {
@@ -693,7 +718,7 @@ impl Stored<'_> {
 /// `next` in place of the stored one.
 pub(crate) struct Commit<'a> {
     pub tier: &'a str,
-    pub base: Option<u64>,
+    pub base: u64,
     pub staged: &'a [(Name, String)],
     pub removed: &'a [Name],
     /// the checkpoint, sealed by the handle whose scan it is
@@ -720,11 +745,11 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
         return at.session(id, |s| {
             let ix = s.get(&at.index()).map(|t| serde_json::from_str::<Index>(t));
             let ix = ix.transpose().map_err(|_| SdkError::VaultFormat)?;
-            if ix.as_ref().map(|i| i.rev) != c.base {
+            let mut ix = ix.unwrap_or_default();
+            if ix.scans != c.base {
                 return Err(SdkError::StoreConflict);
             }
-            let mut ix = ix.unwrap_or_default();
-            ix.rev = ix.rev.saturating_add(1);
+            ix.scans += 1;
             ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
             let ix = serde_json::to_string(&ix).map_err(|_| SdkError::Internal)?;
             for t in &removed {
@@ -741,7 +766,7 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
     }
     let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
     let (mut ix, prev) = index(at).await?;
-    if prev != c.base {
+    if ix.scans != c.base {
         return Err(SdkError::StoreConflict);
     }
     let (mut fresh, mut old) = (vec![], vec![]);
@@ -761,6 +786,7 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
     old.extend(removed.iter().filter_map(|t| ix.names.remove(t)));
     ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
     ix.rev = ix.rev.saturating_add(1);
+    ix.scans += 1;
     match write(at.sdk, &at.index(), prev, &ix).await {
         Err(StoreError::Conflict) => {
             discard(at.sdk, &fresh).await;
@@ -768,9 +794,8 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
         }
         r => r.map_err(io)?,
     }
-    for i in old {
-        at.sdk.store.delete(i).await.map_err(io)?;
-    }
+    // published: an item no index names any more, whose deletion failing takes nothing back
+    discard(at.sdk, &old).await;
     Ok(())
 }
 
@@ -803,7 +828,7 @@ const SEGMENT: usize = 4_096;
 pub(crate) struct Kept {
     pub leaves: Vec<W>,
     pub spends: Vec<[W; 3]>,
-    pub deposits: Vec<[W; 2]>,
+    pub deposits: Vec<[W; 3]>,
 }
 
 /// How many positions of each list ([`Kept`]'s order).
@@ -878,7 +903,7 @@ pub(crate) async fn kept_pages(
     Ok(Some(Kept {
         leaves,
         spends: spends.as_chunks::<3>().0.to_vec(),
-        deposits: deposits.as_chunks::<2>().0.to_vec(),
+        deposits: deposits.as_chunks::<3>().0.to_vec(),
     }))
 }
 

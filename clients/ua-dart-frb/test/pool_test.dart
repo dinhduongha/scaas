@@ -559,7 +559,7 @@ void main() {
       if (d == 0 || (d & ~15) != 0) fail_('doors ${canon(c)}');
     }
     eq([for (final c in list) c['name']], names, 'the list');
-    eq(names.length, 53, 'count');
+    eq(names.length, 54, 'count');
     done();
   });
 
@@ -1646,12 +1646,12 @@ void main() {
         'kemPkHash': hash,
         'zeroLimit': hash == zeros(32),
       };
-      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', {
-        'record': r,
-        'registered': hx(pk.kemPkHash()),
-        'shown': shown,
-      }, h);
+      final body = {'record': r, 'registered': hx(pk.kemPkHash()), 'shown': shown, 'count': 1};
+      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', body, h);
       eq(st5, '', 'request $hash');
+      // another count than the record's `seq` signs nothing
+      final (st5b, _) = await spendCmd(s, 'poolSignPaymentRequest', merge(body, {'count': 2}), h);
+      eq(st5b, 'Argument', 'another count $hash');
       verifies(
         'paymentRequest $hash',
         dart_ua.paymentKemPurpose,

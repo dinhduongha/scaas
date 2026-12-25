@@ -17,6 +17,9 @@ use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/request_counts.rs"]
+mod request_counts;
+
 type Word = [u8; 32];
 
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
@@ -734,14 +737,16 @@ fn group_published_request_row() {
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
         // row 12: a `seq` that is not the token's current count
-        assert_eq!(
-            (
-                sign_group_request(&set, &reg, &request_terms(&set), set.seq + 1, &by).err(),
-                count()
-            ),
-            (Some(Error::Argument), 0),
-            "group pubreq: another count, native {with_native}"
-        );
+        for at in [set.seq - 1, set.seq + 1] {
+            assert_eq!(
+                (
+                    sign_group_request(&set, &reg, &request_terms(&set), at, &by).err(),
+                    count()
+                ),
+                (Some(Error::Argument), 0),
+                "group pubreq: count {at}, native {with_native}"
+            );
+        }
         // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
         let k0 = PaymentRequestRecord {
             k: 0,
@@ -767,6 +772,29 @@ fn group_published_request_row() {
         }
         assert_eq!(count(), 2, "group pubreq: two signed, native {with_native}");
     }
+}
+
+/// ZAP-0054 through the JSON door: an `msig` slot and a cosigner sign a request at the token's current count alone.
+#[test]
+fn group_request_at_the_count_alone() {
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, false);
+    let ua = derive_ua(0x0120, &kd, false).unwrap();
+    let h = w.zether_pool_spend(ua, CHAIN_UID, TOKEN).unwrap();
+    let r = request_record(&h, w.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash());
+    let index = index_of(&kd, &ua_of(&a));
+    request_counts::at_the_count_alone(&r, &kd, index, |cmd, body| {
+        let handles = PoolHandles {
+            signers: &[&a],
+            ua: Some(&a),
+            ..PoolHandles::default()
+        };
+        pool_call(cmd, body, &handles)
+    });
 }
 
 /// ZAP-0075's custody row: the `msig`, the member and the role shown besides the record decoded from the named fields;

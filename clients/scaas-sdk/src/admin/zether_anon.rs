@@ -18,7 +18,6 @@ use crate::op::{addr20, dec, evm, field, hex, Draft, KeyRef, Op, Prepared, Revie
 use crate::wallet::ops::{id32, Envelope};
 use crate::wallet::{NativeQuote, NativeSend};
 use crate::{Sdk, SdkError};
-use scaas_ua::facade::zether_pool::cmd::pool_call;
 use scaas_ua::wallet::{sign_exclude, ExcludeShown, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -205,8 +204,16 @@ pub(crate) fn sign(
 }
 
 async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepared>, SdkError> {
+    // the first post is 1: a row of 0 would have no slot in the ring to be looked for
+    if r.seq == 0 {
+        return Err(SdkError::Argument);
+    }
     let at = At::of(sdk, &r.chain, &r.token)?;
     let by = Depositor::of(&at, &r.key).await?;
+    // the ASP is a registered UA: a native or a Zether key signs no root (`poolSignAspRoot` refuses it, at `submit` only)
+    if by.by.get("ua").is_none() {
+        return Err(SdkError::Argument);
+    }
     let (t, reads) = front(&at, &r.key, "mtxPoolSetAspRoot").await?;
     if t.association != NAMED_ASP {
         return Err(SdkError::Argument);
@@ -216,9 +223,6 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
     let shown = json!({"root": root, "seq": r.seq, "token": hex(&at.token)});
     let ask = |v: Value| crate::confidential::pool::json_bytes(&v);
     let body = ask(json!({"domain": at.domain(), "fields": fields, "shown": shown, "by": by.by}))?;
-    let sig = by.sign(sdk, |k| Ok(pool_call("poolSignAspRoot", &body, k)?))?;
-    let sig: Value = serde_json::from_str(&sig).map_err(|_| SdkError::Internal)?;
-    let signature = sig.get("ua").cloned().ok_or(SdkError::Internal)?;
     let typed = crate::confidential::pool::free(
         "poolTypedAspRoot",
         &json!({"domain": at.domain(), "fields": fields}),
@@ -242,7 +246,9 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
         key_index: alloy::primitives::U256::ZERO,
         target: None,
     };
-    let p = Op::build(sdk, d, Some((signature, by.kind)), reads, None)?;
+    // signed at `submit`, once these terms are confirmed
+    let unsigned = Some((Value::Null, by.kind));
+    let p = Op::build(sdk, d, unsigned, reads, None)?;
     if typed.get("signedDigest").and_then(Value::as_str) != Some(p.id().as_str()) {
         return Err(SdkError::Internal);
     }
@@ -261,7 +267,9 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
         until: r.valid_until_block,
         attempt: None,
     };
-    let kept = p.t.gas_variants.set(variants).is_ok() && p.t.pool.set(row).is_ok();
+    let kept = p.t.gas_variants.set(variants).is_ok()
+        && p.t.pool.set(row).is_ok()
+        && p.t.signs.set(("poolSignAspRoot", body)).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 

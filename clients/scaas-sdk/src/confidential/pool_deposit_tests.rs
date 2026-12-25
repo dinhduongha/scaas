@@ -14,7 +14,7 @@ use crate::confidential::pool_notes::{
 use crate::confidential::pool_read::tests::fake_chain::{Fake, CHAIN_ID};
 use crate::confidential::pool_read::tests::{
     forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot, publish, put as put_word,
-    register, serve,
+    register, serve, trace,
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be};
@@ -32,7 +32,7 @@ fn w(h: &str) -> W {
 }
 
 /// `w` with its byte field `label` holding `v`.
-fn with_field(mut w: W, label: &str, v: u64) -> W {
+pub(crate) fn with_field(mut w: W, label: &str, v: u64) -> W {
     let (_, _, byte, width) = pin_row(label);
     let (byte, width) = (byte as usize, width as usize);
     w[32 - byte - width..32 - byte].copy_from_slice(&v.to_be_bytes()[8 - width..]);
@@ -259,6 +259,10 @@ impl D {
         put_word(c, &t, &keyed("deposits[V].ref", &label), &r);
         let x = with_field([0; 32], "deposits[V].leafIndex", at);
         let x = with_field(x, "deposits[V].source", if hidden { 1 } else { 2 });
+        let x = match hidden {
+            true => with_field(x, "deposits[V].sendCounter", counter),
+            false => x,
+        };
         put_word(c, &t, &keyed("deposits[V].leafIndex", &label), &x);
         let mut counters = with_field(counters, "nextIndex", at + 1);
         counters = with_field(counters, "rootCount", 1);
@@ -556,7 +560,7 @@ async fn deposit_ends_on_the_chains_state_alone() {
 }
 
 /// The Zether account 0 of the seed holding `amount` of the pool's token at auditor mode `mode`.
-fn zether_account(d: &D, amount: u64, mode: u8) {
+pub(crate) fn zether_account(d: &D, amount: u64, mode: u8) {
     let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
     let k = set
         .wallet
@@ -619,7 +623,7 @@ fn zether_account(d: &D, amount: u64, mode: u8) {
     put_word(c, reg, &rec, &r);
 }
 
-async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
+pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
     let c = d.r.api();
     let all = c.zether_anon_relayers("local".into(), d.r.token.clone());
     ZetherAnonDepositHidden {
@@ -637,6 +641,25 @@ async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
         table_bits: Some(18),
         bound_bits: Some(20),
     }
+}
+
+/// ZAP-0077 "When an operation ends", ZAP-0056 (5): a look over more records than a run takes goes on to the end, so a deposit
+/// behind that many of others is landed, and never consumed by its counter alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_past_a_run_of_records() {
+    use crate::confidential::pool_read::RUN;
+    let d = D::new("lineage_bundle", "final").await;
+    let p = d.r.api().zether_anon_deposit_public(d.public(1000)).await;
+    let p = p.unwrap();
+    let op = d.send(&p).await;
+    let (c, t) = (&d.r.c, d.r.token.to_ascii_lowercase());
+    let len = pin_slot("depositLabels.length");
+    let n = field_at(&get(c, &t, &len), "depositLabels.length");
+    put_word(c, &t, &len, &be(n + 2 * RUN));
+    d.later();
+    assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
+    d.land(&p, None);
+    assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
 }
 
 /// ZAP-0077's hidden-deposit row: the proof pays the confirmed gateway the token's fee, is posted there alone and lands.
@@ -700,10 +723,7 @@ async fn hidden_deposit_requests_equal_for_every_outcome() {
         forget(&d.r.c);
         let r = api.zether_anon_deposit_hidden(q).await;
         assert_eq!(r.is_ok(), ok, "{:?}", r.map(|_| ()));
-        let t: Vec<Value> = log(&d.r.c)
-            .iter()
-            .map(|x| json!([x["method"], x["params"]]))
-            .collect();
+        let t: Vec<Value> = trace(&d.r.c);
         traces.push(t);
     }
     assert!(!traces[0].is_empty());
@@ -750,7 +770,7 @@ async fn held(d: &D, uas: &[W]) -> (Vec<Option<u64>>, usize) {
     for ua in uas {
         let shelf = at.shelf(&d.r.seed, &set, *ua).unwrap();
         let kept = crate::confidential::pool_store::stored(&shelf).await;
-        out.push(kept.unwrap().base);
+        out.push(kept.unwrap().rev);
     }
     let rows = crate::op::state::rows(&d.r.s).await.unwrap();
     (out, rows.len())
