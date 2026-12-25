@@ -246,9 +246,11 @@ pub use pool::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNot
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "zether")]
 pub use pool::{
-    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
-    RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, PoolTaxCredit,
+    PoolTaxPaid, ReceivedCredit, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
+#[cfg(feature = "zether")]
+pub use pool::{PoolTaxArgs, PoolTaxPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes};
 #[cfg(feature = "pqz")]
 pub use pqz_group::{
     BackupWarning, ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup,
@@ -314,7 +316,7 @@ pub(crate) use {
 };
 
 use crate::UAError;
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use kem::kem_pk_check;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use policy::metatx_sig;

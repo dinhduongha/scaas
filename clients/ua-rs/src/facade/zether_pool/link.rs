@@ -63,7 +63,43 @@ pub struct LinkRead {
     pub credit: LinkCredit,
 }
 
+/// The auditor's copies of a taxed payment from the pool (ZPX-0012): each leg's UA with its own amount, in leg order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaxedCopies {
+    pub nf: Word,
+    /// Of the auditor's key every copy is under.
+    pub key_epoch: u32,
+    /// `absent` on every leg for a payment without the copies.
+    pub legs: Vec<(Word, LinkCredit)>,
+}
+
 impl ZetherKey {
+    /// The copies of a kind-4 spend, whose link record [`Self::pool_link_read`] reads as any spend's (it has no copy there): `words`
+    /// the `poolTaxedCopies` request (the location, `nf`, `creditWords` / `blob`, `taxWords` / `envelopeBlob`, `modes`,
+    /// `auditorKeyWords`, the device's `tableBits` / `boundBits`). `Argument` for another record, epoch or key, before the key is
+    /// used; not used either for a payment without the copies.
+    pub fn pool_taxed_copies(&self, words: &Value) -> Result<TaxedCopies> {
+        let y = decode_point::<Bls12381>(&self.y()).map_err(|_| Error::Argument)?;
+        let p = state::prepare("poolTaxedCopies", words, &y).map_err(|_| Error::Argument)?;
+        let t = p.pool_taxed().ok_or(Error::Argument)?;
+        let copies = if t.auditor_on {
+            let r =
+                self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(|_| Error::Argument))?;
+            let c = r.get("copies").and_then(Value::as_array);
+            c.ok_or(Error::Argument)?
+                .iter()
+                .map(copy_of)
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            vec![LinkCredit::Absent; t.parties.len()]
+        };
+        Ok(TaxedCopies {
+            nf: t.nf,
+            key_epoch: t.key_epoch,
+            legs: t.parties.iter().copied().zip(copies).collect(),
+        })
+    }
+
     /// `zetherPoolLinkRead` on this auditor handle: `words` the `poolLink` words request (the location, the spend's
     /// `index` and words, `linkWords` / `linkBlob`, `creditWords` / `blob`, `modes`, `auditorKeyWords`, the device's
     /// `tableBits` / `boundBits`), `labels` the `poolDeposits` labels the caller holds.

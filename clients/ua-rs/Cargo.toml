@@ -564,6 +564,30 @@ required-features = ["pqz"]
 name = "tax_build"
 required-features = ["pqz", "vectors"]
 
+# the taxed payment from a Zether balance: the builder over the build read (ZTX-0003 to ZTX-0005, ZTX-0016)
+[[test]]
+name = "ztax_build"
+required-features = ["zether", "vectors"]
+
+# a Zether key's signature of its own invoice (CLI-QR-0002, ZTX-0003)
+[[test]]
+name = "ztax_invoice"
+required-features = ["zether", "vectors"]
+
+# its readers: a receiver's credits, the seller's check, the sender's recovery (ZTX-0003, ZTX-0005, ZTX-0023)
+[[test]]
+name = "ztax_read"
+required-features = ["zether", "vectors"]
+
+# the taxed payment from the Zether pool: the builder over a note, and the kind-4 branches of the readers (ZPX-0004, ZPX-0012)
+[[test]]
+name = "zpool_tax_build"
+required-features = ["zether", "vectors"]
+
+[[test]]
+name = "zpool_tax_read"
+required-features = ["zether", "vectors"]
+
 # the process's one sealer of PQZ openings (CTR-PQZ-0040); a file of its own: it fills the table
 [[test]]
 name = "pqz_sealer"

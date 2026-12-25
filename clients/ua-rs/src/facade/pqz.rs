@@ -105,6 +105,10 @@ pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
 mod tax_rebuild;
 pub(crate) mod token_key;
+pub use super::tax_read::{
+    HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
+    TaxPayment, TermsRead,
+};
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
@@ -119,12 +123,9 @@ pub use tax_blob::{
     BlobRefusal, FeeBlob, MainBlob, PoolTerms, ReferenceKeys, SentAt, SentTax, SharedFee,
     StoredEnvelope, TaxedBlob,
 };
-pub use tax_build::{
-    HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,
-};
+pub use tax_build::{PayEnvelope, ProvenTax, TaxShown};
 pub use tax_read::{
-    AuditorRead, BuildRead, KemLatest, KeyCache, KeyEntry, KeyRecord, PartyRead, PaymentKemRead,
-    PaymentKemRecord, Served, TaxError, TermsRead, TokenKeyClass,
+    AuditorRead, BuildRead, KeyCache, KeyEntry, KeyRecord, PartyRead, TaxError, TokenKeyClass,
 };
 pub use tax_rebuild::{
     FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,

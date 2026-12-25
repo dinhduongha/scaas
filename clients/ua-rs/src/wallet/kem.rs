@@ -152,7 +152,7 @@ pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encaps
 
 /// `KemCheck` for a `kem_pk` that [`kem_encaps`] refuses (scheme, length, modulus, a small-order `pk_X`): an encapsulation to
 /// it under fixed coins, thrown away. Nothing is sealed under them.
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn kem_pk_check(kem_pk: &[u8]) -> Result<()> {
     encaps(kem_pk, &[1; 32], &[1; 32]).map(drop)
 }
@@ -343,6 +343,13 @@ impl PaymentKemKey {
     /// `keccak256(kemPk)`.
     pub fn kem_pk_hash(&self) -> [u8; 32] {
         crate::keccak256(&self.kem.kem_pk)
+    }
+    /// `f` on the 96-byte seed, inside the store that holds it.
+    #[cfg(feature = "zether")]
+    pub(crate) fn with_seed<T>(&self, f: impl FnOnce(&[u8; 96]) -> T) -> Result<T> {
+        self.kem
+            .secret
+            .with(|s| Ok(f(s.try_into().map_err(|_| Error::Argument)?)))?
     }
     /// The reference in this recipient's envelope of a taxed payment's main blob (PTX-0011). `Ok(None)`, "no envelope", for every
     /// failure of the envelope itself, alike; its caller changes nothing it sends by it. `Argument`: a key of another family,

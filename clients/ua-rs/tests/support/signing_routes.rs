@@ -14,6 +14,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("bls_multi.rs", "verify_sig", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("bls_multi.rs", "member_sign", "c", "sees no struct: the bls12381-multi primitive over a finished uaMessage, the caller's secret"),
     ("facade/zether.rs", "sign_payment_kem_record", "a", "checked call (KemVersionShown), the Zether UA's Schnorr"),
+    ("facade/pay_request.rs", "sign_pay_request", "a", "checked call (CLI-QR-0002): the PaymentRequest it built itself of the invoice's fields, the Zether UA's Schnorr"),
     ("facade/pqz/cosign.rs", "cosign", "a", "checked call (CLI-SGN-0089, CosignTerms): op 1's or op 7's PqzAuth it built itself; refuses both families' pool structs and POOL_SINK (pool_struct)"),
     ("facade/pqz/tax.rs", "sign_member", "a", "checked call (PTX-0042, TaxTerms): PqzTaxAuth alone, against Expect::PqzTaxPayment, the body and the proof hashed itself"),
     ("facade/pqz/tax_build.rs", "sign", "a", "checked call (PTX-0032, PTX-0042, TaxShown): the PqzTaxAuth of its own built payment; refuses POOL_SINK"),

@@ -725,7 +725,10 @@ fn recover_returns_no_secret() {
         kept,
         stale,
         credits,
+        taxed,
+        paid,
     } = &out;
+    assert!(taxed.is_empty() && paid.is_empty(), "no taxed payment");
     assert!(stale.is_empty());
     assert_eq!(credits.len(), 2, "a's two credits");
     let mut words: Vec<Word> = Vec::new();

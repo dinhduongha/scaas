@@ -29,6 +29,7 @@ use crate::facade::pool_door::{
     structures, u64v, with_record_signer, F, MEMBERS_MAX,
 };
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
+use crate::facade::zether_tax::SentReference;
 use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
@@ -782,7 +783,30 @@ fn recover_json(o: &RecoverOut) -> Value {
         .iter()
         .map(|c| json!({"nf": hx(&c.nf), "w": amount_json(&c.w)}))
         .collect();
-    json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits})
+    let taxed: Vec<Value> = o
+        .taxed
+        .iter()
+        .map(|c| {
+            json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
+                "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|w| hx(&w)), "taxClass": c.tax_class,
+                "payId": hx(&c.pay_id), "envelope": c.envelope.as_ref().map(|(v, e)| json!({"kemVersion": v, "bytes": hx(e)}))})
+        })
+        .collect();
+    let reference = |r: &SentReference| match r {
+        SentReference::NoEnvelope => json!("none"),
+        SentReference::Unavailable => json!("unavailable"),
+        SentReference::Opened(r) => json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}),
+    };
+    let paid: Vec<Value> = o
+        .paid
+        .iter()
+        .map(|p| {
+            json!({"nf": hx(&p.nf), "payee": hx(&p.payee), "taxAccount": hx(&p.tax_account),
+                "feePayee": p.fee_payee.map(|w| hx(&w)), "taxClass": p.tax_class, "payId": hx(&p.pay_id),
+                "split": p.split.each_ref().map(amount_json), "references": p.references.each_ref().map(reference)})
+        })
+        .collect();
+    json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits, "taxed": taxed, "paid": paid})
 }
 
 fn export_json(e: &ViewKeyExport) -> Value {

@@ -44,9 +44,9 @@ type WithdrawProver<'a> = &'a dyn Fn(
 /// What the build does to an in-pool transfer's sealed change before its hash enters the statement (the payee's
 /// `a_k` given): nothing in the product ([`no_memo_change`]); under `vectors`, `state.json`'s creator memo sealed under
 /// another key (zether-pool L3 controller call 20s).
-type MemoHook<'a> = &'a dyn Fn(&mut SealedDelivery, &Word) -> Result<()>;
+pub(super) type MemoHook<'a> = &'a dyn Fn(&mut SealedDelivery, &Word) -> Result<()>;
 
-fn no_memo_change(_: &mut SealedDelivery, _: &Word) -> Result<()> {
+pub(super) fn no_memo_change(_: &mut SealedDelivery, _: &Word) -> Result<()> {
     Ok(())
 }
 
@@ -193,22 +193,7 @@ impl Withdrawal {
         let mut put = |k: &str, v: Value| {
             w.as_object_mut().map(|m| m.insert(k.into(), v));
         };
-        let link = o.link.unwrap_or(LinkBytes {
-            c_a: [0; 128],
-            d_a: [0; 128],
-            ccp: [0; 128],
-            a1: [0; 128],
-            a2: [0; 128],
-            a3: [0; 128],
-            z_l: [0; 32],
-            z_t: [0; 32],
-            z_r0: [0; 32],
-            z_r1: [0; 32],
-            pok: [0; 224],
-        });
-        let link = json!({"cA": g1_value(&link.c_a), "dA": g1_value(&link.d_a), "cCp": g1_value(&link.ccp),
-            "a1": g1_value(&link.a1), "a2": g1_value(&link.a2), "a3": g1_value(&link.a3), "zL": to_hex(&link.z_l),
-            "zT": to_hex(&link.z_t), "zR0": to_hex(&link.z_r0), "zR1": to_hex(&link.z_r1), "pok": pok_value(&link.pok)});
+        let link = link_value(o.link.as_ref());
         let delivery = delivery_value(self.delivery.as_ref());
         let proof = to_hex(&o.proof);
         let Some(c) = &o.credit else {
@@ -230,6 +215,26 @@ impl Withdrawal {
                 "zT": to_hex(&c.z_t), "zR0": to_hex(&c.z_r0), "zR1": to_hex(&c.z_r1), "pok": pok_value(&c.pok)},
             "delivery": delivery, "link": link, "proof": proof})
     }
+}
+
+/// `ZetherPoolAuditorLink`'s named fields, all zero without a link.
+pub(super) fn link_value(link: Option<&LinkBytes>) -> Value {
+    let link = link.copied().unwrap_or(LinkBytes {
+        c_a: [0; 128],
+        d_a: [0; 128],
+        ccp: [0; 128],
+        a1: [0; 128],
+        a2: [0; 128],
+        a3: [0; 128],
+        z_l: [0; 32],
+        z_t: [0; 32],
+        z_r0: [0; 32],
+        z_r1: [0; 32],
+        pok: [0; 224],
+    });
+    json!({"cA": g1_value(&link.c_a), "dA": g1_value(&link.d_a), "cCp": g1_value(&link.ccp),
+            "a1": g1_value(&link.a1), "a2": g1_value(&link.a2), "a3": g1_value(&link.a3), "zL": to_hex(&link.z_l),
+            "zT": to_hex(&link.z_t), "zR0": to_hex(&link.z_r0), "zR1": to_hex(&link.z_r1), "pok": pok_value(&link.pok)})
 }
 
 /// `index + 2^32·poolId` as a word (`poolId` has 222 bits, ZAP-0006).
@@ -263,6 +268,14 @@ fn leaf_at(from: &TreeState, pages: &[&[u8]], index: u32) -> Result<Word> {
         .ok_or(Error::Argument)?;
     let words: Vec<&[u8; 32]> = pages.iter().flat_map(|p| p.as_chunks::<32>().0).collect();
     Ok(**words.get(at).ok_or(Error::Argument)?)
+}
+
+/// A note to spend: its path, itself, its owner and diversifier.
+pub(super) struct SpentNote {
+    path: [Word; 32],
+    pub(super) note: Note,
+    owner: Word,
+    d: Zeroizing<Word>,
 }
 
 impl ZetherPoolSpend {
@@ -365,19 +378,13 @@ impl ZetherPoolSpend {
         )
     }
 
-    /// [`ZetherPoolSpend::withdraw`]'s one path: the seal's draws from `rng` (the product's the OS), the proof by `prover`.
-    fn withdraw_with(
+    /// The note a withdraw of `args` spends (its payout not read), after every check of it, the pool and the payee. The caller
+    /// holds the secret's lease.
+    pub(super) fn opened(
         &self,
-        keys: &PoolKeys,
         args: &WithdrawArgs<'_>,
         shown: Option<&TransferShown>,
-        rng: &mut impl RngCore,
-        prover: WithdrawProver<'_>,
-        memo: MemoHook<'_>,
-    ) -> Result<Withdrawal> {
-        // review cx-F-6 (T21 L82, CLI-UAL-0009): `ask`, `nk` and `ρ` are copied out of the seed's guard and proved after
-        // it; the lease, taken before the first guard, keeps `lock()` waiting until the proof and the copies' wipe
-        let _lease = self.secret.lease();
+    ) -> Result<SpentNote> {
         let dm = args.domain;
         if dm.chain_uid != self.chain_uid || dm.contract != self.token {
             return Err(Error::Argument);
@@ -393,10 +400,33 @@ impl ZetherPoolSpend {
             Some(p) => (*p, leaf_at(args.from, args.pages, args.index)?),
             None => page_leaf(args.from, args.pages, args.index)?,
         };
-        let (note, a, d) = self.opening(&args.opening, args.index, &leaf)?;
+        let (note, owner, d) = self.opening(&args.opening, args.index, &leaf)?;
         if note.passed && (!args.creator || args.payee.is_some()) {
             return Err(Error::Argument);
         }
+        Ok(SpentNote {
+            path,
+            note,
+            owner,
+            d,
+        })
+    }
+
+    /// The witness of the spent note `o` and, for an in-pool transfer, its sealed change, whose amount is the shown one.
+    pub(super) fn spent(
+        &self,
+        args: &WithdrawArgs<'_>,
+        shown: Option<&TransferShown>,
+        o: SpentNote,
+        rng: &mut impl RngCore,
+        memo: MemoHook<'_>,
+    ) -> Result<(WithdrawWitBytes, Option<SealedDelivery>)> {
+        let SpentNote {
+            path,
+            note,
+            owner,
+            d,
+        } = o;
         let change = note
             .v
             .checked_sub(args.amount)
@@ -407,7 +437,7 @@ impl ZetherPoolSpend {
         }
         let pool_id = zether_prover::pool::pool_id(&self.chain_uid, &self.token);
         let pos = position(&pool_id, args.index)?;
-        let owner2 = args.payee.map_or(a, |r| r.a_k);
+        let owner2 = args.payee.map_or(owner, |r| r.a_k);
         let (ask, nk, rho2, rho2_free) = self.with_seed(|ps| {
             let nk = self.nk(ps)?;
             let nf = h2(tag::NF, if args.creator { &note.rho } else { &nk }, &pos)?;
@@ -440,6 +470,48 @@ impl ZetherPoolSpend {
             }
             None => None,
         };
+        let (asp_path, asp_index) = match args.association {
+            Some(p) => (p.siblings, p.position),
+            None => ([[0; 32]; 32], 0),
+        };
+        let wit = WithdrawWitBytes {
+            v: note.v,
+            w: args.amount,
+            label: note.label,
+            ask: *ask,
+            d: *d,
+            nk: *nk,
+            rho: *note.rho,
+            rho2: *rho2,
+            path,
+            index: args.index,
+            asp_path,
+            asp_index,
+            passed: note.passed,
+            x: args.payee.is_some(),
+            a2: args.payee.map_or([0; 32], |r| r.a_k),
+            rho2_free: *rho2_free,
+        };
+        Ok((wit, sealed))
+    }
+
+    /// [`ZetherPoolSpend::withdraw`]'s one path: the seal's draws from `rng` (the product's the OS), the proof by `prover`.
+    fn withdraw_with(
+        &self,
+        keys: &PoolKeys,
+        args: &WithdrawArgs<'_>,
+        shown: Option<&TransferShown>,
+        rng: &mut impl RngCore,
+        prover: WithdrawProver<'_>,
+        memo: MemoHook<'_>,
+    ) -> Result<Withdrawal> {
+        // review cx-F-6 (T21 L82, CLI-UAL-0009): `ask`, `nk` and `ρ` are copied out of the seed's guard and proved after
+        // it; the lease, taken before the first guard, keeps `lock()` waiting until the proof and the copies' wipe
+        let _lease = self.secret.lease();
+        let opened = self.opened(args, shown)?;
+        let (wit, sealed) = self.spent(args, shown, opened, rng, memo)?;
+        let dm = args.domain;
+        let pool_id = zether_prover::pool::pool_id(&self.chain_uid, &self.token);
         let hidden = matches!(args.payout, WithdrawPayout::Hidden { .. });
         let copy = match (args.payout, args.auditor) {
             (WithdrawPayout::Hidden { auditor_copy, .. }, Some(au)) => au.full || auditor_copy,
@@ -480,28 +552,6 @@ impl ZetherPoolSpend {
             y_a: y_a.map(|y| y.0),
             key_epoch: y_a.map_or(0, |y| y.1),
             credit_copy: copy,
-        };
-        let (asp_path, asp_index) = match args.association {
-            Some(p) => (p.siblings, p.position),
-            None => ([[0; 32]; 32], 0),
-        };
-        let wit = WithdrawWitBytes {
-            v: note.v,
-            w: args.amount,
-            label: note.label,
-            ask: *ask,
-            d: *d,
-            nk: *nk,
-            rho: *note.rho,
-            rho2: *rho2,
-            path,
-            index: args.index,
-            asp_path,
-            asp_index,
-            passed: note.passed,
-            x: args.payee.is_some(),
-            a2: args.payee.map_or([0; 32], |r| r.a_k),
-            rho2_free: *rho2_free,
         };
         let id = 8 * u8::from(hidden)
             + 4 * u8::from(args.creator)

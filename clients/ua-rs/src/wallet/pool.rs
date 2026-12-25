@@ -43,6 +43,7 @@ mod deposit;
 mod hidden;
 use super::issue;
 mod kept;
+mod pay_tax;
 mod ragequit;
 mod recover;
 mod scan;
@@ -70,14 +71,15 @@ pub use kept::{
     POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
     POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
+pub use pay_tax::{PoolTaxArgs, PoolTaxPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes};
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(feature = "vectors")]
 pub use recover::vectors_pool_word_reads;
 pub use recover::{
-    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
-    RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, PoolTaxCredit,
+    PoolTaxPaid, ReceivedCredit, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
 pub use scan::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNote, ScanOut};
 pub use signed::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};

@@ -22,7 +22,12 @@
 //! ([`RecoveredLine::from`]); only a head of unknown value holds its root's position. The received hidden
 //! credits (ZAP-0053 (3)): each kind-3 spend's credit record to the UA's key, read from its storage words by
 //! zether-prover `state`'s `poolCredit` (prepared before any key, as the transfers), `w` by the Zether key, else the `w` of
-//! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller). UNAUDITED.
+//! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller).
+//!
+//! **A taxed payment** (kind 4, ZPX-0012) is followed on the note side as a kind-3 spend. Its record's words (`state`'s
+//! `poolTaxed`) give a receiver its own leg alone, `unknown` without the Zether key and never the spend's `w`, which is the
+//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A kind-4 spend on
+//! a line without its [`PoolTaxPaid`] is a taxed payment whose details are not recovered. UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
     Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
@@ -32,8 +37,12 @@ use super::{canonical, h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpen
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
-use crate::wallet::{Error, Result};
+use crate::facade::zether_tax::{PayRef, Receiver, SentReference};
+use crate::wallet::{from_hex, Error, PaymentKemKey, Result};
 use ::zether_pool::poseidon::tag;
+use ::zether_pool::sigma::Domain;
+use ::zether_pool::tax_bytes::recover_tax_spend_bytes;
+use ::zether_pool::tax_ctx::{KemAt, LeafPage, SpendEntry, TaxedEntry};
 use ark_ff::{BigInteger, PrimeField};
 use rand_core::OsRng;
 use serde_json::Value;
@@ -41,6 +50,9 @@ use zeroize::Zeroizing;
 use zether_prover::curve::{decode_point, Bls12381};
 use zether_prover::pool::{h_pool_bytes, label, DepositSource};
 use zether_prover::state;
+use zether_prover::tax_build::{
+    open_envelope, Envelope, EnvelopeContext, Role, FAMILY_ZETHER_POOL,
+};
 
 /// A `poolDeposits` record as read (ZAP-0010): `ref` is a hidden deposit's `entryRef`, a public one's `denomination (u64)
 /// ‖ salt (16)`; `source` 1 hidden, 2 public.
@@ -106,7 +118,8 @@ pub struct RecoverInput<'a> {
     pub transfers: &'a [Value],
     /// The credits to the UA (ZAP-0053 (3)): each zether-prover `state`'s `poolCredit` request (the location, `nf` of a
     /// kind-3 record of `spends`, `creditWords` and, on commit-reveal, `blob`, the device's `tableBits` / `boundBits`),
-    /// its `Y_rcpt` the UA's `Y`: `R_w` is rebuilt from the slots of `poolCredits[nf]`, never taken as bytes.
+    /// its `Y_rcpt` the UA's `Y`: `R_w` is rebuilt from the slots of `poolCredits[nf]`, never taken as bytes. For the `nf` of
+    /// a kind-4 record the request is `poolTaxed`'s, of the UA's own payments and of those that pay it.
     pub credits: &'a [Value],
     pub zether_y: Option<&'a [u8]>,
     pub versions: &'a [u64],
@@ -305,13 +318,108 @@ pub struct ReceivedCredit {
     pub w: PoolAmount,
 }
 
-/// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received.
+/// A credit of a taxed payment from the pool (ZPX-0012): the reader's own leg, and of the others only their public parties.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PoolTaxCredit {
+    pub nf: Word,
+    pub receiver: Receiver,
+    /// That leg's: `N`, `T` or `F`.
+    pub amount: PoolAmount,
+    pub payee: Word,
+    pub tax_account: Word,
+    pub fee_payee: Option<Word>,
+    pub tax_class: u8,
+    pub pay_id: Word,
+    /// The envelope sealed to this receiver with its payment KEM version: [`PaymentKemKey::open_pool_envelope`]'s.
+    pub envelope: Option<(u64, Vec<u8>)>,
+    chain_uid: Word,
+    token: [u8; 20],
+}
+
+/// The payer's own taxed payment, recovered.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PoolTaxPaid {
+    pub nf: Word,
+    pub payee: Word,
+    pub tax_account: Word,
+    pub fee_payee: Option<Word>,
+    pub tax_class: u8,
+    pub pay_id: Word,
+    /// `N`, `T`, `F` (0 without a fee leg): `unknown` when the memo does not sum to the spend's `w`, `unverified` with it.
+    pub split: [PoolAmount; 3],
+    /// By role. A view handle opens none.
+    pub references: [SentReference; 2],
+}
+
+/// Their nullifiers alone, public.
+impl core::fmt::Debug for PoolTaxCredit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PoolTaxCredit")
+            .field("nf", &self.nf)
+            .finish_non_exhaustive()
+    }
+}
+impl core::fmt::Debug for PoolTaxPaid {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PoolTaxPaid")
+            .field("nf", &self.nf)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PaymentKemKey {
+    /// The reference in the envelope of `c`, under [`PaymentKemKey::open_zether_envelope`]'s rules.
+    pub fn open_pool_envelope(&self, c: &PoolTaxCredit) -> Result<Option<PayRef>> {
+        let at = (&c.chain_uid, &c.token);
+        let parties = [&c.payee, &c.tax_account];
+        self.open_tax_envelope(at, c.receiver, parties, &c.pay_id, c.envelope.as_ref())
+    }
+
+    /// The envelope sealed to `receiver` among `[payee, tax account]`; `Ok(None)` for every failure of the envelope itself, alike,
+    /// and `Argument` for a key of another family, UA or version than the envelope's.
+    pub(crate) fn open_tax_envelope(
+        &self,
+        (chain_uid, token): (&Word, &[u8; 20]),
+        receiver: Receiver,
+        [payee, tax_account]: [&Word; 2],
+        pay_id: &Word,
+        envelope: Option<&(u64, Vec<u8>)>,
+    ) -> Result<Option<PayRef>> {
+        let (role, recipient) = match receiver {
+            Receiver::Payee => (Role::Payee, payee),
+            Receiver::TaxAccount => (Role::TaxAccount, tax_account),
+            Receiver::FeePayee => return Err(Error::Argument),
+        };
+        let Some((kem_version, bytes)) = envelope else {
+            return Ok(None);
+        };
+        let (family, kem_version) = (FAMILY_ZETHER_POOL, *kem_version);
+        if (self.family(), self.ua(), self.version()) != (family, *recipient, kem_version) {
+            return Err(Error::Argument);
+        }
+        let c = EnvelopeContext {
+            family,
+            role,
+            chain_uid,
+            token,
+            recipient,
+            kem_version,
+            pay_id,
+        };
+        self.with_seed(|seed| open_envelope(seed, &c, bytes))
+    }
+}
+
+/// What a run returns: the lines, the box returned, the positions of the entries found stale and the credits received, those
+/// of taxed payments apart, and the own taxed payments.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecoverOut {
     pub lines: Vec<RecoveredLine>,
     pub kept: Vec<KeptEntry>,
     pub stale: Vec<u64>,
     pub credits: Vec<ReceivedCredit>,
+    pub taxed: Vec<PoolTaxCredit>,
+    pub paid: Vec<PoolTaxPaid>,
 }
 
 /// `kind`, `changeIndex`, `w`, `fee` of a spend record word.
@@ -445,6 +553,12 @@ pub(super) struct At {
     known: bool,
 }
 
+/// What a walk reads beside its input: `fvkSeed` and the taxed payments' records.
+pub(super) struct Cx<'a> {
+    fvk: &'a [u8],
+    taxed: &'a [state::Prepared],
+}
+
 impl ZetherPoolSpend {
     /// `poolRecover` on the spend handle (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`).
@@ -464,6 +578,9 @@ impl Recover for ZetherPoolSpend {
     fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
         self.with_seed(|ps| self.fvk(ps))
     }
+    fn payer(&self) -> Result<Option<Zeroizing<Word>>> {
+        self.with_seed(|ps| self.ask(ps)).map(Some)
+    }
 }
 
 /// The recovery of a handle that holds `fvkSeed`: the spend handle and a full view handle (ZAP-0087). Generic so that
@@ -474,6 +591,10 @@ pub(super) trait Recover: Reader {
     fn holder(&self) -> Word;
     /// `fvkSeed`.
     fn fvk_seed(&self) -> Result<Zeroizing<Vec<u8>>>;
+    /// `ask`, which the payer's envelopes are sealed under; `None` on a handle without it.
+    fn payer(&self) -> Result<Option<Zeroizing<Word>>> {
+        Ok(None)
+    }
 
     /// `poolRecover` (module doc). `hidden`: the UA's Zether key that reads its hidden deposits'
     /// `v` (`None`: each such `v` `unknown`, its deposit `Undetermined` under `LINEAGE`). `Argument` (before any key):
@@ -532,8 +653,8 @@ pub(super) trait Recover: Reader {
                     .collect::<Result<Vec<_>>>()?
             }
         };
-        // the credits likewise, each of a kind-3 spend record given
-        let credits = match (
+        // the credits likewise, each of a kind-3 spend record given, and the taxed payments, each of a kind-4 one
+        let (taxed, credits): (Vec<_>, Vec<_>) = match (
             input.credits,
             hidden
                 .map(ZetherKey::y)
@@ -544,20 +665,24 @@ pub(super) trait Recover: Reader {
             (cs, Some(y)) => {
                 let y = decode_point::<Bls12381>(&y).map_err(|_| Error::Argument)?;
                 cs.iter()
-                    .map(|w| state::prepare("poolCredit", w, &y).map_err(|_| Error::Argument))
+                    .map(|w| {
+                        let nf = w.get("nf").and_then(Value::as_str).and_then(from_hex);
+                        let s = input
+                            .spends
+                            .iter()
+                            .find(|s| Some(&s.nf[..]) == nf.as_deref());
+                        let cmd = match s.map(|s| unpack(&s.record).0) {
+                            Some(3) => "poolCredit",
+                            Some(4) => "poolTaxed",
+                            _ => return Err(Error::Argument),
+                        };
+                        state::prepare(cmd, w, &y).map_err(|_| Error::Argument)
+                    })
                     .collect::<Result<Vec<_>>>()?
             }
-        };
-        for p in &credits {
-            let nf = p.credit().ok_or(Error::Argument)?.nf;
-            if !input
-                .spends
-                .iter()
-                .any(|s| s.nf == nf && unpack(&s.record).0 == 3)
-            {
-                return Err(Error::Argument);
-            }
         }
+        .into_iter()
+        .partition(|p| p.pool_taxed().is_some());
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
         // the box handed: an outgoing entry names no position and is returned as handed; every other entry is rechecked
@@ -612,6 +737,10 @@ pub(super) trait Recover: Reader {
         let (c, t) = Reader::pool(self);
         let fvk = self.fvk_seed()?;
         crate::wallet::store::copied();
+        let cx = Cx {
+            fvk: &fvk,
+            taxed: &taxed,
+        };
         // (1) the own deposits: public by nonce, hidden by the own transfers to the sink
         let mut own: Vec<(DepositSource, u64, [u8; 16], PoolAmount)> = (input.public_nonce_first
             ..input.public_nonce_first + input.public_nonces)
@@ -690,7 +819,7 @@ pub(super) trait Recover: Reader {
                 } else {
                     Rest::New(POOL_MARK_REOPENABLE)
                 };
-                self.follow(input, &fvk, start, rest, &mut l, &mut out, &mut heads)?;
+                self.follow(input, &cx, start, rest, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
             }
         }
@@ -722,15 +851,7 @@ pub(super) trait Recover: Reader {
                 ours: true,
                 known: true,
             };
-            self.follow(
-                input,
-                &fvk,
-                start,
-                Rest::InBox,
-                &mut l,
-                &mut out,
-                &mut heads,
-            )?;
+            self.follow(input, &cx, start, Rest::InBox, &mut l, &mut out, &mut heads)?;
             out.lines.push(l);
         }
         for (src, nonce, salt, v) in own {
@@ -782,7 +903,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: false,
                     };
-                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -806,7 +927,7 @@ pub(super) trait Recover: Reader {
                     .any(|h| h.root() == Some(r.leaf_index) && !h.at_root());
                 if headed || self.spent(input, &start)? {
                     l.outcome = LineRoot::Own;
-                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                 } else {
                     let handed = heads
                         .iter_mut()
@@ -839,7 +960,7 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
+                self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
                 continue;
             }
@@ -865,7 +986,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: true,
                     };
-                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &cx, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -934,7 +1055,7 @@ pub(super) trait Recover: Reader {
             if undetermined {
                 self.stop(&mut l, &mut out, rest, &start, input)?;
             } else {
-                self.walk(input, &fvk, start, rest, &mut l, &mut out)?;
+                self.walk(input, &cx, start, rest, &mut l, &mut out)?;
             }
             out.lines.push(l);
         }
@@ -951,6 +1072,35 @@ pub(super) trait Recover: Reader {
                     .map_or(PoolAmount::Unknown, |s| s.w),
             };
             out.credits.push(ReceivedCredit { nf, w });
+        }
+        // a taxed payment's leg by the Zether key alone: the spend's `w` is the sum of the legs, never one of them
+        for p in &taxed {
+            let t = p.pool_taxed().ok_or(Error::Argument)?;
+            let (Some(leg), [payee, tax_account, fee @ ..]) = (t.leg, t.parties.as_slice()) else {
+                continue;
+            };
+            let amount = match hidden {
+                Some(k) => hidden_value(k, p, "/amount")?,
+                None => PoolAmount::Unknown,
+            };
+            let receiver = match leg {
+                0 => Receiver::Payee,
+                1 => Receiver::TaxAccount,
+                _ => Receiver::FeePayee,
+            };
+            out.taxed.push(PoolTaxCredit {
+                nf: t.nf,
+                receiver,
+                amount,
+                payee: *payee,
+                tax_account: *tax_account,
+                fee_payee: fee.first().copied(),
+                tax_class: t.tax_class,
+                pay_id: t.pay_id,
+                envelope: t.envelopes.get(leg).cloned().flatten(),
+                chain_uid: p.chain_uid(),
+                token: p.token(),
+            });
         }
         // the heads no line reached this run: returned as handed
         for h in heads.iter().filter(|h| !h.used) {
@@ -1017,7 +1167,7 @@ pub(super) trait Recover: Reader {
     fn follow(
         &self,
         input: &RecoverInput<'_>,
-        fvk: &[u8],
+        cx: &Cx<'_>,
         n: At,
         rest: Rest<'_>,
         line: &mut RecoveredLine,
@@ -1042,16 +1192,16 @@ pub(super) trait Recover: Reader {
                 return Ok(());
             }
             let n = self.resume(h, input)?;
-            return self.walk(input, fvk, n, Rest::Handed(h.s, h.e.mark), line, out);
+            return self.walk(input, cx, n, Rest::Handed(h.s, h.e.mark), line, out);
         }
-        self.walk(input, fvk, n, rest, line, out)
+        self.walk(input, cx, n, rest, line, out)
     }
 
     /// [`Self::follow`]'s walk from the live note `n`, whose entry in the box is `rest`.
     fn walk(
         &self,
         input: &RecoverInput<'_>,
-        fvk: &[u8],
+        cx: &Cx<'_>,
         mut n: At,
         rest: Rest<'_>,
         line: &mut RecoveredLine,
@@ -1086,7 +1236,7 @@ pub(super) trait Recover: Reader {
                 line.end = LineEnd::Ragequit;
                 return Ok(());
             }
-            if kind != 1 && kind != 3 {
+            if kind != 1 && kind != 3 && kind != 4 {
                 return Err(Error::Argument);
             }
             // review A-1 (ZAP-0053 (2)): the contract appends the change after the spent leaf; a record naming a change
@@ -1100,7 +1250,7 @@ pub(super) trait Recover: Reader {
                 return self.stop(line, out, rest, &n, input);
             };
             let nsec = Zeroizing::new(if creator { *n.note.rho } else { *nk });
-            let w = if kind == 3 {
+            let w = if kind != 1 {
                 w_of_memo(&s.w_memo, &nsec, cl)?
             } else {
                 Some(w)
@@ -1126,13 +1276,19 @@ pub(super) trait Recover: Reader {
                 }
                 (false, _) => 0,
             };
-            match self.change(input, fvk, &n, &nf, ci, cl, v2)? {
+            let paid = match kind {
+                4 => self.paid(cx, s, ci, cl, &nsec, n.known)?,
+                _ => None,
+            };
+            match self.change(input, cx.fvk, &n, &nf, ci, cl, v2)? {
                 Next::Go(x) => {
                     line.spends.push(spend);
+                    out.paid.extend(paid);
                     n = x;
                 }
                 Next::NotFollowed => {
                     line.spends.push(spend);
+                    out.paid.extend(paid);
                     line.end = LineEnd::NotFollowed;
                     return Ok(());
                 }
@@ -1143,6 +1299,107 @@ pub(super) trait Recover: Reader {
             }
         }
         Err(Error::Argument)
+    }
+
+    /// The taxed payment `s` of a note whose nullifier's secret is `nsec` and whose change `cl` is at `ci`; `None` when its record
+    /// was not given.
+    fn paid(
+        &self,
+        cx: &Cx<'_>,
+        s: &PoolSpendRecord,
+        ci: u64,
+        cl: &Word,
+        nsec: &Zeroizing<Word>,
+        known: bool,
+    ) -> Result<Option<PoolTaxPaid>> {
+        let at = cx.taxed.iter().find_map(|p| {
+            let t = p.pool_taxed().filter(|t| t.nf == s.nf)?;
+            Some((p, t))
+        });
+        let Some((p, t)) = at else {
+            return Ok(None);
+        };
+        let [payee, tax_account, fee @ ..] = t.parties.as_slice() else {
+            return Err(Error::Argument);
+        };
+        let recipients = [(Role::Payee, payee), (Role::TaxAccount, tax_account)];
+        let ci = u32::try_from(ci).map_err(|_| Error::Argument)?;
+        // without `ask` no envelope is re-opened, so no key of one is handed on
+        let ask = self.payer()?;
+        let (mut envelopes, mut kem) = (Vec::new(), Vec::new());
+        for (((role, ua), e), pk) in recipients.iter().zip(&t.envelopes).zip(&t.kem_pks) {
+            let Some((version, bytes)) = e else {
+                continue;
+            };
+            envelopes.push(Envelope {
+                role: *role,
+                kem_version: *version,
+                bytes: bytes.clone(),
+            });
+            if let (Some(pk), true) = (pk, ask.is_some()) {
+                kem.push(KemAt {
+                    recipient: **ua,
+                    version: *version,
+                    kem_pk: pk.clone(),
+                });
+            }
+        }
+        let entry = TaxedEntry {
+            record: t.record.clone(),
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied().unwrap_or_default(),
+            pay_id: t.pay_id,
+            tax_class: t.tax_class,
+            split_memo: t.split_memo,
+            envelopes,
+        };
+        let x = recover_tax_spend_bytes(
+            &Domain {
+                chain_uid: p.chain_uid(),
+                chain_id: p.chain_id(),
+                token: p.token(),
+            },
+            &ask.unwrap_or_default(),
+            nsec,
+            &SpendEntry {
+                nullifier: s.nf,
+                change_index: ci,
+                w_memo: s.w_memo,
+            },
+            &[LeafPage {
+                from: ci,
+                leaves: vec![*cl],
+            }],
+            &entry,
+            &kem,
+        );
+        // a `wMemo` that is not this note's: the line says so, no detail is recovered
+        let Ok(Some(x)) = x else {
+            return Ok(None);
+        };
+        let amount = |a: u64| {
+            if known {
+                PoolAmount::Value(a)
+            } else {
+                PoolAmount::Unverified(a)
+            }
+        };
+        let reference = |role: Role| match x.references.iter().find(|r| r.0 == role) {
+            None => SentReference::NoEnvelope,
+            Some((_, None)) => SentReference::Unavailable,
+            Some((_, Some(r))) => SentReference::Opened(r.clone()),
+        };
+        Ok(Some(PoolTaxPaid {
+            nf: s.nf,
+            payee: *payee,
+            tax_account: *tax_account,
+            fee_payee: fee.first().copied(),
+            tax_class: t.tax_class,
+            pay_id: t.pay_id,
+            split: x.split.map_or([PoolAmount::Unknown; 3], |s| s.map(amount)),
+            references: [reference(Role::Payee), reference(Role::TaxAccount)],
+        }))
     }
 
     /// A line stops at `n` (live, waiting or undetermined): its nullifier, and its live opening kept: as `rest` says when
