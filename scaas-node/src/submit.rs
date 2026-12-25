@@ -4965,6 +4965,61 @@ pub(crate) mod tests {
         }
     }
 
+    /// The registry's KEM refusals by name keep the class of an unnamed one: `dead` on an ordinary write (`setKemKey`), back in
+    /// the queue on the payment write (NODE-LANE-0023).
+    #[tokio::test]
+    async fn kem_refusals_keep_their_class() {
+        use crate::abi::{decode_revert, IUARegistry as R};
+        use crate::guard::{revert_verdict, Verdict, PAYMENT_WRITE_REFUSED};
+        use crate::typed::testkit::{op_of, vectors};
+        use alloy::sol_types::{SolCall, SolError};
+        let (url, _) = fake_evm(Evm {
+            mtx_nonce: Some(0),
+            ..Default::default()
+        })
+        .await;
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let mut w = work_of_op(
+            Some(1),
+            &op_of("UABurn", "token", &vectors()).unwrap(),
+            None,
+        )
+        .unwrap()
+        .0;
+        let ua = B256::repeat_byte(0x22);
+        for (err, name) in [
+            (vec![1, 2, 3, 4], "revert 0x01020304"), // the control: no declared error
+            (R::UAKemHolder { ua }.abi_encode(), "UAKemHolder("),
+            (
+                R::UAKemVersion { ua, version: 7 }.abi_encode(),
+                "UAKemVersion(",
+            ),
+            (R::UAKemKeyHash { ua }.abi_encode(), "UAKemKeyHash("),
+            (R::UAKemScheme { scheme: 2 }.abi_encode(), "UAKemScheme("),
+            (
+                R::UAKemKeyLength { length: U256::ZERO }.abi_encode(),
+                "UAKemKeyLength(",
+            ),
+            (R::UAKemCheck {}.abi_encode(), "UAKemCheck"),
+        ] {
+            let reason = decode_revert(&err);
+            w.data = R::setKemKeyCall::SELECTOR.to_vec().into();
+            let r = revert_verdict(&chain, &w, reason.clone()).await;
+            assert!(
+                matches!(&r, Verdict::Dead(e) if e.starts_with(name)),
+                "{name}: {r:?}"
+            );
+            w.data = R::setPaymentKemKeyCall::SELECTOR.to_vec().into();
+            let tagged = format!("{PAYMENT_WRITE_REFUSED}: {reason}");
+            let r = revert_verdict(&chain, &w, tagged.clone()).await;
+            assert!(
+                matches!(&r, Verdict::Requeue(e) if *e == tagged),
+                "{name}: {r:?}"
+            );
+        }
+    }
+
     /// Set-auditor (spec §8, CTR-GOV-0031): a bit-32 confirm sent before its proposal's `eta` (`AuditorNotReady(eta)`) is
     /// `AUDITOR_NOT_READY`, back in the queue (the clock lifts it); every other auditor refusal of the job's own op is `dead` by
     /// name (the struct, the consent or the state is wrong, no wait changes it). Both router rows, vector jobs.
