@@ -19,8 +19,8 @@ TASKS["25"] = [
         _S,
         'c.and_then(Value::as_str) == Some("at-request")',
         'c.and_then(Value::as_str) == Some("")',
-        "at_request_row_written_committed_before_the_request_leaves",
-        "written before it leaves",
+        "op::tests::committed",
+        "one request, to the one store",
     ),
     _t25(
         "committed-row-droppable",
