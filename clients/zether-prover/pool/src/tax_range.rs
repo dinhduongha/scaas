@@ -91,6 +91,10 @@ pub(crate) fn verify_merged(
     ranges: &[u8],
     skip: &TaxSkip,
 ) -> Result<(), SigmaError> {
+    // the words before any scalar (ZPX-0005)
+    if skip.check.is_none() {
+        block.pool_ranges().map_err(|_| SigmaError::BadTaxSigma)?;
+    }
     let e = equations(p, digest, credit, sigma, skip)?;
     folded(&e, block, sigma, ranges, |f| {
         #[cfg(feature = "test-hooks")]
