@@ -77,6 +77,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (g.features, g.lockedFeatures, g.admin) = (0x81, 0x82, U);
         (g.grantDelay, g.adminGeneration) = (0x83, 0x84);
         (g.pendingAdmin, g.lastProposedAt, g.rescueTo) = (V, 0x85, B);
+        (g.holderLevel, g.pendingLevel, g.levelEta) = (0x8d, 0x8e, 0x8f); // CTR-GOV-0038: bytes 20-30 of slot 4
         g.roles[1][U] = 2;
         (g.counts[1].holders, g.counts[1].roots) = (0x86, 0x87);
         (g.grants[1][U].grantorEpoch, g.grants[1][U].barred, g.grants[1][U].grantor) = (0x8c, true, V);
@@ -150,10 +151,18 @@ contract NamespaceProbe is UAMetaTxBase {
         // set-auditor A4 (spec §6, CTR-PQZ-0043): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
-        (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
+        (q.auditorUAs[7], q.entryAuditorMeta[V]) = (bytes32(uint256(0xa1a6)), PqzCore.AuditorMeta(0xa1a7, 2, true));
         // the taxed payment (PTX-0034): the blobs' records and the fee of the landing, appended
-        q.taxedBlobs[A] = PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true);
+        q.taxedBlobs[A] = PqzCore.TaxedRecord(
+            PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true), bytes32(uint256(0xa1ab))
+        );
         q.taxedFees[V] = PqzCore.TaxedFee(0xa1a9, 0xa1aa, true);
+        // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
+        q.auditorList = true;
+        q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
+        (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
+        (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
+        q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
         q.entryPtr[V] = A;
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
@@ -470,7 +479,7 @@ contract LayoutTest is V2Fixture {
         _ns(address(p), "token", "scaas.token", f);
         uint256 u = uint256(NamespaceProbeIds.U);
         uint256 v = uint256(NamespaceProbeIds.V);
-        f = new F[](19);
+        f = new F[](22);
         f[0] = F("features", 0, 0, 0x81, 32);
         f[1] = F("lockedFeatures", 0, 0, 0x82, 32);
         f[2] = F("admin", 0, 0, u, 32);
@@ -490,6 +499,9 @@ contract LayoutTest is V2Fixture {
         f[16] = F("pending[1][A].proposer", 1, u, v, 32);
         f[17] = F("pending[1][A].commit", 1, u, 0x8b, 32);
         f[18] = F("rescueTo", 0, 0, b, 20);
+        f[19] = F("holderLevel", 0, 0, 0x8d, 1);
+        f[20] = F("pendingLevel", 0, 0, 0x8e, 1);
+        f[21] = F("levelEta", 0, 0, 0x8f, 8);
         _ns(address(p), "governance", "scaas.governance", f);
         f = new F[](14);
         f[0] = F("legs[1].token", 1, 0, a, 20);
@@ -614,7 +626,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("auditorProposer", 0, 0, 0xa1a4, 32));
         f = _more(f, F("pendingAuditorUA", 0, 0, 0xa1a5, 32));
         f = _more(f, F("auditorUAs[E]", 7, 0, 0xa1a6, 32));
-        f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xa1a7, 4));
+        f = _more(f, F("entryAuditorMeta[V].epoch", v, 0, 0xa1a7, 4));
         f = _more(f, F("taxedBlobs[A].other", a, 0, b, 20));
         f = _more(f, F("taxedBlobs[A].auditorEpoch", a, 0, 0xa1a8, 4));
         f = _more(f, F("taxedBlobs[A].taxClass", a, 0, 0x0c, 1));
@@ -628,6 +640,19 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxedFees[V].fee", v, 0, 0xa1a9, 8));
         f = _more(f, F("taxedFees[V].verifierFee", v, 0, 0xa1aa, 8));
         f = _more(f, F("taxedFees[V].stored", v, 0, 1, 1));
+        f = _more(f, F("auditorList", 0, 0, 1, 1));
+        f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
+        f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].auditorUA", a, 0, 0xa1ab, 32));
+        f = _more(f, F("listedAuditors[U].enrolled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].enabled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].eta", u, 0, 0xa1ac, 8));
+        f = _more(f, F("listedAuditors[U].keyVersion", u, 0, 0xa1ad, 8));
+        f = _more(f, F("auditorKeyOwner[V]", v, 0, 0xa1ae, 32));
+        f = _more(f, F("uaAuditors[U]", u, 0, 0xa1af, 32));
+        f = _more(f, F("uaGroups[U]", u, 0, 0xa1b0, 4));
+        f = _more(f, F("groupAuditors[E]", 7, 0, 0xa1b1, 32));
+        f = _more(f, F("entryAuditorUA[V]", v, 0, 0xa1b2, 32));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);

@@ -4,6 +4,7 @@ Run: python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py"""
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -386,9 +387,10 @@ def test_every_driver_keeps_EVM_OUT():  # noqa: N802
         e2e.pin_release(rel)
         at = "0x" + "77" * 20
         for build, ok in ((rel, True), (os.path.join(HERE, "../../out"), False)):
+            obj = json.load(open(os.path.join(build, face + ".sol", face + ".json")))["deployedBytecode"]["object"][2:]
             code = bytes.fromhex(
-                json.load(open(os.path.join(build, face + ".sol", face + ".json")))["deployedBytecode"]["object"][2:]
-            )
+                re.sub(r"__\$\w{34}\$__", "0" * 40, obj)
+            )  # an unlinked address: `code_differs` skips it
             assert (e2e.code_differs(face, at, code, None) == "") is ok, (build, e2e.code_differs(face, at, code, None))
     finally:
         e2e.PIN.clear()

@@ -18,6 +18,7 @@ import {n, a, h} from "../metatx/NamedEntry.t.sol";
 import {typedDigest} from "../zether/ZetherTyped.t.sol";
 import {noVerdict} from "../pqz/helpers/PqzVerdicts.sol";
 import {GasBurner} from "../pqz/PqzStateGas.t.sol";
+import {PqzNamed, T_NAMED} from "../pqz/helpers/PqzNamed.sol";
 
 /// The enveloped (relayed) forms of the `pqz` kind's non-debit entries the SDK prepares (`entries/pqz.rs`, `zether.rs`'s
 /// shields).
@@ -290,16 +291,20 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
             typedDigest(
                 address(tok),
                 compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
-                _argFields(true, "PqzTransferArgs", ""),
+                _argFields(true, "PqzTransferArgs", T_NAMED),
                 string.concat(",", T_TRANSFER),
-                _msgOf(u, _argMsg(transferJson(x), "", pProof, ""))
+                _msgOf(u, _argMsg(transferJson(x), PqzNamed.json(PqzNamed.aud(address(tok), x)), pProof, ""))
             )
         );
         return compact
             ? abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransferSingleCompact, (u, x, pProof, _pqAuth(), "", s, noVerdict())
+                IPqzSigned.mtxConfidentialTransferSingleCompact,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
             )
-            : abi.encodeCall(IPqzSigned.mtxConfidentialTransferSingle, (u, x, pProof, _pqAuth(), "", s, noVerdict()));
+            : abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferSingle,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+            );
     }
 
     function _pSingle(address, uint256 nonce) internal view returns (bytes memory) {

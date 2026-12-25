@@ -251,7 +251,7 @@ fn the_list_consent_has_its_own_proof_of_possession() {
     let req = json!({"curve": "bls12381", "key": {"x": hx(&zether_prover::curve::encode_scalar::<Bls12381>(&k.x))},
         "chainId": b["chainId"], "chainUid": b["chainUid"], "token": b["token"]});
     let out = ok("auditorListPop", &req);
-    let msg = json!({"token": b["token"], "auditor": hx(&k.ua()), "chainUid": b["chainUid"]});
+    let msg = json!({"token": b["token"], "auditor": hx(&k.ua()), "keyVersion": 0, "chainUid": b["chainUid"]});
     let typed = ok(
         "typedDigest",
         &json!({"op": "AuditorListConsent", "chainId": b["chainId"], "chainUid": b["chainUid"],

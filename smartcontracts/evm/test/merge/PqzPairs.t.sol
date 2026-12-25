@@ -29,6 +29,10 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IPqzToken, IPqzWrappedToken} from "../../src/pqz/IPqzToken.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed, T_NAMED} from "../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// The merged PQZ entries of ua-mtx-merge T5 (R36), called by their own signatures: this file compiles on the tree before
 /// T5 too, so each test is red there on its own (plan T5 step 3).
@@ -39,6 +43,9 @@ interface IPqzMergedT5 {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -48,6 +55,9 @@ interface IPqzMergedT5 {
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -57,6 +67,9 @@ interface IPqzMergedT5 {
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -66,6 +79,9 @@ interface IPqzMergedT5 {
     function mtxConfidentialTransferSingleCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -331,15 +347,19 @@ contract PqzPairsTest is PqzNamedBase {
             address(tok),
             u,
             compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
-            _argFields(true, "PqzTransferArgs", ""),
+            _argFields(true, "PqzTransferArgs", T_NAMED),
             string.concat(",", T_TRANSFER),
-            _argMsg(transferJson(t), "", PROOF, "")
+            _argMsg(transferJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), PROOF, "")
         );
         return compact
             ? abi.encodeCall(
-                IPqzMergedT5.mtxConfidentialTransferSingleCompact, (u, t, PROOF, _pqAuth(), "", s, noVerdict())
+                IPqzMergedT5.mtxConfidentialTransferSingleCompact,
+                (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
             )
-            : abi.encodeCall(IPqzMergedT5.mtxConfidentialTransferSingle, (u, t, PROOF, _pqAuth(), "", s, noVerdict()));
+            : abi.encodeCall(
+                IPqzMergedT5.mtxConfidentialTransferSingle,
+                (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
+            );
     }
 
     /// Op 7, `M` = 2 (bob, carol), auditor on.
@@ -351,13 +371,19 @@ contract PqzPairsTest is PqzNamedBase {
             address(tok),
             u,
             compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
-            _argFields(true, "PqzMultiArgs", ""),
+            _argFields(true, "PqzMultiArgs", T_NAMED),
             string.concat(",", T_LEG, ",", T_MULTI),
-            _argMsg(multiJson(t), "", PROOF, "")
+            _argMsg(multiJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), PROOF, "")
         );
         return compact
-            ? abi.encodeCall(IPqzMergedT5.mtxConfidentialTransferCompact, (u, t, PROOF, _pqAuth(), "", s, noVerdict()))
-            : abi.encodeCall(IPqzMergedT5.mtxConfidentialTransfer, (u, t, PROOF, _pqAuth(), "", s, noVerdict()));
+            ? abi.encodeCall(
+                IPqzMergedT5.mtxConfidentialTransferCompact,
+                (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
+            )
+            : abi.encodeCall(
+                IPqzMergedT5.mtxConfidentialTransfer,
+                (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
+            );
     }
 
     /// The burn of 5 to `TO`.
@@ -481,7 +507,10 @@ contract PqzPairsTest is PqzNamedBase {
     function _singleCall(bytes32 binding) internal returns (bytes memory) {
         IPqzToken.PqzTransferArgs memory t = _ts(_sPl(tok, alice, true, "", 60));
         _accept(1, tok.transferSingleStatement(t, binding));
-        return abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (t, PROOF, _pqAuth(), bytes(""), noVerdict()));
+        return abi.encodeCall(
+            IPqzToken.mtxConfidentialTransferSingle,
+            (t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), bytes(""), noVerdict())
+        );
     }
 
     /// The EIP-1776 alias (R3) keeps `SCAAS-PQZ-ENVELOPE-V1`: a proof bound to the UA tag is refused there, the address-tag
@@ -718,7 +747,8 @@ contract PqzPairsTest is PqzNamedBase {
         // selectors), `mtxRollOverSigned`, `pqzSkipped`: -> 0x0eb5f5eb
         // round 3zb + 3zc (CTR-GOV-0028 Change, CTR-GOV-0030: setProofStore with the holder's chain word): 0x0eb5f5eb -> 0x7c82cf40
         // set-auditor A4 (CTR-PQZ-0043): 0x7c82cf40 -> 0xf6a75cfc (+ `setAuditorUA`, `auditorUAOf`, `auditorState`)
-        assertEq(type(IPqzToken).interfaceId, bytes4(0xf6a75cfc), "IPqzToken");
+        // CTR-GOV-0037: 0xf6a75cfc -> 0x4b3cfc02 (the three auditor fields on the payments and their statement views, the auditor list)
+        assertEq(type(IPqzToken).interfaceId, bytes4(0x4b3cfc02), "IPqzToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(type(IPqzWrappedToken).interfaceId, IPqzWrappedToken.mtxUnshieldUnwrap.selector, "IPqzWrappedToken");
     }

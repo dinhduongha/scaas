@@ -27,6 +27,10 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {IPqzWrappedToken} from "../../src/pqz/IPqzToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Plan 5h Task 3 (D10–D13, D15, D19; owner fee ruling 2026-10-20): `SHIELD_POOL` on the PQZ kinds, txFee to the
 /// beneficiary's public balance, free shields, the events (pointers, D12), the views (D13), the relayed mode binding
@@ -229,7 +233,8 @@ contract PqzPoolTest is PqzFixture {
         MetaTxLib.MetaTransaction memory m = _m(
             vm.addr(KEY),
             abi.encodeCall(
-                IPqzToken.mtxConfidentialTransferSingle, (_ts(pl), hex"c0de", _pqAuth(), bytes(""), noVerdict())
+                IPqzToken.mtxConfidentialTransferSingle,
+                (_ts(pl), PqzNamed.aud(address(tok), _ts(pl)), 0, 0, hex"c0de", _pqAuth(), bytes(""), noVerdict())
             ),
             0
         );
@@ -409,7 +414,7 @@ contract PqzPoolHandler is Test, PqzArgs {
             bytes16(uint128(seed)),
             _blob(PqzCore.OUT_OFF)
         );
-        w.mtxConfidentialTransferSingle(_ts(pl), hex"c0de", _pqAuth(), "", noVerdict());
+        IPqzToken(address(w)).mtxConfidentialTransferSingle(_ts(pl), hex"c0de", _pqAuth(), "", noVerdict());
         fees += _fee(ben);
     }
 
@@ -426,7 +431,7 @@ contract PqzPoolHandler is Test, PqzArgs {
             legs,
             _blob(PqzCt.PK + 128 * 5)
         );
-        w.mtxConfidentialTransfer(_ms(pl), hex"c0de", _pqAuth(), "", noVerdict());
+        IPqzToken(address(w)).mtxConfidentialTransfer(_ms(pl), hex"c0de", _pqAuth(), "", noVerdict());
         fees += total;
     }
 

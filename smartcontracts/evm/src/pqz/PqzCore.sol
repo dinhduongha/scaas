@@ -15,6 +15,8 @@ import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 import {PqzCt} from "./PqzCt.sol";
 import {PqzSet, PQZ_ACC_WORDS} from "./PqzSet.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
+import {PqzAuditorLib} from "./PqzAuditorLib.sol";
+import {PqzPoolStmtLib} from "./pool/PqzPoolStmtLib.sol";
 import {IPqzPool} from "./pool/IPqzPool.sol";
 import {POOL_SINK} from "./pool/PqzPoolTypes.sol";
 
@@ -78,6 +80,8 @@ library PqzCore {
         /// @dev Bit 32 (set-auditor spec §6, CTR-PQZ-0043): the replacements of the auditor UA so far, slot 0 byte 26 (read
         ///      with `auditorMode` by every debit, no extra storage read).
         uint32 auditorEpoch;
+        /// @dev Created with bit 32 (ABS-0008), fixed at `init`; slot 0 byte 30. Disabling the bit later does not clear it.
+        bool auditorList;
         address verifier;
         bytes32 psid;
         uint256 shieldScale;
@@ -120,18 +124,54 @@ library PqzCore {
         bytes32 pendingAuditorUA;
         /// @dev Epoch → the auditor UA of that epoch, for every epoch below `auditorEpoch` (written once, at the epoch's end).
         mapping(uint32 => bytes32) auditorUAs;
-        /// @dev The epoch of an audited transfer (op 1, op 7, op 16 with `auditorOn = 1`) made at `auditorEpoch != 0` (absent: 0).
-        mapping(bytes32 => uint32) entryAuditorEpoch;
+        /// @dev What an audited entry records of its auditor (ABS-0008; absent: the shared auditor of epoch 0 on a token created
+        ///      without bit 32, no reading on one created with it).
+        mapping(bytes32 => AuditorMeta) entryAuditorMeta;
         /// @dev PTX-0034: the record of each blob of a taxed payment (op 16), written once by the payment.
-        mapping(address => TaxedBlob) taxedBlobs;
+        mapping(address => TaxedRecord) taxedBlobs;
         /// @dev PTX-0034: the public fee of a taxed payment's landing by `entryRef`, written under `proofStore` `NONE_FEE` only.
         mapping(bytes32 => TaxedFee) taxedFees;
+        /// @dev The token's auditor list by auditor UA (ABS-0003; `PqzAuditorLib`). An entry is never removed.
+        mapping(bytes32 => ListedAuditor) listedAuditors;
+        /// @dev `keccak256(key bytes)` → the auditor that brought the key first (ABS-0003): written by an enrolment and by the
+        ///      apply of `setAuditorUA`, never cleared, never by a payment.
+        mapping(bytes32 => bytes32) auditorKeyOwner;
+        /// @dev The assignments (ABS-0004): a UA's own auditor, a UA's group, a group's auditor; 0 for none.
+        mapping(bytes32 => bytes32) uaAuditors;
+        mapping(bytes32 => uint32) uaGroups;
+        mapping(uint32 => bytes32) groupAuditors;
+        /// @dev The list auditor of an audited entry (ABS-0008); absent for the shared auditor's.
+        mapping(bytes32 => bytes32) entryAuditorUA;
+    }
+
+    /// @notice A list entry (ABS-0003), one word: on the list while `enabled` from `eta` on; `keyVersion` the one its auditor
+    ///         consented with. `enrolled` once it had a consent (a version 0 is a version).
+    struct ListedAuditor {
+        bool enrolled;
+        bool enabled;
+        uint64 eta;
+        uint64 keyVersion;
+    }
+
+    /// @notice One word (ABS-0008): the shared line's epoch, where `entryAuditorEpoch` had it, the payment's `auditorCheck`, and
+    ///         whether the auditor was the shared one (written on a token created with bit 32 only).
+    struct AuditorMeta {
+        uint32 epoch;
+        uint8 auditorCheck;
+        bool shared;
+    }
+
+    /// @notice A taxed blob's record: its word, and the list auditor's UA (ABS-0010; unwritten for the shared auditor's).
+    struct TaxedRecord {
+        TaxedBlob w;
+        bytes32 auditorUA;
     }
 
     /// @dev PTX-0034, one word: what places every object of a taxed payment's blob (`part` 1 the main blob, 2 the fee blob), its
     ///      class, the auditor epoch of its landing (0 with the auditor off) and the other blob (a main blob without one: 0).
     ///      PPX-0044 keeps the word: `part`'s low two bits are the part, `PART_POOL` a taxed pool payout, `PART_FEE_SHARED` its
-    ///      fee leg in the main blob.
+    ///      fee leg in the main blob. ABS-0010, in its free bits: `PART_SHARED` as `AuditorMeta.shared`, two bits of
+    ///      `auditorCheck` from `PART_CHECK` on; `auditorEpoch` is 0 for a list auditor.
     struct TaxedBlob {
         address other;
         uint32 auditorEpoch;
@@ -148,6 +188,8 @@ library PqzCore {
     uint8 internal constant PART = 3;
     uint8 internal constant PART_POOL = 4;
     uint8 internal constant PART_FEE_SHARED = 8;
+    uint8 internal constant PART_SHARED = 16;
+    uint8 internal constant PART_CHECK = 5; // a shift
 
     /// @dev PTX-0034, one word: the statement's fee word and the verifier fee in it.
     struct TaxedFee {
@@ -199,6 +241,8 @@ library PqzCore {
         bytes32 memoHash;
         bytes32 ownTag; // group 3h (PP-3): the holder's tag of this debit, in the blob tail, bound by `memoHash`
         uint64 verA; // group 3h (R2): the auditor's current version, read once with its key
+        bytes32 auditorUA; // with the copies on: the named auditor, the shared one on a hidden deposit's step 1
+        bytes32[3] named; // the auditor the payment names (ABS-0001, ABS-0010): UA, key version, check; 0 for every other op
         address keyF;
         address keyT;
         address keyA;
@@ -267,9 +311,11 @@ library PqzCore {
     bytes32 internal constant TAG_ENTRY = keccak256("SCAAS-PQZ-ENTRY-V1");
     /// @notice The authority's typed struct (TS-D19): `op`, the 20 statement header words verbatim, the rest of the
     ///         statement by hash, the proof by hash (`proofHash`, ARCH-POS-0033, owner 2026-11-30: the token hashes the
-    ///         calldata proof, so one signature authorizes the op and binds its proof). Purpose `zether-auth`, the token's domain.
+    ///         calldata proof, so one signature authorizes the op and binds its proof), then the payment's named auditor, its key
+    ///         version and the check flag (ABS-0010; 0 on a burn, a refresh and a pool deposit). Purpose `zether-auth`, the
+    ///         token's domain.
     bytes32 internal constant AUTH_TYPEHASH = keccak256(
-        "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)"
+        "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)"
     );
     /// @notice CTR-PQZ-0041: the holder's rollover on an opening token, in the token's domain, purpose `zether-auth`.
     bytes32 internal constant ROLL_OVER_TYPEHASH = keccak256(
@@ -343,13 +389,16 @@ library PqzCore {
     // ------------------------------------------------------------------ transfer (§7.4)
 
     /// @notice The statement and every cheap check of a transfer, in the buffer that becomes the precompile input.
-    function prepareTransfer(Env memory e, IPqzToken.PqzTransferArgs calldata t, bytes calldata hint, uint256 proofLen)
-        internal
-        view
-        returns (Op memory o, bytes memory buf)
-    {
+    function prepareTransfer(
+        Env memory e,
+        bytes32[3] memory named,
+        IPqzToken.PqzTransferArgs calldata t,
+        bytes calldata hint,
+        uint256 proofLen
+    ) internal view returns (Op memory o, bytes memory buf) {
         _bindMode(e);
         o = _parseTransfer(t, e.mode);
+        o.named = named;
         _common(o, e);
         _receiver(o, e);
         buf = _transferBuffer(o, e, t, hint, proofLen);
@@ -365,8 +414,8 @@ library PqzCore {
     }
 
     /// @dev Not the sender, except the migration (KV-9: `to == from` from a stale version, the credit in `(from, current)`);
-    ///      a stale version pays no one else (KV-8, `StaleKeyVersion`); registered; the auditor's key when `auditorOn`, and
-    ///      then neither party is the auditor (F-4). The receiver's key and current version read once (KV-7). No credit cap:
+    ///      a stale version pays no one else (KV-8, `StaleKeyVersion`); registered; the named auditor when `auditorOn`
+    ///      (`_auditor`), and then neither party is it (F-4). The receiver's key and current version read once (KV-7). No credit cap:
     ///      credits are never refused (plan 5h D7).
     function _receiver(Op memory o, Env memory e) internal view {
         if (o.to == POOL_SINK) revert IPqzPool.PoolSinkReserved(); // PQP-0005: only step 1 pays the sink
@@ -375,11 +424,26 @@ library PqzCore {
         } else if (o.kv != o.cur) {
             revert IPqzToken.StaleKeyVersion(o.from, o.kv, o.cur);
         }
+        bytes32[] memory side = new bytes32[](1);
+        side[0] = o.to;
+        _auditor(o, e, side);
         _noAuditorParty(o, o.from);
         _noAuditorParty(o, o.to);
         (o.keyT, o.verT) = _creditKey(e.registry, o.to);
-        if (o.auditorOn == 1) (o.keyA, o.verA) = _keyPtrV(e.registry, $().auditorUA);
         _distinct(o);
+    }
+
+    /// @dev ABS-0001, the auditor a payment (op 1, op 7, op 16) names, before its party checks: the copies off, the three words 0
+    ///      (`AuditorForbidden`); on, `PqzAuditorLib.landing` in its order, then the auditor, its key and its version.
+    ///      `side`: whose auditor `auditorCheck` 2 asks for (ABS-0015).
+    function _auditor(Op memory o, Env memory e, bytes32[] memory side) internal view {
+        bytes32[3] memory n = o.named;
+        if (o.auditorOn == 0) {
+            if (n[0] | n[1] | n[2] != 0) revert IPqzToken.AuditorForbidden();
+            return;
+        }
+        o.keyA = PqzAuditorLib.landing(e.registry, n, o.from, side);
+        (o.auditorUA, o.verA) = (n[0], uint64(uint256(n[1])));
     }
 
     /// @dev KV-9 (Codex #1, F-7): the keys a statement names (`pk_f`, `pk_t` or every leg's, `pk_a`) pairwise distinct, by
@@ -398,17 +462,17 @@ library PqzCore {
         for (uint256 i = 1; i < n; ++i) {
             for (uint256 k; k < i; ++k) {
                 if (h[k] == h[i]) {
-                    revert IPqzToken.KeyReused(i > m ? $().auditorUA : many ? o.rec[i - 1] : o.to);
+                    revert IPqzToken.KeyReused(i > m ? o.auditorUA : many ? o.rec[i - 1] : o.to);
                 }
             }
         }
     }
 
-    /// @dev F-4 (R0 review 2026-10-25): with the auditor copies on, the auditor UA is neither the sender nor a recipient
+    /// @dev F-4 (R0 review 2026-10-25): with the auditor copies on, the payment's auditor (`o.auditorUA`) is neither the sender nor a recipient
     ///      leg — its key under the same randomness as the auditor copy in window 0 would cancel the masks
     ///      (`v − v_a = Δ·(d − d_a) + noise`, public). Every transfer form (op 1, op 7; relayed and direct) checks this.
     function _noAuditorParty(Op memory o, bytes32 ua) internal view {
-        if (o.auditorOn == 1 && ua == $().auditorUA) revert IPqzToken.AuditorAsParty(ua);
+        if (o.auditorOn == 1 && ua == o.auditorUA) revert IPqzToken.AuditorAsParty(ua);
     }
 
     /// @dev op 7's randomness groups (CTR-PQZ-0026, R0-1): `⌈M / S_AUD⌉` with the auditor copies (`a = 1`), `⌈M / 4⌉`
@@ -653,23 +717,36 @@ library PqzCore {
         PqzStorage storage s = $();
         s.entryPtr[ref] = ptr;
         if (o.mode == ZetherTypes.TransferMode.HASH) s.memos[ref] = abi.encodePacked(o.salt, sealedMemo);
-        // set-auditor spec §7 (CTR-PQZ-0043): an audited transfer at an epoch other than 0 records its epoch; epoch 0 writes nothing
-        if (o.auditorOn == 1) {
-            uint32 e = s.auditorEpoch;
-            if (e != 0) s.entryAuditorEpoch[ref] = e;
-        }
+        if (o.auditorOn == 1) _recordAuditor(ref, o.auditorUA, uint8(uint256(o.named[2])));
     }
 
-    /// @notice The auditor UA of `ref`'s epoch (CTR-PQZ-0043): the current one for an entry of the current epoch, the history's
-    ///         otherwise. An unknown or opt-out `ref` answers epoch 0's; the caller checks the entry.
-    function auditorUAOf(bytes32 ref) internal view returns (bytes32) {
+    /// @dev ABS-0008, an audited entry. A list auditor (on a token created with bit 32 only): its UA, and the flag when it is not
+    ///      0. The shared auditor, also one with an entry: `_recordShared` at the current epoch.
+    function _recordAuditor(bytes32 ref, bytes32 ua, uint8 check) internal {
         PqzStorage storage s = $();
-        uint32 e = s.entryAuditorEpoch[ref];
-        return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
+        if (ua == s.auditorUA) return _recordShared(ref, s.auditorEpoch, check);
+        s.entryAuditorUA[ref] = ua;
+        if (check != 0) s.entryAuditorMeta[ref] = AuditorMeta(0, check, false);
     }
 
-    /// @notice The auditor UA of epoch `e` by `auditorUAOf`'s rule (CTR-PQZ-0043): the current one for the current epoch, the
-    ///         history's otherwise (the pool's step-A record, PQP-0028).
+    /// @dev ABS-0008, an entry of the shared auditor of `epoch` (a pool payout's too, ABS-0009): on a token created with bit 32
+    ///      `(shared, check, epoch)` always; on any other the flag and the epoch, unwritten when both are 0.
+    function _recordShared(bytes32 ref, uint32 epoch, uint8 check) internal {
+        PqzStorage storage s = $();
+        bool list = s.auditorList;
+        if (list || epoch != 0 || check != 0) s.entryAuditorMeta[ref] = AuditorMeta(epoch, check, list);
+    }
+
+    /// @notice The recorded auditor of `ref` (ABS-0008, CTR-PQZ-0043): the list auditor's UA, else the shared line's of the
+    ///         recorded epoch. An unknown or opt-out `ref` answers epoch 0's; the caller checks the entry.
+    function auditorUAOf(bytes32 ref) internal view returns (bytes32 ua) {
+        PqzStorage storage s = $();
+        ua = s.entryAuditorUA[ref];
+        if (ua == 0) ua = auditorAt(s.entryAuditorMeta[ref].epoch);
+    }
+
+    /// @notice The shared auditor of epoch `e` (CTR-PQZ-0043): the current one for the current epoch, the history's otherwise (also
+    ///         the pool's step-A record's, PQP-0028).
     function auditorAt(uint32 e) internal view returns (bytes32) {
         PqzStorage storage s = $();
         return e == s.auditorEpoch ? s.auditorUA : s.auditorUAs[e];
@@ -678,14 +755,17 @@ library PqzCore {
     // ------------------------------------------------------------------ multi-recipient transfer (op 7, CTR-PQZ-0026)
 
     /// @notice The op 7 statement and every cheap check, in the precompile buffer.
-    function prepareMulti(Env memory e, IPqzToken.PqzMultiArgs calldata t, bytes calldata hint, uint256 proofLen)
-        internal
-        view
-        returns (Op memory o, bytes memory buf)
-    {
+    function prepareMulti(
+        Env memory e,
+        bytes32[3] memory named,
+        IPqzToken.PqzMultiArgs calldata t,
+        bytes calldata hint,
+        uint256 proofLen
+    ) internal view returns (Op memory o, bytes memory buf) {
         if ($().pqzOpening) revert IPqzToken.OpUnsupported(); // CTR-PQZ-0039: no op 7 on an opening token
         _bindMode(e);
         o = _parseMulti(t, e.mode);
+        o.named = named;
         _common(o, e);
         // the header's public fee `txFee + verifierFee + M · decoyFee` (owner 2026-10-20; round 3t): the proof binds the
         // sender's `decoyFee` with the envelope's signature relayed and the binding word's `verifierFee` direct (Fable P1-1)
@@ -746,13 +826,13 @@ library PqzCore {
     }
 
     /// @dev Every leg: not the sender (at any version), pairwise distinct, a PQZ holder (its key and current version, read
-    ///      once, KV-7); a stale version pays no one (KV-8); the auditor's key when `auditorOn`, and then neither the sender
-    ///      nor a leg is the auditor (F-4, `_noAuditorParty`); the statement's keys pairwise distinct (KV-9).
+    ///      once, KV-7); a stale version pays no one (KV-8); the named auditor when `auditorOn` (`_auditor`), and then neither the
+    ///      sender nor a leg is it (F-4, `_noAuditorParty`); the statement's keys pairwise distinct (KV-9).
     function _legs(Op memory o, Env memory e) internal view {
-        PqzStorage storage s = $();
         uint256 m = o.legs;
         o.keys = new address[](m);
         o.vers = new uint64[](m);
+        _auditor(o, e, o.rec);
         _noAuditorParty(o, o.from);
         for (uint256 j; j < m; ++j) {
             bytes32 ua = o.rec[j];
@@ -765,7 +845,6 @@ library PqzCore {
             (o.keys[j], o.vers[j]) = _creditKey(e.registry, ua);
         }
         if (o.kv != o.cur) revert IPqzToken.StaleKeyVersion(o.from, o.kv, o.cur);
-        if (o.auditorOn == 1) (o.keyA, o.verA) = _keyPtrV(e.registry, s.auditorUA);
         _distinct(o);
     }
 
@@ -989,7 +1068,7 @@ library PqzCore {
         view
         returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
     {
-        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]];
+        TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]].w;
         if (t.part & PART == 1) {
             if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(kind);
             return _taxedLeg(t, ref, j, kind);
@@ -1015,7 +1094,7 @@ library PqzCore {
         vOff = uOff + PqzCt.PKP + ls * w;
         bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref], 0, vOff + ls);
         assembly ("memory-safe") { owner := mload(add(bundle, add(vOff, ls))) }
-        if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorAt(t.auditorEpoch));
+        if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorUAOf(ref));
     }
 
     /// @dev `R` of the entry's op blob (`UnknownEntry` without one).
@@ -1046,7 +1125,7 @@ library PqzCore {
     }
 
     /// @dev Leg `j` of a (packed) bundle: the offsets of `u_{g(j)}` (`_groupOf`) and of `v_j` (`v_{a,j}` for `AUDITOR`),
-    ///      its owner (for `AUDITOR` the auditor of entry `ref`'s epoch, CTR-PQZ-0043).
+    ///      its owner (for `AUDITOR` the entry's recorded auditor, ABS-0008).
     function _legOf(bytes memory bundle, bytes32 ref, uint256 j, uint8 kind)
         internal
         view
@@ -1298,7 +1377,7 @@ library PqzCore {
     }
 
     function _auth(Op memory o, bytes memory buf, bytes32 ph, IUARegistry.UASig calldata authSig) internal view {
-        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.domainSeparator), authSig);
+        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.named, o.domainSeparator), authSig);
     }
 
     /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-0041's `PqzRollOver`): a refusal
@@ -1333,12 +1412,13 @@ library PqzCore {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
+        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)
 
-    /// @notice The `OFFCHAIN` acceptance of a proof (spec §5.3): `verdictStatus` 0, else its named refusal; `PqzVerified`.
+    /// @notice The `OFFCHAIN` acceptance of a proof (spec §5.3): `verdictStatus` 0, else its named refusal; `PqzVerified`. Its
+    ///         code and `verdictStatus`'s are `PqzPoolStmtLib`'s, which every library of the token calls (one copy).
     ///         `psid` is the id field 2 must carry: op 1 its own (`s.psid`), a pool proof `poolPsid` (PQP-0061).
     function requireVerdict(
         bytes32 sh,
@@ -1579,8 +1659,8 @@ library PqzCore {
 
     /// @notice The EIP-712 digest of `PqzAuth` (TS-D19) of the statement in `buf`: `hashStruct` is the typehash, the op byte
     ///         and the 640 header bytes as they stand, then `bodyHash = keccak256(statement[640:])` in place (no copy), then
-    ///         `proofHash = ph`, the calldata proof's keccak256.
-    function authDigest(bytes memory buf, uint256 stLen, bytes32 ph, bytes32 domainSeparator)
+    ///         `proofHash = ph`, the calldata proof's keccak256, then the auditor's three `words` (ABS-0010).
+    function authDigest(bytes memory buf, uint256 stLen, bytes32 ph, bytes32[3] memory words, bytes32 domainSeparator)
         internal
         pure
         returns (bytes32)
@@ -1594,7 +1674,8 @@ library PqzCore {
             mcopy(add(p, 64), add(buf, 37), 640)
             mstore(add(p, 704), keccak256(add(buf, 677), sub(stLen, 640)))
             mstore(add(p, 736), ph)
-            h := keccak256(p, 768)
+            mcopy(add(p, 768), words, 96)
+            h := keccak256(p, 864)
         }
         return MessageHashUtils.toTypedDataHash(domainSeparator, h);
     }

@@ -329,8 +329,8 @@ pub struct AuditorConsent {
     pub epoch: u32,
 }
 
-/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
-/// the token's domain, no epoch.
+/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+/// keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]

@@ -12,6 +12,7 @@ import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/MetaTokenBase.sol";
 import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
+import "../../src/pqz/PqzAuditorLib.sol";
 import "../../src/pqz/PqzWrappedLib.sol";
 import "../../src/pqz/pool/IPqzPoolTax.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";
@@ -100,6 +101,10 @@ abstract contract MetaTokenBaseWhole is MetaTokenBase {
 
     function grantDelay() external view returns (uint64 _p0) {
         return _grantDelayBody();
+    }
+
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        return _roleHolderLevelBody();
     }
 
     function grantOf(uint8 bit, bytes32 holder) external view returns (IGovernance.Grant memory _p0) {
@@ -384,6 +389,10 @@ abstract contract MetaTokenBaseWhole is MetaTokenBase {
         governed
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external governed {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportedModes() external pure returns (uint32 _p0) {

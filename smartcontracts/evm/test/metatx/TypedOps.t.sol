@@ -1855,8 +1855,8 @@ contract TypedOpsRouterTest is UALedgerBase {
         t.initialize(nid(address(this)), 1, abi.encode(c));
     }
 
-    /// Owner, guardian and rate admin the key. `RATE_ADJUSTABLE` is contract-only, so its holder has code at the grant
-    /// (spec §1.4): the grant runs with code at the key's address, removed before the row, which the key signs as an EOA.
+    /// Owner, guardian and rate admin the key. `RATE_ADJUSTABLE`'s holder has code at the grant, as at role-holder
+    /// level 2 (CTR-GOV-0038): the grant runs with code at the key's address, removed before the row, which the key signs as an EOA.
     function _wrappedAt(string memory op, address leg) internal returns (WrappedToken w) {
         if (leg.code.length == 0) deployCodeTo("Mocks.sol:MockERC20", abi.encode("Leg", "LEG", uint8(6)), leg);
         w = WrappedToken(payable(_addr(op, "target")));
@@ -2059,6 +2059,43 @@ contract TypedOpsRouterTest is UALedgerBase {
             _row(f[i]);
             assertEq(t.features() & (uint256(1) << _bit(f[i])), 0, f[i]);
         }
+    }
+
+    /// CTR-GOV-0038: the row's level is in force on the token once relayed, at fee 0.
+    function test_routerRow_SetRoleHolderLevel() public {
+        string memory f = _forms("SetRoleHolderLevel")[0];
+        NormalToken t = _normalAt(f, me, 0, 0);
+        _row(f);
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, uint8(_uint(f, "level")));
+        assertEq(level, 2);
+    }
+
+    /// CTR-GOV-0038: the row's `unbound` call, a non-zero `relayer` and `feeRecipient` in the envelope, lands under the signature
+    /// over the digest with both 0; the control: with another level it does not.
+    function test_routerRow_SetRoleHolderLevel_unbound() public {
+        string memory f = _forms("SetRoleHolderLevel")[0];
+        NormalToken t = _normalAt(f, me, 0, 0);
+        bytes memory cd = vm.parseJsonBytes(j, domainField(f, K, "unbound.calldata"));
+        bytes32 sent = keccak256(vm.parseJsonBytes(j, domainField(f, K, "calldata")));
+        assertTrue(keccak256(cd) != sent, "not the canonical call");
+        address relayer = vm.parseJsonAddress(j, domainField(f, K, "unbound.message.relayer"));
+        assertTrue(
+            relayer != address(0)
+                && vm.parseJsonAddress(j, domainField(f, K, "unbound.message.feeRecipient")) != address(0)
+        );
+        bytes memory bad = bytes.concat(cd);
+        uint256 at = 4 + 32 * 9; // after the envelope's eight words and the target
+        assertEq(uint8(bad[at + 31]), 2, "the level's word");
+        bad[at + 31] = 0x01;
+        vm.startPrank(relayer);
+        (bool ok,) = router.call(bad);
+        assertFalse(ok, "another level");
+        (ok,) = router.call(cd);
+        assertTrue(ok);
+        vm.stopPrank();
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, 2);
     }
 
     function test_routerRow_TransferAdmin() public {
@@ -2311,7 +2348,7 @@ contract TypedOpsRouterTest is UALedgerBase {
 
     /// The regulated rows (regulated-kinds spec §3.1, plan T34; CTR-GOV-0020) run verbatim on a kind-8 token cloned at the row's
     /// `target`, `GOV_ROUTER` the router, at the time the rows were built for (`UAPause.until` within 7 days of it). The key's
-    /// native id holds the bit the op uses: 5, 6, 7 (issuer) and 10 (compliance) are contract-only (RK-1), so the key's
+    /// native id holds the bit the op uses: 5, 6, 7 (issuer) and 10 (compliance); the key's
     /// address has code at `initialize` only, as `_wrappedAt` does for bit 3; bit 22 takes any holder, granted by the owner
     /// (this test). `FORCE` and `RECORD` never on one id: the other role is a `Holder`. One record runs through the rows:
     /// `UARecordOrder` records it, `UAFreeze` backs a freeze with it, `UAForceTransfer` moves under it, `UARevokeOrder` ends it.

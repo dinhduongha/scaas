@@ -499,6 +499,12 @@ pub enum Error {
     /// A proving call on a PQZ token with openings over a received note, without its line's deposit record or, of a hidden deposit, its
     /// step-1 credit (PQP-0112): hand them, as the reads' `needs` asks. Nothing proved.
     PqzSinkCreditNeeded,
+    /// A verifier request whose statement is not the one its entry's struct and the records rebuild, or a step 2 that is not the one
+    /// this seed derives: another deposit, leaf or statement (PQP-0104). Nothing signed.
+    HandoffMismatch,
+    /// A verifier request whose proof is empty, longer than its relation's bound, or does not verify over its statement (PQP-0104).
+    /// Nothing signed.
+    ProofNotValid,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -572,6 +578,8 @@ impl Error {
             Error::PqzSharesFull => "PQZ_SHARES_FULL",
             Error::PqzKeyNotUsed => "PqzKeyNotUsed",
             Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
+            Error::HandoffMismatch => "HandoffMismatch",
+            Error::ProofNotValid => "ProofNotValid",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),

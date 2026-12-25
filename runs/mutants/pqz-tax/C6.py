@@ -27,11 +27,8 @@ TASKS["C6"] = [
     _t(
         "an-eoa-holds-bit-34",
         [
-            (
-                _K12,
-                "return REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);",
-                "return REG_CONTRACT_ONLY;",
-            )
+            # the grant refused at level 2 (CTR-GOV-0038; the mask it replaced before)
+            (f"{EVM}/src/governance/GovernanceLib.sol", "uint8 level = levelOf(s);", "uint8 level = 0;")
         ],
         "test_taxAccount_bit34Only",
     ),

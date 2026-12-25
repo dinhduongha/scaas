@@ -208,7 +208,7 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
 /// `eip712`'s).
 #[cfg(feature = "pqz")]
-const POOL_ABI: [(&str, &str); 10] = [
+const POOL_ABI: [(&str, &str); 12] = [
     (
         "PqzPoolOutput",
         "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
@@ -216,6 +216,8 @@ const POOL_ABI: [(&str, &str); 10] = [
     ("PqzPoolLink", "bytes u,bytes v"),
     // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
     ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+    ("PqzVerifyDepositHidden", "PqzTransferArgs t,PqzPoolDigest commitment,PqzPoolDelivery delivery"),
+    ("PqzVerifyRagequit", "PqzPoolRagequit r,PqzPoolOutput out"),
     ("PqzVerifyNoteIn", "PqzPoolNoteIn n"),
     ("PqzVerifyWithdraw", "PqzPoolWithdraw w"),
     ("PqzVerifyStepA", "PqzPoolWithdrawStepA w"),

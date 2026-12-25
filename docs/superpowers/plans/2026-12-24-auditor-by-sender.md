@@ -169,6 +169,8 @@ Create `test/pqz/PqzAuditorList.t.sol`; taxed cases in `test/as/confidential/Pqz
   table goes to `runs/<date>-pqz-gate-<sets>-summary.txt`. `vectors/pqz-pool/<set>/typed-signer.json` holds `PqzAuth`
   digests too (the three words 0): the stage `signed` of `clientkeys/scripts/pqz-pool-vectors.mjs`, which only hashes,
   writes it locally at `n2304-kmax4096` and in the same CI step at the two other pool sets.
+  `step1.json` and `seeds.json` beside it name the sha256 of `statement_transfer.json` in their `inputs`: the same step
+  writes them too, no row moved.
 - [ ] **Step 4: Commit.** Mutants (the six ABS-0014 names, and one for the key word): the list check dropped; the
   version comparison dropped; the flag read as 0; the other side checked; a level skipped; a disabled auditor not
   skipped; the key word not read.
@@ -225,7 +227,7 @@ service, which is PQZ's alone.
   or chooses an auditor.
 - **Reads by the named auditor** (3P): the guard's pending-version and scoped-key checks (`pqz_auditor`) ask for the job's
   auditor, not for `auditorUA()`; a pool job's stays the shared one.
-- **Verdicts** (3P, tested again in 3Z): only `AuditorKeyMoved` is final. After `AuditorNotListed` or
+- **Verdicts** (3P, tested again in 3Z): only `AuditorKeyMoved` with the signed version below the current one is final. After `AuditorNotListed` or
   `AuditorNotAssigned` the job is not `dead` while its bytes are valid: until `validUntil`, or its nonce spent.
 - **The indexer** (3P, 3Z) keeps the list, the assignments and each entry's auditor and flag, the last two read from the
   entry's views in state, and answers ABS-0012's three questions, each bounded and paged. A reorganised block takes its

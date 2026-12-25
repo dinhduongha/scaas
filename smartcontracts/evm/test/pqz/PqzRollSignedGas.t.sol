@@ -22,6 +22,10 @@ import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice Step 8 (spec 2026-11-13-pqz-three-keys §7, K3-0008; owner 2026-11-14): `ROLL_MAX` for the holder's signed
 ///         rollover. The rule: per set, the largest multiple of 16 whose relayed `mtxRollOverSigned` keeps the full transaction's
@@ -378,8 +382,10 @@ contract PqzMsigMaxGasTest is PqzRollSignedGasBase, PqzOffchainBase {
             bytes32 b = k == 1 ? tok.envelopeBinding(_envU()) : _addrBinding(tok, _envM());
             IPqzToken.PqzSignedVerdict memory sv =
                 _sign(tok, VKEY, _verdict(tok, tok.transferSingleStatement(a, b), proof));
-            bytes memory data =
-                abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, UACall.auth(big, bigAuth), "", sv));
+            bytes memory data = abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle,
+                (a, PqzNamed.aud(address(tok), a), 0, 0, proof, UACall.auth(big, bigAuth), "", sv)
+            );
             uint256 snap = vm.snapshotState();
             uint256 g = _fullTx(k == 1, ML65_SIG, data);
             vm.revertToState(snap);

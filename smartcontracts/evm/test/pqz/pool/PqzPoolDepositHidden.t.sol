@@ -27,6 +27,10 @@ import {h, n, ecdsa} from "../../metatx/NamedEntry.t.sol";
 import {typedDigest, hexJson} from "../../zether/ZetherTyped.t.sol";
 import {HookLeg} from "../../zether/ZetherWrapped.t.sol";
 import {PqzPoolStep1Base} from "./PqzPoolStep1Base.sol";
+import {PqzNamed, T_NAMED} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Step 1's signed twin, declared on the face only.
 interface IPqzPoolSigned {
@@ -534,6 +538,7 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
         IPqzToken.PqzTransferArgs memory a
     ) internal view returns (IUARegistry.UASig memory s) {
         Parts memory q = _parts(withC, withD, _c(21), _dEmpty());
+        if (!withC && !withD) (q.fields, q.extra) = (T_NAMED, PqzNamed.json(PqzNamed.aud(t, a))); // op 1's own struct
         string memory m = _msgOf(u, _argMsg(transferJson(a), q.extra, P, ""));
         s.signature = ecdsa(PK, typedDigest(t, primary, _argFields(true, "PqzTransferArgs", q.fields), q.nested, m));
     }

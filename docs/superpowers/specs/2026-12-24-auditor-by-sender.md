@@ -1,6 +1,8 @@
 # The auditor of a payment, named by the sender from the token's auditor list
 
-**Status:** SPECIFIED; nothing is built and nothing is measured. **UNAUDITED** design. Date 2026-12-24. The rules
+**Status:** the contract parts are built, PQZ (plan Task 1, branch `pqz-tax-contract`) and Zether (Task 2, branch
+`zether-tax-pool`); the node's, the readers' and the SDK's parts (Tasks 3 to 7) are SPECIFIED. The key version
+in the list consent (ABS-0006) is built on both, branch `pqz-auditor-consent-version`. **UNAUDITED**. Date 2026-12-24. The rules
 ABS-0001 to ABS-0015 are defined here. Ruling: [CTR-GOV-0037](../../decisions/CTR-GOV-0037.md) (owner 2026-12-24).
 What the owner ruled and what is a controller call the owner may override is listed in §9.
 
@@ -42,7 +44,9 @@ taxed confidential payment, with the auditor copy present, the sender passes and
 pending call, a relayer or another submitter, can change one of them (on a relayed Zether payment the signature is
 the envelope signer's, ABS-0011).
 
-**At the landing**, before any state change and before the proof is checked, in this order:
+**At the landing**, before the proof is checked and before any state change, in this order (one step comes earlier on
+PQZ, the pull of the payment's `shieldIn` into the pool, C2-5 of [CTR-PQZ-0014](../../decisions/CTR-PQZ-0014.md): a
+payer without the balance is refused for that first, and a refusal below undoes the pull with the rest of the call):
 
 1. `auditorUA` is on the token's auditor list now (ABS-0003): the current shared auditor, or an entry that is
    enabled. Else `AuditorNotListed(auditorUA)`.
@@ -131,6 +135,11 @@ the UA is the key everywhere, in the list, in an assignment and in a landing's r
   word is ever cleared. A key an auditor rotated to while enabled is bound at its next consent; until then the
   payment-time `KeyReused` party check (ABS-0001) is the guard. On Zether no such word is needed: there the UA is
   `toUA(key)`, so two auditors with one key are one UA, and one UA has one entry (`AuditorAlreadyListed`).
+  **Not bound at creation (PQZ):** the shared auditor named at the token's creation has no word until its own next
+  consent. Where the registry has the `0x0142` verifier it keeps one owner per proven key, so no copy of that key
+  passes the key checks. On an `OFFCHAIN` token elsewhere another UA with a copy of its public key can be enrolled
+  first and hold the word; that is the key-copy risk accepted there (CTR-PQZ-0037), and the old auditor needs a new
+  key to be set again.
 
 <a id="ABS-0004"></a>**ABS-0004 — Three assignments, plain words.**
 
@@ -177,12 +186,28 @@ today. The assigned UA is not asked.
 `setAuditorUA` and `setAuditorKey`, the same consent and key checks, the same delay (ABS-0003).
 
 - The consent is over the token-domain digest of
-  `AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)`, a struct of its own, so a consent to the
-  shared line (`AuditorConsent`) is never a consent to the list or the reverse.
+  `AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)`, a struct of its own, so
+  a consent to the shared line (`AuditorConsent`) is never a consent to the list or the reverse. One struct and
+  one typehash for both kinds.
+- **The consent binds the auditor's key.** On PQZ `keyVersion` is the version the token's key check returns for
+  the auditor at the call (CTR-PQZ-0043: its current key of the token's class and scope); the token builds the
+  digest with that version, never with a version the caller passes, and stores it in the entry. So a consent
+  signed for an earlier version has another digest and is refused by the registry's signature check, and
+  enrolment after a key rotation needs a consent signed for the new version. On Zether `keyVersion` is 0 and
+  the key is bound twice already: `auditor = toUA(key)`, so another key is another struct, and the proof of
+  possession's challenge holds the key itself, `c = hashToScalar(keccak256("SCAAS-ZETHER-AUDITOR-POP-V1" ‖ d ‖ G
+  ‖ Y_a ‖ R))` (CTR-ZTH-0095; `ZetherAuditorLib.popHolds`), so a proof made with one key verifies under no
+  other.
 - A consent is not withdrawn on chain and carries no single-use mark: while the auditor's key is the one it
-  signed with, any holder of the bit may enable the entry again after a disable. This is the residual the owner
-  accepted for the shared line (CTR-GOV-0031's Change on the consent's reuse) and the owner's rule for enabling
-  again; a changed key ends it.
+  signed for, any holder of the bit may enable the entry again after a disable, and may enrol again with the same
+  bytes. This is the residual the owner accepted for the shared line (CTR-GOV-0031's Change on the consent's
+  reuse) and the owner's rule for enabling again; a changed key ends it, by the bullet above.
+
+**Change (2026-12-25, review row A-1/C-3/S-1).** `AuditorListConsent` gains `uint64 keyVersion`. Before, the
+struct held no key data, so on PQZ a consent signed before a key rotation enrolled the auditor again after it and
+the rule "a new consent when the key changed" (ABS-0003, CTR-GOV-0037) was not enforced. The typehash moves, with
+its pin, its vector rows and every copy of the struct (contracts, node, `ua-rs`, `clientkeys`, `zether-prover`)
+in one change.
 - The key checks are those of CTR-PQZ-0043 and CTR-ZTH-0095 at a proposal, with ABS-0003's `KeyReused`, made at
   the call and, since the entry acts only from `eta`, again by every payment that names the auditor (ABS-0001).
 
@@ -204,7 +229,8 @@ and the token checks them against current state (ABS-0001), so:
 
 A payment is never landed under an auditor, a key or a flag the sender did not sign (relayed on Zether, the flag is
 the envelope signer's, ABS-0011). **Which refusal is final:**
-only `AuditorKeyMoved`, because a key version only grows. `AuditorNotListed` and `AuditorNotAssigned` are
+only `AuditorKeyMoved` with the signed version below the current one, because a key version only grows (a signed
+version above it, as after a reorganisation took the rotation back, can still become current). `AuditorNotListed` and `AuditorNotAssigned` are
 reverts that spend neither the nonce nor `sendCounter`, so the same signed bytes may land later if state flips
 back (the auditor enabled again, the assignment set back) while they are still valid: until their `validUntil`,
 or until the payment the sender rebuilt spends the nonce. The sender who must not have both land rebuilds on the
@@ -267,8 +293,9 @@ paid through a pool is read by the shared auditor there.
   `mtxEnrolAuditorUA` over `UAEnrolAuditorUA`, `consent` forwarded beside it. The consent is checked by
   `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, d, consent)`; the key checks are CTR-PQZ-0043's (a key of
   the token's class and scope, the opening KEM key on an opening token, `proven` where the registry has the
-  `0x0142` verifier). The entry keeps the key version of the consent; `enableAuditor` asks a new consent when the
-  current version is another.
+  `0x0142` verifier). The entry keeps the key version of the consent, which the consent's digest holds (ABS-0006);
+  `enableAuditor` asks a new consent when the current version is another, and `enrolAuditorUA` then takes only a
+  consent signed for the current version.
 - **Operations:** op 1, op 7 and the taxed payment `R_TX_TAX`, with `auditorOn = 1`. Op 7's group rule and hint
   counts do not change: there is still one `pk_a` per operation.
 - **Taxed record:** `taxedBlob`'s first word, which holds `auditorEpoch`, gains `shared` and `auditorCheck` in
@@ -276,7 +303,9 @@ paid through a pool is read by the shared auditor there.
   record of the shared auditor stays one word. The view's `auditorUA` answers the stored UA, else the epoch's
   auditor as specified, and a reader applies the rule of ABS-0008 to these words. The fee blob's auditor copy is
   to the same auditor.
-- **Kind 4's entries** sit where its `setAuditorUA` sits (`NormalPqzTokenQ`).
+- **Kind 4's entries** are declared on its face as on the other kinds and forward to the linked `PqzAuditorLib`, which
+  holds `setAuditorUA` too; `NormalPqzTokenQ` keeps none of them (ARCH-POS-0029, the plan's Size section; CTR-PQZ-0043's
+  Change of 2026-12-25).
 
 ## 6. Zether — SPECIFIED
 
@@ -301,7 +330,8 @@ paid through a pool is read by the shared auditor there.
   reads the listed auditor's key and the record words of ABS-0008.
 - **Enrolment:** `enrolAuditorKey(bytes key, bytes pop, bytes32 chainUid_)`, router `mtxEnrolAuditorKey` over
   `UAEnrolAuditorKey`, `pop` forwarded beside it. `pop` is CTR-ZTH-0095's Schnorr proof of possession, same tag
-  and equation, over the digest of `AuditorListConsent` with `auditor = toUA(key)`; `key` is a valid point of the
+  and equation, over the digest of `AuditorListConsent` with `auditor = toUA(key)` and `keyVersion = 0` (ABS-0006);
+  `key` is a valid point of the
   token's curve, not `O`, of the encoded length. No new transcript; new vector rows for the two digests.
 - **Operations:** a transfer with the auditor on (`Y_a ≠ O`), single or multi-recipient, and the taxed payment
   `Z_TX_TAX` ([zether-taxed-payment](2026-12-22-zether-taxed-payment.md)); its record and views take the entry's
@@ -324,8 +354,8 @@ paid through a pool is read by the shared auditor there.
 - **Node.** One `typed.rs` row per router entry and per kind, and the changed transfer and taxed rows with the
   auditor fields, with the same rows in `guard.rs`, `mtxSelectors` and `selector_audit/`, both directions; job
   JSON in named fields, `auditorUA`, the key version and `auditorCheck` among them (a job on the old shape is
-  refused by name, with a note for operators). The refusals are reported by name. Only `AuditorKeyMoved` is
-  final for a signed payment; after `AuditorNotListed` and `AuditorNotAssigned` the same bytes may still land
+  refused by name, with a note for operators). The refusals are reported by name. Only `AuditorKeyMoved`, as
+  ABS-0007 states it, is final for a signed payment; after `AuditorNotListed` and `AuditorNotAssigned` the same bytes may still land
   (ABS-0007), so the node never reports such a job `dead` while it is valid. The indexer keeps the list, the
   assignments and each entry's auditor and flag, and answers "the listed auditors", "members of a group" and
   "entries of an auditor". The node never chooses an auditor.
@@ -401,7 +431,11 @@ change at a time; PQZ and Zether each have their own):
 9. The list: enrolment with the consent of another UA or key, another token, another chain word and a
    shared-line consent, each refused; naming and assigning the auditor before `eta` refused, at `eta` accepted;
    `D = 0` at once; disable at once, also of a waiting entry; enable again with the key unchanged (no consent,
-   the delay again) and with the key changed (refused without a new consent); an entry enrolled twice; a key
+   the delay again) and with the key changed (refused without a new consent); after a key rotation (PQZ) the
+   consent of the earlier version refused at `enrolAuditorUA`, by a disabled entry and by a UA never enrolled,
+   and a consent for the current version accepted, the control being the same bytes before the rotation; a
+   mutant that builds the digest with a fixed version lands the old consent; a Zether proof of possession made
+   with another key refused; an entry enrolled twice; a key
    already bound to another auditor refused `KeyReused` (PQZ), at enrolment, at enabling again with a new consent
    and at `setAuditorUA`, also when that other auditor is disabled or has rotated since; the same auditor with
    its own key accepted; no payment writes the word; a replaced shared auditor off the list, and on it when it has an enabled entry; disabling an
@@ -449,8 +483,10 @@ listed auditors none rebuilds a whole balance, accepted.
 **Controller calls, the owner may override:** the names and widths of the fields, entries and errors; the fields
 in `PqzAuth` and, on a Zether direct call, in a tagged `envelopeBinding`; on a relayed Zether payment the flag
 bound by the envelope's signature alone, with no change of the binding's format (ABS-0011, 2026-12-25); no key
-version field on Zether; the
-delay `D` on enrolment and on enabling again, none on an assignment; the consent at enrolment only; `KeyReused`
+version field on Zether payments; the
+delay `D` on enrolment and on enabling again, none on an assignment; the consent at enrolment only, bound to
+the key by `keyVersion` in `AuditorListConsent` (PQZ; 0 on Zether, where the UA and the proof of possession hold
+the key; ABS-0006, 2026-12-25); `KeyReused`
 by a word per auditor key that is never cleared (PQZ); the record of ABS-0008 (today's word on a token without bit 32; with it a `shared` bit
 for the shared auditor and the UA word for a list auditor) and its three required reader inputs; a replaced
 shared auditor leaving the list unless it has an enabled entry; at most one group per UA.

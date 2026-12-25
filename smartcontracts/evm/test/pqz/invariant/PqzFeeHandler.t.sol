@@ -14,6 +14,10 @@ import {MockERC20} from "../../helpers/Mocks.sol";
 import {WrappedToken} from "../../../src/metatx/WrappedToken.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Round 3t (verifier fee spec §15 (8), controller A3): the handler of F1-F6 and I-V1..I-V3. Three tokens, `toks[0]` a
 /// `PRECOMPILE` kind 4, `toks[1]` an `OFFCHAIN` kind 4 and `toks[2]` an `OFFCHAIN` kind 5 (this handler their admin, the
@@ -228,14 +232,18 @@ contract PqzFeeHandler is PqzOffchainBase {
         IPqzToken.PqzTransferArgs memory a =
             _ts(_payload(x.p, x.shieldIn, us[x.i], us[(x.i + 1) % 3], _ben(x), _out(x.p + 7, false), ""));
         st = toks[x.t].transferSingleStatement(a, 0);
-        cd = abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, VPROOF, _pqAuth(), "", _svOf(x.t, st, key)));
+        cd = abi.encodeCall(
+            IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, VPROOF, _pqAuth(), "", _svOf(x.t, st, key))
+        );
     }
 
     function _b7(D memory x, uint256 key) internal returns (bytes memory st, bytes memory cd) {
         decoy = x.d;
         IPqzToken.PqzMultiArgs memory m = _multi(x, _ben(x));
         st = toks[x.t].transferStatement(m, 0);
-        cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, VPROOF, _pqAuth(), "", _svOf(x.t, st, key)));
+        cd = abi.encodeCall(
+            IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, VPROOF, _pqAuth(), "", _svOf(x.t, st, key))
+        );
     }
 
     function _burnArgs(D memory x) internal view returns (IPqzToken.PqzBurnArgs memory) {
@@ -362,6 +370,6 @@ contract PqzFeeHandler is PqzOffchainBase {
     function _shifted(IPqzToken.PqzMultiArgs memory m) internal view returns (bytes memory) {
         IPqzToken.PqzSignedVerdict memory sv;
         (sv.pqzVerdict, sv.sig.signature) = (heldV, heldSig);
-        return abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, VPROOF, _pqAuth(), "", sv));
+        return abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, VPROOF, _pqAuth(), "", sv));
     }
 }

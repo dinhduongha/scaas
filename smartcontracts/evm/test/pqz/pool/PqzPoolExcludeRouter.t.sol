@@ -260,6 +260,24 @@ contract PqzPoolExcludeRouterTest is PqzPoolAssocBase {
         }
     }
 
+    /// CTR-GOV-0038: an EOA granted bit 5 at level 0 signs an exclusion, relayed at fee 0; it still lands after a raise to 2.
+    function test_relayedByAnEoaHolder_andAfterARaise() public {
+        address t = _three(0);
+        address e = vm.addr(WK);
+        keyOf[e] = WK;
+        IGovernance.GrantTerms memory g;
+        g.max = type(uint128).max;
+        _grant(t, e, g);
+        _relay(_op(e, t, 0));
+        assertTrue(_excluded(t, 0), "an EOA's exclusion lands");
+        _kitSet(0, PqzPoolDigest(0, 0));
+        bytes32 u = EnvKit.codeUidOf(t);
+        vm.prank(ownerA);
+        IGovernance(t).setRoleHolderLevel(2, u);
+        _relay(_op(e, t, 1));
+        assertTrue(_excluded(t, 1), "and after the raise");
+    }
+
     /// CTR-GOV-0034's set, relayed, each refusal beside its control (`w`'s op, landing): a wallet without the bit
     /// `MissingRole(5, it)`; the holder under another chain word `ChainUidMismatch`; `ref = 0` `RefRequired`; past its
     /// grant's expiry `GrantExpired`; a one-use grant's second exclusion `GrantExhausted(5)`; a signature not the holder's

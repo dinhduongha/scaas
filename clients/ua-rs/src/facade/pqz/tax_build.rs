@@ -69,8 +69,9 @@ pub struct TaxShown {
     pub pay_id: Word,
     /// Who will read the sealed `payNo`; empty when none is sealed.
     pub pay_no_readers: Vec<Word>,
-    /// The auditor that reads the amounts, 0 without a copy.
+    /// The auditor that reads the amounts and the version of its key, 0 without a copy.
     pub auditor: Word,
+    pub auditor_key_version: u64,
     pub shield_in: u64,
     pub valid_until_block: u64,
 }
@@ -385,6 +386,7 @@ impl Plan {
             pay_id: self.pay_id,
             pay_no_readers: self.pay_no_readers(),
             auditor: ua(&self.auditor),
+            auditor_key_version: self.auditor.as_ref().map_or(0, |p| p.version),
             shield_in: h.shield_in,
             valid_until_block: h.valid_until_block,
         }
@@ -616,7 +618,16 @@ impl ProvenTax {
             &s.token,
             s.chain_id,
             &s.chain_uid,
-            &pqz_tax_auth_message(&self.stmt, s.class.id, &self.proof)?,
+            &pqz_tax_auth_message(
+                &self.stmt,
+                s.class.id,
+                &self.proof,
+                &NamedAuditor {
+                    ua: s.auditor,
+                    key_version: s.auditor_key_version,
+                    check: 0,
+                },
+            )?,
         )
     }
 
@@ -664,6 +675,9 @@ impl TaxShown {
             fee_floor: self.fee_floor,
             pay_id: self.pay_id,
             auditor_on: self.auditor != [0; 32],
+            auditor: self.auditor,
+            auditor_key_version: self.auditor_key_version,
+            auditor_check: 0,
             valid_until_block: self.valid_until_block,
         }
     }

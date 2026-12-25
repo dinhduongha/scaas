@@ -16,14 +16,14 @@ use pqz_ffi::pqzl::{enc, keygen, Key};
 use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_key_hash, pqz_request_id, sign_verify_request, verify_request_typed_data,
-    Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead,
-    PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote,
-    PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest,
-    PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature, PqzPoolSigner,
-    PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord,
-    PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifier, PqzPoolVerifyClass,
-    PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
+    deposit_lines, pqz_key_hash, pqz_request_abi, pqz_request_id, sign_verify_request,
+    verify_request_typed_data, Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain,
+    PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput,
+    PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords,
+    PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature,
+    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
+    PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifier,
+    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -256,7 +256,7 @@ fn verify_request_refusals() {
         ("a field null", merge(q.clone(), json!({"subject": null}))),
         ("a named field of the struct missing", less),
         (
-            "a ragequit",
+            "a ragequit's arguments missing",
             merge(
                 q.clone(),
                 json!({"op": {"entry": "mtxPoolRagequit", "args": {}}}),
@@ -265,6 +265,105 @@ fn verify_request_refusals() {
     ] {
         assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{what}");
     }
+}
+
+/// `q` without its top-level or `op` field `k`.
+fn without(q: &Value, op: bool, k: &str) -> Value {
+    let mut q = q.clone();
+    let o = if op { &mut q["op"] } else { &mut q };
+    o.as_object_mut().unwrap().remove(k).unwrap();
+    q
+}
+
+/// VS-0002, VS-0003, VS-0007: every entry, those the operation's own `pqzAuth` or `poolAuth` authenticates among them (the debits,
+/// step 1, the ragequit), and an `msig`'s step 2: `requestId` with and without the authentication, and the ABI form.
+#[test]
+fn own_signature_requests_have_an_id_and_an_abi_form() {
+    let f = rows();
+    let l = list(&f, "verifyWire");
+    for r in l {
+        let (name, auth, q) = (&r["name"], r["auth"].as_str().unwrap(), &r["request"]);
+        let id: Word = arr(&r["requestId"]);
+        assert_eq!(pqz_request_id(q), Ok(id), "{name}");
+        let bare = without(q, false, auth);
+        assert_eq!(pqz_request_id(&bare), Ok(id), "{name}: not in the id");
+        let abi = pqz_request_abi(q).unwrap();
+        assert_eq!(Some(abi.len() as u64), r["abiBytes"].as_u64(), "{name}");
+        assert_eq!(keccak256(&abi), arr(&r["abiKeccak256"]), "{name}");
+        // the one field its entry names, and one signature in it
+        let other = ["poolAuth", "pqzAuth"][usize::from(auth == "poolAuth")];
+        let none = json!({"keyData": "0x", "signature": "0x", "members": []});
+        let mut deep = q.clone();
+        deep[auth]["members"] = json!(vec![json!({"index": 1, "members": [], "sig": "0x"}); 17]);
+        for (what, x) in [
+            ("no authentication", bare.clone()),
+            ("an empty one", merge(bare.clone(), json!({auth: none}))),
+            ("another's", merge(bare, json!({other: q[auth]}))),
+            ("two", merge(q.clone(), json!({other: q[auth]}))),
+            ("17 slots", deep),
+        ] {
+            assert_eq!(pqz_request_abi(&x), Err(Error::Argument), "{name}: {what}");
+        }
+    }
+    assert_eq!(l.len(), 17);
+}
+
+/// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113);
+/// one for any other, of its entry's class alone, under the id its content gives.
+#[test]
+fn own_signature_requests_name_their_own_fields_and_are_never_signed() {
+    let f = rows();
+    let all = json!({"binding": hx(&[7; 32]), "amount": "1", "recipient": hx(&[7; 32]), "unwrap": {
+        "underlying": hx(&[7; 20]), "recipient": hx(&[7; 32]), "amount": "1", "minOut": "1"}});
+    let mut signed = 0;
+    for r in list(&f, "verifyWire") {
+        let (name, q) = (r["name"].as_str().unwrap(), &r["request"]);
+        assert!(pqz_request_id(q).is_ok(), "{name}: control");
+        for k in q["op"].as_object().unwrap().keys() {
+            let x = without(q, true, k);
+            assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{name}: no {k}");
+        }
+        for (k, v) in all.as_object().unwrap() {
+            if q["op"].get(k).is_none() {
+                let mut x = q.clone();
+                x["op"][k] = v.clone();
+                assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{name}: {k}");
+            }
+        }
+        let own = (r["auth"] == "requestSig").then(|| match q["op"]["entry"].as_str().unwrap() {
+            "mtxPoolDepositComplete" => "poolNoteIn",
+            "verifyTransferAmount" => "disclose",
+            _ => "poolNoteOut",
+        });
+        signed += usize::from(own.is_some());
+        let d = domain_of(&f["verifyRequests"][0]["domain"]);
+        let id: Word = arr(&r["requestId"]);
+        for c in ["poolNoteIn", "poolNoteOut", "disclose"] {
+            let made =
+                |id: &Word, q: &Value| verify_request_typed_data(&d, class(&c.into()), id, q).err();
+            let want = (own != Some(c)).then_some(Error::Argument);
+            assert_eq!(made(&id, q), want, "{name} as {c}");
+            // one byte of the id, of the statement or of the proof
+            let mut other = id;
+            other[31] ^= 1;
+            assert_eq!(
+                made(&other, q),
+                Some(Error::Argument),
+                "{name} as {c}: another id"
+            );
+            for k in ["statement", "proof"] {
+                let mut b = h(&q[k]);
+                b[0] ^= 1;
+                let x = merge(q.clone(), json!({k: hx(&b)}));
+                assert_eq!(
+                    made(&id, &x),
+                    Some(Error::Argument),
+                    "{name} as {c}: another {k}"
+                );
+            }
+        }
+    }
+    assert_eq!(signed, 8);
 }
 
 // ------------------------------------------------------------------------------------------------------------ live spends
@@ -584,6 +683,15 @@ fn refused(
 fn no(what: &str, q: &Value, of: &PqzPoolVerifyOf<'_>, by: &dyn Signer) {
     refused(what, (q, of), &VERIFIER, &shown(q), by, Error::Argument);
 }
+/// PQP-0104's two names: another statement, another proof.
+fn differs(what: &str, q: &Value, of: &PqzPoolVerifyOf<'_>, by: &dyn Signer) {
+    let e = Error::HandoffMismatch;
+    refused(what, (q, of), &VERIFIER, &shown(q), by, e);
+}
+fn unproved(what: &str, q: &Value, of: &PqzPoolVerifyOf<'_>, by: &dyn Signer) {
+    let e = Error::ProofNotValid;
+    refused(what, (q, of), &VERIFIER, &shown(q), by, e);
+}
 /// The digest `q`'s subject signs.
 fn signed_digest(q: &Value) -> Word {
     let id = pqz_request_id(q).unwrap();
@@ -691,7 +799,7 @@ fn request_not_signed_when_the_statement_check_fails() {
         // the struct names another value than the statement the (valid) proof is of
         let (mut q, of) = s.of(entry, ua_of(&p.to));
         q["op"]["args"][op][field] = 901.into();
-        no(entry, &q, &of, &p.to);
+        differs(entry, &q, &of, &p.to);
     }
     // a ciphertext that is not the statement's, its hash not touched
     for (entry, part, field) in [
@@ -703,7 +811,9 @@ fn request_not_signed_when_the_statement_check_fails() {
         let mut b = h(&q["op"]["args"][part][field]);
         *b.last_mut().unwrap() ^= 1;
         q["op"]["args"][part][field] = hx(&b).into();
-        no(field, &q, &of, &p.to);
+        // a link's struct names the hash of its ciphertext: no statement is rebuilt from another
+        let e = [Error::HandoffMismatch, Error::Argument][usize::from(part == "link")];
+        refused(field, (&q, &of), &VERIFIER, &shown(&q), &p.to, e);
     }
     // another token's rules, another entry's records
     let (q, _) = s.of("mtxPoolWithdraw", ua_of(&p.to));
@@ -711,7 +821,7 @@ fn request_not_signed_when_the_statement_check_fails() {
         creator: true,
         ..s.linked
     };
-    no(
+    differs(
         "CREATOR",
         &q,
         &PqzPoolVerifyOf::Withdraw { rules: creator },
@@ -802,8 +912,18 @@ fn request_not_signed_when_the_proof_check_fails() {
     let (s, p) = (spends(), Party::new());
     let (q, of) = s.of("mtxPoolWithdraw", ua_of(&p.to));
     let other = merge(q.clone(), json!({"proof": hx(&s.step_a.proof)}));
-    no("another statement's proof", &other, &of, &p.to);
-    no("no proof", &merge(q, json!({"proof": "0x"})), &of, &p.to);
+    unproved("another statement's proof", &other, &of, &p.to);
+    let none = merge(q.clone(), json!({"proof": "0x"}));
+    unproved("no proof", &none, &of, &p.to);
+    // both wrong: the statement is told first, the proof not looked at
+    let mut both = other;
+    both["op"]["args"]["w"]["fee"] = 901.into();
+    differs("another statement and proof", &both, &of, &p.to);
+    // a statement of no relation has no bound for its proof
+    for stmt in ["0x".to_string(), hx(&[0x5a; 101])] {
+        let q = merge(q.clone(), json!({"statement": stmt}));
+        differs("no statement of the pool's", &q, &of, &p.to);
+    }
 }
 
 /// The request agrees with itself (`proofHash` is computed from what was handed): the proof alone is wrong.
@@ -816,8 +936,29 @@ fn handed_proof_with_one_change_and_recomputed_hash_not_signed() {
         let mid = b.len() / 2;
         b[mid] ^= 1;
         q["proof"] = hx(&b).into();
-        no(entry, &q, &of, &p.to);
+        unproved(entry, &q, &of, &p.to);
     }
+    let d = disclosures();
+    for kind in [1, 2] {
+        let (mut q, of) = d.ask(kind, kind + 1);
+        let mut b = h(&q["proof"]);
+        let mid = b.len() / 2;
+        b[mid] ^= 1;
+        q["proof"] = hx(&b).into();
+        unproved("a disclosure", &q, &of, d.signer(kind + 1));
+    }
+}
+
+/// The caller's own token of another pool set is its fault, never the request's statement.
+#[test]
+fn request_not_signed_on_a_token_of_another_set() {
+    let (s, p) = (spends(), Party::new());
+    let (q, of) = s.of("mtxPoolWithdraw", ua_of(&p.to));
+    let mut t = s.t;
+    t.pool_psid = [1; 32];
+    let by = Counted::new(&p.to);
+    let got = ask(&t, &q, &of, &VERIFIER, &shown(&q), &by);
+    assert_eq!((got, by.count()), (Err(Error::PqzSetMismatch), 0));
 }
 
 /// Every term shown is the request's, one at a time.
@@ -1035,8 +1176,22 @@ mod faults {
                 Error::InternalFault,
             );
             q["proof"] = hx(&vec![1; max + 1]).into();
-            no(entry, &q, &of, &p.to);
+            unproved(entry, &q, &of, &p.to);
         }
+        // step 2, the submitter's handoff (op 8)
+        fail(None);
+        let w = wallet(WORDS);
+        let k = w.ua_key(KIND, 0, 0).unwrap();
+        let a = step2(&w, ua_of(&k), 0);
+        fail(Some(F::Verify));
+        let (mut q, of) = (a.request(), a.of(true));
+        let tag = arr(&hx(&h(&q["statement"])[..32]).into());
+        let max = pqz_ffi::pool::max_proof_len(8, &tag, &s.t.pool_psid).unwrap();
+        q["proof"] = hx(&vec![1; max]).into();
+        let e = Error::InternalFault;
+        refused("at the bound", (&q, &of), &VERIFIER, &shown(&q), &k, e);
+        q["proof"] = hx(&vec![1; max + 1]).into();
+        unproved("mtxPoolDepositComplete", &q, &of, &k);
         let d = disclosures();
         let (mut q, of) = d.ask(1, 2);
         q["proof"] = hx(&vec![1; st::MAX_PROOF_PQZL]).into();
@@ -1049,7 +1204,7 @@ mod faults {
             Error::InternalFault,
         );
         q["proof"] = hx(&vec![1; st::MAX_PROOF_PQZL + 1]).into();
-        no("disclose", &q, &of, &d.p.to);
+        unproved("disclose", &q, &of, &d.p.to);
         fail(None);
     }
 }
@@ -1173,7 +1328,7 @@ fn handoff_naming_other_deposit_or_leaf_refused() {
 
     let mut other = q.clone();
     other["op"]["args"]["n"]["depositNo"] = 42.into();
-    no("the struct names another deposit", &other, &a.of(true), &k);
+    differs("the struct names another deposit", &other, &a.of(true), &k);
     // a step 2 proved for another number: its own words agree, the terms shown do not
     let t = PqzPoolVerifyShown {
         deposit: Some((42, a.done.leaf)),
@@ -1201,7 +1356,7 @@ fn handoff_naming_other_deposit_or_leaf_refused() {
     );
     let mut other = q.clone();
     other["op"]["args"]["n"]["leaf"] = b.done.note_in["leaf"].clone();
-    no("the struct names another leaf", &other, &a.of(true), &k);
+    differs("the struct names another leaf", &other, &a.of(true), &k);
 
     // another deposit's handoff: its depositor is not this signer
     let theirs = b.request();
@@ -1220,14 +1375,14 @@ fn handoff_naming_other_deposit_or_leaf_refused() {
     if let PqzPoolVerifyOf::NoteIn { commitment: c, .. } = &mut of {
         *c = commitment;
     }
-    no("another deposit's commitment", &q, &of, &k);
+    differs("another deposit's commitment", &q, &of, &k);
     // a single key holds the seed: without it, or with another UA's, nothing is signed
     no("no seed", &q, &a.of(false), &k);
     let mut of = a.of(true);
     if let PqzPoolVerifyOf::NoteIn { own: Some(o), .. } = &mut of {
         o.handle = &b.h;
     }
-    no("another UA's seed", &q, &of, &k);
+    differs("another UA's seed", &q, &of, &k);
 }
 
 /// The member of an `msig` that did not build the deposit signs its slot over the public words and the proof alone.
@@ -1284,7 +1439,7 @@ fn a_second_member_signs_step_2() {
     let bad = merge(q.clone(), json!({"proof": hx(&proof)}));
     assert_eq!(
         sign(&bad, &s.of(false)),
-        (Err(Error::Argument), 0),
+        (Err(Error::ProofNotValid), 0),
         "the proof"
     );
     let mut of = s.of(false);
@@ -1293,7 +1448,7 @@ fn a_second_member_signs_step_2() {
     }
     assert_eq!(
         sign(&q, &of),
-        (Err(Error::Argument), 0),
+        (Err(Error::HandoffMismatch), 0),
         "the record's commitment"
     );
     // another wallet's handle builds nothing for it
@@ -1579,7 +1734,12 @@ fn disclose_subject_read_from_the_blob_and_the_auditor_record() {
     });
     with(1, 2, &|w| w.spend_slot[0] ^= 1);
     with(1, 2, &|w| w.nullifier_key[0] ^= 1);
-    with(1, 2, &|w| w.registry[0] ^= 1);
+    // the registry is no subject: a word of the statement
+    let (q, mut of) = d.ask(1, 2);
+    if let PqzPoolVerifyOf::Disclose(w) = &mut of {
+        w.registry[0] ^= 1;
+    }
+    differs("another registry", &q, &of, &d.p.to);
     // the token's proof system is not the one its openings need
     let o = payout(true, true);
     let (q, mut of) = o.ask(0, 2);

@@ -88,6 +88,11 @@ contract GovIdentityTest is Test {
         c.rate = IFactoryToken.RateConfig(2 days, 1000);
     }
 
+    /// The test stands in for the factory the tokens name: a lower of the role-holder level reads this.
+    function noticePeriod() external pure returns (uint64) {
+        return 0;
+    }
+
     function _wrapped(IFactoryToken.TokenConfig memory c) internal returns (WrappedToken w) {
         if (wrappedImpl == address(0)) {
             wrappedImpl = address(new WrappedToken(address(this), kindArgs(1, address(this), "")));
@@ -244,31 +249,25 @@ contract GovIdentityTest is Test {
         vm.stopPrank();
     }
 
-    /// A contract-only bit (`RATE_ADJUSTABLE`) is held only by a native id with code: a derived UA is refused even when its
-    /// low 160 bits are a contract's address, at `init` and at `grantRole`.
+    /// Level 2 (CTR-GOV-0038) takes a native id with code only: a derived UA is refused even when its low 160 bits are a
+    /// contract's address. At level 0 the same ids are granted, at `init` and at `grantRole`.
     function test_contractOnlyBitToADerivedUARefused() public {
         bytes32 derived = bytes32(uint256(uint160(address(this))) | (uint256(0xd1) << 160));
         IFactoryToken.TokenConfig memory c = _wrappedCfg(ISSUER);
         c.roles.rateAdmin = derived;
-        if (wrappedImpl == address(0)) {
-            wrappedImpl = address(new WrappedToken(address(this), kindArgs(1, address(this), "")));
+        WrappedToken w = _wrapped(c);
+        assertTrue(w.hasRole(RATE, derived), "level 0 at init");
+        bytes32 u = EnvKit.codeUidOf(address(w));
+        router.run(ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, ISSUER, u)));
+        assertTrue(w.hasRole(RATE, ISSUER), "level 0 at grantRole");
+        router.run(ISSUER, address(w), abi.encodeCall(IGovernance.setRoleHolderLevel, (2, u)));
+        bytes32[2] memory no = [derived, ISSUER];
+        for (uint256 i; i < 2; ++i) {
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, no[i]));
+            router.run(ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, no[i], u)));
         }
-        WrappedToken w = WrappedToken(payable(EnvKit.clone(wrappedImpl, _cenv())));
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, derived));
-        w.initialize(nid(address(this)), 1, abi.encode(c));
-        w = _wrapped(_wrappedCfg(ISSUER));
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, derived));
-        router.run(
-            ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, derived, EnvKit.codeUidOf(address(w))))
-        );
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, ISSUER));
-        router.run(
-            ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, ISSUER, EnvKit.codeUidOf(address(w))))
-        );
         bytes32 self = bytes32(uint256(uint160(address(this))));
-        router.run(
-            ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, self, EnvKit.codeUidOf(address(w))))
-        );
+        router.run(ISSUER, address(w), abi.encodeCall(IGovernance.grantRole, (RATE, self, u)));
         assertTrue(w.hasRole(RATE, self), "a native id with code holds it");
     }
 

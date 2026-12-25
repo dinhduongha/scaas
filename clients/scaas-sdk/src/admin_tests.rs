@@ -555,8 +555,9 @@ async fn zether_auditor_list_consent_against_the_rows() {
         .unwrap();
     let digest = |name: &str, epoch: Option<u32>| {
         let mut m = serde_json::json!({"token": token, "auditor": key.ua, "chainUid": hex(&uid)});
-        if let Some(e) = epoch {
-            m["epoch"] = e.into();
+        match epoch {
+            Some(e) => m["epoch"] = e.into(),
+            None => m["keyVersion"] = 0.into(),
         }
         scaas_ua::wallet::scaas_typed_data(
             name,

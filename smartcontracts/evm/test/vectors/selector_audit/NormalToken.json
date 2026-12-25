@@ -171,6 +171,11 @@
    "error": "NotAdmin(bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "transfer(address,uint256)",
    "class": "OWN_BALANCE",
    "error": ""

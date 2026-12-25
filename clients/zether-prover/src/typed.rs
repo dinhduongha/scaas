@@ -21,7 +21,7 @@ pub const OPS: [(&str, &str); 36] = [
     // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
     // ABS-0006: an auditor's consent to a token's list, signed the same way
-    ("AuditorListConsent", "AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
+    ("AuditorListConsent", "AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("Wrap", "Wrap(address from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("WrapLeg", "WrapLeg(address from,address underlying,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),

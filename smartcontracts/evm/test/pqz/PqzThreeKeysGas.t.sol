@@ -16,6 +16,10 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "../ua/UACall.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Step 8 of the three-key round (spec 2026-11-13-pqz-three-keys §12; owner 2026-11-14): the cost table per set,
 /// measured. Each row is its own transaction (`isolate`) measured cold (a snapshot reverted around it): REGULAR gas (intrinsic,
@@ -170,7 +174,15 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
     {
         IPqzToken.PqzSignedVerdict memory sv =
             _sign(t, VKEY, _verdict(t, t.transferSingleStatement(a, _binding(t, ua)), proof));
-        _relayed(t, ua, abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, _pqAuth(), "", sv)), r);
+        _relayed(
+            t,
+            ua,
+            abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle,
+                (a, PqzNamed.aud(address(t), a), 0, 0, proof, _pqAuth(), "", sv)
+            ),
+            r
+        );
     }
 
     function test_gas3k_op1_class2() public {

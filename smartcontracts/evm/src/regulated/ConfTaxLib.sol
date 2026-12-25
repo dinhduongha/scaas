@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IPqzTaxedPayment} from "../pqz/IPqzTaxedPayment.sol";
 import {IConfidentialTax} from "./IRegulatedToken.sol";
 import {IRegulatedToken} from "./IRegulatedToken.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
@@ -195,6 +196,15 @@ library ConfTaxLib {
         if (!p.feeLeg) return;
         (uint32 rate, uint64 floor,,,) = feeFloors();
         if (p.feeRateLo != rate || p.feeFloor != floor) revert IConfidentialTax.FeeFloorMismatch();
+    }
+
+    /// @notice PTX-0009: every rule word of the call against the value in force.
+    function requirePqzTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) public view {
+        PaymentTerms memory p;
+        (p.taxClass, p.payee, p.taxAccount) = (t.taxClass, t.payee, t.taxAccount);
+        (p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap) = (t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap);
+        (p.minAmt, p.feeLeg, p.feeRateLo, p.feeFloor) = (t.minAmt, t.feePayee != 0, t.feeRateLo, t.feeFloor);
+        requireTerms(p);
     }
 
     // ------------------------------------------------------------------ `minAmt` (PTX-0005, bit 23)

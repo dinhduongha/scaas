@@ -19,6 +19,10 @@ import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzOffchainBase} from "../helpers/PqzOffchainBase.sol";
 import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
 import {PqzPoolLayerHarness} from "./PqzPoolLayerHarness.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @dev The pool layer's verification paths behind a clone with a chain env: the stored parts each test sets.
 contract PqzPoolVerifyHarness is PqzPoolLayerHarness {

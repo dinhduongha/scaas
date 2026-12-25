@@ -1765,10 +1765,12 @@ fn lock_waits_withdraw() {
 // ------------------------------------------------------------------ Task 15: the ragequit
 
 use scaas_ua::facade::pqz_pool::{
-    sign_ragequit_handoff, PqzPoolLinkArgs, PqzPoolLinkRecord, PqzPoolRagequitArgs,
-    PqzPoolRagequitTo, PqzPoolSignature, PqzPoolSigner,
+    check_ragequit_handoff, pqz_pool_call, sign_ragequit_handoff, PqzPoolHandles,
+    PqzPoolHandoffArgs, PqzPoolLinkArgs, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
+    PqzPoolSignature, PqzPoolSigner,
 };
-use scaas_ua::wallet::{Expect, PqzPoolRagequitPayout, UaKey};
+use scaas_ua::wallet::{Expect, KeyRef, PqzPoolRagequitPayout, SignRequest, Signer, UaKey};
+use std::sync::Mutex;
 
 impl World {
     fn ragequit<'a>(
@@ -2044,6 +2046,55 @@ fn signed_over(k: &UaKey, s: &PqzPoolSignature, op: &Value, proof: &[u8]) -> boo
     scaas_ua::verify::verify(0x0131, &k.key_data(), &msg, &s.signature, false, false)
 }
 
+/// The owner's handoff as the depositor of `w`'s deposit checks it, over its own reads.
+fn handoff<'a>(w: &'a World, op: &'a Value, proof: &'a [u8]) -> PqzPoolHandoffArgs<'a> {
+    PqzPoolHandoffArgs {
+        token: &w.t,
+        domain: &DOMAIN,
+        creator: false,
+        leaf: w.tree.path.leaf,
+        reads_agreed: true,
+        op,
+        proof,
+    }
+}
+/// A key whose requests are kept: "nothing signed" is a list that did not grow. `None`: a key with no secret, its signature zeros.
+struct Asked<'a> {
+    key: Option<&'a UaKey>,
+    key_data: Vec<u8>,
+    msgs: Mutex<Vec<[u8; 32]>>,
+}
+impl<'a> Asked<'a> {
+    fn of(key: &'a UaKey) -> Self {
+        Asked {
+            key: Some(key),
+            key_data: key.key_data(),
+            msgs: Mutex::default(),
+        }
+    }
+    fn n(&self) -> usize {
+        self.msgs.lock().unwrap().len()
+    }
+}
+impl Signer for Asked<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.and_then(|k| k.wallet_store())
+    }
+    fn key_ref(&self) -> KeyRef {
+        KeyRef::Ua {
+            kind: 0x0131,
+            key_data: self.key_data.clone(),
+        }
+    }
+    fn sign_request(&self, r: &SignRequest) -> scaas_ua::wallet::Result<Vec<u8>> {
+        let SignRequest::UaMsg { ua_msg, .. } = r else {
+            panic!("a uaMessage")
+        };
+        self.msgs.lock().unwrap().push(*ua_msg);
+        self.key.map_or(Ok(vec![0; 3309]), |k| k.sign_request(r))
+    }
+}
+
 /// The cooperative exit's handoff: the depositor signs `PqzPoolRagequitAuth(op, keccak256(proof))` over the owner's `op` and
 /// proof, nothing else.
 #[test]
@@ -2055,15 +2106,10 @@ fn depositor_signs_handoff_op_and_proof_only() {
         value: V,
     };
     let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop)).unwrap();
-    let s = sign_ragequit_handoff(
-        &DOMAIN,
-        &b.op,
-        &b.stmt,
-        &b.proof,
-        &ragequit_shown(d),
-        &PqzPoolSigner::Ua(&k),
-    )
-    .unwrap();
+    let a = handoff(&w, &b.op, &b.proof);
+    // the prepare's check (OPL-0001): no signer, and the statement a verifier's request carries
+    assert_eq!(check_ragequit_handoff(&a), Ok(b.stmt.clone()));
+    let s = sign_ragequit_handoff(&a, &ragequit_shown(d), &PqzPoolSigner::Ua(&k)).unwrap();
     assert!(
         signed_over(&k, &s, &b.op, &b.proof),
         "over op and the proof's hash"
@@ -2118,48 +2164,267 @@ fn two_wallets_encode_equal_ragequit_and_statement() {
     assert_eq!(stmt.encode().unwrap(), b.stmt, "the statement");
 }
 
-/// A handoff whose `op` is not the one the statement's `ctx` names (another `keyVersion`, another `openingsHash`), or whose
-/// statement is not op 12's: `Argument`, nothing signed.
+/// PQP-0116's `HandoffMismatch`, the proof's part: one change at a time to the operation, the leaf, the mode, the matrix or the
+/// proof, the shown terms following it, so that nothing but the proof's own check can see it: `Argument`, nothing signed.
 #[test]
 fn handoff_with_other_keyversion_or_openingshash_refused() {
     let w = world(PoolMatrix::Mds);
     let (_p, k, d) = depositor();
+    let k = Asked::of(&k);
+    let by = PqzPoolSigner::Ua(&k);
+    let coop = || PqzPoolRagequitTo::Cooperative {
+        depositor: d,
+        value: V,
+    };
+    let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop())).unwrap();
+    let no = |what: &str, a: &PqzPoolHandoffArgs, shown: &Expect| {
+        let r = check_ragequit_handoff(a);
+        assert_eq!(r, Err(Error::Argument), "{what}: at the prepare");
+        let r = sign_ragequit_handoff(a, shown, &by);
+        assert_eq!(r.err(), Some(Error::Argument), "{what}");
+        assert_eq!(k.n(), 0, "{what}: nothing signed");
+    };
+    let shown = ragequit_shown(d);
+    let mut nf = b.op["nullifier"].clone();
+    nf["w1"] = hx(&[0; 32]).into();
+    for (field, to) in [
+        ("keyVersion", json!(5)),
+        ("openingsHash", hx(&[0x11; 32]).into()),
+        ("salt", hx(&[0x11; 16]).into()),
+        ("leafIndex", json!(2)),
+        ("nullifier", nf),
+    ] {
+        let mut op = b.op.clone();
+        op[field] = to;
+        no(field, &handoff(&w, &op, &b.proof), &shown);
+    }
+    for field in ["depositNo", "amount", "validUntilBlock"] {
+        let (mut op, mut shown) = (b.op.clone(), shown.clone());
+        let Expect::PqzPoolRagequit {
+            deposit_no,
+            payout,
+            valid_until_block,
+            ..
+        } = &mut shown
+        else {
+            panic!("a ragequit's terms")
+        };
+        op[field] = match field {
+            "depositNo" => {
+                *deposit_no += 1;
+                (*deposit_no).into()
+            }
+            "amount" => {
+                *payout = PqzPoolRagequitPayout::Public { value: V + 1 };
+                (V + 1).into()
+            }
+            _ => {
+                *valid_until_block += 1;
+                (*valid_until_block).into()
+            }
+        };
+        no(field, &handoff(&w, &op, &b.proof), &shown);
+    }
+
+    let mut a = handoff(&w, &b.op, &b.proof);
+    a.leaf[7] ^= 1;
+    no("another stored leaf", &a, &shown);
+    let mut a = handoff(&w, &b.op, &b.proof);
+    a.creator = true;
+    no("the other ragequitMode", &a, &shown);
+    let p2 = token(PoolMatrix::P2);
+    let mut a = handoff(&w, &b.op, &b.proof);
+    a.token = &p2;
+    no("the other matrix", &a, &shown);
+    let mut proof = b.proof.clone();
+    *proof.last_mut().unwrap() ^= 1;
+    no("a changed proof", &handoff(&w, &b.op, &proof), &shown);
+    let other = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop())).unwrap();
+    assert_ne!(other.op["salt"], b.op["salt"]);
+    let a = handoff(&w, &b.op, &other.proof);
+    no("the proof of another handoff", &a, &shown);
+
+    // what needs no proof: the reads, another token's domain, a hidden payout
+    let mut a = handoff(&w, &b.op, &b.proof);
+    a.reads_agreed = false;
+    no("reads not agreed", &a, &shown);
+    let elsewhere = PqzPoolDomain {
+        contract: [0x12; 20],
+        ..DOMAIN
+    };
+    let mut a = handoff(&w, &b.op, &b.proof);
+    a.domain = &elsewhere;
+    no("another token", &a, &shown);
+    let mut op = b.op.clone();
+    (op["payout"], op["amount"]) = (json!(2), json!(0));
+    no("payout 2", &handoff(&w, &op, &b.proof), &shown);
+
+    // a term that is not the one shown: `sign_ragequit`'s
+    let a = handoff(&w, &b.op, &b.proof);
+    let mut less = shown.clone();
+    if let Expect::PqzPoolRagequit { payout, .. } = &mut less {
+        *payout = PqzPoolRagequitPayout::Public { value: V - 1 };
+    }
+    let r = sign_ragequit_handoff(&a, &less, &by).err();
+    assert_eq!((r, k.n()), (Some(Error::PolicyRefused), 0), "another value");
+    assert!(sign_ragequit_handoff(&a, &shown, &by).is_ok(), "control");
+    assert_eq!(k.n(), 1);
+}
+
+/// Another UA's deposit is not this signer's to exit, whatever its proof.
+#[test]
+fn handoff_signed_by_the_record_s_depositor_alone() {
+    let w = world(PoolMatrix::Mds);
+    let (_p, k, d) = depositor();
+    let k = Asked::of(&k);
+    let coop = PqzPoolRagequitTo::Cooperative {
+        depositor: PAYEE_UA,
+        value: V,
+    };
+    let b =
+        w.h.prove_ragequit(&w.ragequit(MERGED, PAYEE_UA, coop))
+            .unwrap();
+    assert_ne!(d, PAYEE_UA);
+    let a = handoff(&w, &b.op, &b.proof);
+    let r = sign_ragequit_handoff(&a, &ragequit_shown(PAYEE_UA), &PqzPoolSigner::Ua(&k));
+    assert_eq!((r.err(), k.n()), (Some(Error::Argument), 0));
+}
+
+/// The bound comes before the verifier, whose fault is the process's and never a refusal of the handoff.
+#[cfg(feature = "vectors")]
+#[test]
+fn handoff_proof_bounded_before_verify_and_a_fault_signs_nothing() {
+    use scaas_ua::facade::pqz_pool::{
+        vectors_pqz_pool_verifier as fail, PqzPoolVerifierFault as F,
+    };
+    let w = world(PoolMatrix::Mds);
+    let (_p, k, d) = depositor();
+    let k = Asked::of(&k);
     let coop = PqzPoolRagequitTo::Cooperative {
         depositor: d,
         value: V,
     };
     let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop)).unwrap();
-    let sign = |op: &Value, stmt: &[u8]| {
-        sign_ragequit_handoff(
-            &DOMAIN,
-            op,
-            stmt,
-            &b.proof,
-            &ragequit_shown(d),
-            &PqzPoolSigner::Ua(&k),
-        )
-        .err()
+    let sign = |proof: &[u8]| {
+        let a = handoff(&w, &b.op, proof);
+        sign_ragequit_handoff(&a, &ragequit_shown(d), &PqzPoolSigner::Ua(&k)).err()
     };
-    let mut op = b.op.clone();
-    op["keyVersion"] = json!(5);
-    assert_eq!(
-        sign(&op, &b.stmt),
-        Some(Error::Argument),
-        "another keyVersion"
-    );
-    let mut op = b.op.clone();
-    op["openingsHash"] = hx(&[0x11; 32]).into();
-    assert_eq!(
-        sign(&op, &b.stmt),
-        Some(Error::Argument),
-        "another openingsHash"
-    );
-    assert_eq!(
-        sign(&b.op, &b.stmt[1..]),
-        Some(Error::Argument),
-        "not a statement"
-    );
-    assert_eq!(sign(&b.op, &b.stmt), None, "control");
+    let tag = op_tag(PoolName::RagequitPub, flags(&MERGED, false));
+    let max = pqz_ffi::pool::max_proof_len(12, &tag, &w.t.pool_psid).unwrap();
+    for f in [F::NotReady, F::SelfTest, F::Verify] {
+        fail(Some(f));
+        assert_eq!(sign(&b.proof), Some(Error::InternalFault), "{f:?}");
+        let r = check_ragequit_handoff(&handoff(&w, &b.op, &b.proof));
+        assert_eq!(r, Err(Error::InternalFault), "{f:?}: at the prepare");
+        assert_eq!(
+            sign(&vec![1; max]),
+            Some(Error::InternalFault),
+            "at the bound"
+        );
+        assert_eq!(sign(&vec![1; max + 1]), Some(Error::Argument), "over it");
+        assert_eq!(sign(&[]), Some(Error::Argument), "no proof");
+        // a hidden payout is no handoff, with a proof over its struct too
+        let mut op = b.op.clone();
+        (op["payout"], op["amount"]) = (json!(2), json!(0));
+        let a = handoff(&w, &op, &b.proof);
+        let r = sign_ragequit_handoff(&a, &ragequit_shown(d), &PqzPoolSigner::Ua(&k));
+        assert_eq!(r.err(), Some(Error::Argument), "payout 2");
+        // a deposit number past the pool's 2^32 is no other deposit's: refused before the verifier
+        let mut op = b.op.clone();
+        op["depositNo"] = json!((1u64 << 32) + u64::from(NO));
+        let r = check_ragequit_handoff(&handoff(&w, &op, &b.proof));
+        assert_eq!(r, Err(Error::Argument), "depositNo 2^32 + n");
+        fail(None);
+    }
+    assert_eq!(k.n(), 0, "nothing signed");
+    assert_eq!((sign(&b.proof), k.n()), (None, 1), "control");
+}
+
+/// `entries.json`'s public ragequits through the command door: the token's own operation, stored leaf and proof, one row per
+/// matrix, signed over `PqzPoolRagequitAuth(op, keccak256(proof))` once the statement rebuilt from
+/// them verifies; under another leaf, mode or token id nothing is. The depositor's key is the fixture's filler, no key of ours.
+#[test]
+fn handoff_entries_rows_through_the_door() {
+    let load = |f: &str| -> Value {
+        let (root, set) = (env!("CARGO_MANIFEST_DIR"), pqz_ffi::stmt::SET);
+        let p = format!("{root}/../../smartcontracts/vectors/pqz-pool/{set}/{f}");
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    };
+    let (e, fx) = (load("entries.json"), load("entries-fixture.json"));
+    let mut filler = vec![0; 1952];
+    filler[0] = 1; // alice, "mldsa65 filler seed 1"
+    let alice = Asked {
+        key: None,
+        key_data: filler,
+        msgs: Mutex::default(),
+    };
+    let ua = scaas_ua::derive_ua(0x0131, &alice.key_data, false).unwrap();
+    let signers: [&dyn Signer; 1] = [&alice];
+    let handles = PqzPoolHandles {
+        signers: &signers,
+        ..PqzPoolHandles::default()
+    };
+    let call = |body: &Value| {
+        pqz_pool_call(
+            "poolSignRagequitHandoff",
+            body.to_string().as_bytes(),
+            &handles,
+        )
+    };
+    let (chain, uid) = (fx["chainId"].as_u64().unwrap(), &fx["chainUid"]);
+    let mut met = vec![];
+    for tk in e["tokens"].as_array().unwrap() {
+        let rows = tk["rows"].as_array().unwrap();
+        let Some(r) = rows.iter().find(|r| r["relation"] == "RAGEQUIT-PUB") else {
+            continue;
+        };
+        let f = fx["tokens"].as_array().unwrap();
+        let f = f.iter().find(|f| f["variant"] == tk["variant"]).unwrap();
+        let (c, op) = (&f["poolConfig"], &r["args"]);
+        assert_eq!(h(&op["depositor"]), ua, "the fixture's depositor");
+        let step2 = rows.iter().find(|r| r["entry"] == "mtxPoolDepositComplete");
+        let step2 = step2.unwrap();
+        assert_eq!(step2["leafIndex"], op["leafIndex"]);
+        let leaf = &step2["args"]["leaf"];
+        let leaf = [h(&leaf["w0"]), h(&leaf["w1"])].concat();
+        let proof = load(r["rowFile"].as_str().unwrap())["proof"].clone();
+        let creator = c["ragequitMode"] == 1;
+        let body = json!({
+            "token": {"chainUid": uid, "token": tk["address"], "set": pqz_ffi::stmt::SET,
+                "hashMatrix": c["hashMatrix"], "poolPsid": f["poolPsid"]},
+            "domain": {"contract": tk["address"], "chainId": chain, "chainUid": uid},
+            "creator": creator, "leaf": hx(&leaf), "readsAgreed": true, "op": op, "proof": proof,
+            "shown": {"token": tk["address"], "chainId": chain, "chainUid": uid, "depositor": op["depositor"],
+                "depositNo": op["depositNo"], "payout": {"public": {"value": op["amount"]}},
+                "validUntilBlock": op["validUntilBlock"]},
+            "by": {"ua": 0}});
+        let n = alice.n();
+        let mut other = leaf.clone();
+        other[63] ^= 1;
+        for (k, to) in [
+            ("leaf", json!(hx(&other))),
+            ("creator", json!(!creator)),
+            ("readsAgreed", json!(false)),
+            // the owner's statement is no field: the handoff has none
+            ("stmt", json!("0x")),
+        ] {
+            let mut bad = body.clone();
+            bad[k] = to;
+            assert_eq!(call(&bad).err(), Some(Error::Argument), "{k}");
+        }
+        assert_eq!(alice.n(), n, "nothing signed");
+        assert!(call(&body).is_ok(), "{}", tk["variant"]);
+        let m = json!({"op": op, "proofHash": hx(&keccak256(&h(&proof)))});
+        let at = h(&tk["address"]).try_into().unwrap();
+        let uid = h(uid).try_into().unwrap();
+        let td = pqz_pool_typed_data("PqzPoolRagequitAuth", &at, chain, &uid, &m).unwrap();
+        let purpose = keccak256(b"scaas.ua.purpose.pqz-pool.v1");
+        let msg = scaas_ua::ua_message(0x0131, &purpose, &td.digest().unwrap()).unwrap();
+        assert_eq!(alice.msgs.lock().unwrap()[n..], [msg], "what is signed");
+        met.push(c["hashMatrix"].as_u64().unwrap());
+    }
+    met.sort_unstable();
+    assert_eq!(met, [0, 1], "a row per matrix");
 }
 
 // ------------------------------------------------------------------ Task 15: the link

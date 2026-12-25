@@ -401,6 +401,11 @@
    "error": "NotAdmin(bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
    "class": "BIT(32)",
    "error": "MissingRole(uint8,bytes32)"

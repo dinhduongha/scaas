@@ -72,8 +72,8 @@ contract WindowThing is GovernanceBase, IThing {
         ChainEnvCode.requirePresent();
         _initialized = true;
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS, 0, address(0));
-        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS, 0, address(0));
+        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS);
+        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS);
         address h = address(uint160(uint256(ROUTER_CODEHASH)));
         address r = IHold(h).routerAddr();
         seen = GovernanceRouter(r).registryFor(address(this));
@@ -125,7 +125,7 @@ contract WindowThing is GovernanceBase, IThing {
         return BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
+    function _levelDelay() internal pure override returns (uint64) {
         return 0;
     }
 

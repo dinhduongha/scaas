@@ -10,6 +10,8 @@ import {PqzCt} from "./PqzCt.sol";
 import {PqzSafety} from "./PqzSafety.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
 import {PqzCore} from "./PqzCore.sol";
+import {MetaTxLib} from "../common/MetaTxLib.sol";
+import {PqzPoolStmtLib} from "./pool/PqzPoolStmtLib.sol";
 
 /// @title statement views and disclosure (D14): one of the four `DELEGATECALL` libraries of the PQZ release (plan 5h D14), in the ERC-7201
 ///        namespace `scaas.pqz`; the shared steps are `internal` in `PqzCore`, compiled into each.
@@ -31,24 +33,24 @@ library PqzViewLib {
     /// @notice The op 7 statement an entry point would build for `t`, after every cheap check; a `sealedMemo` reads as
     ///         commit-reveal. `T` is read from the current state (plan 5h D5). Public, so the builders stay in the library
     ///         and out of the tokens' code.
-    function multiStatement(PqzCore.Env memory e, IPqzToken.PqzMultiArgs calldata t)
+    function multiStatement(PqzCore.Env memory e, bytes32[3] memory named, IPqzToken.PqzMultiArgs calldata t)
         public
         view
         returns (bytes memory)
     {
         e.mode = t.sealedMemo.length != 0 ? ZetherTypes.TransferMode.HASH : PqzCore._defaultMode();
-        (, bytes memory buf) = PqzCore.prepareMulti(e, t, msg.data[0:0], 0);
+        (, bytes memory buf) = PqzCore.prepareMulti(e, named, t, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
     }
 
     /// @notice The op 1 statement, as `multiStatement`.
-    function singleStatement(PqzCore.Env memory e, IPqzToken.PqzTransferArgs calldata t)
+    function singleStatement(PqzCore.Env memory e, bytes32[3] memory named, IPqzToken.PqzTransferArgs calldata t)
         public
         view
         returns (bytes memory)
     {
         e.mode = t.sealedMemo.length != 0 ? ZetherTypes.TransferMode.HASH : PqzCore._defaultMode();
-        (, bytes memory buf) = PqzCore.prepareTransfer(e, t, msg.data[0:0], 0);
+        (, bytes memory buf) = PqzCore.prepareTransfer(e, named, t, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
     }
 
@@ -95,7 +97,7 @@ library PqzViewLib {
         return keccak256(abi.encode(TH_OPENING, keccak256(x.mlkemCt), x.x25519Eph, keccak256(x.sealedSeed)));
     }
 
-    function hashMulti(IPqzToken.PqzMultiArgs calldata t) public pure returns (bytes32) {
+    function _hashMulti(IPqzToken.PqzMultiArgs calldata t) private pure returns (bytes32) {
         return keccak256(
             bytes.concat(
                 abi.encode(
@@ -115,7 +117,71 @@ library PqzViewLib {
         );
     }
 
-    function hashBurn(IPqzToken.PqzBurnArgs calldata b) public pure returns (bytes32) {
+    /// @dev Raw: called with the calldata of the enveloped entry of the same parameters (`PqzLayer._libAnswer`), so the module encodes
+    ///      nothing for it. What the outer struct holds of the op's own members, in its order.
+    function singleWords(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata,
+        bytes calldata accHint
+    ) public pure returns (bytes32[6] memory) {
+        return [
+            hashTransfer(t),
+            auditorUA,
+            bytes32(uint256(auditorKeyVersion)),
+            bytes32(uint256(auditorCheck)),
+            keccak256(proof),
+            keccak256(accHint)
+        ];
+    }
+
+    function multiWords(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata,
+        bytes calldata accHint
+    ) public pure returns (bytes32[6] memory) {
+        return [
+            _hashMulti(t),
+            auditorUA,
+            bytes32(uint256(auditorKeyVersion)),
+            bytes32(uint256(auditorCheck)),
+            keccak256(proof),
+            keccak256(accHint)
+        ];
+    }
+
+    function burnWords(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzBurnArgs calldata b,
+        IPqzToken.Payout calldata p,
+        bytes calldata proof,
+        IUARegistry.UASig calldata,
+        bytes calldata accHint
+    ) public pure returns (bytes32[5] memory) {
+        return [_hashBurn(b), bytes32(p.amount), p.recipient, keccak256(proof), keccak256(accHint)];
+    }
+
+    function unwrapWords(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzBurnArgs calldata b,
+        IConfidentialWrappedToken.Unwrap calldata x,
+        bytes calldata proof,
+        IUARegistry.UASig calldata,
+        bytes calldata accHint
+    ) public pure returns (bytes32[4] memory) {
+        return [_hashBurn(b), keccak256(abi.encode(TH_UNWRAP, x)), keccak256(proof), keccak256(accHint)];
+    }
+
+    function _hashBurn(IPqzToken.PqzBurnArgs calldata b) private pure returns (bytes32) {
         return keccak256(
             abi.encode(
                 TH_BURN_ARGS,
@@ -130,10 +196,6 @@ library PqzViewLib {
                 keccak256(b.vFrom)
             )
         );
-    }
-
-    function hashUnwrap(IConfidentialWrappedToken.Unwrap calldata x) public pure returns (bytes32) {
-        return keccak256(abi.encode(TH_UNWRAP, x));
     }
 
     function _hashParts(bytes[] calldata u) private pure returns (bytes32) {
@@ -172,7 +234,7 @@ library PqzViewLib {
         view
         returns (bool)
     {
-        return PqzCore.verdictStatus(sh, ph, pqzVerdict, PqzCore.$().psid, e.registry, e.domainSeparator) == 0;
+        return PqzPoolStmtLib.verdictStatus(sh, ph, pqzVerdict, PqzCore.$().psid, e.registry, e.domainSeparator) == 0;
     }
 
     /// @notice Group 3h (PP-2, `pqzDebitRecord`): the record's two words as named fields; no record (`w0 == 0`):

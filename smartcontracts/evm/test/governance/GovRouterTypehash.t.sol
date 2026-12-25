@@ -61,6 +61,16 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_CANCEL_GRANT, 0x0510dc02d904cec3a43632efdbfea34b40812852fd0e152e1d74bea1370ca551);
     }
 
+    function test_uaSetRoleHolderLevelTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_ROLE_HOLDER_LEVEL,
+            keccak256(
+                "UASetRoleHolderLevel(bytes32 from,address target,uint8 level,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_ROLE_HOLDER_LEVEL, 0xce64efe097f28a9a2b49b6f52872e3c5182628467eeab3871145766ef5a95f50);
+    }
+
     function test_uaDisableFeatureTypehashIsPinned() public pure {
         assertEq(
             T.UA_DISABLE_FEATURE,
@@ -455,8 +465,15 @@ contract GovRouterTypehashTest is Test {
         );
     }
 
-    /// The auditor list (ABS-0003 to ABS-0006): the six bit-32 ops and the list's consent, each by its type string and its value.
+    /// The auditor list (ABS-0003 to ABS-0006): the seven bit-32 ops and the list's consent, each by its type string and its value.
     function test_auditorListTypehashesArePinned() public pure {
+        assertEq(
+            T.UA_ENROL_AUDITOR_UA,
+            keccak256(
+                "UAEnrolAuditorUA(bytes32 from,address target,bytes32 auditor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_ENROL_AUDITOR_UA, 0xe21517bbfb656e7e72989d2df947d7961da8349f5f77666e9c1ab4697b3711b4);
         assertEq(
             T.UA_ENROL_AUDITOR_KEY,
             keccak256(
@@ -501,11 +518,11 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_GROUP_AUDITOR, 0x8738a1d58ea22e015021bb72855810f5e90766279ed174742ab9caeef73dc9ac);
         assertEq(
             AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
-            keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)")
+            keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)")
         );
         assertEq(
             AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
-            0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03
+            0x30c4858d0ba5000573165e457adb06088ff5df50a1141fea10cb642b2f2fe681
         );
     }
 

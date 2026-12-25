@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceLib} from "../../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../../src/governance/RoleHolderLevelLib.sol";
 import {GovernanceUse} from "../../../src/governance/GovernanceBase.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {TokenStore} from "../../../src/metatx/TokenStore.sol";
@@ -15,9 +16,7 @@ contract GovernanceLibHarness {
         external
     {
         k = kind;
-        GovernanceLib.init(
-            features_, locked, owner_, 0, address(0), roles, _validFor(kind), _roles(), _contractOnly(), address(0)
-        );
+        GovernanceLib.init(features_, locked, owner_, 0, address(0), roles, _validFor(kind), _roles());
     }
 
     /// The valid mask each kind passes to `init`: `_validBits()`, so 5-9 reach `FeatureInvalidForKind` on every plain kind
@@ -43,12 +42,13 @@ contract GovernanceLibHarness {
         return _wrapped() ? GovernanceBits.WRAPPED_ROLES : GovernanceBits.NORMAL_ROLES;
     }
 
-    function _contractOnly() private view returns (uint256) {
-        return _wrapped() ? GovernanceBits.WRAPPED_CONTRACT_ONLY : 0;
+    /// The role-holder level (CTR-GOV-0038), in force at once.
+    function setLevel(uint8 level) external {
+        RoleHolderLevelLib.set(level, 0);
     }
 
     function grantRole(uint8 bit, bytes32 account) external {
-        GovernanceLib.grantRole(bit, account, nid(msg.sender), _roles(), _contractOnly(), address(0));
+        GovernanceLib.grantRole(bit, account, nid(msg.sender), _roles(), address(0));
     }
 
     function revokeRole(uint8 bit, bytes32 account) external {

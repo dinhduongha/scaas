@@ -1855,6 +1855,44 @@ fn native_auditor_consent_signs_the_registry_form() {
             Error::Argument,
             "{kind}: a UA key"
         );
+        // ABS-0006: the consent to a token's list signs in the same form, only under a check that names it
+        if kind == "pqz" {
+            let m = serde_json::json!({"token": d["message"]["token"], "auditor": nat["ua"], "keyVersion": 1, "chainUid": dom["salt"]});
+            let list = scaas_typed_data(
+                "AuditorListConsent",
+                dom["name"].as_str(),
+                &contract,
+                chain_id,
+                &salt,
+                &m,
+            )
+            .unwrap();
+            let (_, mut as_list) = build(&nat["ua"], epoch);
+            assert!(sign_auditor_consent_native(&n, &list, as_list.clone(), &reg).is_err());
+            if let Expect::Op { op, message, .. } = &mut as_list {
+                *op = "AuditorListConsent".into();
+                *message = list.to_value()["message"].clone();
+            }
+            // a check of another key version than the data's
+            let mut other_version = as_list.clone();
+            if let Expect::Op { message, .. } = &mut other_version {
+                message["keyVersion"] = "2".into();
+            }
+            assert_eq!(
+                sign_auditor_consent_native(&n, &list, other_version, &reg).unwrap_err(),
+                Error::PolicyRefused,
+                "the key version"
+            );
+            let l = sign_auditor_consent_native(&n, &list, as_list, &reg).unwrap();
+            let bound = ua_auth_digest(
+                &reg,
+                &n.id(),
+                &purpose_tag("auditor-consent").unwrap(),
+                &list.digest().unwrap(),
+            );
+            assert!(native_ecdsa(&n.address(), &bound, &l.signature));
+            assert_ne!(l, s, "neither consent is the other");
+        }
         checked += 1;
     }
     assert_eq!(checked, 2, "the PQZ and Zether domains");
@@ -2092,6 +2130,9 @@ fn tax_shown(r: &MemberRow) -> Expect {
         fee_floor: int("feeFloor"),
         pay_id: b32(&m["payId"]),
         auditor_on: m["auditorOn"].as_bool().unwrap(),
+        auditor: b32(&m["auditorUA"]),
+        auditor_key_version: int("auditorKeyVersion"),
+        auditor_check: int("auditorCheck") as u8,
         valid_until_block: int("validUntilBlock"),
     }
 }
@@ -2189,6 +2230,9 @@ fn tax_member_checked_call() {
             "auditorOn",
             (!terms.auth()["auditorOn"].as_bool().unwrap()).into(),
         ),
+        ("auditorUA", word(1)),
+        ("auditorKeyVersion", 99.into()),
+        ("auditorCheck", 9.into()),
         ("shieldIn", 1.into()),
         ("chainUid", word(1)),
         ("payee", word(1)),

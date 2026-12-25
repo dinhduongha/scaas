@@ -1038,14 +1038,14 @@ const OPS: &[Op] = &[
     op("SetGuardian", "address guardian", &[ACCOUNT], None),
     op("CancelRecovery", "", &[ACCOUNT], None),
     op("Execute", "address target,uint256 value,bytes data", &[ACCOUNT], None),
-    op("UAPqzTransferSingle", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferSingle", "PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
     // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1 (op 1 to `POOL_SINK`), the envelope twin
     op("UAPqzPoolDepositHidden", "PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint", &[P], None),
     // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
-    op("UAPqzPayWithTax", "PqzPayWithTaxArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransfer", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransferCompact", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzPayWithTax", "PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransfer", "PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferCompact", "PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshield", "PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshieldUnwrap", "PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint", &[P], None),
     op("UAZetherTransferSingle", "ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
@@ -1084,6 +1084,8 @@ const OPS: &[Op] = &[
     op("UASetGrant", "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", &[ROUTER], None),
     op("UACancelGrant", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UADisableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
+    // CTR-GOV-0038: who may be granted a role from now on
+    op("UASetRoleHolderLevel", "address target,uint8 level,bytes32 chainUid", &[ROUTER], None),
     // ua-mtx-fix2 (P3-1, CTR-GOV-0027): the admin ops replace UA*Ownership; ua-mtx-fix3: every router op names `chainUid`
     op("UATransferAdmin", "address target,bytes32 newAdmin,bytes32 chainUid", &[ROUTER], None),
     op("UAAcceptAdmin", "address target", &[ROUTER], None),
@@ -1134,6 +1136,7 @@ const OPS: &[Op] = &[
     op("UASetAuditorKey", "address target,bytes newKey,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     op("UASetAuditorUA", "address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     // the auditor list (ABS-0003 to ABS-0006), bit 32 too
+    op("UAEnrolAuditorUA", "address target,bytes32 auditor,bytes32 chainUid", &[ROUTER], None),
     op("UAEnrolAuditorKey", "address target,bytes key,bytes32 chainUid", &[ROUTER], None),
     op("UAEnableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
     op("UADisableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
@@ -1171,10 +1174,10 @@ const OPS: &[Op] = &[
     raw("ZetherPoolPayWithTaxCtx", "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash", &[Z]),
     raw("AuditorConsent", "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", CONFIDENTIAL),
     // ABS-0006: an auditor's consent to a token's list
-    raw("AuditorListConsent", "address token,bytes32 auditor,bytes32 chainUid", &[Z]),
+    raw("AuditorListConsent", "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid", CONFIDENTIAL),
     // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`); no typed route signs it (`policy.rs`)
-    raw("PqzTaxAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash", &[P]),
-    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash", &[P]),
+    raw("PqzTaxAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", &[P]),
+    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", &[P]),
 ];
 /// The generic path's builders (clientkeys `metaTxTypedData`, `uaMetaTxTypedData`, `uaMetaTransferTypedData`,
 /// `uaTradeOrderTypedData`, `tradeOrderTypedData` (a `DexOrder`), `invalidateNoncesTypedData`, `uaInvalidateNoncesTypedData`):

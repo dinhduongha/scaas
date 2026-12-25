@@ -618,7 +618,13 @@ contract ZetherAuditorListTest is ZetherNamedBase {
         _enrolRefused(key, _popOver(X_B, _listDigest(tok, uaC, address(tok), uid)), bad); // another UA's
         _enrolRefused(key, _popOver(X_B, _listDigest(tok, uaB, address(0xBAD), uid)), bad); // another token's
         _enrolRefused(key, _popOver(X_B, _listDigest(tok, uaB, address(tok), uid ^ bytes32(uint256(1)))), bad);
-        _enrolRefused(key, _auditorPop(tok, X_B, 1), bad); // the shared line's
+        _enrolRefused(key, _popOver(X_B, _listDigest(tok, uaB, address(tok), 1, uid)), bad); // a key version, 0 here
+        uint256 chain = vm.getChainId();
+        vm.chainId(chain + 1);
+        bytes memory elsewhere = _listPop(tok, X_B);
+        vm.chainId(chain);
+        _enrolRefused(key, elsewhere, bad); // another chain id's
+        _enrolRefused(key, _auditorPop(tok, X_B, 0), bad); // the shared line's, its epoch 0 as the key version
         _enrolRefused(key, "", bad);
         bytes memory inv = abi.encodeWithSelector(IZetherToken.AuditorKeyInvalid.selector);
         _enrolRefused(ver.identity(), good, inv);

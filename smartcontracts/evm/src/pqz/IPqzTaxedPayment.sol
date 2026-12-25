@@ -66,7 +66,8 @@ interface IPqzTaxedPayment {
     ///         `sealedRef` place every object in it. `auditorEpoch` and `auditorUA` are the landing's (0 with the auditor off).
     ///         `other`: a main blob's fee blob (0 without one), a fee blob's main blob. `pool` (PPX-0044): the blob is a taxed
     ///         pool payout's (`mtxPoolPayWithTax`), which holds no object of the sender; `feeShared`: its fee leg is in the main
-    ///         blob, in the payment's randomness group.
+    ///         blob, in the payment's randomness group. ABS-0010: `shared` as `entryAuditorMeta`'s, `auditorCheck` the payment's
+    ///         flag, `auditorUA` the list auditor recorded, else the shared one of `auditorEpoch`.
     struct TaxedBlobView {
         uint8 part;
         bool opening;
@@ -81,6 +82,8 @@ interface IPqzTaxedPayment {
         address other;
         bool pool;
         bool feeShared;
+        bool shared;
+        uint8 auditorCheck;
     }
 
     /// @notice PTX-0035: a landed taxed payment; no amount but the public fee (`fee`, the statement's word 8).
@@ -107,9 +110,13 @@ interface IPqzTaxedPayment {
     error PayEnvelopeWithoutPayId();
 
     /// @notice The taxed payment, in the token's disclosure mode; returns its `entryRef`. `pqzAuth` is the holder's signature over
-    ///         the typed `PqzTaxAuth` (purpose `pqz-tax-auth`), which names every rule word, the class and the proof.
+    ///         the typed `PqzTaxAuth` (purpose `pqz-tax-auth`), which names every rule word, the class, the proof
+    ///         and the auditor's three words (as `mtxConfidentialTransfer`'s; flag 2 asks for the payee's auditor alone).
     function mtxConfidentialPayWithTax(
         PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -118,7 +125,13 @@ interface IPqzTaxedPayment {
 
     /// @notice The statement the token builds for `t` from its state, after the entry's checks but the feature and the regulated
     ///         hooks; `binding` 0 for a direct call, else the relaying envelope's (`envelopeBinding`).
-    function taxStatement(PqzPayWithTaxArgs calldata t, bytes32 binding) external view returns (bytes memory);
+    function taxStatement(
+        PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view returns (bytes memory);
     /// @notice The proof system id of this token's taxed payments, by its opening flag; the id a verdict on one carries.
     function proofSystemIdTax() external view returns (bytes32);
     function taxedBlob(address blob) external view returns (TaxedBlobView memory);

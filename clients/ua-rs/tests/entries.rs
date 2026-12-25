@@ -109,9 +109,11 @@ fn node() -> Node {
         rest[..rest.find("\n];").unwrap()].to_string()
     };
     let konst = |name: &str| -> String {
-        let head = format!("const {name}: &str = \"");
+        // rustfmt may put the literal on its own line
+        let head = format!("const {name}: &str =");
         let i = src.find(&head).unwrap_or_else(|| panic!("{name}"));
-        let rest = &src[i + head.len()..];
+        let rest = src[i + head.len()..].trim_start();
+        let rest = rest.strip_prefix('"').unwrap_or_else(|| panic!("{name}"));
         rest[..rest.find('"').unwrap()].to_string()
     };
     let kinds = |name: &str| -> Vec<String> {
@@ -331,8 +333,8 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth`, `PqzTaxAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside
-        // the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
+        // no entry of their own: `PqzAuth`, `PqzTaxAuth` (attached by the PQZ facade), `AuditorConsent` and `AuditorListConsent`
+        // (set-auditor, the auditor list: relayed beside the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
         if matches!(
             name.as_str(),
             "PqzAuth"
@@ -541,6 +543,7 @@ fn canon_unbound(kind: &str) {
     let v = ops();
     let rows = entry_rows();
     let mut checked = 0;
+    let mut seen_unbound = kind != "gov_router";
     let at_mode = |m: &Value, mode: u64, who: &str| -> Value {
         let mut m = m.clone();
         let t = if m.get("payment").is_some() {
@@ -588,6 +591,17 @@ fn canon_unbound(kind: &str) {
             !hex::encode(&b.calldata).contains("deadbeef"),
             "{name} on {kind}: an unbound value sent"
         );
+        // a row with the values a relayer sends (`unbound`, both non-zero): the same entry
+        if let Some(u) = d.get("unbound") {
+            assert_ne!(u["message"]["relayer"], json!(zero), "{name}");
+            assert_ne!(u["message"]["feeRecipient"], json!(zero), "{name}");
+            let u = entry(name, kind, &at, &u["message"], &x, &sig).unwrap();
+            assert_eq!(
+                json!(format!("0x{}", hex::encode(&u.calldata))),
+                d["calldata"]
+            );
+            seen_unbound = true;
+        }
         // control: mode 3 binds both: the named relayer is sent
         let c = entry(name, kind, &at, &at_mode(m, 3, beef), &x, &sig).unwrap();
         assert!(
@@ -597,6 +611,7 @@ fn canon_unbound(kind: &str) {
         checked += 1;
     }
     assert!(checked > 0, "{kind}: no row with a fee mode");
+    assert!(seen_unbound, "{kind}: the row with an unbound value");
 }
 
 /// Refusals by name, each with its control: an unknown field, a missing one, an unknown extra, a wrong signature form.
@@ -906,8 +921,8 @@ fn entries_router() {
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
         // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
-        // ABS-0003 to ABS-0006: 71 -> 77, the six ops of the auditor list
-        77,
+        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 72 -> 79, the seven ops of the auditor list
+        79,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");

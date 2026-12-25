@@ -1,0 +1,7 @@
+# RH1 mutants at commit 67ee10acc (name | outcome | test)
+level-clause-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovHolderLevel.t.sol' --match-test 'test_everyGrantPath_kind8_bit5'
+leaf-beside-the-check | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovHolderLevel.t.sol' --match-test 'test_everyGrantPath_kind8_bit5'
+kind-comparison-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovHolderLevel.t.sol' --match-test 'test_everyGrantPath_kind8_bit5'
+lower-in-force-before-its-eta | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovHolderLevel.t.sol' --match-test 'test_lowerAtItsEta'
+level-in-force-leaves-the-pending-lower | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovHolderLevel.t.sol' --match-test 'test_pendingLower_everyRow'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

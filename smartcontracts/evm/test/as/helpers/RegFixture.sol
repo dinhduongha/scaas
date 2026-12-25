@@ -22,7 +22,7 @@ import {Catalogue, plainEnv, regArgs} from "../../helpers/Catalogue.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
-/// A contract id for the contract-only bits 5-7, 10 (`_check` reads its code only); it acts through `vm.prank`.
+/// A contract holder, taken at every role-holder level (`_check` reads its code only); it acts through `vm.prank`.
 contract Holder {}
 
 /// Plan T28's fixture (regulated-kinds spec §2.4, §3): one factory with the releases of kinds 8 and 9 (and their bases 0, 1

@@ -26,11 +26,14 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
 /// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED). The router's six
 /// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the PQZ taxed payment (PTX-0030) wait for the SDK
-/// part of their round. The router's six ops of the auditor list and its Zether consent (ABS-0003 to ABS-0006) are calls of
-/// [`crate::admin`]; their command and binding rows are PLANNED.
+/// part of their round; so does its role-holder level (CTR-GOV-0038; plan 2026-12-24-role-holder-level, RH5). Of the
+/// auditor list (ABS-0003 to ABS-0006) six ops and the Zether consent are calls of [`crate::admin`], their command and
+/// binding rows PLANNED; `UAEnrolAuditorUA` and the PQZ consent wait for the PQZ pool's L4.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
+    ("AuditorListConsent", "pqz"),
     ("AuditorListConsent", "zether"),
+    ("UAEnrolAuditorUA", "gov_router"),
     ("UAEnrolAuditorKey", "gov_router"),
     ("UAEnableAuditor", "gov_router"),
     ("UADisableAuditor", "gov_router"),
@@ -45,6 +48,7 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetConfMinAmt", "gov_router"),
     ("UASetConfTaxAccount", "gov_router"),
     ("UASetConfTaxClass", "gov_router"),
+    ("UASetRoleHolderLevel", "gov_router"),
     ("UASetTaxAccountOf", "gov_router"),
 ];
 

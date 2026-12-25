@@ -30,7 +30,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("facade/pqz_pool/typed.rs", "vectors_sign_public_deposit", "a", "the public deposit's check over a delivery handed in (vectors; pqz-pool L3 Task 11, Expect::PqzPoolPublicDeposit)"),
     ("facade/pqz_pool/typed.rs", "sign_ragequit", "a", "checked call (pqz-pool L3 Task 11, Expect::PqzPoolRagequit)"),
     ("facade/pqz_pool/typed.rs", "sign_asp_root", "a", "checked call (pqz-pool L3 Task 11, Expect::PqzPoolAspRoot)"),
-    ("facade/pqz_pool/exit.rs", "sign_ragequit_handoff", "a", "checked call (pqz-pool L3 Task 15, Expect::PqzPoolRagequit): a cosigner's, over a rebuilt handoff"),
+    ("facade/pqz_pool/exit.rs", "sign_ragequit_handoff", "a", "checked call (pqz-pool L3 Task 15, Expect::PqzPoolRagequit): a cosigner's, over the handoff's rebuilt statement, the proof verified"),
     ("facade/pqz_pool/relayed.rs", "sign_envelope", "a", "checked call (pqz-pool L3 Task 20, Expect::Op): the envelope that rebuilds the step 1 its signer was shown"),
     ("facade/pqz_pool/relayed.rs", "sign_exclude", "a", "checked call (pqz-pool L3 Task 20, Expect::Op): the ASP's exclusion"),
     ("facade/pqz_pool/verdict.rs", "sign_verify_request", "a", "checked call (pqz-pool L3 Task 21, PqzPoolVerifyShown): the statement rebuilt, the proof verified"),
