@@ -25,6 +25,9 @@ const MAX_PROOF: &str = if cfg!(feature = "pqz-set-n2048-kmax1024") {
     include_str!(
         "../../../../../smartcontracts/vectors/pqz-pool/n2560-kmax16384/max-proof-len.json"
     )
+} else if cfg!(feature = "pqz-set-n2816-kmax65536") {
+    // no pool at this set
+    r#"{"rows": []}"#
 } else {
     include_str!("../../../../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json")
 };
@@ -340,17 +343,30 @@ pub(crate) fn epoch_word(
 
 /// A member with what its signature adds to a transaction: the bytes of its `MemberSig` and its check.
 #[derive(Clone, Copy, Debug)]
-struct Cost {
-    index: u16,
+pub(super) struct Cost {
+    pub(super) index: u16,
     weight: u64,
-    bytes: u64,
+    pub(super) bytes: u64,
     verify: u64,
     fixed: bool,
 }
 
+impl Cost {
+    /// A part in hand, by the bytes it adds alone.
+    pub(super) fn of_part(index: u16, weight: u64, bytes: u64) -> Self {
+        Cost {
+            index,
+            weight,
+            bytes,
+            verify: 0,
+            fixed: true,
+        }
+    }
+}
+
 /// Every list `UARegistry._msig` accepts over `m`, which is in slot order: the weight below the threshold before its last member and at
 /// least the threshold with it, no minimality (CTR-UA-0007).
-fn lists(m: &[Cost], threshold: u64, take: &mut impl FnMut(&[Cost])) {
+pub(super) fn lists(m: &[Cost], threshold: u64, take: &mut impl FnMut(&[Cost])) {
     fn go(m: &[Cost], threshold: u64, acc: u64, l: &mut Vec<Cost>, take: &mut impl FnMut(&[Cost])) {
         for (i, x) in m.iter().enumerate() {
             l.push(*x);

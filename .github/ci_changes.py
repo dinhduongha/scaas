@@ -73,8 +73,16 @@ JOBS = {
     "contract-cosmos": ["smartcontracts/cosmos/"] + SC + RT,
     "contract-ton": ["smartcontracts/ton/"] + SC,
     "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"] + VENDOR + RT,
-    # the network crate and the depth scan it takes from ua-rs (json)
-    "scaas-rpc": ["clients/scaas-rpc/", "clients/ua-rs/"] + VENDOR + RT,
+    # the network crate and the depth scan it takes from ua-rs (json); its tests read the verdict exchange's fixture through the
+    # SDK's verifier double (VWF-0011)
+    "scaas-rpc": [
+        "clients/scaas-rpc/",
+        "clients/ua-rs/",
+        "clients/scaas-sdk/tests/common/fake_verifier.rs",
+        "smartcontracts/vectors/pqz/verdict_wire.json",
+    ]
+    + VENDOR
+    + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
     "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/", "smartcontracts/vectors/pqz/"] + UARS,

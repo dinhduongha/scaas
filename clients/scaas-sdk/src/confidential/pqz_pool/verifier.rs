@@ -3,7 +3,7 @@
 //! times and its life across a restart; what each answer makes the client do; the verdict it expects, rebuilt from its own request and
 //! never taken from the answer; the parts of an `msig` assembled by `scaas-ua` and checked by the chain before use. A refusal never makes
 //! the client prove again. The operations and the sealed store that keeps a [`Life`] call these. UNAUDITED.
-use super::price::{Admission, Reach, Signer, Verifier};
+use super::price::{lists, Admission, Cost, Reach, Signer, Verifier};
 use crate::confidential::verdict::{holds, slot_of};
 use crate::confidential::words::word;
 use crate::line::{call_at, read_line, Line};
@@ -18,10 +18,10 @@ use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAns
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::{assemble_verdict, pqz_request_id, PqzPoolDomain};
-use scaas_ua::ua_portable::{MemberSig, MsigStructure, UASig};
+use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 type W = [u8; 32];
@@ -121,7 +121,8 @@ fn no_verifier(at: &crate::line::At) -> scaas_rpc::EndpointFailure {
     scaas_rpc::EndpointFailure::new(at.endpoint, kind, "the token names no registered verifier")
 }
 
-/// The entries a pool proof is in, whose verdict carries `poolPsid()`; every other one's, step 1 included, the value id (D-V13).
+/// The entries a pool proof is in, whose verdict carries `poolPsid()`; every other one's here, step 1 included, the value id (D-V13). A
+/// taxed payment's verdict names the token's tax id, so [`renewal`] admits none yet.
 const POOL_PROOFS: [&str; 7] = [
     "mtxPoolDepositComplete",
     "mtxPoolWithdraw",
@@ -133,7 +134,7 @@ const POOL_PROOFS: [&str; 7] = [
 ];
 
 /// What a request asks about.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct About {
     pub chain_id: u64,
     pub token: [u8; 20],
@@ -144,6 +145,8 @@ pub(crate) struct About {
     /// the party VS-0003 lets authenticate it
     pub subject: W,
 }
+
+crate::text::name_only!(About, Life);
 
 /// A request's two times, multiples of 60 in Unix seconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,9 +201,21 @@ pub(crate) struct AskedOf {
     pub index: u16,
     /// the endpoint in turn
     endpoint: usize,
+    /// the endpoints that answered that they do not serve the request
+    not_served: BTreeSet<usize>,
+    /// sent to an endpoint, whose answer may have been lost: its result is fetched by id, after the expiry too
+    posted: bool,
     state: State,
     /// when its request row was put on the stores
     put_at: Option<u64>,
+}
+
+impl AskedOf {
+    /// Of `n` endpoints the one asked now: the next from the turn on that may serve the request.
+    fn turn(&self, n: usize) -> Option<usize> {
+        let from = |k: usize| (self.endpoint + k) % n;
+        (0..n).map(from).find(|i| !self.not_served.contains(i))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,9 +224,9 @@ enum State {
     Due,
     /// taken: its result is fetched
     Taken,
-    /// its verdict or part is held
+    /// its verdict or part is held: it verified
     Held,
-    /// this request is never sent to it again
+    /// this request is never sent to it again; its stores are read on, and a valid part there still wins (PQP-0100)
     Ended,
 }
 
@@ -277,7 +292,7 @@ const LIST_MAX: usize = 16;
 
 /// A request with everything kept of it (PQP-0105): the bytes every signer was sent, who was asked, what came back. It holds no secret of
 /// the wallet, and it is kept across a restart while a verdict over it can still be used.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Life {
     request: Value,
@@ -288,10 +303,16 @@ pub(crate) struct Life {
     expected: Verdict,
     expires_at: u64,
     asked: Vec<AskedOf>,
-    /// `(slot, signature)` as they came, every distinct one: which verify is the assembly's to say
+    /// `(slot, signature)`, verified
     parts: Vec<(u16, Vec<u8>)>,
-    /// a single key's `(keyData, signature)`
+    /// a single key's `(keyData, signature)`, the chain's own check passed
     verdicts: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+/// What a result brings over the verdict expected, its signature not judged yet.
+enum Brought {
+    Part(u16, Vec<u8>),
+    Verdict(Vec<u8>, Vec<u8>),
 }
 
 /// The seven fields of `PqzVerdict`, rebuilt from the client's own request (PQP-0101).
@@ -393,6 +414,8 @@ impl Life {
                     ua: s.ua,
                     index: s.index,
                     endpoint: 0,
+                    not_served: BTreeSet::new(),
+                    posted: false,
                     state: State::Due,
                     put_at: None,
                 })
@@ -416,23 +439,21 @@ impl Life {
         }
     }
 
-    /// Keeps what `r` brings of the signer `ua`; whether it is a verdict over this request by the signer asked.
-    fn take(&mut self, i: usize, r: PqzResult) -> Result<bool, String> {
-        let Some(a) = self.asked.get_mut(i) else {
-            return Ok(false);
+    /// What `r` brings of the signer `i` over the verdict expected; `None`: another's, another request's or another verdict's. Every
+    /// field compared is public, so it is no answer before [`Life::hold`] judged its signature. `Err`: its refusal's code.
+    fn take(&self, i: usize, r: PqzResult) -> Result<Option<Brought>, String> {
+        let Some(a) = self.asked.get(i) else {
+            return Ok(None);
         };
         let ours = r.request_id == self.id && r.writer == a.ua;
-        match r.outcome {
+        Ok(match r.outcome {
             PqzOutcome::Refusal { code } if ours => return Err(code),
             PqzOutcome::Verdict {
                 verdict,
                 key_data,
                 signature,
             } if ours && a.ua == self.verifier && self.expected.is(&verdict) => {
-                let v = (key_data, signature);
-                if !self.verdicts.contains(&v) {
-                    self.verdicts.push(v);
-                }
+                Some(Brought::Verdict(key_data, signature))
             }
             PqzOutcome::Part {
                 verdict,
@@ -443,14 +464,33 @@ impl Life {
                 && index == a.index
                 && self.expected.is(&verdict) =>
             {
-                if !self.parts.contains(&(index, sig.clone())) {
-                    self.parts.push((index, sig));
-                }
+                Some(Brought::Part(index, sig))
             }
-            _ => return Ok(false),
+            _ => None,
+        })
+    }
+
+    /// Holds `b` for the signer `i` once its signature verifies, a part's here and a single key's verdict by the chain; one that does
+    /// not, or that the chain could not be asked about, is dropped and the signer is asked on.
+    async fn hold(&mut self, i: usize, b: Brought, on: &On<'_>, chain: (&Sdk, &str)) -> bool {
+        match b {
+            Brought::Part(index, sig) => {
+                if !on.part_ok(&self.expected, index, &sig) {
+                    return false;
+                }
+                self.parts.push((index, sig));
+            }
+            Brought::Verdict(key_data, signature) => {
+                let sig = single(&key_data, &signature);
+                let ok = on.authorized(chain.0, chain.1, self, &sig).await;
+                if !matches!(ok, Ok(true)) {
+                    return false;
+                }
+                self.verdicts.push((key_data, signature));
+            }
         }
-        a.state = State::Held;
-        Ok(true)
+        self.set(i, |a| a.state = State::Held);
+        true
     }
 
     fn row(&self) -> Vec<u8> {
@@ -462,20 +502,27 @@ impl Life {
     }
 
     /// One round with every signer that has not answered: the request sent where it is due and the head's time `head` allows, a taken one's
-    /// result fetched, the stores read. What each answer asks of the caller beyond the next round, by signer.
-    pub(crate) async fn round(&mut self, paths: &Paths, head: u64) -> Vec<(W, Action)> {
+    /// result fetched, the stores read; `on`, `chain`: what a result's signature is checked by. What each answer asks of the caller
+    /// beyond the next round, by signer.
+    pub(crate) async fn round(
+        &mut self,
+        on: &On<'_>,
+        chain: (&Sdk, &str),
+        paths: &Paths,
+        head: u64,
+    ) -> Vec<(W, Action)> {
         let mut out = vec![];
         let body = self.request.to_string().into_bytes();
         for i in 0..self.asked.len() {
             let Some(a) = self.asked.get(i).cloned() else {
                 continue;
             };
-            if matches!(a.state, State::Held | State::Ended) {
+            if a.state == State::Held {
                 continue;
             }
             let open = head < self.expires_at;
             let stores = paths.stores.get(&a.ua).map_or(&[][..], Vec::as_slice);
-            if a.put_at.is_none() && open {
+            if a.put_at.is_none() && open && a.state != State::Ended {
                 let row = self.row();
                 let mut put = false;
                 for s in stores {
@@ -486,19 +533,19 @@ impl Life {
                     self.set(i, |a| a.put_at = Some(head));
                 }
             }
-            for s in stores {
+            'stores: for s in stores {
                 let rows = verify::results(s.as_ref(), &a.ua, &self.id, LIST_MAX).await;
                 for r in rows.unwrap_or_default() {
                     // a refusal read from a store is anyone's: no answer
-                    let _ = self.take(i, r);
+                    if let Ok(Some(b)) = self.take(i, r) {
+                        if self.hold(i, b, on, chain).await {
+                            break 'stores;
+                        }
+                    }
                 }
             }
-            let Some(a) = self
-                .asked
-                .get(i)
-                .filter(|a| a.state != State::Held)
-                .cloned()
-            else {
+            let goes_on = |a: &&AskedOf| !matches!(a.state, State::Held | State::Ended);
+            let Some(a) = self.asked.get(i).filter(goes_on).cloned() else {
                 continue;
             };
             // a store's silence is no answer: its signer's endpoint after a minute (PQP-0105)
@@ -510,10 +557,16 @@ impl Life {
                 }
                 continue;
             };
-            let n = a.endpoint % c.endpoints().max(1);
+            let Some(n) = a.turn(c.endpoints()) else {
+                continue;
+            };
             let answer = match a.state {
                 State::Taken => c.fetch(n, &self.id).await,
-                _ if open => c.post(n, &body, verify::Encoding::Json).await,
+                _ if open => {
+                    self.set(i, |a| a.posted = true);
+                    c.post(n, &body, verify::Encoding::Json).await
+                }
+                _ if a.posted => c.fetch(n, &self.id).await,
                 _ => continue,
             };
             let refused = match answer {
@@ -522,10 +575,15 @@ impl Life {
                     continue;
                 }
                 Ok(VerifyAnswer::Final(r)) => match self.take(i, *r) {
-                    Ok(true) => continue,
-                    // another request's or another verdict: not an answer
-                    Ok(false) => {
-                        self.set(i, |a| a.endpoint += 1);
+                    Ok(b) => {
+                        let held = match b {
+                            Some(b) => self.hold(i, b, on, chain).await,
+                            None => false,
+                        };
+                        // another request's, another verdict or a signature that does not verify: not an answer
+                        if !held {
+                            self.set(i, |a| a.endpoint = n + 1);
+                        }
                         continue;
                     }
                     Err(code) => action(&code, true),
@@ -539,15 +597,22 @@ impl Life {
                 // a transport fault: the same bytes to the next endpoint
                 Err(_) => Action::SameAgain,
             };
-            match refused {
-                Action::SameAgain => self.set(i, |a| a.endpoint += 1),
-                Action::NextEndpoint if a.endpoint + 1 < c.endpoints() => {
-                    self.set(i, |a| a.endpoint += 1);
+            self.set(i, |a| {
+                a.endpoint = n + 1;
+                if refused == Action::NextEndpoint {
+                    a.not_served.insert(n);
                 }
-                other => {
-                    self.set(i, |a| a.state = State::Ended);
-                    out.push((a.ua, other));
-                }
+            });
+            // none left: every endpoint answered that it does not serve the request, whatever the others' faults in between
+            let left = self.asked.get(i).and_then(|a| a.turn(c.endpoints()));
+            let goes_on = match refused {
+                Action::SameAgain => true,
+                Action::NextEndpoint => left.is_some(),
+                _ => false,
+            };
+            if !goes_on {
+                self.set(i, |a| a.state = State::Ended);
+                out.push((a.ua, refused));
             }
         }
         out
@@ -557,6 +622,15 @@ impl Life {
         if let Some(a) = self.asked.get_mut(i) {
             f(a);
         }
+    }
+}
+
+/// A single key's `UASig`.
+fn single(key_data: &[u8], signature: &[u8]) -> UASig {
+    UASig {
+        key_data: key_data.to_vec(),
+        signature: signature.to_vec(),
+        members: vec![],
     }
 }
 
@@ -580,16 +654,48 @@ pub(crate) struct On<'a> {
 
 impl On<'_> {
     fn assembled(&self, v: &Verdict, parts: &[MemberSig]) -> Result<Option<UASig>, SdkError> {
+        self.assembled_over(v, parts, &|id, v| self.side.recs.msig_at(id, v))
+    }
+
+    /// Whether `sig` is slot `index`'s signature of `v`: the assembly's own check of that part, over the verifier's structure in force
+    /// with that member's weight for its threshold.
+    fn part_ok(&self, v: &Verdict, index: u16, sig: &[u8]) -> bool {
+        let (ua, recs) = (self.side.ua, &self.side.recs);
+        let alone = |id: W, at: Option<u64>| {
+            if id != ua {
+                return recs.msig_at(id, at);
+            }
+            let first = || Some((recs.members(ua)?.1, [0xff; 32], 0));
+            let (now, enabled, version) = recs.msig_at(ua, None).or_else(first)?;
+            let mut s = MsigStructure::from_key_data(&now).ok()?;
+            s.threshold = s.members.get(usize::from(index))?.weight;
+            // never version 0, whose structure is the UA's own key data
+            Some((s.key_data(), enabled, version.max(1)))
+        };
+        let part = MemberSig {
+            index,
+            members: vec![],
+            sig: sig.to_vec(),
+        };
+        matches!(self.assembled_over(v, &[part], &alone), Ok(Some(_)))
+    }
+
+    fn assembled_over(
+        &self,
+        v: &Verdict,
+        parts: &[MemberSig],
+        at: &MsigAt<'_>,
+    ) -> Result<Option<UASig>, SdkError> {
         let recs = &self.side.recs;
         let Some((MSIG, first)) = recs.members(self.side.ua) else {
             return Ok(None);
         };
-        let (at, members) = (|id, v| recs.msig_at(id, v), |id| recs.members(id));
+        let members = |id| recs.members(id);
         let accepted = |id, i| recs.accepted(id, i);
         let v = v.json();
         let (d, r) = (self.domain, self.registry);
         Ok(assemble_verdict(
-            d, &v, &first, &at, &members, &accepted, r, parts,
+            d, &v, &first, at, &members, &accepted, r, parts,
         )?)
     }
 
@@ -611,15 +717,9 @@ impl On<'_> {
                     .iter()
                     .filter(|l| l.expected == *v && l.verifier == newest.verifier)
             };
-            if let Some((key_data, signature)) = same().flat_map(|l| &l.verdicts).next() {
-                let sig = UASig {
-                    key_data: key_data.clone(),
-                    signature: signature.clone(),
-                    members: vec![],
-                };
-                if fits(&sig) {
-                    return Ok(Some((v.json(), sig)));
-                }
+            let mut held = same().flat_map(|l| &l.verdicts).map(|(k, s)| single(k, s));
+            if let Some(sig) = held.find(&fits) {
+                return Ok(Some((v.json(), sig)));
             }
             let counted = |i: u16| admission.is_none_or(|a| a.signers.iter().any(|(k, _)| *k == i));
             let mut parts: Vec<MemberSig> = same()
@@ -635,7 +735,7 @@ impl On<'_> {
             let prefix = self.assembled(v, &parts)?;
             let found = match prefix {
                 Some(s) if fits(&s) => Some(s),
-                Some(_) if admission.is_none() => self.search(v, &parts, &fits)?,
+                Some(s) if admission.is_none() => self.search(v, &parts, &s.signature, &fits)?,
                 _ => None,
             };
             if let Some(s) = found {
@@ -645,41 +745,48 @@ impl On<'_> {
         Ok(None)
     }
 
-    // ponytail: at most `TRIED` lists are assembled, each verifying its parts again; a verdict of every part once if a quorum needs more
+    /// PQP-0099's search of a caller without the admission: every list the predicate admits over the verified parts, one a slot, by its
+    /// encoded length and then by its slots; the first whose whole transaction fits. `tag`: the structure's version tag.
     fn search(
         &self,
         v: &Verdict,
         parts: &[MemberSig],
+        tag: &[u8],
         fits: &impl Fn(&UASig) -> bool,
     ) -> Result<Option<UASig>, SdkError> {
-        const TRIED: usize = 1 << 10;
-        let n = parts.len().min(16);
-        let pick = |mask: u32| -> Vec<&MemberSig> {
-            let on = parts.iter().take(n).enumerate();
-            on.filter(|(i, _)| mask >> i & 1 == 1)
-                .map(|(_, p)| p)
-                .collect()
+        let Verifier::Msig {
+            threshold, slots, ..
+        } = &self.side.verifier
+        else {
+            return Ok(None);
         };
-        let mut all: Vec<_> = (1u32..1 << n)
-            .map(pick)
-            .filter(|l| {
-                l.windows(2)
-                    .all(|w| matches!(w, [a, b] if a.index < b.index))
-            })
-            .map(|l| {
-                let bytes: usize = l
-                    .iter()
-                    .map(|p| 192 + p.sig.len().next_multiple_of(32))
-                    .sum();
-                (bytes, l.iter().map(|p| p.index).collect::<Vec<_>>(), l)
-            })
-            .collect();
-        all.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-        for (_, _, l) in all.into_iter().take(TRIED) {
-            let l: Vec<MemberSig> = l.into_iter().cloned().collect();
-            let whole = self.assembled(v, &l)?.filter(|s| s.members == l && fits(s));
-            if whole.is_some() {
-                return Ok(whole);
+        let mut one: BTreeMap<u16, (&MemberSig, Cost)> = BTreeMap::new();
+        for p in parts {
+            let Some(s) = slots.iter().find(|s| s.index == p.index) else {
+                continue;
+            };
+            if !one.contains_key(&p.index) && self.part_ok(v, p.index, &p.sig) {
+                let bytes = 192 + p.sig.len().next_multiple_of(32) as u64;
+                one.insert(p.index, (p, Cost::of_part(p.index, s.weight, bytes)));
+            }
+        }
+        let costs: Vec<Cost> = one.values().map(|x| x.1).collect();
+        let mut all: Vec<(u64, Vec<u16>)> = vec![];
+        lists(&costs, *threshold, &mut |l| {
+            let bytes = l.iter().map(|m| m.bytes).sum();
+            all.push((bytes, l.iter().map(|m| m.index).collect()));
+        });
+        all.sort();
+        for (_, l) in all {
+            let part = |i: &u16| one.get(i).map(|x| x.0.clone());
+            let sig = UASig {
+                key_data: vec![],
+                signature: tag.to_vec(),
+                members: l.iter().filter_map(part).collect(),
+            };
+            // assembled and verified once more, then the same list
+            if fits(&sig) && self.assembled(v, &sig.members)?.as_ref() == Some(&sig) {
+                return Ok(Some(sig));
             }
         }
         Ok(None)
@@ -740,7 +847,8 @@ pub(crate) enum Renewal {
     Depositor,
 }
 
-/// The renewal of `entry`'s request; `Argument`: an entry no verifier is asked for here.
+/// The renewal of `entry`'s request; `Argument`: an entry no verifier is asked for here. The taxed ones are asked for once [`Side`]
+/// holds the token's tax ids, which their verdict names (PQP-0101).
 pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
     Ok(match entry {
         "mtxPoolDepositComplete" => Renewal::Depositor,
@@ -756,8 +864,7 @@ pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
         | "mtxConfidentialTransferSingle"
         | "mtxConfidentialTransferSingleCompact"
         | "mtxUnshield"
-        | "mtxUnshieldUnwrap"
-        | "mtxConfidentialPayWithTax" => Renewal::Own("pqzAuth"),
+        | "mtxUnshieldUnwrap" => Renewal::Own("pqzAuth"),
         _ => return Err(SdkError::Argument),
     })
 }

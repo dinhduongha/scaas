@@ -33,6 +33,7 @@ const AUDITED: Modes = Modes {
     poseidon2: false,
     offchain: false,
     opening: false,
+    pqzh_value: false,
     assoc_step: 0,
 };
 
@@ -128,20 +129,59 @@ fn withdraw_and_step_a_rows_by_delivery_and_matrix() {
         opening: true,
         ..off
     };
-    for e in [
-        Entry::StepB,
-        Entry::DepositHidden {
-            delivery: Some(false),
-        },
-    ] {
+    let step1 = Entry::DepositHidden {
+        delivery: Some(false),
+    };
+    for e in [Entry::StepB, step1] {
         assert!(on(&t, |t| t.row(e, &off)).is_some(), "the control");
         assert!(on(&t, |t| t.row(e, &opening)).is_none());
     }
+    // a PQZH value proof is a class of its own
+    let pqzh = Modes {
+        pqzh_value: true,
+        ..off
+    };
+    assert!(on(&t, |t| t.row(step1, &pqzh)).is_none());
 }
 
+/// CLI-SDK-0009: each part of a quote names its own table: the entry's row the chain's, the signer's check the reference table's.
+#[test]
+fn a_quote_names_the_source_of_each_part() {
+    let t = [table()];
+    let row = |r: &&crate::GasBase| r.entry == "mtxPoolWithdrawStepB";
+    let mine = t[0].rows.base.iter().filter(row).cloned().collect();
+    let rows = crate::op::gas::with_tx(GasRows {
+        base: mine,
+        ..GasRows::default()
+    });
+    let opt_in = [REFERENCE.to_owned()];
+    let tables = Tables {
+        rows: &rows,
+        opt_in: &opt_in,
+        tables: &t,
+        registry: None,
+        precompiled: &[0x0131],
+    };
+    let m = Modes {
+        creator: false,
+        link: true,
+        ..AUDITED
+    };
+    let f = tables.quote(Entry::StepB, &m, 0x0131, 0, None).unwrap();
+    let want = GasSources {
+        base: GasFrom::Chain,
+        verify: GasFrom::Reference,
+    };
+    assert_eq!(f.from, want);
+}
+
+/// PQP-0118: a delivery the quote may not read takes the dearer row, and none where one of the two is not measured.
 #[test]
 fn unreadable_column_takes_the_dearest_row() {
     let mut t = table();
+    let open = Entry::Withdraw { delivery: None };
+    let one = [table()];
+    assert!(on(&one, |t| t.row(open, &AUDITED)).is_none());
     let mut dear = t
         .rows
         .base

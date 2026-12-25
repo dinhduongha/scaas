@@ -95,7 +95,7 @@ fn stated(r: &Value) -> PqzResult {
 fn lean_counts_asserted() {
     let l = lean();
     let n = |k: &str| l[k].as_array().unwrap().len();
-    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (9, 4, 31));
+    assert_eq!((n("requests"), n("answers"), n("errorBodies")), (9, 4, 37));
 }
 
 /// Each request row leaves byte for byte, in both encodings where the row has both, under its content type.
@@ -172,6 +172,26 @@ async fn lean_answer_rows_read_to_their_values() {
             c.post(0, b"{}", Encoding::Json).await.unwrap(),
             VerifyAnswer::Refused { status, code }
         );
+    }
+}
+
+/// The service's refusal is its whole error body, one name twice (VS-0010, VS-0020); a proxy's JSON is a transport fault, which goes
+/// to the next endpoint.
+#[tokio::test]
+async fn an_error_body_not_the_services_is_a_transport_fault() {
+    let of = |v: Value| async move {
+        let (c, _) = one(502, serde_json::to_vec(&v).unwrap()).await;
+        c.post(0, b"{}", Encoding::Json).await
+    };
+    let own = json!({"error": "BUSY", "code": "BUSY", "detail": "why"});
+    assert!(of(own).await.is_ok(), "the control");
+    for v in [
+        json!({"error": "bad gateway"}),
+        json!({"error": "BUSY", "code": "BAD_REQUEST", "detail": "why"}),
+        json!({"error": "BUSY", "code": "BUSY", "detail": "why", "trace": "1"}),
+        json!({"error": "BUSY", "code": "BUSY"}),
+    ] {
+        assert!(of(v.clone()).await.is_err(), "{v}");
     }
 }
 
@@ -355,7 +375,7 @@ async fn collection_reply_read_element_by_element() {
             "the fifth waits"
         );
     }
-    // an ABI row on its own
+    // one row on its own, of another request
     let mut wrong = id;
     wrong[0] ^= 1;
     let one = row(part().0).to_string().into_bytes();
@@ -364,6 +384,47 @@ async fn collection_reply_read_element_by_element() {
         [],
         "another request's"
     );
+}
+
+/// VS-0034's row in ABI: `(v, requestId, writer, expiresAt, result)` over an answer row's own bytes; one word changed is no row.
+#[tokio::test]
+async fn an_abi_row_is_read() {
+    let r = &lean()["answers"][2];
+    let (_, w, id) = part();
+    let n = |x: u64| {
+        let mut b = [0u8; 32];
+        b[24..].copy_from_slice(&x.to_be_bytes());
+        b
+    };
+    let row = |v: u64, by: [u8; 32]| {
+        let head = [n(32), n(v), id, by, n(1_800_003_600), n(160)].concat();
+        [head, unhex(&r["abi"])[32..].to_vec()].concat()
+    };
+    let read = |b: Vec<u8>| async move { results(&shelf(b, 1), &w, &id, 5).await.unwrap() };
+    assert_eq!(read(row(1, w)).await, [stated(r)]);
+    assert_eq!(read(row(2, w)).await, [], "another version");
+    assert_eq!(read(row(1, [0xee; 32])).await, [], "another writer");
+}
+
+/// A close nothing opened ends the reading; an element that is no object is passed over alone, the row after it read.
+#[tokio::test]
+async fn an_unmatched_close_ends_the_reading_and_a_scalar_is_passed_over() {
+    let (v, w, id) = part();
+    let row = row(v).to_string();
+    let read = |s: String| {
+        let s = shelf(s.into_bytes(), 1);
+        async move { results(&s, &w, &id, 5).await.unwrap().len() }
+    };
+    for (text, rows) in [
+        (format!("[{row}]"), 1),
+        ("[}".into(), 0),
+        (format!("[}},{row}]"), 0),
+        (format!("[{row}}},{row}]"), 1),
+        (format!("[1,{row}]"), 1),
+        (format!(r#"["a, b",null,{row}]"#), 1),
+    ] {
+        assert_eq!(read(text.clone()).await, rows, "{}", &text[..4]);
+    }
 }
 
 #[tokio::test]

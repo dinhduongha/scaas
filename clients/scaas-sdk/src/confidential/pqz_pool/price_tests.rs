@@ -85,6 +85,14 @@ fn flat(n: usize, kind: u16) -> Verifier {
     msig(n as u64, &vec![(1, kind); n])
 }
 
+/// No pool exists at `n2816-kmax65536`, so no proof has a bound there; every other set has one.
+#[test]
+fn a_set_without_a_pool_has_no_proof_bound() {
+    let bound = max_proof(Entry::DepositComplete, &Modes::default());
+    let pool = !cfg!(feature = "pqz-set-n2816-kmax65536");
+    assert_eq!(bound.is_some(), pool);
+}
+
 /// §10's floor table: the calldata-only ceiling, one more over, and the attainable quorum.
 #[test]
 fn the_floor_table_per_set_and_its_attainable_quorum() {
@@ -626,7 +634,8 @@ fn chain_figures_are_the_tables() {
         };
         let c = Chain::of(&t, Some(CAP), 60_000_000);
         // a member's check without its calldata, which its bytes price
-        let check = t.signature(MLDSA65, true).unwrap() - t.signature(MLDSA65, false).unwrap();
+        let of = |bytes| t.signature(MLDSA65, bytes).unwrap().0;
+        let check = of(true) - of(false);
         c.map(|c| {
             (
                 c.intrinsic,

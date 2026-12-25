@@ -391,7 +391,7 @@
     ],
     "counts": {
       "answers": 4,
-      "errorBodies": 31,
+      "errorBodies": 37,
       "requests": 9
     },
     "errorBodies": [
@@ -402,6 +402,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 400
       },
       {
@@ -410,6 +414,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 408
       },
@@ -420,6 +428,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 413
       },
       {
@@ -428,6 +440,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 503
       },
@@ -438,6 +454,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -446,6 +466,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -456,6 +480,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -465,7 +493,47 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 400
+      },
+      {
+        "error": "KEY_MISMATCH",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
+      },
+      {
+        "error": "KEY_NOT_STORED",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
+      },
+      {
+        "error": "KEY_OWNED_ELSEWHERE",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
       },
       {
         "error": "KEY_RECORD_FULL",
@@ -473,6 +541,9 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
         ],
         "status": 503
       },
@@ -483,6 +554,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -491,6 +565,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -501,6 +579,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -509,6 +591,46 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
+      },
+      {
+        "error": "POP_HASH",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
+      },
+      {
+        "error": "POP_INVALID",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
+        "status": 422
+      },
+      {
+        "error": "POP_NOT_STORED",
+        "keys": [
+          "error",
+          "code",
+          "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -519,6 +641,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -527,6 +653,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -537,6 +667,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 429
       },
       {
@@ -545,6 +679,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -555,6 +693,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -563,6 +704,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 503
       },
@@ -573,6 +718,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 503
       },
       {
@@ -581,6 +730,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -591,6 +744,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -599,6 +755,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -609,6 +769,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -617,6 +780,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -627,6 +794,10 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -635,6 +806,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -645,6 +820,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verify"
+        ],
         "status": 404
       },
       {
@@ -653,6 +831,10 @@
           "error",
           "code",
           "detail"
+        ],
+        "routes": [
+          "/v1/pqz-verify",
+          "/v1/pqz-verdict"
         ],
         "status": 422
       },
@@ -663,6 +845,9 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 422
       },
       {
@@ -672,10 +857,13 @@
           "code",
           "detail"
         ],
+        "routes": [
+          "/v1/pqz-verdict"
+        ],
         "status": 503
       }
     ],
-    "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); request rows from pqz-pool/n2304-kmax4096/typed-signer.json",
+    "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); the requests are the entries a `requestSig` authenticates, from pqz-pool/n2304-kmax4096/typed-signer.json",
     "pending": {
       "body": {
         "status": "pending"

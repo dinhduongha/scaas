@@ -159,6 +159,7 @@ pub(crate) fn tx_gas(chain: &GasRows, opt_in: &[String], tables: &[GasTable]) ->
 
 /// The transaction's other figures, beside [`TX_ENTRY`]'s: `per_byte` (input `calldata`) what a calldata byte costs on the standard
 /// side, which EIP-7976's floor is compared with, and `per_item` (`slots`) the state gas of a new storage slot (EIP-8037).
+#[cfg(any(test, feature = "pqz"))]
 pub(crate) const TX_STANDARD: &str = "transaction.standard";
 
 /// [`TX_STANDARD`]'s `(a calldata byte, a new slot)`; `None`: no table carries it.
@@ -178,41 +179,21 @@ pub(crate) fn tx_standard(
     .map(|(x, _)| x)
 }
 
-/// Whether the row variant `v` is one of `like`'s: the same columns with the same values, a column `<name>=*` any of its values
-/// (PQP-0118: a column the quote may not read).
-#[cfg(feature = "pqz")]
-fn like_variant(like: &str, v: &str) -> bool {
-    let (mut a, mut b) = (like.split(','), v.split(','));
-    loop {
-        match (a.next(), b.next()) {
-            (None, None) => return true,
-            (Some(x), Some(y)) => {
-                if x != y && !x.strip_suffix('*').is_some_and(|n| y.starts_with(n)) {
-                    return false;
-                }
-            }
-            _ => return false,
-        }
-    }
-}
-
-/// The execution gas `(regular, regular + state)` of a pool entry's variant and its source: the dearest row where `like` leaves a
-/// column open ([`like_variant`]), each side by its own largest. `None`: not measured.
+/// The execution gas `(regular, regular + state)` of a pool entry's `variant` and its source. `None`: not measured.
 #[cfg(feature = "pqz")]
 pub(crate) fn variant_gas(
     chain: &GasRows,
     opt_in: &[String],
     tables: &[GasTable],
     (entry, kind): (&str, &str),
-    like: &str,
+    variant: &str,
 ) -> Option<((u64, u64), GasFrom)> {
     part(chain, opt_in, tables, |r| {
         r.base
             .iter()
             .filter(|b| b.key() == (entry, kind, true))
-            .filter(|b| b.variant.as_deref().is_some_and(|v| like_variant(like, v)))
+            .find(|b| b.variant.as_deref() == Some(variant))
             .map(|b| (b.regular.unwrap_or(b.gas), b.gas))
-            .reduce(|a, b| (a.0.max(b.0), a.1.max(b.1)))
     })
 }
 
@@ -505,8 +486,8 @@ fn verify_part(
     })
 }
 
-/// The verify part of signer kind `signer` alone, its signature's bytes counted where `bytes` ([`verify_part`]); `None`: no row, or one that
-/// counts something of the signer.
+/// The verify part of signer kind `signer` alone and its source, its signature's bytes counted where `bytes` ([`verify_part`]); `None`: no
+/// row, or one that counts something of the signer.
 #[cfg(feature = "pqz")]
 pub(crate) fn signature_gas(
     chain: &GasRows,
@@ -516,7 +497,7 @@ pub(crate) fn signature_gas(
     registry: Option<&str>,
     precompiled: &[u16],
     bytes: bool,
-) -> Option<u64> {
+) -> Option<(u64, GasFrom)> {
     let uncounted = |p: &Option<GasPerItem>| p.is_none().then_some(0);
     verify_part(
         chain,
@@ -528,7 +509,6 @@ pub(crate) fn signature_gas(
         bytes,
         &uncounted,
     )
-    .map(|v| v.0)
 }
 
 /// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;

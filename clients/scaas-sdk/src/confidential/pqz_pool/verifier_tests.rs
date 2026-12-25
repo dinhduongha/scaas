@@ -46,7 +46,7 @@ struct Quorum {
 }
 
 impl Quorum {
-    fn new(threshold: u16, weights: &[u16], version: u64, accepted: u8) -> Quorum {
+    fn new(threshold: u16, weights: &[u16], version: u64, accepted: u16) -> Quorum {
         let phrase = "legal winner thank year wave sausage worth useful legal winner thank yellow";
         let w = Wallet::from_mnemonic(phrase, "").unwrap();
         let mut m: Vec<(W, Vec<u8>, Box<dyn scaas_ua::wallet::Signer>)> = (0..weights.len() as u32)
@@ -71,7 +71,7 @@ impl Quorum {
         .key_data();
         let ua = scaas_ua::derive_ua(MSIG, &first, false).unwrap();
         let mut bits = [0u8; 32];
-        bits[31] = accepted;
+        bits[30..].copy_from_slice(&accepted.to_be_bytes());
         let rec = |kind: u16, key: &[u8], current: Value, version: u64, active: W| {
             let v = json!({"kind": kind, "key_data": key, "current": current, "version": version, "at": {}, "active": active});
             serde_json::from_value(v).unwrap()
@@ -183,6 +183,12 @@ impl Quorum {
             &self.admission(counted),
         )
         .unwrap()
+    }
+
+    /// One round of `life`; the chain is asked of a single key's verdict alone, so a quorum's has none.
+    async fn round(&self, life: &mut Life, p: &Paths, head: u64) -> Vec<(W, Action)> {
+        let sdk = on_chain(&fake_chain::fake()).await;
+        life.round(&self.on(), (&sdk, "local"), p, head).await
     }
 
     /// `life` with slot `i`'s part held.
@@ -357,6 +363,11 @@ fn swapped_psid_pair_refused_by_the_expected_verdict() {
     let q = Quorum::new(1, &[1], 0, 1);
     for (entry, psid) in [
         ("mtxPoolDepositComplete", q.side.pool_psid),
+        ("mtxPoolWithdraw", q.side.pool_psid),
+        ("mtxPoolWithdrawStepA", q.side.pool_psid),
+        ("mtxPoolWithdrawHidden", q.side.pool_psid),
+        ("mtxPoolWithdrawStepB", q.side.pool_psid),
+        ("mtxPoolRagequit", q.side.pool_psid),
         ("mtxPoolLink", q.side.pool_psid),
         ("mtxPoolDepositHidden", q.side.psid),
         ("mtxUnshield", q.side.psid),
@@ -369,9 +380,9 @@ fn swapped_psid_pair_refused_by_the_expected_verdict() {
     let sig = q.sign(0, &life.expected);
     let good: Value = serde_json::from_str(&answer(2, &life, &writer, 0, &sig)).unwrap();
     let taken = |v: &Value| {
-        let mut l = life.clone();
+        let l = &life;
         let r = verify::read_result(v.to_string().as_bytes()).unwrap();
-        l.take(0, r).unwrap() && l.parts.len() == 1
+        matches!(l.take(0, r), Ok(Some(Brought::Part(0, _))))
     };
     assert!(taken(&good), "the control");
     for (field, value) in [
@@ -583,11 +594,17 @@ fn every_answer_has_its_action() {
         ("FOREIGN_CHAIN_UID", NextEndpoint, NextEndpoint),
         ("FOREIGN_REGISTRY", NextEndpoint, NextEndpoint),
         ("JSON_TOO_DEEP", FixRequest, FixRequest),
+        ("KEY_MISMATCH", EndStatement, EndStatement),
+        ("KEY_NOT_STORED", EndStatement, EndStatement),
+        ("KEY_OWNED_ELSEWHERE", EndStatement, EndStatement),
         ("KEY_RECORD_FULL", NewRequest, NewRequest),
         ("KEY_SINK_MISMATCH", EndStatement, EndStatement),
         ("NOT_A_TOKEN", NextEndpoint, NextEndpoint),
         ("NOT_THIS_VERIFIER", NextEndpoint, NextEndpoint),
         ("OP_NOT_SERVED", NextEndpoint, NextEndpoint),
+        ("POP_HASH", EndStatement, EndStatement),
+        ("POP_INVALID", EndStatement, EndStatement),
+        ("POP_NOT_STORED", EndStatement, EndStatement),
         ("PROOF_SYSTEM", FixRequest, NewRequest),
         ("PROOF_TOO_LARGE", FixRequest, FixRequest),
         ("RATE_LIMITED", SameAgain, SameAgain),
@@ -618,7 +635,6 @@ fn every_answer_has_its_action() {
         );
     }
     assert_eq!(action("QUOTA_SPENT", true), NewRequest);
-    assert_eq!(action("POP_INVALID", true), EndStatement);
 }
 
 fn uas(l: &Life) -> Vec<W> {
@@ -636,14 +652,14 @@ async fn second_part_fetched_at_12_03_no_new_signature() {
     let (a, _, _) = endpoint(vec![(200, part(0, &l))]).await;
     let (b, _, seen) = endpoint(vec![pending(), (200, part(1, &l))]).await;
     let p = paths(vec![(ua[0], client(&[&a])), (ua[1], client(&[&b]))], vec![]);
-    assert_eq!(l.round(&p, at(12, 1, 0)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
     assert!(q
         .on()
         .verdict(&[l.clone()], None, |_| true)
         .unwrap()
         .is_none());
     let mut l = restarted(&l);
-    assert_eq!(l.round(&p, at(12, 3, 0)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 3, 0)).await, []);
     let seen: Vec<_> = seen.lock().unwrap().iter().map(|s| s.0.clone()).collect();
     let id = format!("GET /v1/pqz-verify/{}", hex(&l.id));
     assert_eq!(seen, ["POST /v1/pqz-verify".to_owned(), id]);
@@ -654,7 +670,7 @@ async fn second_part_fetched_at_12_03_no_new_signature() {
         .unwrap();
     assert_eq!(s.members.len(), 2);
     // held: nothing is asked again
-    assert_eq!(l.round(&p, at(12, 3, 1)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 3, 1)).await, []);
 }
 
 #[tokio::test]
@@ -664,19 +680,19 @@ async fn no_dispatch_after_12_02_replacement_at_12_03() {
     let ua = uas(&l)[0];
     let (url, script, seen) = endpoint(vec![code("BUSY")]).await;
     let p = paths(vec![(ua, client(&[&url]))], vec![]);
-    l.round(&p, at(12, 1, 0)).await;
+    q.round(&mut l, &p, at(12, 1, 0)).await;
     assert_eq!(seen.lock().unwrap().len(), 1);
-    l.round(&p, at(12, 2, 0)).await;
-    l.round(&p, at(12, 3, 0)).await;
-    assert_eq!(
-        seen.lock().unwrap().len(),
-        1,
-        "nothing leaves at or after its expiry"
-    );
+    q.round(&mut l, &p, at(12, 2, 0)).await;
+    q.round(&mut l, &p, at(12, 3, 0)).await;
+    let posts = |s: &Seen| {
+        let s = s.lock().unwrap();
+        s.iter().filter(|x| x.0.starts_with("POST")).count()
+    };
+    assert_eq!(posts(&seen), 1, "no dispatch at or after its expiry");
     let mut new = q.life(t(at(12, 5, 0), at(12, 10, 0)));
     assert_ne!(new.id, l.id);
     script.lock().unwrap()[0] = (200, answer(2, &new, &ua, 0, &q.sign(0, &new.expected)));
-    new.round(&p, at(12, 3, 0)).await;
+    q.round(&mut new, &p, at(12, 3, 0)).await;
     assert!(q.on().verdict(&[new, l], None, |_| true).unwrap().is_some());
 }
 
@@ -693,8 +709,8 @@ async fn the_same_bytes_go_to_the_next_endpoint() {
         let (b, _, seen_b) = endpoint(vec![good.clone()]).await;
         let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
         let mut l = l.clone();
-        assert_eq!(l.round(&p, at(12, 1, 0)).await, []);
-        assert_eq!(l.round(&p, at(12, 1, 1)).await, []);
+        assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+        assert_eq!(q.round(&mut l, &p, at(12, 1, 1)).await, []);
         assert_eq!(l.parts.len(), 1, "{first}");
         let sent = |s: &Seen| {
             s.lock()
@@ -711,7 +727,7 @@ async fn the_same_bytes_go_to_the_next_endpoint() {
     let (a, _, _) = endpoint(vec![code("NOT_THIS_VERIFIER")]).await;
     let p = paths(vec![(ua, client(&[&a]))], vec![]);
     assert_eq!(
-        l.clone().round(&p, at(12, 1, 0)).await,
+        q.round(&mut l.clone(), &p, at(12, 1, 0)).await,
         [(ua, Action::NextEndpoint)]
     );
 }
@@ -730,9 +746,13 @@ async fn final_rpc_unavailable_never_resent() {
         let mut l = l.clone();
         let (url, _, seen) = endpoint(vec![pending(), (200, refusal(&l, &ua, c))]).await;
         let p = paths(vec![(ua, client(&[&url]))], vec![]);
-        assert_eq!(l.round(&p, at(12, 1, 0)).await, []);
-        assert_eq!(l.round(&p, at(12, 1, 10)).await, [(ua, want)], "{c}");
-        assert_eq!(l.round(&p, at(12, 1, 20)).await, []);
+        assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+        assert_eq!(
+            q.round(&mut l, &p, at(12, 1, 10)).await,
+            [(ua, want)],
+            "{c}"
+        );
+        assert_eq!(q.round(&mut l, &p, at(12, 1, 20)).await, []);
         assert_eq!(seen.lock().unwrap().len(), 2, "{c}: not sent again");
         assert_eq!(
             l.request["proof"],
@@ -755,8 +775,8 @@ async fn store_silent_for_60s_asks_the_endpoint() {
         .push(store_row(&refusal(&l, &ua, "VERDICT_ZERO")));
     let (url, _, seen) = endpoint(vec![pending()]).await;
     let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
-    assert_eq!(l.round(&p, at(12, 1, 0)).await, []);
-    assert_eq!(l.round(&p, at(12, 1, 59)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 59)).await, []);
     assert_eq!(
         (seen.lock().unwrap().len(), s.put.lock().unwrap().len()),
         (0, 1)
@@ -766,14 +786,14 @@ async fn store_silent_for_60s_asks_the_endpoint() {
         (&row["verifier"], &row["expiresAt"]),
         (&l.request["verifier"], &l.request["expiresAt"])
     );
-    assert_eq!(l.round(&p, at(12, 2, 0)).await, []);
+    assert_eq!(q.round(&mut l, &p, at(12, 2, 0)).await, []);
     assert_eq!(seen.lock().unwrap().len(), 1);
     // `the_same_through_a_store_across_a_restart`
     let mut l = restarted(&l);
     let part = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
     s.rows.lock().unwrap().push(store_row(&part));
     assert_eq!(
-        l.round(&p, at(12, 6, 0)).await,
+        q.round(&mut l, &p, at(12, 6, 0)).await,
         [],
         "valid_part_wins_over_a_refusal_whenever_received"
     );
@@ -796,23 +816,224 @@ async fn store_row_put_45s_before_expiry_no_dispatch_then_replacement() {
             vec![]
         };
         let p = paths(e, vec![(ua, s.clone())]);
-        l.round(&p, at(12, 1, 15)).await;
-        assert_eq!(l.round(&p, at(12, 2, 15)).await, []);
+        q.round(&mut l, &p, at(12, 1, 15)).await;
+        assert_eq!(q.round(&mut l, &p, at(12, 2, 15)).await, []);
         assert_eq!(seen.lock().unwrap().len(), 0);
         assert_eq!(l.phase(at(12, 2, 15), &q.side.ua, 7, 180), Phase::Expired);
         s.rows
             .lock()
             .unwrap()
             .push(store_row(&answer(2, &l, &ua, 0, &q.sign(0, &l.expected))));
-        l.round(&p, at(12, 3, 0)).await;
+        q.round(&mut l, &p, at(12, 3, 0)).await;
         assert!(q.on().verdict(&[l], None, |_| true).unwrap().is_some());
         // well before the expiry and with no endpoint a new request is due
         let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
         s.rows.lock().unwrap().clear();
-        l.round(&p, at(12, 1, 0)).await;
-        let due = l.round(&p, at(12, 2, 0)).await;
+        q.round(&mut l, &p, at(12, 1, 0)).await;
+        let due = q.round(&mut l, &p, at(12, 2, 0)).await;
         assert_eq!(due.is_empty(), has_endpoint, "{due:?}");
     }
+}
+
+/// VWF-0006: a request built from a row's values is that row, field for field.
+#[test]
+fn a_request_carries_each_value_under_its_own_name() {
+    let row = lean()["requests"][0]["body"].clone();
+    let bytes = |v: &Value| crate::op::unhex(v.as_str().unwrap()).unwrap();
+    let word = |k: &str| -> W { bytes(&row[k]).try_into().unwrap() };
+    let secs = |k: &str| row[k].as_str().unwrap().parse::<u64>().unwrap();
+    let mut side = Quorum::new(1, &[1], 0, 1).side;
+    side.ua = word("verifier");
+    side.epoch = row["pqzVerifierEpoch"].as_u64().unwrap() as u32;
+    let a = About {
+        chain_id: row["chainId"].as_u64().unwrap(),
+        token: bytes(&row["token"]).try_into().unwrap(),
+        entry: "mtxPoolDepositComplete",
+        args: row["op"]["args"].clone(),
+        statement: bytes(&row["statement"]),
+        proof: bytes(&row["proof"]),
+        subject: word("subject"),
+    };
+    let t = t(secs("expiresAt"), secs("verdictValidUntil"));
+    let mut got = request(&a, &side, t);
+    got["requestSig"] = row["requestSig"].clone();
+    assert_eq!(got, row);
+}
+
+/// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read
+/// on and the endpoint asked at 60 s, and the genuine part behind it is taken.
+#[tokio::test]
+async fn a_junk_part_on_the_store_hides_nothing() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    for from_store in [true, false] {
+        let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+        let ua = uas(&l)[0];
+        let part = |sig: &[u8]| answer(2, &l, &ua, 0, sig);
+        let (junk, good) = (part(&[7; 3_309]), part(&q.sign(0, &l.expected)));
+        let s = Arc::new(Shelf::default());
+        s.rows.lock().unwrap().push(store_row(&junk));
+        let first = if from_store { pending() } else { (200, junk) };
+        let (url, _, seen) = endpoint(vec![first, (200, good.clone())]).await;
+        let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
+        q.round(&mut l, &p, at(12, 1, 0)).await;
+        assert!(l.parts.is_empty() && l.asked[0].state != State::Held);
+        assert_eq!(q.round(&mut l, &p, at(12, 2, 0)).await, []);
+        assert_eq!(seen.lock().unwrap().len(), 1, "asked at 60 s");
+        assert!(l.parts.is_empty());
+        if from_store {
+            s.rows.lock().unwrap().push(store_row(&good));
+        }
+        q.round(&mut l, &p, at(12, 2, 10)).await;
+        assert_eq!(l.parts.len(), 1);
+        assert!(q.on().verdict(&[l], None, |_| true).unwrap().is_some());
+    }
+}
+
+/// The same for a single key, whose verdict the chain judges: `requireAuthorized` of the verifier, under the verdict's purpose, over the
+/// expected verdict's digest; a chain that does not answer judges nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_junk_verdict_of_a_single_key_hides_nothing() {
+    let mut q = Quorum::new(1, &[1], 0, 1);
+    q.side.verifier = Verifier::Single(Signer {
+        index: 0,
+        ua: q.side.ua,
+        kind: 0x0131,
+        weight: 1,
+    });
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = q.side.ua;
+    let row = |sig: u8| {
+        let v = answer(0, &l, &ua, 0, &[]);
+        let mut v: Value = serde_json::from_str(&v).unwrap();
+        v["pqzVerdictSig"]["signature"] = hex(&[sig; 65]).into();
+        store_row(&v.to_string())
+    };
+    let s = Arc::new(Shelf::default());
+    *s.rows.lock().unwrap() = vec![row(1), row(2), row(3)];
+    let c = fake_chain::fake();
+    let sdk = on_chain(&c).await;
+    let want = (
+        ua,
+        scaas_ua::purpose_tag("pqz-verdict").unwrap(),
+        l.expected.digest(&UID).unwrap(),
+    );
+    let judge = move |down: bool| -> fake_chain::RpcHook {
+        Arc::new(move |_, r| {
+            let d = r["params"][0]["input"].as_str().unwrap_or_default();
+            let d = crate::op::unhex(d).ok()?;
+            let c = requireAuthorizedCall::abi_decode(&d).ok()?;
+            if down {
+                return Some(json!({"error": {"code": -32000, "message": "timeout"}}));
+            }
+            let ok = (c.ua.0, c.purposeTag.0, c.digest.0) == want
+                && c.auth.signature.as_ref() == [2; 65];
+            Some(if ok {
+                json!({"result": "0x"})
+            } else {
+                json!({"error": {"code": 3, "message": "execution reverted", "data": "0x735babb3"}})
+            })
+        })
+    };
+    let p = paths(vec![], vec![(ua, s)]);
+    c.lock().unwrap().on_rpc = Some(judge(true));
+    l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 0)).await;
+    assert!(l.verdicts.is_empty(), "no answer judges nothing");
+    c.lock().unwrap().on_rpc = Some(judge(false));
+    l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 1)).await;
+    assert_eq!(l.verdicts, [(vec![], vec![2; 65])]);
+    // of two that verify the first that fits
+    l.verdicts.push((vec![], vec![4; 65]));
+    let fits = |s: &UASig| s.signature == [4; 65];
+    let (_, sig) = q.on().verdict(&[l], None, fits).unwrap().unwrap();
+    assert_eq!(sig.signature, [4; 65]);
+}
+
+/// PQP-0100: a refusal ends the sending alone; the signer's part that reaches a store later is still read, and wins.
+#[tokio::test]
+async fn a_part_on_the_store_after_the_endpoints_refusal_wins() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let s = Arc::new(Shelf::default());
+    let (url, _, seen) = endpoint(vec![code("NOT_THIS_VERIFIER")]).await;
+    let p = paths(vec![(ua, client(&[&url]))], vec![(ua, s.clone())]);
+    q.round(&mut l, &p, at(12, 1, 0)).await;
+    let ended = q.round(&mut l, &p, at(12, 2, 0)).await;
+    assert_eq!(ended, [(ua, Action::NextEndpoint)]);
+    let part = answer(2, &l, &ua, 0, &q.sign(0, &l.expected));
+    s.rows.lock().unwrap().push(store_row(&part));
+    assert_eq!(q.round(&mut l, &p, at(12, 6, 0)).await, []);
+    assert_eq!(l.parts.len(), 1);
+    assert_eq!(seen.lock().unwrap().len(), 1, "not sent again");
+}
+
+/// An endpoint that was only busy still serves the signer whichever way the two are asked; a signer ends once each of its endpoints
+/// answered that it does not serve the request.
+#[tokio::test]
+async fn a_busy_endpoint_is_no_endpoint_that_refused() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
+    let (busy, not) = (
+        vec![code("BUSY"), good],
+        vec![code("NOT_THIS_VERIFIER"), code("BUSY")],
+    );
+    for scripts in [[busy.clone(), not.clone()], [not.clone(), busy]] {
+        let [(a, _, _), (b, _, _)] = [
+            endpoint(scripts[0].clone()).await,
+            endpoint(scripts[1].clone()).await,
+        ];
+        let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+        let mut l = l.clone();
+        for i in 0..3 {
+            assert_eq!(q.round(&mut l, &p, at(12, 1, i)).await, [], "{i}");
+        }
+        assert_eq!(l.parts.len(), 1);
+    }
+    let (a, _, _) = endpoint(not.clone()).await;
+    let (b, _, _) = endpoint(not).await;
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+    let mut l = l.clone();
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+    let ended = q.round(&mut l, &p, at(12, 1, 1)).await;
+    assert_eq!(ended, [(ua, Action::NextEndpoint)]);
+}
+
+/// PQP-0105: a request that was sent and whose answer was lost is fetched by its id once expired, at each endpoint; one never sent is not.
+#[tokio::test]
+async fn a_lost_answer_is_fetched_after_the_expiry() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
+    let gateway = (502, r#"{"error": "bad gateway"}"#.to_owned());
+    let (a, _, seen) = endpoint(vec![gateway, good]).await;
+    let (b, _, _) = endpoint(vec![code("UNKNOWN_REQUEST")]).await;
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+    let mut unsent = l.clone();
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 59)).await, [], "a proxy's");
+    assert_eq!(q.round(&mut unsent, &p, at(12, 2, 0)).await, []);
+    for s in 0..2 {
+        assert_eq!(q.round(&mut l, &p, at(12, 2, s)).await, []);
+    }
+    assert_eq!(l.parts.len(), 1);
+    let lines: Vec<_> = seen.lock().unwrap().iter().map(|s| s.0.clone()).collect();
+    let id = format!("GET /v1/pqz-verify/{}", hex(&l.id));
+    assert_eq!(lines, ["POST /v1/pqz-verify".to_owned(), id]);
+}
+
+/// PQP-0099: a caller without the admission finds the one kind of list that fits among every list of thirteen members, however many
+/// shorter ones cannot reach the threshold.
+#[test]
+fn thirteen_members_searched_to_the_list_that_fits() {
+    let q = Quorum::new(6, &[1; 13], 0, 0x1fff);
+    let mut l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
+    q.with(&mut l, &(0..13).collect::<Vec<_>>());
+    let fits = |s: &UASig| s.members.iter().all(|m| m.index != 0);
+    let (_, s) = q.on().verdict(&[l], None, fits).unwrap().unwrap();
+    let slots: Vec<_> = s.members.iter().map(|m| m.index).collect();
+    assert_eq!(slots, [1, 2, 3, 4, 5, 6]);
 }
 
 /// PQP-0098 / PQP-0099: a signer the admission left out is never asked.
@@ -827,7 +1048,7 @@ async fn a_signer_not_counted_is_never_asked() {
         vec![(all[0], client(&[&a])), (all[1], client(&[&b]))],
         vec![],
     );
-    l.round(&p, at(12, 1, 0)).await;
+    q.round(&mut l, &p, at(12, 1, 0)).await;
     assert_eq!(
         (seen_a.lock().unwrap().len(), seen_b.lock().unwrap().len()),
         (0, 1)
@@ -892,18 +1113,21 @@ fn renewal_by_class() {
         renewal("mtxPoolRagequit").unwrap(),
         Renewal::Own("poolAuth")
     );
-    for e in [
-        "mtxPoolDepositHidden",
-        "mtxUnshield",
-        "mtxConfidentialPayWithTax",
-    ] {
+    for e in ["mtxPoolDepositHidden", "mtxUnshield", "mtxUnshieldUnwrap"] {
         assert_eq!(
             renewal(e).unwrap(),
             Renewal::Own("pqzAuth"),
             "debit_renewal_needs_no_new_signature"
         );
     }
-    assert!(renewal("mtxPoolPostAspRoot").is_err());
+    // the taxed entries' verdicts name the token's tax ids, which no `Side` holds: not asked for
+    for e in [
+        "mtxPoolPostAspRoot",
+        "mtxConfidentialPayWithTax",
+        "mtxPoolPayWithTax",
+    ] {
+        assert!(renewal(e).is_err(), "{e}");
+    }
     // R7-1: only `[1]` counted, both contributions in hand: the request carries `[1]`
     assert_eq!(signing_list(&[vec![1]], &[0, 1]), Some(vec![1]));
     assert_eq!(signing_list(&[vec![0, 1], vec![1]], &[1]), Some(vec![1]));
@@ -940,8 +1164,8 @@ async fn a_restored_wallet_reuses_the_handed_valid_until() {
         answer(2, &new, &ua, 1, &q.sign(1, &new.expected)),
     )])
     .await;
-    new.round(&paths(vec![(ua, client(&[&b]))], vec![]), at(12, 3, 0))
-        .await;
+    let p = paths(vec![(ua, client(&[&b]))], vec![]);
+    q.round(&mut new, &p, at(12, 3, 0)).await;
     let (_, s) = q
         .on()
         .verdict(&[new, old], None, |_| true)
@@ -950,12 +1174,10 @@ async fn a_restored_wallet_reuses_the_handed_valid_until() {
     assert_eq!(s.members.len(), 2);
 }
 
-/// PQP-0097, PQP-0101 on a chain: the verifier read at one block, a read that cannot be made named, a verdict asked of the chain.
-#[tokio::test(flavor = "multi_thread")]
-async fn verifier_read_and_verdict_asked_of_the_chain() {
-    use fake_chain::{fake, serve, uid, CHAIN_ID};
-    const REGISTRY: &str = "0x5ca00000000000000000000000000000000000a1";
-    let c = fake();
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000a1";
+
+/// An `Sdk` whose chain `local` is the fake `c`.
+async fn on_chain(c: &fake_chain::Fake) -> Arc<Sdk> {
     let endpoint = |url: String| crate::EndpointConfig {
         url,
         class: Class::Named,
@@ -965,9 +1187,9 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
     let profile = crate::ChainProfile {
         key: "local".into(),
         family: crate::Family::Evm,
-        chain_id: Some(CHAIN_ID),
-        chain_uid: uid(),
-        rpc: vec![endpoint(serve(c.clone()).await)],
+        chain_id: Some(fake_chain::CHAIN_ID),
+        chain_uid: fake_chain::uid(),
+        rpc: vec![endpoint(fake_chain::serve(c.clone()).await)],
         rpc_policy: Policy::Failover,
         gateways: vec![],
         registry: Some(REGISTRY.into()),
@@ -988,7 +1210,7 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let sdk = Sdk::open(crate::SdkConfig {
+    Sdk::open(crate::SdkConfig {
         chain_profiles: vec![profile],
         store: crate::vault::MemoryStore::new(),
         authenticator: None,
@@ -999,7 +1221,14 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
         gas_tables: vec![],
     })
     .await
-    .unwrap();
+    .unwrap()
+}
+
+/// PQP-0097, PQP-0101 on a chain: the verifier read at one block, a read that cannot be made named, a verdict asked of the chain.
+#[tokio::test(flavor = "multi_thread")]
+async fn verifier_read_and_verdict_asked_of_the_chain() {
+    let c = fake_chain::fake();
+    let sdk = on_chain(&c).await;
     let token = hex(&TOKEN);
     let e = read(&sdk, "local", &token).await.unwrap_err();
     assert_eq!(
@@ -1064,4 +1293,46 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
         !matches!(refused, Ok(true)),
         "assembled_verdict_checked_by_eth_call_before_use"
     );
+}
+
+/// PQP-0097: an `msig` verifier is read by its structure in force, its signers the slots that are both enabled and accepted.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_msig_verifier_is_read_by_its_accepted_slots() {
+    use alloy::sol_types::SolValue;
+    let q = Quorum::new(3, &[1, 2, 1], 0, 0b111);
+    let c = fake_chain::fake();
+    let sdk = on_chain(&c).await;
+    let token = hex(&TOKEN);
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+    let slot = |label: &str| hex(&slot_of(label).0);
+    {
+        let mut c = c.lock().unwrap();
+        let ua = hex(&q.side.ua);
+        c.storage
+            .insert((token.clone(), slot("pqzVerifierUA")), ua.clone());
+        c.answers
+            .push((token.clone(), sel("poolPsid()"), hex(&[0x1a; 32])));
+        let of = |name: &str, id: &W| format!("{}{}", sel(name), &hex(id)[2..]);
+        let bytes = |b: &[u8]| alloy::primitives::Bytes::from(b.to_vec());
+        let r = (MSIG, bytes(&q.first)).abi_encode_params();
+        let call = of("registrationOf(bytes32)", &q.side.ua);
+        c.answers.push((REGISTRY.into(), call, hex(&r)));
+        // slot 1 is not accepted, whatever the enabled word says
+        let bits = |b: u8| alloy::primitives::B256::with_last_byte(b);
+        let st = (0u64, bits(0b111), bits(0b101)).abi_encode();
+        let call = of("msigStateOf(bytes32)", &q.side.ua);
+        c.answers.push((REGISTRY.into(), call, hex(&st)));
+    }
+    let (side, _) = read(&sdk, "local", &token).await.unwrap();
+    let Verifier::Msig {
+        version,
+        threshold,
+        slots,
+    } = side.verifier
+    else {
+        panic!("a quorum");
+    };
+    assert_eq!((version, threshold), (0, 3));
+    let all = q.side.verifier.signers();
+    assert_eq!(slots, [all[0].clone(), all[2].clone()]);
 }

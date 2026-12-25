@@ -355,7 +355,7 @@ fn keys(body: &str) -> Vec<String> {
 }
 
 /// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, and a step 2's in ABI too; each outcome and
-/// the pending answer in both encodings; every code with its status.
+/// the pending answer in both encodings; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     use crate::lean::{
         note_in, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
@@ -440,10 +440,10 @@ fn lean() -> Value {
         .collect();
     let errors: Vec<Value> = CODES
         .iter()
-        .map(|(c, s)| json!({"error": c, "status": s, "keys": ["error", "code", "detail"]}))
+        .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
         .collect();
     json!({
-        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); request rows from pqz-pool/n2304-kmax4096/typed-signer.json",
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); the requests are the entries a `requestSig` authenticates, from pqz-pool/n2304-kmax4096/typed-signer.json",
         "counts": {"requests": requests.len(), "answers": answers.len(), "errorBodies": errors.len()},
         "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
             "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),

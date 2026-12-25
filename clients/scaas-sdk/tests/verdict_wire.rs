@@ -62,6 +62,30 @@ fn fake_verifier_refuses_a_refusal_rows_body_with_its_code() {
     }
 }
 
+/// The double takes an address, a word and a `bytes16` at their width alone, as the service decodes them; a `bytes` at any.
+#[test]
+fn fake_verifier_refuses_another_width() {
+    let r = rows("requests").remove(0);
+    let route = r["route"].as_str().unwrap();
+    let with = |path: &str, v: &str| {
+        let mut b = r["body"].clone();
+        *b.pointer_mut(path).unwrap() = json!(v);
+        refusal(route, &b)
+    };
+    let word = format!("0x{}", "01".repeat(32));
+    assert_eq!(with("/op/args/fromUA", &word), None);
+    assert_eq!(with("/statement", "0x0102"), None);
+    for (path, v) in [
+        ("/token", "0x01"),
+        ("/token", &word),
+        ("/op/args/fromUA", "0x01"),
+        ("/op/args/salt", "0x01"),
+    ] {
+        let (_, b) = with(path, v).unwrap_or_else(|| panic!("{path} {v} accepted"));
+        assert_eq!(b["error"], "BAD_REQUEST");
+    }
+}
+
 /// No test of the SDK or of `scaas-rpc` writes a verifier's answer by hand (VWF-0008).
 #[test]
 fn no_hand_written_answer_in_tests() {

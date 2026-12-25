@@ -155,13 +155,21 @@ mod json {
         sig: Vec<u8>,
     }
 
+    /// VS-0010's error body.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Refusal {
+    pub struct Refusal {
         error: String,
         code: String,
         #[serde(rename = "detail")]
         _detail: String,
+    }
+
+    impl Refusal {
+        /// `None`: two names of one refusal.
+        pub fn code(self) -> Option<String> {
+            (self.error == self.code).then_some(self.code)
+        }
     }
 
     #[derive(Deserialize)]
@@ -228,9 +236,7 @@ mod json {
                         sig: p.sig,
                     }
                 }
-                ("refusal", (None, None, None, Some(r))) if r.error == r.code => {
-                    PqzOutcome::Refusal { code: r.code }
-                }
+                ("refusal", (None, None, None, Some(r))) => PqzOutcome::Refusal { code: r.code()? },
                 _ => return None,
             };
             (self.v == 1).then_some(PqzResult {
@@ -462,10 +468,7 @@ impl VerifyClient {
         struct Pending {
             status: String,
         }
-        #[derive(Deserialize)]
-        struct Refused {
-            error: String,
-        }
+
         match status {
             200 => read_result(&b)
                 .map(|r| VerifyAnswer::Final(Box::new(r)))
@@ -479,13 +482,12 @@ impl VerifyClient {
                     .ok_or_else(|| bad(FailureKind::AnswerMalformed))
             }
             400.. => {
-                shallow(&b).map_err(bad)?;
-                let r: Option<Refused> = serde_json::from_slice(&b).ok();
-                match r {
-                    Some(r) => Ok(VerifyAnswer::Refused {
-                        status,
-                        code: r.error,
-                    }),
+                // the service's own body alone is its refusal; another's (a proxy's) is a transport fault
+                let r = shallow(&b)
+                    .ok()
+                    .and_then(|()| serde_json::from_slice::<json::Refusal>(&b).ok());
+                match r.and_then(json::Refusal::code) {
+                    Some(code) => Ok(VerifyAnswer::Refused { status, code }),
                     None => Err(EndpointFailure::new(
                         i,
                         FailureKind::Http,
@@ -606,8 +608,13 @@ impl Rows {
             };
             if array && self.depth == 0 && !self.string {
                 match b {
-                    b']' => return false,
-                    b',' => continue,
+                    // the collection's end, or a close nothing opened
+                    b']' | b'}' => return false,
+                    // what no brace closed is no row
+                    b',' => {
+                        self.held.clear();
+                        continue;
+                    }
                     b if b.is_ascii_whitespace() => continue,
                     _ => {}
                 }
