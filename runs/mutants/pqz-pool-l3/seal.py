@@ -35,7 +35,7 @@ TASKS["seal"] = [
         _CROSS,
         "type 255",
     ),
-    ("index-without-its-scope", _aad("record_aad(POOL_INDEX_RECORD, &PqzPoolRecordScope::Ua)"), _FORM, "another token"),
+    ("index-without-its-scope", _aad("record_aad(POOL_INDEX_RECORD, &PqzPoolRecordScope::Ua)"), _FORM, "called `Result::unwrap_err()` on an `Ok` value"),
     ("refusals-told-apart", [(_READ, "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))\n            .map_err(one_refusal)", "        self.0\n            .leased(|l| store_seal::open_index(&*l.record_key()?, &aad, s))")], _FORM, "another wallet"),
     ("name-without-its-pool", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, of]")], _NAMES, "assertion `left != right` failed"),
     ("name-without-its-item", [(_SEAL, "&[label, chain_uid, token, of]", "&[label, chain_uid, token]")], _NAMES, "assertion `left != right` failed"),

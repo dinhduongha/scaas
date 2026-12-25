@@ -1,0 +1,17 @@
+# seal mutants at commit 704031928 (name | outcome | test)
+name-label-is-zethers | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact labels_alone_keep_the_families_apart
+tag-label-is-zethers | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact labels_alone_keep_the_families_apart
+record-label-another | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact labels_alone_keep_the_families_apart
+index-under-a-record-type | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_index_and_record_never_cross
+record-seal-takes-the-index-type | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_index_and_record_never_cross
+record-open-takes-the-index-type | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_index_and_record_never_cross
+index-without-its-scope | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_store_index_is_its_own_form
+refusals-told-apart | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_store_index_is_its_own_form
+name-without-its-pool | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_store_names_are_the_seeds
+name-without-its-item | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_store_names_are_the_seeds
+tag-without-a-fresh-prefix | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_payment_tag_known_to_its_key_alone
+tag-prefix-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_payment_tag_known_to_its_key_alone
+12 mutants, 11 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# seal mutants at commit 704031928 (name | outcome | test)
+index-without-its-scope | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_store_index_is_its_own_form
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
