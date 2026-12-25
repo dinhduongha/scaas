@@ -342,6 +342,20 @@ with `to_block ≥ mined_block` (works for `call` txs and bumped hashes); lost o
 new `job` index for a metric; a restart drops ≤ one finality window of samples. `// ponytail: in-memory finalize map
 (cap 50 000); persist only if restarts make W3B-04 blind.`
 
+<a id="pool-ops"></a>**What an operator sees of the pools** (Change 2026-12-25; the pool node specs' PQP-0136 and
+ZAP-0094; **SPECIFIED**, the node's pool round; one text for §4, [§8](#alerts) and [§10](#logs)).
+
+- **Metrics**, labelled by chain and token only, never by a nullifier, a deposit number, a label or a UA: pool jobs by
+  state and waiting reason; claims held; work units spent and jobs held back for the budget; journaled pool nonces
+  awaiting settlement and the oldest one's age; for the PQZ pool also verdict requests by outcome class (with the
+  verdict part).
+- **Alerts:** a journaled pool nonce unsettled for longer than the chain's finality time plus `stuck_after_secs` (the
+  finality time is no setting: what the chain's `finality_mode` and `finality_depth` take at its block time); a lane not
+  leasing for an unexplained winner ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); for the PQZ pool any job under
+  `POOL_QUORUM_UNFIT`.
+- **Logs** carry a pool job's `uid` and `intent_id`, never a proof, a verdict signature, a request signature or any
+  other signature of the job.
+
 ## 5. Ops watch
 
 <a id="payment-kems-job-shape"></a>**Operator note: the EVM registration job shape changed (BUILT, plan 2026-12-05-pqz-anonymity-l2
