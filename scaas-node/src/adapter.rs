@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
 use serde_json::Value;
 use tracing::{info, warn};
@@ -161,11 +161,11 @@ pub trait ChainAdapter: Send + Sync {
     ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
         Ok(None)
     }
-    /// The consumption read of a job past its deadline: a landed op is `consumed`, `Some(false)` or `None` ends it `dead`, an error is
-    /// asked again. Default: [`Self::op_consumed`], at the latest block. Hedera reads at a block past the deadline (NODE-LANE-0009,
-    /// submit-lanes.md#expiry-read; the other families: SPECIFIED).
-    async fn expired_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        self.op_consumed(job).await
+    /// The 0-value self-transfer that takes a slot of `lane` whose transaction never landed (NODE-LANE-0004 on this runner, RC-2),
+    /// under the lane's own balance and gas rules; [`Self::sign`] signs it. Default: the family has none, and a job past its
+    /// deadline ends on [`Self::op_consumed`] alone.
+    async fn filler(&self, _lane: usize) -> std::result::Result<Option<Built>, SimError> {
+        Ok(None)
     }
     /// Review I2: the subject hold key of a claimed job and whether it is a relay-fee job (EVM / Hedera). Default: none.
     fn subject(&self, _job: &Job) -> Option<(alloy::primitives::B256, bool)> {
@@ -465,11 +465,83 @@ async fn meter(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>, tx_
 
 const LOST: &str = "its transaction was not seen; its lane sequence moved on";
 
+/// Why a job past its deadline is back in the queue: its lane's own transfer took the slot.
+const FILLED: &str = "expired while unseen; its slot gap-filled";
+/// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
+const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
+
 /// Tx chỉ vào được đúng slot sequence của nó. Slot đã bị dùng mà hỏi lại vẫn không thấy tx ⇒ nó không bao giờ vào sổ nữa.
+/// Hedera's committed nonce only grows, so an endpoint that answers a lower one is behind (RC-5); Solana's sequence is a hash.
 async fn lost(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> bool {
-    let n = f.nonce.or(f.signed.map(|s| s.sequence));
-    let moved = matches!((n, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if s != n);
+    let used = |n, s| match adapter.family() {
+        Family::Hedera => s > n,
+        _ => s != n,
+    };
+    let moved = matches!((f.nonce, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if used(n, s));
     moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))
+}
+
+/// What a job whose slot is used, its transaction not seen, is reported as. On Hedera (NODE-LANE-0009, RC-3) the subject's nonce
+/// decides: spent `consumed`, unspent back in the queue, and without such a read what is known, never sent again; `None`:
+/// unread, asked again. The other families: back in the queue, where the contract's replay guard answers.
+async fn lost_end(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> Option<(&'static str, String)> {
+    if adapter.family() != Family::Hedera {
+        return Some(("queued", LOST.into()));
+    }
+    match adapter.op_consumed(f.job).await {
+        Ok(Some(true)) => Some(("consumed", "unknown".into())),
+        Ok(Some(false)) => Some(("queued", LOST.into())),
+        Ok(None) => Some(("consumed", format!("unknown: {LOST}; sent {}", f.tx_id))),
+        Err(e) => {
+            warn!(chain = %adapter.chain_key(), job = f.job.id, "slot used, op_consumed unreadable; asked again: {e:#}");
+            None
+        }
+    }
+}
+
+/// One round of the transfer for `f`'s slot: signed and sent while the slot is free, the same bytes again while it is not seen.
+/// `Ok(true)`: its receipt is there, so nothing else can land at the slot. `Err`: not sent, by whom and why.
+async fn fill(
+    adapter: &dyn ChainAdapter,
+    f: &InFlight<'_>,
+    built: Built,
+    sent: &mut Option<Signed>,
+    breaker: Option<&Mutex<Breaker>>,
+) -> Result<bool> {
+    if let Some(s) = sent {
+        match adapter.tx_status(&s.tx_id).await {
+            Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => {
+                meter(adapter, breaker, &s.tx_id).await;
+                return Ok(true);
+            }
+            Ok(TxStatus::Pending) => return Ok(false),
+            Ok(TxStatus::Unknown) => {}
+            // refused without running: signed anew at the current price
+            Err(e) if e.downcast_ref::<Rejected>().is_some() => {
+                *sent = None;
+                return Err(e);
+            }
+            Err(e) => {
+                warn!(chain = %adapter.chain_key(), job = f.job.id, "gap-filler's status unread; asked again: {e:#}");
+                return Ok(false);
+            }
+        }
+    }
+    let Some(n) = f.nonce else {
+        bail!("the slot of its transaction is not known");
+    };
+    if adapter.sequence(f.lane).await? != n {
+        return Ok(false); // used (`lost` decides), or an endpoint behind
+    }
+    let s = match sent.take() {
+        Some(s) => s,
+        None => adapter.sign(built, f.lane, n).await?,
+    };
+    let r = adapter.submit(&s).await;
+    if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {
+        *sent = Some(s);
+    }
+    r.map(|()| false)
 }
 
 /// Một tx đang bay. `signed` = bytes còn trong tay (gửi lại được); `None` sau khởi động lại.
@@ -494,6 +566,9 @@ async fn follow(
 ) -> Option<String> {
     let job = f.job.id;
     let (mut consumed, mut metered) = (false, false);
+    // rounds in a row that saw the slot used; the transfer sent for it, and why it was last refused
+    let (mut used, mut filler, mut refused) = (0, None, None::<String>);
+    let mut pause = STATUS_POLL;
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
@@ -600,15 +675,20 @@ async fn follow(
                     return None;
                 }
                 // Before `Rejected`: a job past its deadline back in the queue would be rejected the same way on every claim.
-                if now() > f.valid_until.saturating_add(EXPIRY_GRACE) {
+                let expired = now() > f.valid_until.saturating_add(EXPIRY_GRACE);
+                if expired {
                     // Payload chủ thể đã hết hạn: tx (nếu còn đâu đó) sẽ bị contract từ chối.
                     if consumed {
                         return None;
                     }
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
                     // unreadable answer is asked again, never `dead`
-                    match adapter.expired_consumed(f.job).await {
-                        Ok(Some(true)) => {
+                    let op = adapter.op_consumed(f.job).await;
+                    if let Err(e) = &op {
+                        warn!(chain = %adapter.chain_key(), job, "expired, op_consumed unreadable; asked again: {e:#}");
+                    }
+                    let built = match (&op, adapter.filler(f.lane).await) {
+                        (Ok(Some(true)), _) => {
                             report(
                                 external_pull,
                                 Report {
@@ -619,7 +699,7 @@ async fn follow(
                             .await;
                             return None;
                         }
-                        Ok(_) => {
+                        (Ok(_), Ok(None)) => {
                             report(
                                 external_pull,
                                 Report {
@@ -630,28 +710,49 @@ async fn follow(
                             .await;
                             return None;
                         }
+                        (Err(_), Ok(None)) => None,
+                        (_, Ok(Some(b))) => Some(Ok(b)),
+                        (_, Err(e)) => Some(Err(anyhow!("{e}"))),
+                    };
+                    // RC-1, RC-2: its transaction may still land, so the job stays `broadcast` until its slot is settled: the
+                    // transfer's receipt puts it back in the queue, where its next look ends it
+                    let filled = match built {
+                        None => Ok(false),
+                        Some(Ok(b)) => fill(adapter, &f, b, &mut filler, breaker).await,
+                        Some(Err(e)) => Err(e),
+                    };
+                    match filled {
+                        Ok(true) => {
+                            report(
+                                external_pull,
+                                Report {
+                                    error: Some(FILLED.into()),
+                                    ..rep(job, "queued")
+                                },
+                            )
+                            .await;
+                            return Some(FILLED.into());
+                        }
+                        Ok(false) => pause = STATUS_POLL,
                         Err(e) => {
-                            warn!(chain = %adapter.chain_key(), job, "expired, not over or unread; asked again: {e:#}");
-                            // nothing is sent past the job's deadline; the lane is let go only once its slot is used by another
-                            if lost(adapter, &f).await {
-                                report(
-                                    external_pull,
-                                    Report {
-                                        error: Some(LOST.into()),
-                                        ..rep(job, "queued")
-                                    },
-                                )
-                                .await;
-                                return Some(LOST.into());
+                            pause = (pause * 2).min(BACKOFF_MAX);
+                            let why = format!("{GAP_FILL_WAITS}: {e:#}");
+                            if refused.as_ref() != Some(&why) {
+                                warn!(chain = %adapter.chain_key(), job, "{why}");
+                                let r = Report {
+                                    error: Some(why.clone()),
+                                    ..rep(job, "broadcast")
+                                };
+                                report(external_pull, r).await;
+                                refused = Some(why);
                             }
-                            tokio::time::sleep(STATUS_POLL).await;
-                            continue;
                         }
                     }
                 }
                 if let Some(r) = sent
                     .as_ref()
                     .err()
+                    .filter(|_| !expired)
                     .and_then(|e| e.downcast_ref::<Rejected>())
                 {
                     if consumed {
@@ -668,7 +769,7 @@ async fn follow(
                     return Some(r.to_string());
                 }
                 match f.signed {
-                    Some(signed) if sent.is_err() && !consumed => {
+                    Some(signed) if sent.is_err() && !consumed && !expired => {
                         match adapter.op_consumed(f.job).await {
                             Ok(Some(true)) => {
                                 consumed = true;
@@ -692,24 +793,33 @@ async fn follow(
                             }
                         }
                     }
-                    Some(_) => {}
-                    None => {
-                        if lost(adapter, &f).await {
+                    Some(_) if !expired => {}
+                    _ => {
+                        used = match lost(adapter, &f).await {
+                            true => used + 1,
+                            false => 0,
+                        };
+                        // seen on two rounds: a receipt may lag the nonce (RC-5)
+                        let end = match used {
+                            0 | 1 => None,
+                            _ => lost_end(adapter, &f).await,
+                        };
+                        if let Some((state, why)) = end {
                             report(
                                 external_pull,
                                 Report {
-                                    error: Some(LOST.into()),
-                                    ..rep(job, "queued")
+                                    error: Some(why.clone()),
+                                    ..rep(job, state)
                                 },
                             )
                             .await;
-                            return Some(LOST.into());
+                            return (state == "queued").then_some(why);
                         }
                     }
                 }
             }
         }
-        tokio::time::sleep(STATUS_POLL).await;
+        tokio::time::sleep(pause).await;
     }
 }
 

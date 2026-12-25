@@ -17,7 +17,7 @@ use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::Provider;
 use anyhow::{anyhow, bail, Result};
 use async_trait::async_trait;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::evm::EvmAdapter;
 use crate::abi::decode_revert;
@@ -26,8 +26,7 @@ use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::LocalSigner;
-use crate::submit::{now, work_from_job};
-use crate::typed::Bound;
+use crate::submit::{now, work_from_job, GAP_FILL_GAS};
 
 /// 295 mainnet, 296 testnet, 297 previewnet, 298 localnet (hedera-local-node / solo).
 pub const CHAIN_IDS: [u64; 4] = [295, 296, 297, 298];
@@ -35,6 +34,8 @@ pub const CHAIN_IDS: [u64; 4] = [295, 296, 297, 298];
 pub struct HederaAdapter {
     inner: EvmAdapter,
     lane_addrs: Vec<Address>,
+    /// `max_gas_per_tx`, the cap of every send of a lane.
+    max_gas: u64,
 }
 
 impl HederaAdapter {
@@ -50,12 +51,39 @@ impl HederaAdapter {
         Ok(Self {
             inner: EvmAdapter::new(cfg, chains, Default::default())?,
             lane_addrs,
+            max_gas: cfg.max_gas_per_tx,
         })
     }
 
     /// Từ config: một `Chain` mỗi lane (khoá secp256k1 coin 3030).
     pub fn from_cfg(cfg: &ChainCfg, signers: &[LocalSigner]) -> Result<Self> {
         Self::new(cfg, Chain::connect_lanes(cfg, signers)?)
+    }
+
+    /// Lane phải là tài khoản Hedera đã có HBAR (review S22), before any send of the lane.
+    async fn funded(&self, lane: usize) -> std::result::Result<(), SimError> {
+        let addr = *self
+            .lane_addrs
+            .get(lane)
+            .ok_or_else(|| SimError::Transport(format!("no lane {lane}")))?;
+        // scaas-rpc T14b (ARCH-POS-0015): the balance fails over like the build's other reads; a balance 0 is transport either way
+        let chain = self
+            .inner
+            .lane(lane)
+            .map_err(|e| SimError::Transport(e.to_string()))?;
+        let bal = chain
+            .read(|p| async move {
+                p.get_balance(addr)
+                    .await
+                    .map_err(|e| SimError::Transport(e.to_string()))
+            })
+            .await?;
+        if bal == U256::ZERO {
+            return Err(SimError::Transport(format!(
+                "lane {addr:#x} is not a funded Hedera account"
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -189,32 +217,27 @@ impl ChainAdapter for HederaAdapter {
         Ok(Some(spent))
     }
 
-    /// NODE-LANE-0009 (submit-lanes.md#expiry-read): read at a block past the deadline; none yet is unread. Endpoint 0 only (F3).
-    async fn expired_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = work_from_job(job, self.inner.fee_recipient) else {
-            return Ok(None);
-        };
-        let chain = self.inner.lane(0)?;
-        let mark = chain.failover_answers();
-        // a transaction of ours is still unseen: with no deadline in its bytes only its slot, or the nonce, ends the wait
-        let until = w.enforced_until.unwrap_or(Bound::Time(w.envelope_until));
-        let spent = chain
-            .spent_past(w.meta.as_ref(), until)
-            .await
-            .map_err(|e| anyhow!("{}: {e:#}", crate::guard::EXPIRY_UNREAD))?;
-        if chain.failover_answers() != mark {
-            bail!("FAILOVER_ANSWER: the expiry read on a failover endpoint (the first endpoint did not answer); read again");
+    /// RC-2: to the lane's own address, no value. The JSON-RPC relay takes it from value 0 and 21,000 gas on (its public source,
+    /// v0.80.0 `precheck.ts`; not tested live).
+    async fn filler(&self, lane: usize) -> std::result::Result<Option<Built>, SimError> {
+        self.funded(lane).await?;
+        if self.max_gas < GAP_FILL_GAS {
+            return Err(SimError::Transport(format!(
+                "max_gas_per_tx {} is under a transfer's {GAP_FILL_GAS}",
+                self.max_gas
+            )));
         }
-        match spent {
-            Some(false) if w.enforced_until.is_none() => {
-                bail!("the transaction's bytes name no deadline and it is not seen yet")
-            }
-            Some(s) => Ok(Some(s)),
-            None => bail!("{} {until} yet", crate::guard::NO_BLOCK_PAST),
-        }
+        let to = self.lane_addrs[lane];
+        Ok(Some(Built {
+            job_id: 0,
+            body: vec![],
+            valid_until: u64::MAX,
+            meta: json!({"to": format!("{to:#x}"), "gas": GAP_FILL_GAS}),
+        }))
     }
 
-    /// A job names its deadline in its envelope, not in `op.valid_until`.
+    /// A job names its deadline in its envelope, not in `op.valid_until`; 0 for a payload this build cannot read: nothing is waited
+    /// for but its slot (RC-1).
     fn job_valid_until(&self, job: &Job) -> u64 {
         work_from_job(job, self.inner.fee_recipient).map_or(0, |w| w.envelope_until)
     }
@@ -252,30 +275,10 @@ impl ChainAdapter for HederaAdapter {
         let w = work_from_job(job, self.inner.fee_recipient)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
         if now() > w.valid_until {
-            // judged by `revert_verdict`, at a block past the deadline
+            // judged by `revert_verdict`
             return Err(SimError::Revert(crate::adapter::EXPIRED.into()));
         }
-        let addr = *self
-            .lane_addrs
-            .get(lane)
-            .ok_or_else(|| SimError::Transport(format!("no lane {lane}")))?;
-        // scaas-rpc T14b (ARCH-POS-0015): the balance fails over like the build's other reads; a balance 0 is transport either way
-        let chain = self
-            .inner
-            .lane(lane)
-            .map_err(|e| SimError::Transport(e.to_string()))?;
-        let bal = chain
-            .read(|p| async move {
-                p.get_balance(addr)
-                    .await
-                    .map_err(|e| SimError::Transport(e.to_string()))
-            })
-            .await?;
-        if bal == U256::ZERO {
-            return Err(SimError::Transport(format!(
-                "lane {addr:#x} is not a funded Hedera account"
-            )));
-        }
+        self.funded(lane).await?;
         self.inner.build(job, lane).await
     }
 
@@ -353,7 +356,6 @@ mod tests {
     use alloy::primitives::B256;
     use alloy::rpc::types::{Block, Log, TransactionReceipt};
     use proptest::prelude::*;
-    use serde_json::json;
 
     const RELAY: &str = include_str!("../../tests/vectors/hedera_testnet.json");
     const KAT: &str = include_str!("../../../smartcontracts/evm/test/vectors/hedera_kat.json");
@@ -479,6 +481,15 @@ mod tests {
         receipt_reads: u32,
         /// Revert data of an `mtxInvalidateNonces` simulation.
         invalidate_revert: Option<Vec<u8>>,
+        /// The lane's committed nonce (`None`: 7).
+        count: Option<u64>,
+        /// A 0-value self-transfer reaches consensus at once: its receipt is this status, the nonce moves by one (RC-2).
+        fill_lands: Option<&'static str>,
+        filled: Option<String>,
+        /// This many receipt reads answer none first (a receipt behind the nonce).
+        receipt_late: u32,
+        /// The relay refuses this many transfers with no calldata first.
+        fill_refused: u32,
         /// A relay before EIP-1898's `requireCanonical` (v0.79 and older): a state read by block hash is refused.
         no_pinned_reads: bool,
     }
@@ -587,9 +598,22 @@ mod tests {
             }
             "eth_estimateGas" => ok(json!("0x186a0")),
             "eth_gasPrice" => ok(json!(format!("0x{GAS_PRICE:x}"))),
-            "eth_getTransactionCount" => ok(json!("0x7")),
+            "eth_getTransactionCount" => ok(json!(format!("{:#x}", n.count.unwrap_or(7)))),
             "eth_sendRawTransaction" => {
+                use alloy::consensus::Transaction;
                 n.sent.push(b["params"][0].as_str().unwrap().to_string());
+                let tx = sent_tx(n.sent.last().unwrap());
+                if tx.input().is_empty() {
+                    if n.fill_refused > 0 {
+                        n.fill_refused -= 1;
+                        return axum::Json(json!({"jsonrpc": "2.0", "id": id, "error":
+                            {"code": -32009, "message": "Gas price below configured minimum"}}));
+                    }
+                    if n.fill_lands.is_some() {
+                        n.filled = Some(format!("{:#x}", tx.tx_hash()));
+                        n.count = Some(tx.nonce() + 1);
+                    }
+                }
                 match n.send_error.clone() {
                     Some(e) => json!({"jsonrpc": "2.0", "id": id, "error": e}),
                     None => ok(json!(format!("0x{}", "11".repeat(32)))),
@@ -597,7 +621,13 @@ mod tests {
             }
             "eth_getTransactionReceipt" => {
                 n.receipt_reads += 1;
-                ok(n.receipt.clone())
+                match (n.fill_lands, &n.filled) {
+                    (Some(status), Some(h)) if b["params"][0] == h.as_str() => {
+                        ok(receipt(status, ""))
+                    }
+                    _ if n.receipt_reads <= n.receipt_late => ok(Value::Null),
+                    _ => ok(n.receipt.clone()),
+                }
             }
             "eth_getTransactionByHash" => ok(Value::Null),
             m => {
@@ -721,6 +751,47 @@ mod tests {
         json!({"status": status, "blockNumber": "0x5", "revertReason": format!("0x{}", alloy::hex::encode(reason))})
     }
 
+    fn sent_tx(raw: &str) -> alloy::consensus::TxEnvelope {
+        use alloy::eips::eip2718::Decodable2718;
+        let raw = alloy::hex::decode(raw).unwrap();
+        alloy::consensus::TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap()
+    }
+
+    /// A job in flight at slot 7 when the lane restarts, followed for at most `ms`: whether it ended, the states and reasons
+    /// reported, the raw transactions sent.
+    async fn recovered(
+        payload: Value,
+        net: Net,
+        ms: u64,
+    ) -> (bool, Vec<(String, String)>, Vec<String>) {
+        let (a, o, s) = adapter(Net {
+            inflight: json!([{"job_id": 7, "nonce": 7, "state": "broadcast",
+                "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)), "payload": payload}]),
+            ..net
+        })
+        .await;
+        let run = crate::adapter::recover_lane(&a, &o, 0, "t#0");
+        let ended = tokio::time::timeout(std::time::Duration::from_millis(ms), run)
+            .await
+            .is_ok();
+        let n = s.lock().unwrap();
+        let of = |r: &Value, k: &str| r[k].as_str().unwrap_or_default().to_string();
+        let got = n.reports.iter();
+        let got = got
+            .map(|r| (of(r, "chain_state"), of(r, "error")))
+            .collect();
+        (ended, got, n.sent.clone())
+    }
+
+    /// A payment write: bytes that sign no deadline and whose consumption the node cannot read.
+    fn open_job(until: u64) -> Value {
+        crate::submit::tests::payment_job(
+            Address::repeat_byte(0x5e),
+            crate::submit::tests::payment_writes()[0].1.clone(),
+            until,
+        )
+    }
+
     fn last_error(s: &Shared) -> String {
         s.lock().unwrap().reports.last().unwrap()["error"]
             .as_str()
@@ -828,14 +899,17 @@ mod tests {
         assert_eq!(states, ["queued"]);
     }
 
-    /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read): on the Hedera lane a job past its deadline ends only on a read at a
-    /// block past it: a claimed one is back in the queue, and one in flight after a restart (its transaction not seen) is asked
-    /// again, while the head is at the deadline; `dead` or `consumed` once it is past. A tracked job still inside its deadline is
-    /// not expired (its deadline is read from its named fields).
+    /// NODE-LANE-0009 on the Hedera lane: a claimed job past its own deadline ends at once: `consumed` on a spent nonce, else
+    /// "expired" when the block read is past the deadline its bytes sign and `SEND_WINDOW_CLOSED` when it is not. Nothing is sent.
     #[tokio::test]
     async fn a_hedera_job_expires_on_a_block_past_its_deadline() {
         let t = now() - 600;
-        for (head, nonce, state) in [(t, 0, "queued"), (t + 1, 0, "dead"), (t + 1, 1, "consumed")] {
+        for (head, nonce, state, why) in [
+            (t, 0, "dead", guard::SEND_WINDOW_CLOSED),
+            (t, 1, "consumed", ""),
+            (t + 1, 0, "dead", crate::adapter::EXPIRED),
+            (t + 1, 1, "consumed", ""),
+        ] {
             let net = Net {
                 balance: "0x1",
                 mtx_nonce: nonce,
@@ -844,82 +918,171 @@ mod tests {
             };
             let (states, s) = step(net, t).await;
             assert_eq!(states, [state], "claimed: {}", last_error(&s));
-        }
-        for (until, head, nonce, states) in [
-            (t, t, 0, &[][..]),
-            (t, t + 1, 0, &["dead"][..]),
-            (t, t + 1, 1, &["consumed"][..]),
-            (now() + 600, now(), 0, &[][..]),
-        ] {
-            let (a, o, s) = adapter(Net {
-                balance: "0x1",
-                mtx_nonce: nonce,
-                head_time: head,
-                inflight: json!([{"job_id": 7, "nonce": 7, "state": "broadcast",
-                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)), "payload": job(until)}]),
-                ..Default::default()
-            })
-            .await;
-            let run = crate::adapter::recover_lane(&a, &o, 0, "t#0");
-            let ended = tokio::time::timeout(std::time::Duration::from_millis(1_500), run)
-                .await
-                .is_ok();
-            assert_eq!(ended, !states.is_empty(), "{until} at {head}: still asked");
-            let got: Vec<_> = s.lock().unwrap().reports.clone();
-            let got: Vec<_> = got
-                .iter()
-                .map(|r| r["chain_state"].as_str().unwrap())
-                .collect();
-            assert_eq!(got, states, "in flight, {until} at {head}");
+            assert!(last_error(&s).starts_with(why), "{}", last_error(&s));
+            assert!(s.lock().unwrap().sent.is_empty());
         }
     }
 
-    /// A relay that refuses a state read by block hash (hiero-json-rpc-relay v0.79 and older): an expired job waits by name, never
-    /// `dead`, claimed or in flight; one whose lane slot is used by now goes back to the queue, so it does not hold the lane.
+    /// RC-2 (NODE-LANE-0009): a transaction in flight that never reached consensus. Inside the job's deadline it is only waited for.
+    /// Past it the lane sends the 0-value self-transfer at that slot, at the lane's own fee rule, whatever the bytes sign and also on
+    /// a relay that refuses a state read by block hash; its receipt, landed or reverted, puts the job back in `queued`, where its
+    /// next look ends it, and the lane goes on. A nonce spent by another sender ends it `consumed` with no transfer.
+    #[tokio::test]
+    async fn an_unseen_hedera_transaction_gives_its_slot_to_a_filler() {
+        use alloy::consensus::Transaction;
+        let t = now() - 600;
+        for (name, payload, nonce, lands, no_pinned_reads, want) in [
+            ("signed", job(t), 0, "0x1", false, Some("queued")),
+            ("filler reverted", job(t), 0, "0x0", false, Some("queued")),
+            (
+                "no deadline signed",
+                open_job(t),
+                0,
+                "0x1",
+                false,
+                Some("queued"),
+            ),
+            ("old relay", job(t), 0, "0x1", true, Some("queued")),
+            ("spent elsewhere", job(t), 1, "0x1", false, Some("consumed")),
+            ("in time", job(now() + 600), 0, "0x1", false, None),
+        ] {
+            let net = Net {
+                balance: "0xde0b6b3a7640000",
+                mtx_nonce: nonce,
+                fill_lands: Some(lands),
+                no_pinned_reads,
+                ..Default::default()
+            };
+            let (ended, got, sent) = recovered(payload, net, 2_500).await;
+            assert_eq!(ended, want.is_some(), "{name}: {got:?}");
+            let states: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
+            assert_eq!(states, want.into_iter().collect::<Vec<_>>(), "{name}");
+            if want != Some("queued") {
+                assert!(sent.is_empty(), "{name}: no transfer");
+                continue;
+            }
+            assert!(got[0].1.contains("gap-filled"), "{name}: {got:?}");
+            assert_eq!(sent.len(), 1, "{name}: one transfer");
+            let tx = sent_tx(&sent[0]);
+            let lane = alloy::signers::local::PrivateKeySigner::from_bytes(&B256::repeat_byte(7));
+            let lane = lane.unwrap().address();
+            assert_eq!(
+                (tx.nonce(), tx.to(), tx.value(), tx.gas_limit()),
+                (7, Some(lane), U256::ZERO, 21_000),
+                "{name}"
+            );
+            assert_eq!(tx.max_fee_per_gas(), GAS_PRICE * 12 / 10);
+        }
+    }
+
+    /// RC-2: a transfer the relay refuses, or a lane without HBAR (the build's own rule), leaves the job `broadcast` under
+    /// `GAP_FILL_WAITS`, said once, and is tried again; once the relay takes it the job is back in the queue.
+    #[tokio::test]
+    async fn a_refused_hedera_filler_leaves_the_job_broadcast_by_name() {
+        let t = now() - 600;
+        for (balance, refused, sends, states) in [
+            ("0x1", 1, 2, &["broadcast", "queued"][..]),
+            ("0x0", 0, 0, &["broadcast"][..]),
+        ] {
+            let net = Net {
+                balance,
+                fill_refused: refused,
+                fill_lands: Some("0x1"),
+                ..Default::default()
+            };
+            let (_, got, sent) = recovered(job(t), net, 5_000).await;
+            let of: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
+            assert_eq!(of, states, "{got:?}");
+            assert!(got[0].1.starts_with("GAP_FILL_WAITS"), "{got:?}");
+            assert_eq!(sent.len(), sends, "{got:?}");
+        }
+    }
+
+    /// RC-1: a job in flight at a restart whose payload this build cannot read (an upgrade that changed a job shape) is not `dead`
+    /// while its transaction may land: it stays `broadcast` until a receipt at its slot settles it, the filler's (back in the
+    /// queue) or its own (`mined`).
+    #[tokio::test]
+    async fn an_unreadable_hedera_job_in_flight_waits_for_its_slot() {
+        let mut payload = job(now() + 600);
+        payload["kind"] = json!("of a later release");
+        for (lands, own, want) in [
+            (None, None, &[][..]),
+            (Some("0x1"), None, &["queued"][..]),
+            (None, Some(receipt("0x1", "")), &["mined"][..]),
+        ] {
+            let net = Net {
+                balance: "0x1",
+                fill_lands: lands,
+                receipt: own.unwrap_or(Value::Null),
+                ..Default::default()
+            };
+            let (_, got, _) = recovered(payload.clone(), net, 1_500).await;
+            let states: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
+            assert_eq!(states, want, "{got:?}");
+        }
+    }
+
+    /// RC-5 and RC-3 on the Hedera lane: a slot is used only when the committed nonce is above it (an endpoint that answers a lower
+    /// one is behind: nothing is concluded and nothing is sent), and only when seen on two rounds with the transaction still not
+    /// seen. Then the subject's nonce decides: spent `consumed`, unspent back in the queue; a job with no such read, or a
+    /// payload the node cannot read, may have landed: `consumed` "unknown", never `dead`.
+    #[tokio::test]
+    async fn a_used_hedera_slot_is_judged_by_the_subject_nonce() {
+        let mut unreadable = job(now() + 600);
+        unreadable["kind"] = json!("of a later release");
+        for until in [now() - 600, now() + 600] {
+            for (name, payload, count, nonce, want) in [
+                ("behind", job(until), 6, 0, None),
+                ("unspent", job(until), 8, 0, Some("queued")),
+                ("spent", job(until), 8, 1, Some("consumed")),
+                ("no read", open_job(until), 8, 0, Some("consumed")),
+                ("unreadable", unreadable.clone(), 8, 0, Some("consumed")),
+                ("late receipt", job(until), 8, 0, Some("mined")),
+            ] {
+                let net = Net {
+                    balance: "0x1",
+                    mtx_nonce: nonce,
+                    count: Some(count),
+                    receipt: match name {
+                        "late receipt" => receipt("0x1", ""),
+                        _ => Value::Null,
+                    },
+                    receipt_late: 2,
+                    ..Default::default()
+                };
+                let (_, got, sent) = recovered(payload, net, 1_500).await;
+                let states: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
+                assert_eq!(
+                    states,
+                    want.into_iter().collect::<Vec<_>>(),
+                    "{name}: {got:?}"
+                );
+                assert!(sent.is_empty(), "{name}: the slot is not free");
+                if want == Some("consumed") {
+                    assert!(got[0].1.starts_with("unknown"), "{name}: {got:?}");
+                }
+            }
+        }
+    }
+
+    /// A relay that refuses a state read by block hash (hiero-json-rpc-relay v0.79 and older): a claimed job past its deadline waits
+    /// as `EXPIRY_UNREAD`, never `dead`; one whose bytes sign no deadline needs no such read and ends.
     #[tokio::test]
     async fn an_expired_hedera_job_waits_on_a_relay_without_pinned_reads() {
         let t = now() - 600;
-        let net = || Net {
-            balance: "0x1",
-            head_time: t + 1,
-            no_pinned_reads: true,
-            ..Default::default()
-        };
-        let (states, s) = step(net(), t).await;
-        assert_eq!(states, ["queued"]);
-        assert!(
-            last_error(&s).starts_with(guard::EXPIRY_UNREAD),
-            "{}",
-            last_error(&s)
-        );
-        // and bytes that name no deadline (a payment write): the unseen transaction may still land, on a relay that reads too
-        let open = crate::submit::tests::payment_job(
-            Address::repeat_byte(0x5e),
-            crate::submit::tests::payment_writes()[0].1.clone(),
-            t,
-        );
-        for (slot, open, want) in [
-            (7, None, &[][..]),
-            (6, None, &["queued"][..]),
-            (7, Some(&open), &[][..]),
-            (6, Some(&open), &["queued"][..]),
+        for (j, state, why) in [
+            (job(t), "queued", guard::EXPIRY_UNREAD),
+            (open_job(t), "dead", guard::SEND_WINDOW_CLOSED),
         ] {
-            let (a, o, s) = adapter(Net {
-                inflight: json!([{"job_id": 7, "nonce": slot, "state": "broadcast",
-                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)),
-                    "payload": open.cloned().unwrap_or_else(|| job(t))}]),
-                no_pinned_reads: open.is_none(),
-                ..net()
-            })
-            .await;
-            let run = crate::adapter::recover_lane(&a, &o, 0, "t#0");
-            _ = tokio::time::timeout(std::time::Duration::from_millis(1_500), run).await;
-            let got = s.lock().unwrap().reports.clone();
-            let got: Vec<_> = got
-                .iter()
-                .map(|r| r["chain_state"].as_str().unwrap())
-                .collect();
-            assert_eq!(got, want, "in flight at {slot}, the lane at 7");
+            let net = Net {
+                balance: "0x1",
+                head_time: t + 1,
+                no_pinned_reads: true,
+                ..Default::default()
+            };
+            let (states, s) = step_with(net, j).await;
+            assert_eq!(states, [state]);
+            assert!(last_error(&s).starts_with(why), "{}", last_error(&s));
         }
     }
 

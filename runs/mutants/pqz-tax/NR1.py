@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The fixes of the review of the node round's part 1 (rows M-1 to M-13)."""
+"""The fixes of the review of the node round's part 1 (rows M-1 to M-13) and of its recheck (RC-1 to RC-7)."""
 
 _CEILING = "match s.ceiling.filter(|_| live.is_some()) {"
-_UNTIL = "return Some(w.enforced_until.unwrap_or(Bound::Time(w.envelope_until)));"
 _STAYS = node("a_renewed_taxed_debit_stays_under_its_fee_ceiling")
 TASKS["NR1"] = [
     (
@@ -112,8 +111,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/submit.rs",
-                "(Some(w), _) if spent => self",
-                "(Some(w), _) if spent || s.refused.is_none() => self",
+                "Some(w) if spent => self",
+                "Some(w) if true => self",
             )
         ],
         node("a_journaled_job_the_chain_does_not_show_waits_for_its_nonce"),
@@ -127,7 +126,7 @@ TASKS["NR1"] = [
     ),
     (
         "m13-the-nodes-clock",
-        [(f"{NODE}/chain.rs", "if !until.past(time, number) {", "if !until.past(crate::submit::now(), number) {")],
+        [(f"{NODE}/chain.rs", "|u| u.past(time, number)", "|u| u.past(crate::submit::now(), number)")],
         node("an_expiry_read_is_one_block_of_one_endpoint"),
         "a head at the deadline",
     ),
@@ -178,8 +177,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/guard.rs",
-                'gov_word(reason, "MetaTxExpired", "validUntil")',
-                'gov_word(reason, "NotThisOne", "validUntil")',
+                'gov_word(&reason, "MetaTxExpired", "validUntil")',
+                'gov_word(&reason, "NotThisOne", "validUntil")',
             )
         ],
         node("an_expired_job_ends_on_a_block_past_its_deadline"),
@@ -198,40 +197,10 @@ TASKS["NR1"] = [
         "an_expired_stuck_job_waits_for_its_nonce",
     ),
     (
-        "m13-public-wraps-deadline-exclusive",
-        [(f"{NODE}/submit.rs", "if read_at <= w.envelope_until", "if read_at < w.envelope_until")],
-        node("an_expired_public_wraps_job_ends_on_a_block_past_its_deadline"),
-        "head ",
-    ),
-    (
-        "m13-hedera-reads-at-latest",
-        [
-            (
-                f"{NODE}/adapters/hedera.rs",
-                "            .spent_past(w.meta.as_ref(), until)\n            .await\n",
-                '            .nonce_spent(w.meta.as_ref().expect("a nonce"))\n            .await\n            .map(Some)\n',
-            )
-        ],
-        node("a_hedera_job_expires_on_a_block_past_its_deadline"),
-        "still asked",
-    ),
-    (
         "m12-an-orphans-revert-without-a-read",
         [(f"{NODE}/submit.rs", "match work.as_ref().or(seen.as_ref()) {", "match work.as_ref() {")],
         node("a_refused_tracked_job_is_judged_by_its_nonce"),
         "unread, no verdict",
-    ),
-    (
-        "expiry-read-at-the-job-deadline",
-        [(f"{NODE}/guard.rs", _UNTIL, "return Some(Bound::Time(w.envelope_until));")],
-        node("a_job_past_its_own_deadline_waits_for_the_signed_one"),
-        "a_job_past_its_own_deadline_waits_for_the_signed_one",
-    ),
-    (
-        "expiry-read-at-the-job-deadline-gap-filled",
-        [(f"{NODE}/guard.rs", _UNTIL, "return Some(Bound::Time(w.envelope_until));")],
-        node("an_expired_stuck_job_waits_for_its_nonce"),
-        "then ",
     ),
     (
         "send-past-the-job-deadline",
@@ -247,7 +216,7 @@ TASKS["NR1"] = [
                 "if false {\n            // E N-3",
             ),
         ],
-        node("a_job_past_its_own_deadline_waits_for_the_signed_one"),
+        node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
         "zero sends",
     ),
     (
@@ -263,36 +232,18 @@ TASKS["NR1"] = [
         "a_job_deadline_never_outlives_the_signed_one",
     ),
     (
-        "no-deadline-job-dead-as-expired",
-        [(f"{NODE}/guard.rs", "Ok(Some(false)) if w.enforced_until.is_none()", "Ok(Some(false)) if false")],
-        node("a_job_without_a_signed_deadline_ends_send_window_closed"),
-        "a_job_without_a_signed_deadline_ends_send_window_closed",
-    ),
-    (
-        "no-deadline-job-ended-with-a-transaction-unsettled",
-        [(f"{NODE}/adapters/hedera.rs", "Some(false) if w.enforced_until.is_none() =>", "Some(false) if false =>")],
-        node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
-        "in flight at 7",
-    ),
-    (
         "block-number-deadline-judged-on-time",
         [(f"{NODE}/typed.rs", "Self::Block(n) => number > n,", "Self::Block(n) => time > n,")],
         node("a_block_number_deadline_is_judged_on_the_block_number"),
         "a_block_number_deadline_is_judged_on_the_block_number",
     ),
     (
-        "the-l1-block-number-not-read",
-        [(f"{NODE}/chain.rs", '.min(word("l1BlockNumber")?)', "")],
-        node("an_expiry_read_is_one_block_of_one_endpoint"),
-        "block 15",
-    ),
-    (
         "a-settlement-ends-with-its-last-leg",
         [
             (
                 f"{NODE}/typed.rs",
-                "legs.collect::<Option<Vec<_>>>()?.into_iter().min()",
-                "legs.collect::<Option<Vec<_>>>()?.into_iter().max()",
+                "chain(makers).map(order);\n        legs.collect::<Option<Vec<_>>>()?.into_iter().min()",
+                "chain(makers).map(order);\n        legs.collect::<Option<Vec<_>>>()?.into_iter().max()",
             )
         ],
         node("a_plan_ends_on_the_earliest_deadline_of_its_legs"),
@@ -303,8 +254,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/typed.rs",
-                "all.collect::<Option<Vec<_>>>()?.into_iter().max()",
-                "all.collect::<Option<Vec<_>>>()?.into_iter().min()",
+                "map(item);\n            all.collect::<Option<Vec<_>>>()?.into_iter().max()",
+                "map(item);\n            all.collect::<Option<Vec<_>>>()?.into_iter().min()",
             )
         ],
         node("a_dex_call_ends_with_the_orders_it_carries"),
@@ -323,32 +274,233 @@ TASKS["NR1"] = [
         "held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting",
     ),
     (
+        "no-deadline-job-dead-as-expired",
+        [(f"{NODE}/guard.rs", "Verdict::Dead(window_closed(w))", "Verdict::Dead(reason)")],
+        node("a_job_without_a_signed_deadline_ends_send_window_closed"),
+        "a_job_without_a_signed_deadline_ends_send_window_closed",
+    ),
+    (
+        "expired-by-the-node-clock",
+        [
+            (
+                f"{NODE}/guard.rs",
+                "Ok((false, false)) if closed => Verdict::Dead(window_closed(w))",
+                "Ok((false, false)) if closed => Verdict::Dead(reason)",
+            )
+        ],
+        node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
+        "a_job_past_its_own_deadline_ends_and_names_the_signed_one",
+    ),
+    (
+        "job-held-for-a-deadline",
+        [
+            (
+                f"{NODE}/guard.rs",
+                "Ok((false, false)) if closed => Verdict::Dead(window_closed(w))",
+                "Ok((false, false)) if closed => Verdict::Hold(reason, crate::submit::now() + UNREAD_WAIT)",
+            )
+        ],
+        node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
+        "not held",
+    ),
+    (
+        "send-window-reason-without-the-deadline",
+        [
+            (
+                f"{NODE}/guard.rs",
+                'format!("sign the deadline {until}: they stay valid until then")',
+                '"sign no deadline: they stay valid".into()',
+            )
+        ],
+        node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
+        "a_job_past_its_own_deadline_ends_and_names_the_signed_one",
+    ),
+    (
         "an-unread-expiry-is-dead",
         [
             (
                 f"{NODE}/guard.rs",
                 """Err(e) => Verdict::Hold(
                 format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
-                next_check(None),
+                crate::submit::now() + UNREAD_WAIT,
             )""",
-                """Err(e) => Verdict::Dead(
-                format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
-            )""",
+                "Err(_) => Verdict::Dead(reason)",
             )
         ],
         node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
         "an_expired_hedera_job_waits_on_a_relay_without_pinned_reads",
     ),
     (
-        "an-unread-expiry-holds-a-used-slot",
+        "block-number-from-the-smaller-header-word",
+        [(f"{NODE}/chain.rs", "word(n)?))", 'word(n)?.min(word("number")?)))')],
+        node("an_expiry_read_is_one_block_of_one_endpoint"),
+        "block 31",
+    ),
+    (
+        "the-l1-block-number-not-read",
+        [(f"{NODE}/chain.rs", 'false => "l1BlockNumber",', 'false => "number",')],
+        node("an_expiry_read_is_one_block_of_one_endpoint"),
+        "block ",
+    ),
+    (
+        "used-nonce-without-the-second-ask",
+        [
+            (
+                f"{NODE}/submit.rs",
+                """match self.receipt_of(s.hashes.clone()).await {
+                    Ok(Some((h, rc))) => {
+                        self.settle(n, h, rc).await;
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        warn!(nonce = n, "nonce used, receipt""",
+                """match Ok::<Option<(B256, _)>, anyhow::Error>(self.receipt_of(vec![]).await.unwrap_or(None)) {
+                    Ok(Some((h, rc))) => {
+                        self.settle(n, h, rc).await;
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        warn!(nonce = n, "nonce used, receipt""",
+            )
+        ],
+        node("an_expired_stuck_job_waits_for_its_nonce"),
+        "mined between",
+    ),
+    (
+        "used-nonce-job-dropped-unreported",
+        [
+            (
+                f"{NODE}/submit.rs",
+                """_ = self.report(id, "consumed", None, None, Some(why)).await;
+                    }
+                }
+                continue;""",
+                "_ = why;\n                    }\n                }\n                continue;",
+            )
+        ],
+        node("an_expired_stuck_job_waits_for_its_nonce"),
+        "not held",
+    ),
+    (
+        "used-nonce-job-without-a-read-queued",
+        [(f"{NODE}/submit.rs", "r if r.is_some()\n", "r if r.is_some() || !spent\n")],
+        node("a_refused_tracked_job_is_judged_by_its_nonce"),
+        "not held, ",
+    ),
+    (
+        "used-nonce-tree-job-consumed",
+        [(f"{NODE}/submit.rs", "                        || tree\n", "                        || false\n")],
+        node("a_refused_tracked_job_is_judged_by_its_nonce"),
+        "not held, tree",
+    ),
+    (
+        "a-price-ends-a-tracked-job",
+        [(f"{NODE}/submit.rs", "me.requeued_orphans.insert(j.job_id, why.into());", "_ = why;")],
+        node("a_tracked_priced_relay_job_is_rechecked_after_a_restart"),
+        "a_tracked_priced_relay_job_is_rechecked_after_a_restart",
+    ),
+    (
+        "hedera-fill-before-the-deadline",
         [
             (
                 f"{NODE}/adapter.rs",
-                "its slot is used by another\n                            if lost(adapter, &f).await {",
-                "its slot is used by another\n                            if false {",
+                "let expired = now() > f.valid_until.saturating_add(EXPIRY_GRACE);",
+                "let expired = true;",
             )
         ],
-        node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
-        "in flight at 6",
+        node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
+        "in time",
+    ),
+    (
+        "hedera-slot-never-filled",
+        [(f"{NODE}/adapter.rs", "(_, Ok(Some(b))) => Some(Ok(b)),", "(_, Ok(Some(_))) => None,")],
+        node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
+        "signed",
+    ),
+    (
+        "hedera-a-job-dead-before-its-slot-is-taken",
+        [(f"{NODE}/adapter.rs", "(Ok(_), Ok(None)) => {", "(Ok(_), Ok(_)) => {")],
+        node("an_unreadable_hedera_job_in_flight_waits_for_its_slot"),
+        "an_unreadable_hedera_job_in_flight_waits_for_its_slot",
+    ),
+    (
+        "hedera-a-refused-fill-unsaid",
+        [(f"{NODE}/adapter.rs", "if refused.as_ref() != Some(&why) {", "if false {")],
+        node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
+        "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
+    ),
+    (
+        "hedera-a-refused-fill-not-signed-again",
+        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if false {")],
+        node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
+        "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
+    ),
+    (
+        "hedera-a-fill-from-an-unfunded-lane",
+        [
+            (
+                f"{NODE}/adapters/hedera.rs",
+                "async fn filler(&self, lane: usize) -> std::result::Result<Option<Built>, SimError> {\n        self.funded(lane).await?;",
+                "async fn filler(&self, lane: usize) -> std::result::Result<Option<Built>, SimError> {",
+            )
+        ],
+        node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
+        "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
+    ),
+    (
+        "hedera-a-lower-nonce-is-a-used-slot",
+        [(f"{NODE}/adapter.rs", "Family::Hedera => s > n,", "Family::Hedera => s != n,")],
+        node("a_used_hedera_slot_is_judged_by_the_subject_nonce"),
+        "behind",
+    ),
+    (
+        "hedera-a-used-slot-without-a-read-queued",
+        [
+            (
+                f"{NODE}/adapter.rs",
+                'Ok(None) => Some(("consumed", format!("unknown: {LOST}; sent {}", f.tx_id))),',
+                'Ok(None) => Some(("queued", LOST.into())),',
+            )
+        ],
+        node("a_used_hedera_slot_is_judged_by_the_subject_nonce"),
+        "no read",
+    ),
+    (
+        "hedera-a-slot-used-on-one-round",
+        [
+            (
+                f"{NODE}/adapter.rs",
+                "                            0 | 1 => None,",
+                "                            0 => None,",
+            )
+        ],
+        node("a_used_hedera_slot_is_judged_by_the_subject_nonce"),
+        "late receipt",
+    ),
+    (
+        "an-exchange-ends-with-its-last-order",
+        [
+            (
+                f"{NODE}/typed.rs",
+                "iter().map(order);\n        legs.collect::<Option<Vec<_>>>()?.into_iter().min()",
+                "iter().map(order);\n        legs.collect::<Option<Vec<_>>>()?.into_iter().max()",
+            )
+        ],
+        node("a_dex_call_ends_with_the_orders_it_carries"),
+        "mtxExchange",
+    ),
+    (
+        "an-exchange-batch-ends-with-its-first-plan",
+        [
+            (
+                f"{NODE}/typed.rs",
+                "map(exchange);\n            all.collect::<Option<Vec<_>>>()?.into_iter().max()",
+                "map(exchange);\n            all.collect::<Option<Vec<_>>>()?.into_iter().min()",
+            )
+        ],
+        node("a_dex_call_ends_with_the_orders_it_carries"),
+        "mtxExchangeBatch",
     ),
 ]

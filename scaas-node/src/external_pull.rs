@@ -106,10 +106,9 @@ impl OwnQueue {
             // PWR-0014 step 4: a public-wraps job put back between its sends counts no attempt
             uncounted: to == State::Queued
                 && r.error.as_deref().is_some_and(|e| {
-                    // a held job waits for its deadline, not for a better attempt (NODE-LANE-0009)
+                    // a held job waits for a read, not for a better attempt (NODE-LANE-0009)
                     e.starts_with(crate::submit::PUBLIC_WRAPS_PENDING)
                         || e.starts_with(crate::guard::EXPIRY_UNREAD)
-                        || e.contains(crate::guard::NO_BLOCK_PAST)
                 }),
             ..Fields::default()
         };

@@ -204,18 +204,26 @@ The expiry read ([NODE-LANE-0009](../node/submit-lanes.md#expiry-read)) is an `e
 newer. An older one refuses the read, and the job waits under `EXPIRY_UNREAD`, [held](../node/submit-lanes.md#expiry-hold),
 never `dead` (BUILT). The version is from the relay's public source and was not tested live.
 
-**One gap-fill** (controller call 2026-12-26, from the recheck of `f8d4e7a52`, row RC-2; SPECIFIED: as built nothing
-fills the slot, and the serial lane follows the job without end, sending nothing else). A transaction the relay took (it
+**One gap-fill** (controller call 2026-12-26, from the recheck of `f8d4e7a52`, row RC-2; **BUILT** on branch
+`node-pool-round`, UNAUDITED: `ChainAdapter::filler`). A transaction the relay took (it
 returned a hash) can still miss consensus: its nonce stays unused while the lane has that one transaction in flight.
 Past the job's own `validUntil`, with the committed nonce still showing the slot unused, the lane sends a 0-value
 transfer of the lane key to itself at that nonce. Whichever of the two reaches consensus takes the slot: the job's own
 transaction settles the job as ever; the fill's receipt, whatever its status, puts the job back in `queued`, where
 [NODE-LANE-0009](../node/submit-lanes.md#expiry-deadline) ends it. The job is not `dead` before the slot is taken, no fill is sent before
-the job's deadline, and a subject nonce read as spent ends the job `consumed` with no fill. That the relay admits such a transfer is from its public source (0.80.0
-and 0.83.2) and was not tested live. Tests (to write):
+the job's deadline, and a subject nonce read as spent ends the job `consumed` with no fill. The fill is a send of the lane's own key under its
+usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a relay that refuses it) leaves the job
+`broadcast` under `GAP_FILL_WAITS` with the cause, reported once per cause and tried again after 1 s, then twice as long
+each time, to a cap of 60 s. A job whose payload this build cannot read is treated the same at once, since no deadline is known
+for it. A slot found used on two rounds with the job's transaction still not seen ends by the
+[consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
+kind `unknown` and the hash sent. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
+and 0.83.2) and was not tested live. Tests:
 `hedera::tests::an_unseen_hedera_transaction_gives_its_slot_to_a_filler` (a hash returned, no receipt, the job's
 `validUntil` passed: one 0-value self-transfer at the slot; its receipt: the job `queued` and the lane leases the next
-one; before the deadline: no fill; the job's own receipt first: settled by it); mutants `hedera-fill-before-the-deadline`,
+one; before the deadline: no fill), `a_refused_hedera_filler_leaves_the_job_broadcast_by_name`,
+`an_unreadable_hedera_job_in_flight_waits_for_its_slot` (with the job's own receipt first: settled by it),
+`a_used_hedera_slot_is_judged_by_the_subject_nonce`; mutants `hedera-fill-before-the-deadline`,
 `hedera-slot-never-filled`.
 
 The subject has no sequence on the path: the

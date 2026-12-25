@@ -90,7 +90,7 @@ fn read_failed(at: &At, why: &str) -> scaas_rpc::pool::ReadError {
 }
 
 /// The own `(timestamp, number)` of the block read `at` names, by its hash, from the endpoint that answers the read (`p`). On
-/// Arbitrum the contracts' `block.number` is the L1's, the header's `l1BlockNumber`: the smaller of the two counts.
+/// Arbitrum the contracts' `block.number` is the L1's: where the header has an `l1BlockNumber`, that one alone counts.
 async fn block_head(
     p: &DynProvider,
     at: &At,
@@ -105,10 +105,10 @@ async fn block_head(
             .ok_or_else(|| read_failed(at, &format!("block without a {k}")))
     };
     let n = match b["l1BlockNumber"].is_null() {
-        true => word("number")?,
-        false => word("number")?.min(word("l1BlockNumber")?),
+        true => "number",
+        false => "l1BlockNumber",
     };
-    Ok((word("timestamp")?, n))
+    Ok((word("timestamp")?, word(n)?))
 }
 
 impl Chain {
@@ -351,9 +351,7 @@ impl Chain {
     /// PWR-0014 step 2, one logical read: on one endpoint at one block (its `latest`, pinned by hash, EIP-1898), `data` called to
     /// `to` from the lane at exactly `gas` (a contract revert is the answer, decoded); when `then` takes that revert, `view` called
     /// to `to` on the same endpoint at the same block. A transport error, a revert of `view` or a block that moved is that
-    /// endpoint's failure, failed over as a plain read ([`Chain::read`]); none left: `SimError::Transport`. With `time` the third
-    /// value is that block's own timestamp (NODE-LANE-0009: an expired job's end is read past its deadline), else 0.
-    #[allow(clippy::type_complexity)]
+    /// endpoint's failure, failed over as a plain read ([`Chain::read`]); none left: `SimError::Transport`.
     pub async fn call_then_view(
         &self,
         to: Address,
@@ -361,9 +359,7 @@ impl Chain {
         gas: u64,
         view: Bytes,
         then: fn(&str) -> bool,
-        time: bool,
-    ) -> std::result::Result<(std::result::Result<Bytes, String>, Option<Bytes>, u64), SimError>
-    {
+    ) -> std::result::Result<(std::result::Result<Bytes, String>, Option<Bytes>), SimError> {
         let (pool, from) = (&self.pool, self.address);
         let a = pool
             .read_at_block(
@@ -377,10 +373,6 @@ impl Chain {
                             scaas_rpc::evm::pinned(&at),
                         );
                         let failed = |why: String| read_failed(&at, &why);
-                        let stamp = match time {
-                            true => block_head(&p, &at).await?.0,
-                            false => 0,
-                        };
                         let tx = TransactionRequest::default()
                             .with_from(from)
                             .with_to(to)
@@ -402,7 +394,7 @@ impl Chain {
                             ),
                             _ => None,
                         };
-                        Ok((sim, second, stamp))
+                        Ok((sim, second))
                     }
                 },
             )
@@ -511,13 +503,19 @@ impl Chain {
         Ok(spent)
     }
 
-    /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the consumption read that may end a job whose deadline is `until`: one logical
-    /// read on one endpoint, its latest block named by hash, that block's own timestamp and the subject's nonce in its state.
-    /// `None`: no block past `until` yet (deadlines are inclusive: a block at `until` still takes the bytes), so nothing is known
-    /// and the job waits a round. `Some(spent)`: every later block refuses the bytes, so `Some(false)` is final. `m` `None` (a job
-    /// with no subject nonce): the block's time alone. "Not spent" on a failover endpoint's answer stays unread, as
-    /// [`Chain::nonce_spent`]'s.
-    pub async fn spent_past(&self, m: Option<&MetaRef>, until: Bound) -> Result<Option<bool>> {
+    /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
+    /// subject's nonce used, and the block past `until`, the deadline the bytes sign (inclusive: a block at `until` still takes them).
+    /// One logical read on one endpoint: its latest block named by hash, that block's own timestamp and number and the nonce in its
+    /// state, so unspent and past is final. `m` `None` (a job with no subject nonce): the block alone; with no `until` either,
+    /// nothing is asked. "Not spent" on a failover endpoint's answer stays unread, as [`Chain::nonce_spent`]'s.
+    pub async fn spent_past(
+        &self,
+        m: Option<&MetaRef>,
+        until: Option<Bound>,
+    ) -> Result<(bool, bool)> {
+        if m.is_none() && until.is_none() {
+            return Ok((false, false));
+        }
         let (mark, pool) = (self.failover_answers(), &self.pool);
         let read = pool
             .read_at_block(
@@ -526,11 +524,9 @@ impl Chain {
                 |at| async move {
                     let p = pool.endpoint(at.endpoint, at.deadline);
                     let (time, number) = block_head(&p, &at).await?;
-                    if !until.past(time, number) {
-                        return Ok(None);
-                    }
+                    let past = until.is_some_and(|u| u.past(time, number));
                     let Some(m) = m else {
-                        return Ok(Some(false));
+                        return Ok((false, past));
                     };
                     let (to, data) = nonce_call(m);
                     let out = p
@@ -540,13 +536,13 @@ impl Chain {
                         .map_err(|e| read_failed(&at, &e.to_string()))?;
                     let next = U256::abi_decode(&out)
                         .map_err(|e| read_failed(&at, &format!("mtxNonce: {e}")))?;
-                    Ok(Some(next > m.nonce))
+                    Ok((next > m.nonce, past))
                 },
             )
             .await
             .map_err(|e| anyhow!("{e}"))?
             .value;
-        if read == Some(false) && self.failover_answers() != mark {
+        if !read.0 && self.failover_answers() != mark {
             return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
         }
         Ok(read)
@@ -1214,8 +1210,8 @@ pub(crate) mod tests {
 
     /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read), [`Chain::spent_past`]: the nonce is read in the state of the block
     /// whose own timestamp was compared, named by its hash (the fakes answer another number to `latest`), at the endpoint that
-    /// gave the header. A head at the deadline is no answer. The first endpoint past the deadline but failing the state read
-    /// moves the whole read to the next one, whose own head is not past it: no answer, though its nonce is spent. "Not spent" on a
+    /// gave the header. A head at the deadline is not past it. The first endpoint past the deadline but failing the state read
+    /// moves the whole read to the next one, whose own head is not past it: its answer is the next one's alone. "Not spent" on a
     /// failover answer is unread, "spent" there stands.
     #[tokio::test]
     async fn an_expiry_read_is_one_block_of_one_endpoint() {
@@ -1256,7 +1252,8 @@ pub(crate) mod tests {
             addr_nonce: false,
             gov_target: None,
         };
-        let (at, _) = fake_rpc(|r| head(r, T).unwrap_or_else(|| state(r, 4, 4))).await;
+        let (at, _) = fake_rpc(|r| head(r, T).unwrap_or_else(|| state(r, 3, 4))).await;
+        let (at_spent, _) = fake_rpc(|r| head(r, T).unwrap_or_else(|| state(r, 4, 3))).await;
         let (past, _) = fake_rpc(|r| head(r, T + 1).unwrap_or_else(|| state(r, 3, 4))).await;
         let (spent, _) = fake_rpc(|r| head(r, T + 1).unwrap_or_else(|| state(r, 4, 3))).await;
         let (no_state, _) = fake_rpc(|r| {
@@ -1265,31 +1262,43 @@ pub(crate) mod tests {
         .await;
         for (m, name) in [(Some(&m), "a nonce"), (None, "a `call` job")] {
             let read = chain_of(&[&at])
-                .spent_past(m, Bound::Time(T))
+                .spent_past(m, Some(Bound::Time(T)))
                 .await
                 .unwrap();
-            assert_eq!(read, None, "{name}: a head at the deadline");
+            assert_eq!(read, (false, false), "{name}: a head at the deadline");
             let read = chain_of(&[&past])
-                .spent_past(m, Bound::Time(T))
+                .spent_past(m, Some(Bound::Time(T)))
                 .await
                 .unwrap();
-            assert_eq!(read, Some(false), "{name}: past it, in that block's state");
+            assert_eq!(
+                read,
+                (false, true),
+                "{name}: past it, in that block's state"
+            );
         }
         let read = |urls: &[&str]| {
             let c = chain_of(urls);
-            async move { c.spent_past(Some(&m), Bound::Time(T)).await }
+            async move { c.spent_past(Some(&m), Some(Bound::Time(T))).await }
         };
-        assert_eq!(read(&[&spent]).await.unwrap(), Some(true));
+        assert_eq!(read(&[&spent]).await.unwrap(), (true, true));
         assert_eq!(
-            read(&[&no_state, &at]).await.unwrap(),
-            None,
+            read(&[&no_state, &at_spent]).await.unwrap(),
+            (true, false),
             "the header and the state are one endpoint's"
         );
-        assert_eq!(read(&[&no_state, &spent]).await.unwrap(), Some(true));
+        assert_eq!(read(&[&no_state, &spent]).await.unwrap(), (true, true));
         let e = read(&[&no_state, &past]).await.unwrap_err();
         assert!(e.to_string().starts_with("FAILOVER_ANSWER"), "{e:#}");
         assert!(read(&[&no_state]).await.is_err(), "unread is no answer");
-        // a bound in blocks: the head is block 16; a header with an L1 number answers that one
+        // a bound in blocks: the head is block 16; a header with an L1 number answers that one alone, below its own number or above (RC-7)
+        let (l1_above, _) = fake_rpc(|r| {
+            let mut b = head(r, T).unwrap_or_else(|| state(r, 3, 3));
+            if b["result"].is_object() {
+                b["result"]["l1BlockNumber"] = json!("0x20");
+            }
+            b
+        })
+        .await;
         let (l1, _) = fake_rpc(|r| {
             let mut b = head(r, T).unwrap_or_else(|| state(r, 3, 3));
             if b["result"].is_object() {
@@ -1299,14 +1308,18 @@ pub(crate) mod tests {
         })
         .await;
         for (url, n, want) in [
-            (&at, 16, None),
-            (&at, 15, Some(false)),
-            (&l1, 15, None),
-            (&l1, 5, None),
-            (&l1, 4, Some(false)),
+            (&at, 16, false),
+            (&at, 15, true),
+            (&l1, 15, false),
+            (&l1, 5, false),
+            (&l1, 4, true),
+            (&l1_above, 31, true),
+            (&l1_above, 32, false),
         ] {
-            let read = chain_of(&[url]).spent_past(None, Bound::Block(n)).await;
-            assert_eq!(read.unwrap(), want, "block {n}");
+            let read = chain_of(&[url])
+                .spent_past(None, Some(Bound::Block(n)))
+                .await;
+            assert_eq!(read.unwrap(), (false, want), "block {n}");
         }
     }
 

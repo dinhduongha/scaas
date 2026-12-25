@@ -389,7 +389,7 @@ pub enum Verdict {
     Consumed(Option<String>),
     /// A refusal a later block may lift, by name: back in the queue, never `dead` while the op may still land.
     Requeue(String),
-    /// [`Verdict::Requeue`] of a job only time can end (NODE-LANE-0009): the poll skips it until the second named.
+    /// [`Verdict::Requeue`] of a job whose end could not be read ([`EXPIRY_UNREAD`]): the poll skips it until the second named.
     Hold(String, u64),
     /// Never sendable as named.
     Dead(String),
@@ -410,33 +410,24 @@ fn is_payment_row(data: &[u8]) -> bool {
     })
 }
 
-/// Why an expired job still waits (NODE-LANE-0009, [`Chain::spent_past`]).
-pub const NO_BLOCK_PAST: &str = "no block past the deadline";
-
-/// Why an expired job still waits when the expiry read itself failed (an RPC that refuses a state read by block hash, a Hedera
-/// relay before EIP-1898): never `dead` on it.
+/// A job past its own `validUntil` whose end could not be read ([`Chain::spent_past`]; an RPC that refuses a state read by block hash,
+/// a Hedera relay before EIP-1898): never `dead` on it, looked at again after [`UNREAD_WAIT`] seconds, the poll skipping it until then.
 pub const EXPIRY_UNREAD: &str = "EXPIRY_UNREAD";
+const UNREAD_WAIT: u64 = 60;
 
-/// The deadline a refusal says is over, whoever says it: the runner's own clock (`expired before submit`, and `expired before
-/// inclusion` on Hedera) for the one the chain enforces on the job's bytes, the contract (`MetaTxExpired`) for the one it names. `None`: any other refusal.
-fn expiry(w: &Work, reason: &str) -> Option<Bound> {
-    if [EXPIRED, crate::adapter::EXPIRED].contains(&reason) {
-        return Some(w.enforced_until.unwrap_or(Bound::Time(w.envelope_until)));
-    }
-    crate::abi::gov_word(reason, "MetaTxExpired", "validUntil").map(Bound::Time)
-}
-
-/// The end of a job whose bytes name no deadline: past the job's own nothing is sent, and none of this node's transactions is open.
+/// The end of a job past its own `validUntil` whose bytes the chain may still take: this node sends it no more.
 pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";
 
-/// When a held job is looked at again (submit-lanes.md#expiry-hold): once its signed deadline is over; a block number, or a read
-/// that failed, names no time.
-fn next_check(until: Option<Bound>) -> u64 {
-    let now = crate::submit::now();
-    match until {
-        Some(Bound::Time(t)) => t.saturating_add(1).max(now + 15),
-        _ => now + 60,
-    }
+/// [`SEND_WINDOW_CLOSED`] with how long the bytes stay valid: the deadline they sign, or that they sign none.
+pub fn window_closed(w: &Work) -> String {
+    let until = match w.enforced_until {
+        Some(until) => format!("sign the deadline {until}: they stay valid until then"),
+        None => "sign no deadline: they stay valid".into(),
+    };
+    format!(
+        "{SEND_WINDOW_CLOSED}: past the job's own validUntil; its bytes {until} or until their nonce or record is spent: \
+            sign again on the same nonce, or cancel it"
+    )
 }
 
 /// The pipelined lane's refusal of a job past its deadline by its own clock.
@@ -446,32 +437,28 @@ pub const EXPIRED: &str = "expired before submit";
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
 /// (group 3l), a liftable PQZ verdict refusal (group 3f), a fee word moved (round 3t), a rotated or unknown key version
-/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A deadline that is over
-/// ends the job only on a consumption read at a block past it (NODE-LANE-0009, submit-lanes.md#expiry-read).
+/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A job past its
+/// own `validUntil` ends on one consumption read: "expired" when that block is past the deadline its bytes sign, else
+/// `SEND_WINDOW_CLOSED` (NODE-LANE-0009, submit-lanes.md#expiry-read).
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
-    if let Some(until) = expiry(w, &reason) {
-        let read = chain.spent_past(w.meta.as_ref(), until).await;
-        // a spent nonce is final at any block, past the deadline or not, and on a node that refuses the pinned read
-        if !matches!(read, Ok(Some(_))) && matches!(consumed(chain, w).await, Ok(true)) {
-            return Verdict::Consumed(None);
-        }
-        return match read {
-            Ok(Some(true)) => Verdict::Consumed(None),
-            Ok(Some(false)) if w.enforced_until.is_none() && !reason.starts_with("MetaTxExpired") => {
-                Verdict::Dead(format!(
-                    "{SEND_WINDOW_CLOSED}: past the job's own validUntil; the signed bytes carry no deadline and stay valid until \
-                        their nonce is spent: sign again on the same nonce, or cancel it"
-                ))
+    // over by the runner's own clock (the job's own `validUntil`), or by the contract, which names the deadline
+    let closed = [EXPIRED, crate::adapter::EXPIRED].contains(&reason.as_str());
+    let named = crate::abi::gov_word(&reason, "MetaTxExpired", "validUntil").map(Bound::Time);
+    if closed || named.is_some() {
+        let until = named.or(w.enforced_until);
+        return match chain.spent_past(w.meta.as_ref(), until).await {
+            Ok((true, _)) => Verdict::Consumed(None),
+            Ok((false, true)) => Verdict::Dead(reason),
+            Ok((false, false)) if closed => Verdict::Dead(window_closed(w)),
+            Ok((false, false)) => {
+                Verdict::Requeue(format!("{reason}: the latest block is not past it"))
             }
-            Ok(Some(false)) => Verdict::Dead(reason),
-            Ok(None) => Verdict::Hold(
-                format!("{reason}: {NO_BLOCK_PAST} {until} yet"),
-                next_check(Some(until)),
-            ),
+            // a spent nonce is final at any block, also on a node that refuses the pinned read
+            Err(_) if matches!(consumed(chain, w).await, Ok(true)) => Verdict::Consumed(None),
             Err(e) => Verdict::Hold(
                 format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
-                next_check(None),
+                crate::submit::now() + UNREAD_WAIT,
             ),
         };
     }

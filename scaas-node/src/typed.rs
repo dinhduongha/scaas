@@ -3026,8 +3026,8 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, row: &Row) -> Result<(u64, Op
 }
 
 /// The latest instant a call of signed orders may still land (`SCaaSDex`: every pull refuses an order past it). A plan
-/// (`mtxHybrid`) or a settlement is all or nothing, so it ends with its first order; `mtxSettle` is refused only when no
-/// settlement lands, so it ends with its last settlement.
+/// (`mtxHybrid`, `mtxExchange`) or a settlement is all or nothing, so it ends with its first order; `mtxSettle` and
+/// `mtxExchangeBatch` are refused only when none of theirs lands, so they end with the last one.
 fn legs_until(entry: &str, vals: &HashMap<String, Val>) -> Option<U256> {
     // `(sellToken, shape, order, uaOrder, …)`: shape 0 signs `order`, 1 `uaOrder`; `validUntil` is either's last word
     let order = |leg: &Val| {
@@ -3042,7 +3042,17 @@ fn legs_until(entry: &str, vals: &HashMap<String, Val>) -> Option<U256> {
         let legs = std::iter::once(t.get(1)?).chain(makers).map(order);
         legs.collect::<Option<Vec<_>>>()?.into_iter().min()
     };
+    // `(ref, legs, extraTokens)`
+    let exchange = |p: &Val| {
+        let legs = p.as_tuple()?.get(1)?.as_array()?.iter().map(order);
+        legs.collect::<Option<Vec<_>>>()?.into_iter().min()
+    };
     match entry {
+        "mtxExchange" | "mtxExchangeVia" => exchange(vals.get("p")?),
+        "mtxExchangeBatch" => {
+            let all = vals.get("ps")?.as_array()?.iter().map(exchange);
+            all.collect::<Option<Vec<_>>>()?.into_iter().max()
+        }
         "mtxSettle" => {
             let all = vals.get("s")?.as_array()?.iter().map(item);
             all.collect::<Option<Vec<_>>>()?.into_iter().max()
@@ -5918,7 +5928,7 @@ mod tests {
     }
 
     /// NODE-LANE-0009: a DEX call of signed orders ends with its soonest order (`mtxHybrid`, one settlement), several settlements
-    /// with the last of them (the DEX settles those it can). The job's own deadline changes none.
+    /// or exchange plans with the last of them (the DEX settles those it can). The job's own deadline changes none.
     #[test]
     fn a_dex_call_ends_with_the_orders_it_carries() {
         use crate::abi::ISCaaSDex as D;
@@ -5971,6 +5981,42 @@ mod tests {
             until("mtxHybrid", data.abi_encode()),
             Some(Bound::Time(100))
         );
+        // an exchange plan's orders are pulled under the same check: the soonest ends it, the last of a batch's plans the batch
+        let raw = |k: &str| alloy::hex::decode(kat[k].as_str().unwrap()).unwrap();
+        let (one, xs) = {
+            let c = D::mtxExchangeCall::abi_decode(&raw("exchange_calldata")).unwrap();
+            (c.p, c.interactions)
+        };
+        let plan = |deadlines: &[u64]| {
+            let mut p = one.clone();
+            p.legs = deadlines
+                .iter()
+                .map(|t| {
+                    let mut leg = one.legs[0].clone();
+                    leg.order.validUntil = U256::from(if leg.shape == 0 { *t } else { 1 });
+                    leg.uaOrder.validUntil = U256::from(if leg.shape == 0 { 1 } else { *t });
+                    leg
+                })
+                .collect();
+            p
+        };
+        let single = D::mtxExchangeCall {
+            p: plan(&[300, 100]),
+            interactions: xs.clone(),
+        };
+        let mut via = D::mtxExchangeViaCall::abi_decode(&raw("exchange_via_calldata")).unwrap();
+        via.p = plan(&[100, 300]);
+        let batch = D::mtxExchangeBatchCall {
+            ps: vec![plan(&[100, 300]), plan(&[200, 400])],
+            interactions: vec![xs.clone(), xs],
+        };
+        for (entry, data, want) in [
+            ("mtxExchange", single.abi_encode(), 100),
+            ("mtxExchangeVia", via.abi_encode(), 100),
+            ("mtxExchangeBatch", batch.abi_encode(), 200),
+        ] {
+            assert_eq!(until(entry, data), Some(Bound::Time(want)), "{entry}");
+        }
     }
 
     /// `classify` compares what the chain emits: a payee fee lands as its payment's `MetaTransfer`, not the outer struct.
