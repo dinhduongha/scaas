@@ -161,6 +161,12 @@ pub trait ChainAdapter: Send + Sync {
     ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
         Ok(None)
     }
+    /// The consumption read of a job past its deadline: a landed op is `consumed`, `Some(false)` or `None` ends it `dead`, an error is
+    /// asked again. Default: [`Self::op_consumed`], at the latest block. Hedera reads at a block past the deadline (NODE-LANE-0009,
+    /// submit-lanes.md#expiry-read; the other families: SPECIFIED).
+    async fn expired_consumed(&self, job: &Job) -> Result<Option<bool>> {
+        self.op_consumed(job).await
+    }
     /// Review I2: the subject hold key of a claimed job and whether it is a relay-fee job (EVM / Hedera). Default: none.
     fn subject(&self, _job: &Job) -> Option<(alloy::primitives::B256, bool)> {
         None
@@ -279,6 +285,8 @@ const STATUS_POLL: Duration = Duration::from_millis(500);
 const BACKOFF_MIN: Duration = Duration::from_secs(1);
 const BACKOFF_MAX: Duration = Duration::from_secs(60);
 const EXPIRY_GRACE: u64 = 30;
+/// The runner's end of a job past its deadline.
+pub const EXPIRED: &str = "expired before inclusion";
 /// `relay_poll`'s limit while `call` jobs are stopped: the most the client hands out, its own clamp.
 const HELD_CALLS_POLL: u32 = 50;
 
@@ -590,7 +598,7 @@ async fn follow(
                     }
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
                     // unreadable answer is asked again, never `dead`
-                    match adapter.op_consumed(f.job).await {
+                    match adapter.expired_consumed(f.job).await {
                         Ok(Some(true)) => {
                             report(
                                 external_pull,
@@ -606,7 +614,7 @@ async fn follow(
                             report(
                                 external_pull,
                                 Report {
-                                    error: Some("expired before inclusion".into()),
+                                    error: Some(EXPIRED.into()),
                                     ..rep(job, "dead")
                                 },
                             )

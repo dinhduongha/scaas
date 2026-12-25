@@ -262,8 +262,9 @@ struct Sent {
     /// A job tracked after a restart whose payload is not re-signed (refused by the guard, or unreadable): reported
     /// from its own hash (`hashes[0]`) or from the gap-fill that takes its nonce (review P5 m7).
     orphan: Option<i64>,
-    /// A stuck PQZ debit's re-fill was refused (why): nothing but gap-fillers follows at this nonce, `hashes` from this index on. The
-    /// job stays `broadcast`, for its own transactions may still land; the receipt at the nonce settles it (review M-11).
+    /// A stuck PQZ debit's re-fill was refused, or a stuck job's deadline is over (why): nothing but gap-fillers follows at this
+    /// nonce, `hashes` from this index on. The job stays `broadcast`, for its own transactions may still land; the receipt at the
+    /// nonce settles it (review M-11, M-13).
     refused: Option<(usize, String)>,
     /// A priced relay-fee job's fee ceiling (review I1): replacements never sign a max fee above it.
     ceiling: Option<u128>,
@@ -663,6 +664,9 @@ pub struct Submitter {
     /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`. So does a
     /// job of [`Submitter::track_beside`] whose payload the node cannot rebuild.
     pqz_orphans: HashMap<i64, String>,
+    /// The work of an orphan whose payload was rebuilt (refused by the guard, unpriced, a debit without its verdict): never signed
+    /// again, kept for its consumption read (NODE-LANE-0009: no `reverted` or `dead` before it).
+    orphan_works: HashMap<i64, Work>,
 }
 
 impl Submitter {
@@ -746,6 +750,7 @@ impl Submitter {
             cap_waits: HashMap::new(),
             tree_orphans: Default::default(),
             pqz_orphans: HashMap::new(),
+            orphan_works: HashMap::new(),
         };
         for n in &p.gap_fill {
             me.gap_fill(*n).await?;
@@ -795,6 +800,7 @@ impl Submitter {
             // retried) as on a transport error, never a gap-fill and `dead`
             let mark = me.chain.failover_answers();
             let moved = |me: &Self| me.chain.failover_answers() != mark;
+            let rebuilt = work.clone();
             let work = match work {
                 Some(mut w) => match me.guard.check(&me.chain, &w).await {
                     // group 3f: a replacement re-signs the bytes, so a PQZ debit gets its verdict again; none ⇒ gap-filled only
@@ -866,6 +872,9 @@ impl Submitter {
                 .and_then(|(k, relay)| me.digests.hold_subject(k, relay));
             let guard = me.digests.with_hold(guard, hold);
             let orphan = work.is_none().then_some(j.job_id);
+            if let (Some(id), Some(w)) = (orphan, rebuilt) {
+                me.orphan_works.insert(id, w);
+            }
             // T21 L81: a producer's cache part keeps its reservation across the restart
             let reserve = match &work {
                 Some(w) if in_call_share(w) => u128::from(gas)
@@ -1105,14 +1114,11 @@ impl Submitter {
         }
         let mut w = w;
         // Fable recheck S-2: past the op's own deadline nothing can land: `dead` before the fill, whose refusals would requeue
-        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`.
+        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`
+        // (NODE-LANE-0009: read at a block past the deadline).
         // cx B-2: every deadline is inclusive, as the contracts' (`block.timestamp > validUntil` refuses): live at `T`
         if w.envelope_until < now() {
-            return match self.consumed(&w).await {
-                Ok(true) => self.report_consumed(&w).await,
-                Ok(false) => self.fail(&w, "expired before submit".into()).await,
-                Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
-            };
+            return self.refused(&w, guard::EXPIRED.into()).await;
         }
         // closing review C2 / C2b (set-auditor spec §13): a held bit-32 confirm (its hold in the node store) is sent again only
         // while the held proposal is confirmable; still waiting stays queued; gone (cancelled, expired, void, replaced) is `dead`
@@ -1590,11 +1596,7 @@ impl Submitter {
             if w.envelope_until >= now() {
                 return self.requeue(&w, "PQZ_VERDICT_EXPIRED: the verdict ran out before the send; the envelope is live".into()).await;
             }
-            if let Some(id) = w.job_id {
-                self.report(id, "dead", None, None, Some("expired before submit".into()))
-                    .await;
-            }
-            return;
+            return self.refused(&w, guard::EXPIRED.into()).await;
         }
         let gas = match guard::gas_capped(
             &self.chain,
@@ -1913,15 +1915,16 @@ impl Submitter {
             Err(e) => return self.requeue(&w, format!("block gas limit: {e:#}")).await,
         };
         let complete = |r: &str| r.starts_with("PublicWrapsComplete");
+        let expired = w.envelope_until < now();
         let read = self
             .chain
-            .call_then_view(factory, w.data.clone(), limit, view, complete)
+            .call_then_view(factory, w.data.clone(), limit, view, complete, expired)
             .await;
-        let ret = match read {
+        let (ret, read_at) = match read {
             Err(SimError::Revert(r) | SimError::Transport(r)) => {
                 return self.requeue(&w, format!("simulate: {r}")).await
             }
-            Ok((Err(_), Some(second))) => {
+            Ok((Err(_), Some(second), _)) => {
                 return match public_wraps_checked(factory, &underlying, &second) {
                     Ok(pw) => {
                         let p = match kind {
@@ -1939,8 +1942,10 @@ impl Submitter {
                     Err(why) => self.requeue(&w, why).await,
                 };
             }
-            Ok((Err(r), None)) => return self.fail(&w, format!("{r}; sends made {sends:?}")).await,
-            Ok((Ok(ret), _)) => ret,
+            Ok((Err(r), None, _)) => {
+                return self.fail(&w, format!("{r}; sends made {sends:?}")).await
+            }
+            Ok((Ok(ret), _, at)) => (ret, at),
         };
         // step 3: something is left to create; review B-6: a return that is not three addresses is this endpoint's wrong
         // answer, put back (counted)
@@ -1968,9 +1973,14 @@ impl Submitter {
                 .fail(&w, format!("{PUBLIC_WRAPS_SENDS} sends made and something is still to create; sends made {sends:?}"))
                 .await;
         }
-        if w.envelope_until < now() {
+        if expired {
+            // NODE-LANE-0009: the simulation is this job's consumption read, at a block whose own time says whether it is over
+            if read_at <= w.envelope_until {
+                let why = format!("{} {} yet", guard::NO_BLOCK_PAST, w.envelope_until);
+                return self.pw_wait(&w, wait(&sends, why)).await;
+            }
             return self
-                .fail(&w, format!("expired before submit; sends made {sends:?}"))
+                .fail(&w, format!("{}; sends made {sends:?}", guard::EXPIRED))
                 .await;
         }
         let Some(g) = self.digests.try_acquire(w.call_key()) else {
@@ -2582,7 +2592,9 @@ impl Submitter {
             if count > n {
                 // Nonce vỏ đã dùng bởi một tx ta không còn giữ hash (vd. bản thay thế trước khi khởi động lại), or a gap-filler
                 // sent before it (review M-12): the subject's nonce says which
-                let spent = match s.work.as_ref().filter(|w| w.meta.is_some()) {
+                let seen = s.orphan.and_then(|id| self.orphan_works.get(&id).cloned());
+                let read = s.work.as_ref().or(seen.as_ref());
+                let spent = match read.filter(|w| w.meta.is_some()) {
                     Some(w) => match self.consumed(w).await {
                         Ok(c) => c,
                         Err(e) => {
@@ -2598,7 +2610,9 @@ impl Submitter {
                     self.own_to(uid, State::Consumed, Some(unheld.into()), None)
                         .await;
                 }
-                match (s.work.filter(|w| w.meta.is_some()), s.orphan) {
+                // a `call` job has no nonce to read: back in the queue only when no send can follow (its deadline is over)
+                let back = s.refused.is_some();
+                match (s.work.filter(|w| back || w.meta.is_some()), s.orphan) {
                     (Some(w), _) if spent => self.report_consumed(&w).await,
                     (Some(w), _) => {
                         let why = s.refused.map_or(unheld.into(), |r| r.1);
@@ -2608,7 +2622,13 @@ impl Submitter {
                     (None, Some(id)) => {
                         let tree = self.tree_orphans.remove(&id);
                         let why = self.pqz_orphans.remove(&id);
-                        if let Some(why) = why.or(tree.then(|| unheld.into())) {
+                        self.orphan_works.remove(&id);
+                        let seen = seen.filter(|w| w.meta.is_some());
+                        if let (true, Some(w)) = (spent, &seen) {
+                            self.report_consumed(w).await;
+                        } else if let Some(why) =
+                            why.or((tree || seen.is_some()).then(|| unheld.into()))
+                        {
                             _ = self.report(id, "queued", None, None, Some(why)).await;
                         }
                     }
@@ -2663,10 +2683,9 @@ impl Submitter {
                 }
                 continue;
             }
-            let expired_job = match (&s.work, &live) {
-                (Some(w), None) if s.refused.is_none() => w.job_id,
-                _ => None,
-            };
+            let expired_job = s.refused.is_none()
+                && live.is_none()
+                && s.work.as_ref().is_some_and(|w| w.job_id.is_some());
             // T21 L80: a part stuck past its register's deadline is gap-filled, its row live (the cache entry has no deadline: the
             // original may still land); the gap-fill's hash is never journaled as the part's
             let own = s.own;
@@ -2708,15 +2727,11 @@ impl Submitter {
                 Some(w) => (w.to, w.data.clone(), stuck_gas),
                 None => (self.chain.address(), Bytes::new(), GAP_FILL_GAS),
             };
-            if let Some(id) = expired_job {
-                self.report(
-                    id,
-                    "dead",
-                    None,
-                    None,
-                    Some("expired while stuck; nonce gap-filled".into()),
-                )
-                .await;
+            // NODE-LANE-0009, review M-11 and M-13: past its deadline only gap-fillers follow, and the job stays `broadcast`: its own
+            // transaction may still land. The receipt at the nonce settles it; back in the queue, the read past the deadline ends it
+            if let (true, Some(s)) = (expired_job, self.inflight.get_mut(&n)) {
+                let why = "expired while stuck; nonce gap-filled".to_string();
+                s.refused = Some((s.hashes.len(), why));
             }
             let replaced = match self.chain.sign(n, to, data, gas, fees).await {
                 Ok((raw, h)) => match self.chain.send_raw(&raw).await {
@@ -2783,8 +2798,10 @@ impl Submitter {
             let (own, why) = s.refused.as_ref()?;
             (!s.hashes[..*own].contains(&h)).then(|| why.clone())
         });
-        let consumed = match &work {
-            Some(w) if !rc.status() => match self.consumed(w).await {
+        let seen = orphan.and_then(|(id, _)| self.orphan_works.get(&id).cloned());
+        let unlanded = !rc.status() || orphan.is_some_and(|(_, its_own)| !its_own);
+        let consumed = match work.as_ref().or(seen.as_ref()) {
+            Some(w) if unlanded => match self.consumed(w).await {
                 Ok(c) => c,
                 Err(e) => {
                     warn!(
@@ -2840,7 +2857,13 @@ impl Submitter {
                 return;
             }
             let wait = orphan.and_then(|(id, _)| self.pqz_orphans.remove(&id));
+            let read = orphan.and_then(|(id, _)| self.orphan_works.remove(&id));
             match orphan {
+                Some(_) if consumed => {
+                    if let Some(w) = &read {
+                        self.report_consumed(w).await;
+                    }
+                }
                 // cx B-1: the gap-fill took the lane nonce of a debit waiting for its verdict: the subject's nonce is unused, so
                 // the job is back in the queue (its next pass checks consumption and the deadline)
                 Some((id, false)) if wait.is_some() => {
@@ -2849,7 +2872,16 @@ impl Submitter {
                 Some((id, true)) if rc.status() => {
                     _ = self.report(id, "mined", Some(h), None, None).await
                 }
-                Some((id, true)) => _ = self.report(id, "reverted", None, None, None).await,
+                Some((id, true)) if read.is_some() => {
+                    _ = self.report(id, "reverted", None, None, None).await
+                }
+                // no payload, no consumption read: a revert is no verdict; the next claim judges the payload
+                Some((id, true)) => {
+                    let why = "its transaction reverted; the payload is not readable here, so its nonce was not read";
+                    _ = self
+                        .report(id, "queued", None, None, Some(why.into()))
+                        .await;
+                }
                 Some((id, false)) => {
                     let why = "not re-signed after a restart (refused by the guard or unreadable); nonce gap-filled";
                     _ = self.report(id, "dead", None, None, Some(why.into())).await;
@@ -3056,6 +3088,8 @@ pub(crate) mod tests {
         /// `mtxNonce(bytes32, batch)`, the token's one view on ids (ua-mtx-merge): `None` ⇒ lỗi RPC. The address view
         /// `mtxNonce(address, batch)` is `SmartKeyAccount`'s: a token answers it with a revert here.
         mtx_nonce: Option<u64>,
+        /// The own timestamp of the head (block 0x10), as an expiry read sees it (NODE-LANE-0009); `None`: [`now`].
+        head_time: Option<u64>,
         /// Số tx của lane đã vào khối (`latest` = `pending`).
         count: u64,
         receipts: HashMap<B256, bool>,
@@ -3594,6 +3628,13 @@ pub(crate) mod tests {
                     if !e.osaka {
                         b["blockAccessListHash"] = json!(format!("{:#x}", B256::repeat_byte(0xba)));
                     }
+                    Ok(b)
+                }
+                // NODE-LANE-0009 (fixture addition): a pinned read's head by number and by its hash, with its own timestamp
+                "eth_getBlockByNumber" | "eth_getBlockByHash" if p[0] == "0x10" || p[0].as_str().is_some_and(|h| h.len() == 66) => {
+                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
+                    b["number"] = json!("0x10");
+                    b["timestamp"] = json!(format!("{:#x}", e.head_time.unwrap_or_else(now)));
                     Ok(b)
                 }
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: every fake answers its `eth_chainId`
@@ -12554,7 +12595,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let w = w.expect("still its job's");
         (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
         s.track().await;
-        assert_eq!(states(&o).last().unwrap(), "dead");
+        assert_eq!(states(&o).last().unwrap(), "broadcast", "its nonce is open");
         let last = *rpc.lock().unwrap().fees.last().unwrap();
         assert!(last > ceiling, "the gap-fill: {last} against {ceiling}");
     }
@@ -13007,6 +13048,242 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             assert_eq!(s.inflight_count(), 0, "{case}");
             assert_eq!(states(&o), [state], "{case}");
         }
+    }
+
+    /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read), the submit path: past its deadline by the node's clock a job ends
+    /// only on a consumption read at a block past that deadline. The head at `T` (inclusive: that block may still hold the
+    /// bytes): `queued`, whatever the clock says; the head at `T + 1`: `dead` when the nonce is unspent there, `consumed` when spent.
+    /// Nothing is ever sent. The rows: a claimed job, one awaiting a retry (`send`), one whose simulation the contract refuses
+    /// (`MetaTxExpired`, a clock that runs behind), and a `call` job, which has no nonce: the block's time alone.
+    #[tokio::test]
+    async fn an_expired_job_ends_on_a_block_past_its_deadline() {
+        use alloy::sol_types::SolError;
+        let t = now() - 60;
+        let reg = Address::repeat_byte(0x5e);
+        for path in ["submit", "send", "simulation", "call"] {
+            for (head, nonce, state) in [
+                (t - 1, 0, "queued"),
+                (t, 0, "queued"),
+                (t + 1, 0, "dead"),
+                (t + 1, 1, "consumed"),
+            ] {
+                if (path, nonce) == ("call", 1) {
+                    continue;
+                }
+                let (url, rpc) = fake_evm(Evm {
+                    mtx_nonce: Some(nonce),
+                    head_time: Some(head),
+                    sim_err: (path == "simulation").then(|| {
+                        IToken::MetaTxExpired {
+                            validUntil: U256::from(t),
+                            nowTs: U256::from(t + 1),
+                        }
+                        .abi_encode()
+                    }),
+                    ..Default::default()
+                })
+                .await;
+                let (external_pull, o) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    ..Default::default()
+                })
+                .await;
+                let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
+                    c.ua_registries = vec![reg]
+                })
+                .await
+                .unwrap();
+                let j = match path {
+                    "call" => call_job(7, reg, payment_writes()[0].1.clone()),
+                    _ => resign(job(7)),
+                };
+                let mut w =
+                    work_from_job(&serde_json::from_value::<Job>(j).unwrap(), None).unwrap();
+                if path != "simulation" {
+                    (w.valid_until, w.envelope_until) = (t, t);
+                }
+                if path == "send" {
+                    s.retry.push_back((w, None));
+                    s.drain_retry().await;
+                } else {
+                    s.submit(w).await;
+                }
+                let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                assert_eq!(r["chain_state"], state, "{path}, head {head} - {t}: {r}");
+                if state == "queued" {
+                    let e = r["error"].as_str().unwrap();
+                    assert!(e.contains("no block past"), "{path}: {e}");
+                }
+                assert!(rpc.lock().unwrap().sent.is_empty(), "{path}: zero sends");
+            }
+        }
+    }
+
+    /// Row M-13, `track`: a stuck job past its deadline is not `dead` before its lane nonce is settled: only gap-fillers follow
+    /// and it stays `broadcast`. Its own transaction's receipt settles it (`mined`; reverted: `consumed` on a spent nonce); the
+    /// gap-filler's, or a nonce used by a transaction the lane does not hold, puts it back in the queue, where the read past the
+    /// deadline ends it. A `call` job the same.
+    #[tokio::test]
+    async fn an_expired_stuck_job_waits_for_its_nonce() {
+        let reg = Address::repeat_byte(0x5e);
+        for (case, state) in [
+            ("own", "mined"),
+            ("own, reverted", "consumed"),
+            ("gap-filler", "queued"),
+            ("not held", "queued"),
+            ("call, gap-filler", "queued"),
+            ("call, not held", "queued"),
+        ] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let j = match case.starts_with("call") {
+                true => call_job(7, reg, payment_writes()[0].1.clone()),
+                false => resign(job(7)),
+            };
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![j],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
+                c.ua_registries = vec![reg]
+            })
+            .await
+            .unwrap();
+            s.poll_outbox().await;
+            assert_eq!(states(&o), ["signed", "broadcast"], "{case}");
+            let t = now() - 60;
+            let w = s.inflight.get_mut(&0).unwrap().work.as_mut().unwrap();
+            (w.valid_until, w.envelope_until) = (t, t);
+            let w = w.clone();
+            for _ in 0..2 {
+                s.track().await;
+            }
+            assert_eq!(
+                states(&o),
+                ["signed", "broadcast"],
+                "{case}: no verdict yet"
+            );
+            let sent = rpc.lock().unwrap().sent.clone();
+            assert!(
+                sent.len() == 3
+                    && sent[1..]
+                        .iter()
+                        .all(|x| x.1 == s.address() && x.2.is_empty()),
+                "{case}: gap-fillers only"
+            );
+            {
+                let mut e = rpc.lock().unwrap();
+                if case.ends_with("not held") {
+                    e.count = 1;
+                } else if case.ends_with("gap-filler") {
+                    e.receipts.insert(sent[1].0, true);
+                } else {
+                    e.receipts.insert(sent[0].0, case == "own");
+                    e.mtx_nonce = Some(1);
+                }
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0, "{case}");
+            assert_eq!(states(&o)[2..], [state], "{case}");
+            if state == "queued" {
+                for (head, state) in [(t, "queued"), (t + 1, "dead")] {
+                    rpc.lock().unwrap().head_time = Some(head);
+                    s.submit(w.clone()).await;
+                    assert_eq!(
+                        states(&o).last().unwrap(),
+                        state,
+                        "{case}, then {head} - {t}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The review's note on M-12 (NODE-LANE-0009): a job tracked after a restart and refused by the guard is judged by a consumption
+    /// read too. Its own transaction reverted, or the gap-filler landed: `consumed` when the nonce is spent; the read failing, it
+    /// waits; unspent, `reverted`, or `dead` as refused. A nonce used by a transaction the lane does not hold: `consumed` or back
+    /// in the queue. A payload the node cannot rebuild has no such read: a revert puts it back in the queue.
+    #[tokio::test]
+    async fn a_refused_tracked_job_is_judged_by_its_nonce() {
+        let own = B256::repeat_byte(0x77);
+        for (case, spent, unspent) in [
+            ("own", "consumed", "reverted"),
+            ("gap-filler", "consumed", "dead"),
+            ("not held", "consumed", "queued"),
+            ("own, unknown payload", "queued", "queued"),
+        ] {
+            for (nonce, state) in [(1, spent), (0, unspent)] {
+                let mut payload = job(7);
+                if case.ends_with("unknown payload") {
+                    payload["kind"] = json!("of a later release");
+                }
+                let (url, rpc) = fake_evm(Evm {
+                    mtx_nonce: Some(0),
+                    uid: Some(0x25), // refused by the guard: `CHAIN_UID_MISMATCH`
+                    count: 1,
+                    ..Default::default()
+                })
+                .await;
+                let (external_pull, o) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    inflight: json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+                        "tx_hash": format!("{own:#x}"), "payload": payload}]),
+                    ..Default::default()
+                })
+                .await;
+                let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+                assert!(s.inflight.get(&0).expect("tracked").work.is_none());
+                rpc.lock().unwrap().count = 0;
+                s.track().await;
+                let filler = rpc.lock().unwrap().sent.last().cloned().expect("filler");
+                assert!(filler.2.is_empty() && states(&o).is_empty());
+                {
+                    let mut e = rpc.lock().unwrap();
+                    e.mtx_nonce = None;
+                    match case {
+                        "not held" => e.count = 1,
+                        "gap-filler" => _ = e.receipts.insert(filler.0, true),
+                        _ => _ = e.receipts.insert(own, false),
+                    }
+                }
+                if !case.ends_with("unknown payload") {
+                    s.track().await;
+                    assert!(states(&o).is_empty(), "{case}: unread, no verdict");
+                }
+                rpc.lock().unwrap().mtx_nonce = Some(nonce);
+                s.track().await;
+                assert_eq!(states(&o), [state], "{case}, nonce {nonce}");
+                assert_eq!(s.inflight_count(), 0, "{case}");
+            }
+        }
+    }
+
+    /// Row M-13, a direct public-wraps job: past its deadline by the node's clock it is `dead` only when the block its own
+    /// consumption read (the simulation) ran at is past that deadline; at a block at the deadline it waits, nothing sent.
+    #[tokio::test]
+    async fn an_expired_public_wraps_job_ends_on_a_block_past_its_deadline() {
+        let l = PwLane::new(FakePw::new(PW_R), AMPLE, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![]).await;
+        let j = serde_json::from_value::<Job>(pw_job(7)).unwrap();
+        let mut w = work_from_job(&j, None).unwrap();
+        let t = now() - 60;
+        (w.valid_until, w.envelope_until) = (t, t);
+        for (head, state) in [(t, "queued"), (t + 1, "dead")] {
+            l.rpc.lock().unwrap().head_time = Some(head);
+            s.submit(w.clone()).await;
+            let (st, e) = pw_last(&o);
+            assert_eq!(st, state, "head {head} - {t}: {e}");
+            assert!(e.starts_with(match state {
+                "dead" => "expired before submit",
+                _ => PUBLIC_WRAPS_PENDING,
+            }));
+        }
+        assert_eq!(l.pw(|f| f.sends), 0);
     }
 
     /// Fable recheck S-3: a stuck debit past its verdict whose re-fill renews nothing (the token's view refuses the op) is never

@@ -317,8 +317,8 @@ second mechanism, and the in-memory queue leaves the build.
   round (a door row has no cancel to wait for; `lease_hold_after_start_secs` is the job API's). A `leased` row has no journal entry, so nothing was sent for it: it returns to `queued`. A
   `signed` or `broadcast` row is read by its lane at start with its nonce and every hash kept for that nonce and tracked
   from there, as the family lanes' rows and the `~node` rows are. It is never requeued or ended at start, also when the
-  chain shows none of its transactions: its nonce is gap-filled and the row waits for the receipt (the legacy pull
-  path's cold start puts such a job back in the queue at once; a door row does not). It settles as
+  chain shows none of its transactions: its nonce is gap-filled and the row waits for the receipt, as the legacy
+  pull path's job does ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)). It settles as
   [in flight](#door-in-flight), by the receipt of any of its hashes: a replacement or a first transaction that landed
   before the restart is found by its own hash, never reported from the used nonce alone. What a restart does not keep
   is what its own rule keeps in memory: the buckets of NODE-GW-0001 (d) and NODE-GW-0009, the [UA record cache](#ua-cache).

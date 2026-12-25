@@ -188,6 +188,28 @@ impl ChainAdapter for HederaAdapter {
         Ok(Some(spent))
     }
 
+    /// NODE-LANE-0009 (submit-lanes.md#expiry-read): read at a block past the deadline; none yet is unread. Endpoint 0 only (F3).
+    async fn expired_consumed(&self, job: &Job) -> Result<Option<bool>> {
+        let Ok(w) = work_from_job(job, self.inner.fee_recipient) else {
+            return Ok(None);
+        };
+        let chain = self.inner.lane(0)?;
+        let mark = chain.failover_answers();
+        let spent = chain.spent_past(w.meta.as_ref(), w.envelope_until).await?;
+        if chain.failover_answers() != mark {
+            bail!("FAILOVER_ANSWER: the expiry read on a failover endpoint (the first endpoint did not answer); read again");
+        }
+        match spent {
+            Some(s) => Ok(Some(s)),
+            None => bail!("{} {} yet", crate::guard::NO_BLOCK_PAST, w.envelope_until),
+        }
+    }
+
+    /// A job names its deadline in its envelope, not in `op.valid_until`.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        work_from_job(job, self.inner.fee_recipient).map_or(0, |w| w.envelope_until)
+    }
+
     fn call_key(&self, job: &Job) -> Option<B256> {
         self.inner.call_key(job)
     }
@@ -221,7 +243,8 @@ impl ChainAdapter for HederaAdapter {
         let w = work_from_job(job, self.inner.fee_recipient)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
         if now() > w.valid_until {
-            return Err(SimError::Revert("expired before inclusion".into()));
+            // judged by `revert_verdict`, at a block past the deadline
+            return Err(SimError::Revert(crate::adapter::EXPIRED.into()));
         }
         let addr = *self
             .lane_addrs
@@ -430,6 +453,9 @@ mod tests {
         send_error: Option<Value>,
         /// `eth_call` trả về word này (mô phỏng bỏ qua nó; `mtxNonce` đọc nó).
         mtx_nonce: u64,
+        /// The head's own timestamp (0: the clock's), and the lane's jobs in flight at a restart (NODE-LANE-0009).
+        head_time: u64,
+        inflight: Value,
         sent: Vec<String>,
         jobs: Vec<Value>,
         reports: Vec<Value>,
@@ -474,6 +500,17 @@ mod tests {
             // the recorded testnet block's gasLimit (tests/vectors/hedera_testnet.json): the gas cap reads `latest`
             "eth_getBlockByNumber" if b["params"][0] == "latest" => {
                 ok(json!({"gasLimit": "0x8f0d180"}))
+            }
+            // a pinned read's head, by number and by its hash
+            "eth_getBlockByHash" | "eth_getBlockByNumber" if b["params"][0] != "0x0" => {
+                let mut h = serde_json::from_str::<Value>(include_str!(
+                    "../../tests/vectors/hedera_testnet.json"
+                ))
+                .unwrap()["block"]
+                    .clone();
+                let t = if n.head_time == 0 { now() } else { n.head_time };
+                (h["number"], h["timestamp"]) = (json!("0x10"), json!(format!("{t:#x}")));
+                ok(h)
             }
             "eth_getBlockByNumber" => {
                 n.block0_reads += 1;
@@ -572,7 +609,8 @@ mod tests {
             }
             "node_config" => {
                 json!({"evm_chain_number": 296, "finality_mode": "instant", "finality_depth": 0,
-                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null, "inflight": [],
+                "finality_quorum": 1, "indexed_block": 0, "journal_max_nonce": null,
+                "inflight": if n.inflight.is_null() { json!([]) } else { n.inflight.clone() },
                 "tokens": [{"address": format!("{:#x}", Address::repeat_byte(0x70)), "decimals": 6}]})
             }
             _ => json!({"error": "unexpected"}),
@@ -773,6 +811,52 @@ mod tests {
         )
         .await;
         assert_eq!(states, ["queued"]);
+    }
+
+    /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read): on the Hedera lane a job past its deadline ends only on a read at a
+    /// block past it: a claimed one is back in the queue, and one in flight after a restart (its transaction not seen) is asked
+    /// again, while the head is at the deadline; `dead` or `consumed` once it is past. A tracked job still inside its deadline is
+    /// not expired (its deadline is read from its named fields).
+    #[tokio::test]
+    async fn a_hedera_job_expires_on_a_block_past_its_deadline() {
+        let t = now() - 600;
+        for (head, nonce, state) in [(t, 0, "queued"), (t + 1, 0, "dead"), (t + 1, 1, "consumed")] {
+            let net = Net {
+                balance: "0x1",
+                mtx_nonce: nonce,
+                head_time: head,
+                ..Default::default()
+            };
+            let (states, s) = step(net, t).await;
+            assert_eq!(states, [state], "claimed: {}", last_error(&s));
+        }
+        for (until, head, nonce, states) in [
+            (t, t, 0, &[][..]),
+            (t, t + 1, 0, &["dead"][..]),
+            (t, t + 1, 1, &["consumed"][..]),
+            (now() + 600, now(), 0, &[][..]),
+        ] {
+            let (a, o, s) = adapter(Net {
+                balance: "0x1",
+                mtx_nonce: nonce,
+                head_time: head,
+                inflight: json!([{"job_id": 7, "nonce": 7, "state": "broadcast",
+                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)), "payload": job(until)}]),
+                ..Default::default()
+            })
+            .await;
+            let run = crate::adapter::recover_lane(&a, &o, 0, "t#0");
+            let ended = tokio::time::timeout(std::time::Duration::from_millis(1_500), run)
+                .await
+                .is_ok();
+            assert_eq!(ended, !states.is_empty(), "{until} at {head}: still asked");
+            let got: Vec<_> = s.lock().unwrap().reports.clone();
+            let got: Vec<_> = got
+                .iter()
+                .map(|r| r["chain_state"].as_str().unwrap())
+                .collect();
+            assert_eq!(got, states, "in flight, {until} at {head}");
+        }
     }
 
     /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-0023's payment writes, one rule on every runner): on the Hedera lane

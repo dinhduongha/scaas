@@ -244,7 +244,10 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   signed again, its deadline passed or not (test `a_journaled_job_the_chain_does_not_show_waits_for_its_nonce`; a pool job
   asks for the receipt of every hash it journaled, [NODE-JOB-0030](job-api.md#pool-settlement)): another peer may still land
   its transaction. Its own receipt settles it; only the gap-filler's puts it back in the queue. A nonce taken by a
-  transaction the lane does not hold is settled by the subject's nonce: used ⇒ `consumed`, else `queued`. Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  transaction the lane does not hold is settled by the subject's nonce: used ⇒ `consumed`, else `queued`. A tracked job the
+  guard refuses at start is only gap-filled, and its nonce is read too before it is `reverted` or `dead` (test
+  `a_refused_tracked_job_is_judged_by_its_nonce`; a payload that cannot be rebuilt has no such read: its revert puts it back
+  in the queue). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over
@@ -404,8 +407,9 @@ failover answers, and a refusal while the count moved is `FAILOVER_ANSWER: …`,
 generic lane runner (Hedera); at a restart such a tracked job (or an unread tracked transaction) fails the start: the node exits, its
 supervisor restarts it (all chains and the gateway down meanwhile). The venue's evidence, maker health and list reads are no verdict
 (the order stays; 503, `LIST_UNREAD`); the gateway, order intake and both cancels answer 503, not 400 (recheck 6). No job goes `dead`
-on an unread chain or on a failover endpoint's answer; an expiry (`expired before submit`, `expired while stuck; nonce gap-filled`,
-`expired before inclusion`) is `dead` only after the first endpoint said the op did not land (recheck 7); a first endpoint's revert
+on an unread chain or on a failover endpoint's answer; an expiry (`expired before submit`, `expired before inclusion`) is
+`dead` only after the first endpoint said, at a block past the deadline, that the op did not land (recheck 7,
+[the expiry read](#expiry-read)); a first endpoint's revert
 stays `dead` by design. `scaas_rpc_failover_answers_total` counts the failover answers (R5-5). A failover endpoint answers at all only
 when its `eth_blockNumber` is at or above the highest block seen from the first endpoint (its receipts, the heads the indexer, the
 venue and the health probe poll), one value per `[[chains]]` table (recheck 2 P2-1, 3 R3-1); its own head never raises it (R3-2),
@@ -597,12 +601,20 @@ bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on E
 gap-filler ([NODE-LANE-0004](#NODE-LANE-0004)). A pool job's read is its wire row's, chosen by that row before any bump
 decision whatever `meta` holds, and the job changes state only at its nonce's settlement
 ([NODE-JOB-0030](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
-round. <a id="expiry-read"></a>**An expired job's end is read past its deadline** (controller call 2026-12-26; **SPECIFIED**: built with
-row M-13 of the node round's part-1 review, and for door rows with [NODE-GW-0011](gateway.md#door-lease); until then a lane
-compares the deadline with its own clock and reads at the latest block): a job is ended `dead` for expiry only after a
+round. <a id="expiry-read"></a>**An expired job's end is read past its deadline** (controller call 2026-12-26; **BUILT**, UNAUDITED, on
+the EVM and Hedera lanes: `Chain::spent_past`, one read on one endpoint, its latest block named by hash, that block's own
+timestamp and the nonce in its state; **SPECIFIED** for door rows, with [NODE-GW-0011](gateway.md#door-lease), and for the
+other families, whose lanes still compare the deadline with their own clock and read at the latest block): a job is ended `dead` for expiry only after a
 consumption read answered at a block whose own timestamp is past the job's `validUntil`. The contract refuses the bytes
 in every later block, so a nonce unspent at that block cannot be spent by them: `dead` is then true, and a nonce spent
-there is `consumed`. While the chain has no such block the job waits a round, whatever the node's clock says. A
+there is `consumed`. While the chain has no such block the job waits a round, whatever the node's clock says. As built: a job not yet
+sent goes back to `queued` ("no block past the deadline"), one whose simulation the contract refuses with `MetaTxExpired`
+too; a stuck job stays `broadcast` under gap-fillers until its lane nonce is settled ([NODE-LANE-0004](#NODE-LANE-0004)),
+and the gap-filler's receipt puts it back in `queued`, where this read ends it; a Hedera transaction not seen is asked for
+again; a `call` job has no nonce, so the block's time alone ends it, and a direct public-wraps job's read is its own
+simulation, at a block past the deadline. Tests `chain::tests::an_expiry_read_is_one_block_of_one_endpoint`,
+`submit::tests::{an_expired_job_ends_on_a_block_past_its_deadline, an_expired_stuck_job_waits_for_its_nonce,
+an_expired_public_wraps_job_ends_on_a_block_past_its_deadline}`, `a_hedera_job_expires_on_a_block_past_its_deadline`. A
 reorganisation past that block is the chain's finality rule, not this one. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
@@ -748,7 +760,7 @@ if s.work.meta is Some(m):
         classify; report consumed
         replace at n with the gap-filler (self-send, 21 000 gas) at bumped fees   # never the meta-tx again
         keep tracking n until the gap-filler mines; continue
-existing logic: live ⇒ bump the meta-tx; expired ⇒ gap-filler + dead
+existing logic: live ⇒ bump the meta-tx; expired ⇒ gap-fillers only, no report: the receipt at n decides (#expiry-read)
 ```
 
 At the fee cap the wait branch also applies to the gap-filler: a same-fee replacement is rejected as underpriced, so

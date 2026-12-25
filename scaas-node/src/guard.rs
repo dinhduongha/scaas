@@ -408,13 +408,37 @@ fn is_payment_row(data: &[u8]) -> bool {
     })
 }
 
+/// Why an expired job still waits (NODE-LANE-0009, [`Chain::spent_past`]).
+pub const NO_BLOCK_PAST: &str = "no block past the deadline";
+
+/// The deadline a refusal says is over, whoever says it: the runner's own clock (`expired before submit`, and `expired before
+/// inclusion` on Hedera) for the job's, the contract (`MetaTxExpired`) for the one it names. `None`: any other refusal.
+fn expiry(w: &Work, reason: &str) -> Option<u64> {
+    if [EXPIRED, crate::adapter::EXPIRED].contains(&reason) {
+        return Some(w.envelope_until);
+    }
+    crate::abi::gov_word(reason, "MetaTxExpired", "validUntil")
+}
+
+/// The pipelined lane's refusal of a job past its deadline by its own clock.
+pub const EXPIRED: &str = "expired before submit";
+
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
 /// (group 3l), a liftable PQZ verdict refusal (group 3f), a fee word moved (round 3t), a rotated or unknown key version
-/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`.
+/// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A deadline that is over
+/// ends the job only on a consumption read at a block past it (NODE-LANE-0009, submit-lanes.md#expiry-read).
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
+    if let Some(until) = expiry(w, &reason) {
+        return match chain.spent_past(w.meta.as_ref(), until).await {
+            Ok(Some(true)) => Verdict::Consumed(None),
+            Ok(Some(false)) => Verdict::Dead(reason),
+            Ok(None) => Verdict::Requeue(format!("{reason}: {NO_BLOCK_PAST} {until} yet")),
+            Err(e) => Verdict::Requeue(format!("mtxNonce: {e:#}")),
+        };
+    }
     // NODE-LANE-0023, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
     // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
     // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the

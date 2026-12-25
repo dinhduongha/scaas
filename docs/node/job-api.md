@@ -178,7 +178,9 @@ Payload by kind:
   (`FEE_HEADROOM` = 2 × the max fee per gas of its first send) + 2 × the L1 data fee on an OP-stack chain
   (`params.l1_fee = "op-stack"`: `GasPriceOracle.getL1Fee` of the signed transaction at `0x420…0F`; an oracle that does not
   answer refuses the job). Below the quote ⇒ `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees
-  of the moment: a retry, never a kill). Every replacement of a stuck send stays at or under the ceiling; at it the lane
+  of the moment: a retry, never a kill). The price is judged last: a debit's verdict is asked for before it, since the quote
+  is taken from the simulation's gas, and the simulation needs the verdict; an underpaid job costs the verifier one proof
+  check. Every replacement of a stuck send stays at or under the ceiling; at it the lane
   waits, and an expired job's nonce is gap-filled at the operator's cap (the gap-fill runs no job). After a restart a tracked
   priced job is re-checked at its tracked transaction's max fee (now its ceiling) before it is ever re-signed; uncovered,
   unknown, or on an OP-stack chain ⇒ gap-fill only. No conversion (no table, `default` without it, or `convert = false`)
@@ -2236,7 +2238,8 @@ stateDiagram-v2
     queued --> queued: published + cancel
     queued --> dead: expiry before submit, bad payload
     signed --> reverted
-    signed --> dead: expired + gap-filled
+    signed --> queued: gap-filled
+    signed --> dead: refused after a restart, gap-filled
     leased --> consumed
     signed --> consumed
     broadcast --> consumed
@@ -2247,7 +2250,9 @@ stateDiagram-v2
 - `[*]` is "(none)": no job row yet. A cancel by origin with no job writes a `cancelled` tombstone.
 - lease = CAS with `lane_hint`; `signed` is journaled before the send.
 - `published + cancel` ⇒ the job stays `queued` with `hold = 1` and the cancel gets `409 TOO_LATE`.
-- `broadcast → signed` (replace) re-signs at the same nonce; `dead` from the in-flight side means expired and gap-filled.
+- `broadcast → signed` (replace) re-signs at the same nonce; a job that expires in flight stays there until its nonce is settled, then goes back to `queued`
+  and ends by [the expiry read](submit-lanes.md#expiry-read) (EVM and Hedera; the other families' `dead` from the in-flight
+  side: expired, not seen).
 - `consumed` comes from `leased`/`signed`/`broadcast` through the consumption classification, and for a pool job that
   waits under a `POOL_*` reason from `queued`, by its record ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED). The vector file does
   not carry this edge yet, and its shape cannot state the precondition: a build dependency of the node's pool round, which
@@ -2269,7 +2274,7 @@ stateDiagram-v2
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
 | `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED) |
-| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
+| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
 | `mined` | `reverted` | late receipt |
 | `consumed` | (late `mined`/`reverted`/`consumed` = no-op, not stored) | `LATE_NOOP` |
 
