@@ -28,6 +28,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
+use scaas_ua::wallet::entries::{unsigned_entry, unsigned_rows};
 use scaas_ua::wallet::{
     Error, KeyRef, Network, Result, SignRequest, Signer, Slot, StoreId, UaKey, Wallet,
 };
@@ -479,6 +480,40 @@ fn a_request_has_its_direct_call() {
         );
     }
     assert_eq!(l.len(), 17);
+    // a pool entry's named form is the same call, its job `op` the same arguments; one argument short, no call
+    let mut n = 0;
+    for w in wire
+        .iter()
+        .filter(|w| w["name"] == w["request"]["op"]["entry"])
+    {
+        let (name, q) = (w["name"].as_str().unwrap(), &w["request"]);
+        let rows = unsigned_rows();
+        let Some(r) = rows.iter().find(|r| (r.kind, r.entry) == ("pqz", name)) else {
+            continue;
+        };
+        let mut args = q["op"]["args"].clone();
+        args["proof"] = q["proof"].clone();
+        args["pqzVerdict"] = verdict.clone();
+        if let Some(a) = q.get("poolAuth") {
+            args["poolAuth"] = a.clone();
+        }
+        let b = unsigned_entry(r.name, &TOKEN, &args).unwrap();
+        assert_eq!(
+            b.calldata,
+            pqz_direct_calldata(q, verdict).unwrap(),
+            "{name}"
+        );
+        let op = json!({"entry": name, "contract": "pqz", "token": hx(&TOKEN), "args": b.message});
+        assert_eq!(b.op, Some(op), "{name}");
+        for k in args.as_object().unwrap().keys() {
+            let mut x = args.clone();
+            x.as_object_mut().unwrap().remove(k);
+            let got = unsigned_entry(r.name, &TOKEN, &x).err();
+            assert_eq!(got, Some(Error::Argument), "{name}: no {k}");
+        }
+        n += 1;
+    }
+    assert_eq!(n, 8, "every pool entry with a proof but step 1");
     let q = of(&json!("verifyTransferAmount"));
     assert_eq!(pqz_direct_calldata(&q, verdict), Err(Error::Argument));
 }

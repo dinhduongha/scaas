@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # A payment from a PQZ balance built again on its nonce (OPL-0005, ABS-0007). The rules shared with Zether are its list's.
 _P = "clients/scaas-sdk/src/confidential/pqz_debit.rs"
-_V = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,vectors,test-hooks"
+_V = "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks"
 
 
 def _m(name, old, new, test):

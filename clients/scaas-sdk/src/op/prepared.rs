@@ -340,6 +340,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    // PPX-0040: the taxed step B from a PQZ pool note
+    ("mtxPoolPayWithTax", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
@@ -350,13 +352,18 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["zether"]),
-    ("mtxPoolDepositPublic", &["zether"]),
+    ("mtxPoolDepositPublic", &["pqz", "zether"]),
+    ("mtxPoolDepositComplete", &["pqz"]),
     ("mtxPoolDepositHidden", &["pqz", "zether"]),
+    ("mtxPoolLink", &["pqz"]),
     ("mtxPoolPayWithTax", &["zether"]),
-    ("mtxPoolRagequit", &["zether"]),
+    ("mtxPoolPostAspRoot", &["pqz"]),
+    ("mtxPoolRagequit", &["pqz", "zether"]),
     ("mtxPoolSetAspRoot", &["zether"]),
-    ("mtxPoolWithdraw", &["zether"]),
-    ("mtxPoolWithdrawHidden", &["zether"]),
+    ("mtxPoolWithdraw", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHidden", &["pqz", "zether"]),
+    ("mtxPoolWithdrawStepA", &["pqz"]),
+    ("mtxPoolWithdrawStepB", &["pqz"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -423,12 +430,17 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPayWithTax",
     "mtxPoolDepositHidden",
     "mtxConfidentialPayWithTax",
+    "mtxPoolDepositComplete",
     "mtxPoolDepositPublic",
+    "mtxPoolLink",
     "mtxPoolPayWithTax",
+    "mtxPoolPostAspRoot",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
     "mtxPoolWithdraw",
     "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawStepB",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",

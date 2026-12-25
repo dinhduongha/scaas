@@ -3092,7 +3092,10 @@ fn pool_calldata(op: &serde_json::Value, token: &str) -> String {
         .collect();
     let to: [u8; 20] = to.try_into().unwrap();
     let args = op["args"].as_object().unwrap();
-    if let Some(r) = unsigned_rows().iter().find(|r| r.entry == name) {
+    if let Some(r) = unsigned_rows()
+        .iter()
+        .find(|r| (r.kind, r.entry) == ("zether", name))
+    {
         return hex32(&unsigned_entry(r.name, &to, &op["args"]).unwrap().calldata);
     }
     let rows = entry_rows();
