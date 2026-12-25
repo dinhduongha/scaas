@@ -35,4 +35,22 @@ TASKS["NR1"] = [
         node("auditor_index_answers_after_changes_and_a_reorg"),
         "auditor_index_answers_after_changes_and_a_reorg",
     ),
+    (
+        "m11-the-gap-filler-read-as-the-job",
+        [(f"{NODE}/submit.rs", "(!s.hashes[..*own].contains(&h)).then(", "false.then(")],
+        node("a_refused_re_fill_requeues_never_dead"),
+        "gap-filler: ",
+    ),
+    (
+        "m11-an-earlier-replacement-read-as-the-gap-filler",
+        [(f"{NODE}/submit.rs", "s.refused = Some((s.hashes.len(), ", "s.refused = Some((1, ")],
+        node("a_refused_re_fill_requeues_never_dead"),
+        "replacement: ",
+    ),
+    (
+        "m11-dead-by-the-clock",
+        [(f"{NODE}/submit.rs", "(Some(w), None) if s.refused.is_none() => w.job_id,", "(Some(w), None) => w.job_id,")],
+        node("a_refused_re_fill_requeues_never_dead"),
+        "a_refused_re_fill_requeues_never_dead",
+    ),
 ]

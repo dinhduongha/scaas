@@ -262,6 +262,9 @@ struct Sent {
     /// A job tracked after a restart whose payload is not re-signed (refused by the guard, or unreadable): reported
     /// from its own hash (`hashes[0]`) or from the gap-fill that takes its nonce (review P5 m7).
     orphan: Option<i64>,
+    /// A stuck PQZ debit's re-fill was refused (why): nothing but gap-fillers follows at this nonce, `hashes` from this index on. The
+    /// job stays `broadcast`, for its own transactions may still land; the receipt at the nonce settles it (review M-11).
+    refused: Option<(usize, String)>,
     /// A priced relay-fee job's fee ceiling (review I1): replacements never sign a max fee above it.
     ceiling: Option<u128>,
     /// T21 L63b: the store row (`uid`, namespace [`OWN_NAMESPACE`]) of the lane's own job at this nonce.
@@ -873,6 +876,7 @@ impl Submitter {
                     at: Instant::now(),
                     _guard: guard,
                     orphan,
+                    refused: None,
                     ceiling,
                     own: None,
                     reserve,
@@ -1033,6 +1037,7 @@ impl Submitter {
                 at: Instant::now(),
                 _guard: None,
                 orphan: None,
+                refused: None,
                 ceiling: None,
                 own: None,
                 reserve: 0,
@@ -2134,6 +2139,7 @@ impl Submitter {
                 at: Instant::now(),
                 _guard: guard,
                 orphan: None,
+                refused: None,
                 ceiling,
                 own,
                 reserve,
@@ -2310,6 +2316,7 @@ impl Submitter {
                 at: Instant::now(),
                 _guard: None,
                 orphan: None,
+                refused: None,
                 ceiling: None,
                 own: None,
                 reserve: 0,
@@ -2332,6 +2339,7 @@ impl Submitter {
                 at: Instant::now(),
                 _guard: g,
                 orphan: None,
+                refused: None,
                 ceiling: None,
                 own: Some(r.uid),
                 reserve,
@@ -2536,8 +2544,11 @@ impl Submitter {
                     )
                     .await;
                 }
-                if let Some(w) = s.work.filter(|w| w.meta.is_some()) {
-                    self.report_consumed(&w).await;
+                match (s.work.filter(|w| w.meta.is_some()), s.refused) {
+                    // its next pass reads the subject's nonce: `consumed` if it was one of the job's own
+                    (Some(w), Some((_, why))) => self.requeue(&w, why).await,
+                    (Some(w), None) => self.report_consumed(&w).await,
+                    (None, _) => {}
                 }
                 continue;
             }
@@ -2561,11 +2572,12 @@ impl Submitter {
             let Some(s) = self.inflight.get(&n) else {
                 continue;
             };
-            // a PQZ debit lives to its envelope's deadline: past its verdict's alone, the fill below renews the verdict or the
-            // job goes back to the queue, never `dead` (Fable recheck R-1, E N-3)
+            // a PQZ debit lives to its envelope's deadline: past its verdict's alone, the fill below renews the verdict or only
+            // gap-fillers follow, never `dead` (Fable recheck R-1, E N-3); once they do, no version of the job is signed again
             let mut live = s
                 .work
                 .as_ref()
+                .filter(|_| s.refused.is_none())
                 .filter(|w| {
                     w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
                 })
@@ -2588,7 +2600,7 @@ impl Submitter {
                 continue;
             }
             let expired_job = match (&s.work, &live) {
-                (Some(w), None) => w.job_id,
+                (Some(w), None) if s.refused.is_none() => w.job_id,
                 _ => None,
             };
             // T21 L80: a part stuck past its register's deadline is gap-filled, its row live (the cache entry has no deadline: the
@@ -2597,9 +2609,8 @@ impl Submitter {
             let stuck_gas = s.gas;
             // Fable 3r3s3t P3-3 (spec 3t §10, the fee pre-check "again before every send"): a stuck PQZ debit's replacement
             // runs the fill first (the fee word, the verdict; a renewed verdict extends the work's deadline, R-1); refused by
-            // name, the nonce is gap-filled and the job back in the queue, never `dead`: the first transaction may still land
-            // (recheck R-2); an unreadable chain waits a round, no bump
-            let mut refused = None;
+            // name, the nonce is gap-filled and the job waits for the receipt at it, never `dead`: the first transaction may still
+            // land (recheck R-2, review M-11); an unreadable chain waits a round, no bump
             if let Some(w) = live.as_mut().filter(|w| crate::pqz::is_debit(w)) {
                 let filled = match self.guard.pqz_fill(&self.chain, w).await {
                     // Fable recheck S-3: a fill that renewed nothing (the view refused the op) leaves an expired verdict: never
@@ -2620,7 +2631,13 @@ impl Submitter {
                         }
                         continue;
                     }
-                    Err(e) => refused = live.take().map(|w| (w, e)),
+                    Err(Refusal::Policy(r) | Refusal::Transport(r)) => {
+                        warn!(nonce = n, "PQZ re-fill refused: {r}; gap-fillers only");
+                        live = None;
+                        if let Some(s) = self.inflight.get_mut(&n) {
+                            s.refused = Some((s.hashes.len(), format!("{r}; nonce gap-filled")));
+                        }
+                    }
                 }
             }
             let (to, data, gas) = match &live {
@@ -2636,9 +2653,6 @@ impl Submitter {
                     Some("expired while stuck; nonce gap-filled".into()),
                 )
                 .await;
-            }
-            if let Some((w, Refusal::Policy(r) | Refusal::Transport(r))) = refused {
-                self.requeue(&w, format!("{r}; nonce gap-filled")).await;
             }
             let replaced = match self.chain.sign(n, to, data, gas, fees).await {
                 Ok((raw, h)) => match self.chain.send_raw(&raw).await {
@@ -2666,7 +2680,10 @@ impl Submitter {
                 // Chỉ thêm hash khi bản thay thế THỰC SỰ vào mempool (review I4); hash cũ vẫn được hỏi receipt.
                 if let Some(h) = replaced {
                     s.hashes.push(h);
-                    (s.work, s.gas, s.fees) = (live, gas, fees);
+                    (s.gas, s.fees) = (gas, fees);
+                    if s.refused.is_none() {
+                        s.work = live;
+                    }
                     // T21 L81: any version may land: a call-share send reserves its largest
                     if s.reserve > 0 {
                         s.reserve = s.reserve.max(u128::from(gas).saturating_mul(fees.0));
@@ -2698,6 +2715,10 @@ impl Submitter {
             .get(&n)
             .and_then(|s| Some((s.orphan?, s.hashes.first() == Some(&h))));
         let own = self.inflight.get(&n).and_then(|s| s.own);
+        let filler = self.inflight.get(&n).and_then(|s| {
+            let (own, why) = s.refused.as_ref()?;
+            (!s.hashes[..*own].contains(&h)).then(|| why.clone())
+        });
         let consumed = match &work {
             Some(w) if !rc.status() => match self.consumed(w).await {
                 Ok(c) => c,
@@ -2764,6 +2785,10 @@ impl Submitter {
             }
             return;
         };
+        if let Some(why) = filler {
+            // no transaction of the job can land any more: its next pass reads the subject's nonce and the deadline
+            return self.requeue(&w, why).await;
+        }
         match (rc.status(), consumed, w.job_id) {
             (false, true, _) => self.report_consumed(&w).await,
             (true, _, Some(id)) => _ = self.report(id, "mined", Some(h), None, None).await,
@@ -12343,6 +12368,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     sent[1].1 == me && sent[1].2.is_empty(),
                     "a gap-filler, never the debit again"
                 );
+                assert_eq!(states(&o), ["signed", "broadcast"]);
+                rpc.lock().unwrap().receipts.insert(sent[1].0, true);
+                s.track().await;
                 let last = o.lock().unwrap().reports.last().cloned().unwrap();
                 assert_eq!(last["chain_state"], "queued");
                 assert!(
@@ -12536,49 +12564,94 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// Fable recheck R-2: a re-fill refused by a rule (here: the verdict at an old epoch, no endpoint to renew it) gap-fills the
-    /// nonce and puts the job back in the queue, never `dead`: the first transaction may still land.
+    /// Fable recheck R-2, review M-11: a re-fill refused by a rule (here: the verdict at an old epoch, no endpoint to renew it)
+    /// gap-fills the nonce, and the job stays `broadcast`, its deadline past or not, while a transaction of its own may still
+    /// land: the receipt at the nonce settles it. Its first transaction or an earlier replacement: `mined`, or `consumed` when that
+    /// one reverted on a nonce another sender spent. The gap-filler, or a transaction the lane does not hold: back in the queue.
     #[tokio::test]
     async fn a_refused_re_fill_requeues_never_dead() {
-        let (url, rpc) = fake_evm(offchain()).await;
-        let j = with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
-        let (external_pull, o) = fake_external_pull(Fake {
-            jobs: vec![j],
-            tokens: toks(),
-            ..Default::default()
-        })
-        .await;
-        let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
-        s.poll_outbox().await;
-        assert_eq!(states(&o), ["signed", "broadcast"]);
-        rpc.lock().unwrap().pqz_cfg = Some((1, VERIFIER, 3));
-        s.track().await;
-        let last = o.lock().unwrap().reports.last().cloned().unwrap();
-        assert_eq!(last["chain_state"], "queued", "{last}");
-        assert!(
-            last["error"]
-                .as_str()
+        for (case, bumped, state) in [
+            ("first", false, "mined"),
+            ("replacement", true, "mined"),
+            ("landed elsewhere", false, "consumed"),
+            ("gap-filler", false, "queued"),
+            ("gap-filler, expired", true, "queued"),
+            ("not held", false, "queued"),
+        ] {
+            let (url, rpc) = fake_evm(offchain()).await;
+            let j = with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![j],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            s.poll_outbox().await;
+            if bumped {
+                s.track().await;
+            }
+            let before = states(&o);
+            assert_eq!(before.last().unwrap(), "broadcast");
+            rpc.lock().unwrap().pqz_cfg = Some((1, VERIFIER, 3));
+            s.track().await;
+            let sent = rpc.lock().unwrap().sent.clone();
+            let filler = sent.last().unwrap();
+            assert!(
+                sent.len() == 2 + usize::from(bumped)
+                    && filler.1 == s.address()
+                    && filler.2.is_empty(),
+                "a gap-filler"
+            );
+            assert_eq!(states(&o), before, "{case}: still in flight");
+            {
+                let mut e = rpc.lock().unwrap();
+                match case {
+                    "first" => e.receipts.insert(sent[0].0, true),
+                    "replacement" => e.receipts.insert(sent[1].0, true),
+                    "landed elsewhere" => {
+                        e.mtx_nonce = Some(u64::MAX);
+                        e.receipts.insert(sent[0].0, false)
+                    }
+                    "not held" => {
+                        e.count = 1;
+                        None
+                    }
+                    _ => None,
+                };
+            }
+            if case == "gap-filler, expired" {
+                let w = s.inflight.get_mut(&0).unwrap().work.as_mut();
+                if let Some(w) = w {
+                    (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
+                }
+                s.track().await;
+                assert_eq!(states(&o), before, "never `dead` by the clock");
+            }
+            if state == "queued" && case != "not held" {
+                rpc.lock().unwrap().receipts.insert(filler.0, true);
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0, "{case}");
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], state, "{case}: {last}");
+            if state == "queued" {
+                let e = last["error"].as_str().unwrap();
+                assert!(e.starts_with("PQZ_VERDICT_MISSING"), "{case}: {e}");
+            }
+            assert_eq!(states(&o).len(), before.len() + 1, "{case}: one report");
+            if case != "first" {
+                continue;
+            }
+            // recheck S-1: the debit landed; the job polled again is `consumed`, never `dead`
+            rpc.lock().unwrap().mtx_nonce = Some(u64::MAX);
+            o.lock()
                 .unwrap()
-                .starts_with("PQZ_VERDICT_MISSING"),
-            "{last}"
-        );
-        let sent = rpc.lock().unwrap().sent.clone();
-        assert!(
-            sent.len() == 2 && sent[1].1 == s.address() && sent[1].2.is_empty(),
-            "a gap-filler"
-        );
-        // recheck S-1: the first transaction wins the nonce (the debit landed); the job polled again is `consumed`, never `dead`
-        rpc.lock().unwrap().receipts.insert(sent[0].0, true);
-        rpc.lock().unwrap().mtx_nonce = Some(u64::MAX);
-        s.track().await;
-        assert_eq!(s.inflight_count(), 0);
-        o.lock()
-            .unwrap()
-            .jobs
-            .push(with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e)));
-        s.poll_outbox().await;
-        let last = o.lock().unwrap().reports.last().cloned().unwrap();
-        assert_eq!(last["chain_state"], "consumed", "{last}");
+                .jobs
+                .push(with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e)));
+            s.poll_outbox().await;
+            assert_eq!(states(&o).last().unwrap(), "consumed");
+        }
     }
 
     /// Fable recheck S-2: a PQZ job past its envelope is `dead` before the fill (whose refusal, here a fee mismatch, would requeue
@@ -12784,7 +12857,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// Fable recheck S-3: a stuck debit past its verdict whose re-fill renews nothing (the token's view refuses the op) is never
-    /// re-sent as it is: its nonce is gap-filled and the job back in the queue.
+    /// re-sent as it is: its nonce is gap-filled and the job back in the queue at the gap-filler's receipt.
     #[tokio::test]
     async fn a_re_fill_that_renews_nothing_gap_fills() {
         let (url, rpc) = fake_evm(offchain()).await;
@@ -12804,6 +12877,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert_eq!(states(&o), ["signed", "broadcast"]);
         tokio::time::sleep(Duration::from_secs(3)).await;
         rpc.lock().unwrap().stmt_revert = true;
+        s.track().await;
+        assert_eq!(states(&o), ["signed", "broadcast"]);
+        let filler = rpc.lock().unwrap().sent.last().unwrap().0;
+        rpc.lock().unwrap().receipts.insert(filler, true);
         s.track().await;
         let last = o.lock().unwrap().reports.last().cloned().unwrap();
         assert_eq!(last["chain_state"], "queued", "{last}");

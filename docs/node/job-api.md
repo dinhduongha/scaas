@@ -517,14 +517,16 @@ node's, for every consumer. **UNAUDITED.**
   `VerifierFeeSet` of the job's token since intake (the `PQZ_KEY_ROTATED` window) that moved the fee (`previous != next`; a cancel
   `(cur, cur)` is no move) is `PQZ_FEE_MISMATCH: <error> after VerifierFeeSet`, back in the queue; without that event
   `AuthRejected` stays `dead`; an unreadable log is `PQZ_FEE_LOG_UNREAD: <rpc error>; <error>`, back in the queue, never counted as
-  a move. A stuck debit runs the same check before each replacement: refused, its nonce is gap-filled and the job reported by
-  its class (test `a_stuck_pqz_debit_runs_the_fee_check_before_its_replacement`). **Operator note:** a job shape change for
+  a move. A stuck debit runs the same check before each replacement: refused, its nonce is gap-filled and the job waits for the
+  receipt at it, as under "Deadline" below (test `a_stuck_pqz_debit_runs_the_fee_check_before_its_replacement`). **Operator note:** a job shape change for
   `OFFCHAIN` tokens: a consumer on the old shape gets `BAD_PAYLOAD: no pqz_fee`.
 - **Deadline.** A PQZ debit keeps two deadlines: its envelope's, and the one it is sent under, the sooner of the envelope's and
   its verdict's `validUntil`. A renewed verdict (a stuck replacement re-runs the fill) moves the second up to the envelope's, so
   the tracked work always ends with the transaction it sent. While a transaction of the job may still land, the job is never
   `dead` for its verdict: a stuck transaction past its verdict is re-filled with a fresh verdict and re-sent, or (the re-fill
-  refused by any rule, or renewing nothing) its nonce is gap-filled and the job is back in the queue; a job waiting to be sent is
+  refused by any rule, or renewing nothing) its nonce takes gap-fillers alone and the job stays `broadcast`, past its envelope's
+  deadline too, until a receipt at that nonce: one of the job's own transactions settles it (`mined`, `reverted`, `consumed`), the
+  gap-filler's puts it back in the queue under the refusal's name (review M-11); a job waiting to be sent is
   requeued `PQZ_VERDICT_EXPIRED`. At intake a fill refusal is reported only after the subject nonce is read: a debit that
   landed (its first transaction won over the gap-filler, another relayer) is `consumed`. With nothing in flight, on a node without endpoints
   a job whose own verdict ran out is requeued `PQZ_VERDICT_EXPIRED` and waits; a `~gateway` job: unchanged, `dead`. Past the envelope's deadline the job is `dead` "expired before submit" before the fill (`consumed` if it landed)
