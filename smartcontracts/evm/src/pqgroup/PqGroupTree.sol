@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPqGroupTree} from "./IPqGroupTree.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
+import {UAKinds} from "../ua/UAKinds.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
 /// @title A group's ratchet tree, for any contract that keeps one (owner 2026-11-23, CTR-CHAT-0026: the two layers; also for other
@@ -43,7 +44,6 @@ abstract contract PqGroupTree {
     ///      1,601 B).
     uint256 internal constant TREE_LEAVES_LIMIT = 1024;
     uint256 internal constant TREE_DEPTH_LIMIT = 10;
-    uint256 internal constant P25519 = 2 ** 255 - 19;
 
     /// @dev A leaf, two slots: `ua`; `keyId`, `joinEpoch`, `wrapIndex` (the wrap that brought it), `live`.
     struct Leaf {
@@ -707,38 +707,7 @@ abstract contract PqGroupTree {
     /// @dev The `kemHash` of `(ua, keyId)`'s registry key when it passes the admission check, else `T_KEM_KEY`.
     function _admittedKey(IUARegistry reg, bytes32 ua, uint64 keyId) internal view returns (bytes32) {
         bytes memory pk = _kemPk(reg, ua, keyId);
-        if (!_admissible(pk)) _treeFail(T_KEM_KEY, uint256(ua), keyId);
+        if (!UAKinds.kemAdmissible(pk)) _treeFail(T_KEM_KEY, uint256(ua), keyId);
         return keccak256(pk);
-    }
-
-    /// @notice The public admission check of a scheme-1 `kemPk` (spec §8, C19, C32), as clientkeys' `admitKemKey` and
-    ///         `ua-rs`: 1,601 B, scheme byte 1; every 12-bit coefficient of the first 1,536 B of `ek` below 3,329 (FIPS 203
-    ///         §7.2); `pk_X` (little-endian) canonical, bit 255 clear and below `p`, and none of the five small-order values
-    ///         (0, 1, the two of order 8, `p − 1`). A rule on bytes: it does not make a key the only one its secret opens
-    ///         (R15).
-    function _admissible(bytes memory pk) internal pure returns (bool ok) {
-        if (pk.length != KEM_PK || pk[0] != 0x01) return false;
-        assembly ("memory-safe") {
-            ok := 1
-            let p := add(pk, 33) // ek
-            for { let e := add(p, 1536) } lt(p, e) { p := add(p, 3) } {
-                let w := shr(232, mload(p)) // b0 b1 b2, big-endian
-                let b0 := shr(16, w)
-                let b1 := and(shr(8, w), 0xff)
-                let b2 := and(w, 0xff)
-                if or(iszero(lt(or(b0, shl(8, and(b1, 15))), 3329)), iszero(lt(or(shr(4, b1), shl(4, b2)), 3329))) {
-                    ok := 0
-                    break
-                }
-            }
-        }
-        if (!ok) return false;
-        uint256 u;
-        for (uint256 j; j < 32; ++j) {
-            u |= uint256(uint8(pk[1569 + j])) << (8 * j);
-        }
-        return u < P25519 && u > 1 && u != P25519 - 1
-            && u != 325606250916557431795983626356110631294008115727848805560023387167927233504
-            && u != 39382357235489614581723060781553021112529911719440698176882885853963445705823;
     }
 }

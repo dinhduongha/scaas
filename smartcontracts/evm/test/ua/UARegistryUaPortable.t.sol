@@ -2658,7 +2658,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         assembly {
             mstore(pk, 1601)
         }
-        pk[0] = bytes1(UAKinds.KEM_SCHEME_MLKEM1024_X25519);
+        UACall.admitted(pk);
     }
 
     /// An `mldsa65` signature of `pk`'s key over `uaMsg`, accepted by the mocked precompile (that exact input only).
@@ -3480,7 +3480,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKemKeyHash.selector, x.ua));
         a.setKemKey(x.ua, 0, UACall.kem(_kemPk(7)), _noSig());
         IUARegistry.KemKey memory k = UACall.kem(x.kemPk);
-        k.x25519 = ~k.x25519;
+        k.x25519 ^= bytes32(uint256(1)); // still an admissible key (CTR-UA-0079)
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKemKeyHash.selector, x.ua));
         a.setKemKey(x.ua, 0, k, _noSig());
         k = UACall.kem(x.kemPk);

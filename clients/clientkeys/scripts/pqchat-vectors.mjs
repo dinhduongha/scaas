@@ -456,7 +456,7 @@ write("keys.json", {
     "and dk; pkX = X25519(x25519Secret, 9); kemPk = 0x01 ‖ ek ‖ pkX (1,601 B); kemPkHash = keccak256(kemPk). p14: the check before " +
     'every encapsulation, run with p14.mlkemM and p14.x25519Secret; refusals by name: "wrong scheme byte" (kemPk[0] != 1), "wrong ' +
     'length" (not 1,601 B), "modulus check" (ByteEncode12(ByteDecode12(ek[0:1536])) != ek[0:1536], i.e. a 12-bit coefficient >= ' +
-    '3329; coefficients little-endian as FIPS 203), "all-zero X25519" (a low-order pkX: X25519(e, pkX) is all zero). wraps: (ctM, ' +
+    '3329; coefficients little-endian as FIPS 203), "pkX small order" (X25519(e, pkX) is all zero), as tree.json admission. wraps: (ctM, ' +
     "ssM) = ML-KEM-1024.Encaps(ek, m = mlkemM); E = X25519(x25519Secret, 9); ssX = X25519(x25519Secret, pkX); ss = SHA3-256(ssM ‖ " +
     'ssX ‖ E ‖ pkX ‖ "scaas.kem.1"); kek = HKDF-SHA-256(ikm ss, empty salt, info "scaas/pqchat/v1/wrap" ‖ sessionId ‖ epochId ‖ ' +
     "member ‖ u64be keyId ‖ 0x01 ‖ kemPkHash, 32 B); sealedKey = AES-256-GCM(kek, nonce 0^96, K, aad sessionId ‖ epochId ‖ member ‖ " +
@@ -507,14 +507,14 @@ write("keys.json", {
         }),
         error: "modulus check",
       },
-      { name: "refused: pkX = 0 (low order)", kemPk: variant((k) => k.fill(0, 1569)), error: "all-zero X25519" },
+      { name: "refused: pkX = 0 (low order)", kemPk: variant((k) => k.fill(0, 1569)), error: "pkX small order" },
       {
         name: "refused: pkX = 1 (low order)",
         kemPk: variant((k) => {
           k.fill(0, 1569);
           k[1569] = 1;
         }),
-        error: "all-zero X25519",
+        error: "pkX small order",
       },
     ],
   },
@@ -1203,11 +1203,21 @@ const coeff = (c) => {
   pk[2] = (pk[2] & 0xf0) | (c >> 8);
   return pk;
 };
+const coeffHigh = (pair, c) => {
+  const pk = baseKey.slice();
+  const o = 1 + 3 * pair;
+  pk[o + 1] = (pk[o + 1] & 0x0f) | ((c & 15) << 4);
+  pk[o + 2] = c >> 4;
+  return pk;
+};
+const rhoFf = baseKey.slice().fill(0xff, 1537, 1569);
 const hi = baseKey.slice();
 hi[1600] |= 0x80;
 const P = tr.P25519;
 const admissionRefused = [
   ["a coefficient at 3,329", coeff(3329), "modulus check", "coefficient 3,328"],
+  ["a high coefficient at 3,329", coeffHigh(0, 3329), "modulus check", "high coefficient 3,328"],
+  ["the last pair's high coefficient at 3,329", coeffHigh(511, 3329), "modulus check", "base"],
   ["scheme byte 2", concatBytes(Uint8Array.of(2), baseKey.subarray(1)), "wrong scheme byte", "base"],
   ["1,600 bytes", baseKey.subarray(0, 1600), "wrong length", "base"],
   ["1,602 bytes", concatBytes(baseKey, Uint8Array.of(0)), "wrong length", "base"],
@@ -1239,6 +1249,8 @@ const admissionAccepted = [
   ["base", baseKey],
   ["u = 9", nine],
   ["coefficient 3,328", coeff(3328)],
+  ["high coefficient 3,328", coeffHigh(0, 3328)],
+  ["the last 32 B of ek all 0xff", rhoFf],
 ].map(([name, kemPk]) => (tr.admitKemKey(kemPk), { name, kemPk: hex(kemPk), kemHash: hex(keccak_256(kemPk)) }));
 
 // fable-r3-2, R15: the base key's point shifted by a torsion point of order 4 and of order 8 is admitted, has another kemHash,

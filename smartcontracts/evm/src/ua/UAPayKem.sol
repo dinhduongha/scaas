@@ -16,7 +16,8 @@ library UAPayKem {
         if ((UAKinds.PAYMENT_KEM_FAMILIES >> f) & 1 == 0) revert IUARegistry.PaymentKemFamily(f);
     }
 
-    /// The checks after the holder's, in ZAP-0054's order: family, version unused, scheme 1, 1,601 B; the assembled key and
+    /// The checks after the holder's, in ZAP-0054's order: family, version unused, scheme 1, 1,601 B, the public
+    /// admission check (`UAKemCheck`, CTR-UA-0079); the assembled key and
     /// the record's digest the signature must sign.
     function check(bytes32 ua, uint8 f, uint64 version, IUARegistry.KemKey calldata kem)
         internal
@@ -28,6 +29,7 @@ library UAPayKem {
         if (kem.scheme != UAKinds.KEM_SCHEME_MLKEM1024_X25519) revert IUARegistry.UAKemScheme(kem.scheme);
         kemPk = UAKinds.kemPk(kem);
         if (kemPk.length != UAKinds.KEM_PK_LENGTH) revert IUARegistry.UAKemKeyLength(kemPk.length);
+        if (!UAKinds.kemAdmissible(kemPk)) revert IUARegistry.UAKemCheck();
         digest = UAKinds.paymentKemRecordDigest(ua, f, version, kemPk);
     }
 

@@ -69,7 +69,7 @@ contract PaymentKemTest is UARegistryBase {
         for (uint256 i; i < pk.length; ++i) {
             pk[i] = bytes1(uint8(uint256(keccak256(abi.encode(seed, i)))));
         }
-        pk[0] = bytes1(UAKinds.KEM_SCHEME_MLKEM1024_X25519);
+        UACall.admitted(pk);
     }
 
     function _md(bytes32 ua, uint8 f, uint64 v, bytes memory pk) internal pure returns (bytes32) {

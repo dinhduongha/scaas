@@ -22,6 +22,7 @@ import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
+import {UACall} from "../../ua/UACall.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {nid} from "../../helpers/Ids.sol";
@@ -434,7 +435,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         v = scopedNext[ua][scope]++;
         IUARegistry.KemKey memory k;
         if (kem) {
-            (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(uint256(ua) ^ v, 1568), keccak256(abi.encode(ua, scope, v)));
+            k = UACall.admitted(_blob(uint256(ua) ^ v, 1568), keccak256(abi.encode(ua, scope, v)));
         }
         r.setPqzScopedKey(ua, scope, v, pk, keccak256(hex"aa"), k, type(uint64).max, _pqAuth());
         if (pop) r.storePqzScopedPop(ua, scope, v, hex"aa");

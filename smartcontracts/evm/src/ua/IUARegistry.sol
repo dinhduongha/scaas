@@ -272,6 +272,9 @@ interface IUARegistry is IERC5267 {
     error UAKemKeyHash(bytes32 ua); // setKemKey version 0: the key does not hash to the `kemPkHash` committed at register
     error UAKemKeyLength(uint256 length); // empty, or ≠ 1,601 for scheme 1
     error UAKemScheme(uint8 scheme); // first byte of kemPk: not an enabled KEM scheme (1 only; 2 reserved)
+    /// The key fails the public check (CTR-UA-0079): an `ek` coefficient of 3,329 or more (FIPS 203 §7.2), or a `pk_X` not
+    /// canonical or of small order. After the two above, before any signature.
+    error UAKemCheck();
     /// A PQZ key without its proof hash or a proof hash without a key (`register`; a zero hash in `setPqzKey`), a proof
     /// hash of `keccak256("")` or empty proof bytes in `storePqzPop` (ruling A6-m), or proof bytes that do not hash to the
     /// (stored) `pqzPopHash`.
@@ -484,15 +487,15 @@ interface IUARegistry is IERC5267 {
     /// `kemKeyOf` follows the highest version, `UAKemKeySet`. Check order: an id this registry does not hold
     /// (`UAUnauthorized`: an unregistered id, and on gen 2 a gen-1 record, which goes to gen 1, UA8-D11) → holder
     /// (`UAKemHolder`: `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`, `fndsa1024`; never an `msig`, CTR-UA-0032) → a stored version, or version 0
-    /// not committed (`UAKemVersion`) → the key: scheme 1 (`UAKemScheme`), 1,601 B assembled (`UAKemKeyLength`) →
-    /// signature (`UAUnauthorized`; version 0: a non-empty `sig`) / version 0 the committed hash (`UAKemKeyHash`).
+    /// not committed (`UAKemVersion`) → the key: scheme 1 (`UAKemScheme`), 1,601 B assembled (`UAKemKeyLength`), the public
+    /// check (`UAKemCheck`, CTR-UA-0079) → signature (`UAUnauthorized`; version 0: a non-empty `sig`) / version 0 the committed hash (`UAKemKeyHash`).
     function setKemKey(bytes32 ua, uint64 version, KemKey calldata kem, UASig calldata sig) external;
     /// ZAP-0054 / PQP-0080 (owner 2026-11-30): the payment KEM record `version` of `(ua, family)`, written once, any order, never
     /// revoked; anyone, no fee (the signature is the authority). Any registered UA whose kind signs `uaMessage` may publish
     /// one (a Zether UA and a classical one too: `UAKemHolder` is the chat key's rule only). Checks in order: an id this
     /// generation holds (`UAUnauthorized`) → the family listed (`PaymentKemFamily`) → the version unused for `(ua, family)`
-    /// (`UAKemVersion`) → scheme 1 (`UAKemScheme`) → the assembled key 1,601 B (`UAKemKeyLength`) → `sig` over
-    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest)` (`UAUnauthorized`). Stores `kemPk ‖ sig` by
+    /// (`UAKemVersion`) → scheme 1 (`UAKemScheme`) → the assembled key 1,601 B (`UAKemKeyLength`), admitted
+    /// (`UAKemCheck`) → `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest)` (`UAUnauthorized`). Stores `kemPk ‖ sig` by
     /// `SSTORE2.writeChunks`, the key's hash and the version at the end of the publication-order list; `UAPaymentKemSet`.
     function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey calldata kem, UASig calldata sig)
         external;
@@ -529,8 +532,8 @@ interface IUARegistry is IERC5267 {
     /// version of a scope version 0's (`UAKeyData(0x0142)`) → the key repeated in any record space of the UA (`UAKeyInUse(h,
     /// ua)`) → a zero or `keccak256("")` `pqzPopHash` (`UAPqzPopHash`) → `openKem` present iff the scope's tokens have the
     /// opening on (scope 0 always; a token by one static call of its `pqzVerifyConfig()`, its `pqzOpening`) (`UAPqzOpenKem`),
-    /// then scheme 1 and 1,601 B (`UAKemScheme`, `UAKemKeyLength`) → signature (`UAUnauthorized`; another chain's record
-    /// fails here). The key is stored unproven; its `R_REG` comes by `storePqzScopedPop`. `UAPqzScopedKeyAdded`.
+    /// then scheme 1, 1,601 B and the public check (`UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`) → signature
+    /// (`UAUnauthorized`; another chain's record fails here). The key is stored unproven; its `R_REG` comes by `storePqzScopedPop`. `UAPqzScopedKeyAdded`.
     function setPqzScopedKey(
         bytes32 ua,
         address scope,
