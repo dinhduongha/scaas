@@ -656,23 +656,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _land(t); // control
     }
 
-    /// ABS-0010: the signed key version and flag, neither of them 0, each in its own word of the digest.
-    function test_auth_namedVersionAndFlag() public {
-        reg.setPqzKey(aud, 1, _pk(92), keccak256(hex"ab"), _pqAuth());
-        reg.storePqzPop(aud, 1, hex"ab");
-        IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
-        bytes memory st = _tax().taxStatement(t, aud, 1, 2, 0);
-        IPqzTaxedPayment x = _tax();
-        uint8[2][3] memory other = [[uint8(0), 2], [uint8(1), 0], [uint8(2), 1]];
-        for (uint256 i; i < 3; ++i) {
-            _authOnly(TAX_PURPOSE, _authRef(st, 1, other[i][0], other[i][1]));
-            vm.expectRevert(abi.encodeWithSelector(IPqzToken.AuthRejected.selector));
-            x.mtxConfidentialPayWithTax(t, aud, 1, 2, PROOF, _pqAuth(), "", noVerdict());
-        }
-        _authOnly(TAX_PURPOSE, _authRef(st, 1, 1, 2));
-        x.mtxConfidentialPayWithTax(t, aud, 1, 2, PROOF, _pqAuth(), "", noVerdict());
-    }
-
     // ------------------------------------------------------------------ the verdict (PTX-0021) and the proof
 
     function test_proofRejected() public {

@@ -1007,11 +1007,6 @@ def named_args(pl, node=False):
     return out
 
 
-def named_aud(a, node=False):
-    """The auditor a payment names (ABS-0001, `E.named_aud`'s three words) by its field names, as `named_args` writes integers."""
-    return {"auditorUA": hx(a[0]), "auditorKeyVersion": str(a[1]) if node else a[1], "auditorCheck": a[2]}
-
-
 def peak(c):
     """A container's memory peak since its start, in bytes (cgroup v2 `memory.peak`, read inside it)."""
     p = sh("docker", "exec", c, "cat", "/sys/fs/cgroup/memory.peak", check_rc=False) if c else None
@@ -1192,7 +1187,7 @@ def g_verdict():
 
     def cd(sig, ts, *vs):
         if sig == E.API["singleStmt"]:
-            seen["pl"], seen["named"], seen["binding"] = vs[0], vs[1:4], vs[4]
+            seen["pl"], seen["binding"] = vs[0], vs[1]
         if sig == E.API["transferSingle"]:
             seen["parts"] = vs
         return cd0(sig, ts, *vs)
@@ -1206,7 +1201,7 @@ def g_verdict():
             return E.NO_VERDICT
         epoch = int.from_bytes(E.words(E.call(t, E.cd("pqzVerifyConfig()", [])), 4)[3], "big")
         req = {"token": t, "chainId": E.CTX[0], "op": {"entry": "mtxConfidentialTransferSingle", "args": named_args(seen["pl"]),
-               **named_aud(seen["named"]), "binding": hx(seen["binding"])}, "statement": hx(stmt), "proof": hx(proof), "pqzVerifierEpoch": epoch}  # fmt: skip
+               "binding": hx(seen["binding"])}, "statement": hx(stmt), "proof": hx(proof), "pqzVerifierEpoch": epoch}  # fmt: skip
         seen["req"] = req
         code, ans = post(vurl + "/v1/pqz-verdict", req)
         seen["answer"] = (code, ans)
@@ -1226,7 +1221,7 @@ def g_verdict():
         _, data, _, _ = E.transfer(
             pq, sr, C, hs["alice"], hs["bob"], E.ZERO32, 100, False, "alice→bob 100 (direct)", send=False
         )
-        pl, *named, proof, pauth, hint, sv = seen["parts"]
+        pl, proof, pauth, hint, sv = seen["parts"]
         check(
             sv[1][1] and len(sv[1][1]) == 3309 and not sv[1][0],
             "the bundle's verifier signed: an mldsa65 UASig (3,309 B, empty keyData)",
@@ -1244,9 +1239,7 @@ def g_verdict():
         peaks_two = {svc: peak(cid(svc)) for svc in ("scaas-node", "scaas-pqz-verifier")}
         say(f"memory peaks after two verdicts at once (since the start; keystore scrypt n 2^18 r 8 p 4): {peaks_two}")
         vd = E.verdict_hashes(sv[0], E.CTX[1])[2]
-        enc = lambda s: E.cd(
-            E.API["transferSingle"], [E.TRANSFER_T] + E.PAY_T + [E.SV_T], pl, *named, proof, pauth, hint, s
-        )
+        enc = lambda s: E.cd(E.API["transferSingle"], [E.TRANSFER_T] + E.AUTH_T + [E.SV_T], pl, proof, pauth, hint, s)
         rej = "0x" + E.sel("PqzVerdictRejected()").hex()
 
         def try_call(d):
@@ -1304,14 +1297,14 @@ def g_verdict():
         E.transfer(
             pq, sr, C, hs["alice"], hs["bob"], E.ZERO32, 50, False, "alice→bob 50 (relayed)", send=False, signed=sg
         )
-        pl, *named, proof, pauth, hint, _ = seen["parts"]
-        d = E.typed_digest("UAPqzTransferSingle", (tok, E.CTX[0], E.CTX[1]), sg.e, [pl, *named, proof, pauth, hint])
+        pl, proof, pauth, hint, _ = seen["parts"]
+        d = E.typed_digest("UAPqzTransferSingle", (tok, E.CTX[0], E.CTX[1]), sg.e, [pl, proof, pauth, hint])
         ua_json = lambda s: {"keyData": hx(s[0]), "signature": hx(s[1]), "members": []}
         e = sg.e
         op = {"entry": "mtxConfidentialTransferSingle", "contract": "pqz", "token": tok,
               "envelope": {"from": hx(e[0]), "batch": str(e[1]), "nonce": str(e[2]), "validUntil": str(e[3]), "mode": e[4],
                            "relayer": E.ZERO, "fee": str(e[6]), "feeRecipient": E.ZERO},
-              "args": {"args": named_args(pl, node=True), **named_aud(named, node=True), "proof": hx(proof), "pqzAuth": ua_json(pauth), "accHint": hx(hint),
+              "args": {"args": named_args(pl, node=True), "proof": hx(proof), "pqzAuth": ua_json(pauth), "accHint": hx(hint),
                        "pqz_fee": str(E.fee_word(seen["stmt"]))},
               "auth": ua_json([b"", E.ecdsa(s3.key, d), []])}  # fmt: skip
         seen["op"] = op
@@ -1367,8 +1360,8 @@ def g_verdict():
                 send=False,
                 signed=sg2,
             )
-            pl, *named, proof, pauth, hint, sv2 = seen["parts"]
-            p4 = [pl, *named, proof, pauth, hint]
+            pl, proof, pauth, hint, sv2 = seen["parts"]
+            p4 = [pl, proof, pauth, hint]
             d2 = E.typed_digest("UAPqzTransferSingle", (tok, E.CTX[0], E.CTX[1]), sg2.e, p4)
             data2 = E.named_cd("UAPqzTransferSingle", sg2.e, p4, [b"", E.ecdsa(s3.key, d2), []], sv2)
             rc2, row = paired(E, sr, s3, tok, data2, shape)

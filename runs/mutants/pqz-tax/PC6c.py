@@ -35,8 +35,8 @@ TASKS["PC6c"] = [
         [
             (
                 _LIB,
-                "(r.other, r.part) = (main, 2 | aud | PqzCore.PART_POOL);",
-                "(r.other, r.part, r.auditorEpoch) = (main, 2 | aud | PqzCore.PART_POOL, 0);",
+                "(r.other, r.part) = (main, 2 | PqzCore.PART_POOL);",
+                "(r.other, r.part, r.auditorEpoch) = (main, 2 | PqzCore.PART_POOL, 0);",
             )
         ],
         forge(_T, "test_between_auditorReplaced_feeBlob"),

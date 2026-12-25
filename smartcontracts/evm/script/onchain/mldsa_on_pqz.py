@@ -1798,7 +1798,7 @@ def transfer(pq, sr, t, h, v, to, amount, auditor, compact, accepted):
     what = f"op 1 {h.name} v{v} → {to['ua'][:10]}… v{to['version']} ({amount})"
     if accepted is not None:
         E.check(o["accepted"] == accepted, f"{lab(t)} {what}: accepted credits {o['accepted']}")
-    named, sg = named_of(t, 1, args), sigs().single_c if compact else E.API["transferSingle"]
+    sg = sigs().single_c if compact else E.API["transferSingle"]
     n = acct(t, E.hb(to["ua"]), to["version"])["pendingCount"]
     landed(
         sr,
@@ -1806,7 +1806,7 @@ def transfer(pq, sr, t, h, v, to, amount, auditor, compact, accepted):
         1,
         o,
         stmt(t, 1, args),
-        lambda proof, sig, sv: E.cd(sg, [E.TRANSFER_T] + E.PAY_T + [E.SV_T], args, *named, proof, sig, b"", sv),
+        lambda proof, sig, sv: E.cd(sg, [E.TRANSFER_T] + E.AUTH_T + [E.SV_T], args, proof, sig, b"", sv),
         what,
     )
     E.check(acct(t, E.hb(to["ua"]), to["version"])["pendingCount"] == n + 1, f"{lab(t)} {what}: credited")

@@ -21,7 +21,7 @@ REF = 'ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainU
 # Task 15 put the same record line into spendStepB: the anchor takes spendHidden's credit call before it
 RECORD = (
     "w.salt, out, w.nullifier, c.auditorEpoch);\n"
-    "        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);"
+    "        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);"
 )
 FROM_POOL = "        _fromPool(w.feeRecipient, w.fee);\n    }\n\n    /// @notice PQP-0061: the merged hidden"
 DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
@@ -96,7 +96,7 @@ MUTANTS = [
     m("hid-entryref-omits-nf", (WD, REF, REF.replace(", nf));", "));")), "test_entryPtr_andEntryRef"),
     m(
         "hid-record-omits-epoch",
-        (WD, RECORD, RECORD.replace("c.entryAuditorMeta[ref].epoch);", "0);")),
+        (WD, RECORD, RECORD.replace("c.entryAuditorEpoch[ref]);", "0);")),
         "test_nullifierRecord_auditorEpoch",
     ),
     m(

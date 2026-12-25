@@ -469,7 +469,7 @@ contract GovBitsVectorTest is Test {
                 string.concat(
                     _one(
                         "all",
-                        "A holder can replace this token's auditor with one that consents: the new auditor reads every later transfer that names it, never an earlier one. A holder also keeps the token's list of auditors that consented, each enabled or disabled, and the auditor meant for an account or a group; a payment may name any enabled auditor of the list. Each replacement is announced on chain, takes two calls of the same holder (two uses of its grant) and applies only after {auditorDelay}, the longer of the factory's notice period and this token's grant delay; the admin can stop it at once by revoking the holder before it applies. A token without an auditor never gains one."
+                        "A holder can replace this token's auditor with one that consents: the new auditor reads every later transfer that includes the auditor, never an earlier one. Each replacement is announced on chain, takes two calls of the same holder (two uses of its grant) and applies only after {auditorDelay}, the longer of the factory's notice period and this token's grant delay; the admin can stop it at once by revoking the holder before it applies. A token without an auditor never gains one."
                     ),
                     ", ",
                     _one(

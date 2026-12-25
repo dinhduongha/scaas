@@ -4760,7 +4760,7 @@ alloy::sol! {
 
 /// The deploy with the regulated releases and the canonical `ComplianceRegistry` (`DEPLOY_REGULATED`, its admin a UA id since
 /// round 3r, CTR-GOV-0023: `COMPLIANCE_ADMIN` the native id of a contract, code set by `anvil_setCode`), a `SmartKeyAccount` of
-/// `issuer_key` as the `issuer`, and a kind-8 token with `FREEZE` whose supply is `holder`'s. No list
+/// `issuer_key` as the `issuer` (bit 5 is contract-only), and a kind-8 token with `FREEZE` whose supply is `holder`'s. No list
 /// is on: no registry read.
 async fn regulated_token(
     chain_id: u64,

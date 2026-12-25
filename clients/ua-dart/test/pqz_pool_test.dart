@@ -79,7 +79,7 @@ class _Set {
       'PqzPoolAspRoot' => pqzPoolTypedAspRoot(d, _less(v, own)),
       'PqzPoolRagequitAuth' => pqzPoolTypedRagequit(d, {'op': _less(v['op'], own), 'proof': proof}),
       'PqzAuth' => pqzPoolTypedStep1(d, {
-        'auth': _less(v, [...own, 'op', 'chainId', 'memoHash', ..._aud]),
+        'auth': _less(v, [...own, 'op', 'chainId', 'memoHash']),
         'opMemoHash': r['opMemoHash'],
         'commitment': r['commitment'],
         'delivery': r['delivery'],
@@ -100,7 +100,6 @@ class _Set {
   }
 }
 
-const _aud = ['auditorUA', 'auditorKeyVersion', 'auditorCheck'];
 final _all = [for (final s in _sets) _Set(s)];
 final _ops = (_vec('typed/typed_ops.json') as Map)['ops'] as Map;
 PoolTyped _exclusion(Map m) {
@@ -176,17 +175,13 @@ void main() {
     }
     final hid = (s.signer['custody'] as List).firstWhere((r) => r['name'] == 'A/hidden/X')['record'] as Map;
     final a = {
-      'auth': _less(hid['value'], ['op', 'chainId', 'token', 'chainUid', 'memoHash', ..._aud]),
+      'auth': _less(hid['value'], ['op', 'chainId', 'token', 'chainUid', 'memoHash']),
       'opMemoHash': hid['opMemoHash'],
       'commitment': hid['commitment'],
       'delivery': hid['delivery'],
     };
     expect(_hx(pqzPoolTypedStep1(d, a).signedDigest!), hid['digest'], reason: 'step 1');
     expect(_code(() => pqzPoolTypedStep1(d, _with(a, ['auth', 'memoHash'], hid['value']['memoHash']))), 'UAArgument');
-    // a pool deposit names no auditor (ABS-0009): the three words are the builder's zeros, never the caller's
-    for (final n in _aud) {
-      expect(_code(() => pqzPoolTypedStep1(d, _with(a, ['auth', n], hid['value'][n]))), 'UAArgument', reason: n);
-    }
     // step 1's memoHash folds the delivery's bytes (typed.json `fold`)
     for (final r in s.typed['fold']) {
       final t = pqzPoolTypedStep1(d, {
@@ -210,7 +205,7 @@ void main() {
       final hid = (s.signer['custody'] as List).firstWhere((r) => r['name'] == 'A/hidden/X')['record'] as Map;
       final ctx = (s.typed['ctx'] as List).firstWhere((r) => r['struct'] == 'PqzPoolWithdraw') as Map;
       final a = {
-        'auth': _less(hid['value'], ['op', 'chainId', 'token', 'chainUid', 'memoHash', ..._aud]),
+        'auth': _less(hid['value'], ['op', 'chainId', 'token', 'chainUid', 'memoHash']),
         'opMemoHash': hid['opMemoHash'],
         'commitment': hid['commitment'],
         'delivery': hid['delivery'],

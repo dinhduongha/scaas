@@ -3288,7 +3288,7 @@ classical twin, whose state machine this one follows word for word: [CTR-ZTH-009
 <a id="CTR-PQZ-0043"></a>**CTR-PQZ-0043** — **A holder of bit 32 replaces the auditor UA with the new auditor's signed consent,
 after `max(noticePeriod(), grantDelay)`; every audited entry keeps the auditor of its epoch; the new auditor must already hold
 the token's keys** (owner 2026-11-17: build `setAuditor` on one bit, any UA as holder, the delay, at once when it is 0, kind
-4's setter in `NormalPqzTokenQ`, since 2026-12-25 every kind's in the linked `PqzAuditorLib` (its Change); the other mechanics are controller calls, spec §4–§10, §15). On the kinds 4, 5, 12, 13
+4's setter in `NormalPqzTokenQ`; the other mechanics are controller calls, spec §4–§10, §15). On the kinds 4, 5, 12, 13
 created with bit 32:
 
 - **Entry.** `setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig consent, bytes32 chainUid_)`, the same order of

@@ -77,7 +77,7 @@ TASKS["B2"] = [
     ),
     (
         "the-view-with-binding-0",
-        [(_VS, "n.check, binding)", "n.check, B256::ZERO)")],
+        [(_VS, "abi::tax_statement_call(t, binding)", "abi::tax_statement_call(t, B256::ZERO)")],
         vs("tax_verdict_id"),
         "tax_verdict_id",
     ),

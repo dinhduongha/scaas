@@ -1123,8 +1123,6 @@ const EV_CREDITED: &str = "Credited(bytes32,uint64,uint64,bytes32)";
 const PA: &str =
     "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
 const MA: &str = "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes)";
-/// The named auditor of a payment, between its args and its proof (ABS-0010): UA, key version, check flag.
-const AUD: &str = "bytes32,uint64,uint8";
 const UA_ENV: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
 const UA_SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
 const VERDICT: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
@@ -1154,9 +1152,9 @@ fn entries() -> Vec<([u8; 4], Entry)> {
             };
             for relayed in [false, true] {
                 let sig = if relayed {
-                    format!("{n}({UA_ENV},{args},{AUD},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})")
+                    format!("{n}({UA_ENV},{args},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})")
                 } else {
-                    format!("{n}({args},{AUD},bytes,{UA_SIG},bytes,{VERDICT})")
+                    format!("{n}({args},bytes,{UA_SIG},bytes,{VERDICT})")
                 };
                 let h = keccak256(sig.as_bytes());
                 out.push((
@@ -1236,11 +1234,11 @@ fn called(a: &Args, input: &[u8], compact_token: bool) -> Result<Called, String>
         au(d, 32 * 4)?; // the mode is a uint32
         (
             32 * 8,
-            32 * 12,
+            32 * 9,
             envelope_binding(a.chain_id, &a.chain_uid, &a.token, &envelope_of(&env)?),
         )
     } else {
-        (0, 32 * 4, [0; 32])
+        (0, 32, [0; 32])
     };
     let t = ao(d, t_head)?;
     let proof = ab(d, 0, proof_head)?;
@@ -2008,7 +2006,7 @@ mod tests {
             assert_eq!(
                 d["abi"],
                 json!(format!(
-                    "{name}({UA_ENV},{args},{AUD},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})"
+                    "{name}({UA_ENV},{args},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})"
                 )),
                 "{op}"
             );

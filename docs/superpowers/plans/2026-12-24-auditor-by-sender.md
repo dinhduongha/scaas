@@ -227,7 +227,7 @@ service, which is PQZ's alone.
   or chooses an auditor.
 - **Reads by the named auditor** (3P): the guard's pending-version and scoped-key checks (`pqz_auditor`) ask for the job's
   auditor, not for `auditorUA()`; a pool job's stays the shared one.
-- **Verdicts** (3P, tested again in 3Z): only `AuditorKeyMoved` with the signed version below the current one is final. After `AuditorNotListed` or
+- **Verdicts** (3P, tested again in 3Z): only `AuditorKeyMoved` is final. After `AuditorNotListed` or
   `AuditorNotAssigned` the job is not `dead` while its bytes are valid: until `validUntil`, or its nonce spent.
 - **The indexer** (3P, 3Z) keeps the list, the assignments and each entry's auditor and flag, the last two read from the
   entry's views in state, and answers ABS-0012's three questions, each bounded and paged. A reorganised block takes its

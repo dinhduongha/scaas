@@ -291,13 +291,6 @@ contract WrappedTest is V2Fixture {
         _requireErrorsIn("GovernanceRouterLib", "GovernanceRouter");
     }
 
-    function test_pqzAuditorErrorsAreInTheFaceAbi() public view {
-        _requireErrorsIn("PqzAuditorLib", "NormalPqzToken");
-        _requireErrorsIn("PqzAuditorLib", "WrappedPqzToken");
-        _requireErrorsIn("PqzAuditorLib", "NormalPqzRegulatedToken");
-        _requireErrorsIn("PqzAuditorLib", "WrappedPqzRegulatedToken");
-    }
-
     function _requireErrorsIn(string memory libName, string memory tokName) internal view {
         (bytes4[] memory want, string[] memory names) = _errorSelectors(_artifact(libName));
         (bytes4[] memory have,) = _errorSelectors(_artifact(tokName));

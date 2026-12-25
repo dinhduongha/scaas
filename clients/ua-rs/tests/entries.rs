@@ -543,7 +543,6 @@ fn canon_unbound(kind: &str) {
     let v = ops();
     let rows = entry_rows();
     let mut checked = 0;
-    let mut seen_unbound = kind != "gov_router";
     let at_mode = |m: &Value, mode: u64, who: &str| -> Value {
         let mut m = m.clone();
         let t = if m.get("payment").is_some() {
@@ -591,14 +590,6 @@ fn canon_unbound(kind: &str) {
             !hex::encode(&b.calldata).contains("deadbeef"),
             "{name} on {kind}: an unbound value sent"
         );
-        // a row with the values a relayer sends (`unbound`, both non-zero): the same entry
-        if let Some(u) = d.get("unbound") {
-            assert_ne!(u["message"]["relayer"], json!(zero), "{name}");
-            assert_ne!(u["message"]["feeRecipient"], json!(zero), "{name}");
-            let u = entry(name, kind, &at, &u["message"], &x, &sig).unwrap();
-            assert_eq!(json!(format!("0x{}", hex::encode(&u.calldata))), d["calldata"]);
-            seen_unbound = true;
-        }
         // control: mode 3 binds both: the named relayer is sent
         let c = entry(name, kind, &at, &at_mode(m, 3, beef), &x, &sig).unwrap();
         assert!(
@@ -608,7 +599,6 @@ fn canon_unbound(kind: &str) {
         checked += 1;
     }
     assert!(checked > 0, "{kind}: no row with a fee mode");
-    assert!(seen_unbound, "{kind}: the row with an unbound value");
 }
 
 /// Refusals by name, each with its control: an unknown field, a missing one, an unknown extra, a wrong signature form.

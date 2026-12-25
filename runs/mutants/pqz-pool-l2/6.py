@@ -6,10 +6,6 @@ call 9). Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in sc
 INIT = "smartcontracts/evm/src/pqz/pool/PqzPoolInitLib.sol"
 MOCK = "smartcontracts/evm/test/pqz/helpers/PqzMock.sol"
 ENTRIES = "smartcontracts/evm/script/modules/entries.json"
-# kind 4's last pool row to the start of kind 5's list: rows of the libraries follow it (CTR-GOV-0037), the same in each kind
-_ROWS = (L.ROOT / ENTRIES).read_text()
-_NEXT = _ROWS.index('"WrappedPqzToken": [')
-_LAST_O = _ROWS[_ROWS.rindex('"group": "O"', 0, _NEXT) : _NEXT + 20]
 NMOD = "smartcontracts/evm/src/pqz/NormalPqzTokenModules.sol"
 C = "test/pqz/pool/PqzPoolCreate.t.sol"
 X = "test/pqz/pool/PqzPoolExistingSuites.t.sol"
@@ -154,8 +150,8 @@ MUTANTS = [
         [
             (
                 ENTRIES,
-                _LAST_O,
-                _LAST_O.replace('"group": "O"', '"group": "Q"', 1),
+                '"group": "O"\n   }\n  ],\n  "WrappedPqzToken": [',
+                '"group": "Q"\n   }\n  ],\n  "WrappedPqzToken": [',
             )
         ],
         "smartcontracts/evm/script/pqz/at-set.sh mutants sh -c 'python3 script/modules/gen_faces.py >/dev/null && "
