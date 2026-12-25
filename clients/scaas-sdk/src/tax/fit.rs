@@ -54,7 +54,8 @@ mod chain {
         pub reference: bool,
         /// the token's `proofStore`: 1 logs the proof, 2 keeps the public fee in a slot
         pub proof_store: u8,
-        pub epoch: u64,
+        /// the entry records its auditor in a word of its own (`entryAuditorMeta`)
+        pub auditor_word: bool,
         /// the buyer's kind
         pub signer: u16,
         /// credits the payment folds
@@ -98,7 +99,7 @@ mod chain {
                 ("pqz.reference", u64::from(f.reference)),
                 ("pqz.log", u64::from(f.proof_store == 1)),
                 ("pqz.fee-slot", u64::from(f.proof_store == 2)),
-                ("pqz.epoch", u64::from(f.epoch != 0)),
+                ("pqz.epoch", u64::from(f.auditor_word)),
                 ("pqz.credit", f.credits),
                 ("pqz.materialised", u64::from(f.materialised)),
                 ("pqz.verdict", f.verdicts),

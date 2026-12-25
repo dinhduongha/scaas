@@ -137,12 +137,13 @@ pub fn set_tax_account(c: &Fake, seller: &W, account: &W) {
     answer(c, TOKEN, taxAccountOfCall { seller }, r);
 }
 
-/// The auditor `who` of epoch 1, in mode `mode` (0: none).
+/// The auditor `who` of epoch 1, in mode `mode` (0: none), of a token created with bit 32.
 pub fn set_auditor(c: &Fake, who: &W, mode: u8) {
-    // slot 0: `auditorMode` at byte 21, the four bytes of `auditorEpoch` from byte 26
+    // slot 0: `auditorMode` at byte 21, the four bytes of `auditorEpoch` from byte 26, `auditorList` at byte 30
     let mut w = slot0(c);
     w[32 - 21 - 1] = mode;
     w[32 - 26 - 1] = u8::from(mode != 0);
+    w[32 - 30 - 1] = u8::from(mode != 0);
     put(c, TOKEN, &root(), &w);
     put(c, TOKEN, &add(&root(), 7), who);
 }

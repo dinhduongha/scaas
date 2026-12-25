@@ -140,6 +140,9 @@ pub(crate) struct About {
     pub token: [u8; 20],
     pub entry: &'static str,
     pub args: Value,
+    /// the fields of `op` the entry names beside its arguments (VS-0001): a debit's or step 1's `binding`, a burn's `amount` and
+    /// `recipient` or its `unwrap`; empty for any other entry
+    pub named: Map<String, Value>,
     pub statement: Vec<u8>,
     pub proof: Vec<u8>,
     /// the party VS-0003 lets authenticate it
@@ -373,8 +376,11 @@ impl Verdict {
 
 /// The request of `a` to `side`'s verifier (VS-0001), its authentication left out.
 pub(crate) fn request(a: &About, side: &Side, t: Times) -> Value {
+    let mut op = a.named.clone();
+    op.insert("entry".into(), a.entry.into());
+    op.insert("args".into(), a.args.clone());
     json!({"v": 1, "chainId": a.chain_id, "token": hex(&a.token), "verifier": hex(&side.ua), "pqzVerifierEpoch": side.epoch,
-        "op": {"entry": a.entry, "args": a.args}, "statement": hex(&a.statement), "proof": hex(&a.proof),
+        "op": op, "statement": hex(&a.statement), "proof": hex(&a.proof),
         "verdictValidUntil": t.valid_until.to_string(), "expiresAt": t.expires_at.to_string(), "subject": hex(&a.subject)})
 }
 
@@ -391,7 +397,7 @@ pub(crate) enum Phase {
 
 impl Life {
     /// `auth`: the `UASig` over the request ([`request`] of the same three), under the field VS-0003 names. `admitted`: the signers
-    /// that are counted; no other is ever asked. `Argument`: an entry `scaas-ua` gives no `requestId` for.
+    /// that are counted; no other is ever asked. `Argument`: an entry outside VS-0003's map, or `named` that is not the fields it names.
     pub(crate) fn new(
         a: &About,
         side: &Side,

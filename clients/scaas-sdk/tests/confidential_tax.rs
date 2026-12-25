@@ -179,7 +179,7 @@ async fn tax_payment_shown_signed_and_sent() {
     for f in p.review() {
         if let Some(k) = f.name.strip_prefix("pqzAuth.") {
             let v = match k {
-                "op" | "taxClass" => json!(f.value.parse::<u8>().unwrap()),
+                "op" | "taxClass" | "auditorCheck" => json!(f.value.parse::<u8>().unwrap()),
                 "auditorOn" => json!(f.value == "true"),
                 _ => json!(f.value),
             };
@@ -210,6 +210,38 @@ async fn tax_payment_shown_signed_and_sent() {
     assert!(ok(&scaas_ua::pqz_tax_auth_purpose_tag()));
     assert!(!ok(&scaas_ua::purpose_tag("zether-auth").unwrap()));
     assert!(!ok(&scaas_ua::purpose_tag("metatx").unwrap()));
+}
+
+/// An audited payment names its auditor (CTR-GOV-0037): the token's shared one, the version of its key the copy is encrypted to and no
+/// check of an assignment asked, the same in the statement the buyer signs and in the job; zeros without a copy.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_payment_names_the_auditor() {
+    let w = one_node().await;
+    let none = pay(&w, w.pay("a")).await.unwrap();
+    w.all(|c| {
+        set_auditor(c, &ua(4), 1);
+        set_party(c, &ua(4), KIND, 4, 3);
+    });
+    let audited = pay(&w, w.pay("b")).await.unwrap();
+    assert_eq!(of(&audited, "payment.auditorKeyVersion"), "3");
+    for (p, who, version) in [(none, ZERO.to_string(), "0"), (audited, hx(&ua(4)), "3")] {
+        let words = [
+            ("auditorUA", &*who),
+            ("auditorKeyVersion", version),
+            ("auditorCheck", "0"),
+        ];
+        for (k, v) in words {
+            assert_eq!(of(&p, k), v, "{k}");
+            assert_eq!(of(&p, &format!("pqzAuth.{k}")), v, "pqzAuth.{k}");
+        }
+    }
+    let mut r = w.pay("c");
+    r.batch = "1".into();
+    let b = job(&w, pay(&w, r).await.unwrap()).await;
+    let a = &b["op"]["args"];
+    assert_eq!(a["auditorUA"], json!(hx(&ua(4))));
+    assert_eq!(a["auditorKeyVersion"], json!("3"));
+    assert_eq!(a["auditorCheck"], json!(0));
 }
 
 /// The mode is the issuer's word, which the four words do not always tell: a T2 class of two equal rates is shown as a T2.
@@ -298,6 +330,8 @@ async fn tax_rebuild_after_change_fresh_salt() {
         ("TaxTermsMismatch()", 0),
         ("FeeFloorMismatch()", 0),
         ("ConfTaxClassRetired(uint8)", 1),
+        ("AuditorNotListed(bytes32)", 1),
+        ("AuditorKeyMoved(bytes32,uint64,uint64)", 3),
     ]
     .into_iter()
     .enumerate()
@@ -436,6 +470,7 @@ async fn tax_fit_before_the_proof() {
         |p| {
             p.gas.base = [
                 "pqz.000",
+                "pqz.001",
                 "pqz.100",
                 "pqz.010",
                 "pqz.reference",
@@ -476,6 +511,10 @@ async fn tax_fit_before_the_proof() {
     assert_eq!(w.asked::<confTaxClassesCall>(), reads);
     assert_eq!(f.block_gas_limit, 20_000_000);
     assert!(f.total_gas > f.block_gas_limit && f.regular_gas <= f.regular_cap.unwrap());
+    // an audited payment of a token with an auditor list writes its auditor's word (ABS-0008), one part more
+    w.all(|c| set_auditor(c, &ua(4), 1));
+    let a = w.s.confidential().pqz_tax_fit(over("d")).await;
+    assert_eq!(a.unwrap().unwrap().total_gas, f.total_gas + 26_000_000);
 }
 
 /// A signed invoice of 100 at 10 %, its reference `(5a…, 9a…)`.
@@ -765,7 +804,7 @@ async fn tax_received_reads_the_landed_call() {
         .unwrap();
     let word = |v: u8| alloy::primitives::B256::with_last_byte(v);
     let entry = alloy::primitives::B256::repeat_byte(7);
-    let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0].map(word);
+    let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
     let answer_entry = [&at.into_word()[..], &view.concat()].concat();
     answer(c, TOKEN, taxedEntryCall { entryRef: entry }, answer_entry);
     let ev = ConfidentialPaymentTaxed {

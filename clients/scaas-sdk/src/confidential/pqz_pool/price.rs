@@ -157,8 +157,8 @@ pub(crate) struct Asked<'a> {
     pub auth: &'a [usize],
     /// `Limits::verdict_margin_secs`
     pub margin: u64,
-    /// this build makes a request in ABI (`scaas-ua` encodes one only for its `requestId` today); without it a signer whose result fits
-    /// no JSON answer is not counted, before anything is sent
+    /// this build sends a request in ABI (`scaas-ua` encodes one, `pqz_request_abi`; nothing here sends it yet); without it a signer whose
+    /// result fits no JSON answer is not counted, before anything is sent
     pub abi: bool,
 }
 
@@ -288,8 +288,9 @@ pub(crate) enum Later {
         excluded: bool,
         rooted: bool,
     },
-    /// step B. `epoch`: [`epoch_word`]
-    StepB { fee: bool, epoch: bool },
+    /// step B. `auditor`: it writes `entryAuditorMeta`, for a payout with the auditor's copy on a token created with bit 32, whatever
+    /// the epoch step A records (ABS-0008)
+    StepB { fee: bool, auditor: bool },
     /// the link; `after_step_a`, else after a public withdraw
     Link {
         after_step_a: bool,
@@ -318,7 +319,7 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
             frontier + association + 1
         }
         // the spend log and the recipient's queue header; a fee's recipient and the pool account's balance
-        Later::StepB { fee, epoch } => 2 + 2 * u64::from(fee) + u64::from(epoch),
+        Later::StepB { fee, auditor } => 2 + 2 * u64::from(fee) + u64::from(auditor),
         Later::Link {
             after_step_a,
             fee,
@@ -328,17 +329,6 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
             1 + paid + u64::from(paid > 0)
         }
     }
-}
-
-/// Whether step B writes `entryAuditorEpoch`: by the epoch the landed step A recorded, or before it by any a landing may record (the
-/// auditor can still be replaced, or was). `audited`: the payout carries the auditor's copy.
-pub(crate) fn epoch_word(
-    audited: bool,
-    replaceable: bool,
-    now: u64,
-    recorded: Option<u64>,
-) -> bool {
-    audited && recorded.map_or(replaceable || now != 0, |e| e != 0)
 }
 
 /// A member with what its signature adds to a transaction: the bytes of its `MemberSig` and its check.

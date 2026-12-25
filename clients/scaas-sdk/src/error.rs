@@ -296,6 +296,9 @@ pub const SHARED_CODES: &[&str] = &[
     "ArweaveItem",
     // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
     "PqzOpeningUnsupported",
+    // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
+    "ProofNotValid",
+    "HandoffMismatch",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -316,6 +319,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::ArweaveItem => SdkError::ArweaveItem,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            // PQP-0104: one name whichever of the two checked the handed proof or handoff
+            scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
+            scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,
             e => SdkError::Ua(e),
         }
     }

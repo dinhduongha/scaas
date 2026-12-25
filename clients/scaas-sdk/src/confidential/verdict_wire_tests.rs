@@ -40,10 +40,17 @@ fn sdk_body(v: &Value) -> Value {
         "auditorKeyVersion",
         "auditorCheck",
     ];
-    let rest: Map<_, _> = named
+    let mut rest: Map<_, _> = named
         .iter()
         .filter_map(|k| Some((k.to_string(), v.get(*k)?.clone())))
         .collect();
+    // a `uint8` is a JSON number in the SDK's own message
+    if let Some(n) = rest
+        .get("auditorCheck")
+        .map(|n| s(n).parse::<u8>().unwrap())
+    {
+        rest.insert("auditorCheck".into(), n.into());
+    }
     let args = v["args"].as_object().unwrap().clone();
     let r = PqzVerdictRequest {
         chain: "local".into(),

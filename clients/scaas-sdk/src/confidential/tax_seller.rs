@@ -32,6 +32,7 @@ mod abi {
         struct TaxedBlobView {
             uint8 part; bool opening; bool auditorOn; bool feeLeg; bool envelope0; bool envelope1; bool sealedRef;
             uint8 taxClass; uint32 auditorEpoch; bytes32 auditorUA; address other; bool pool; bool feeShared;
+            bool shared; uint8 auditorCheck;
         }
         event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee,
             bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
@@ -93,6 +94,8 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
 bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
 const ENVELOPE: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
 const SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
+/// The auditor's words between the arguments and the proof (CTR-GOV-0037).
+const AUDITOR: &str = "bytes32,uint64,uint8";
 const VERDICT: &str = "(address,uint256,bytes32,bytes32,bytes32,uint32,uint64)";
 
 /// The class and words a landed call of the token's own entry carried, when it is the call that made the blob of `salt`: the
@@ -104,9 +107,11 @@ fn of_call(input: &[u8], salt: &[u8; 16]) -> Option<(u8, TaxWords)> {
     };
     let (called, body) = input.split_at_checked(4)?;
     let is = |types: String| selector(types).starts_with(called);
-    let head = if is(format!("{ARGS},bytes,{SIG},bytes")) {
+    let head = if is(format!("{ARGS},{AUDITOR},bytes,{SIG},bytes")) {
         0
-    } else if is(format!("{ENVELOPE},{ARGS},bytes,{SIG},bytes,{SIG}")) {
+    } else if is(format!(
+        "{ENVELOPE},{ARGS},{AUDITOR},bytes,{SIG},bytes,{SIG}"
+    )) {
         8 * 32
     } else {
         return None;

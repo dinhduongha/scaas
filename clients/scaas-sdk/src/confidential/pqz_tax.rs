@@ -178,9 +178,10 @@ fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, salts: &[St
         })
 }
 
-/// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: a key or an auditor
-/// replaced since is refused as a statement the buyer did not sign, and so is a debit that landed in between.
-const CHANGED: [&str; 9] = [
+/// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: an auditor or its key
+/// replaced since is refused by name, another party's key as a statement the buyer did not sign, and so is a debit that landed in
+/// between.
+const CHANGED: [&str; 11] = [
     "AuthRejected()",
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
@@ -190,6 +191,8 @@ const CHANGED: [&str; 9] = [
     "StaleKeyVersion(bytes32,uint64,uint64)",
     "AuditorForbidden()",
     "AuditorRequired()",
+    "AuditorNotListed(bytes32)",
+    "AuditorKeyMoved(bytes32,uint64,uint64)",
 ];
 
 /// Whether `row`'s last refusal names a changed value, as the endpoint or the gateway decoded it or by its selector.
@@ -474,7 +477,6 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         2 => r.audited,
         _ => true,
     };
-    let epoch = super::pqz::field(&words.slot0, "auditorEpoch");
     let account = |k: &str, f: &dyn Fn(&Value) -> u64| words.words.get(k).map_or(0, f);
     let form = crate::tax::fit::TaxForm {
         opening: false,
@@ -484,7 +486,8 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         reference: false,
         signer: crate::op::quote::key_kind(sdk, &r.signer, None).await?,
         proof_store: record.read.proof_store,
-        epoch,
+        // ABS-0008: written for every audited entry of a token created with bit 32, by which alone an epoch moves
+        auditor_word: audited && super::pqz::field(&words.slot0, "auditorList") != 0,
         credits: account("pending", &|v| v.as_array().map_or(0, |a| a.len() as u64)),
         materialised: account("accWords", &|v| {
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))
@@ -608,6 +611,13 @@ async fn build(
     let mut message = Map::new();
     message.insert("from".into(), json!(hex(&shown.from)));
     message.insert("args".into(), args);
+    // CTR-GOV-0037: the auditor of the copy, its key's version and no check of an assignment asked, as the builder signs them
+    message.insert("auditorUA".into(), json!(hex(&shown.auditor)));
+    message.insert(
+        "auditorKeyVersion".into(),
+        json!(shown.auditor_key_version.to_string()),
+    );
+    message.insert("auditorCheck".into(), json!(0));
     message.insert("proof".into(), json!(hex(proven.proof())));
     message.insert("accHint".into(), json!("0x"));
     put_envelope(&mut message, &r.batch, &r.envelope);
@@ -630,6 +640,10 @@ async fn build(
         own("payment.hiddenFee", shown.hidden_fee.to_string()),
         own("payment.hiddenFeePayee", hex(&shown.fee_payee)),
         own("payment.auditor", hex(&shown.auditor)),
+        own(
+            "payment.auditorKeyVersion",
+            shown.auditor_key_version.to_string(),
+        ),
     ];
     for ua in &shown.pay_no_readers {
         review.push(own("payment.payNoReader", hex(ua)));

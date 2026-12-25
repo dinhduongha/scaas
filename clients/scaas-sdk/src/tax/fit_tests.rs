@@ -75,7 +75,7 @@ const FULL: TaxForm = TaxForm {
     envelopes: 0,
     reference: true,
     proof_store: 0,
-    epoch: 0,
+    auditor_word: false,
     signer: 0,
     credits: 0,
     materialised: false,
@@ -154,7 +154,10 @@ fn tax_fit_signer_at_the_boundary() {
             proof_store: 2,
             ..FULL
         },
-        TaxForm { epoch: 1, ..FULL },
+        TaxForm {
+            auditor_word: true,
+            ..FULL
+        },
         TaxForm { credits: 1, ..FULL },
         TaxForm {
             materialised: true,

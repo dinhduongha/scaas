@@ -482,8 +482,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which asks what the payment asks
   now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
   node learns and guarantee nothing.
-- **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee and the tax
-  account before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+- **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee, the tax
+  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
   refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
@@ -515,9 +515,11 @@ chain at one block, a request's times and life, the action per answer, the verdi
 result held only once its signature verifies (a part here, a single key's verdict by `requireAuthorized`), the assembly of an
 `msig`'s parts, `requireAuthorized` asked before use
 ([PQP-0097](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0097) to
-[PQP-0105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0105)). Not built: a request in ABI and the
-`requestId` of an entry its own `pqzAuth` or `poolAuth` authenticates (`ua-rs` offers neither, so such a request is
-refused and a signer whose result fits no JSON answer is not counted), the verdict of a taxed payment (its id is the token's tax
+[PQP-0105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0105)). A request holds the fields its
+entry names beside its arguments (`binding`, a burn's `amount` and `recipient` or its `unwrap`), so every entry of
+[VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s map has its `requestId`. Not built: sending
+a request in ABI (`ua-rs` encodes it, `pqz_request_abi`; a signer whose result fits no JSON answer is not counted), the
+verdict of a taxed payment (its id is the token's tax
 id, which the client does not read yet), the signers' configuration in the chain profile.
 
 **Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;

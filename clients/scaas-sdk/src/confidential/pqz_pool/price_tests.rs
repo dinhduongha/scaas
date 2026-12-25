@@ -272,7 +272,7 @@ fn continuation_prices_reachable_slots() {
         195_840,
         "64 of the 66 path words"
     );
-    let b = |fee, epoch| fresh_slots(Later::StepB { fee, epoch }) * CHAIN.slot;
+    let b = |fee, auditor| fresh_slots(Later::StepB { fee, auditor }) * CHAIN.slot;
     assert_eq!((b(false, false), b(true, false)), (195_840, 391_680));
     assert_eq!(b(false, true) - b(false, false), CHAIN.slot);
     let link = |after_step_a, fee, link_fee| {
@@ -288,11 +288,6 @@ fn continuation_prices_reachable_slots() {
     );
     assert_eq!(link(true, true, true) - link(true, false, false), 293_760);
     assert_eq!(link(true, true, false), 293_760);
-    // the epoch word: a replacement can still apply, or did; never on a token that gave it up at epoch 0
-    let before = |replaceable, now| epoch_word(true, replaceable, now, None);
-    assert!(before(true, 0) && before(false, 1) && !before(false, 0));
-    assert!(epoch_word(true, false, 0, Some(1)) && !epoch_word(true, true, 5, Some(0)));
-    assert!(!epoch_word(false, true, 1, None), "no auditor's copy");
 }
 
 fn one(entry: Entry, later: Later) -> [Continuation; 1] {
@@ -340,10 +335,10 @@ fn one_slot_over_the_block_refuses_before_the_first_step() {
         "AnonDepositUnavailable"
     );
     assert!(deposit(&step1, false, &priced(&k, &at(room)), &at(room)).is_ok());
-    // the auditor's epoch word of a step B, and a token that gave up replacement at epoch 0
-    let word = |replaceable| Later::StepB {
+    // the auditor's word of a step B on a token created with an auditor list, and one created without
+    let word = |auditor| Later::StepB {
         fee: false,
-        epoch: epoch_word(true, replaceable, 0, None),
+        auditor,
     };
     let k = one(Entry::StepB, word(true));
     let limit = total(&k) - 1;

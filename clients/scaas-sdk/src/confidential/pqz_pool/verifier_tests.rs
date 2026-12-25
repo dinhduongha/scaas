@@ -207,6 +207,7 @@ fn about() -> About {
         entry: "mtxPoolDepositComplete",
         args: json!({"n": {"chainUid": hex(&UID), "token": hex(&TOKEN), "depositNo": "17", "leaf": digest,
             "validUntilBlock": "1000000"}}),
+        named: Map::new(),
         statement: vec![0x5a; 64],
         proof: vec![0xb9; 64],
         subject: [0x21; 32],
@@ -835,29 +836,61 @@ async fn store_row_put_45s_before_expiry_no_dispatch_then_replacement() {
     }
 }
 
-/// VWF-0006: a request built from a row's values is that row, field for field.
+/// VWF-0006, VS-0001: a request built from a row's values is that row, field for field, for every entry a verifier is asked about, and has
+/// the row's `requestId`; an entry's request without the fields it names has none.
 #[test]
 fn a_request_carries_each_value_under_its_own_name() {
-    let row = lean()["requests"][0]["body"].clone();
-    let bytes = |v: &Value| crate::op::unhex(v.as_str().unwrap()).unwrap();
-    let word = |k: &str| -> W { bytes(&row[k]).try_into().unwrap() };
-    let secs = |k: &str| row[k].as_str().unwrap().parse::<u64>().unwrap();
-    let mut side = Quorum::new(1, &[1], 0, 1).side;
-    side.ua = word("verifier");
-    side.epoch = row["pqzVerifierEpoch"].as_u64().unwrap() as u32;
-    let a = About {
-        chain_id: row["chainId"].as_u64().unwrap(),
-        token: bytes(&row["token"]).try_into().unwrap(),
-        entry: "mtxPoolDepositComplete",
-        args: row["op"]["args"].clone(),
-        statement: bytes(&row["statement"]),
-        proof: bytes(&row["proof"]),
-        subject: word("subject"),
-    };
-    let t = t(secs("expiresAt"), secs("verdictValidUntil"));
-    let mut got = request(&a, &side, t);
-    got["requestSig"] = row["requestSig"].clone();
-    assert_eq!(got, row);
+    let path = "/../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json";
+    let typed = std::fs::read_to_string([env!("CARGO_MANIFEST_DIR"), path].concat()).unwrap();
+    let typed: Value = serde_json::from_str(&typed).unwrap();
+    let wire = typed["verifyWire"].as_array().unwrap().iter();
+    let (lean, mut entries) = (lean(), BTreeSet::new());
+    let service = lean["requests"].as_array().unwrap();
+    let rows = wire.map(|w| (&w["request"], &w["requestId"]));
+    for (row, id) in rows.chain(service.iter().map(|l| (&l["body"], &l["requestId"]))) {
+        let bytes = |v: &Value| crate::op::unhex(v.as_str().unwrap()).unwrap();
+        let word = |k: &str| -> W { bytes(&row[k]).try_into().unwrap() };
+        let secs = |k: &str| row[k].as_str().unwrap().parse::<u64>().unwrap();
+        let mut side = Quorum::new(1, &[1], 0, 1).side;
+        side.ua = word("verifier");
+        side.epoch = row["pqzVerifierEpoch"].as_u64().unwrap() as u32;
+        let mut named = row["op"].as_object().unwrap().clone();
+        let entry = named.remove("entry").unwrap().as_str().unwrap().to_owned();
+        let a = About {
+            chain_id: row["chainId"].as_u64().unwrap(),
+            token: bytes(&row["token"]).try_into().unwrap(),
+            entry: entry.clone().leak(),
+            args: named.remove("args").unwrap(),
+            named,
+            statement: bytes(&row["statement"]),
+            proof: bytes(&row["proof"]),
+            subject: word("subject"),
+        };
+        let t = t(secs("expiresAt"), secs("verdictValidUntil"));
+        let mut got = request(&a, &side, t);
+        assert_eq!(hex(&pqz_request_id(&got).unwrap()), *id, "{entry}");
+        if !a.named.is_empty() {
+            let bare = About {
+                named: Map::new(),
+                ..a.clone()
+            };
+            assert!(
+                pqz_request_id(&request(&bare, &side, t)).is_err(),
+                "{entry}"
+            );
+        }
+        for auth in ["pqzAuth", "poolAuth", "requestSig"] {
+            if let Some(sig) = row.get(auth) {
+                got[auth] = sig.clone();
+            }
+        }
+        assert_eq!(got, *row, "{entry}");
+        entries.insert(entry);
+    }
+    assert_eq!(entries.len(), 16);
+    // VS-0007: the binary form the service reads is `ua-rs`'s
+    let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&service[0]["body"]).unwrap();
+    assert_eq!(hex(&abi), service[0]["abi"]);
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read
