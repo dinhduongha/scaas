@@ -599,7 +599,7 @@ pub(crate) fn holder(
     signer: &KeyRef,
     version: u64,
 ) -> Result<(W, (Arc<OpenSeed>, PqzKey)), SdkError> {
-    let (ua, s, (account, index)) = holder_ua(sdk, signer)?;
+    let (ua, s, account, index) = holder_ua(sdk, signer)?;
     let k = s.wallet.pqz_key_version(account, index, version)?;
     Ok((ua, (s, k)))
 }
@@ -608,7 +608,7 @@ pub(crate) fn holder(
 pub(crate) fn holder_ua(
     sdk: &Sdk,
     signer: &KeyRef,
-) -> Result<(W, Arc<OpenSeed>, (u32, u32)), SdkError> {
+) -> Result<(W, Arc<OpenSeed>, u32, u32), SdkError> {
     let KeyRef::Ua {
         seed,
         kind,
@@ -627,7 +627,7 @@ pub(crate) fn holder_ua(
         .ua_key(*kind, *account, *index)?
         .ua()
         .ok_or(SdkError::Argument)?;
-    Ok((ua, s, (*account, *index)))
+    Ok((ua, s, *account, *index))
 }
 
 /// `cmd` of the PQZ facade on `req`, off the async workers under `Limits::max_concurrent_heavy`, the seed kept open meanwhile.

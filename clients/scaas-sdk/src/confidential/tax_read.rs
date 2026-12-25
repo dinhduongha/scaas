@@ -730,7 +730,7 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (ua, seed, _) = holder_ua(&sdk, &signer)?;
+                let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
                 let to = w32(&payee)?;
                 let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
                 let mut r = r.ok_or(SdkError::Argument)?;
@@ -784,7 +784,7 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (ua, seed, _) = holder_ua(&sdk, &signer)?;
+                let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
                 let to = w32(&payee)?;
                 let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
                 let mut r = r.ok_or(SdkError::Argument)?;
