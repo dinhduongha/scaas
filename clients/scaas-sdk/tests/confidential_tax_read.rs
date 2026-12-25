@@ -346,19 +346,27 @@ async fn tax_read_incomplete() {
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_read_batch() {
     let w = one_node().await;
+    // below the payee, so that an order which starts with the payee is not the sorted one
+    let mut low = ua(4);
+    low[0] = 0;
+    assert!(low < ua(0));
     w.all(|c| {
+        set_party(c, &low, KIND, 4, 1);
         set_tax_account(c, &ua(3), &ua(2));
-        set_tax_account(c, &ua(4), &ua(3));
+        set_tax_account(c, &low, &ua(3));
     });
     let mut r = w.pay("a");
-    r.read_with = vec![hx(&ua(4)), hx(&ua(0)), hx(&ua(3))];
+    r.read_with = vec![hx(&ua(3)), hx(&ua(0)), hx(&low)];
     pay(&w, r).await.unwrap();
-    let sorted = |of: &[u32]| {
-        let mut v: Vec<_> = of.iter().map(|i| hx(&ua(*i))[2..].to_string()).collect();
+    let sorted = |of: &[W]| {
+        let mut v: Vec<_> = of.iter().map(|u| hx(u)[2..].to_string()).collect();
         v.sort();
         v
     };
-    let (sellers, keys) = (sorted(&[0, 3, 4]), sorted(&[0, 2, 3, 4]));
+    let (sellers, keys) = (
+        sorted(&[ua(0), ua(3), low]),
+        sorted(&[ua(0), ua(2), ua(3), low]),
+    );
     assert_eq!(w.args::<taxAccountOfCall>(), sellers);
     assert_eq!(w.args::<pqzKeyOfCall>(), keys);
     let cf = w.s.confidential();
