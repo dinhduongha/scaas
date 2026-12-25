@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! VWF-0006, VWF-0007: the SDK's verdict request and its answer reader against `smartcontracts/vectors/pqz/verdict_wire.json`,
 //! which the verifier service writes from its own code. UNAUDITED.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::*;
 
 const FILE: &str = include_str!("../../../../smartcontracts/vectors/pqz/verdict_wire.json");

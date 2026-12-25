@@ -11,6 +11,8 @@ pub mod chain;
 pub mod http;
 mod key;
 #[cfg(test)]
+mod lean;
+#[cfg(test)]
 mod wire;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

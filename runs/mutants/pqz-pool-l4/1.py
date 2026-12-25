@@ -9,7 +9,7 @@ TASKS["1"] = [
         "sdk-sends-p-as-string",
         [(_V, 'for k in ["p", "keyVersion"] {', 'for k in ["keyVersion"] {')],
         sdk_test("--lib sdk_request_equals_a_request_row"),
-        "core L0 G-3",
+        "sdk_request_equals_a_request_row",
     ),
     (
         "reader-chainid-number-only",

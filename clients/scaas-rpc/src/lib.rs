@@ -43,6 +43,8 @@ pub mod sui;
 pub mod tls;
 #[cfg(feature = "ton")]
 pub mod ton;
+#[cfg(feature = "node-client")]
+pub mod verify;
 
 pub use endpoint::{
     Class, Endpoint, EndpointAuth, Fanout, Label, ListConfig, NodeList, Policy, Purpose, Secret,

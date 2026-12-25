@@ -50,7 +50,7 @@ struct Raw {
 }
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
-fn slot_of(label: &str) -> (W, usize, usize) {
+pub(super) fn slot_of(label: &str) -> (W, usize, usize) {
     let r = STATE_LAYOUT
         .iter()
         .find(|r| r.0 == label)

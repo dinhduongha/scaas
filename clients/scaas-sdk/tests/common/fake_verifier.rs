@@ -20,6 +20,12 @@ pub fn rows(section: &str) -> Vec<Value> {
     f[section].as_array().unwrap().clone()
 }
 
+/// The routes VS-0020 specifies and the service does not serve yet (VWF-0012).
+pub fn lean() -> Value {
+    let f: Value = serde_json::from_str(FILE).unwrap();
+    f["lean"].clone()
+}
+
 /// The request row `name`'s body.
 pub fn request(name: &str) -> Value {
     let r = rows("requests").into_iter().find(|r| r["name"] == name);

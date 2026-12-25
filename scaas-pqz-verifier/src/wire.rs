@@ -3,7 +3,8 @@
 //! VWF-0001 to VWF-0005): what this service reads and writes, for the clients that call it. The file is regenerated here from
 //! the door's own decode path ([`decode_bytes`], [`Plan::of`]) and serializer and compared byte for byte on every test run;
 //! `SCAAS_PQZ_VERIFIER_WRITE_WIRE=1` writes it. A named case that does not come out as named stops the generator (VWF-0004).
-//! Tests only: nothing here is in the service. UNAUDITED.
+//! The file's `lean` section is the routes VS-0020 specifies and the service does not serve yet, written by [`crate::lean`] over
+//! clientkeys' and forge's known answers (VWF-0012). Tests only: nothing here is in the service. UNAUDITED.
 
 use alloy::primitives::{Address, Bytes, FixedBytes, B256, U256};
 use axum::response::IntoResponse;
@@ -23,7 +24,11 @@ const PATH: &str = concat!(
 );
 /// forge's known answers, read by this path at every set of the build (VWF-0004).
 const VERDICTS: &str = include_str!("../../smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json");
+/// clientkeys' known answers of the lean request: its bodies and their `requestId`s.
+const SIGNER: &str =
+    include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json");
 const VERDICT: &str = "/v1/pqz-verdict";
+const VERIFY: &str = "/v1/pqz-verify";
 const PROBE: &str = "/v1/pqz-verdict/probe";
 const CHAIN: u64 = 22779;
 
@@ -349,6 +354,104 @@ fn keys(body: &str) -> Vec<String> {
     v.as_object().unwrap().keys().cloned().collect()
 }
 
+/// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, and a step 2's in ABI too; each outcome and
+/// the pending answer in both encodings; every code with its status.
+fn lean() -> Value {
+    use crate::lean::{
+        note_in, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
+    };
+    let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
+    let signer: Value = serde_json::from_str(SIGNER).unwrap();
+    let mut requests = vec![];
+    for r in signer["verifyRequests"].as_array().unwrap() {
+        let mut body = r["request"].clone();
+        body["requestSig"] = json!({"keyData": "0x", "signature": x(0x77, 65), "members": []});
+        serde_json::from_value::<Request>(body.clone())
+            .unwrap_or_else(|e| panic!("{}: {e}", r["name"]));
+        let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
+        if r["class"] == "poolNoteIn" {
+            let (abi, id) = note_in(&row["body"]).unwrap();
+            assert_eq!(json!(id), r["requestId"], "clientkeys' own encoding");
+            row["abi"] = hex(&abi).into();
+        }
+        requests.push(row);
+    }
+    let v: Value = serde_json::from_str(VERDICTS).unwrap();
+    let t = |v: &Value| v.as_str().unwrap().to_owned();
+    let row = &v["rows"][0];
+    let verdict = Verdict {
+        token: t(&v["domain"]["verifyingContract"]).parse().unwrap(),
+        chainId: U256::from(v["domain"]["chainId"].as_u64().unwrap()),
+        proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
+        statementHash: t(&row["statementHash"]).parse().unwrap(),
+        proofHash: t(&row["proofHash"]).parse().unwrap(),
+        pqzVerifierEpoch: row["pqzVerifierEpoch"].as_u64().unwrap() as u32,
+        validUntil: row["validUntil"].as_u64().unwrap(),
+    };
+    let signature: Bytes = t(&row["signature"]).parse().unwrap();
+    let (writer, id) = (
+        t(&v["verifierUA"]).parse().unwrap(),
+        B256::repeat_byte(0x1d),
+    );
+    let outcomes = [
+        (
+            "verdict",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::new(),
+                signature: signature.clone(),
+            },
+        ),
+        (
+            "verdict/key-data",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::from(vec![0x4b; 96]),
+                signature: signature.clone(),
+            },
+        ),
+        (
+            "part",
+            Outcome::Part {
+                verdict: verdict.clone(),
+                index: 3,
+                sig: signature.clone(),
+            },
+        ),
+        (
+            "refusal",
+            Outcome::Refusal {
+                code: "VERDICT_ZERO",
+                detail: "the proof does not verify",
+            },
+        ),
+    ];
+    let answers: Vec<Value> = outcomes
+        .iter()
+        .map(|(name, o)| {
+            let values = match o {
+                Outcome::Verdict { key_data, signature, .. } => json!({"keyData": key_data.named(), "signature": signature.named()}),
+                Outcome::Part { index, sig, .. } => json!({"index": index.to_string(), "sig": sig.named()}),
+                Outcome::Refusal { code, .. } => json!({"code": code}),
+            };
+            json!({"name": name, "route": VERIFY, "status": 200, "requestId": id.named(), "writer": B256::named(&writer),
+                "values": values, "text": result_json(id, writer, o), "abi": hex(&result_abi(id, writer, o))})
+        })
+        .collect();
+    let errors: Vec<Value> = CODES
+        .iter()
+        .map(|(c, s)| json!({"error": c, "status": s, "keys": ["error", "code", "detail"]}))
+        .collect();
+    json!({
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); request rows from pqz-pool/n2304-kmax4096/typed-signer.json",
+        "counts": {"requests": requests.len(), "answers": answers.len(), "errorBodies": errors.len()},
+        "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
+            "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),
+            "pqzVerifierEpoch": verdict.pqzVerifierEpoch.named(), "validUntil": verdict.validUntil.named()},
+        "requests": requests, "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors,
+    })
+}
+
 async fn generate() -> Value {
     let mut requests_ = vec![];
     for (name, route, body) in requests() {
@@ -403,6 +506,7 @@ async fn generate() -> Value {
         "verifierUA": serde_json::from_str::<Value>(VERDICTS).unwrap()["verifierUA"],
         "counts": {"requests": requests_.len(), "requestRefusals": refusals.len(), "answers": answers_.len(),
             "errorBodies": errors.len()},
+        "lean": lean(),
         "requests": requests_, "requestRefusals": refusals, "answers": answers_, "errorBodies": errors,
     })
 }

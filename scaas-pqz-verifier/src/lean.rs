@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The wire of the lean routes (VS-0001, VS-0007, VS-0010, VS-0020): the request's head decoded strictly, a step 2's request in ABI,
+//! a result written in both encodings, the routes' codes and statuses. SPECIFIED: no route serves it yet; the generator of
+//! `pqz/verdict_wire.json` writes the file's `lean` rows with it (VWF-0012), and the round that builds the routes takes it over and
+//! answers the same rows. Its independent known answers are clientkeys' (`pqz-pool/<set>/typed-signer.json`). UNAUDITED.
+
+use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
+use alloy::sol_types::SolValue;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+alloy::sol! {
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Digest { uint256 w0; uint256 w1; }
+    #[derive(Debug, Default)]
+    struct NoteIn { bytes32 chainUid; address token; uint64 depositNo; Digest leaf; uint64 validUntilBlock; }
+    #[derive(Debug, Default)]
+    struct NoteInArgs { NoteIn n; }
+    #[derive(Debug, Default)]
+    struct Unwrap { address underlying; bytes32 recipient; uint256 amount; uint256 minOut; }
+    #[derive(Debug, Default)]
+    struct Op { string entry; NoteInArgs args; bytes32 binding; uint256 amount; bytes32 recipient; Unwrap unwrap; }
+    #[derive(Debug, Default)]
+    struct Inner { uint16 index; bytes sig; }
+    #[derive(Debug, Default)]
+    struct Member { uint16 index; Inner[] members; bytes sig; }
+    #[derive(Debug, Default)]
+    struct Sig { bytes keyData; bytes signature; Member[] members; }
+    #[derive(Debug, Default)]
+    struct RequestWire {
+        uint8 v; uint256 chainId; address token; bytes32 verifier; uint32 pqzVerifierEpoch; Op op; bytes statement; bytes proof;
+        uint64 verdictValidUntil; uint64 expiresAt; bytes32 subject; Sig pqzAuth; Sig poolAuth; Sig requestSig;
+    }
+    #[derive(Debug, Default)]
+    struct Verdict {
+        address token; uint256 chainId; bytes32 proofSystemId; bytes32 statementHash; bytes32 proofHash; uint32 pqzVerifierEpoch;
+        uint64 validUntil;
+    }
+    #[derive(Debug, Default)]
+    struct Refusal { string error; string code; string detail; }
+    #[derive(Debug, Default)]
+    struct ResultWire {
+        uint8 v; bytes32 requestId; bytes32 writer; uint8 outcome; Verdict pqzVerdict; Sig pqzVerdictSig; Member part;
+        Refusal refusal;
+    }
+}
+
+/// VS-0001's request, `op.args` left to its entry.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[allow(dead_code)] // decoded for its strictness; read whole by the service
+pub struct Request {
+    v: u8,
+    chain_id: u64,
+    token: Address,
+    verifier: B256,
+    pqz_verifier_epoch: u32,
+    op: OpJson,
+    statement: Bytes,
+    proof: Bytes,
+    #[serde(deserialize_with = "decimal")]
+    verdict_valid_until: u64,
+    #[serde(deserialize_with = "decimal")]
+    expires_at: u64,
+    subject: B256,
+    pqz_auth: Option<Value>,
+    pool_auth: Option<Value>,
+    request_sig: Option<SigJson>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+struct OpJson {
+    entry: String,
+    args: Value,
+    binding: Option<B256>,
+    amount: Option<String>,
+    recipient: Option<B256>,
+    unwrap: Option<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SigJson {
+    key_data: Bytes,
+    signature: Bytes,
+    members: Vec<Value>,
+}
+
+/// `op.args.n` of a step 2, its `uint64`s decimal strings.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct NoteInJson {
+    chain_uid: B256,
+    token: Address,
+    #[serde(deserialize_with = "decimal")]
+    deposit_no: u64,
+    leaf: Digest,
+    #[serde(deserialize_with = "decimal")]
+    valid_until_block: u64,
+}
+
+/// A `uint64` outside `chainId`: a decimal string, never a number (VS-0007).
+fn decimal<'d, D: serde::Deserializer<'d>>(d: D) -> Result<u64, D::Error> {
+    let s = String::deserialize(d)?;
+    let canonical =
+        !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && (s == "0" || !s.starts_with('0'));
+    let n = s.parse().ok().filter(|_| canonical);
+    n.ok_or_else(|| serde::de::Error::custom("not a decimal string"))
+}
+
+/// A step 2's request in ABI and its `requestId` (VS-0002: the same bytes, the authentication empty).
+pub fn note_in(body: &Value) -> Result<(Vec<u8>, B256), String> {
+    let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
+    let n = r.op.args.get("n").cloned().ok_or("no n")?;
+    let n: NoteInJson = serde_json::from_value(n).map_err(|e| e.to_string())?;
+    let n = NoteIn {
+        chainUid: n.chain_uid,
+        token: n.token,
+        depositNo: n.deposit_no,
+        leaf: n.leaf,
+        validUntilBlock: n.valid_until_block,
+    };
+    let mut w = RequestWire {
+        v: r.v,
+        chainId: U256::from(r.chain_id),
+        token: r.token,
+        verifier: r.verifier,
+        pqzVerifierEpoch: r.pqz_verifier_epoch,
+        op: Op {
+            entry: r.op.entry,
+            args: NoteInArgs { n },
+            ..Op::default()
+        },
+        statement: r.statement,
+        proof: r.proof,
+        verdictValidUntil: r.verdict_valid_until,
+        expiresAt: r.expires_at,
+        subject: r.subject,
+        ..RequestWire::default()
+    };
+    let id = keccak256(w.abi_encode());
+    if let Some(s) = r.request_sig {
+        assert!(s.members.is_empty(), "a single key's here");
+        w.requestSig = Sig {
+            keyData: s.key_data,
+            signature: s.signature,
+            members: vec![],
+        };
+    }
+    Ok((w.abi_encode(), id))
+}
+
+/// VS-0010's outcomes.
+pub enum Outcome {
+    Verdict {
+        verdict: Verdict,
+        key_data: Bytes,
+        signature: Bytes,
+    },
+    Part {
+        verdict: Verdict,
+        index: u16,
+        sig: Bytes,
+    },
+    Refusal {
+        code: &'static str,
+        detail: &'static str,
+    },
+}
+
+fn verdict_json(v: &Verdict) -> String {
+    format!(
+        r#"{{"token": "{:#x}", "chainId": {}, "proofSystemId": "{}", "statementHash": "{}", "proofHash": "{}", "pqzVerifierEpoch": {}, "validUntil": "{}"}}"#,
+        v.token,
+        v.chainId,
+        v.proofSystemId,
+        v.statementHash,
+        v.proofHash,
+        v.pqzVerifierEpoch,
+        v.validUntil
+    )
+}
+
+/// The result in VS-0010's fixed JSON form.
+pub fn result_json(id: B256, writer: B256, o: &Outcome) -> String {
+    let (name, rest) = match o {
+        Outcome::Verdict {
+            verdict,
+            key_data,
+            signature,
+        } => {
+            let sig = format!(
+                r#"{{"keyData": "{key_data}", "signature": "{signature}", "members": []}}"#
+            );
+            let v = verdict_json(verdict);
+            (
+                "verdict",
+                format!(r#""pqzVerdict": {v}, "pqzVerdictSig": {sig}"#),
+            )
+        }
+        Outcome::Part {
+            verdict,
+            index,
+            sig,
+        } => {
+            let part = format!(r#"{{"index": {index}, "members": [], "sig": "{sig}"}}"#);
+            (
+                "part",
+                format!(r#""pqzVerdict": {}, "part": {part}"#, verdict_json(verdict)),
+            )
+        }
+        Outcome::Refusal { code, detail } => {
+            let detail = serde_json::Value::from(*detail);
+            let r = format!(r#"{{"error": "{code}", "code": "{code}", "detail": {detail}}}"#);
+            ("refusal", format!(r#""refusal": {r}"#))
+        }
+    };
+    format!(r#"{{"v": 1, "requestId": "{id}", "writer": "{writer}", "outcome": "{name}", {rest}}}"#)
+}
+
+/// The same result as `abi.encode(PqzVerifyResultWire)`: a field the outcome does not name is zero or empty.
+pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
+    let mut w = ResultWire {
+        v: 1,
+        requestId: id,
+        writer,
+        ..ResultWire::default()
+    };
+    match o {
+        Outcome::Verdict {
+            verdict,
+            key_data,
+            signature,
+        } => {
+            (w.outcome, w.pqzVerdict) = (1, verdict.clone());
+            (w.pqzVerdictSig.keyData, w.pqzVerdictSig.signature) =
+                (key_data.clone(), signature.clone());
+        }
+        Outcome::Part {
+            verdict,
+            index,
+            sig,
+        } => {
+            (w.outcome, w.pqzVerdict) = (2, verdict.clone());
+            (w.part.index, w.part.sig) = (*index, sig.clone());
+        }
+        Outcome::Refusal { code, detail } => {
+            w.outcome = 3;
+            w.refusal = Refusal {
+                error: (*code).into(),
+                code: (*code).into(),
+                detail: (*detail).into(),
+            };
+        }
+    }
+    w.abi_encode()
+}
+
+/// The codes a request to the lean routes is refused with before it has a record, or that a final record holds, by VS-0018's table;
+/// the statuses VS-0020's last paragraph gives, 404 for an id the signer does not hold.
+pub const CODES: [(&str, u16); 31] = [
+    ("BAD_REQUEST", 400),
+    ("BODY_TIMEOUT", 408),
+    ("BODY_TOO_LARGE", 413),
+    ("BUSY", 503),
+    ("CHAIN_MISMATCH", 422),
+    ("FOREIGN_CHAIN_UID", 422),
+    ("FOREIGN_REGISTRY", 422),
+    ("JSON_TOO_DEEP", 400),
+    ("KEY_RECORD_FULL", 503),
+    ("KEY_SINK_MISMATCH", 422),
+    ("NOT_A_TOKEN", 422),
+    ("NOT_THIS_VERIFIER", 422),
+    ("OP_NOT_SERVED", 422),
+    ("PROOF_SYSTEM", 422),
+    ("PROOF_TOO_LARGE", 422),
+    ("RATE_LIMITED", 429),
+    ("REQUEST_EXPIRED", 422),
+    ("RESULT_TOO_LARGE", 422),
+    ("RPC_NO_MAJORITY", 503),
+    ("RPC_UNAVAILABLE", 503),
+    ("STATEMENT_LENGTH", 422),
+    ("STATEMENT_MISMATCH", 422),
+    ("STATEMENT_PROOF_SYSTEM", 422),
+    ("STATEMENT_VIEW_REVERTED", 422),
+    ("SUBJECT_MISMATCH", 422),
+    ("SUBJECT_SIG_INVALID", 422),
+    ("UNKNOWN_RELEASE", 422),
+    ("UNKNOWN_REQUEST", 404),
+    ("VALID_UNTIL_RANGE", 422),
+    ("VERDICT_ZERO", 422),
+    ("VERIFIER_FAULT", 503),
+];
+
+/// A pending record's answer, whatever the request's encoding.
+pub fn pending() -> Value {
+    json!({"status": "pending"})
+}

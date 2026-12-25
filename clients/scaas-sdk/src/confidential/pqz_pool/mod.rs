@@ -8,3 +8,4 @@ pub(crate) mod gas;
 pub(crate) mod keys;
 pub(crate) mod price;
 pub(crate) mod tax;
+pub(crate) mod verifier;

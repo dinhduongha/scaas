@@ -426,6 +426,14 @@ TABLE = [
         "fields": {},
         "readers": {s: _WIRE_NONE for s in SIGNERS},
     },
+    {
+        # the same of the lean routes (VWF-0012)
+        "file": "pqz/verdict_wire.json",
+        "path": "lean.errorBodies",
+        "class": "not a refusal list",
+        "fields": {},
+        "readers": {s: _WIRE_NONE for s in SIGNERS},
+    },
 ]
 FILES = sorted({line["file"] for line in TABLE})  # the tripwire's reach (controller call 26a)
 CLASSES = ("refusal", "mixed", "wrong-answer", "not a refusal list")

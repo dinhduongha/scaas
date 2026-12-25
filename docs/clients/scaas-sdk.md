@@ -495,6 +495,21 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.
 
+**The PQZ pool's pricing and its client of a token's verifier** (BUILT on branch `pqz-pool-l4-build`, UNAUDITED; internal,
+the pool's calls are PLANNED and none calls them yet). `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
+entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
+not read taking the dearest row, an unmeasured variant (a populated delivery, an opening payout) the app's figure by name.
+`price.rs`: every transaction still to come priced before the first one is sent, at its relation's longest proof and at
+the dearest list of signers the registry accepts, on both gas sides and against the block with the slots it may create;
+only signers this configuration reaches count
+([PQP-0098](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). `verifier.rs`: the verifier read from the
+chain at one block, a request's times and life, the action per answer, the verdict expected from the client's own request,
+the assembly of an `msig`'s parts, `requireAuthorized` asked before use
+([PQP-0097](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0097) to
+[PQP-0105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0105)). Not built: a request in ABI and the
+`requestId` of an entry its own `pqzAuth` or `poolAuth` authenticates (`ua-rs` offers neither, so such a request is
+refused and a signer whose result fits no JSON answer is not counted), the signers' configuration in the chain profile.
+
 **Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
 UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,
 `PqzWrapShield`, `WrapOrder`: `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`)

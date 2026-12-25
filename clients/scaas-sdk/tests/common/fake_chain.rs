@@ -14,6 +14,7 @@
     clippy::panic
 )]
 
+#[allow(clippy::duplicate_mod)]
 #[path = "fake_verifier.rs"]
 pub mod fake_verifier;
 
