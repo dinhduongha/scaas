@@ -43,6 +43,9 @@ pub(crate) struct Side {
     /// `proofSystemId()` and `poolPsid()`
     pub psid: W,
     pub pool_psid: W,
+    /// `proofSystemIdTax()` and `poolTaxPsid()`, where the token has them
+    pub tax_psid: Option<W>,
+    pub pool_tax_psid: Option<W>,
     pub verifier: Verifier,
     pub recs: Recs,
 }
@@ -64,6 +67,19 @@ pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, L
         let pool_psid = pool_psid
             .try_into()
             .map_err(|_| bad("a poolPsid that is no word"))?;
+        // the kinds without the tax round have no such view, a pool-less token no pool's: no id, so no taxed entry is asked for
+        let tax = |view| {
+            let (pool, at) = (&pool, &at);
+            async move {
+                match call_at(pool, at, t, view, &[]).await {
+                    Ok(w) => Ok(W::try_from(w).ok().filter(|w| *w != [0; 32])),
+                    Err(ReadError::Revert { .. }) => Ok(None),
+                    Err(e) => Err(e),
+                }
+            }
+        };
+        let tax_psid = tax("proofSystemIdTax()").await?;
+        let pool_tax_psid = tax("poolTaxPsid()").await?;
         let recs = records(&pool, &at, &line, ua).await?;
         let one = |kind| {
             let (index, weight) = (0, 1);
@@ -110,6 +126,8 @@ pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, L
             epoch,
             psid,
             pool_psid,
+            tax_psid,
+            pool_tax_psid,
             verifier,
             recs,
         })
@@ -123,8 +141,21 @@ fn no_verifier(at: &crate::line::At) -> scaas_rpc::EndpointFailure {
     scaas_rpc::EndpointFailure::new(at.endpoint, kind, "the token names no registered verifier")
 }
 
-/// The entries a pool proof is in, whose verdict carries `poolPsid()`; every other one's here, step 1 included, the value id (D-V13). A
-/// taxed payment's verdict names the token's tax id, so [`renewal`] admits none yet.
+impl Side {
+    /// The proof system id a verdict on `entry` names (PQP-0101, D-V13): `poolPsid()` for an entry a pool proof is in, the token's tax id
+    /// for a taxed payment, the pool's for the pool's (PPX-0063), the value id for every other one, step 1 included. `None`: a taxed
+    /// entry of a token that has no such id.
+    fn psid_of(&self, entry: &str) -> Option<W> {
+        match entry {
+            "mtxConfidentialPayWithTax" => self.tax_psid,
+            "mtxPoolPayWithTax" => self.pool_tax_psid,
+            e if POOL_PROOFS.contains(&e) => Some(self.pool_psid),
+            _ => Some(self.psid),
+        }
+    }
+}
+
+/// The entries a pool proof is in, the taxed payment's apart.
 const POOL_PROOFS: [&str; 7] = [
     "mtxPoolDepositComplete",
     "mtxPoolWithdraw",
@@ -136,19 +167,21 @@ const POOL_PROOFS: [&str; 7] = [
 ];
 
 /// The entries of VS-0003's map a verifier is asked about here, a disclosure apart.
-pub(super) const ENTRIES: [&str; 14] = [
+pub(super) const ENTRIES: [&str; 16] = [
     "mtxConfidentialTransferSingle",
     "mtxConfidentialTransferSingleCompact",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
     "mtxUnshield",
     "mtxUnshieldUnwrap",
+    "mtxConfidentialPayWithTax",
     "mtxPoolDepositHidden",
     "mtxPoolDepositComplete",
     "mtxPoolWithdraw",
     "mtxPoolWithdrawStepA",
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawStepB",
+    "mtxPoolPayWithTax",
     "mtxPoolRagequit",
     "mtxPoolLink",
 ];
@@ -359,17 +392,17 @@ pub(crate) struct Verdict {
 }
 
 impl Verdict {
-    fn expected(a: &About, side: &Side, valid_until: u64) -> Self {
-        let pool = POOL_PROOFS.contains(&a.entry);
-        Verdict {
+    /// `Argument`: a taxed entry of a token without that tax id.
+    fn expected(a: &About, side: &Side, valid_until: u64) -> Result<Self, SdkError> {
+        Ok(Verdict {
             token: a.token,
             chain_id: a.chain_id,
-            psid: if pool { side.pool_psid } else { side.psid },
+            psid: side.psid_of(a.entry).ok_or(SdkError::Argument)?,
             statement_hash: scaas_ua::keccak256(&a.statement),
             proof_hash: scaas_ua::keccak256(&a.proof),
             epoch: side.epoch,
             valid_until,
-        }
+        })
     }
 
     fn is(&self, v: &PqzVerdictFields) -> bool {
@@ -463,7 +496,7 @@ impl Life {
             id,
             signed_form: None,
             verifier: side.ua,
-            expected: Verdict::expected(a, side, t.valid_until),
+            expected: Verdict::expected(a, side, t.valid_until)?,
             expires_at: t.expires_at,
             asked: side.verifier.signers().iter().filter_map(counted).collect(),
             parts: vec![],
@@ -945,15 +978,22 @@ pub(crate) enum Renewal {
     Depositor,
 }
 
-/// The renewal of `entry`'s request; `Argument`: an entry no verifier is asked for here. The taxed ones are asked for once [`Side`]
-/// holds the token's tax ids, which their verdict names (PQP-0101).
-pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
+/// The renewal of `entry`'s request to `side`'s verifier; `Argument`: an entry no verifier is asked for here, or a taxed one of a token
+/// whose tax id, which its verdict names (PQP-0101), `side` does not hold.
+pub(crate) fn renewal(entry: &str, side: &Side) -> Result<Renewal, SdkError> {
+    side.psid_of(entry).ok_or(SdkError::Argument)?;
+    class(entry)
+}
+
+/// [`renewal`]'s table: VS-0003's class of `entry`, whatever the token.
+pub(super) fn class(entry: &str) -> Result<Renewal, SdkError> {
     Ok(match entry {
         "mtxPoolDepositComplete" => Renewal::Depositor,
         "mtxPoolWithdraw"
         | "mtxPoolWithdrawStepA"
         | "mtxPoolWithdrawHidden"
         | "mtxPoolWithdrawStepB"
+        | "mtxPoolPayWithTax"
         | "mtxPoolLink" => Renewal::RelayerOrRecipient,
         "mtxPoolRagequit" => Renewal::Own("poolAuth"),
         "mtxPoolDepositHidden"
@@ -961,6 +1001,7 @@ pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
         | "mtxConfidentialTransferCompact"
         | "mtxConfidentialTransferSingle"
         | "mtxConfidentialTransferSingleCompact"
+        | "mtxConfidentialPayWithTax"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap" => Renewal::Own("pqzAuth"),
         _ => return Err(SdkError::Argument),
@@ -969,7 +1010,7 @@ pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
 
 /// The field of a request of `entry` its authentication is under (VS-0003).
 pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
-    Ok(match renewal(entry)? {
+    Ok(match class(entry)? {
         Renewal::Own(f) => f,
         Renewal::RelayerOrRecipient | Renewal::Depositor => "requestSig",
     })

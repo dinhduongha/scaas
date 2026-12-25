@@ -180,7 +180,7 @@ impl Ask {
         let entry = named.remove("entry").ok_or(SdkError::Internal)?;
         let entry = ENTRIES.iter().find(|e| entry == **e);
         let entry = *entry.ok_or(SdkError::Internal)?;
-        let Renewal::Own(field) = renewal(entry)? else {
+        let Renewal::Own(field) = renewal(entry, side)? else {
             return Err(SdkError::Internal);
         };
         let auth = pending.pointer(&format!("/extra/{field}"));

@@ -106,6 +106,8 @@ impl Quorum {
             epoch: 7,
             psid: [0x9c; 32],
             pool_psid: [0x1a; 32],
+            tax_psid: None,
+            pool_tax_psid: None,
             verifier,
             recs: Recs::of_list(recs),
         };
@@ -373,7 +375,7 @@ fn swapped_psid_pair_refused_by_the_expected_verdict() {
         ("mtxPoolDepositHidden", q.side.psid),
         ("mtxUnshield", q.side.psid),
     ] {
-        let v = Verdict::expected(&About { entry, ..about() }, &q.side, at(12, 10, 0));
+        let v = Verdict::expected(&About { entry, ..about() }, &q.side, at(12, 10, 0)).unwrap();
         assert_eq!(v.psid, psid, "{entry}");
     }
     let life = q.life(t(at(12, 2, 0), at(12, 10, 0)));
@@ -845,6 +847,7 @@ fn a_request_carries_each_value_under_its_own_name() {
     let typed: Value = serde_json::from_str(&typed).unwrap();
     let wire = typed["verifyWire"].as_array().unwrap().iter();
     let (lean, mut entries) = (lean(), BTreeSet::new());
+    let service_only = std::cell::Cell::new(false);
     let service = lean["requests"].as_array().unwrap();
     let rows = wire.map(|w| (&w["request"], &w["requestId"]));
     for (row, id) in rows.chain(service.iter().map(|l| (&l["body"], &l["requestId"]))) {
@@ -868,6 +871,12 @@ fn a_request_carries_each_value_under_its_own_name() {
         };
         let t = t(secs("expiresAt"), secs("verdictValidUntil"));
         let mut got = request(&a, &side, t);
+        if entry == "mtxPoolPayWithTax" {
+            // PPX-0063: `scaas-ua`'s map has no such row yet; with it the row is held like the others
+            assert!(pqz_request_id(&got).is_err(), "{entry}: now in the map");
+            assert!(!service_only.replace(true));
+            continue;
+        }
         assert_eq!(hex(&pqz_request_id(&got).unwrap()), *id, "{entry}");
         if !a.named.is_empty() {
             let bare = About {
@@ -888,6 +897,7 @@ fn a_request_carries_each_value_under_its_own_name() {
         entries.insert(entry);
     }
     assert_eq!(entries.len(), 16);
+    assert!(service_only.get(), "the row of op 17");
     // VS-0007: the binary form the service reads is `ua-rs`'s
     let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&service[0]["body"]).unwrap();
     assert_eq!(hex(&abi), service[0]["abi"]);
@@ -1157,33 +1167,53 @@ fn handed_proof_bounded_then_verified_once() {
 
 #[test]
 fn renewal_by_class() {
+    let mut side = Quorum::new(1, &[1], 0, 1).side;
     assert_eq!(
-        renewal("mtxPoolDepositComplete").unwrap(),
+        renewal("mtxPoolDepositComplete", &side).unwrap(),
         Renewal::Depositor,
         "step2_renewal_never_signed_by_a_relayer_key"
     );
     for e in ["mtxPoolWithdraw", "mtxPoolWithdrawStepB", "mtxPoolLink"] {
-        assert_eq!(renewal(e).unwrap(), Renewal::RelayerOrRecipient);
+        assert_eq!(renewal(e, &side).unwrap(), Renewal::RelayerOrRecipient);
     }
     assert_eq!(
-        renewal("mtxPoolRagequit").unwrap(),
+        renewal("mtxPoolRagequit", &side).unwrap(),
         Renewal::Own("poolAuth")
     );
     for e in ["mtxPoolDepositHidden", "mtxUnshield", "mtxUnshieldUnwrap"] {
         assert_eq!(
-            renewal(e).unwrap(),
+            renewal(e, &side).unwrap(),
             Renewal::Own("pqzAuth"),
             "debit_renewal_needs_no_new_signature"
         );
     }
-    // the taxed entries' verdicts name the token's tax ids, which no `Side` holds: not asked for
-    for e in [
-        "mtxPoolPostAspRoot",
-        "mtxConfidentialPayWithTax",
-        "mtxPoolPayWithTax",
-    ] {
-        assert!(renewal(e).is_err(), "{e}");
+    // V-5, X-2: a taxed entry's verdict names the token's own tax id: asked for once that id, and no other, is held
+    let taxed = [
+        (
+            "mtxConfidentialPayWithTax",
+            Renewal::Own("pqzAuth"),
+            [0x7a; 32],
+        ),
+        ("mtxPoolPayWithTax", Renewal::RelayerOrRecipient, [0x7b; 32]),
+    ];
+    let expected = |entry, side: &Side| {
+        Verdict::expected(&About { entry, ..about() }, side, NOON).map(|v| v.psid)
+    };
+    for n in [0, 1] {
+        (side.tax_psid, side.pool_tax_psid) = (None, None);
+        let id = [&mut side.tax_psid, &mut side.pool_tax_psid];
+        *id.into_iter().nth(n).unwrap() = Some(taxed[n].2);
+        for (i, (e, r, id)) in taxed.iter().enumerate() {
+            if i == n {
+                assert_eq!(renewal(e, &side).unwrap(), *r, "{e}");
+                assert_eq!(expected(e, &side).unwrap(), *id, "{e}");
+            } else {
+                assert!(renewal(e, &side).is_err(), "{e} by the other id");
+                assert!(expected(e, &side).is_err(), "{e} by the other id");
+            }
+        }
     }
+    assert!(renewal("mtxPoolPostAspRoot", &side).is_err());
     // R7-1: only `[1]` counted, both contributions in hand: the request carries `[1]`
     assert_eq!(signing_list(&[vec![1]], &[0, 1]), Some(vec![1]));
     assert_eq!(signing_list(&[vec![0, 1], vec![1]], &[1]), Some(vec![1]));
@@ -1316,6 +1346,17 @@ async fn verifier_read_and_verdict_asked_of_the_chain() {
     let (side, line) = read(&sdk, "local", &token).await.unwrap();
     assert_eq!((side.ua, side.epoch), (native, 7));
     assert_eq!((side.psid, side.pool_psid), ([0x9c; 32], [0x1a; 32]));
+    assert_eq!((side.tax_psid, side.pool_tax_psid), (None, None), "no view");
+    for (view, w) in [
+        ("proofSystemIdTax()", [0x7a; 32]),
+        ("poolTaxPsid()", [0; 32]),
+    ] {
+        let answer = (token.clone(), sel(view), hex(&w));
+        c.lock().unwrap().answers.push(answer);
+    }
+    let (taxed, _) = read(&sdk, "local", &token).await.unwrap();
+    let ids = (taxed.tax_psid, taxed.pool_tax_psid);
+    assert_eq!(ids, (Some([0x7a; 32]), None), "0: a token without a pool");
     assert!(matches!(
         side.verifier,
         Verifier::Single(Signer { kind: 0, .. })

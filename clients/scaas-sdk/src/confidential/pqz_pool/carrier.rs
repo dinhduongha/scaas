@@ -6,7 +6,7 @@
 //! UNAUDITED.
 use super::price::{Admission, Encoding, Worst};
 use super::verifier::{
-    renewal, sig_field, About, Life, On, Paths, Phase, Renewal, Side, Times, ENTRIES,
+    class, sig_field, About, Life, On, Paths, Phase, Renewal, Side, Times, ENTRIES,
 };
 use crate::op::{addr20, hex, unhex};
 use crate::{Sdk, SdkError};
@@ -63,7 +63,7 @@ fn some<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Option<SignedForm>, D::E
 /// or a hint the envelope signs that is not empty, which the row has no field for.
 pub(crate) fn signed_form(entry: &str, message: &Value, auth: &Value) -> Result<Value, SdkError> {
     let hint = message.get("accHint").and_then(Value::as_str);
-    if renewal(entry)? != Renewal::Own("pqzAuth") || hint != Some("0x") {
+    if class(entry)? != Renewal::Own("pqzAuth") || hint != Some("0x") {
         return Err(SdkError::Argument);
     }
     let o = message.as_object().ok_or(SdkError::Argument)?;
@@ -131,7 +131,7 @@ impl Carried {
         let named = named.as_mut().ok_or_else(bad)?;
         let entry = named.remove("entry").ok_or_else(bad)?;
         let entry = ENTRIES.iter().find(|e| entry == **e).ok_or_else(bad)?;
-        if r.signed_form.is_some() && renewal(entry)? != Renewal::Own("pqzAuth") {
+        if r.signed_form.is_some() && class(entry)? != Renewal::Own("pqzAuth") {
             return Err(bad());
         }
         let field = sig_field(entry)?;

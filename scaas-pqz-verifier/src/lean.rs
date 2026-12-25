@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The wire of the lean routes (VS-0001, VS-0007, VS-0010, VS-0020): the request's head decoded strictly, a step 2's request in ABI,
-//! a result written in both encodings, the routes' codes and statuses. SPECIFIED: no route serves it yet; the generator of
-//! `pqz/verdict_wire.json` writes the file's `lean` rows with it (VWF-0012), and the round that builds the routes takes it over and
-//! answers the same rows. Its independent known answers are clientkeys' (`pqz-pool/<set>/typed-signer.json`). UNAUDITED.
+//! The wire of the lean routes (VS-0001, VS-0007, VS-0010, VS-0020): the request's head decoded strictly, the request of a step 2 and of
+//! a taxed pool payment (PPX-0063) in ABI, a result written in both encodings, the routes' codes and statuses. SPECIFIED: no route serves
+//! it yet; the generator of `pqz/verdict_wire.json` writes the file's `lean` rows with it (VWF-0012), and the round that builds the routes
+//! takes it over and answers the same rows. Its independent known answers are clientkeys' (`pqz-pool/<set>/typed-signer.json`); the taxed
+//! payment has none there yet. UNAUDITED.
 
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::sol_types::SolValue;
@@ -13,14 +14,91 @@ alloy::sol! {
     #[derive(Debug, Default, Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Digest { uint256 w0; uint256 w1; }
-    #[derive(Debug, Default)]
-    struct NoteIn { bytes32 chainUid; address token; uint64 depositNo; Digest leaf; uint64 validUntilBlock; }
-    #[derive(Debug, Default)]
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct NoteIn {
+        bytes32 chainUid;
+        address token;
+        #[serde(deserialize_with = "decimal")]
+        uint64 depositNo;
+        Digest leaf;
+        #[serde(deserialize_with = "decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct NoteInArgs { NoteIn n; }
+    /// PPX-0041's struct and output
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PayWithTax {
+        bytes32 chainUid;
+        address token;
+        Digest nullifier;
+        bytes16 salt;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        #[serde(deserialize_with = "decimal")]
+        uint64 payeeKeyVersion;
+        #[serde(deserialize_with = "decimal")]
+        uint64 taxKeyVersion;
+        #[serde(deserialize_with = "decimal")]
+        uint64 feeKeyVersion;
+        uint8 taxClass;
+        uint32 taxRateLo;
+        #[serde(deserialize_with = "decimal")]
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        #[serde(deserialize_with = "decimal")]
+        uint64 taxCap;
+        #[serde(deserialize_with = "decimal")]
+        uint64 minAmt;
+        uint32 feeRateLo;
+        #[serde(deserialize_with = "decimal")]
+        uint64 feeFloor;
+        bytes32 payId;
+        bytes32 openingsHash;
+        address relayer;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "decimal")]
+        uint64 validUntilBlock;
+    }
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Opening { bytes mlkemCt; bytes32 x25519Eph; bytes sealedSeed; }
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct TaxOutput {
+        bytes uPay;
+        bytes vNet;
+        bytes vTax;
+        bytes vNetAuditor;
+        bytes vTaxAuditor;
+        bytes vFee;
+        bytes vFeeAuditor;
+        bytes uFee;
+        Opening openingPayee;
+        Opening openingTax;
+        Opening openingAuditor;
+        Opening openingFee;
+        Opening openingFeeAuditor;
+        bytes envPayee;
+        #[serde(deserialize_with = "decimal")]
+        uint64 envPayeeKemVersion;
+        bytes envTax;
+        #[serde(deserialize_with = "decimal")]
+        uint64 envTaxKemVersion;
+        bytes sealedRef;
+    }
+    #[derive(Debug, Default, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PayWithTaxArgs { PayWithTax b; TaxOutput out; }
     #[derive(Debug, Default)]
     struct Unwrap { address underlying; bytes32 recipient; uint256 amount; uint256 minOut; }
     #[derive(Debug, Default)]
     struct Op { string entry; NoteInArgs args; bytes32 binding; uint256 amount; bytes32 recipient; Unwrap unwrap; }
+    #[derive(Debug, Default)]
+    struct TaxOp { string entry; PayWithTaxArgs args; bytes32 binding; uint256 amount; bytes32 recipient; Unwrap unwrap; }
     #[derive(Debug, Default)]
     struct Inner { uint16 index; bytes sig; }
     #[derive(Debug, Default)]
@@ -30,6 +108,11 @@ alloy::sol! {
     #[derive(Debug, Default)]
     struct RequestWire {
         uint8 v; uint256 chainId; address token; bytes32 verifier; uint32 pqzVerifierEpoch; Op op; bytes statement; bytes proof;
+        uint64 verdictValidUntil; uint64 expiresAt; bytes32 subject; Sig pqzAuth; Sig poolAuth; Sig requestSig;
+    }
+    #[derive(Debug, Default)]
+    struct TaxRequestWire {
+        uint8 v; uint256 chainId; address token; bytes32 verifier; uint32 pqzVerifierEpoch; TaxOp op; bytes statement; bytes proof;
         uint64 verdictValidUntil; uint64 expiresAt; bytes32 subject; Sig pqzAuth; Sig poolAuth; Sig requestSig;
     }
     #[derive(Debug, Default)]
@@ -89,19 +172,6 @@ struct SigJson {
     members: Vec<Value>,
 }
 
-/// `op.args.n` of a step 2, its `uint64`s decimal strings.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct NoteInJson {
-    chain_uid: B256,
-    token: Address,
-    #[serde(deserialize_with = "decimal")]
-    deposit_no: u64,
-    leaf: Digest,
-    #[serde(deserialize_with = "decimal")]
-    valid_until_block: u64,
-}
-
 /// A `uint64` outside `chainId`: a decimal string, never a number (VS-0007).
 fn decimal<'d, D: serde::Deserializer<'d>>(d: D) -> Result<u64, D::Error> {
     let s = String::deserialize(d)?;
@@ -111,46 +181,53 @@ fn decimal<'d, D: serde::Deserializer<'d>>(d: D) -> Result<u64, D::Error> {
     n.ok_or_else(|| serde::de::Error::custom("not a decimal string"))
 }
 
-/// A step 2's request in ABI and its `requestId` (VS-0002: the same bytes, the authentication empty).
+/// `abi.encode(PqzVerifyRequestWire)` of the request `r` whose arguments are `args`, and its `requestId` (VS-0002: the same bytes, the
+/// authentication empty).
+macro_rules! wire {
+    ($wire:ident, $op:ident, $r:ident, $args:expr) => {{
+        let mut w = $wire {
+            v: $r.v,
+            chainId: U256::from($r.chain_id),
+            token: $r.token,
+            verifier: $r.verifier,
+            pqzVerifierEpoch: $r.pqz_verifier_epoch,
+            op: $op {
+                entry: $r.op.entry,
+                args: $args,
+                ..$op::default()
+            },
+            statement: $r.statement,
+            proof: $r.proof,
+            verdictValidUntil: $r.verdict_valid_until,
+            expiresAt: $r.expires_at,
+            subject: $r.subject,
+            ..$wire::default()
+        };
+        let id = keccak256(w.abi_encode());
+        if let Some(s) = $r.request_sig {
+            assert!(s.members.is_empty(), "a single key's here");
+            w.requestSig = Sig {
+                keyData: s.key_data,
+                signature: s.signature,
+                members: vec![],
+            };
+        }
+        Ok((w.abi_encode(), id))
+    }};
+}
+
+/// A taxed pool payment's request in ABI and its `requestId`.
+pub fn pay_with_tax(body: &Value) -> Result<(Vec<u8>, B256), String> {
+    let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
+    let args = PayWithTaxArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
+    wire!(TaxRequestWire, TaxOp, r, args)
+}
+
+/// A step 2's request in ABI and its `requestId`.
 pub fn note_in(body: &Value) -> Result<(Vec<u8>, B256), String> {
     let r: Request = serde_json::from_value(body.clone()).map_err(|e| e.to_string())?;
-    let n = r.op.args.get("n").cloned().ok_or("no n")?;
-    let n: NoteInJson = serde_json::from_value(n).map_err(|e| e.to_string())?;
-    let n = NoteIn {
-        chainUid: n.chain_uid,
-        token: n.token,
-        depositNo: n.deposit_no,
-        leaf: n.leaf,
-        validUntilBlock: n.valid_until_block,
-    };
-    let mut w = RequestWire {
-        v: r.v,
-        chainId: U256::from(r.chain_id),
-        token: r.token,
-        verifier: r.verifier,
-        pqzVerifierEpoch: r.pqz_verifier_epoch,
-        op: Op {
-            entry: r.op.entry,
-            args: NoteInArgs { n },
-            ..Op::default()
-        },
-        statement: r.statement,
-        proof: r.proof,
-        verdictValidUntil: r.verdict_valid_until,
-        expiresAt: r.expires_at,
-        subject: r.subject,
-        ..RequestWire::default()
-    };
-    let id = keccak256(w.abi_encode());
-    if let Some(s) = r.request_sig {
-        assert!(s.members.is_empty(), "a single key's here");
-        w.requestSig = Sig {
-            keyData: s.key_data,
-            signature: s.signature,
-            members: vec![],
-        };
-    }
-    Ok((w.abi_encode(), id))
+    let args = NoteInArgs::deserialize(&r.op.args).map_err(|e| e.to_string())?;
+    wire!(RequestWire, Op, r, args)
 }
 
 /// VS-0010's outcomes.

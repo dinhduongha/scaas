@@ -27,6 +27,8 @@ const VERDICTS: &str = include_str!("../../smartcontracts/vectors/pqz/n2304-kmax
 /// clientkeys' known answers of the lean request: its bodies and their `requestId`s.
 const SIGNER: &str =
     include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json");
+/// clientkeys' known answers of the pool's structs: a taxed payment's value.
+const TYPED: &str = include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed.json");
 const VERDICT: &str = "/v1/pqz-verdict";
 const VERIFY: &str = "/v1/pqz-verify";
 const PROBE: &str = "/v1/pqz-verdict/probe";
@@ -365,11 +367,55 @@ fn keys(body: &str) -> Vec<String> {
     v.as_object().unwrap().keys().cloned().collect()
 }
 
-/// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, and a step 2's in ABI too; each outcome and
-/// the pending answer in both encodings; every code with its status and the routes that write it as an error body.
+/// The row of a taxed pool payment (PPX-0063), asked by its relayer: the head of the request `of`, clientkeys' value of the struct in
+/// VS-0007's spelling, every field of the output another value. clientkeys' request map has no such entry yet: `requestId` is this
+/// service's own encoding.
+fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), String>) -> Value {
+    let typed: Value = serde_json::from_str(TYPED).unwrap();
+    let mut rows = typed["ctx"].as_array().unwrap().iter();
+    let row = rows.find(|r| r["relation"] == "NOTE-OUT-TAX-FEE2" && r["matrix"] == "mds");
+    let mut b = row.unwrap()["value"].clone();
+    for (k, v) in b.as_object_mut().unwrap() {
+        let n = v.as_u64().or(v.as_str().and_then(|s| s.parse().ok()));
+        match n {
+            // the integers under 64 bits are numbers
+            Some(n) if matches!(&**k, "taxClass" | "taxRateLo" | "taxRateHi" | "feeRateLo") => {
+                *v = n.into()
+            }
+            Some(n) => *v = n.to_string().into(),
+            None => {}
+        }
+    }
+    for w in ["w0", "w1"] {
+        let word: U256 = b["nullifier"][w].as_str().unwrap().parse().unwrap();
+        b["nullifier"][w] = word.to_string().into();
+    }
+    let out = json!({"uPay": x(0xc1, 65), "vNet": x(0xc2, 33), "vTax": x(0xc3, 31), "vNetAuditor": x(0xc4, 34),
+        "vTaxAuditor": x(0xc5, 30), "vFee": x(0xc6, 35), "vFeeAuditor": x(0xc7, 29), "uFee": x(0xc8, 64),
+        "openingPayee": opening(0xd1), "openingTax": opening(0xd2), "openingAuditor": opening(0xd3), "openingFee": opening(0xd4),
+        "openingFeeAuditor": opening(0xd5), "envPayee": x(0xe1, 36), "envPayeeKemVersion": "5", "envTax": x(0xe2, 37),
+        "envTaxKemVersion": "6", "sealedRef": x(0xe3, 38)});
+    let mut body = of.clone();
+    body["subject"] = format!(
+        "0x{}{}",
+        "00".repeat(12),
+        &b["relayer"].as_str().unwrap()[2..]
+    )
+    .into();
+    body["op"] = json!({"entry": "mtxPoolPayWithTax", "args": {"b": b, "out": out}});
+    let (abi, id) = encode(&body).unwrap();
+    let mut unknown = body.clone();
+    unknown["op"]["args"]["out"]["memo"] = "0x".into();
+    assert!(encode(&unknown).is_err(), "a field no struct has");
+    json!({"name": "payWithTax/relayer", "route": VERIFY, "class": "poolNoteOut", "requestId": id,
+        "abi": alloy::primitives::hex::encode_prefixed(abi), "body": body})
+}
+
+/// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, a step 2's in ABI too, and the taxed pool
+/// payment's ([`tax_row`]); each outcome and the pending answer in both encodings; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     use crate::lean::{
-        note_in, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
+        note_in, pay_with_tax, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
     };
     let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
     let signer: Value = serde_json::from_str(SIGNER).unwrap();
@@ -387,6 +433,7 @@ fn lean() -> Value {
         }
         requests.push(row);
     }
+    requests.push(tax_row(&requests[0]["body"], pay_with_tax));
     let v: Value = serde_json::from_str(VERDICTS).unwrap();
     let t = |v: &Value| v.as_str().unwrap().to_owned();
     let row = &v["rows"][0];
