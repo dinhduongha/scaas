@@ -62,7 +62,7 @@ List<MemberSig> _memberSigs(Uint8List blob) {
   ];
 }
 
-/// A KEM key of [n] bytes: the scheme byte, then zeros.
+/// A KEM key of [n] bytes: the scheme byte, zeros, 9 (a `pk_X` the public check admits, CTR-UA-0079).
 Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
   ..[0] = scheme
   ..[n - 1] = 9;
@@ -567,6 +567,11 @@ void main() {
       final record = {'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': r['kemPk']};
       expect(_err(() => poolPaymentKemRecord(record)).code, want, reason: r['name']);
     }
+    // no key at all: the length, as clientkeys and ua-rs
+    expect(
+      _err(() => poolPaymentKemRecord({'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': '0x'})).code,
+      'UAKemKeyLength',
+    );
   });
 
   test('kem record', () {

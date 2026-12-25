@@ -483,7 +483,7 @@ PoolTyped poolTypedCustodyDeposit(Uint8List msig, Uint8List member, PoolTyped de
 PoolTyped poolPaymentKemRecord(Map record) {
   final r = _named(record, const ['ua', 'family', 'version', 'kemPk']);
   final pk = _bytes(r['kemPk']);
-  if (pk.isEmpty || pk[0] != 1) throw UAError('UAKemScheme');
+  if (pk.isNotEmpty && pk[0] != 1) throw UAError('UAKemScheme', '${pk[0]}');
   if (pk.length != 1601) throw UAError('UAKemKeyLength', '${pk.length}');
   final why = kemAdmission(pk);
   if (why != null) throw UAError('UAKemCheck', why);
