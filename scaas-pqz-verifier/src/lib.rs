@@ -566,7 +566,8 @@ pub struct VerdictRequest {
 
 /// The operation as its named fields: `entry` one of the proof-carrying entries (a direct call and its signed
 /// `UAEnvelope` form share the name; `binding` 0 = direct, else the envelope's binding) or `verifyTransferAmount`;
-/// `args` the entry's argument struct; `amount` and `recipient` for `mtxUnshield`, `unwrap` for `mtxUnshieldUnwrap`.
+/// `args` the entry's argument struct; `amount` and `recipient` for `mtxUnshield`, `unwrap` for `mtxUnshieldUnwrap`; `auditorUA`,
+/// `auditorKeyVersion` and `auditorCheck` for a payment (op 1, op 7, op 16; ABS-0010), all three required there.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Op {
@@ -577,6 +578,12 @@ pub struct Op {
     pub amount: Option<U256>,
     pub recipient: Option<B256>,
     pub unwrap: Option<Unwrap>,
+    #[serde(rename = "auditorUA")]
+    pub auditor_ua: Option<B256>,
+    #[serde(rename = "auditorKeyVersion")]
+    pub auditor_key_version: Option<u64>,
+    #[serde(rename = "auditorCheck")]
+    pub auditor_check: Option<u8>,
 }
 
 /// `verifyTransferAmount`'s statement arguments (`disclosureStatement`).
@@ -858,13 +865,21 @@ pub fn verdict_auth_digest(registry: &Eip712Domain, ua: B256, digest: B256) -> B
 // One plan per request, moved once: the size difference of the variants (the opening's fields) costs nothing here.
 #[allow(clippy::large_enum_variant)]
 enum Plan {
-    Multi(PqzMultiArgs),
-    Single(PqzTransferArgs),
+    Multi(PqzMultiArgs, NamedAuditor),
+    Single(PqzTransferArgs, NamedAuditor),
     Burn(PqzBurnArgs, U256, B256),
     Unwrap(PqzBurnArgs, Unwrap),
     Disclose(DisclosureArgs),
     /// the taxed payment (op 16, PTX-0031), on the kinds 12 and 13
-    Tax(Box<PqzPayWithTaxArgs>),
+    Tax(Box<PqzPayWithTaxArgs>, NamedAuditor),
+}
+
+/// The auditor a payment names (ABS-0001): its UA, its key version and the check flag, as the statement views take them.
+#[derive(Clone, Copy)]
+struct NamedAuditor {
+    ua: B256,
+    key_version: u64,
+    check: u8,
 }
 
 fn args<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Result<T, Refusal> {
@@ -891,32 +906,51 @@ impl Plan {
             amount,
             recipient,
             unwrap,
+            auditor_ua,
+            auditor_key_version,
+            auditor_check,
         } = op.clone();
         let e = entry.as_str();
+        let named = auditor_ua.zip(auditor_key_version).zip(auditor_check).map(
+            |((ua, key_version), check)| NamedAuditor {
+                ua,
+                key_version,
+                check,
+            },
+        );
+        let unnamed = [
+            auditor_ua.is_none(),
+            auditor_key_version.is_none(),
+            auditor_check.is_none(),
+        ] == [true; 3];
         let plain = amount.is_none() && recipient.is_none() && unwrap.is_none();
+        let payment = || {
+            let n = named.filter(|_| plain);
+            n.ok_or_else(|| fields(e, false).unwrap_err())
+        };
         let plan = match e {
             "mtxConfidentialTransfer" | "mtxConfidentialTransferCompact" => {
-                fields(e, plain)?;
-                Plan::Multi(args(a)?)
+                let n = payment()?;
+                Plan::Multi(args(a)?, n)
             }
             "mtxConfidentialTransferSingle" | "mtxConfidentialTransferSingleCompact" => {
-                fields(e, plain)?;
-                Plan::Single(args(a)?)
+                let n = payment()?;
+                Plan::Single(args(a)?, n)
             }
             "mtxUnshield" => match (amount, recipient, unwrap) {
-                (Some(m), Some(r), None) => Plan::Burn(args(a)?, m, r),
+                (Some(m), Some(r), None) if unnamed => Plan::Burn(args(a)?, m, r),
                 _ => return Err(fields(e, false).unwrap_err()),
             },
             "mtxUnshieldUnwrap" => match (amount, recipient, unwrap) {
-                (None, None, Some(x)) => Plan::Unwrap(args(a)?, x),
+                (None, None, Some(x)) if unnamed => Plan::Unwrap(args(a)?, x),
                 _ => return Err(fields(e, false).unwrap_err()),
             },
             "mtxConfidentialPayWithTax" => {
-                fields(e, plain)?;
-                Plan::Tax(args(a)?)
+                let n = payment()?;
+                Plan::Tax(args(a)?, n)
             }
             "verifyTransferAmount" => {
-                fields(e, plain && binding.is_zero())?;
+                fields(e, plain && unnamed && binding.is_zero())?;
                 Plan::Disclose(args(a)?)
             }
             _ => return Err(refuse("UNKNOWN_ENTRY", e)),
@@ -927,29 +961,35 @@ impl Plan {
     /// The precompile op of the statement.
     fn op(&self) -> u8 {
         match self {
-            Plan::Multi(_) => stmt::OP_TRANSFER_MULTI,
-            Plan::Single(_) => stmt::OP_TRANSFER,
+            Plan::Multi(..) => stmt::OP_TRANSFER_MULTI,
+            Plan::Single(..) => stmt::OP_TRANSFER,
             Plan::Burn(..) | Plan::Unwrap(..) => stmt::OP_BURN,
             Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
             Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
-            Plan::Tax(_) => stmt::tax::OP_TRANSFER_TAX,
+            Plan::Tax(..) => stmt::tax::OP_TRANSFER_TAX,
         }
     }
 
     fn tax(&self) -> bool {
-        matches!(self, Plan::Tax(_))
+        matches!(self, Plan::Tax(..))
     }
 
     /// The token's statement view for this operation.
     fn view(&self, binding: B256) -> Vec<u8> {
         match self {
-            Plan::Multi(t) => IPqzToken::transferStatementCall {
+            Plan::Multi(t, n) => IPqzToken::transferStatementCall {
                 t: t.clone(),
+                auditorUA: n.ua,
+                auditorKeyVersion: n.key_version,
+                auditorCheck: n.check,
                 binding,
             }
             .abi_encode(),
-            Plan::Single(t) => IPqzToken::transferSingleStatementCall {
+            Plan::Single(t, n) => IPqzToken::transferSingleStatementCall {
                 t: t.clone(),
+                auditorUA: n.ua,
+                auditorKeyVersion: n.key_version,
+                auditorCheck: n.check,
                 binding,
             }
             .abi_encode(),
@@ -974,7 +1014,7 @@ impl Plan {
                 keyVersion: d.key_version,
             }
             .abi_encode(),
-            Plan::Tax(t) => abi::tax_statement_call(t, binding),
+            Plan::Tax(t, n) => abi::tax_statement_call(t, n.ua, n.key_version, n.check, binding),
         }
     }
 }
@@ -1778,11 +1818,11 @@ impl Service {
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
             }
-            Plan::Single(a) => vec![
+            Plan::Single(a, _) => vec![
                 (a.fromUA, a.keyVersion, HEADER),
                 (a.toUA, self.current(at, a.toUA, scope).await?, HEADER + PK),
             ],
-            Plan::Multi(a) => {
+            Plan::Multi(a, _) => {
                 let mut k = vec![(a.fromUA, a.keyVersion, HEADER)];
                 for l in &a.legs {
                     let v = self.current(at, l.ua, scope).await?;
@@ -1790,7 +1830,7 @@ impl Service {
                 }
                 k
             }
-            Plan::Tax(a) => {
+            Plan::Tax(a, _) => {
                 keys_at += stmt::tax::TAX_BLOCK_BYTES;
                 let mut k = vec![(a.fromUA, a.keyVersion, keys_at)];
                 for ua in [a.payee, a.taxAccount, a.feePayee] {

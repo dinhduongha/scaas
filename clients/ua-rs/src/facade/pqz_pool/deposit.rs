@@ -56,7 +56,7 @@ use super::wire::{pool_set, PqzPoolRequest};
 use super::withdraw::{header, number};
 use super::PqzPoolSpend;
 use crate::facade::pqz::{
-    bind_mode, pqz_auth_message, step1_system, Mode, PqzKey, SinkLeg, Verification,
+    bind_mode, pqz_auth_message, step1_system, Mode, NamedAuditor, PqzKey, SinkLeg, Verification,
 };
 use crate::wallet::{
     confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, to_hex, Error, Expect,
@@ -647,7 +647,7 @@ impl PqzPoolSpend {
         let r = a.key.step1(&cmd, salt, fold)?;
 
         // the signature: over the struct of that statement and that proof
-        let auth = pqz_auth_message(1, &r.stmt, &r.proof)?;
+        let auth = pqz_auth_message(1, &r.stmt, &r.proof, &NamedAuditor::default())?;
         let record = PqzPoolDepositRecord::Hidden {
             auth: &auth,
             op_memo_hash: &r.m1,
@@ -979,7 +979,7 @@ pub fn cosign_hidden_deposit(
     some_proof(proof)?;
     shown.terms.checked()?;
     let (digest, payee, member) = attested(verified, &shown.terms.pool.chain_uid, by)?;
-    let auth = pqz_auth_message(1, stmt, proof)?;
+    let auth = pqz_auth_message(1, stmt, proof, &NamedAuditor::default())?;
     step1_system(&word(&auth, "psid")?)?;
     shown_is(shown.terms.rebuilt(&auth)? == digest)?;
     // the statement's own header too, so no word the shown terms replace goes unread (Codex part A B-1, review F5)

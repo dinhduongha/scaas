@@ -18,7 +18,7 @@ AUTH = (
 CHECK = "PqzPoolExitLib.check(r, out, e.domainSeparator, keccak256(proof))"
 PAY = "        if (r.payout == 1) _fromPool(r.depositor, r.amount);\n"
 RECORD = "        (s.kind, s.w, s.salt) = (2, r.amount, r.salt);\n"
-EPOCH = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);"
+EPOCH = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);"
 LEAF = "abi.encode(l.notes.leaves[r.leafIndex], _label(l, r.depositNo, hash), r.nullifier)"
 RQ_TAIL = (
     '        if (pub) return bytes.concat(b, abi.encodePacked(r.amount));\n'
@@ -70,6 +70,6 @@ MUTANTS = [
     m("view-ragequit-skips-decoder",
       (LAYER, VIEW, "        _poolOn();\n        return bytes.concat(abi.encode(r.nullifier), out.u, out.vRecipient, out.vAuditor);\n"),
       "test_packed_cases"),
-    m("rq-record-omits-epoch", (EXIT, EPOCH, EPOCH.replace("c.entryAuditorEpoch[ref]", "0")),
+    m("rq-record-omits-epoch", (EXIT, EPOCH, EPOCH.replace("c.entryAuditorMeta[ref].epoch", "0")),
       "test_hidden_record_auditorEpoch"),
 ]

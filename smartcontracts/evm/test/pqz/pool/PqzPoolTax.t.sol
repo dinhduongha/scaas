@@ -26,8 +26,6 @@ import {
     POOL_SINK,
     PoolNotCanonical,
     PqzPoolDigest,
-    PqzPoolLink,
-    PqzPoolLinkOpen,
     PqzPoolOutput,
     PqzPoolPayWithTax,
     PqzPoolSpendRecord,
@@ -600,15 +598,6 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _refusedP(p, _err(IPqzPool.PoolLinkPending.selector));
         _landLink(2);
         _landP(p);
-    }
-
-    function _landLink(uint256 seed) internal {
-        PqzPoolLink memory l = PqzPoolLink(_packed(_blob(1, PqzCt.PK)), _packed(_blob(2, PqzCt.V)));
-        PqzPoolLinkOpen memory o;
-        (o.chainUid, o.token, o.nullifier) = (_uid(), address(tok), _nf(seed));
-        (o.linkHash, o.validUntilBlock) = (keccak256(abi.encode(l)), uint64(block.number + 1));
-        _mockOp(14, 1);
-        _pool().mtxPoolLink(o, l, PROOF, noVerdict());
     }
 
     // ------------------------------------------------------------------ the terms in force (PTX-0009 through PPX-0042 step 3)

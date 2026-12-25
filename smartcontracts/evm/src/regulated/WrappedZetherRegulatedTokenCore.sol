@@ -21,8 +21,8 @@ import {ERC20MetaTx} from "../metatx/ERC20MetaTx.sol";
 import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
-import {RegulatedBase} from "./RegulatedBase.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
+import {RegulatedBase} from "./RegulatedBase.sol";
 
 /// @title Kind `WRAPPED_ZETHER_REGULATED` (11, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.1, §4.3):
 ///        `WrappedZetherToken` with the regulated layer. Zether only (Zether ≠ PQZ).
@@ -58,10 +58,6 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
     function _roleBits() internal pure override(MetaTokenBase, WrappedZetherTokenCore) returns (uint256) {
         return GovernanceBits.WRAPPED_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS
             | GovernanceBits.CONF_TAX_BITS;
-    }
-
-    function _contractOnlyBits() internal pure override(MetaTokenBase, WrappedZetherTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
     }
 
     /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.

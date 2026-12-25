@@ -32,7 +32,15 @@ fn built(r: &Value) -> bool {
 
 /// The SDK's body from a row's typed values, through the code `submit` uses.
 fn sdk_body(v: &Value) -> Value {
-    let rest: Map<_, _> = ["amount", "recipient", "unwrap"]
+    let named = [
+        "amount",
+        "recipient",
+        "unwrap",
+        "auditorUA",
+        "auditorKeyVersion",
+        "auditorCheck",
+    ];
+    let rest: Map<_, _> = named
         .iter()
         .filter_map(|k| Some((k.to_string(), v.get(*k)?.clone())))
         .collect();

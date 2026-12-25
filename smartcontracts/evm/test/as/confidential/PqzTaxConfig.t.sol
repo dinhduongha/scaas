@@ -250,7 +250,7 @@ contract ConfTaxMasksTest is Test {
     bytes internal constant WRAPPED_R = hex"0103041a1b";
     bytes internal constant REG_C = hex"050607090a1516171c"; // 5-7, 9, 10, 21, 22, 23, 28: a confidential kind's; + 8 on 8, 9
     bytes internal constant REG_CR = hex"050607090a151617";
-    bytes internal constant CONTRACT_ONLY = hex"06070a15"; // without bit 5 (CTR-GOV-0038)
+    bytes internal constant REG_FIVE = hex"0506070a15"; // `REGULATED_ROLES`
     address internal constant REGISTRY = address(0x4E6);
 
     function _b(bytes memory list) internal pure returns (uint256 m) {
@@ -259,44 +259,44 @@ contract ConfTaxMasksTest is Test {
         }
     }
 
-    /// `[valid, role, contract-only]` of kind `k` as pinned.
-    function _row(uint8 k) internal pure returns (uint256 v, uint256 r, uint256 c) {
+    /// `[valid, role]` of kind `k` as pinned.
+    function _row(uint8 k) internal pure returns (uint256 v, uint256 r) {
         bool wrapped = k % 2 == 1;
         (v, r) = wrapped ? (_b(WRAPPED), _b(WRAPPED_R)) : (_b(NORMAL), _b(NORMAL_R));
-        if (wrapped) c = _b(hex"03");
-        if (k >= 8) (v, r, c) = (v | _b(REG_C), r | _b(REG_CR), c | _b(CONTRACT_ONLY));
+        if (k >= 8) (v, r) = (v | _b(REG_C), r | _b(REG_CR));
         if (k == 8 || k == 9) (v, r) = (v | 1 << 8, r | 1 << 8);
         if (k == 4 || k == 5 || k == 12 || k == 13) (v, r) = (v | _b(hex"18"), r | _b(hex"18"));
         if ((k >= 2 && k <= 5) || k >= 10) (v, r) = (v | _b(hex"20"), r | _b(hex"20"));
-        if (k >= 10) (v, r, c) = (v | _b(hex"2122"), r | _b(hex"2122"), c | _b(hex"22"));
+        if (k >= 10) (v, r) = (v | _b(hex"2122"), r | _b(hex"2122"));
     }
 
     function _kind(uint8 k) internal {
         IKindMasks t = kindMasks(k, address(this), regArgs());
-        (uint256 v, uint256 r, uint256 c) = _row(k);
-        uint256[6] memory m = t.masks();
+        (uint256 v, uint256 r) = _row(k);
+        uint256[5] memory m = t.masks();
         string memory n = vm.toString(k);
         assertEq(m[0], v, string.concat("valid ", n));
         assertEq(m[1], r, string.concat("roles ", n));
-        assertEq(m[2], c, string.concat("contract-only ", n));
         uint256 both = _b(hex"2122");
-        assertEq((m[3] | m[4] | m[5] | GovernanceBits.ISSUER_BITS) & both, 0, "33, 34: no scalar, scope, delay, seat");
-        // the grant check, with the kind's own masks: bits 33 and 34 are roles of kinds 10 to 13 alone; an `msig` UA holds
-        // each contract-only regulated bit of kinds 8 to 13 as built
+        assertEq((m[2] | m[3] | m[4] | GovernanceBits.ISSUER_BITS) & both, 0, "33, 34: no scalar, scope, delay, seat");
+        // the grant check, with the kind's own masks: bits 33 and 34 are roles of kinds 10 to 13 alone; at level 1 an
+        // `msig` UA holds each regulated bit of kinds 8 to 13, and at 0 and 1 bit 3 (CTR-GOV-0038)
         bytes32 ms = keccak256("ms");
         vm.mockCall(REGISTRY, abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
         for (uint8 b = 33; b <= 34; ++b) {
             if (k < 10) vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, b));
-            t.grant(b, ms, REGISTRY);
+            t.grant(b, ms, REGISTRY, 1);
         }
         if (k < 8) return;
         uint8[5] memory five = [5, 6, 7, 10, 21];
         for (uint256 i; i < 5; ++i) {
-            t.grant(five[i], keccak256(abi.encode("ms", five[i])), _msigAt(keccak256(abi.encode("ms", five[i]))));
+            t.grant(five[i], keccak256(abi.encode("ms", five[i])), _msigAt(keccak256(abi.encode("ms", five[i]))), 1);
         }
         if (k % 2 == 0) return;
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), ms));
-        t.grant(3, ms, REGISTRY); // bit 3 stays a native contract's
+        t.grant(3, ms, REGISTRY, 2); // a contract only
+        t.grant(3, ms, REGISTRY, 1);
+        t.grant(3, keccak256("one key"), REGISTRY, 0);
     }
 
     function _msigAt(bytes32 ms) internal returns (address) {
@@ -320,14 +320,14 @@ contract ConfTaxMasksTest is Test {
         _kind(13);
     }
 
-    /// Bit 21 `MODERATE` is what it was: valid, a role, contract-only and scalar on kinds 8 to 13, no scope, not delay-relaxed.
+    /// Bit 21 `MODERATE` is what it was: valid, a role and scalar on kinds 8 to 13, no scope, not delay-relaxed.
     function test_bit21_unchanged() public {
         uint256 b = 1 << 21;
         for (uint8 k = 8; k < 14; ++k) {
-            uint256[6] memory m = kindMasks(k, address(this), regArgs()).masks();
-            assertEq(m[0] & m[1] & m[2] & m[3] & b, b, vm.toString(k));
-            assertEq((m[4] | m[5]) & b, 0, vm.toString(k));
+            uint256[5] memory m = kindMasks(k, address(this), regArgs()).masks();
+            assertEq(m[0] & m[1] & m[2] & b, b, vm.toString(k));
+            assertEq((m[3] | m[4]) & b, 0, vm.toString(k));
         }
-        assertEq(GovernanceBits.REGULATED_ROLES, _b(CONTRACT_ONLY) | (1 << 5), "the shared constant");
+        assertEq(GovernanceBits.REGULATED_ROLES, _b(REG_FIVE), "the shared constant");
     }
 }

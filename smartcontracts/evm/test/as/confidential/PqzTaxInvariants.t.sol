@@ -5,6 +5,11 @@ import {PqzTaxFixture} from "./PqzTaxFixture.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {IPqzTaxedPayment} from "../../../src/pqz/IPqzTaxedPayment.sol";
+import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// PTX-0034's three invariants after any sequence of taxed payments (every form of a registry-key token), shields and rollovers on kind
 /// 12: the pool holds the shielded supply, no pending slot is deleted or changed, no party passes `K_MAX`. UNAUDITED.
@@ -31,7 +36,8 @@ contract PqzTaxInvariantsTest is PqzTaxFixture {
             if (i == 0 || r % 4 < 2) {
                 IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, r & 16 != 0, r & 32 != 0, i + 1);
                 if (r & 64 != 0) _envelopes(t, true, r & 128 != 0);
-                try _tax().mtxConfidentialPayWithTax(t, PROOF, _pqAuth(), "", _verdictOf(t, 0)) {
+                bytes32 a = PqzNamed.aud(address(tok), t);
+                try _tax().mtxConfidentialPayWithTax(t, a, 0, 0, PROOF, _pqAuth(), "", _verdictOf(t, 0)) {
                     ++landed;
                 } catch {}
             } else if (r % 4 == 2) {

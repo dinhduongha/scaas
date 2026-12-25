@@ -15,3 +15,6 @@ params/sets/*/.e-s1.txt.new
 params/sets/*/.e-s0.txt.new
 runs/gate/*.lock
 runs/gate/*-state
+
+# written by vectors/run.sh when --check differs (the files to commit, by hand)
+ffi/vectors/runs/gate-*-generated/

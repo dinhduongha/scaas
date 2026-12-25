@@ -27,11 +27,14 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
 /// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
 /// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). Zether's
-/// taxed payment (ZTX-0020) and the router's six ops of the auditor list and its consent (ABS-0003 to ABS-0006) wait for the SDK
-/// part of their rounds.
+/// taxed payment (ZTX-0020) waits for the SDK part of its round; so do the router's role-holder level (CTR-GOV-0038; plan
+/// 2026-12-24-role-holder-level, RH5), its seven ops of the auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan
+/// 2026-12-24-auditor-by-sender).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
+    ("AuditorListConsent", "pqz"),
     ("AuditorListConsent", "zether"),
+    ("UAEnrolAuditorUA", "gov_router"),
     ("UAEnrolAuditorKey", "gov_router"),
     ("UAEnableAuditor", "gov_router"),
     ("UADisableAuditor", "gov_router"),
@@ -40,6 +43,7 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetGroupAuditor", "gov_router"),
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
+    ("UASetRoleHolderLevel", "gov_router"),
     ("UAZetherPayWithTax", "zether"),
     ("UAZetherPoolExclude", "gov_router"),
     ("ZetherPoolDepositPublic", "zether"),

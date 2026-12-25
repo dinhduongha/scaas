@@ -12,6 +12,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
 import {nid} from "../helpers/Ids.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
 
 /// Plan T28 (regulated-kinds spec §2.4, M-10): kind 8 and kind 9 creation and the init checks, each refusal against the
 /// fixture's config that creates (the control); ERC-165 answers `IRegulatedToken` on 8 and 9 only.
@@ -121,18 +122,17 @@ contract RegulatedInitTest is RegFixture {
         }
     }
 
-    /// The holders (spec §2.4, RK-1, CTR-AS-0003): `roles.issuer` / `roles.compliance` contracts (an EOA `RoleNotContract`; the
-    /// issuer's first such bit is 6, bit 5 takes any holder: CTR-GOV-0038),
+    /// The holders (spec §2.4, RK-1, CTR-AS-0003): `roles.issuer` / `roles.compliance` any holder (CTR-GOV-0038),
     /// never one id for `FORCE` and `RECORD` (`RoleConflict`); with no owner and the role bits unlocked, `AdminHasHolders`.
     function test_holderRules() public {
         for (uint256 i; i < 2; ++i) {
             IOpenFactory.TokenKind k = i == 0 ? K8 : K9;
             IFactoryToken.TokenConfig memory c = _cfg(i);
             c.roles.issuer = nid(bob);
-            _refused(k, c, abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(6), nid(bob)));
+            _seatByLevel(_create(k, c), 5);
             c = _cfg(i);
             c.roles.compliance = nid(bob);
-            _refused(k, c, abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(10), nid(bob)));
+            _seatByLevel(_create(k, c), 10);
             c = _cfg(i);
             c.roles.compliance = nid(issuer);
             _refused(k, c, abi.encodeWithSelector(IGovernance.RoleConflict.selector, uint8(10), nid(issuer)));
@@ -143,6 +143,19 @@ contract RegulatedInitTest is RegFixture {
             c.lockedFeatures = c.features & ~uint256(1); // locked: the holders survive (the control)
             _create(k, c);
         }
+    }
+
+    /// An EOA holds `bit` from its seat (level 0, CTR-GOV-0038); the same grant is `RoleNotContract` at levels 1 and 2.
+    function _seatByLevel(address t, uint8 bit) internal {
+        assertTrue(IGovernance(t).hasRole(bit, nid(bob)), "the seat takes any holder");
+        bytes32 u = EnvKit.codeUidOf(t);
+        vm.startPrank(ownerA);
+        for (uint8 l = 1; l < 3; ++l) {
+            IGovernance(t).setRoleHolderLevel(l, u);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, bit, nid(bob)));
+            IGovernance(t).grantRole(bit, nid(bob), u);
+        }
+        vm.stopPrank();
     }
 
     /// M-10: `IRegulatedToken` on kinds 8 and 9 (the base kinds 0 and 1 do not answer it; 0-5 in `RegConfig.t.sol`).

@@ -2,10 +2,13 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../src/governance/RoleHolderLevelLib.sol";
 import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../src/metatx/MtxPipelineLib.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
+import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
+import {PqzAuditorLib} from "../src/pqz/PqzAuditorLib.sol";
 import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../src/pqz/pool/PqzPoolTaxLib.sol";
 import {WrappedLib} from "../src/metatx/WrappedLib.sol";
@@ -28,13 +31,15 @@ import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 ///         `PqzPoolDepositLib` in every PQZ kind (module O's link reference, Task 10); `PqzPoolStmtLib`, `PqzPoolHashMds`,
 ///         `PqzPoolHashP2` in every PQZ kind (step 2's statement and module O's `_poolHash`, Task 11); `PqzPoolWithdrawLib`
 ///         in every PQZ kind (module O's spends, Task 13); `PqzPoolExitLib` in every PQZ kind (module O's ragequit,
-///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21). One list for `DeployBase` and the on-chain
+///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21); `PqzAuditorLib` in every
+///         PQZ kind and `FaceLedgerLib` in the wrapped ones (CTR-GOV-0037). One list for `DeployBase` and the on-chain
 ///         run's own releases (`WrapLimits.s.sol`, `PqzKeys.s.sol`), whose modules link the same libraries whether the token
 ///         has a pool or not (`LinkClosure.t.sol` holds both to `closureLibs`).
 function pqzLibs(bool underlying) pure returns (address[] memory l) {
-    l = new address[](underlying ? 17 : 15);
+    l = new address[](underlying ? 20 : 17);
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-    uint256 n = 3;
+    l[3] = address(RoleHolderLevelLib);
+    uint256 n = 4;
     if (underlying) l[n++] = address(WrappedLib);
     (l[n], l[n + 1], l[n + 2], l[n + 3]) =
     (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
@@ -45,7 +50,11 @@ function pqzLibs(bool underlying) pure returns (address[] memory l) {
     l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (PQP-0026's spends, Task 13)
     l[n + 10] = address(PqzPoolExitLib); // module O's link reference (PQP-0030's ragequit, Task 17)
     l[n + 11] = address(PqzPoolViewLib); // module O's link reference (PQP-0042's views, Task 21)
-    if (underlying) l[n + 12] = address(PqzWrappedLib);
+    l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
+    if (underlying) {
+        l[n + 13] = address(PqzWrappedLib);
+        l[n + 14] = address(FaceLedgerLib); // the two faces' at their size line
+    }
 }
 
 /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).
@@ -59,7 +68,7 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
 
 /// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib` and `PqzPoolTaxLib`: the closure of a kind that offers the taxed
 ///         confidential payment (module R's and module O's link references; the first links only `GovernanceLib`, the second
-///         nothing, the third `ConfTaxLib`). The PQZ kinds 12, 13.
+///         `PqzAuditorLib` and `PqzPoolStmtLib`, already in `libs`, the third `ConfTaxLib`). The PQZ kinds 12, 13.
 function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
     address[] memory r = withRegulatedLib(libs);
     l = new address[](r.length + 3);

@@ -18,6 +18,10 @@ import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {PQZ_UID} from "./helpers/PqzRegistryBase.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3f, T44 (PQZ verifier mode spec §4; CTR-PQZ-0028 draft): the verifier UA's kinds (registered, spec §4.1's table),
 /// its frozen shape, the owner's transfer with the factory's notice period (proposer, owner generation, `[eta, eta +

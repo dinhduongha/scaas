@@ -11,6 +11,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {ZetherFixture, ZUID} from "../zether/helpers/ZetherFixture.sol";
@@ -265,6 +266,14 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
     NormalPqzToken internal gcTok;
     bytes32 internal gcAud;
 
+    /// The table is measured at the committed set (`gen_set.py`), as `SdkGasConfPqzTest`'s: the entry hashes the new auditor's
+    /// stored PQZ key, whose length is the set's, so at another set the rows run and nothing is pinned.
+    function _sgPinned() internal view override returns (bool) {
+        string memory f = vm.readFile("src/pqz/PqzSet.sol");
+        string memory committed = vm.split(vm.split(f, "The committed one is ")[1], ";")[0];
+        return keccak256(bytes(PqzSet.NAME)) == keccak256(bytes(committed));
+    }
+
     function setUp() public {
         _sgSkaSetup(PQZ_UID); // G4: the registry, the router and the releases as a deploy configures them
         _offStack();
@@ -332,7 +341,7 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
 }
 
 /// The six entries of the confidential tax configuration (PTX-0005 to PTX-0008; variant `pqz_reg`) on a kind 12 token with
-/// features 23, 33 and 34, at notice 0. The signer holds bits 23 and 33. Bit 34 is contract-only: `mtxSetTaxAccountOf` is
+/// features 23, 33 and 34, at notice 0. The signer holds bits 23 and 33. `mtxSetTaxAccountOf` (bit 34) is
 /// signed by a wallet of the signer, so its rows carry that ERC-1271 check, the `ua` one the same call. Every write is a first
 /// write (the default account, class 1, `minAmt`, the floors, one seller's entry); the retirement is of class 1.
 contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {

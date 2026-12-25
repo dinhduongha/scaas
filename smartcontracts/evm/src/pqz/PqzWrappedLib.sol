@@ -26,7 +26,7 @@ library PqzWrappedLib {
 
     /// @notice The kind's init from the factory's raw `initArgs`: `initialSupply` and `initialHolder` empty, `reg` too on a
     ///         plain kind, `legs`, the rate and `conf` are checked by the two libraries. `kind` and the masks are the token's
-    ///         own (`kind()`, `_validBits()`, `_roleBits()`, `_contractOnlyBits()`; regulated-kinds spec §2.4), never fixed
+    ///         own (`kind()`, `_validBits()`, `_roleBits()`; regulated-kinds spec §2.4), never fixed
     ///         here. Never on Hedera (`PqzLayer` refuses that env).
     function init(
         bytes calldata initArgs,
@@ -35,13 +35,12 @@ library PqzWrappedLib {
         address factory,
         uint8 kind,
         uint256 valid,
-        uint256 roleBits,
-        uint256 contractOnly
+        uint256 roleBits
     ) public {
         IFactoryToken.TokenConfig memory cfg = abi.decode(initArgs, (IFactoryToken.TokenConfig));
         if (cfg.initialSupply != 0 || cfg.initialHolder != address(0)) revert IFactoryToken.ConfigFieldForOtherKind(1);
         requireRegOfKind(kind, cfg.reg);
-        WrappedLib.initToken(cfg, false, kind, valid, roleBits, contractOnly, registry);
+        WrappedLib.initToken(cfg, false, kind, valid, roleBits);
         PqzStateLib.init(cfg.conf, registry, verifier, factory);
         // PWR-0011: a public wrap has a pool, or is not created
         if (TokenStore.$().creator == msg.sender && !PqzPoolStore.layout().on) revert IPqzToken.PublicWrapNeedsPool();

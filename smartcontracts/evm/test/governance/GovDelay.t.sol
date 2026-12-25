@@ -29,7 +29,7 @@ contract DelayApp is GovernanceBase {
     constructor(address owner_, uint64 delay) GovernanceBaseCore(address(0)) {
         GovernanceLib.Roles memory none;
         uint256 b = uint256(1) << APPROVE;
-        GovernanceLib.init(b, 0, nid(owner_), delay, address(0), none, b, b, 0, address(0));
+        GovernanceLib.init(b, 0, nid(owner_), delay, address(0), none, b, b);
     }
 
     function _guardIn() internal pure override returns (bool) {
@@ -54,8 +54,9 @@ contract DelayApp is GovernanceBase {
         return uint256(1) << APPROVE;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return 0;
+    /// The delay of a lower of the role-holder level: an application with no notice period has its own `grantDelay`.
+    function _levelDelay() internal view override returns (uint64) {
+        return GovernanceLib.$().grantDelay;
     }
 
     function _scalarBits() internal pure override returns (uint256) {

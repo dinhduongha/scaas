@@ -741,13 +741,15 @@ abstract contract LegacyDiff is Test {
     /// @dev The three-key model (CTR-PQZ-0038, -0040): `PqzTransferArgs` gained `uFrom` and the two openings, so d142b57c's
     ///      single-transfer entries (direct, commit-reveal, their signed forms, `transferSingleStatement`) have no selector
     ///      on the new side; they are not comparable and leave the differential. Their new forms are covered by
-    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites). ABS-0010: a Zether payment and its statement gained
-    ///      `auditorUA`, `auditorCheck`, so d142b57c's entries over `ZetherSingle` and `ZetherMulti` (direct, signed, both
-    ///      statements) leave it too; `test/zether` covers their new forms.
+    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites). ABS-0010: a PQZ payment and its statement gained
+    ///      `auditorUA`, `auditorKeyVersion`, `auditorCheck`, a Zether one `auditorUA`, `auditorCheck`, so the entries over
+    ///      `PqzMultiArgs`, `ZetherSingle` and `ZetherMulti` (direct, signed, the statements) leave it too; `test/pqz` and
+    ///      `test/zether` cover their new forms.
     function _argsMoved(string memory sig) internal pure returns (bool) {
         return _contains(
             sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes)"
-        ) || _contains(sig, "(uint64,uint64,uint256,bytes16,bytes32,");
+        ) || _contains(sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],")
+            || _contains(sig, "(uint64,uint64,uint256,bytes16,bytes32,");
     }
 
     function _contains(string memory sig, string memory part) internal pure returns (bool) {
@@ -771,11 +773,14 @@ abstract contract LegacyDiff is Test {
             )) ++i;
     }
 
-    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040) and the three Zether payments
-    ///      `auditorUA`, `auditorCheck` moved (ABS-0010), old -> new; any other as is.
+    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040) and, with them, the two
+    ///      multi-recipient ones the three auditor fields moved, and the three Zether payments `auditorUA`, `auditorCheck`
+    ///      moved (ABS-0010), old -> new; any other as is.
     function _argsMovedSel(bytes4 s) internal pure returns (bytes4) {
-        if (s == 0xc92100fe) return 0x8f913be5; // mtxConfidentialTransferSingle
-        if (s == 0x240ecea3) return 0xa4f6024d; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc92100fe) return 0x2edeb298; // mtxConfidentialTransferSingle
+        if (s == 0x240ecea3) return 0x4479c18c; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc62c8a3a) return 0x94d32360; // PQZ mtxConfidentialTransfer
+        if (s == 0x46066652) return 0xfd98acef; // PQZ mtxConfidentialTransferCompact
         if (s == 0x42459440) return 0x1a5670a0; // Zether mtxConfidentialTransfer
         if (s == 0x3624c406) return 0xd7701f04; // Zether mtxConfidentialTransferCompact
         if (s == 0x923dc4c9) return 0x34ad43e9; // Zether mtxConfidentialTransferSingle

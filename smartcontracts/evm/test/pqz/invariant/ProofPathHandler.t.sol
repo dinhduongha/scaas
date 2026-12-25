@@ -14,6 +14,10 @@ import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {UACall} from "../../ua/UACall.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3h, T64 (spec 2026-11-06-pqz-proof-path §11.2): the handler of the proof-path invariants P1-P7 and P1′. Actors: four
 /// `mldsa65` UAs holding proven PQZ keys. Actions: shields (same-block merges into the tail entry), rollovers, every debit form of
@@ -230,12 +234,16 @@ contract ProofPathHandler is PqzFixture {
         d.kv = new uint64[](aud ? 2 : 1);
         d.kv[0] = _cur(to);
         if (aud) d.kv[1] = _cur(tok.auditorUA());
-        try tok.transferSingleStatement(t, 0) returns (bytes memory st) {
+        try tok.transferSingleStatement(t, PqzNamed.aud(address(tok), t), 0, 0, 0) returns (bytes memory st) {
             (d.st, d.tAt) = (st, 640 + (aud ? 3 : 2) * PqzCt.PK); // pk_f ‖ pk_t ‖ [pk_a] ‖ T
         } catch {
             return address(0);
         }
-        try tok.mtxConfidentialTransferSingle(t, PROOF, _pqAuth(), "", noVerdict()) returns (bytes32 ref) {
+        try tok.mtxConfidentialTransferSingle(
+            t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", noVerdict()
+        ) returns (
+            bytes32 ref
+        ) {
             shielded += d.sIn;
             return _ptr(ref);
         } catch {
@@ -251,12 +259,16 @@ contract ProofPathHandler is PqzFixture {
         (m.keyVersion, m.ownTag) = (d.v, d.tag);
         d.kv = new uint64[](3);
         (d.kv[0], d.kv[1], d.kv[2]) = (_cur(legs[0]), _cur(legs[1]), _cur(tok.auditorUA()));
-        try tok.transferStatement(m, 0) returns (bytes memory st) {
+        try tok.transferStatement(m, PqzNamed.aud(address(tok), m), 0, 0, 0) returns (bytes memory st) {
             (d.st, d.tAt) = (st, 640 + 4 * PqzCt.PK); // pk_f ‖ pk_0 ‖ pk_1 ‖ pk_a ‖ T
         } catch {
             return address(0);
         }
-        try tok.mtxConfidentialTransfer(m, PROOF, _pqAuth(), "", noVerdict()) returns (bytes32 ref) {
+        try tok.mtxConfidentialTransfer(
+            m, PqzNamed.aud(address(tok), m), 0, 0, PROOF, _pqAuth(), "", noVerdict()
+        ) returns (
+            bytes32 ref
+        ) {
             return _ptr(ref);
         } catch {
             return address(0);

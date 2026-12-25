@@ -6,6 +6,11 @@ import {PqzRegFixture} from "./PqzRegFixture.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
 import {UACall} from "../../ua/UACall.sol";
+import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3g T52 on the regulated PQZ kinds 12 and 13 (spec §3.5, §10 row 21): `mtxSelectors()` lists the versioned PQZ
 /// rollover and prepare and no two-argument form; a stale version pays no one there either (KV-8). UNAUDITED.

@@ -3124,8 +3124,9 @@ pub(crate) mod tests {
             // pqz-tax C7: -> (151, 3, 151), the router's six ops of the confidential tax configuration
             // zether-tax Z13: -> (152, 3, 152), `UAZetherPayWithTax`
             // pqz-tax C10 (PTX-0030): -> (153, 3, 153), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
-            // ABS-0003 to ABS-0006: -> (159, 3, 159), the router's six ops of the auditor list
-            (159, 3, 159),
+            // CTR-GOV-0038: -> (154, 3, 154), the router's `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: -> (161, 3, 161), the router's seven ops of the auditor list
+            (161, 3, 161),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3159,10 +3160,11 @@ pub(crate) mod tests {
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
             // zether-tax Z13: 191 -> 192, `UAZetherPayWithTax`; zether-pool-tax P6: 192 -> 193, the plain `mtxPoolPayWithTax`
             // pqz-tax C10 (PTX-0030): 193 -> 194, `UAPqzPayWithTax`
-            // ABS-0003 to ABS-0006: 194 -> 200, the router's six ops of the auditor list
-            // pqz-tax PC3 (PPX-0040): 200 -> 201, the PQZ kinds' plain `mtxPoolPayWithTax`
-            201,
-            "table rows: 133 typed with an entry, 68 plain"
+            // pqz-tax PC3 (PPX-0040): 194 -> 195, the PQZ kinds' plain `mtxPoolPayWithTax`
+            // CTR-GOV-0038: 195 -> 196, `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: 196 -> 203, the router's seven ops of the auditor list
+            203,
+            "table rows: 135 typed with an entry, 68 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4300,8 +4302,8 @@ pub(crate) mod tests {
         // (CTR-GOV-0031): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-0033 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-0034:
         // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
         // pqz-tax C7: -> 67, the router's six ops of the confidential tax configuration
-        // ABS-0003 to ABS-0006: -> 73, the router's six ops of the auditor list
-        assert_eq!(router.len(), 73, "the six ops of the auditor list (ABS-0003), the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
+        // CTR-GOV-0038: -> 68, `mtxSetRoleHolderLevel`; ABS-0003 to ABS-0006: -> 75, the router's seven ops of the auditor list
+        assert_eq!(router.len(), 75, "the seven ops of the auditor list (ABS-0003 to ABS-0006), the role-holder level (CTR-GOV-0038), the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -5377,18 +5379,20 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     // zether-pool-tax P6 (ZPX-0013): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 10 and 11 (PERMISSIONLESS)
     // pqz-tax C10 (PTX-0030): ROWED 390 -> 392, EXEMPT 212 -> 214, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
     // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
-    // ABS-0003 to ABS-0006: ROWED 392 -> 398, the router's six ops of the auditor list (SIGNED)
-    // pqz-tax PC3 (PPX-0040): ROWED 398 -> 400, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
-    const ROWED: usize = 400;
+    // pqz-tax PC3 (PPX-0040): ROWED 392 -> 394, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
+    // CTR-GOV-0038: ROWED 394 -> 395, the router's `mtxSetRoleHolderLevel`
+    // ABS-0003 to ABS-0006: ROWED 395 -> 402, the router's seven ops of the auditor list (SIGNED)
+    const ROWED: usize = 402;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 214;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)
     // zether-tax Z10: GOVERNED 333 -> 345, the same six setters on the kinds 10 and 11
-    // ABS-0003 to ABS-0006: GOVERNED 345 -> 369, `enrolAuditorKey`, `enableAuditor`, `disableAuditor`, `setUaAuditor`, `setUaAuditorGroup`,
-    // `setGroupAuditor` BIT(32) on the Zether kinds 2, 3, 10, 11 (no node row: their router ops)
-    const GOVERNED: usize = 369;
+    // CTR-GOV-0038: GOVERNED 345 -> 358, `setRoleHolderLevel` on the twelve kinds and the DEX (no node row: their router op)
+    // ABS-0003 to ABS-0006: GOVERNED 358 -> 406, the list's six entries BIT(32) on the four PQZ and the four Zether kinds (no node row:
+    // their router ops)
+    const GOVERNED: usize = 406;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

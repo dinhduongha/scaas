@@ -1380,9 +1380,14 @@ fn tax_purposes_refused_on_generic_routes() {
     assert_eq!(p.body(), &p.stmt()[HEADER_BYTES + TAX_BLOCK_BYTES..]);
     assert_eq!(m["bodyHash"], hx(&keccak256(p.body())));
     assert_eq!(m["proofHash"], hx(&keccak256(p.proof())));
+    assert_eq!(m["auditorUA"], hx(&p.shown().auditor));
+    assert_eq!(
+        m["auditorKeyVersion"],
+        p.shown().auditor_key_version.to_string()
+    );
 
     type Shown = fn(&mut TaxShown);
-    let changes: [Shown; 19] = [
+    let changes: [Shown; 20] = [
         |s| s.token[0] ^= 1,
         |s| s.chain_id += 1,
         |s| s.payee[0] ^= 1,
@@ -1400,6 +1405,7 @@ fn tax_purposes_refused_on_generic_routes() {
         |s| s.pay_id[0] ^= 1,
         |s| s.pay_no_readers.push([1; 32]),
         |s| s.auditor[0] ^= 1,
+        |s| s.auditor_key_version += 1,
         |s| s.shield_in += 1,
         |s| s.valid_until_block += 1,
     ];

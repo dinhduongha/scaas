@@ -288,7 +288,9 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
-    // the Zether token's auditor list (ABS-0003 to ABS-0006), no SDK entry point yet (`surface::PLANNED`)
+    // CTR-GOV-0038: the router's role-holder level, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxSetRoleHolderLevel", &["gov_router"]),
+    // the auditor list (ABS-0003 to ABS-0006), measured on a Zether token, no SDK entry point yet (`surface::PLANNED`)
     ("mtxDisableAuditor", &["gov_router"]),
     ("mtxEnableAuditor", &["gov_router"]),
     ("mtxEnrolAuditorKey", &["gov_router"]),
@@ -321,6 +323,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["zether"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
+    ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
 
 /// The pools' entries whose reference rows are keyed by variant (PQP-0118 "The row's key"), each a fresh lane's alone: a pool's
@@ -374,6 +378,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxEnableAuditor",
     "mtxEnableFeature",
     "mtxEnrolAuditorKey",
+    "mtxEnrolAuditorUA",
     "mtxExecute",
     "mtxExecuteRate",
     "mtxExecuteTransfer",
@@ -431,8 +436,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetExchangeTarget",
     "mtxSetFeeSplit",
     "mtxSetGrant",
-    "mtxSetGuardian",
     "mtxSetGroupAuditor",
+    "mtxSetGuardian",
     "mtxSetKycProvider",
     "mtxSetListedOnly",
     "mtxSetMandate",
@@ -441,6 +446,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetMaxWrapSupply",
     "mtxSetPayee",
     "mtxSetProofStore",
+    "mtxSetRoleHolderLevel",
     "mtxSetRollOverMode",
     "mtxSetTaxAccountOf",
     "mtxSetTaxRate",

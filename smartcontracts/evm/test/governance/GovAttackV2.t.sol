@@ -29,16 +29,7 @@ contract BranchApp is GovernanceBase {
     constructor(address owner_) GovernanceBaseCore(address(0)) {
         GovernanceLib.Roles memory none;
         GovernanceLib.init(
-            uint256(1) << APPROVE,
-            0,
-            nid(owner_),
-            0,
-            address(0),
-            none,
-            uint256(1) << APPROVE,
-            uint256(1) << APPROVE,
-            0,
-            address(0)
+            uint256(1) << APPROVE, 0, nid(owner_), 0, address(0), none, uint256(1) << APPROVE, uint256(1) << APPROVE
         );
     }
 
@@ -64,7 +55,7 @@ contract BranchApp is GovernanceBase {
         return uint256(1) << APPROVE;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
+    function _levelDelay() internal pure override returns (uint64) {
         return 0;
     }
 

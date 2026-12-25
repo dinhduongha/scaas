@@ -22,9 +22,9 @@ import {PqzPoolPayWithTax, PqzPoolTaxOutput} from "./pool/PqzPoolTypes.sol";
 abstract contract PqzTaxLayer is PqzPoolLayer {
     /// @dev `mtxConfidentialPayWithTax(UAEnvelope, PqzPayWithTaxArgs, bytes, UASig, bytes, UASig, PqzSignedVerdict)`'s selector,
     ///      declared on the faces (`PqzTax.t.sol` reads it from the ABI): refused in the batches as the direct form is.
-    bytes4 internal constant PAY_WITH_TAX_TWIN = 0xd512fa6b;
+    bytes4 internal constant PAY_WITH_TAX_TWIN = 0x21aed76e;
     bytes32 private constant UA_PAY_WITH_TAX_TYPEHASH = keccak256(
-        "UAPqzPayWithTax(bytes32 from,PqzPayWithTaxArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPayWithTaxArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor)"
+        "UAPqzPayWithTax(bytes32 from,PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPayWithTaxArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor)"
     );
 
     /// @notice PTX-0033, in its order: feature 23, a live class, the block bound, the hooks of a confidential transfer and the
@@ -32,6 +32,9 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
     ///         and the terms in force; then the library's checks, the buyer's signature and the proof.
     function _mtxConfidentialPayWithTaxBody(
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -46,10 +49,12 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         _regName(PqzCore.verifierPayee());
         _regName(t.taxAccount);
         _regName(t.feePayee);
-        _requireTerms(t);
+        _requireTerms();
         _pullShieldIn(t.shieldIn);
         PqzCore.Paid memory f;
-        (r, f) = PqzTaxLib.pay(_env(), t, accHint, proof, pqzAuth, pqzVerdict);
+        (r, f) = PqzTaxLib.pay(
+            _env(), _named(auditorUA, auditorKeyVersion, auditorCheck), t, accHint, proof, pqzAuth, pqzVerdict
+        );
         _payFees(f, f.fee - f.verifierFee);
     }
 
@@ -57,34 +62,48 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
     function _mtxConfidentialPayWithTaxBody(
         MetaTxLib.UAEnvelope calldata e,
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32) {
-        bytes memory words = abi.encode(PqzTaxLib.hashArgs(t), keccak256(proof), keccak256(accHint));
-        bytes memory data = _payData(t, proof, pqzAuth, accHint, pqzVerdict);
-        return _ref(_namedCallUA(UA_PAY_WITH_TAX_TYPEHASH, e, words, data, auth));
+        return _payUA(
+            _payData(t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict),
+            _libAnswer(address(PqzTaxLib), PqzTaxLib.payWords.selector),
+            e,
+            UA_PAY_WITH_TAX_TYPEHASH,
+            auth
+        );
     }
 
     function _payData(
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private pure returns (bytes memory) {
-        return abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, proof, pqzAuth, accHint, pqzVerdict));
+        return abi.encodeCall(
+            IPqzTaxedPayment.mtxConfidentialPayWithTax,
+            (t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict)
+        );
     }
 
-    /// @dev PTX-0009: every rule word of the call against the value in force.
-    function _requireTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) private view {
-        ConfTaxLib.PaymentTerms memory p;
-        (p.taxClass, p.payee, p.taxAccount) = (t.taxClass, t.payee, t.taxAccount);
-        (p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap) = (t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap);
-        (p.minAmt, p.feeLeg, p.feeRateLo, p.feeFloor) = (t.minAmt, t.feePayee != 0, t.feeRateLo, t.feeFloor);
-        ConfTaxLib.requireTerms(p);
+    /// @dev PTX-0009: every rule word of the call against the value in force (`ConfTaxLib`), `t` its first argument.
+    function _requireTerms() private view {
+        function(address, bytes4) internal returns (bytes memory) f = _libAnswer;
+        function(address, bytes4) internal view returns (bytes memory) v;
+        assembly ("memory-safe") {
+            v := f // a read alone: the library's function is a view
+        }
+        v(address(ConfTaxLib), ConfTaxLib.requirePqzTerms.selector);
     }
 
     // ------------------------------------------------------------------ the pool's taxed payment (PPX-0040 to PPX-0045)
@@ -119,25 +138,9 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         _payFee(b.nullifier, b.feeRecipient, feeB, payee, r);
     }
 
-    /// @dev This call's calldata under `PqzPoolTaxLib`'s entry `sel`, whose arguments are the first ones of the entry's own ABI
-    ///      (`b`, `out`), by DELEGATECALL (`_lib`'s form, with the answer returned): nothing is encoded again, and the copy of
-    ///      the calldata is no allocation, so three calls cost its memory once. A refusal is this call's.
-    function _poolTaxLib(bytes4 sel) private returns (bytes memory r) {
-        address lib = address(PqzPoolTaxLib);
-        assembly ("memory-safe") {
-            r := mload(0x40)
-            mstore(r, sel)
-            calldatacopy(add(r, 4), 4, sub(calldatasize(), 4))
-            let ok := delegatecall(gas(), lib, r, calldatasize(), 0, 0)
-            let n := returndatasize()
-            if iszero(ok) {
-                returndatacopy(r, 0, n)
-                revert(r, n)
-            }
-            mstore(r, n)
-            returndatacopy(add(r, 0x20), 0, n)
-            mstore(0x40, and(add(add(r, n), 0x3f), not(0x1f)))
-        }
+    /// @dev One of `mtxPoolPayWithTax`'s three calls into `PqzPoolTaxLib`.
+    function _poolTaxLib(bytes4 sel) private returns (bytes memory) {
+        return _libAnswer(address(PqzPoolTaxLib), sel);
     }
 
     function _poolPayWithTaxStatementBody(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
@@ -170,13 +173,15 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
 
     // ------------------------------------------------------------------ views
 
-    function _taxStatementBody(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t, bytes32 binding)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _requireTerms(t);
-        return PqzTaxLib.statement(_envOf(binding), t);
+    function _taxStatementBody(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) internal view returns (bytes memory) {
+        _requireTerms();
+        return PqzTaxLib.statement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
     }
 
     function _proofSystemIdTaxBody() internal view returns (bytes32) {

@@ -316,6 +316,10 @@ pub enum Expect {
         fee_floor: u64,
         pay_id: [u8; 32],
         auditor_on: bool,
+        /// The auditor the payment names (ABS-0001), its key version and the check flag; 0, 0 and 0 without a copy.
+        auditor: [u8; 32],
+        auditor_key_version: u64,
+        auditor_check: u8,
         valid_until_block: u64,
     },
     /// No SCaaS check: the standard digest of the values as supplied.
@@ -952,8 +956,8 @@ pub(crate) fn pool_struct(td: &TypedData) -> bool {
         || td.names_word(&crate::pqz_pool_sink())
 }
 
-/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2): the PQZ token checks it
-/// through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
+/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2) or to a token's list
+/// (`AuditorListConsent`, ABS-0006), each named by the caller's `expect`: the PQZ token checks it through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
 /// so the key signs `UAAuth(id, auditor-consent, digest)` under the registry's domain `registry` over the consent's typed
 /// digest, never that digest bare: `{"", r ‖ s ‖ v, []}`. Checked against `expect` as [`sign_scaas`] checks a UA key
 /// (`PolicyRefused`, nothing signed); `Argument` for a key other than a native EVM key, another primary type, or a consent
@@ -965,7 +969,7 @@ pub fn sign_auditor_consent_native(
     registry: &crate::Domain,
 ) -> Result<crate::ua_portable::UASig> {
     if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
-        || td.primary_type() != "AuditorConsent"
+        || !matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent")
     {
         return Err(Error::Argument);
     }
@@ -1180,6 +1184,9 @@ fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
             fee_floor,
             pay_id,
             auditor_on,
+            auditor,
+            auditor_key_version,
+            auditor_check,
             valid_until_block,
         } => {
             let zero = || Value::from(to_hex(&[0; 32]));
@@ -1213,6 +1220,9 @@ fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
                 ("feeFloor", (*fee_floor).into()),
                 ("payId", to_hex(pay_id).into()),
                 ("auditorOn", (*auditor_on).into()),
+                ("auditorUA", to_hex(auditor).into()),
+                ("auditorKeyVersion", (*auditor_key_version).into()),
+                ("auditorCheck", (*auditor_check).into()),
                 ("validUntilBlock", (*valid_until_block).into()),
             ] {
                 m.insert(k.into(), v);

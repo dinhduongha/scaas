@@ -97,9 +97,14 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
     let (plan, binding) = Plan::of(&r.op)?;
     let mut m = json!({"token": r.token.named(), "chainId": r.chain_id.named(), "pqzVerifierEpoch": r.pqz_verifier_epoch.named(),
         "statement": r.statement.named(), "proof": r.proof.named(), "entry": r.op.entry, "binding": binding.named()});
+    if let Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) = &plan {
+        m["auditorUA"] = n.ua.named();
+        m["auditorKeyVersion"] = n.key_version.named();
+        m["auditorCheck"] = n.check.named();
+    }
     m["args"] = match &plan {
-        Plan::Multi(t) => t.named(),
-        Plan::Single(t) => t.named(),
+        Plan::Multi(t, _) => t.named(),
+        Plan::Single(t, _) => t.named(),
         Plan::Burn(b, amount, recipient) => {
             (m["amount"], m["recipient"]) = (amount.named(), recipient.named());
             b.named()
@@ -109,7 +114,7 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
             b.named()
         }
         Plan::Disclose(d) => d.named(),
-        Plan::Tax(t) => t.named(),
+        Plan::Tax(t, _) => t.named(),
     };
     Ok(m)
 }
@@ -184,6 +189,12 @@ fn request(entry: &str, binding: Option<String>) -> Value {
         }
         "mtxUnshieldUnwrap" => {
             op["unwrap"] = json!({"underlying": x(0x1d, 20), "recipient": x(0x1e, 32), "amount": "250", "minOut": "240"});
+        }
+        // ABS-0010: a payment names its auditor, that key's version and the check flag
+        e if e != "verifyTransferAmount" => {
+            op["auditorUA"] = x(0x1f, 32).into();
+            op["auditorKeyVersion"] = 5.into();
+            op["auditorCheck"] = 2.into();
         }
         _ => {}
     }

@@ -68,11 +68,23 @@ interface IGovernance is IAdmin {
     ///         changes now (RK-3); `proposer` alone confirms, in `[eta, eta + grantDelay]` and the same admin generation.
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
 
+    /// @notice CTR-GOV-0038: the role-holder level in force changed, by a raise or by a lower with no delay. A scheduled lower
+    ///         takes effect at its `eta` with no event.
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    /// @notice A lower was scheduled, in force from `eta`; it replaces one still pending.
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    /// @notice The pending lower to `level`, due at `eta`, was ended by a raise or by setting the level in force.
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
+
     error FeatureInvalidForKind(uint8 bit);
     error FeatureNotBuilt(uint8 bit);
     error LockedNotSubset();
     error RoleWithoutFeature(uint8 bit);
+    /// @notice The contract's role-holder level refuses this holder (CTR-GOV-0038): at 1 it is no `msig` and no contract, at 2 no
+    ///         contract. Raised at a grant and at any edit of one, never at a use, a revoke or a renounce.
     error RoleNotContract(uint8 bit, bytes32 account);
+    /// @notice `setRoleHolderLevel` above 2.
+    error RoleHolderLevelInvalid(uint8 level);
     error RoleAccountZero(uint8 bit);
     error NoSuchRole(uint8 bit);
     error FeatureLocked(uint8 bit);
@@ -159,6 +171,13 @@ interface IGovernance is IAdmin {
     ///         (`ChainUidMismatch`, CTR-GOV-0028, owner 2026-11-13), before any write.
     function renounceRole(uint8 bit, bytes32 chainUid_) external;
     function disableFeature(uint8 bit, bytes32 chainUid_) external;
+    /// @notice CTR-GOV-0038: who may be granted a role from now on: 0 any holder, 1 an `msig` or a contract, 2 a contract only.
+    ///         The admin's (`NotAdmin`, then `ChainUidMismatch`, then `RoleHolderLevelInvalid`). A raise holds at once; a lower
+    ///         after `max(noticePeriod(), grantDelay)`, by itself; the level in force ends a pending lower. Holders keep their
+    ///         roles and their use of them.
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external;
+    /// @notice The level in force and a pending lower with its `eta` (both 0: none).
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta);
     /// @notice The admin becomes 0 for good. Refused in order: `NotAdmin`, then `chainUid_` not this contract's chain word
     ///         (`ChainUidMismatch`, Fable recheck-2 P3-1: a native admin's direct call is void on a sibling), then
     ///         `AdminHasHolders` while a live holder stays.

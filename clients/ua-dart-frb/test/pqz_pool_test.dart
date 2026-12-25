@@ -209,10 +209,13 @@ void main() {
       final q = {...base[r['of']]!['request'] as Map, r['field']: r['value']};
       eq((await qok('poolRequestId', {'request': q}))['requestId'], r['requestId'], r['field']);
     }
+    for (final r in s['verifyWire']) {
+      eq((await qok('poolRequestId', pick(r, ['request'])))['requestId'], r['requestId'], r['name']);
+    }
     final ns = [
-      for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds']) s[k].length,
+      for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds', 'verifyWire']) s[k].length,
     ];
-    eq(ns, [14, 9, 3, 11], 'counts');
+    eq(ns, [14, 9, 3, 11, 17], 'counts');
     done();
   });
 
@@ -758,7 +761,11 @@ void main() {
     final c64 = (hid['commitment'] as String).substring(2),
         commitment = {'w0': '0x${c64.substring(0, 64)}', 'w1': '0x${c64.substring(64)}'};
     final fold = {
-      'auth': less(hid['auth'], ['op', 'chainId', 'token', 'chainUid', 'memoHash']),
+      // the named auditor's three words too: a pool deposit names none, `pqzPoolTypedStep1` writes them zero (ABS-0009)
+      'auth': less(hid['auth'], [
+        ...['op', 'chainId', 'token', 'chainUid', 'memoHash'],
+        ...['auditorUA', 'auditorKeyVersion', 'auditorCheck'],
+      ]),
       'opMemoHash': hid['opMemoHash'],
       'commitment': commitment,
       'delivery': hid['delivery'],

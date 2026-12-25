@@ -302,20 +302,27 @@ contract PoolExcludeTest is PoolExcludeBase {
         assertEq(IGovernance(xtok).grantOf(FREEZE, ua).uses, 1, "one use");
     }
 
-    /// The holder's form is not read on bit 5: an `msig` UA and a contract are granted as before. The bits beside it keep their rule here (`RoleNotContract`), until the holder level replaces it for all.
+    /// CTR-GOV-0038: no bit reads its holder's form, the token's role-holder level does. At level 0 an `msig` UA, a contract and
+    /// an EOA are granted bit 5 and the bits beside it; at level 1 an EOA is refused on each (`RoleNotContract`), an `msig` UA not.
     function test_holderForms() public {
         bytes32 ms = keccak256("msig");
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
         _setGrant(ms, _uses(1));
         _setGrant(H, _uses(1));
         _exclude(H, xtok, 0);
-        uint8[3] memory other = [GovernanceBits.FORCE, GovernanceBits.PAUSE, GovernanceBits.RECORD];
+        uint8[3] memory other = [GovernanceBits.FREEZE, GovernanceBits.FORCE, GovernanceBits.PAUSE];
         bytes32 word = _uid(xtok);
+        vm.startPrank(ADMIN);
         for (uint256 i; i < 3; ++i) {
-            vm.prank(ADMIN);
-            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, other[i], nid(STRANGER)));
             IGovernance(xtok).grantRole(other[i], nid(STRANGER), word);
         }
+        IGovernance(xtok).setRoleHolderLevel(1, word);
+        for (uint256 i; i < 3; ++i) {
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, other[i], nid(address(0xE0B))));
+            IGovernance(xtok).grantRole(other[i], nid(address(0xE0B)), word);
+            IGovernance(xtok).grantRole(other[i], ms, word);
+        }
+        vm.stopPrank();
     }
 
     // ------------------------------------------------------------------ the checks after the authority

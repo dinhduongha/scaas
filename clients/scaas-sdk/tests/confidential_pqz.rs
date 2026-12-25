@@ -1030,7 +1030,7 @@ fn auth_of(p: &scaas_sdk::op::Prepared) -> (Value, W) {
     for f in p.review() {
         if let Some(k) = f.name.strip_prefix("pqzAuth.") {
             let v = match k {
-                "op" => serde_json::json!(f.value.parse::<u64>().unwrap()),
+                "op" | "auditorCheck" => serde_json::json!(f.value.parse::<u64>().unwrap()),
                 "auditorOn" => serde_json::json!(f.value == "true"),
                 _ => serde_json::json!(f.value),
             };
@@ -1137,6 +1137,7 @@ async fn pqz_transfer_single_pairs() {
         let memo = unhex(args["sealedMemo"].as_str().unwrap()).len();
         assert_eq!(memo, if compact { 42 } else { 0 });
         assert_eq!(args["vAuditor"], serde_json::json!("0x"));
+        named_auditor(&op["args"], &m, &[0; 32], 0);
         assert!(
             op["args"].get("pqz_verdict").is_none(),
             "no verdict on a PRECOMPILE token"
@@ -1163,6 +1164,15 @@ async fn pqz_transfer_single_pairs() {
         "ReceiverUnregistered"
     );
     c.lock().unwrap().code.insert(ptr, good);
+}
+
+/// ABS-0001: the job and the signed `PqzAuth` name the auditor `ua`, its key version `v` and flag 0.
+fn named_auditor(args: &Value, auth: &Value, ua: &W, v: u64) {
+    for m in [args, auth] {
+        assert_eq!(m["auditorUA"], serde_json::json!(hx(ua)));
+        assert_eq!(m["auditorKeyVersion"], serde_json::json!(v.to_string()));
+        assert_eq!(m["auditorCheck"], serde_json::json!(0));
+    }
 }
 
 /// The low 20 bytes of a word, hex without `0x`.
@@ -2888,7 +2898,8 @@ async fn pqz_auditor_never_a_decoy() {
 
 /// core-l0 T5b (CZT-7's PQZ twin, `pkA` on ops 1 and 7 only): an audited token (`auditorMode` 1, `auditorUA` a third
 /// registered UA) on every debit form. The transfers (single and multi, each in both forms) read the auditor's key and carry its
-/// part (`vAuditor` non-empty on the single); the burns (`proveBurn`, plain and unwrapping) take no `pkA` and prepare.
+/// part (`vAuditor` non-empty on the single), and name it, its current key version and flag 0 in the job and in `PqzAuth`
+/// (ABS-0001); the burns (`proveBurn`, plain and unwrapping) take no `pkA`, sign the three words 0 and prepare.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_audited_token_every_form() {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
@@ -2910,6 +2921,11 @@ async fn pqz_audited_token_every_form() {
         );
     }
     put(&c, TOKEN, &add(&root(), 7), &aud);
+    // `latest(64) ‖ current(64) ‖ listed(8)`: a version other than 0, so a client that drops it is seen
+    let mut versions = w(&r0["request"]["keyVersions"]);
+    versions[16..24].copy_from_slice(&3u64.to_be_bytes());
+    versions[24..].copy_from_slice(&3u64.to_be_bytes());
+    put(&c, REGISTRY, &map(&aud, &be(17)), &versions);
     let cf = s.confidential();
     for compact in [false, true] {
         let r = transfer(&seed, &a, "10");
@@ -2919,7 +2935,10 @@ async fn pqz_audited_token_every_form() {
             cf.prepare_pqz_transfer(r).await
         }
         .unwrap_or_else(|e| panic!("single, compact {compact}: {e:?}"));
+        let (auth, digest) = auth_of(&p);
         let (_, op) = relay(&s, &c, &store, p).await;
+        pqz_auth_ok(&op, &digest);
+        named_auditor(&op["args"], &auth, &aud, 3);
         assert_ne!(
             op["args"]["args"]["vAuditor"],
             serde_json::json!("0x"),
@@ -2945,22 +2964,28 @@ async fn pqz_audited_token_every_form() {
         } else {
             cf.prepare_pqz_transfer_multi(m).await
         };
-        p.unwrap_or_else(|e| panic!("multi, compact {compact}: {e:?}"));
+        let p = p.unwrap_or_else(|e| panic!("multi, compact {compact}: {e:?}"));
+        let (auth, _) = auth_of(&p);
+        let (_, op) = relay(&s, &c, &store, p).await;
+        named_auditor(&op["args"], &auth, &aud, 3);
     }
     let to = hx(&[3u8; 32]);
-    cf.prepare_pqz_unshield(PqzUnshield {
-        signer: signer(&seed, 1),
-        chain: "local".into(),
-        token: TOKEN.into(),
-        batch: "0".into(),
-        key_version: 0,
-        recipient: to.clone(),
-        amount: "7".into(),
-        valid_until_block: 1000,
-        envelope: env(),
-    })
-    .await
-    .unwrap();
+    let p = cf
+        .prepare_pqz_unshield(PqzUnshield {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            recipient: to.clone(),
+            amount: "7".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        })
+        .await
+        .unwrap();
+    let (auth, _) = auth_of(&p);
+    named_auditor(&auth, &auth, &[0; 32], 0);
     cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
         signer: signer(&seed, 1),
         chain: "local".into(),

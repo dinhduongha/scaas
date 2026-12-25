@@ -27,6 +27,10 @@ import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {UACall} from "../ua/UACall.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Set-auditor spec §4-§10, §13 (PQZ rows; plan A4, CTR-PQZ-0043): bit 32 `AUDITOR` replaces the auditor UA after
 /// `max(noticePeriod, grantDelay)` on the proposer's confirm within 7 days, with the new auditor's signed `AuditorConsent`
@@ -36,6 +40,7 @@ import {UACall} from "../ua/UACall.sol";
 contract PqzAuditorTest is PqzOffchainBase {
     uint8 internal constant BIT = 32;
     uint64 internal constant WINDOW = 7 days;
+    uint256 internal constant SHARED = 1 << 40; // `AuditorMeta.shared`
     bytes32 internal constant CONSENT_TYPEHASH =
         keccak256("AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)");
     address internal holder = address(0xA0D);
@@ -472,7 +477,7 @@ contract PqzAuditorTest is PqzOffchainBase {
 
     // ------------------------------------------------------------------ epochs per entry and the AUDITOR disclosure
 
-    /// `entryAuditorEpoch[ref]`'s slot (`PqzStorage` slot 26).
+    /// `entryAuditorMeta[ref]`'s slot (`PqzStorage` slot 26).
     function _epochSlot(bytes32 ref) internal pure returns (bytes32) {
         return
             keccak256(abi.encode(ref, uint256(0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500) + 26));
@@ -481,29 +486,29 @@ contract PqzAuditorTest is PqzOffchainBase {
     function _notWritten(bytes32 ref) internal {
         (, bytes32[] memory writes) = vm.accesses(address(tok));
         for (uint256 i; i < writes.length; ++i) {
-            assertTrue(writes[i] != _epochSlot(ref), "entryAuditorEpoch written");
+            assertTrue(writes[i] != _epochSlot(ref), "entryAuditorMeta written");
         }
     }
 
-    /// Epoch 0 writes nothing; at epoch 1 an audited op 1 writes 1 and an opt-out writes nothing; three epochs, the
-    /// `AUDITOR` disclosure statement of each entry carries its own epoch's auditor key.
+    /// ABS-0008 on a token with bit 32: an audited op 1 records `shared` and its epoch, epoch 0 too, and an opt-out writes
+    /// nothing (without bit 32 epoch 0 writes nothing: `PqzAuditorList.t.sol`); three epochs, the `AUDITOR` disclosure
+    /// statement of each entry carries its own epoch's auditor key.
     function test_epochs_op1_and_disclosure() public {
         _go(0, 0);
         _fund(tok, alice, 100);
         _roll(tok, alice, 1);
-        vm.record();
         (bytes32 r0,) = _transfer(tok, alice, bob, 0, 101, true);
-        _notWritten(r0);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r0))), SHARED);
         _set(holder, a1, 1);
         (bytes32 r1,) = _transfer(tok, alice, bob, 0, 102, true);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), 1);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), SHARED | 1);
         vm.record();
         (bytes32 out,) = _transfer(tok, alice, bob, 0, 103, false);
         _notWritten(out);
         assertEq(tok.auditorUAOf(out), aud, "opt-out: epoch 0's auditor");
         _set(holder, a2, 2);
         (bytes32 r2,) = _transfer(tok, alice, bob, 0, 104, true);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), 2);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), SHARED | 2);
         assertEq(tok.auditorUAOf(r0), aud);
         assertEq(tok.auditorUAOf(r1), a1);
         assertEq(tok.auditorUAOf(r2), a2);
@@ -515,7 +520,7 @@ contract PqzAuditorTest is PqzOffchainBase {
         }
     }
 
-    /// Op 7 with the auditor at epoch 1 writes 1.
+    /// Op 7 with the auditor at epoch 1 records it.
     function test_epoch1_op7_writes() public {
         _go(0, 0);
         _fund(tok, alice, 100);
@@ -528,14 +533,14 @@ contract PqzAuditorTest is PqzOffchainBase {
         );
         _mockOp(7, 1);
         bytes32 ref = tok.mtxConfidentialTransfer(_ms(pl), hex"c0de", _pqAuth(), "", noVerdict());
-        assertEq(uint256(vm.load(address(tok), _epochSlot(ref))), 1);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(ref))), SHARED | 1);
         assertEq(tok.auditorUAOf(ref), a1);
     }
 }
 
 /// Plan A4 step 3 (spec §7, A14 of the review): op 7 M = 8 (BUNDLE, the auditor on, a fee), the cell nearest the EIP-7825
-/// cap of the plain gas table, at auditor epoch 0 and at epoch 1 on the same state, each its own transaction: epoch 1 writes
-/// one new slot (`entryAuditorEpoch`), epoch 0 none; the regular gas of both stays within the cap less 1 % (forge does not
+/// cap of the plain gas table, at auditor epoch 0 and at epoch 1 on the same state, each its own transaction: on a token with
+/// bit 32 each writes one new slot (`entryAuditorMeta`, ABS-0008); the regular gas of both stays within the cap less 1 % (forge does not
 /// enforce the cap: asserted from the reported gas). The precompile is mocked: its schedule gas is not included, as in
 /// `PqzStateGas`. Logged per set (`at-set.sh`).
 /// forge-config: default.isolate = true
@@ -582,6 +587,9 @@ contract PqzAuditorGasTest is PqzOffchainBase {
                         _blob(89, _outLen(8, true))
                     )
                 ),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
                 hex"c0de",
                 _pqAuth(),
                 "",
@@ -612,6 +620,6 @@ contract PqzAuditorGasTest is PqzOffchainBase {
         );
         assertLe(r0, TX_CAP - TX_CAP / 100, "epoch 0: within the cap less 1 %");
         assertLe(r1, TX_CAP - TX_CAP / 100, "epoch 1: within the cap less 1 %");
-        assertGt(r1 + s1, r0 + s0, "epoch 1 writes the entry's epoch");
+        assertEq(s1, s0, "each epoch writes the entry's record");
     }
 }

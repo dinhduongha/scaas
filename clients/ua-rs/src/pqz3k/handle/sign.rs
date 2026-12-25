@@ -45,7 +45,8 @@ impl PqzKeyHandle {
         if *shown != b.shown {
             return Err(Refused::NotShown);
         }
-        let m = pqz_auth_message(b.op(), b.stmt(), b.proof()).map_err(Refused::Wallet)?;
+        let m =
+            pqz_auth_message(b.op(), b.stmt(), b.proof(), b.auditor()).map_err(Refused::Wallet)?;
         self.holder_sig(key, "PqzAuth", &b.shown.token, b.shown.terms.chain_id, &m)
     }
 

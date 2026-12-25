@@ -249,19 +249,26 @@ fn body(token: &[u8; 20], chain_id: u64, r: &PqzVerdictRequest, epoch: u64) -> V
 }
 
 /// The verifier's `op` of a debit: `args` the node job's named fields with `p` and `keyVersion` as numbers, which the verifier
-/// decodes its `uint64`s from (core-l0 cx G-3), `rest` the entry's `amount` and `recipient`, or its `unwrap`.
+/// decodes its `uint64`s from (core-l0 cx G-3), `rest` the entry's `amount` and `recipient`, its `unwrap`, or a payment's
+/// `auditorUA`, `auditorKeyVersion` (a number too) and `auditorCheck`.
 pub(super) fn verifier_op(
     entry: &str,
     binding: &str,
     mut args: Map<String, Value>,
     rest: Map<String, Value>,
 ) -> Result<Value, SdkError> {
-    for k in ["p", "keyVersion"] {
-        let n = args.get(k).and_then(Value::as_str);
+    let number = |o: &mut Map<String, Value>, k: &str| {
+        let n = o.get(k).and_then(Value::as_str);
         let n: u64 = n.and_then(|n| n.parse().ok()).ok_or(SdkError::Internal)?;
-        args.insert(k.into(), json!(n));
-    }
+        o.insert(k.into(), json!(n));
+        Ok::<_, SdkError>(())
+    };
+    number(&mut args, "p")?;
+    number(&mut args, "keyVersion")?;
     let mut op = rest;
+    if op.contains_key("auditorKeyVersion") {
+        number(&mut op, "auditorKeyVersion")?;
+    }
     op.insert("entry".into(), json!(entry));
     op.insert("binding".into(), json!(binding));
     op.insert("args".into(), Value::Object(args));

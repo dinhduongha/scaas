@@ -2254,7 +2254,8 @@ fn sender_at(c: &Chain, er: &Word, av: u64, bv: &[u64]) -> Value {
 /// `AUD`'s handle reads the epoch-0 entry and refuses the epoch-1 one, `X`'s the reverse, each refusal before the key is used,
 /// on `auditRead` and `proveDisclose AUDITOR`; the current auditor's slot named for an epoch-0 entry, an entry epoch past the
 /// token's and a `keyVersion` other than the tail's are refused. First (review I1): at epoch 0 an auditor read of a token whose
-/// slot 0 also carries `pqzVerifyMode` `OFFCHAIN` (byte 22) and `proofStore` `LOG` (byte 23).
+/// slot 0 also carries `pqzVerifyMode` `OFFCHAIN` (byte 22) and `proofStore` `LOG` (byte 23). ABS-0008: on a token with
+/// `auditorList` (byte 30) the entry's word carries `shared` (byte 5), without it never; the check flag (byte 4) is at most 2.
 #[test]
 fn auditor_reads_by_the_entry_epoch() {
     let mut wd = World::new();
@@ -2273,6 +2274,32 @@ fn auditor_reads_by_the_entry_epoch() {
         json!({"amount": 300}),
         "I1: OFFCHAIN and LOG in slot 0, epoch 0"
     );
+    for (list, shared, check, ok) in [
+        (0, 0, 2, true),
+        (1, 1, 0, true),
+        (1, 1, 1, true),
+        (1, 0, 0, false),
+        (0, 1, 0, false),
+        (1, 2, 0, false),
+        (0, 0, 3, false),
+    ] {
+        let mut v = i1.clone();
+        set_word(&mut v, &["auditorMode"], |w| w[1] = list);
+        set_word(&mut v, &["entryAuditorEpoch"], |w| {
+            w[26] = shared;
+            w[27] = check;
+        });
+        let name = format!("list {list}, shared {shared}, check {check}");
+        if ok {
+            assert_eq!(
+                call(wd.key(&AUD), "auditRead", &v).unwrap(),
+                json!({"amount": 300}),
+                "{name}"
+            );
+        } else {
+            refused(&name, wd.key(&AUD), "auditRead", &v, Error::Argument);
+        }
+    }
     wd.c.replace_auditor(X);
     let e1 = wd.pay(&A, &BOB, 120, true);
     let read = |er: &Word, ua: &Word| {
