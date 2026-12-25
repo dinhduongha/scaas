@@ -3305,10 +3305,11 @@ async fn binds_on_host(n: &Node, what: &str, a: &Value, b: &Value) {
     assert!(refused, "{what}: {}", sim_answer(&other));
 }
 
+/// The last byte's low bit: of an `mlkem_ek` it is in the 32 B that may be any bytes, so the changed key passes the public key
+/// check (CTR-UA-0079) and the attestation alone decides.
 fn flip_field(v: &mut Value) {
     let mut b = hx(v);
-    let i = b.len() / 2;
-    b[i] ^= 1;
+    *b.last_mut().unwrap() ^= 1;
     *v = json!(h(&b));
 }
 

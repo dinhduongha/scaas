@@ -1,0 +1,17 @@
+# The KEM public key check of ua-registry (CTR-UA-0079), branch soroban-kem-check. UNAUDITED. Full output in git-ignored logs.
+step | commit | rc | counts
+red: the row and order tests with the error code added and no check | before 2abbd602b | 101 | 2 failed ("register: a coefficient at 3,329": None, wanted KemCheck)
+build.sh soroban, check-registry-interface.sh | 2abbd602b | 0 | ua_registry Wasm 61,224 -> 61,860 B of 131,072
+test.sh soroban | 2abbd602b | 0 | 284 passed, ua-registry 183 of them, 2 ignored (they need the Wasm)
+ua_portable_kem_writes_cost_wasm (by hand) | 2abbd602b | 0 | the figures of NET-SOR-0024
+scaas-node cargo test --lib -- soroban | 2abbd602b | 0 | 133 passed
+scaas-node clippy --all-targets -D warnings | 2abbd602b | 0 | clean
+mutants, runs/2026-12-26-soroban-kem-mutants.txt | 2abbd602b | 0 | 31, 31 killed
+
+Local Protocol 30 quickstart, scaas-node/tests/e2e_ua_portable_soroban.rs, the release Wasm of 2abbd602b:
+ua_portable_relayer_table | 2abbd602b | 0 | the contract refuses pk_X 0 as Error(Contract, #22), its twin lands, at the four sets
+ua_portable_network_fit | 2abbd602b | 0 | mldsa65 + n2816-kmax65536 + proof + KEM key: 10,726,565 instructions declared of 400 M
+ua_portable_attestation_binds | 2abbd602b | 101 | its changed mlkem_ek had a coefficient over 3,328: refused KemCheck, not Error(Auth)
+ua_portable_attestation_binds | this commit | 0 | the change moved to the ek's last byte, which may be any byte
+ua_portable_spend_stop, ua_portable_tx_size_limit | this commit | 0 | a first run of the binds and spend tests stopped on the RPC's "could not query captive core"; the next run passed
+not run: the tests that need two anvil chains (copy_evm_soroban_evm, relayer_checked_msig_slot), the other single tests, any public network
