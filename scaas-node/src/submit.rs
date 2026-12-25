@@ -660,7 +660,8 @@ pub struct Submitter {
     /// transaction may be a part of the set): their receipt or gap-fill puts them back in the queue, never a verdict.
     tree_orphans: std::collections::HashSet<i64>,
     /// cx B-1 (NODE-JOB-0022): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
-    /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`.
+    /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`. So does a
+    /// job of [`Submitter::track_beside`] whose payload the node cannot rebuild.
     pqz_orphans: HashMap<i64, String>,
 }
 
@@ -760,13 +761,18 @@ impl Submitter {
                 )
                 .await;
         }
-        for j in nc.inflight.iter().filter(|j| p.track.contains(&j.job_id)) {
+        let live = |id| p.track.contains(id) || p.beside.contains(id);
+        for j in nc.inflight.iter().filter(|j| live(&j.job_id)) {
             let (Some(n), Some(h)) = (j.nonce, j.tx_hash.as_deref()) else {
                 continue;
             };
             let Ok(hash) = h.parse::<B256>() else {
                 continue;
             };
+            if p.beside.contains(&j.job_id) {
+                me.track_beside(j, n, hash).await?;
+                continue;
+            }
             let fees = me.chain.fees().await?;
             let work = match me.guard.work(&j.payload, me.cfg.fee_recipient) {
                 // A-2: a tree commit job's tracked transaction may be its record alone or its held piece, not the payload's
@@ -2274,6 +2280,47 @@ impl Submitter {
         }
     }
 
+    /// Review M-12: a journaled job at nonce `n`, just gap-filled at start because this endpoint does not show its transaction `hash`:
+    /// another peer may still land it. It stays in flight with the gap-filler, never signed again, as a job whose re-fill was
+    /// refused ([`Sent::refused`]): its own receipt settles it, the gap-filler's puts it back in the queue.
+    async fn track_beside(
+        &mut self,
+        j: &crate::external_pull::InflightJob,
+        n: u64,
+        hash: B256,
+    ) -> Result<()> {
+        let why = "not shown by the chain at node start; nonce gap-filled".to_string();
+        let mut work = self.guard.work(&j.payload, self.cfg.fee_recipient).ok();
+        if let Some(w) = work.as_mut() {
+            if let Err(e) = guard::fill_digest(&self.chain, w).await {
+                anyhow::bail!("typed digest: {e:?}");
+            }
+        }
+        if work
+            .as_ref()
+            .is_some_and(|w| tree_entry(&w.data) == Some("commit"))
+        {
+            // A-2: its transaction may be a part of the set: whatever settles the nonce, the set's state decides
+            self.tree_orphans.insert(j.job_id);
+            work = None;
+        } else if work.is_none() {
+            self.pqz_orphans.insert(j.job_id, why.clone());
+        }
+        let held = work.as_ref().and_then(|w| {
+            let g = self.digests.try_acquire_op(w.digest()?, w.call_key());
+            let hold = self.guard.subject(w);
+            let hold = hold.and_then(|(k, relay)| self.digests.hold_subject(k, relay));
+            self.digests.with_hold(g, hold)
+        });
+        let s = self.inflight.get_mut(&n);
+        let s = s.ok_or_else(|| anyhow::anyhow!("job {}: nonce {n} not gap-filled", j.job_id))?;
+        s.hashes.insert(0, hash);
+        s.refused = Some((1, why));
+        s.orphan = work.is_none().then_some(j.job_id);
+        (s.work, s._guard) = (work, held);
+        Ok(())
+    }
+
     /// T21 L63b: a row of the lane's own journal at start. Below `pending` the chain holds its transaction (a block or the mempool):
     /// tracked as a job is (receipt, bump, settle). T21 L80: at or above it this endpoint has none, but the original may still land
     /// (another peer, behind a gap): [`plan`] gap-fills the nonce and the row is tracked beside the gap-fill, its hash kept, until a
@@ -2533,22 +2580,39 @@ impl Submitter {
                 }
             };
             if count > n {
-                // Nonce vỏ đã dùng bởi một tx ta không còn giữ hash (vd. bản thay thế trước khi khởi động lại).
+                // Nonce vỏ đã dùng bởi một tx ta không còn giữ hash (vd. bản thay thế trước khi khởi động lại), or a gap-filler
+                // sent before it (review M-12): the subject's nonce says which
+                let spent = match s.work.as_ref().filter(|w| w.meta.is_some()) {
+                    Some(w) => match self.consumed(w).await {
+                        Ok(c) => c,
+                        Err(e) => {
+                            warn!(nonce = n, "nonce used, mtxNonce unreadable; retry: {e:#}");
+                            continue;
+                        }
+                    },
+                    None => false,
+                };
                 let s = self.inflight.remove(&n).expect("present");
+                let unheld = "nonce used by a transaction this lane does not hold";
                 if let Some(uid) = s.own {
-                    self.own_to(
-                        uid,
-                        State::Consumed,
-                        Some("nonce used by a transaction this lane does not hold".into()),
-                        None,
-                    )
-                    .await;
+                    self.own_to(uid, State::Consumed, Some(unheld.into()), None)
+                        .await;
                 }
-                match (s.work.filter(|w| w.meta.is_some()), s.refused) {
-                    // its next pass reads the subject's nonce: `consumed` if it was one of the job's own
-                    (Some(w), Some((_, why))) => self.requeue(&w, why).await,
-                    (Some(w), None) => self.report_consumed(&w).await,
-                    (None, _) => {}
+                match (s.work.filter(|w| w.meta.is_some()), s.orphan) {
+                    (Some(w), _) if spent => self.report_consumed(&w).await,
+                    (Some(w), _) => {
+                        let why = s.refused.map_or(unheld.into(), |r| r.1);
+                        self.requeue(&w, why).await
+                    }
+                    // its next pass decides, as after the gap-filler's receipt ([`Submitter::settle`])
+                    (None, Some(id)) => {
+                        let tree = self.tree_orphans.remove(&id);
+                        let why = self.pqz_orphans.remove(&id);
+                        if let Some(why) = why.or(tree.then(|| unheld.into())) {
+                            _ = self.report(id, "queued", None, None, Some(why)).await;
+                        }
+                    }
+                    (None, None) => {}
                 }
                 continue;
             }
@@ -2709,7 +2773,7 @@ impl Submitter {
     /// `consumed`, không `reverted` (ExternalPull đặt `failed` và chạy `_fail_dependents`); không đọc được ⇒ giữ, vòng sau.
     async fn settle(&mut self, n: u64, h: B256, rc: TransactionReceipt) {
         let work = self.inflight.get(&n).and_then(|s| s.work.clone());
-        let sent_gas = self.inflight.get(&n).map(|s| s.gas);
+        let mut sent_gas = self.inflight.get(&n).map(|s| s.gas);
         let orphan = self
             .inflight
             .get(&n)
@@ -2732,6 +2796,15 @@ impl Submitter {
             },
             _ => false,
         };
+        // beside a gap-filler `gas` is the gap-filler's; a reverted job's own limit is read for the replay below
+        if work.is_some() && !rc.status() && self.inflight[&n].refused.is_some() {
+            sent_gas = match self.chain.tx_fees(h).await {
+                Ok(t) => t.map(|t| t.0),
+                Err(e) => {
+                    return warn!(nonce = n, "reverted receipt, its gas unread; retry: {e:#}")
+                }
+            };
+        }
         self.inflight.remove(&n);
         let paid = u128::from(rc.gas_used).saturating_mul(rc.effective_gas_price);
         if let Ok(mut k) = self.breaker.lock() {
@@ -12853,6 +12926,78 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "{nonce}: {last}"
             );
             assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// Review M-12: a journaled job whose nonce this endpoint does not show at start: its transaction may still land (another peer's
+    /// mempool), so it stays in flight beside the gap-filler, past its deadline too, and the receipt at the nonce settles it. Its own:
+    /// `mined`, or `consumed` when it reverted on a nonce another sender spent. The gap-filler's: back in the queue, a payload the
+    /// node cannot rebuild too. A nonce taken by a transaction the lane does not hold (a restart after the gap-filler landed, its
+    /// receipt not read): the subject's nonce decides, `consumed` or back in the queue.
+    #[tokio::test]
+    async fn a_journaled_job_the_chain_does_not_show_waits_for_its_nonce() {
+        let own = B256::repeat_byte(0x77);
+        for (case, state) in [
+            ("own", "mined"),
+            ("own, unknown payload", "mined"),
+            ("own, reverted", "consumed"),
+            ("gap-filler", "queued"),
+            ("gap-filler, expired", "queued"),
+            ("gap-filler, unknown payload", "queued"),
+            ("restart, unused", "queued"),
+            ("restart, used", "consumed"),
+        ] {
+            let restart = case.starts_with("restart");
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let mut payload = job(7);
+            if case.ends_with("unknown payload") {
+                payload["kind"] = json!("of a later release");
+            }
+            let fake = || Fake {
+                tokens: toks(),
+                inflight: json!([{"job_id": 7, "nonce": 0, "state": "signed",
+                    "tx_hash": format!("{own:#x}"), "payload": payload}]),
+                ..Default::default()
+            };
+            let (external_pull, o) = fake_external_pull(fake()).await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let filler = rpc.lock().unwrap().sent[0].clone();
+            assert!(filler.1 == s.address() && filler.2.is_empty());
+            assert!(states(&o).is_empty(), "{case}: still in flight");
+            if case == "gap-filler, expired" {
+                let w = s.inflight.get_mut(&0).unwrap().work.as_mut();
+                w.expect("its work").valid_until = now() - 1;
+            }
+            s.track().await;
+            assert!(states(&o).is_empty(), "{case}: never final by the clock");
+            {
+                let mut e = rpc.lock().unwrap();
+                assert!(e.sent.iter().all(|t| t.2.is_empty()), "gap-fillers only");
+                if case.ends_with("reverted") || case == "restart, used" {
+                    e.mtx_nonce = Some(u64::MAX);
+                }
+                if restart {
+                    e.count = 1;
+                } else if case.starts_with("own") {
+                    e.receipts.insert(own, !case.ends_with("reverted"));
+                } else {
+                    e.receipts.insert(filler.0, true);
+                }
+            }
+            let (external_pull, o2) = fake_external_pull(fake()).await;
+            let mut o = o;
+            if restart {
+                drop(s);
+                s = lane(&url, external_pull, 1, InflightSet::default()).await;
+                o = o2;
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0, "{case}");
+            assert_eq!(states(&o), [state], "{case}");
         }
     }
 

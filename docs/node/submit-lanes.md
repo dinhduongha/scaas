@@ -240,9 +240,11 @@ later transaction of the lane, and a journal without gap filling leaves a perman
 - **Cold start** (`nonce.rs::plan`, BUILT): `next = max(getTransactionCount(pending), journal_max + 1)` (RPC
   `eth_getTransactionCount` at block tag `pending`). Every
   journaled nonce in `[pending, journal_max]` = `[getTransactionCount(pending), journal_max]` whose tx is no longer in the mempool (`eth_getTransactionByHash` of the
-  job that journaled it returns null) is gap-filled and its job returns to `queued` (the subject nonce prevents double
-  execution; a pool job changes state only at its nonce's settlement, every hash it journaled asked for its receipt,
-  [NODE-JOB-0030](job-api.md#pool-settlement)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  job that journaled it returns null) is gap-filled and its job stays `signed` / `broadcast` beside the gap-filler, never
+  signed again, its deadline passed or not (test `a_journaled_job_the_chain_does_not_show_waits_for_its_nonce`; a pool job
+  asks for the receipt of every hash it journaled, [NODE-JOB-0030](job-api.md#pool-settlement)): another peer may still land
+  its transaction. Its own receipt settles it; only the gap-filler's puts it back in the queue. A nonce taken by a
+  transaction the lane does not hold is settled by the subject's nonce: used ⇒ `consumed`, else `queued`. Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over

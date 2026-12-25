@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The fixes of the review of the node round's part 1 (rows M-1 to M-10, S-1 to S-5)."""
+"""The fixes of the review of the node round's part 1 (rows M-1 to M-12)."""
 
 _CEILING = "match s.ceiling.filter(|_| live.is_some()) {"
 _STAYS = node("a_renewed_taxed_debit_stays_under_its_fee_ceiling")
@@ -55,7 +55,7 @@ TASKS["NR1"] = [
     ),
     (
         "m3-the-agreed-block-not-checked-again",
-        [(f"{NODE}/indexer.rs", "Chain::block_hash(p, to).await == Some(hash),", "Chain::block_hash(p, to).await.is_some(),")],
+        [(f"{NODE}/indexer.rs", "Chain::block_hash(p, agreed).await == Some(hash),", "Chain::block_hash(p, agreed).await.is_some(),")],
         node("auditor_index_reads_one_source_at_one_block"),
         "auditor_index_reads_one_source_at_one_block",
     ),
@@ -82,5 +82,17 @@ TASKS["NR1"] = [
         [(f"{NODE}/indexer.rs", "Some((_, to)) if to < first => to + 1,", "Some((_, to)) if to < first => first,")],
         node("auditor_index_failure_does_not_stop_the_feed"),
         "auditor_index_failure_does_not_stop_the_feed",
+    ),
+    (
+        "m12-back-in-the-queue-at-start",
+        [(f"{NODE}/nonce.rs", "Some(_) => p.beside.push(job.job_id),", "Some(_) => p.requeue.push(job.job_id),")],
+        node("a_journaled_job_the_chain_does_not_show_waits_for_its_nonce"),
+        "a_journaled_job_the_chain_does_not_show_waits_for_its_nonce",
+    ),
+    (
+        "m12-a-nonce-used-by-another-read-as-consumed",
+        [(f"{NODE}/submit.rs", "(Some(w), _) if spent => self", "(Some(w), _) if spent || s.refused.is_none() => self")],
+        node("a_journaled_job_the_chain_does_not_show_waits_for_its_nonce"),
+        "a_journaled_job_the_chain_does_not_show_waits_for_its_nonce",
     ),
 ]
