@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The mutants of the last contract PR before the freeze (branch contract-last): `RH2` (docs/superpowers/plans/
 2026-12-24-role-holder-level.md, CTR-GOV-0038: RH1's first mutant against RH2's tests) and `KEM` (CTR-UA-0079: each part of
-the public KEM key check, then each place that runs it), one list per task, chosen by LAST_TASK=<id>; record runs/2026-12-25-contract-last-<id>-mutants.txt (full output in the git-ignored .log beside it).
+the public KEM key check, each place that runs it, its place in the order), one list per task, chosen by LAST_TASK=<id>; record runs/2026-12-25-contract-last-<id>-mutants.txt (full output in the git-ignored .log beside it).
 runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test.
 Usage: LAST_TASK=<id> python3 runs/2026-12-25-contract-last-mutants.py check | run [name ...]
 Heavy commands run through scripts/capped. UNAUDITED tooling."""
@@ -53,6 +53,12 @@ def _rule(name, old, new):
 
 def _site(name, file, old, new, path, test):
     return (name, [(f"{EVM}/{file}", old, new)], lone(path, test), test)
+
+
+def _moved(name, file, check, after, moved, test):
+    """The check taken from its place and put (`moved`) after `after`: only the order changes."""
+    f = f"{EVM}/{file}"
+    return (name, [(f, check, ""), (f, after, after + moved)], lone("test/ua/UAKemCheck.t.sol", test), test)
 
 
 TASKS = {
@@ -130,6 +136,39 @@ TASKS = {
             "",
             "test/pqchat/PqChatTree.t.sol",
             "test_keyFailingTheCheckRefusedAtItsWrap",
+        ),
+        _site(
+            "check-dropped-tree-node-key",
+            "src/pqchat/PqChatTree.sol",
+            "            if (!UAKinds.kemAdmissible(nk)) revert IPqChat.PqChatKemKey(eid, uint64(k));\n",
+            "",
+            "test/pqchat/PqChatTreeRules.t.sol",
+            "test_nodeKeyFailsAdmission",
+        ),
+        _moved(
+            "check-after-the-pop-register",
+            "src/ua/UARegistryRegLib.sol",
+            "            if (kemPk.length != 0) _checkKemPk(kemPk);\n",
+            "            revert IUARegistry.UAPoP();\n        }\n",
+            "        if (attrs.kem.mlkemEk.length != 0) _checkKemPk(UAKinds.kemPk(attrs.kem));\n",
+            "test_register_checkBeforeThePop",
+        ),
+        _moved(
+            "check-after-the-hash-setKemKey",
+            "src/ua/UARegistryAuxLib.sol",
+            "        UARegistryRegLib._checkKemPk(kemPk);\n",
+            "            if (keccak256(kemPk) != committed) revert IUARegistry.UAKemKeyHash(ua);\n",
+            "            UARegistryRegLib._checkKemPk(kemPk);\n",
+            "test_fill_checkBeforeTheHash",
+        ),
+        _moved(
+            "check-after-the-signature-scoped-openKem",
+            "src/ua/UARegistryAuxLib.sol",
+            "        if (c.kemPk.length != 0) UARegistryRegLib._checkKemPk(c.kemPk);\n",
+            "        if (!_portableOk(c.kind, c.d, ua, UAKinds.PURPOSE_PQZ_SCOPED_KEY, rd, sig)) {\n"
+            "            revert IUARegistry.UAUnauthorized(ua);\n        }\n",
+            "        if (c.kemPk.length != 0) UARegistryRegLib._checkKemPk(c.kemPk);\n",
+            "test_setPqzScopedKey_checkBeforeTheSignature",
         ),
     ],
 }

@@ -223,4 +223,44 @@ contract UAKemCheckTest is UARegistryBase {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
         r.setPaymentKemKey(ua, 1, 1, k, none);
     }
+
+    /// `register` checks the key before the PoP: a failing key with no valid PoP is `UAKemCheck`, an admitted one `UAPoP`.
+    function test_register_checkBeforeThePop() public {
+        bytes memory key = _key();
+        IUARegistry.UAAttrs memory a = UACall.attrs("", 0, bad[0]);
+        vm.expectRevert(why[0]);
+        UACall.register(r, ML, key, a, hex"01", "");
+        a = UACall.attrs("", 0, good[0]);
+        vm.expectRevert(IUARegistry.UAPoP.selector);
+        UACall.register(r, ML, key, a, hex"01", "");
+    }
+
+    /// `setPqzScopedKey` checks `openKem` before the signature.
+    function test_setPqzScopedKey_checkBeforeTheSignature() public {
+        bytes32 ua = _register(r, ML, _key());
+        bytes memory pqz = new bytes(PqzSet.PK);
+        pqz[13] = 0x01;
+        IUARegistry.UASig memory none;
+        IUARegistry.KemKey memory k = UACall.kem(bad[0]);
+        vm.expectRevert(why[0]);
+        r.setPqzScopedKey(ua, address(0), 0, pqz, keccak256(hex"aa"), k, type(uint64).max, none);
+        k = UACall.kem(good[0]);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPqzScopedKey(ua, address(0), 0, pqz, keccak256(hex"aa"), k, type(uint64).max, none);
+    }
+
+    /// The fill of a hash commit checks the key before it compares the hash: a failing key that is not the committed one is
+    /// `UAKemCheck`, an admitted one that is not it `UAKemKeyHash`.
+    function test_fill_checkBeforeTheHash() public {
+        bytes memory key = _key();
+        IUARegistry.UAAttrs memory a = UACall.commit(UACall.attrs("", 0, good[0]));
+        bytes32 ua = UACall.register(r, ML, key, a, _pop(r, ML, key, a), "");
+        IUARegistry.UASig memory none;
+        IUARegistry.KemKey memory k = UACall.kem(bad[0]);
+        vm.expectRevert(why[0]);
+        r.setKemKey(ua, 0, k, none);
+        k = UACall.kem(good[1]);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAKemKeyHash.selector, ua));
+        r.setKemKey(ua, 0, k, none);
+    }
 }
