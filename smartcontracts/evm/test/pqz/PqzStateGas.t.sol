@@ -981,9 +981,16 @@ contract PqzStatePinGasTest is PqzSlots {
         // verdict pair last on every proof entry (its empty encoding: 480 B of calldata, +30,720 at the EIP-7976 floor of 64
         // per byte), op 7 COMPACT with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, needs 16,786,328 >
         // 2^24 (16,755,608 before 3f: the same floor less 480 x 64): published as M <= 3 for that combination at this set;
-        // every other row fits.
-        if (viaUA && keccak256(bytes(what)) == keccak256("PqzTransferCompact M = 4, no auditor")) {
-            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit (owner 2026-11-08) no longer holds"));
+        // every other row fits. The named auditor's three words (96 B, +6,144; CTR-GOV-0037) put the plain form of the same
+        // combination over too, 16,776,088 -> 16,782,232 (recorded 2026-12-25): M <= 3 for both forms, so M = 2 at most
+        // (PQZH's op 7 takes M = 1, 2, 4), whose rows fit.
+        bytes32 w = keccak256(bytes(what));
+        if (
+            viaUA
+                && (w == keccak256("PqzTransferCompact M = 4, no auditor")
+                    || w == keccak256("PqzTransfer M = 4, no auditor"))
+        ) {
+            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit no longer holds"));
             return;
         }
         assertLt(g, TX_CAP, what);
@@ -1124,6 +1131,7 @@ contract PqzStatePinGasTest is PqzSlots {
             _nOp7(2, true, false, "M2-on");
             _nOp7(2, false, false, "M2-off");
             _nOp7(2, true, true, "M2-on");
+            _nOp7(2, false, true, "M2-off"); // with the plain M = 2 above: the largest M that fits where M = 4 does not
             _nOp7(4, false, false, "M4-off");
             _nOp7(4, false, true, "M4-off");
             _nBurn(1, MetaTxLib.pad(address(0xD00D)), "BURN");

@@ -2425,7 +2425,8 @@ precompile row and less 52,871 (op 1 with the auditor copy) / 38,008 (an unshiel
 above the EOA's (not measured per kind in 3f). The empty verdict's 480 B moved two bounds (owner 2026-11-08): the split-overhead
 bounds PQZL 8,000 → 9,000 and PQZH 10,000 → 13,000 (raised again by T66b, [token-wrappers.md](token-wrappers.md#CTR-TOK-0030)), and
 at `n2048-kmax1024` op 7 commit-reveal M = 4 without the auditor, fee paid by an `mldsa65` UA, no longer fits one transaction
-(16,786,328 > 2^24): M ≤ 3 for that combination there. `PQZ_DEBIT_MIN_GAS` and the `UAPqzHolder` bound keep the
+(16,786,328 > 2^24): M ≤ 3 for that combination there, and since the named auditor's words for the plain form too
+([the known limit](#pqzh-m4-limit)). `PQZ_DEBIT_MIN_GAS` and the `UAPqzHolder` bound keep the
 precompile-inclusive figure. A pure-Solidity `mldsa65` verifier costs more than the precompile it replaces.
 
 Node and client limits on the SCaaS testnet: Nethermind `TxPool.MaxTxSize`
@@ -2487,8 +2488,8 @@ a transaction is included only if its `tx.gas` (regular plus state) fits the blo
 testnet's limit is 200 M; a 60 M block does not hold it) (spec 2026-10-20 §12 item 3 left "the total against a 60 M
 block" to this measurement). **Client rule (C0-10, controller proposal, owner may override): `M ≤ 4` where the chain's block gas limit is 60 M**; the dependence on the block limit is accepted and there is no cutoff in code (a cutoff would hard-code one chain's block limit); (3) PQZH debits fit one transaction only at `n2048-kmax1024` (not op 7 M = 4 with the
 auditor, not with the hint, and — owner 2026-11-08, group 3f's verdict adds 480 B of calldata to every debit — not op 7 M = 4 in
-the commit-reveal form without the auditor when an `mldsa65` UA pays the fee: 16,786,328 > 2^24, so **M ≤ 3** for that
-combination at that set, asserted by `test_pqzhN2048FitsBothPaths`), on both relay paths: 0.30–0.39 M of headroom on `mtxExecute`, 0.09–0.18 M (1,361–2,769 B)
+either form without the auditor when an `mldsa65` UA pays the fee (the plain form since the named auditor's words): 16,782,232
+plain, 16,794,520 commit-reveal > 2^24, so **M ≤ 3** (M = 2, the next built `M`) for that combination at that set, asserted by `test_pqzhN2048FitsBothPaths`), on both relay paths: 0.30–0.39 M of headroom on `mtxExecute`, 0.09–0.18 M (1,361–2,769 B)
 on `uaExecute`, so any envelope growth must re-check it; (4) the register row's `R_REG` verification (the precompile row
 + the verifier's 0.11–0.69 M) is 3.62–5.03 M, above the 3,000,000 PQZ verify cap the e2e (`script/pqz/e2e.py`) used
 before 2026-10-26 (now 4,500,000, which covers PQZL only) and the 3,500,000 of the forge fixture at the provisional rows: a registry deployment needs a `PQZ_MLWE` cap above the
@@ -3023,9 +3024,13 @@ ecdsa / `mldsa65` / `fndsa512` fee payers): PQZL 5,909 / 6,013 / 6,027 → 7,579
 12,673 / 13,039 / 13,055 (bounds raised by the owner 2026-11-08 to PQZL 9,000 and PQZH 13,000, then by T66b's body modules,
 owner 2026-11-09, to PQZL 99,000 and PQZH 335,000); at `n2048-kmax1024` PQZL 8,608 / 8,740 / 8,749, PQZH 11,879 / 12,217 / 12,233.
 
-**Known limit** (owner 2026-11-08): at `n2048-kmax1024` (not recommended, owner 2026-10-25) a PQZH op 7 in the commit-reveal form
-with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, needs 16,786,328 gas (the EIP-7976 floor of its 262,052 B) >
-2^24 and does not fit one transaction: **M ≤ 3** for that combination at that set; every other row fits
+<a id="pqzh-m4-limit"></a>
+**Known limit** (owner 2026-11-08; the plain form recorded 2026-12-25): at `n2048-kmax1024` (not recommended, owner 2026-10-25) a
+PQZH op 7 with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, does not fit one transaction (the EIP-7976 floor, over
+2^24 = 16,777,216): the commit-reveal form 16,786,328 -> 16,794,520 (262,180 B), the plain form 16,776,088 -> 16,782,232 (261,988 B),
+over since the payment names its auditor (three words, 96 B, +6,144; [CTR-GOV-0037](../decisions/CTR-GOV-0037.md)). **M ≤ 3** for
+that combination at that set, so M = 2 at most (PQZH builds M = 1, 2, 4): 16,741,272 plain, 16,747,416 commit-reveal. Paid by an
+EOA, M = 4 fits in both forms (16,575,384; 16,587,672); every other row fits
 (`test_pqzhN2048FitsBothPaths` asserts exactly this).
 
 ### <a id="pqz-key-classes"></a>9.6 PQZ key classes (three-key model)
