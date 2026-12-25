@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
+#[path = "../../scaas-sdk/tests/common/fake_verifier.rs"]
+mod fake_verifier;
+
 use scaas_rpc::node::{
     zether_pool_token, IntentStatus, NodeClient, NodeOutcome, UaMetaTxReq, ANSWER_MAX, BODY_MAX,
     OP_BODY_MAX,
@@ -633,21 +636,18 @@ fn verifiers(urls: &[&str], policy: Policy) -> scaas_rpc::node::VerifierClient {
         .unwrap()
 }
 
-/// A verifier's signed answer (the shape of `scaas-pqz-verifier`'s `Signed`, both routes): `pqzVerdict` with every field of
-/// the `PqzVerdict` type, `pqzVerdictSig` beside it.
-fn signed(epoch: u64, valid_until: &str, sig: &str) -> Value {
-    json!({
-        "pqzVerdict": {
-            "token": "0x5cA00000000000000000000000000000000000C2",
-            "chainId": "0x7a69",
-            "proofSystemId": format!("0x{}", "9c".repeat(32)),
-            "statementHash": format!("0x{}", "11".repeat(32)),
-            "proofHash": format!("0x{}", "22".repeat(32)),
-            "pqzVerifierEpoch": epoch,
-            "validUntil": valid_until,
-        },
-        "pqzVerdictSig": {"keyData": "0x", "signature": sig, "members": []},
-    })
+/// A verifier's signed answer: an answer row's text (VWF-0008) with these values.
+fn signed(epoch: u64, valid_until: u64, sig: &str) -> Value {
+    let m = json!({
+        "token": "0x5cA00000000000000000000000000000000000C2",
+        "chainId": 31337,
+        "proofSystemId": format!("0x{}", "9c".repeat(32)),
+        "statementHash": format!("0x{}", "11".repeat(32)),
+        "proofHash": format!("0x{}", "22".repeat(32)),
+        "pqzVerifierEpoch": epoch,
+        "validUntil": valid_until,
+    });
+    fake_verifier::answer(&m, "0x", sig)
 }
 
 /// Both routes answer `a`.
@@ -659,13 +659,13 @@ fn answers(a: Value) -> Answer {
 }
 
 fn verdict(epoch: u64) -> Answer {
-    answers(signed(epoch, "99", &format!("0x{epoch:02x}")))
+    answers(signed(epoch, 99, &format!("0x{epoch:02x}")))
 }
 
 #[tokio::test]
 async fn verifier_routes_bodies_and_failover() {
     // the first verifier unreachable (503 BUSY), the second answers: failover takes the second, the body byte for byte
-    let (busy, seen_busy) = gateway(Arc::new(|_, _| (503, json!({"error": "BUSY"})))).await;
+    let (busy, seen_busy) = gateway(Arc::new(|_, _| fake_verifier::error("BUSY"))).await;
     let (good, seen) = gateway(verdict(7)).await;
     let c = verifiers(&[&busy, &good], Policy::Failover);
     let req = json!({"token": "0x00000000000000000000000000000000000000aa", "entry": "UAPqzTransferSingle", "proof": "0x01"});
@@ -688,15 +688,12 @@ async fn verifier_routes_bodies_and_failover() {
 #[tokio::test]
 async fn a_verifier_refusal_is_final_under_failover() {
     // a 4xx is the verifier's named refusal: never asked of the next one
-    let (no, _) = gateway(Arc::new(|_, _| {
-        (422, json!({"error": "PROOF_INVALID", "detail": "x"}))
-    }))
-    .await;
+    let (no, _) = gateway(Arc::new(|_, _| fake_verifier::error("VERDICT_ZERO"))).await;
     let (good, seen) = gateway(verdict(1)).await;
     let c = verifiers(&[&no, &good], Policy::Failover);
     let e = c.verdict(&json!({"a": 1})).await.unwrap_err();
     assert!(
-        matches!(&e, RpcError::NodeRefused { code, .. } if code == "PROOF_INVALID"),
+        matches!(&e, RpcError::NodeRefused { code, .. } if code == "VERDICT_ZERO"),
         "{e:?}"
     );
     assert!(seen.lock().unwrap().is_empty());
@@ -746,25 +743,25 @@ async fn verifier_strict_majority_compares_the_verdict() {
         assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
     }
     // three verifiers of one key: two equal verdicts (their signatures differ) are a majority
-    let (b, _) = gateway(answers(signed(3, "99", "0xff"))).await;
+    let (b, _) = gateway(answers(signed(3, 99, "0xff"))).await;
     let (c3, _) = gateway(verdict(4)).await;
     for route in ROUTES {
         let v = agreed(&[&a, &b, &c3], route, "two signatures").await;
         assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "{route}");
     }
     // F14: two verifiers whose clocks differ set another `validUntil`: still a majority; M3: the group's median answer
-    let (d, _) = gateway(answers(signed(3, "98", "0xee"))).await;
+    let (d, _) = gateway(answers(signed(3, 98, "0xee"))).await;
     for route in ROUTES {
         let v = agreed(&[&d, &a], route, "two clocks").await;
         assert_eq!(
-            v["pqzVerdict"]["validUntil"], "99",
+            v["pqzVerdict"]["validUntil"], 99,
             "of two the later (the median of an even group is its upper), {route}"
         );
     }
     // Q14: three honest replicas of one mldsa65 key and three clocks (an ML-DSA signature is randomized): a majority, the
     // answer returned the one with the middle `validUntil`, whatever the order; M3: a replica whose clock is behind (a
     // verdict already expired) does not decide
-    let (late, _) = gateway(answers(signed(3, "10", "0xdd"))).await;
+    let (late, _) = gateway(answers(signed(3, 10, "0xdd"))).await;
     let (b3, _) = gateway(verdict(3)).await;
     for route in ROUTES {
         for order in [[&late, &d, &b3], [&d, &late, &b3], [&b3, &d, &late]] {
@@ -774,14 +771,14 @@ async fn verifier_strict_majority_compares_the_verdict() {
                     &v["pqzVerdict"]["validUntil"],
                     &v["pqzVerdictSig"]["signature"]
                 ),
-                (&json!("98"), &json!("0xee")),
+                (&json!(98), &json!("0xee")),
                 "the median, whatever the order, {route}"
             );
         }
     }
     // a replica whose other verdict fields differ does not count: two of three disagree and the third refuses
-    let (no, _) = gateway(Arc::new(|_, _| (422, json!({"error": "PROOF_INVALID"})))).await;
-    let mut other = signed(3, "99", "0x03");
+    let (no, _) = gateway(Arc::new(|_, _| fake_verifier::error("VERDICT_ZERO"))).await;
+    let mut other = signed(3, 99, "0x03");
     other["pqzVerdict"]["statementHash"] = format!("0x{}", "33".repeat(32)).into();
     let (o, _) = gateway(answers(other)).await;
     for route in ROUTES {
@@ -826,16 +823,15 @@ async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
     // (different expiries) beside a well-formed `pqzVerdictSig`, so only the verdict's content refuses them; each beside
     // one good answer
     let bare = |n: u64| answers(json!({"serves": true, "epoch": n}));
-    let expiry = |t: &str| {
-        answers(json!({
-            "pqzVerdict": {"validUntil": t},
-            "pqzVerdictSig": {"keyData": "0x", "signature": "0x01", "members": []},
-        }))
+    let expiry = |t: u64| {
+        let mut a = signed(3, t, "0x01");
+        a["pqzVerdict"] = json!({"validUntil": t});
+        answers(a)
     };
     let (x1, _) = gateway(bare(1)).await;
     let (x2, _) = gateway(bare(2)).await;
-    let (y1, _) = gateway(expiry("98")).await;
-    let (y2, _) = gateway(expiry("99")).await;
+    let (y1, _) = gateway(expiry(98)).await;
+    let (y2, _) = gateway(expiry(99)).await;
     for route in ROUTES {
         for (p, q, what) in [(&x1, &x2, "no pqzVerdict"), (&y1, &y2, "only validUntil")] {
             let e = refused(&[p, q, &good], route, what).await;
@@ -855,7 +851,7 @@ async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
     for route in ROUTES {
         for (f, v) in &bad {
             for missing in [true, false] {
-                let mut m = signed(3, "99", "0x05");
+                let mut m = signed(3, 99, "0x05");
                 if missing {
                     m["pqzVerdict"].as_object_mut().unwrap().remove(*f);
                 } else {
@@ -870,8 +866,8 @@ async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
         }
     }
     // the control: the same three with the two answers well formed
-    let (g1, _) = gateway(answers(signed(3, "98", "0x06"))).await;
-    let (g2, _) = gateway(answers(signed(3, "97", "0x07"))).await;
+    let (g1, _) = gateway(answers(signed(3, 98, "0x06"))).await;
+    let (g2, _) = gateway(answers(signed(3, 97, "0x07"))).await;
     for route in ROUTES {
         let v = agreed(&[&g1, &g2, &good], route, "control").await;
         assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
@@ -974,8 +970,8 @@ async fn submit_ops_sends_the_same_bytes_and_merges() {
 /// no signature, and a `validUntil` between the honest two, is no vote and never the answer returned.
 #[tokio::test]
 async fn a_verifier_answer_without_its_signature_is_no_vote() {
-    let (h1, _) = gateway(answers(signed(3, "98", "0xaa"))).await;
-    let (h2, _) = gateway(answers(signed(3, "100", "0xbb"))).await;
+    let (h1, _) = gateway(answers(signed(3, 98, "0xaa"))).await;
+    let (h2, _) = gateway(answers(signed(3, 100, "0xbb"))).await;
     let bad: [(&str, Option<Value>); 6] = [
         ("no pqzVerdictSig", None),
         (
@@ -1001,7 +997,7 @@ async fn a_verifier_answer_without_its_signature_is_no_vote() {
     ];
     for route in ROUTES {
         for (what, sig) in &bad {
-            let mut liar = signed(3, "99", "0x01");
+            let mut liar = signed(3, 99, "0x01");
             match sig {
                 None => {
                     liar.as_object_mut().unwrap().remove("pqzVerdictSig");
@@ -1011,12 +1007,12 @@ async fn a_verifier_answer_without_its_signature_is_no_vote() {
             let (l, _) = gateway(answers(liar)).await;
             let v = agreed(&[&h1, &l, &h2], route, what).await;
             assert_ne!(
-                v["pqzVerdict"]["validUntil"], "99",
+                v["pqzVerdict"]["validUntil"], 99,
                 "{what}, {route}: the liar returned"
             );
             // two such beside one honest answer: no majority, both malformed
             let (l2, _) = gateway(answers({
-                let mut x = signed(3, "97", "0x02");
+                let mut x = signed(3, 97, "0x02");
                 match sig {
                     None => {
                         x.as_object_mut().unwrap().remove("pqzVerdictSig");
@@ -1036,7 +1032,7 @@ async fn a_verifier_answer_without_its_signature_is_no_vote() {
 async fn a_verifier_uint256_is_read_to_its_width() {
     let max = "115792089237316195423570985008687907853269984665640564039457584007913129639935";
     let over = "115792089237316195423570985008687907853269984665640564039457584007913129639936";
-    let mut m = signed(3, "99", "0x01");
+    let mut m = signed(3, 99, "0x01");
     m["pqzVerdict"]["chainId"] = max.into();
     let (a, _) = gateway(answers(m.clone())).await;
     let (b, _) = gateway(answers(m.clone())).await;

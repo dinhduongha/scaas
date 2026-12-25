@@ -77,7 +77,7 @@ JOBS = {
     "scaas-rpc": ["clients/scaas-rpc/", "clients/ua-rs/"] + VENDOR + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
-    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/"] + UARS,
+    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/", "smartcontracts/vectors/pqz/"] + UARS,
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain

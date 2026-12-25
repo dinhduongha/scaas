@@ -489,7 +489,6 @@ impl super::Confidential {
                 let empty = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0u8; 32]), "sealedSeed": "0x"});
                 let mut message = Map::new();
                 let mut vop = Map::new();
-                vop.insert("binding".into(), json!(hex(&binding)));
                 match &d.form {
                     Form::Single { to, .. } => {
                         let off = HEADER + pkl * (2 + aud) + ct;
@@ -558,13 +557,7 @@ impl super::Confidential {
                     .find(|row| row.name == d.name && row.kinds.contains(&"pqz"))
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
-                vop.insert("entry".into(), json!(entry));
-                // core-l0 cx G-3 (VS-0020): the verifier decodes `p` and `keyVersion` (`uint64`) from JSON numbers; the node
-                // job below keeps its decimal strings
-                let mut vargs = args.clone();
-                vargs.insert("p".into(), json!(p));
-                vargs.insert("keyVersion".into(), json!(d.key_version));
-                vop.insert("args".into(), Value::Object(vargs));
+                let vop = super::verdict::verifier_op(entry, &hex(&binding), args.clone(), vop)?;
                 message.insert("from".into(), json!(hex(&ua)));
                 message.insert("args".into(), Value::Object(args));
                 message.insert("proof".into(), json!(proof));
@@ -577,7 +570,7 @@ impl super::Confidential {
                     let q = PqzVerdictRequest {
                         chain: d.chain.clone(),
                         token: d.token.clone(),
-                        op: Value::Object(vop),
+                        op: vop,
                         statement: hex(&stmt),
                         proof: proof.clone(),
                     };

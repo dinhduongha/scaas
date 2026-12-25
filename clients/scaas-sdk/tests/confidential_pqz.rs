@@ -16,7 +16,7 @@ mod fake_chain;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 
-use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
+use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::MemoryStore;
@@ -335,14 +335,16 @@ fn answer(m: &Value, index: u32) -> Value {
     // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
     let token = a20(m["token"].as_str().unwrap_or(TOKEN));
     let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);
-    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, m)
+    let mut m = m.clone();
+    m["chainId"] = chain.into();
+    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
         .unwrap()
         .digest()
         .unwrap();
     let (_w, k) = verifier_key(index);
     let s = scaas_ua::wallet::ua_sig(&k, None, &scaas_ua::purpose_tag("pqz-verdict").unwrap(), &d)
         .unwrap();
-    serde_json::json!({"pqzVerdict": m, "pqzVerdictSig": {"keyData": hx(&s.key_data), "signature": hx(&s.signature), "members": []}})
+    fake_verifier::answer(&m, &hx(&s.key_data), &hx(&s.signature))
 }
 
 fn verdict_of(psid: &str) -> Value {
@@ -355,7 +357,7 @@ fn vreq() -> scaas_sdk::confidential::PqzVerdictRequest {
     scaas_sdk::confidential::PqzVerdictRequest {
         chain: "local".into(),
         token: TOKEN.into(),
-        op: serde_json::json!({"entry": "mtxConfidentialTransferSingle", "args": {}}),
+        op: fake_verifier::request("mtxConfidentialTransferSingle/signed")["op"].clone(),
         statement: STMT.into(),
         proof: PROOF.into(),
     }
@@ -578,7 +580,8 @@ async fn verdict_of_a_stored_key() {
     );
     // the mldsa65 verifier
     name_pq_verifier(&c, &f);
-    let a = serde_json::json!({"pqzVerdict": f["pqzVerdict"], "pqzVerdictSig": f["pqzVerdictSig"]});
+    let sig = f["pqzVerdictSig"]["signature"].as_str().unwrap();
+    let a = fake_verifier::answer(&f["pqzVerdict"], "0x", sig);
     c.lock().unwrap().verdict = Some((200, a.clone()));
     let v = s
         .confidential()
@@ -615,10 +618,7 @@ async fn verdict_unreachable_sends_nothing() {
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused"
     );
-    c.lock().unwrap().verdict = Some((
-        422,
-        serde_json::json!({"error": "PROOF_INVALID", "detail": "x"}),
-    ));
+    c.lock().unwrap().verdict = Some(fake_verifier::error("VERDICT_ZERO"));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused"
@@ -1639,7 +1639,9 @@ fn native_answer(m: &Value, index: u32, generation: u32) -> Value {
     // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
     let token = a20(m["token"].as_str().unwrap_or(TOKEN));
     let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);
-    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, m)
+    let mut m = m.clone();
+    m["chainId"] = chain.into();
+    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
         .unwrap()
         .digest()
         .unwrap();
@@ -1657,7 +1659,7 @@ fn native_answer(m: &Value, index: u32, generation: u32) -> Value {
         &d,
     )
     .unwrap();
-    serde_json::json!({"pqzVerdict": m, "pqzVerdictSig": {"keyData": "0x", "signature": hx(&s.signature), "members": []}})
+    fake_verifier::answer(&m, "0x", &hx(&s.signature))
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2699,10 +2701,10 @@ async fn verdict_wire_as_the_verifier_reads_it() {
         let j = &job["op"]["args"]["args"][k];
         assert!(j.is_string(), "the job's {k}: {j}");
     }
-    // the verifier's `chainId` form
+    // the verifier's `chainId` form, the answer row's
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
-    let mut a = answer(&verdict_of(&psid), 7);
-    a["pqzVerdict"]["chainId"] = serde_json::json!(format!("{CHAIN_ID:#x}"));
+    let a = answer(&verdict_of(&psid), 7);
+    assert_eq!(a["pqzVerdict"]["chainId"], format!("{CHAIN_ID:#x}"));
     c.lock().unwrap().verdict = Some((200, a));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(v["pqzVerdict"]["chainId"], serde_json::json!(CHAIN_ID));

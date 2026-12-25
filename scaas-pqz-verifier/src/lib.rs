@@ -10,6 +10,8 @@ pub mod abi;
 pub mod chain;
 pub mod http;
 mod key;
+#[cfg(test)]
+mod wire;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
@@ -766,6 +768,8 @@ impl scaas_rpc::pool::Probe for Nodes<'_> {
         match c {
             scaas_rpc::pool::BlockChoice::Depth(d) => Ok(h.saturating_sub(d)),
             scaas_rpc::pool::BlockChoice::Latest => Ok(h),
+            // a node that does not serve it fails at its header read
+            scaas_rpc::pool::BlockChoice::Number(n) => Ok(n),
             scaas_rpc::pool::BlockChoice::Finalized => Err(node_failure(
                 i,
                 ChainError::Rpc("no finalized read here".into()),

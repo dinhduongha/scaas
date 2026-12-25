@@ -14,6 +14,9 @@
     clippy::panic
 )]
 
+#[path = "fake_verifier.rs"]
+pub mod fake_verifier;
+
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -742,9 +745,18 @@ pub async fn serve(c: Fake) -> String {
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies
                                 .push(String::from_utf8_lossy(&body).to_string());
-                            match (c.verdict_fn, serde_json::from_slice::<Value>(&body)) {
-                                (Some(f), Ok(v)) => f(&v),
-                                _ => c.verdict.clone().unwrap_or((503, json!({"error": "BUSY"}))),
+                            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                            // VWF-0008: only a request row's form is answered
+                            match (
+                                fake_verifier::refusal(fake_verifier::VERDICT, &v),
+                                c.verdict_fn,
+                            ) {
+                                (Some(no), _) => no,
+                                (None, Some(f)) => f(&v),
+                                (None, None) => c
+                                    .verdict
+                                    .clone()
+                                    .unwrap_or_else(|| fake_verifier::error("BUSY")),
                             }
                         } else if path.contains("/v1/dex/") {
                             // the DEX venue's routes (plan T17): every body and path recorded; a place answers its state, a

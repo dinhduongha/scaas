@@ -1,0 +1,1993 @@
+{
+  "answers": [
+    {
+      "name": "/v1/pqz-verdict TRANSFER",
+      "route": "/v1/pqz-verdict",
+      "text": "{\"pqzVerdict\":{\"token\":\"0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a\",\"chainId\":\"0x58fb\",\"proofSystemId\":\"0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2\",\"statementHash\":\"0xb50479c10b6668cb6670ebf75c01f6979b7c67e405e420b965b6294f05e17933\",\"proofHash\":\"0xb85159b5797b2782fa9a20df7249f7e40dc7ad0c4d30dfc6d4a8a20a083dc598\",\"pqzVerifierEpoch\":0,\"validUntil\":1800000000},\"pqzVerdictSig\":{\"keyData\":\"0x\",\"signature\":\"0x0fff1fcace48638da83b671b52a4f7c4f8b4ba15f54d4a63ed9aef9378de1ce6628e615fb4d75719f2c4622cb6d0363db631fd5c05c84eb8252093026f25510a1b\",\"members\":[]}}",
+      "values": {
+        "chainId": "22779",
+        "keyData": "0x",
+        "members": [],
+        "pqzVerifierEpoch": "0",
+        "proofHash": "0xb85159b5797b2782fa9a20df7249f7e40dc7ad0c4d30dfc6d4a8a20a083dc598",
+        "proofSystemId": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+        "signature": "0x0fff1fcace48638da83b671b52a4f7c4f8b4ba15f54d4a63ed9aef9378de1ce6628e615fb4d75719f2c4622cb6d0363db631fd5c05c84eb8252093026f25510a1b",
+        "statementHash": "0xb50479c10b6668cb6670ebf75c01f6979b7c67e405e420b965b6294f05e17933",
+        "token": "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+        "validUntil": "1800000000"
+      }
+    },
+    {
+      "name": "/v1/pqz-verdict BURN",
+      "route": "/v1/pqz-verdict",
+      "text": "{\"pqzVerdict\":{\"token\":\"0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a\",\"chainId\":\"0x58fb\",\"proofSystemId\":\"0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2\",\"statementHash\":\"0x739fa20e8dda79f1194ef7339b371ff9f6e91bfd64196fa6be5435dc47bd911d\",\"proofHash\":\"0x974819ccb4aa685ee5b65868d5ecaeb90ef6c506db9f279a1e4400f56e9eaaa0\",\"pqzVerifierEpoch\":2,\"validUntil\":1800000002},\"pqzVerdictSig\":{\"keyData\":\"0x\",\"signature\":\"0x62bfbbdbe450c9e0bc0784da5f0d29dfab28730bbc7bc59687947e18d4c1624605a4e0d773bf318b08b12f370eebbf0ecbb07f6daa0ca7377609781e67cca0bf1c\",\"members\":[]}}",
+      "values": {
+        "chainId": "22779",
+        "keyData": "0x",
+        "members": [],
+        "pqzVerifierEpoch": "2",
+        "proofHash": "0x974819ccb4aa685ee5b65868d5ecaeb90ef6c506db9f279a1e4400f56e9eaaa0",
+        "proofSystemId": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+        "signature": "0x62bfbbdbe450c9e0bc0784da5f0d29dfab28730bbc7bc59687947e18d4c1624605a4e0d773bf318b08b12f370eebbf0ecbb07f6daa0ca7377609781e67cca0bf1c",
+        "statementHash": "0x739fa20e8dda79f1194ef7339b371ff9f6e91bfd64196fa6be5435dc47bd911d",
+        "token": "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+        "validUntil": "1800000002"
+      }
+    },
+    {
+      "name": "/v1/pqz-verdict/probe TRANSFER0",
+      "route": "/v1/pqz-verdict/probe",
+      "text": "{\"pqzVerdict\":{\"token\":\"0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a\",\"chainId\":\"0x58fb\",\"proofSystemId\":\"0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2\",\"statementHash\":\"0x87059d98491b96160bb9984967d276ee9ae29dae9344040c01875dfdf1678185\",\"proofHash\":\"0x9c8422f6ad50b0c594d1a788430c6844a67357234dd50ea961608d0ab521d9c7\",\"pqzVerifierEpoch\":1,\"validUntil\":1800000001},\"pqzVerdictSig\":{\"keyData\":\"0x\",\"signature\":\"0x007ecfc3eff845d8915c16f50cdc987bef0858f431a5ec215e4661773d01602203be7bce0cced79312e34187ef96de6e468ee2703da98c9b1310c32ef95656181b\",\"members\":[]}}",
+      "values": {
+        "chainId": "22779",
+        "keyData": "0x",
+        "members": [],
+        "pqzVerifierEpoch": "1",
+        "proofHash": "0x9c8422f6ad50b0c594d1a788430c6844a67357234dd50ea961608d0ab521d9c7",
+        "proofSystemId": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+        "signature": "0x007ecfc3eff845d8915c16f50cdc987bef0858f431a5ec215e4661773d01602203be7bce0cced79312e34187ef96de6e468ee2703da98c9b1310c32ef95656181b",
+        "statementHash": "0x87059d98491b96160bb9984967d276ee9ae29dae9344040c01875dfdf1678185",
+        "token": "0x7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+        "validUntil": "1800000001"
+      }
+    }
+  ],
+  "counts": {
+    "answers": 3,
+    "errorBodies": 34,
+    "requestRefusals": 9,
+    "requests": 18
+  },
+  "description": "The verdict exchange as scaas-pqz-verifier reads and writes it (spec 2026-12-08-verdict-wire-fixture.md, VWF-0001 to VWF-0004): bodies through the decode path only, short statement and proof bytes; no trust anchor. UNAUDITED.",
+  "errorBodies": [
+    {
+      "error": "BAD_REQUEST",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 400
+    },
+    {
+      "error": "BODY_TIMEOUT",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 408
+    },
+    {
+      "error": "BODY_TOO_LARGE",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 413
+    },
+    {
+      "error": "BUSY",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 503
+    },
+    {
+      "error": "CHAIN_MISMATCH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "CHAIN_READ_FAILED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "CHAIN_READ_REVERTED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "EPOCH_MISMATCH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "FEE_WORD_MISMATCH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "FOREIGN_CHAIN_UID",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "FOREIGN_REGISTRY",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "JSON_TOO_DEEP",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 400
+    },
+    {
+      "error": "KEY_MISMATCH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "KEY_NOT_STORED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "KEY_OWNED_ELSEWHERE",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "KEY_RECORD_FULL",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 503
+    },
+    {
+      "error": "NOT_A_TOKEN",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "NOT_OFFCHAIN",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "NOT_THIS_VERIFIER",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "POP_HASH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "POP_INVALID",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "POP_NOT_STORED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "PROOF_SYSTEM",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "RATE_LIMITED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 429
+    },
+    {
+      "error": "RPC_NO_MAJORITY",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 503
+    },
+    {
+      "error": "RPC_UNAVAILABLE",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 503
+    },
+    {
+      "error": "STATEMENT_LENGTH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "STATEMENT_MISMATCH",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "STATEMENT_PROOF_SYSTEM",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "STATEMENT_VIEW_REVERTED",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "UNKNOWN_ENTRY",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 400
+    },
+    {
+      "error": "UNKNOWN_RELEASE",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "VERDICT_ZERO",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 422
+    },
+    {
+      "error": "VERIFIER_FAULT",
+      "keys": [
+        "detail",
+        "error"
+      ],
+      "status": 503
+    }
+  ],
+  "file": "pqz/verdict_wire.json",
+  "generator": "scaas-pqz-verifier/src/wire.rs (SCAAS_PQZ_VERIFIER_WRITE_WIRE=1 cargo test --lib wire)",
+  "requestRefusals": [
+    {
+      "body": {
+        "chainId": 22779,
+        "extra": 1,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "the field `extra` added",
+      "error": "BAD_REQUEST",
+      "name": "unknown-top-level-field",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle",
+          "extra": 1
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "the field `op.extra` added",
+      "error": "BAD_REQUEST",
+      "name": "unknown-field-in-op",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": "7",
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "`op.args.p` a decimal string",
+      "error": "BAD_REQUEST",
+      "name": "p-as-a-string",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": "2",
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "`op.args.keyVersion` a decimal string",
+      "error": "BAD_REQUEST",
+      "name": "key-version-as-a-string",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "the field `proof` left out",
+      "error": "BAD_REQUEST",
+      "name": "proof-missing",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxNoSuchEntry"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "`op.entry` names no entry",
+      "error": "UNKNOWN_ENTRY",
+      "name": "unknown-entry",
+      "of": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "decoyFee": "9",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "legs": [
+              {
+                "ua": {
+                  "x": {}
+                },
+                "v": "0x2121",
+                "vAuditor": "0x2222"
+              },
+              {
+                "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+                "v": "0x3131",
+                "vAuditor": "0x3232"
+              }
+            ],
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1818",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": [
+              "0x1616",
+              "0x1717"
+            ],
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransfer"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "`op.args.legs[0].ua` an object: one level over the bound",
+      "error": "JSON_TOO_DEEP",
+      "name": "over-the-depth-bound",
+      "of": "mtxConfidentialTransfer/direct",
+      "route": "/v1/pqz-verdict",
+      "status": 400
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "extra": 1,
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "the field `extra` added",
+      "error": "BAD_REQUEST",
+      "name": "probe-unknown-field",
+      "of": "probe",
+      "route": "/v1/pqz-verdict/probe",
+      "status": 400
+    },
+    {
+      "body": {
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "difference": "the field `chainId` left out",
+      "error": "BAD_REQUEST",
+      "name": "probe-chain-id-missing",
+      "of": "probe",
+      "route": "/v1/pqz-verdict/probe",
+      "status": 400
+    }
+  ],
+  "requests": [
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "envelopePayee": "0x1c1c",
+            "envelopeTax": "0x1d1d",
+            "feeFloor": 3,
+            "feePayee": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "feeRateLo": 2500,
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "kemVersionPayee": 4,
+            "kemVersionTax": 9,
+            "keyVersion": 2,
+            "minAmt": 8,
+            "openingAuditor": {
+              "mlkemCt": "0x606060",
+              "sealedSeed": "0x6262",
+              "x25519Eph": "0x6161616161616161616161616161616161616161616161616161616161616161"
+            },
+            "openingFeeAuditor": {
+              "mlkemCt": "0x808080",
+              "sealedSeed": "0x8282",
+              "x25519Eph": "0x8181818181818181818181818181818181818181818181818181818181818181"
+            },
+            "openingFeePayee": {
+              "mlkemCt": "0x707070",
+              "sealedSeed": "0x7272",
+              "x25519Eph": "0x7171717171717171717171717171717171717171717171717171717171717171"
+            },
+            "openingPayee": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "openingTax": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "payId": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+            "payee": "0x1818181818181818181818181818181818181818181818181818181818181818",
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1717",
+            "sealedRef": "0x1e1e",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "taxAccount": "0x1919191919191919191919191919191919191919191919191919191919191919",
+            "taxCap": 6,
+            "taxClass": 1,
+            "taxFloor": 5,
+            "taxRateHi": 200000,
+            "taxRateLo": 100000,
+            "uFee": "0x2424",
+            "uFrom": "0x1616",
+            "uPay": "0x1f1f",
+            "vFee": "0x2525",
+            "vFeeAuditor": "0x2626",
+            "vFrom": "0x141414",
+            "vNet": "0x2020",
+            "vNetAuditor": "0x2222",
+            "vTax": "0x2121",
+            "vTaxAuditor": "0x2323",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialPayWithTax"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialPayWithTax/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "envelopePayee": "0x1c1c",
+          "envelopeTax": "0x1d1d",
+          "feeFloor": "3",
+          "feePayee": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "feeRateLo": "2500",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "kemVersionPayee": "4",
+          "kemVersionTax": "9",
+          "keyVersion": "2",
+          "minAmt": "8",
+          "openingAuditor": {
+            "mlkemCt": "0x606060",
+            "sealedSeed": "0x6262",
+            "x25519Eph": "0x6161616161616161616161616161616161616161616161616161616161616161"
+          },
+          "openingFeeAuditor": {
+            "mlkemCt": "0x808080",
+            "sealedSeed": "0x8282",
+            "x25519Eph": "0x8181818181818181818181818181818181818181818181818181818181818181"
+          },
+          "openingFeePayee": {
+            "mlkemCt": "0x707070",
+            "sealedSeed": "0x7272",
+            "x25519Eph": "0x7171717171717171717171717171717171717171717171717171717171717171"
+          },
+          "openingPayee": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "openingTax": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "payId": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "payee": "0x1818181818181818181818181818181818181818181818181818181818181818",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1717",
+          "sealedRef": "0x1e1e",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "taxAccount": "0x1919191919191919191919191919191919191919191919191919191919191919",
+          "taxCap": "6",
+          "taxClass": "1",
+          "taxFloor": "5",
+          "taxRateHi": "200000",
+          "taxRateLo": "100000",
+          "uFee": "0x2424",
+          "uFrom": "0x1616",
+          "uPay": "0x1f1f",
+          "vFee": "0x2525",
+          "vFeeAuditor": "0x2626",
+          "vFrom": "0x141414",
+          "vNet": "0x2020",
+          "vNetAuditor": "0x2222",
+          "vTax": "0x2121",
+          "vTaxAuditor": "0x2323",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialPayWithTax",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "envelopePayee": "0x1c1c",
+            "envelopeTax": "0x1d1d",
+            "feeFloor": 3,
+            "feePayee": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "feeRateLo": 2500,
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "kemVersionPayee": 4,
+            "kemVersionTax": 9,
+            "keyVersion": 2,
+            "minAmt": 8,
+            "openingAuditor": {
+              "mlkemCt": "0x606060",
+              "sealedSeed": "0x6262",
+              "x25519Eph": "0x6161616161616161616161616161616161616161616161616161616161616161"
+            },
+            "openingFeeAuditor": {
+              "mlkemCt": "0x808080",
+              "sealedSeed": "0x8282",
+              "x25519Eph": "0x8181818181818181818181818181818181818181818181818181818181818181"
+            },
+            "openingFeePayee": {
+              "mlkemCt": "0x707070",
+              "sealedSeed": "0x7272",
+              "x25519Eph": "0x7171717171717171717171717171717171717171717171717171717171717171"
+            },
+            "openingPayee": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "openingTax": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "payId": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+            "payee": "0x1818181818181818181818181818181818181818181818181818181818181818",
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1717",
+            "sealedRef": "0x1e1e",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "taxAccount": "0x1919191919191919191919191919191919191919191919191919191919191919",
+            "taxCap": 6,
+            "taxClass": 1,
+            "taxFloor": 5,
+            "taxRateHi": 200000,
+            "taxRateLo": 100000,
+            "uFee": "0x2424",
+            "uFrom": "0x1616",
+            "uPay": "0x1f1f",
+            "vFee": "0x2525",
+            "vFeeAuditor": "0x2626",
+            "vFrom": "0x141414",
+            "vNet": "0x2020",
+            "vNetAuditor": "0x2222",
+            "vTax": "0x2121",
+            "vTaxAuditor": "0x2323",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxConfidentialPayWithTax"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialPayWithTax/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "envelopePayee": "0x1c1c",
+          "envelopeTax": "0x1d1d",
+          "feeFloor": "3",
+          "feePayee": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "feeRateLo": "2500",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "kemVersionPayee": "4",
+          "kemVersionTax": "9",
+          "keyVersion": "2",
+          "minAmt": "8",
+          "openingAuditor": {
+            "mlkemCt": "0x606060",
+            "sealedSeed": "0x6262",
+            "x25519Eph": "0x6161616161616161616161616161616161616161616161616161616161616161"
+          },
+          "openingFeeAuditor": {
+            "mlkemCt": "0x808080",
+            "sealedSeed": "0x8282",
+            "x25519Eph": "0x8181818181818181818181818181818181818181818181818181818181818181"
+          },
+          "openingFeePayee": {
+            "mlkemCt": "0x707070",
+            "sealedSeed": "0x7272",
+            "x25519Eph": "0x7171717171717171717171717171717171717171717171717171717171717171"
+          },
+          "openingPayee": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "openingTax": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "payId": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b",
+          "payee": "0x1818181818181818181818181818181818181818181818181818181818181818",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1717",
+          "sealedRef": "0x1e1e",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "taxAccount": "0x1919191919191919191919191919191919191919191919191919191919191919",
+          "taxCap": "6",
+          "taxClass": "1",
+          "taxFloor": "5",
+          "taxRateHi": "200000",
+          "taxRateLo": "100000",
+          "uFee": "0x2424",
+          "uFrom": "0x1616",
+          "uPay": "0x1f1f",
+          "vFee": "0x2525",
+          "vFeeAuditor": "0x2626",
+          "vFrom": "0x141414",
+          "vNet": "0x2020",
+          "vNetAuditor": "0x2222",
+          "vTax": "0x2121",
+          "vTaxAuditor": "0x2323",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxConfidentialPayWithTax",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "decoyFee": "9",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "legs": [
+              {
+                "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+                "v": "0x2121",
+                "vAuditor": "0x2222"
+              },
+              {
+                "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+                "v": "0x3131",
+                "vAuditor": "0x3232"
+              }
+            ],
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1818",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": [
+              "0x1616",
+              "0x1717"
+            ],
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransfer"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransfer/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "decoyFee": "9",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "legs": [
+            {
+              "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "v": "0x2121",
+              "vAuditor": "0x2222"
+            },
+            {
+              "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+              "v": "0x3131",
+              "vAuditor": "0x3232"
+            }
+          ],
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1818",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": [
+            "0x1616",
+            "0x1717"
+          ],
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransfer",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "decoyFee": "9",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "legs": [
+              {
+                "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+                "v": "0x2121",
+                "vAuditor": "0x2222"
+              },
+              {
+                "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+                "v": "0x3131",
+                "vAuditor": "0x3232"
+              }
+            ],
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1818",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": [
+              "0x1616",
+              "0x1717"
+            ],
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxConfidentialTransfer"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransfer/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "decoyFee": "9",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "legs": [
+            {
+              "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "v": "0x2121",
+              "vAuditor": "0x2222"
+            },
+            {
+              "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+              "v": "0x3131",
+              "vAuditor": "0x3232"
+            }
+          ],
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1818",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": [
+            "0x1616",
+            "0x1717"
+          ],
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransfer",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "decoyFee": "9",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "legs": [
+              {
+                "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+                "v": "0x2121",
+                "vAuditor": "0x2222"
+              },
+              {
+                "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+                "v": "0x3131",
+                "vAuditor": "0x3232"
+              }
+            ],
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1818",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": [
+              "0x1616",
+              "0x1717"
+            ],
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferCompact"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferCompact/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "decoyFee": "9",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "legs": [
+            {
+              "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "v": "0x2121",
+              "vAuditor": "0x2222"
+            },
+            {
+              "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+              "v": "0x3131",
+              "vAuditor": "0x3232"
+            }
+          ],
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1818",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": [
+            "0x1616",
+            "0x1717"
+          ],
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferCompact",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "decoyFee": "9",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "legs": [
+              {
+                "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+                "v": "0x2121",
+                "vAuditor": "0x2222"
+              },
+              {
+                "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+                "v": "0x3131",
+                "vAuditor": "0x3232"
+              }
+            ],
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x15151515151515151515151515151515",
+            "sealedMemo": "0x1818",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": [
+              "0x1616",
+              "0x1717"
+            ],
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxConfidentialTransferCompact"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferCompact/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "decoyFee": "9",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "legs": [
+            {
+              "ua": "0x2020202020202020202020202020202020202020202020202020202020202020",
+              "v": "0x2121",
+              "vAuditor": "0x2222"
+            },
+            {
+              "ua": "0x3030303030303030303030303030303030303030303030303030303030303030",
+              "v": "0x3131",
+              "vAuditor": "0x3232"
+            }
+          ],
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x15151515151515151515151515151515",
+          "sealedMemo": "0x1818",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": [
+            "0x1616",
+            "0x1717"
+          ],
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferCompact",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferSingle/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "openingAuditor": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "openingTo": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x16161616161616161616161616161616",
+          "sealedMemo": "0x1b1b",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+          "u": "0x1717",
+          "uFrom": "0x1a1a",
+          "vAuditor": "0x1919",
+          "vFrom": "0x141414",
+          "vTo": "0x1818",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferSingle",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferSingle/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "openingAuditor": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "openingTo": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x16161616161616161616161616161616",
+          "sealedMemo": "0x1b1b",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+          "u": "0x1717",
+          "uFrom": "0x1a1a",
+          "vAuditor": "0x1919",
+          "vFrom": "0x141414",
+          "vTo": "0x1818",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferSingle",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxConfidentialTransferSingleCompact"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferSingleCompact/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "openingAuditor": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "openingTo": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x16161616161616161616161616161616",
+          "sealedMemo": "0x1b1b",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+          "u": "0x1717",
+          "uFrom": "0x1a1a",
+          "vAuditor": "0x1919",
+          "vFrom": "0x141414",
+          "vTo": "0x1818",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferSingleCompact",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxConfidentialTransferSingleCompact"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferSingleCompact/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "openingAuditor": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "openingTo": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x16161616161616161616161616161616",
+          "sealedMemo": "0x1b1b",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+          "u": "0x1717",
+          "uFrom": "0x1a1a",
+          "vAuditor": "0x1919",
+          "vFrom": "0x141414",
+          "vTo": "0x1818",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferSingleCompact",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "amount": "250",
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": "0x1515",
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxUnshield",
+          "recipient": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxUnshield/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "amount": "250",
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": "0x1515",
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxUnshield",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "recipient": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "amount": "250",
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": "0x1515",
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxUnshield",
+          "recipient": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxUnshield/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "amount": "250",
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": "0x1515",
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxUnshield",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "recipient": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": "0x1515",
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "mtxUnshieldUnwrap",
+          "unwrap": {
+            "amount": "250",
+            "minOut": "240",
+            "recipient": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+            "underlying": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+          }
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxUnshieldUnwrap/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": "0x1515",
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxUnshieldUnwrap",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+        "unwrap": {
+          "amount": "250",
+          "minOut": "240",
+          "recipient": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "underlying": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+        }
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "shieldIn": "340282366920938463463374607431768211456",
+            "u": "0x1515",
+            "vFrom": "0x141414",
+            "validUntilBlock": "123456"
+          },
+          "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+          "entry": "mtxUnshieldUnwrap",
+          "unwrap": {
+            "amount": "250",
+            "minOut": "240",
+            "recipient": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+            "underlying": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+          }
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxUnshieldUnwrap/signed",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "u": "0x1515",
+          "vFrom": "0x141414",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "chainId": "22779",
+        "entry": "mtxUnshieldUnwrap",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+        "unwrap": {
+          "amount": "250",
+          "minOut": "240",
+          "recipient": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "underlying": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+        }
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "amount": "250",
+            "entryRef": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "kind": 0,
+            "leg": "1"
+          },
+          "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "entry": "verifyTransferAmount"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "verifyTransferAmount/direct",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "amount": "250",
+          "entryRef": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "kind": "0",
+          "leg": "1"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "verifyTransferAmount",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "op": {
+          "args": {
+            "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+            "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+            "keyVersion": 2,
+            "openingAuditor": {
+              "mlkemCt": "0x505050",
+              "sealedSeed": "0x5252",
+              "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+            },
+            "openingTo": {
+              "mlkemCt": "0x404040",
+              "sealedSeed": "0x4242",
+              "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+            },
+            "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+            "p": 7,
+            "salt": "0x16161616161616161616161616161616",
+            "sealedMemo": "0x1b1b",
+            "shieldIn": "340282366920938463463374607431768211456",
+            "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+            "u": "0x1717",
+            "uFrom": "0x1a1a",
+            "vAuditor": "0x1919",
+            "vFrom": "0x141414",
+            "vTo": "0x1818",
+            "validUntilBlock": "123456"
+          },
+          "entry": "mtxConfidentialTransferSingle"
+        },
+        "pqzVerifierEpoch": 3,
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "mtxConfidentialTransferSingle/binding-absent",
+      "route": "/v1/pqz-verdict",
+      "values": {
+        "args": {
+          "beneficiaryUA": "0x1212121212121212121212121212121212121212121212121212121212121212",
+          "fromUA": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "keyVersion": "2",
+          "openingAuditor": {
+            "mlkemCt": "0x505050",
+            "sealedSeed": "0x5252",
+            "x25519Eph": "0x5151515151515151515151515151515151515151515151515151515151515151"
+          },
+          "openingTo": {
+            "mlkemCt": "0x404040",
+            "sealedSeed": "0x4242",
+            "x25519Eph": "0x4141414141414141414141414141414141414141414141414141414141414141"
+          },
+          "ownTag": "0x1313131313131313131313131313131313131313131313131313131313131313",
+          "p": "7",
+          "salt": "0x16161616161616161616161616161616",
+          "sealedMemo": "0x1b1b",
+          "shieldIn": "340282366920938463463374607431768211456",
+          "toUA": "0x1515151515151515151515151515151515151515151515151515151515151515",
+          "u": "0x1717",
+          "uFrom": "0x1a1a",
+          "vAuditor": "0x1919",
+          "vFrom": "0x141414",
+          "vTo": "0x1818",
+          "validUntilBlock": "123456"
+        },
+        "binding": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "chainId": "22779",
+        "entry": "mtxConfidentialTransferSingle",
+        "pqzVerifierEpoch": "3",
+        "proof": "0x0a0b",
+        "statement": "0x01020304",
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "probe",
+      "route": "/v1/pqz-verdict/probe",
+      "values": {
+        "chainId": "22779",
+        "proposal": false,
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    },
+    {
+      "body": {
+        "chainId": 22779,
+        "proposal": true,
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      },
+      "name": "probe/proposal",
+      "route": "/v1/pqz-verdict/probe",
+      "values": {
+        "chainId": "22779",
+        "proposal": true,
+        "token": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      }
+    }
+  ],
+  "statusDifference": "UNKNOWN_ENTRY is 400 here; VS-0020 lists it under every other 422 (VWF, revision 2, C-5)",
+  "verifierUA": "0x000000000000000000000000501d9b198010bc786d8b0dac53ac700c8acdc02d"
+}
