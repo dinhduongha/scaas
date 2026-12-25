@@ -59,7 +59,7 @@ pub enum ZetherTaxReceiver {
 }
 
 /// One taxed payment's credit to the account: its own leg's amount alone.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxReceived {
@@ -93,7 +93,7 @@ pub struct ZetherTaxCredits {
 }
 
 /// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxMeant {
@@ -114,7 +114,7 @@ pub struct ZetherTaxMatch {
 }
 
 /// A seller's invoice to make.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxInvoiceRequest {
@@ -146,6 +146,9 @@ pub struct ZetherTaxInvoice {
     pub key: Option<String>,
     pub signature: Option<String>,
 }
+
+// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
+crate::text::name_only!(ZetherTaxReceived, ZetherTaxMeant, ZetherTaxInvoiceRequest);
 
 type Words2 = (W, W);
 

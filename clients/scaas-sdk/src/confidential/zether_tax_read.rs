@@ -4,7 +4,7 @@
 //! decryption. `scaas-ua` checks each key against its UA and each payment KEM record's signature, and builds nothing from an
 //! answer that lacks an item ([`ZetherBuildRead`]).
 //!
-//! It is made once for a payment and kept with it ([`Record`], in `sdk.state` beside the payment's operations): every later
+//! It is made once for a payment and kept with it ([`Record`], sealed, in `sdk.state` beside the payment's operations): every later
 //! build encrypts to the record and asks a node nothing about the seller. The one refresh rule is [`refresh`]'s: a refusal that
 //! shows a value of the record changed, a lost record, or a fee payee it does not hold, for which that account's key alone is
 //! read. Whatever a new read changes waits for the person, who sees it in the payment's review. UNAUDITED.
@@ -24,6 +24,7 @@ use crate::tax::terms::{
     classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
 };
 use crate::tax::TaxClassView;
+use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
@@ -32,7 +33,9 @@ use scaas_ua::facade::tax_read::{KemLatest, PaymentKemRead, PaymentKemRecord, Te
 use scaas_ua::facade::zether_tax::{AuditorKey, ZetherAuditorRead, ZetherBuildRead};
 use scaas_ua::tax::{TaxClass, TaxRefusal};
 use scaas_ua::ua_portable::UASig;
+use scaas_ua::wallet::ZetherPoolSpend;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// The payment KEM family of the Zether routes (`zether-pool`).
@@ -600,20 +603,65 @@ pub(crate) struct Deposits {
     pub ragequits: u64,
 }
 
-/// Where a payment's record is kept: beside the operations, or, of a note's, sealed with the pool's other records.
+/// Where a payment's record is kept, sealed by the account's own spend handle: beside the operations, or, of a note's, with the
+/// pool's other records.
 #[derive(Clone, Copy)]
 pub(crate) enum Place<'a> {
-    State(&'a Sdk),
+    State(&'a Sdk, &'a ZetherPoolSpend),
     #[cfg(feature = "zether-anon")]
-    Pool(
-        &'a super::pool_store::Shelf<'a>,
-        &'a scaas_ua::wallet::ZetherPoolSpend,
-    ),
+    Pool(&'a super::pool_store::Shelf<'a>, &'a ZetherPoolSpend),
 }
 
-/// ZAP-0074's record type of what a payer keeps of a payment.
-#[cfg(feature = "zether-anon")]
+/// ZAP-0074's record type of what a payer keeps of a payment: of a note's under its pool's scope, of a balance's under the UA's.
 const PAID_RECORD: u8 = 2;
+
+/// What `sdk.state` holds of a balance's payment: the [`Record`] sealed, since it has the reference's salt and `payNo`, which no
+/// one but the payee may learn, and in clear only what finds it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sealed {
+    /// the payer's UA (`0x` hex), on every operation of the payment too: one id is one account's payment
+    from: String,
+    /// the statements' salts of its operations, public once sent ([`state::keep_tax`] keeps the payment of a kept row by them)
+    salts: Vec<String>,
+    /// `seal_record` of `(payment, Record)`
+    record: String,
+}
+
+/// What seals the records of payments from the balance of `ua`: its own spend handle under the UA's scope, so it names no pool.
+pub(crate) fn sealer(seed: &OpenSeed, ua: W) -> Result<ZetherPoolSpend, SdkError> {
+    Ok(seed.wallet.zether_pool_spend(ua, [0; 32], [0; 20])?)
+}
+
+impl Sealed {
+    fn seal(h: &ZetherPoolSpend, payment: &str, r: &Record) -> Result<Value, SdkError> {
+        let plain = serde_json::to_vec(&(payment, r)).map_err(|_| SdkError::Internal)?;
+        let plain = zeroize::Zeroizing::new(plain);
+        let sealed = Sealed {
+            from: hex(&h.ua()),
+            salts: r.built.iter().map(|b| b.salt.clone()).collect(),
+            record: h.seal_record(PAID_RECORD, true, &plain)?,
+        };
+        serde_json::to_value(sealed).map_err(|_| SdkError::Internal)
+    }
+
+    /// What `v`, kept under `at`, holds. One that `h` does not open, or of another payment, is a lost record: `None`.
+    fn open(h: &ZetherPoolSpend, at: &str, v: &Value) -> Result<Option<Record>, SdkError> {
+        let Ok(s) = Sealed::deserialize(v) else {
+            return Ok(None);
+        };
+        let plain = match h
+            .open_record(PAID_RECORD, true, &s.record)
+            .map_err(SdkError::from)
+        {
+            Ok(p) => p,
+            Err(e) if matches!(e.code(), "Aead" | "Argument") => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let r = serde_json::from_slice::<(String, Record)>(&plain).ok();
+        Ok(r.filter(|(payment, _)| key(payment) == at).map(|(_, r)| r))
+    }
+}
 
 #[cfg(feature = "zether-anon")]
 fn record_name(payment: &str) -> super::pool_store::Name {
@@ -625,7 +673,7 @@ fn record_name(payment: &str) -> super::pool_store::Name {
 }
 
 /// A payment's kept read with what waits for the person, and the operations built from it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Record {
     pub read: Kept,
@@ -643,9 +691,12 @@ pub(crate) struct Record {
     pub deposits: Option<Deposits>,
 }
 
-/// The key a payment's record is kept under: a PQZ payment of the same id is another payment.
+crate::text::name_only!(Record);
+
+/// The key a payment's record is kept under: a PQZ payment of the same id is another payment. The caller's id is not shown, which
+/// may be the seller's number.
 fn key(payment: &str) -> String {
-    format!("zether:{payment}")
+    format!("zether:{}", hex(&scaas_ua::keccak256(payment.as_bytes())))
 }
 
 impl Record {
@@ -663,10 +714,16 @@ impl Record {
 
     pub(crate) async fn load(at: Place<'_>, payment: &str) -> Result<Option<Record>, SdkError> {
         match at {
-            Place::State(sdk) => {
-                let v = state::kept_tax(sdk, &key(payment)).await?;
-                // one that does not parse is a lost record: read again
-                Ok(v.and_then(|v| serde_json::from_value(v).ok()))
+            Place::State(sdk, h) => {
+                let at = key(payment);
+                let Some(v) = state::kept_tax(sdk, &at).await? else {
+                    return Ok(None);
+                };
+                // another account's: refused, never read as lost and written over
+                if Sealed::deserialize(&v).is_ok_and(|s| s.from != hex(&h.ua())) {
+                    return Err(SdkError::Argument);
+                }
+                Sealed::open(h, &at, &v)
             }
             #[cfg(feature = "zether-anon")]
             Place::Pool(shelf, h) => {
@@ -676,10 +733,27 @@ impl Record {
         }
     }
 
+    /// The operations of a payment whose record is lost, as `sdk.state` still names them: read anew, it stays the payment they
+    /// are of, so that no later build is a second one.
+    async fn of_lost(at: Place<'_>, payment: &str) -> Result<Vec<Built>, SdkError> {
+        let v = match at {
+            Place::State(sdk, _) => state::kept_tax(sdk, &key(payment)).await?,
+            #[cfg(feature = "zether-anon")]
+            Place::Pool(..) => None,
+        };
+        let salts = v.and_then(|v| Sealed::deserialize(v).ok()).map(|s| s.salts);
+        let built = |salt| Built {
+            salt,
+            statement: String::new(),
+            note: None,
+        };
+        Ok(salts.unwrap_or_default().into_iter().map(built).collect())
+    }
+
     pub(crate) async fn keep(&self, at: Place<'_>, payment: &str) -> Result<(), SdkError> {
         match at {
-            Place::State(sdk) => {
-                let v = serde_json::to_value(self).map_err(|_| SdkError::Internal)?;
+            Place::State(sdk, h) => {
+                let v = Sealed::seal(h, payment, self)?;
                 state::keep_tax(sdk, &key(payment), &v).await
             }
             #[cfg(feature = "zether-anon")]
@@ -695,7 +769,7 @@ impl Record {
     #[cfg(feature = "zether-anon")]
     pub(crate) async fn built_on(
         shelf: &super::pool_store::Shelf<'_>,
-        h: &scaas_ua::wallet::ZetherPoolSpend,
+        h: &ZetherPoolSpend,
         payment: &str,
         taken: &Record,
         built: &Built,
@@ -841,7 +915,9 @@ pub(crate) async fn refresh(
     rows: &[state::Row],
 ) -> Result<Record, SdkError> {
     let Some(mut r) = Record::load(place, payment).await? else {
-        let r = Record::new(build_read(sdk, chain, token, ask).await?);
+        let mut r = Record::new(build_read(sdk, chain, token, ask).await?);
+        r.built = Record::of_lost(place, payment).await?;
+        r.answered = r.built.len();
         r.keep(place, payment).await?;
         return Ok(r);
     };
@@ -930,17 +1006,24 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     })
 }
 
-/// The tax account of this wallet's latest other payment to the same seller on the same token.
+/// The tax account of this seed's latest other payment to the same seller on the same token, from whichever of its accounts.
 pub(crate) async fn last_account(
     sdk: &Sdk,
+    seed: &OpenSeed,
     payment: &str,
     now: &Kept,
 ) -> Result<Option<W>, SdkError> {
     let own = key(payment);
-    let all = state::kept_taxes(sdk).await?.into_iter();
-    let others = all.filter(|(k, _)| k.starts_with("zether:") && *k != own);
+    let mut others = vec![];
+    for (k, v) in state::kept_taxes(sdk).await? {
+        let from = Sealed::deserialize(&v).ok().map(|s| unhex(&s.from));
+        let from = from.and_then(|f| W::try_from(f.ok()?).ok());
+        if let Some(ua) = from.filter(|_| k.starts_with("zether:") && k != own) {
+            others.extend(Sealed::open(&sealer(seed, ua)?, &k, &v)?);
+        }
+    }
     Ok(others
-        .filter_map(|(_, v)| serde_json::from_value::<Record>(v).ok())
+        .into_iter()
         .filter(|r| !r.built.is_empty())
         .map(|r| r.read)
         .filter(|r| (&r.chain, r.token, r.payee) == (&now.chain, now.token, now.payee))

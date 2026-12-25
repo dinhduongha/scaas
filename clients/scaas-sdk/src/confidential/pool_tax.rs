@@ -416,7 +416,7 @@ async fn plan(
         (k.meta, k.deposits) = (known, Some(counts.clone()));
         k.keep(place, &r.payment).await?;
     }
-    let last = last_account(sdk, &r.payment, &k.read).await?;
+    let last = last_account(sdk, &set, &r.payment, &k.read).await?;
     let of = Paying {
         record: &k,
         pay: &pay,

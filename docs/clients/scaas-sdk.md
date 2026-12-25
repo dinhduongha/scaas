@@ -490,7 +490,10 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
   `TAX_READ_UNVERIFIED`. It is made once for a payment, under the caller's id `payment`, and kept with it in `sdk.state` (an
-  import drops it). It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
+  import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the UA's scope),
+  since it holds the reference's salt and `payNo`; in clear are the payer's UA, the statement salts of its operations and a
+  hash of the id. A record that does not open is a lost one: read again, confirmed again, and still the payment of its
+  operations. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
   relayer), and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers' accounts in the
   first read. What changed is in `changes` until it is confirmed. A refusal that a whole new read does not explain ends the
   payment, `TaxRefusalStands`. A verifier's refusal counts where the proof holds over the record's own statement.

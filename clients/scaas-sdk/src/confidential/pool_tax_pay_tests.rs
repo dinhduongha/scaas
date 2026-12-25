@@ -987,7 +987,11 @@ async fn zpool_tax_cross_route_pay_id_warning() {
             let a = api.zether_tax_review(balance.clone(), None).await.unwrap();
             let p = api.prepare_zether_tax_payment(balance, a.confirm.clone());
             s.t.d.send(&p.await.unwrap()).await;
-            (a, s.review(&note).await.unwrap())
+            // the balance's sealed record is the same seed's: the note's route opens it for the seller's last tax account
+            s.tax_account(FEE);
+            let b = s.review(&note).await.unwrap();
+            assert!(of(&b, "warning.taxAccount").is_some());
+            (a, b)
         };
         assert_eq!((warned(&a), warned(&b)), (false, true), "{note_first}");
         let other = s.note(V).await;

@@ -506,6 +506,20 @@ impl T {
         self.prepare(r, &c).await
     }
 
+    /// The payment's record as the store holds it, opened.
+    async fn kept(&self, id: &str) -> Result<Option<Record>, SdkError> {
+        let h = sealer(&*self.s.open_seed(&self.seed)?, ua(BUYER))?;
+        Record::load(Place::State(&self.s, &h), id).await
+    }
+
+    /// The same wallet over the same store, started again.
+    async fn restarted(self) -> T {
+        let s = open(self.chain_profile.clone(), self.store.clone()).await;
+        let pass = Unlock::Passphrase(sec(PASS));
+        s.vault().unlock(self.seed.clone(), pass).await.unwrap();
+        T { s, ..self }
+    }
+
     async fn submit(&self, p: Arc<Prepared>) -> String {
         let op = self.s.op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
@@ -691,7 +705,7 @@ async fn ztax_recipient_state_read_rule() {
                 assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("2".into()));
             } else {
                 assert_eq!(code(v), want, "lie {i}, {n} nodes");
-                let kept = Record::load(Place::State(&t.s), "a").await.unwrap();
+                let kept = t.kept("a").await.unwrap();
                 assert!(kept.is_none(), "nothing kept");
             }
         }
@@ -718,10 +732,7 @@ async fn ztax_read_is_whole() {
         r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
         gone(&t, i);
         assert_eq!(code(t.review(&r).await), UNVERIFIED, "item {i}");
-        assert!(Record::load(Place::State(&t.s), "a")
-            .await
-            .unwrap()
-            .is_none());
+        assert!(t.kept("a").await.unwrap().is_none());
     }
     let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
     gone(&t, 0);
@@ -733,10 +744,7 @@ async fn ztax_read_is_whole() {
     r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
     t.review(&r).await.unwrap();
     assert!(t.about(RELAYER2) > 0);
-    let k = Record::load(Place::State(&t.s), "a")
-        .await
-        .unwrap()
-        .unwrap();
+    let k = t.kept("a").await.unwrap().unwrap();
     let k = serde_json::to_string(&k.read).unwrap();
     let id = |a: u32| serde_json::to_string(&ua(a)).unwrap();
     assert!(k.contains(&id(SELLER)) && !k.contains(&id(RELAYER)));
@@ -823,10 +831,7 @@ async fn ztax_new_fee_payee_alone() {
     assert_eq!((t.about(SELLER), t.about(TAX)), (0, 0));
     assert_eq!(t.asked::<confTaxClassesCall>(), 0);
     assert_eq!(of(&n, "payment.taxAccount"), Some(hex(&ua(TAX))));
-    let k = Record::load(Place::State(&t.s), "a")
-        .await
-        .unwrap()
-        .unwrap();
+    let k = t.kept("a").await.unwrap().unwrap();
     assert_eq!(k.read.occupied(&ua(RELAYER2)), None, "the dearest row");
     let p = t.prepare(&r, &n.confirm).await.unwrap();
     let y = who(RELAYER2).1;
@@ -945,11 +950,130 @@ async fn ztax_one_payment_once() {
         let log = fake_chain::executed_log(TOKEN, &first, n, false);
         c.logs.push(log);
     });
-    let s = open(t.chain_profile.clone(), t.store.clone()).await;
-    let pass = Unlock::Passphrase(sec(PASS));
-    s.vault().unlock(t.seed.clone(), pass).await.unwrap();
-    let t = T { s, ..t };
+    let t = t.restarted().await;
     assert_eq!(code(t.both(&a).await), "PaymentLanded");
+}
+
+/// The words of `secrets` that the raw store shows, as hex or as a list of bytes.
+fn in_clear(t: &T, secrets: &[(&'static str, W)]) -> Vec<&'static str> {
+    let items = t.store.items();
+    let raw: Vec<String> = items
+        .values()
+        .map(|b| String::from_utf8_lossy(b).to_lowercase())
+        .collect();
+    let shows = |w: &W| {
+        let forms = [hex(w)[2..].to_owned(), json!(w).to_string()];
+        raw.iter()
+            .any(|r| forms.iter().any(|f| r.contains(f.as_str())))
+    };
+    let shown = secrets.iter().filter(|(_, w)| shows(w));
+    shown.map(|(n, _)| *n).collect()
+}
+
+/// ZTX-0005's privacy table: `payNo` is the payee's alone. The payment's record, its operation's row and all else in the store hold
+/// neither it nor its salt, nor the caller's id; a retry after a restart opens the record and asks nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_record_sealed_at_rest() {
+    let t = T::one().await;
+    t.all(|c| publish(c, SELLER, &[1], SELLER));
+    let mut r = t.pay("order-7f3a");
+    r.reference = sealed(ZetherTaxSeal::Payee);
+    r.reference.pay_no = Some(hex(&[0x9A; 32]));
+    let v = t.review(&r).await.unwrap();
+    let word = |k: &str| -> W { unhex(&of(&v, k).unwrap()).unwrap().try_into().unwrap() };
+    let secrets = [
+        ("payNo", word("reference.payNo")),
+        ("salt", word("reference.salt")),
+    ];
+    assert_eq!(secrets[0].1, [0x9A; 32]);
+    assert!(in_clear(&t, &secrets).is_empty(), "after the review");
+    let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+    assert!(in_clear(&t, &secrets).is_empty(), "after the submit");
+    let held = state::kept_taxes(&t.s).await.unwrap();
+    let text = serde_json::to_string(&held).unwrap();
+    assert!(!text.contains("order-7f3a"), "the caller's id");
+    let salt = state::row(&t.s, &op).await.unwrap().message["args"]["salt"].clone();
+    assert!(text.contains(&salt.to_string()), "what finds it stays");
+    // the control: the same record written in clear is found, in both words
+    let k = t.kept("order-7f3a").await.unwrap().unwrap();
+    assert_eq!(k.meta, Some((secrets[1].1, secrets[0].1)));
+    for shown in [format!("{k:?}"), format!("{v:?}"), format!("{r:?}")] {
+        assert!(!shown.contains(&hex(&secrets[0].1)[2..]), "{shown}");
+        assert!(!shown.contains(&hex(&secrets[1].1)[2..]), "{shown}");
+        assert!(!shown.contains("154, 154"), "{shown}");
+    }
+    let clear = serde_json::to_value(&k).unwrap();
+    state::keep_tax(&t.s, "clear", &clear).await.unwrap();
+    assert_eq!(in_clear(&t, &secrets), ["payNo", "salt"]);
+
+    let t = t.restarted().await;
+    t.forget();
+    t.refused(&op, "StaleSendCounter(3, 2)").await;
+    let again = t.review(&r).await.unwrap();
+    assert_eq!(of(&again, "reference.salt"), of(&v, "reference.salt"));
+    t.prepare(&r, &again.confirm).await.unwrap();
+    assert_eq!(t.asked::<confTaxClassesCall>(), 0, "opened, not read anew");
+}
+
+/// A record that does not open is a lost one (the refresh rule's case 2): nothing is built from it, the whole is read again and the
+/// person confirms it; its operations still say which payment it is, so no second one is made. Another account's record and one
+/// moved under another id are no record of this payment either.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_record_that_does_not_open_is_lost() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    let v = t.review(&r).await.unwrap();
+    let (at, good) = state::kept_taxes(&t.s).await.unwrap().pop_first().unwrap();
+    let text = good["record"].as_str().unwrap().to_owned();
+    let form: Value = serde_json::from_str(&text).unwrap();
+    let mut changed = vec![("no form", "{}".to_owned())];
+    for f in ["iv", "ct"] {
+        let mut form = form.clone();
+        let b = form[f].as_str().unwrap();
+        let first = if b.starts_with('A') { "B" } else { "A" };
+        form[f] = json!(format!("{first}{}", &b[1..]));
+        changed.push((f, form.to_string()));
+    }
+    for (what, record) in changed {
+        let mut bad = good.clone();
+        bad["record"] = json!(record);
+        state::keep_tax(&t.s, &at, &bad).await.unwrap();
+        t.forget();
+        assert!(t.kept("a").await.unwrap().is_none(), "{what}");
+        assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED, "{what}");
+        assert_eq!(t.asked::<confTaxClassesCall>(), 0, "{what}: nothing read");
+        t.review(&r).await.unwrap();
+        assert_eq!(t.asked::<confTaxClassesCall>(), 1, "{what}: read again");
+    }
+    // under another payment's id it is no record of that one
+    t.review(&t.pay("b")).await.unwrap();
+    let held = state::kept_taxes(&t.s).await.unwrap();
+    let b = held.keys().find(|k| **k != at).unwrap();
+    state::keep_tax(&t.s, b, &held[&at]).await.unwrap();
+    assert!(t.kept("b").await.unwrap().is_none());
+    assert!(t.kept("a").await.unwrap().is_some());
+    // another account's payment of this id is refused and stays
+    let mut other = r.clone();
+    other.account = RELAYER;
+    assert_eq!(code(t.review(&other).await), "Argument");
+    assert_eq!(state::kept_taxes(&t.s).await.unwrap()[&at], held[&at]);
+    // lost while its operation is in flight: no second payment on another nonce, `PaymentLanded` once that landed
+    let v = t.review(&r).await.unwrap();
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    let first = p.id();
+    t.submit(p).await;
+    let mut bad = state::kept_taxes(&t.s).await.unwrap()[&at].clone();
+    bad["record"] = json!("{}");
+    state::keep_tax(&t.s, &at, &bad).await.unwrap();
+    assert_eq!(code(t.both(&r).await), "LaneCommitted", "in flight");
+    t.all(|c| {
+        let mut c = c.lock().unwrap();
+        c.nonces.insert(TOKEN.into(), 1);
+        let n = c.finalized;
+        let log = fake_chain::executed_log(TOKEN, &first, n, false);
+        c.logs.push(log);
+    });
+    assert_eq!(code(t.both(&r).await), "PaymentLanded");
 }
 
 /// OPL-0005 with ZTX-0005: a taxed payment refused by name is built again on its nonce with other terms, which the person
