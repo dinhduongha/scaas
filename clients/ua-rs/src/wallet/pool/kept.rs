@@ -28,11 +28,9 @@ use super::delivery::{Note, Rd};
 use super::{canonical, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether::BOX_MAX;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
-use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
-use crate::wallet::{bounded, Error, Result, MAX_PT};
-use base64ct::{Base64UrlUnpadded, Encoding};
-use rand_core::{OsRng, RngCore};
-use serde_json::{json, Value};
+use crate::wallet::aead::hkdf_sha256;
+use crate::wallet::store_seal::{self, form_len, fresh_iv, open_form, seal_form};
+use crate::wallet::{Error, Result, MAX_PT};
 use zeroize::Zeroizing;
 
 /// A kept entry's mark (fix rounds 3 and 4): a received note's `ρ` its delivery record opens again.
@@ -51,12 +49,8 @@ pub const POOL_MARK_HEAD_UNKNOWN: u8 = 5;
 pub const POOL_POSITION_UNKNOWN: u64 = u64::MAX;
 /// A kept entry's plaintext length.
 pub const POOL_ENTRY_PLAIN: usize = 1 + 8 + 8 + 32 + 32 + 1 + 4 + 32;
-/// Base64url, unpadded.
-const fn b64(n: usize) -> usize {
-    (4 * n).div_ceil(3)
-}
 /// A kept entry's length: `{"ct":"…","iv":"…"}` of a 12-byte IV and the entry's ciphertext with its 16-byte tag.
-pub const POOL_ENTRY_LEN: usize = 7 + b64(POOL_ENTRY_PLAIN + 16) + 8 + b64(12) + 2;
+pub const POOL_ENTRY_LEN: usize = form_len(POOL_ENTRY_PLAIN);
 /// The most entries one call takes (controller call 12: so that this count beside a page run at its bound fits the
 /// command reader's cap, `facade::zether::CMD_MAX`; a caller with more lines follows them in further calls).
 pub const POOL_KEPT_MAX: usize = 1_024;
@@ -65,11 +59,6 @@ pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=9;
 
 /// The record type of the index of the caller's store, outside [`POOL_RECORD_TYPES`]: no record call seals or opens one.
 const INDEX_RECORD: u8 = 10;
-/// The most bytes an index has: sealed, it fits one item of the SDK's store (16 MiB).
-const INDEX_MAX: usize = 11 << 20;
-/// The length of the sealed form of a longest index.
-const INDEX_FORM_MAX: usize = 7 + b64(INDEX_MAX + 16) + 8 + b64(12) + 2;
-
 pub(super) const BOX: &[u8] = b"SCAAS-ZAP-BOX-V1";
 pub(super) const RECORD: &[u8] = b"SCAAS-ZAP-RECORD-V1";
 const STORE_NAME: &[u8] = b"SCAAS-ZAP-STORE-NAME-V1";
@@ -143,41 +132,6 @@ pub(super) fn record_aad_of(
         vec![record_type, record_scope],
     ]
     .concat()
-}
-
-fn fresh_iv() -> Result<[u8; 12]> {
-    let mut iv = [0u8; 12];
-    OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
-    Ok(iv)
-}
-
-/// The form `{iv, ct}` of `plain`.
-fn seal_form(key: &[u8; 32], aad: &[u8], plain: &[u8], iv: &[u8; 12]) -> Result<String> {
-    let ct = aead_seal(Alg::Aes256Gcm, key, iv, aad, plain)?;
-    Ok(json!({
-        "iv": Base64UrlUnpadded::encode_string(iv),
-        "ct": Base64UrlUnpadded::encode_string(&ct),
-    })
-    .to_string())
-}
-
-/// The plaintext of the form `s` (at most `max` bytes): `Argument` for another shape, `Aead` for a tag that does not
-/// verify under `key` and `aad`.
-fn open_form(key: &[u8; 32], aad: &[u8], s: &str, max: usize) -> Result<Zeroizing<Vec<u8>>> {
-    let Value::Object(o) = bounded::json(s.as_bytes(), max, 1)? else {
-        return Err(Error::Argument);
-    };
-    let field = |k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .and_then(|s| Base64UrlUnpadded::decode_vec(s).ok())
-            .ok_or(Error::Argument)
-    };
-    if o.len() != 2 {
-        return Err(Error::Argument);
-    }
-    let iv: [u8; 12] = field("iv")?.try_into().map_err(|_| Error::Argument)?;
-    aead_open(Alg::Aes256Gcm, key, &iv, aad, &field("ct")?)
 }
 
 /// A kept entry as sealed.
@@ -493,14 +447,12 @@ impl ZetherPoolSpend {
     }
 
     /// The index of the caller's store (which item holds which record; owner 2026-12-25) in the record form, under its own
-    /// type; `Argument` for one longer than [`INDEX_MAX`].
+    /// type; `Argument` for one longer than 11 MiB.
     pub fn seal_index(&self, ua_scope: bool, plaintext: &[u8]) -> Result<String> {
-        if plaintext.len() > INDEX_MAX {
-            return Err(Error::Argument);
-        }
-        let iv = fresh_iv()?;
         let aad = self.record_aad(INDEX_RECORD, ua_scope);
-        self.with_seed(|ps| seal_form(&*self.record_key(ps, ua_scope)?, &aad, plaintext, &iv))
+        self.with_seed(|ps| {
+            store_seal::seal_index(&*self.record_key(ps, ua_scope)?, &aad, plaintext)
+        })
     }
 
     /// The plaintext of an index [`Self::seal_index`] sealed: `Aead` for one of another wallet, UA or scope, a record, or one
@@ -508,18 +460,15 @@ impl ZetherPoolSpend {
     pub fn open_index(&self, ua_scope: bool, index: &str) -> Result<Zeroizing<Vec<u8>>> {
         key_used();
         let aad = self.record_aad(INDEX_RECORD, ua_scope);
-        self.with_seed(|ps| {
-            let key = self.record_key(ps, ua_scope)?;
-            open_form(&key, &aad, index, INDEX_FORM_MAX)
-        })
+        self.with_seed(|ps| store_seal::open_index(&*self.record_key(ps, ua_scope)?, &aad, index))
     }
 
     /// The name of the item of the caller's store that is found without an index, for the caller's `of`: 16 bytes of
     /// `HKDF(poolSeed, "", "SCAAS-ZAP-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of)`. They tell nothing of `of` without the seed.
     pub fn store_name(&self, of: &[u8]) -> Result<[u8; 16]> {
-        let info = [STORE_NAME, &self.chain_uid, &self.token, of].concat();
-        let n = self.with_seed(|ps| hkdf_sha256(ps, &[], &info, 16))?;
-        n.as_slice().try_into().map_err(|_| Error::Argument)
+        self.with_seed(|ps| {
+            store_seal::store_name(ps, STORE_NAME, &self.chain_uid, &self.token, of)
+        })
     }
 
     /// The name of an outgoing entry this handle sealed (Task 16; controller call 12, R5-1): its label and the leaf rebuilt

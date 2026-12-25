@@ -430,6 +430,11 @@ required-features = ["zether"]
 name = "facade_zether_state"
 required-features = ["zether"]
 
+# pqz-pool L4: the seal of the caller's store and the payment tag, both families
+[[test]]
+name = "store_seal"
+required-features = ["zether", "pqz"]
+
 # zether-pool L3 (plan 2026-12-09-zether-anonymity-l3): the pool facade (src/facade/zether_pool/)
 [[test]]
 name = "zether_pool_derive"
