@@ -9,3 +9,7 @@
 rh4-out-of-range-level-undecoded | killed | ../scripts/capped cargo test --lib -- error_signatures_are_the_contracts
 rh4-consumption-check-skipped | killed | ../scripts/capped cargo test --lib -- role_holder_level_verdicts
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABN mutants at commit 65a64fd2c (name | outcome | test)
+3p-index-keeps-a-reorganised-event | killed | ../scripts/capped cargo test --lib -- auditor_index_answers_after_changes_and_a_reorg
+3p-index-an-entry-without-an-auditor-given-one | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

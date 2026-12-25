@@ -1,0 +1,20 @@
+# NR1 mutants at commit 67247edc1 (name | outcome | test)
+m1-the-ceiling-ends-with-the-verdict | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+m1-the-gap-fill-keeps-the-ceiling | killed elsewhere | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+m4-the-auth-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
+m4-the-verdict-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
+m2-rows-before-a-gap-kept | killed | ../scripts/capped cargo test --lib -- auditor_index_answers_after_changes_and_a_reorg
+m11-the-gap-filler-read-as-the-job | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m11-an-earlier-replacement-read-as-the-gap-filler | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m11-dead-by-the-clock | killed | ../scripts/capped cargo test --lib -- a_refused_re_fill_requeues_never_dead
+m3-the-agreed-block-not-checked-again | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_one_source_at_one_block
+m3-a-record-read-at-the-head | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+m5-the-creation-flag-of-one-family-only | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+m5-another-byte-of-the-slot | killed | ../scripts/capped cargo test --lib -- auditor_list_is_the_pinned_byte
+m8-the-index-follows-the-feeds-range | killed | ../scripts/capped cargo test --lib -- auditor_index_failure_does_not_stop_the_feed
+m12-back-in-the-queue-at-start | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
+m12-a-nonce-used-by-another-read-as-consumed | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
+15 mutants, 14 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# NR1 mutants at commit 65a64fd2c (name | outcome | test)
+m1-the-gap-fill-keeps-the-ceiling | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
