@@ -159,6 +159,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("facade/pqz_sealer.rs", "vectors_seals", "-", "not a route: a counter (vectors)"),
     ("facade/pqz_sealer.rs", "vectors_seal_leg", "-", "not a route: it encrypts, no key signs"),
     ("facade/pqz_pool/delivery.rs", "vectors_seal_k", "-", "not a route: it encrypts, no key signs"),
+    ("facade/pqz_pool/read.rs", "pool_index_seal", "-", "not a route: it encrypts, no key signs"),
     ("facade/pqz_pool/read.rs", "pool_record_seal", "-", "not a route: it encrypts, no key signs"),
     ("facade/zether.rs", "seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
     ("facade/zether.rs", "vectors_seal_balance_cache", "-", "not a route: it encrypts, no key signs"),

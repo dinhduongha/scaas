@@ -108,7 +108,8 @@ pub use prove::{
 };
 pub use read::{
     PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolIdentity, PqzPoolKept, PqzPoolPages,
-    PqzPoolRecordScope, PqzPoolScanNote, PqzPoolScanned, POOL_RECORD_MAX, POOL_SCAN_MAX,
+    PqzPoolRecordScope, PqzPoolScanNote, PqzPoolScanned, POOL_INDEX_RECORD, POOL_RECORD_MAX,
+    POOL_SCAN_MAX,
 };
 pub use recover::{
     PqzPoolCarry, PqzPoolLineEnd, PqzPoolLineNote, PqzPoolOwnDeposit, PqzPoolPaidWords,

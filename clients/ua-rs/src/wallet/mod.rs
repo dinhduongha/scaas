@@ -77,6 +77,7 @@ pub(crate) mod custody_rule;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/delivery_kdf.rs"]
 pub(crate) mod delivery_kdf;
+// the sealed index, the item names and the payment tag of the caller's store, one for both pool families
 #[cfg(feature = "zether")]
 mod pool;
 #[cfg(feature = "app-core")]
@@ -95,6 +96,8 @@ pub mod pqvault;
 mod pqz_group;
 #[cfg(feature = "key-handles")]
 mod profile;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) mod store_seal;
 // the published-request check, one for both pool families (pqz-pool L3 controller call 6, Task 7)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/published.rs"]

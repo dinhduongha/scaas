@@ -946,6 +946,9 @@ fn auditor_pop_from_named_fields() {
         if epoch {
             r["epoch"] = json!(2);
             m["epoch"] = json!(2);
+        } else {
+            // the auditor's UA is its key: no version of it
+            m["keyVersion"] = json!(0);
         }
         let out = call(&k, cmd, &r).unwrap();
         let t: Value = serde_json::from_str(
