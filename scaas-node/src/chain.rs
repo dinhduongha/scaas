@@ -16,6 +16,7 @@ use scaas_rpc::evm::EvmPool;
 use crate::abi::{decode_revert, IMtxIds, IToken, IUALedger};
 use crate::config::ChainCfg;
 use crate::submit::MetaRef;
+use crate::typed::Bound;
 
 pub use scaas_rpc::endpoint::redact_urls;
 pub use scaas_rpc::evm::{is_contract, BlockGas, SimError};
@@ -88,19 +89,26 @@ fn read_failed(at: &At, why: &str) -> scaas_rpc::pool::ReadError {
     ))
 }
 
-/// The own timestamp of the block read `at` names, by its hash, from the endpoint that answers the read (`p`).
-async fn block_time(
+/// The own `(timestamp, number)` of the block read `at` names, by its hash, from the endpoint that answers the read (`p`). On
+/// Arbitrum the contracts' `block.number` is the L1's, the header's `l1BlockNumber`: the smaller of the two counts.
+async fn block_head(
     p: &DynProvider,
     at: &At,
-) -> std::result::Result<u64, scaas_rpc::pool::ReadError> {
+) -> std::result::Result<(u64, u64), scaas_rpc::pool::ReadError> {
     let b: serde_json::Value = p
         .raw_request("eth_getBlockByHash".into(), (at.hash, false))
         .await
         .map_err(|e| read_failed(at, &e.to_string()))?;
-    b["timestamp"]
-        .as_str()
-        .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok())
-        .ok_or_else(|| read_failed(at, "block without a timestamp"))
+    let word = |k: &str| {
+        b[k].as_str()
+            .and_then(|t| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok())
+            .ok_or_else(|| read_failed(at, &format!("block without a {k}")))
+    };
+    let n = match b["l1BlockNumber"].is_null() {
+        true => word("number")?,
+        false => word("number")?.min(word("l1BlockNumber")?),
+    };
+    Ok((word("timestamp")?, n))
 }
 
 impl Chain {
@@ -370,7 +378,7 @@ impl Chain {
                         );
                         let failed = |why: String| read_failed(&at, &why);
                         let stamp = match time {
-                            true => block_time(&p, &at).await?,
+                            true => block_head(&p, &at).await?.0,
                             false => 0,
                         };
                         let tx = TransactionRequest::default()
@@ -509,7 +517,7 @@ impl Chain {
     /// and the job waits a round. `Some(spent)`: every later block refuses the bytes, so `Some(false)` is final. `m` `None` (a job
     /// with no subject nonce): the block's time alone. "Not spent" on a failover endpoint's answer stays unread, as
     /// [`Chain::nonce_spent`]'s.
-    pub async fn spent_past(&self, m: Option<&MetaRef>, until: u64) -> Result<Option<bool>> {
+    pub async fn spent_past(&self, m: Option<&MetaRef>, until: Bound) -> Result<Option<bool>> {
         let (mark, pool) = (self.failover_answers(), &self.pool);
         let read = pool
             .read_at_block(
@@ -517,7 +525,8 @@ impl Chain {
                 scaas_rpc::Purpose::Plain,
                 |at| async move {
                     let p = pool.endpoint(at.endpoint, at.deadline);
-                    if block_time(&p, &at).await? <= until {
+                    let (time, number) = block_head(&p, &at).await?;
+                    if !until.past(time, number) {
                         return Ok(None);
                     }
                     let Some(m) = m else {
@@ -1255,14 +1264,20 @@ pub(crate) mod tests {
         })
         .await;
         for (m, name) in [(Some(&m), "a nonce"), (None, "a `call` job")] {
-            let read = chain_of(&[&at]).spent_past(m, T).await.unwrap();
+            let read = chain_of(&[&at])
+                .spent_past(m, Bound::Time(T))
+                .await
+                .unwrap();
             assert_eq!(read, None, "{name}: a head at the deadline");
-            let read = chain_of(&[&past]).spent_past(m, T).await.unwrap();
+            let read = chain_of(&[&past])
+                .spent_past(m, Bound::Time(T))
+                .await
+                .unwrap();
             assert_eq!(read, Some(false), "{name}: past it, in that block's state");
         }
         let read = |urls: &[&str]| {
             let c = chain_of(urls);
-            async move { c.spent_past(Some(&m), T).await }
+            async move { c.spent_past(Some(&m), Bound::Time(T)).await }
         };
         assert_eq!(read(&[&spent]).await.unwrap(), Some(true));
         assert_eq!(
@@ -1274,6 +1289,25 @@ pub(crate) mod tests {
         let e = read(&[&no_state, &past]).await.unwrap_err();
         assert!(e.to_string().starts_with("FAILOVER_ANSWER"), "{e:#}");
         assert!(read(&[&no_state]).await.is_err(), "unread is no answer");
+        // a bound in blocks: the head is block 16; a header with an L1 number answers that one
+        let (l1, _) = fake_rpc(|r| {
+            let mut b = head(r, T).unwrap_or_else(|| state(r, 3, 3));
+            if b["result"].is_object() {
+                b["result"]["l1BlockNumber"] = json!("0x5");
+            }
+            b
+        })
+        .await;
+        for (url, n, want) in [
+            (&at, 16, None),
+            (&at, 15, Some(false)),
+            (&l1, 15, None),
+            (&l1, 5, None),
+            (&l1, 4, Some(false)),
+        ] {
+            let read = chain_of(&[url]).spent_past(None, Bound::Block(n)).await;
+            assert_eq!(read.unwrap(), want, "block {n}");
+        }
     }
 
     /// G1 (CTR-GOV-0033): a router op of a derived subject reads `mtxNonceFor(target, from, batch)` (the map of the registry the

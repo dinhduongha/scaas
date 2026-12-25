@@ -5,4 +5,4 @@
 **Why.** Hedera has no mempool: a transaction with a future nonce is refused with `WRONG_NONCE`, so pipelining, replacement and gap-fill have nothing to work with.
 **Source.** [history/specs/2026-10-03-net-hedera.md](../history/specs/2026-10-03-net-hedera.md) line 289.
 
-Change (2026-12-26, controller call; owner: no; status: SPECIFIED): the expiry read of [NODE-LANE-0009](NODE-LANE-0009.md) is an `eth_call` at a block named by hash (`{blockHash, requireCanonical}`), so the JSON-RPC relay must be 0.80 or newer; an older relay refuses the read and the job waits under `EXPIRY_UNREAD`, never `dead`. The version is from the relay's public source, not tested live.
+Change (2026-12-26, controller call; owner: no; status: BUILT on branch `node-pool-round`, UNAUDITED): the expiry read of [NODE-LANE-0009](NODE-LANE-0009.md) is an `eth_call` at a block named by hash (`{blockHash, requireCanonical}`), so the JSON-RPC relay must be 0.80 or newer; an older relay refuses the read and the job waits under `EXPIRY_UNREAD`, never `dead`. The version is from the relay's public source, not tested live.

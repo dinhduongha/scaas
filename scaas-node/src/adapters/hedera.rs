@@ -27,6 +27,7 @@ use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::LocalSigner;
 use crate::submit::{now, work_from_job};
+use crate::typed::Bound;
 
 /// 295 mainnet, 296 testnet, 297 previewnet, 298 localnet (hedera-local-node / solo).
 pub const CHAIN_IDS: [u64; 4] = [295, 296, 297, 298];
@@ -195,13 +196,21 @@ impl ChainAdapter for HederaAdapter {
         };
         let chain = self.inner.lane(0)?;
         let mark = chain.failover_answers();
-        let spent = chain.spent_past(w.meta.as_ref(), w.envelope_until).await?;
+        // a transaction of ours is still unseen: with no deadline in its bytes only its slot, or the nonce, ends the wait
+        let until = w.enforced_until.unwrap_or(Bound::Time(w.envelope_until));
+        let spent = chain
+            .spent_past(w.meta.as_ref(), until)
+            .await
+            .map_err(|e| anyhow!("{}: {e:#}", crate::guard::EXPIRY_UNREAD))?;
         if chain.failover_answers() != mark {
             bail!("FAILOVER_ANSWER: the expiry read on a failover endpoint (the first endpoint did not answer); read again");
         }
         match spent {
+            Some(false) if w.enforced_until.is_none() => {
+                bail!("the transaction's bytes name no deadline and it is not seen yet")
+            }
             Some(s) => Ok(Some(s)),
-            None => bail!("{} {} yet", crate::guard::NO_BLOCK_PAST, w.envelope_until),
+            None => bail!("{} {until} yet", crate::guard::NO_BLOCK_PAST),
         }
     }
 
@@ -470,6 +479,8 @@ mod tests {
         receipt_reads: u32,
         /// Revert data of an `mtxInvalidateNonces` simulation.
         invalidate_revert: Option<Vec<u8>>,
+        /// A relay before EIP-1898's `requireCanonical` (v0.79 and older): a state read by block hash is refused.
+        no_pinned_reads: bool,
     }
     type Shared = Arc<Mutex<Net>>;
 
@@ -531,6 +542,10 @@ mod tests {
                 }
             }
             "eth_getCode" => ok(json!("0x")),
+            "eth_call" if n.no_pinned_reads && b["params"][1].is_object() => {
+                json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32602,
+                    "message": "Invalid parameter 'requireCanonical' for BlockHashObject: Unknown parameter"}})
+            }
             "eth_call" => {
                 let input = b["params"][0]["input"]
                     .as_str()
@@ -859,15 +874,64 @@ mod tests {
         }
     }
 
+    /// A relay that refuses a state read by block hash (hiero-json-rpc-relay v0.79 and older): an expired job waits by name, never
+    /// `dead`, claimed or in flight; one whose lane slot is used by now goes back to the queue, so it does not hold the lane.
+    #[tokio::test]
+    async fn an_expired_hedera_job_waits_on_a_relay_without_pinned_reads() {
+        let t = now() - 600;
+        let net = || Net {
+            balance: "0x1",
+            head_time: t + 1,
+            no_pinned_reads: true,
+            ..Default::default()
+        };
+        let (states, s) = step(net(), t).await;
+        assert_eq!(states, ["queued"]);
+        assert!(
+            last_error(&s).starts_with(guard::EXPIRY_UNREAD),
+            "{}",
+            last_error(&s)
+        );
+        // and bytes that name no deadline (a payment write): the unseen transaction may still land, on a relay that reads too
+        let open = crate::submit::tests::payment_job(
+            Address::repeat_byte(0x5e),
+            crate::submit::tests::payment_writes()[0].1.clone(),
+            t,
+        );
+        for (slot, open, want) in [
+            (7, None, &[][..]),
+            (6, None, &["queued"][..]),
+            (7, Some(&open), &[][..]),
+            (6, Some(&open), &["queued"][..]),
+        ] {
+            let (a, o, s) = adapter(Net {
+                inflight: json!([{"job_id": 7, "nonce": slot, "state": "broadcast",
+                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)),
+                    "payload": open.cloned().unwrap_or_else(|| job(t))}]),
+                no_pinned_reads: open.is_none(),
+                ..net()
+            })
+            .await;
+            let run = crate::adapter::recover_lane(&a, &o, 0, "t#0");
+            _ = tokio::time::timeout(std::time::Duration::from_millis(1_500), run).await;
+            let got = s.lock().unwrap().reports.clone();
+            let got: Vec<_> = got
+                .iter()
+                .map(|r| r["chain_state"].as_str().unwrap())
+                .collect();
+            assert_eq!(got, want, "in flight at {slot}, the lane at 7");
+        }
+    }
+
     /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-0023's payment writes, one rule on every runner): on the Hedera lane
-    /// a refusal the node writes itself keeps its verdict. Each payment write past its deadline is `dead` "expired before
-    /// inclusion"; one the guard refuses (no `ua_registries` here: `CALL_TARGET_REFUSED`) is `dead`; nothing is sent.
+    /// a refusal the node writes itself keeps its verdict. Each payment write past its deadline is `dead`
+    /// `SEND_WINDOW_CLOSED`; one the guard refuses (no `ua_registries` here: `CALL_TARGET_REFUSED`) is `dead`; nothing is sent.
     #[tokio::test]
     async fn the_hedera_lane_ends_payment_writes_the_node_refuses() {
         let reg = Address::repeat_byte(0x5e);
         for (name, data) in crate::submit::tests::payment_writes() {
             for (until, why) in [
-                (now() - 10, "expired before inclusion"),
+                (now() - 10, "SEND_WINDOW_CLOSED"),
                 (now() + 600, "CALL_TARGET_REFUSED"),
             ] {
                 let j = crate::submit::tests::payment_job(reg, data.clone(), until);

@@ -34,7 +34,7 @@ use crate::chain::{BlockGas, Chain, SimError};
 use crate::config::ChainCfg;
 use crate::metatx::{Mtx, UaMtx};
 use crate::submit::Work;
-use crate::typed;
+use crate::typed::{self, Bound};
 
 pub const SEL_MTX_SETTLE: [u8; 4] = ISCaaSDex::mtxSettleCall::SELECTOR;
 /// The DEX's `mtxInvalidateNonces(address,uint256,uint256,bytes)`.
@@ -389,6 +389,8 @@ pub enum Verdict {
     Consumed(Option<String>),
     /// A refusal a later block may lift, by name: back in the queue, never `dead` while the op may still land.
     Requeue(String),
+    /// [`Verdict::Requeue`] of a job only time can end (NODE-LANE-0009): the poll skips it until the second named.
+    Hold(String, u64),
     /// Never sendable as named.
     Dead(String),
 }
@@ -411,13 +413,30 @@ fn is_payment_row(data: &[u8]) -> bool {
 /// Why an expired job still waits (NODE-LANE-0009, [`Chain::spent_past`]).
 pub const NO_BLOCK_PAST: &str = "no block past the deadline";
 
+/// Why an expired job still waits when the expiry read itself failed (an RPC that refuses a state read by block hash, a Hedera
+/// relay before EIP-1898): never `dead` on it.
+pub const EXPIRY_UNREAD: &str = "EXPIRY_UNREAD";
+
 /// The deadline a refusal says is over, whoever says it: the runner's own clock (`expired before submit`, and `expired before
-/// inclusion` on Hedera) for the job's, the contract (`MetaTxExpired`) for the one it names. `None`: any other refusal.
-fn expiry(w: &Work, reason: &str) -> Option<u64> {
+/// inclusion` on Hedera) for the one the chain enforces on the job's bytes, the contract (`MetaTxExpired`) for the one it names. `None`: any other refusal.
+fn expiry(w: &Work, reason: &str) -> Option<Bound> {
     if [EXPIRED, crate::adapter::EXPIRED].contains(&reason) {
-        return Some(w.envelope_until);
+        return Some(w.enforced_until.unwrap_or(Bound::Time(w.envelope_until)));
     }
-    crate::abi::gov_word(reason, "MetaTxExpired", "validUntil")
+    crate::abi::gov_word(reason, "MetaTxExpired", "validUntil").map(Bound::Time)
+}
+
+/// The end of a job whose bytes name no deadline: past the job's own nothing is sent, and none of this node's transactions is open.
+pub const SEND_WINDOW_CLOSED: &str = "SEND_WINDOW_CLOSED";
+
+/// When a held job is looked at again (submit-lanes.md#expiry-hold): once its signed deadline is over; a block number, or a read
+/// that failed, names no time.
+fn next_check(until: Option<Bound>) -> u64 {
+    let now = crate::submit::now();
+    match until {
+        Some(Bound::Time(t)) => t.saturating_add(1).max(now + 15),
+        _ => now + 60,
+    }
 }
 
 /// The pipelined lane's refusal of a job past its deadline by its own clock.
@@ -432,11 +451,28 @@ pub const EXPIRED: &str = "expired before submit";
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
     if let Some(until) = expiry(w, &reason) {
-        return match chain.spent_past(w.meta.as_ref(), until).await {
+        let read = chain.spent_past(w.meta.as_ref(), until).await;
+        // a spent nonce is final at any block, past the deadline or not, and on a node that refuses the pinned read
+        if !matches!(read, Ok(Some(_))) && matches!(consumed(chain, w).await, Ok(true)) {
+            return Verdict::Consumed(None);
+        }
+        return match read {
             Ok(Some(true)) => Verdict::Consumed(None),
+            Ok(Some(false)) if w.enforced_until.is_none() && !reason.starts_with("MetaTxExpired") => {
+                Verdict::Dead(format!(
+                    "{SEND_WINDOW_CLOSED}: past the job's own validUntil; the signed bytes carry no deadline and stay valid until \
+                        their nonce is spent: sign again on the same nonce, or cancel it"
+                ))
+            }
             Ok(Some(false)) => Verdict::Dead(reason),
-            Ok(None) => Verdict::Requeue(format!("{reason}: {NO_BLOCK_PAST} {until} yet")),
-            Err(e) => Verdict::Requeue(format!("mtxNonce: {e:#}")),
+            Ok(None) => Verdict::Hold(
+                format!("{reason}: {NO_BLOCK_PAST} {until} yet"),
+                next_check(Some(until)),
+            ),
+            Err(e) => Verdict::Hold(
+                format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
+                next_check(None),
+            ),
         };
     }
     // NODE-LANE-0023, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
@@ -3329,7 +3365,7 @@ pub(crate) mod tests {
             for kind in ["token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory", "gov_router", "pqchat", "pqvault", "pqchatstore"] {
                 let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
                     derived_signer: false, derived_side: false };
-                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, meta: None, entry: true, typed: Some(t) };
+                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, entry: true, typed: Some(t) };
                 let e = g.check(&chain, &w).await.unwrap_err();
                 assert!(matches!(&e, Refusal::Policy(r) if r.starts_with("CALL_TARGET_REFUSED")), "{s} on {kind}: {e:?}");
             }
@@ -3381,6 +3417,7 @@ pub(crate) mod tests {
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -3463,6 +3500,7 @@ pub(crate) mod tests {
             data: m.calldata(auth(&sig)),
             valid_until: 4_000_000_000,
             envelope_until: 4_000_000_000,
+            enforced_until: Some(typed::Bound::Time(4_000_000_000)),
             meta: Some(crate::submit::MetaRef::of_ua(token, &m, None)),
             entry: false,
             typed: Some(
@@ -3503,6 +3541,7 @@ pub(crate) mod tests {
             data: data.into(),
             valid_until: 0,
             envelope_until: 0,
+            enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
             entry,
             typed: None,
@@ -5923,6 +5962,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -6676,6 +6716,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -6805,6 +6846,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(typed::Typed {
@@ -7179,6 +7221,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         data: r.sent.to_vec().into(),
                         valid_until: 0,
                         envelope_until: 0,
+                        enforced_until: Some(typed::Bound::Time(0)),
                         meta: None,
                         entry: true,
                         typed: Some(t),
@@ -7305,6 +7348,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),
@@ -7463,6 +7507,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             data: data.into(),
             valid_until: 0,
             envelope_until: 0,
+            enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
             entry: true,
             typed: Some(typed::Typed {
@@ -8195,6 +8240,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 data: data.into(),
                 valid_until: 0,
                 envelope_until: 0,
+                enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
                 entry: true,
                 typed: Some(t),

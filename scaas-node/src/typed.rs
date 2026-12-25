@@ -2441,6 +2441,38 @@ pub fn mandate_revoke_lane(token: Address, epoch: u64) -> U256 {
     )
 }
 
+/// A deadline the chain enforces, inclusive (NODE-LANE-0009): a block past it refuses the bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    /// `block.timestamp`, seconds.
+    Time(u64),
+    /// `block.number` (`validUntilBlock`: a pool entry, a registry record).
+    Block(u64),
+    /// Both, whichever the chain reaches first (a PQZ or Zether statement under its envelope).
+    First { time: u64, block: u64 },
+}
+
+impl Bound {
+    /// Whether the block of this timestamp and number is past it.
+    pub fn past(self, time: u64, number: u64) -> bool {
+        match self {
+            Self::Time(t) => time > t,
+            Self::Block(n) => number > n,
+            Self::First { time: t, block: n } => time > t || number > n,
+        }
+    }
+}
+
+impl std::fmt::Display for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Time(t) => write!(f, "{t}"),
+            Self::Block(n) => write!(f, "block {n}"),
+            Self::First { time, block } => write!(f, "{time} or block {block}"),
+        }
+    }
+}
+
 /// One op read: the target, the bytes sent and what was signed, from one parse.
 #[derive(Debug)]
 pub struct Op {
@@ -2451,6 +2483,8 @@ pub struct Op {
     /// `(from as an id, batch, nonce)` of a nonce envelope: the subject the node reads back (R80).
     pub lane: Option<(B256, U256, U256)>,
     pub valid_until: u64,
+    /// The deadline the chain enforces on these bytes, whatever the job's own says (`None`: none, a cancel).
+    pub enforced_until: Option<Bound>,
     /// A `gov_router` op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is the router's `mtxNonceFor(target, …)`.
     pub gov_target: Option<Address>,
 }
@@ -2744,7 +2778,7 @@ impl Op {
             }
             None => (a.data.clone(), token),
         };
-        let valid_until = deadline(o, &a, row.entry == "mtxLiquidity")?;
+        let (valid_until, enforced_until) = deadline(o, &a, row)?;
         let at = |t: &Val, i: usize| t.as_tuple().and_then(|x| x.get(i).cloned());
         let order = a.vals.get("order");
         // who signed: `from`, `ua`, the order's `from` (a `DexOrder`'s inner order), the payment's payee
@@ -2847,6 +2881,7 @@ impl Op {
             typed,
             lane,
             valid_until,
+            enforced_until,
             gov_target,
         })
     }
@@ -2929,8 +2964,9 @@ fn payment_lane(p: &Val) -> Option<(B256, U256, U256)> {
 
 /// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment)
 /// and `op.validUntil`, the job's own, whichever comes first: a job deadline narrows a signed one, never extends it. A cancel
-/// has no enforced deadline, so its order's `validUntil` is used only when the job names none.
-fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u64> {
+/// has no enforced deadline, so its order's `validUntil` is used only when the job names none. With it, the enforced one alone:
+/// the job's stops new sends, only the chain's ends the bytes (NODE-LANE-0009).
+fn deadline(o: &Map<String, Value>, a: &Assembled, row: &Row) -> Result<(u64, Option<Bound>)> {
     let job = o
         .get("validUntil")
         .map(|v| {
@@ -2954,7 +2990,7 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u6
         .and_then(|v| v.as_uint())
         .map(|x| x.0);
     // a liquidity plan's signed order, `p.order.validUntil` (spec 2026-11-10-dex-liquidity.md §11 "validUntil ahead")
-    let plan = liquidity
+    let plan = (row.entry == "mtxLiquidity")
         .then(|| {
             a.vals
                 .get("p")?
@@ -2978,7 +3014,54 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u6
             .or(nested("order", 11))
             .ok_or_else(|| anyhow!("BAD_PAYLOAD: op.validUntil missing"))?,
     };
-    Ok(t.saturating_to())
+    let time = enforced.or_else(|| legs_until(row.entry, &a.vals));
+    let of = |(ty, n): &(String, String)| block_until(ty, n, a.vals.get(n)?);
+    let block = row.fields.iter().filter_map(of).min();
+    let bound = match (time.map(|x| x.saturating_to()), block) {
+        (Some(time), Some(block)) => Some(Bound::First { time, block }),
+        (Some(t), None) => Some(Bound::Time(t)),
+        (None, n) => n.map(Bound::Block),
+    };
+    Ok((t.saturating_to(), bound))
+}
+
+/// The latest instant a call of signed orders may still land (`SCaaSDex`: every pull refuses an order past it). A plan
+/// (`mtxHybrid`) or a settlement is all or nothing, so it ends with its first order; `mtxSettle` is refused only when no
+/// settlement lands, so it ends with its last settlement.
+fn legs_until(entry: &str, vals: &HashMap<String, Val>) -> Option<U256> {
+    // `(sellToken, shape, order, uaOrder, …)`: shape 0 signs `order`, 1 `uaOrder`; `validUntil` is either's last word
+    let order = |leg: &Val| {
+        let t = leg.as_tuple()?;
+        let i = 2 + usize::from(!t.get(1)?.as_uint()?.0.is_zero());
+        Some(t.get(i)?.as_tuple()?.last()?.as_uint()?.0)
+    };
+    // `(ref, taker, makers, …)`
+    let item = |p: &Val| {
+        let t = p.as_tuple()?;
+        let makers = t.get(2)?.as_array()?;
+        let legs = std::iter::once(t.get(1)?).chain(makers).map(order);
+        legs.collect::<Option<Vec<_>>>()?.into_iter().min()
+    };
+    match entry {
+        "mtxSettle" => {
+            let all = vals.get("s")?.as_array()?.iter().map(item);
+            all.collect::<Option<Vec<_>>>()?.into_iter().max()
+        }
+        "mtxHybrid" | "mtxHybridVia" => item(vals.get("p")?),
+        _ => None,
+    }
+}
+
+/// The `validUntilBlock` of a value, its own or a nested struct's (the soonest).
+fn block_until(ty: &str, name: &str, v: &Val) -> Option<u64> {
+    if name == "validUntilBlock" {
+        return Some(v.as_uint()?.0.saturating_to());
+    }
+    nested(ty)?
+        .iter()
+        .zip(v.as_tuple()?)
+        .filter_map(|((t, n), v)| block_until(t, n, v))
+        .min()
 }
 
 /// `hashStruct` of a nested struct's value (`PqzVerdict`: what a verifier signs, the tests' and vectors' check).
@@ -5733,7 +5816,15 @@ mod tests {
         let signed = 1_800_000_300u64;
         for (job, want) in [(signed + 100, signed), (signed - 100, signed - 100)] {
             op["validUntil"] = json!(job.to_string());
-            assert_eq!(Op::parse(&op, FEE).unwrap().valid_until, want, "{job}");
+            let p = Op::parse(&op, FEE).unwrap();
+            assert_eq!(p.valid_until, want, "{job}");
+            let bound = Some(Bound::Time(signed));
+            assert_eq!(p.enforced_until, bound, "{job}: what the chain enforces");
+            let (w, _) = crate::submit::work_of_op(Some(1), &op, FEE).unwrap();
+            assert_eq!(
+                (w.valid_until, w.envelope_until, w.enforced_until),
+                (want, want, bound)
+            );
         }
         op.as_object_mut().unwrap().remove("validUntil");
         assert_eq!(Op::parse(&op, FEE).unwrap().valid_until, signed);
@@ -5754,10 +5845,131 @@ mod tests {
         );
         let mut c = op_of("CancelUAOrder", "token", &v).unwrap();
         c["validUntil"] = json!((signed + 100).to_string());
+        let p = Op::parse(&c, FEE).unwrap();
         assert_eq!(
-            Op::parse(&c, FEE).unwrap().valid_until,
-            signed + 100,
+            (p.valid_until, p.enforced_until),
+            (signed + 100, None),
             "the chain enforces no deadline on a cancel"
+        );
+    }
+
+    /// NODE-LANE-0009, class 2: bytes that sign a `validUntilBlock`, their own or a nested statement's, are judged on it as a
+    /// block number, beside their time where they sign one. The list of every such row: a new one is a decision.
+    #[test]
+    fn a_signed_block_number_is_a_deadline_in_blocks() {
+        fn named(ty: &str, n: &str) -> bool {
+            let of = |f: &Vec<(String, String)>| f.iter().any(|(t, n)| named(t, n));
+            n == "validUntilBlock" || nested(ty).is_some_and(of)
+        }
+        let mut plain: Vec<_> = rows().iter().filter(|r| !r.enveloped).collect();
+        plain.retain(|r| !r.entry.is_empty() && r.fields.iter().any(|(t, n)| named(t, n)));
+        let mut plain: Vec<_> = plain.iter().map(|r| r.entry).collect();
+        plain.sort();
+        plain.dedup();
+        assert_eq!(
+            plain,
+            [
+                "mtxPoolDepositComplete",
+                "mtxPoolDepositHidden",
+                "mtxPoolDepositPublic",
+                "mtxPoolLink",
+                "mtxPoolPayWithTax",
+                "mtxPoolPostAspRoot",
+                "mtxPoolRagequit",
+                "mtxPoolSetAspRoot",
+                "mtxPoolWithdraw",
+                "mtxPoolWithdrawHidden",
+                "mtxPoolWithdrawStepA",
+                "mtxPoolWithdrawStepB",
+                "mtxRollOverSigned",
+                "mtxSetRollOverMode",
+                "setPqzScopedKey",
+                "updateMsig",
+            ]
+        );
+        let v = vectors();
+        for name in [
+            "ZetherRollOver",
+            "ZetherPoolDepositPublic",
+            "ZetherPoolDepositHidden",
+            "ZetherPoolRagequit",
+            "ZetherPoolAspRoot",
+        ] {
+            let op = op_of(name, "zether", &v).unwrap();
+            let p = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            let got = p.enforced_until;
+            assert!(
+                matches!(got, Some(Bound::Block(n)) if n > 0),
+                "{name}: {got:?}"
+            );
+        }
+        // a statement under an envelope: the first of the two
+        let op = op_of("UAZetherUnshield", "zether", &v).unwrap();
+        let got = Op::parse(&op, FEE).unwrap().enforced_until;
+        assert!(
+            matches!(got, Some(Bound::First { time, block }) if time > 0 && block > 0 && time != block),
+            "{got:?}"
+        );
+        let first = Bound::First { time: 9, block: 5 };
+        assert_eq!(
+            [(9, 5), (10, 5), (9, 6)].map(|(t, n)| first.past(t, n)),
+            [false, true, true]
+        );
+    }
+
+    /// NODE-LANE-0009: a DEX call of signed orders ends with its soonest order (`mtxHybrid`, one settlement), several settlements
+    /// with the last of them (the DEX settles those it can). The job's own deadline changes none.
+    #[test]
+    fn a_dex_call_ends_with_the_orders_it_carries() {
+        use crate::abi::ISCaaSDex as D;
+        let kat: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/evm/test/vectors/dex_order_kat.json"
+        ))
+        .unwrap();
+        let settle = alloy::hex::decode(kat["settle_calldata"].as_str().unwrap()).unwrap();
+        let one = D::mtxSettleCall::abi_decode(&settle).unwrap().s.remove(0);
+        // the maker signs `order` (shape 0), the taker `uaOrder` (shape 1); the other field's word is no deadline
+        let with = |maker: u64, taker: u64| {
+            let mut s = one.clone();
+            s.makers[0].order.validUntil = U256::from(maker);
+            s.makers[0].uaOrder.validUntil = U256::from(1);
+            s.taker.uaOrder.validUntil = U256::from(taker);
+            s.taker.order.validUntil = U256::from(1);
+            s
+        };
+        let until = |entry: &str, data: Vec<u8>| {
+            let (row, kind) = find(entry, Some("dex"), None).unwrap();
+            let (_, args, _) = op_from_calldata(row, &data);
+            let op = json!({"entry": entry, "contract": kind, "token": format!("{:#x}", Address::repeat_byte(1)),
+                "args": args, "validUntil": "50"});
+            let p = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{entry}: {e:#}"));
+            assert_eq!(p.valid_until, 50, "{entry}: the job's own");
+            p.enforced_until
+        };
+        for (s, want) in [
+            (vec![with(100, 300)], 100),
+            (vec![with(300, 100)], 100),
+            (vec![with(100, 300), with(400, 200)], 200),
+        ] {
+            let got = until("mtxSettle", D::mtxSettleCall { s }.abi_encode());
+            assert_eq!(got, Some(Bound::Time(want)));
+        }
+        let s = with(100, 300);
+        let p = crate::abi::HybridPlan {
+            r#ref: s.r#ref,
+            taker: s.taker,
+            makers: s.makers,
+            outsideSell: U256::ZERO,
+            outsideFloor: U256::ZERO,
+            extraTokens: vec![],
+        };
+        let data = D::mtxHybridCall {
+            p,
+            interactions: vec![],
+        };
+        assert_eq!(
+            until("mtxHybrid", data.abi_encode()),
+            Some(Bound::Time(100))
         );
     }
 

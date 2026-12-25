@@ -340,7 +340,7 @@ with the job and counted (`scaas_simulation_total`).
 | ok | journal + send |
 | revert with data, subject nonce consumed | `consumed` ([NODE-LANE-0009](#NODE-LANE-0009)) |
 | revert with data, not consumed | `dead` with decoded error (`MetaTxBadNonce`, `MetaTxExpired`, …), except the next row |
-| <a id="payment-write-refusals"></a>any contract revert of a job whose own call is the registry's `setPaymentKemKey` or `setPaymentRequest` (by the job's selector; a router job that relays one of their errors is the row above) | `queued` under the decoded error, zero sends, simulated again each round; `dead` "expired before submit" once the job's `validUntil` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) has passed. The registry's refusal is never the node's verdict on these two writes: its cause can change (a KEM version, an earlier request, a `register` or an `acceptMembership` still to land; a competing request that does not land), and the node reads no count, version or accepted slot to classify it. Before the deadline such a job is `dead` only by what the node decides without the registry's answer: its intake refusals (`BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`) and the bounds that end any job (the gas rows below, the [state table](job-api.md#states)). Note for operators: a payment write that can never land stays `queued` to its deadline (BUILT, branch `pool-shared`, UNAUDITED; [decisions](../decisions/NODE-LANE-0023.md)) |
+| <a id="payment-write-refusals"></a>any contract revert of a job whose own call is the registry's `setPaymentKemKey` or `setPaymentRequest` (by the job's selector; a router job that relays one of their errors is the row above) | `queued` under the decoded error, zero sends, simulated again each round; `dead` `SEND_WINDOW_CLOSED` ([NODE-LANE-0009](#expiry-deadline)) once the job's `validUntil` ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) has passed. The registry's refusal is never the node's verdict on these two writes: its cause can change (a KEM version, an earlier request, a `register` or an `acceptMembership` still to land; a competing request that does not land), and the node reads no count, version or accepted slot to classify it. Before the deadline such a job is `dead` only by what the node decides without the registry's answer: its intake refusals (`BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`) and the bounds that end any job (the gas rows below, the [state table](job-api.md#states)). Note for operators: a payment write that can never land stays `queued` to its deadline (BUILT, branch `pool-shared`, UNAUDITED; [decisions](../decisions/NODE-LANE-0023.md)) |
 | transport error, timeout, unreadable nonce | `queued` (retry), never `dead` |
 | gas > `max_gas_per_tx` | `dead` |
 | gas > the chain's current block gas limit (read from `latest`, never assumed) | `dead` |
@@ -617,9 +617,8 @@ simulation, at a block past the deadline. Tests `chain::tests::an_expiry_read_is
 an_expired_public_wraps_job_ends_on_a_block_past_its_deadline}`, `a_hedera_job_expires_on_a_block_past_its_deadline`. A
 reorganisation past that block is the chain's finality rule, not this one.
 
-<a id="expiry-deadline"></a>**Which deadline** (controller calls 2026-12-26; **SPECIFIED**: at `e7923badb` the read takes a
-named entry's deadline already narrowed by the job's `validUntil`, so a job can end `dead` as expired while its signed
-bytes are still valid). The deadline of the expiry read is the one **the chain enforces on the job's bytes as the node
+<a id="expiry-deadline"></a>**Which deadline** (controller calls 2026-12-26; **BUILT** on branch `node-pool-round` for the EVM and Hedera lanes,
+UNAUDITED; SPECIFIED: a pool job's own final block and record, and the family rows). The deadline of the expiry read is the one **the chain enforces on the job's bytes as the node
 rebuilt them**, read from their named fields: the signed deadline. The job's own `validUntil` (the field of
 [job-api.md](job-api.md)), when sooner, only closes the job's **send window**: past it the node signs nothing new for
 the job (no first send, no bump of the operation; a nonce already journaled gets gap-fillers only,
@@ -643,40 +642,48 @@ the job (no first send, no bump of the operation; a nonce already journaled gets
 | A struct job (`MetaTx`, a `ua_metatx`) | 1 | its `validUntil`, the job names no other; `mtxNonce` |
 | An entry with an envelope, or a plain entry that names its own `validUntil` (`mtxExecuteAsOwner`) | 1 | the soonest time its call checks: the entry's `validUntil`, a nested `payment.validUntil`, a liquidity plan's `p.order.validUntil`; `mtxNonce` of its lane, or with no lane the block's time alone |
 | A PQZ debit | 1 | its envelope's, as the row above; a verdict's `validUntil` is no deadline of the bytes (`PQZ_VERDICT_EXPIRED` requeues, BUILT) |
-| A pool entry | 2 | its `validUntilBlock`, with the pool job's own rule: a final block, and its own record (a nullifier, a deposit record) as the consumption ([NODE-JOB-0030](job-api.md#NODE-JOB-0030), [NODE-JOB-0031](job-api.md#NODE-JOB-0031)) |
-| `updateMsig`, `setPqzScopedKey` | 2 | the registry's `validUntilBlock` (`UAMsigExpired`, `UAPqzRecordExpired`); no record is read: the block alone. Any other bytes that sign a `validUntilBlock` (a PQZ or Zether statement, an owner rollover) are judged the same way, beside their envelope's time where they have one |
-| `mtxHybrid`, `mtxHybridVia` | 1, once read; until then 3 | the earliest `validUntil` of the plan's legs (the taker's and every maker's order): one atomic call, and every pull of a leg refuses an order past it (`OrderExpired`: the token's `mtxTrade`, `TradeLib.precheck` for an outside token). No read: the block's time alone |
-| `mtxSettle` | 1, once read; until then 3 | a settlement is atomic, so its deadline is the earliest of its legs'; the call is refused only when no settlement lands (`NothingSettled`), so a job of several settlements ends at the latest of those. No read |
+| A pool entry | 2 | its `validUntilBlock` (BUILT, at the latest block), with the pool job's own rule: a final block, and its own record (a nullifier, a deposit record) as the consumption ([NODE-JOB-0030](job-api.md#NODE-JOB-0030), [NODE-JOB-0031](job-api.md#NODE-JOB-0031)) |
+| `updateMsig`, `setPqzScopedKey` | 2 | the registry's `validUntilBlock` (`UAMsigExpired`, `UAPqzRecordExpired`); no record is read: the block alone. Any other bytes that sign a `validUntilBlock` (a PQZ or Zether statement, an owner rollover) are judged the same way, beside their envelope's time where they have one. On Arbitrum the contracts' `block.number` is the L1's: the header's `l1BlockNumber` counts when it is the smaller |
+| `mtxHybrid`, `mtxHybridVia` | 1 | the earliest `validUntil` of the plan's legs (the taker's and every maker's order): one atomic call, and every pull of a leg refuses an order past it (`OrderExpired`: the token's `mtxTrade`, `TradeLib.precheck` for an outside token). No read: the block's time alone |
+| `mtxSettle` | 1 | a settlement is atomic, so its deadline is the earliest of its legs'; the call is refused only when no settlement lands (`NothingSettled`), so a job of several settlements ends at the latest of those. No read |
 | `mtxExchange`, `mtxExchangeVia`, `mtxExchangeBatch` | 3 | their plan's order is pulled under the same check, but the node reads no deadline from it today; no read: the settled outer nonce alone |
 | The order cancels: `mtxCancelOrder`, `mtxCancelOrders` | 3 | the chain enforces no deadline on a cancel; no read (the cancel has no lane of its own): the settled outer nonce alone |
 | The registry's writes: `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`, `setKemKey`, `setPqzKey`, `storePqzPop`, `storePqzScopedPop`, `acceptMembership`, `cacheExpandedKey` | 3 | no read (the node reads no record, version or slot of the registry): the settled outer nonce alone |
 | The payment writes `setPaymentKemKey`, `setPaymentRequest` | 3 | as the registry's; their refusals keep waiting until the job's `validUntil` ([NODE-LANE-0023](#NODE-LANE-0023)), which then ends the job by this class |
 | PqChat and PqVault writes | 3 | no read; a write that already landed shows as the contract's own refusal in the simulation (`PqChatNonceUsed`), `dead` by name before any deadline; otherwise the settled outer nonce alone |
-| `deploy`, a direct `createPublicWraps`: no subject signature | 3 | `createPublicWraps`: its own simulation at a block past the job's `validUntil` (BUILT); `deploy`: no read |
+| `deploy`, a direct `createPublicWraps`: no subject signature | 3 | `createPublicWraps`: its own simulation at a block past the job's `validUntil` (BUILT; it ends with its own reason, "expired before submit" and the sends made); `deploy`: no read |
 | A family operation | 1 | the signed op's `valid_until`, the field the contract compares with its clock; Soroban: a `ua_metatx`'s `valid_until` argument, a `signed_op`'s root argument (seconds) and its auth entry's `signatureExpirationLedger`, a ledger number judged as class 2, whichever the chain reaches first. Never the time bound of the node's own transaction; a family job names no second deadline |
 
 An entry with no subject signature at all (a registration, a proof-only entry) is class 3 like the others: anyone may
 send the same bytes. A class is a property of the bytes, so an entry the table does not name takes the class of the
 deadline its call checks.
 
-<a id="expiry-hold"></a>**A job that waits for its end is held.** A job whose own `validUntil` passed before its signed
+**For operators and clients.** `dead` with `SEND_WINDOW_CLOSED` is not "these bytes can no longer land": whoever holds them
+may still send them. A client signs again on the **same** nonce (or cancels it), never on a new one, or both may land; an
+order's cancel, a registration or a chat write it still wants is simply queued again with a later `validUntil`.
+
+<a id="expiry-hold"></a>**A job that waits for its end is held** (**BUILT** on branch `node-pool-round` for the EVM and
+Hedera lanes, UNAUDITED). A job whose own `validUntil` passed before its signed
 deadline ("no block past the deadline <the signed one> yet"), and a job whose expiry read failed (`EXPIRY_UNREAD`: an
 endpoint that refuses a state read by block hash), stays `queued` **with the time of its next check**, and the lane's
 poll skips it until then. Held jobs take none of the poll's places (the EVM lane's poll takes 10 a round, oldest
 first), so no number of them keeps a fresh job from being leased. The next check is not before the signed deadline
 for the first, and after the lane's retry delay for the second; at it the job's consumption is read as any job's
-(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)).
+(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)). The holds are in memory: after a
+restart each held job is looked at once more. On the legacy pull path a poll asks for as many rows more as it holds, up to
+that path's limit of 50, so 50 held rows there still hide the ones behind them; the node's own queue has no such limit.
 
-Tests (to write): `submit::tests::a_job_past_its_own_deadline_waits_for_the_signed_one` (the job's `validUntil`
+Tests: `submit::tests::a_job_past_its_own_deadline_waits_for_the_signed_one` (the job's `validUntil`
 passed in a mined block, the signed one not: zero sends, held; then a block past the signed one, unspent: `dead`
 "expired before submit"; spent at either time: `consumed`), `submit::tests::a_job_without_a_signed_deadline_ends_send_window_closed`
 (an order cancel past its own `validUntil`: `dead` `SEND_WINDOW_CLOSED`, never the expiry's reason; with a transaction
 of its own unsettled, no end before the receipt at its outer nonce; an entry with a lane, spent: `consumed`),
 `submit::tests::a_block_number_deadline_is_judged_on_the_block_number` (the block's time far past, its number not: the
-job waits; the number past: it ends), `submit::tests::a_plan_ends_on_the_earliest_deadline_of_its_legs` (with the read
-of the legs), `submit::tests::held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting` (more held jobs than the poll's
+job waits; the number past: it ends; `typed::tests::a_signed_block_number_is_a_deadline_in_blocks` lists the entries), `submit::tests::a_plan_ends_on_the_earliest_deadline_of_its_legs` (with
+`typed::tests::a_dex_call_ends_with_the_orders_it_carries`, the shapes and several settlements), `submit::tests::held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting` (more held jobs than the poll's
 size, their next check ahead, one fresh job behind them: the fresh job is leased in the first round, and a held job is
 read again at its time, not before; once for a later signed deadline, once for `EXPIRY_UNREAD`),
+`hedera::tests::an_expired_hedera_job_waits_on_a_relay_without_pinned_reads`; to write, with the families:
 `soroban::tests::an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound`;
 `typed::tests::a_job_deadline_never_outlives_the_signed_one` keeps holding for the send window. Mutants
 `expiry-read-at-the-job-deadline`, `send-past-the-job-deadline`, `no-deadline-job-dead-as-expired`,

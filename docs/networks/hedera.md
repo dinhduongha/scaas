@@ -202,7 +202,7 @@ reads the committed nonce before each job; lanes run in parallel. The lane check
 The expiry read ([NODE-LANE-0009](../node/submit-lanes.md#expiry-read)) is an `eth_call` at a block named by hash
 (`{blockHash, requireCanonical}`), which the JSON-RPC relay answers from version 0.80 on: the relay must be 0.80 or
 newer. An older one refuses the read, and the job waits under `EXPIRY_UNREAD`, [held](../node/submit-lanes.md#expiry-hold),
-never `dead` (SPECIFIED). The version is from the relay's public source and was not tested live.
+never `dead` (BUILT). The version is from the relay's public source and was not tested live.
 
 The subject has no sequence on the path: the
 meta-tx lane is `batch = H(entryRef)` inside each contract, so an op held back on contract 1 does not block the same

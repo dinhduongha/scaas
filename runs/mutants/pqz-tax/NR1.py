@@ -2,6 +2,7 @@
 """The fixes of the review of the node round's part 1 (rows M-1 to M-13)."""
 
 _CEILING = "match s.ceiling.filter(|_| live.is_some()) {"
+_UNTIL = "return Some(w.enforced_until.unwrap_or(Bound::Time(w.envelope_until)));"
 _STAYS = node("a_renewed_taxed_debit_stays_under_its_fee_ceiling")
 TASKS["NR1"] = [
     (
@@ -126,7 +127,7 @@ TASKS["NR1"] = [
     ),
     (
         "m13-the-nodes-clock",
-        [(f"{NODE}/chain.rs", "if block_time(&p, &at).await? <= until", "if crate::submit::now() <= until")],
+        [(f"{NODE}/chain.rs", "if !until.past(time, number) {", "if !until.past(crate::submit::now(), number) {")],
         node("an_expiry_read_is_one_block_of_one_endpoint"),
         "a head at the deadline",
     ),
@@ -135,8 +136,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/chain.rs",
-                "if block_time(&p, &at).await? <= until",
-                "if block_time(pool.primary(), &at).await? <= until",
+                "let (time, number) = block_head(&p, &at).await?;",
+                "let (time, number) = block_head(pool.primary(), &at).await?;",
             )
         ],
         node("an_expiry_read_is_one_block_of_one_endpoint"),
@@ -144,7 +145,7 @@ TASKS["NR1"] = [
     ),
     (
         "m13-the-deadline-exclusive",
-        [(f"{NODE}/chain.rs", "if block_time(&p, &at).await? <= until", "if block_time(&p, &at).await? < until")],
+        [(f"{NODE}/typed.rs", "Self::Time(t) => time > t,", "Self::Time(t) => time >= t,")],
         node("an_expiry_read_is_one_block_of_one_endpoint"),
         "a head at the deadline",
     ),
@@ -207,8 +208,8 @@ TASKS["NR1"] = [
         [
             (
                 f"{NODE}/adapters/hedera.rs",
-                "chain.spent_past(w.meta.as_ref(), w.envelope_until).await?",
-                'Some(chain.nonce_spent(w.meta.as_ref().expect("a nonce")).await?)',
+                "            .spent_past(w.meta.as_ref(), until)\n            .await\n",
+                '            .nonce_spent(w.meta.as_ref().expect("a nonce"))\n            .await\n            .map(Some)\n',
             )
         ],
         node("a_hedera_job_expires_on_a_block_past_its_deadline"),
@@ -219,5 +220,135 @@ TASKS["NR1"] = [
         [(f"{NODE}/submit.rs", "match work.as_ref().or(seen.as_ref()) {", "match work.as_ref() {")],
         node("a_refused_tracked_job_is_judged_by_its_nonce"),
         "unread, no verdict",
+    ),
+    (
+        "expiry-read-at-the-job-deadline",
+        [(f"{NODE}/guard.rs", _UNTIL, "return Some(Bound::Time(w.envelope_until));")],
+        node("a_job_past_its_own_deadline_waits_for_the_signed_one"),
+        "a_job_past_its_own_deadline_waits_for_the_signed_one",
+    ),
+    (
+        "expiry-read-at-the-job-deadline-gap-filled",
+        [(f"{NODE}/guard.rs", _UNTIL, "return Some(Bound::Time(w.envelope_until));")],
+        node("an_expired_stuck_job_waits_for_its_nonce"),
+        "then ",
+    ),
+    (
+        "send-past-the-job-deadline",
+        [
+            (
+                f"{NODE}/submit.rs",
+                "if w.envelope_until < now() {\n            return self.refused",
+                "if false {\n            return self.refused",
+            ),
+            (
+                f"{NODE}/submit.rs",
+                "if w.valid_until < now() {\n            // E N-3",
+                "if false {\n            // E N-3",
+            ),
+        ],
+        node("a_job_past_its_own_deadline_waits_for_the_signed_one"),
+        "zero sends",
+    ),
+    (
+        "the-enforced-deadline-narrowed",
+        [
+            (
+                f"{NODE}/submit.rs",
+                "enforced_until: p.enforced_until,",
+                "enforced_until: Some(crate::typed::Bound::Time(p.valid_until)),",
+            )
+        ],
+        node("a_job_deadline_never_outlives_the_signed_one"),
+        "a_job_deadline_never_outlives_the_signed_one",
+    ),
+    (
+        "no-deadline-job-dead-as-expired",
+        [(f"{NODE}/guard.rs", "Ok(Some(false)) if w.enforced_until.is_none()", "Ok(Some(false)) if false")],
+        node("a_job_without_a_signed_deadline_ends_send_window_closed"),
+        "a_job_without_a_signed_deadline_ends_send_window_closed",
+    ),
+    (
+        "no-deadline-job-ended-with-a-transaction-unsettled",
+        [(f"{NODE}/adapters/hedera.rs", "Some(false) if w.enforced_until.is_none() =>", "Some(false) if false =>")],
+        node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
+        "in flight at 7",
+    ),
+    (
+        "block-number-deadline-judged-on-time",
+        [(f"{NODE}/typed.rs", "Self::Block(n) => number > n,", "Self::Block(n) => time > n,")],
+        node("a_block_number_deadline_is_judged_on_the_block_number"),
+        "a_block_number_deadline_is_judged_on_the_block_number",
+    ),
+    (
+        "the-l1-block-number-not-read",
+        [(f"{NODE}/chain.rs", '.min(word("l1BlockNumber")?)', "")],
+        node("an_expiry_read_is_one_block_of_one_endpoint"),
+        "block 15",
+    ),
+    (
+        "a-settlement-ends-with-its-last-leg",
+        [
+            (
+                f"{NODE}/typed.rs",
+                "legs.collect::<Option<Vec<_>>>()?.into_iter().min()",
+                "legs.collect::<Option<Vec<_>>>()?.into_iter().max()",
+            )
+        ],
+        node("a_plan_ends_on_the_earliest_deadline_of_its_legs"),
+        "a_plan_ends_on_the_earliest_deadline_of_its_legs",
+    ),
+    (
+        "a-batch-ends-with-its-first-settlement",
+        [
+            (
+                f"{NODE}/typed.rs",
+                "all.collect::<Option<Vec<_>>>()?.into_iter().max()",
+                "all.collect::<Option<Vec<_>>>()?.into_iter().min()",
+            )
+        ],
+        node("a_dex_call_ends_with_the_orders_it_carries"),
+        "a_dex_call_ends_with_the_orders_it_carries",
+    ),
+    (
+        "held-job-in-the-poll",
+        [(f"{NODE}/external_pull.rs", "filter(|j| !held.contains(&j.id))", "filter(|_| true)")],
+        node("held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting"),
+        "looked at once",
+    ),
+    (
+        "held-jobs-take-the-polls-places",
+        [(f"{NODE}/external_pull.rs", "(limit + skip(false))", "limit")],
+        node("held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting"),
+        "held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting",
+    ),
+    (
+        "an-unread-expiry-is-dead",
+        [
+            (
+                f"{NODE}/guard.rs",
+                """Err(e) => Verdict::Hold(
+                format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
+                next_check(None),
+            )""",
+                """Err(e) => Verdict::Dead(
+                format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
+            )""",
+            )
+        ],
+        node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
+        "an_expired_hedera_job_waits_on_a_relay_without_pinned_reads",
+    ),
+    (
+        "an-unread-expiry-holds-a-used-slot",
+        [
+            (
+                f"{NODE}/adapter.rs",
+                "its slot is used by another\n                            if lost(adapter, &f).await {",
+                "its slot is used by another\n                            if false {",
+            )
+        ],
+        node("an_expired_hedera_job_waits_on_a_relay_without_pinned_reads"),
+        "in flight at 6",
     ),
 ]

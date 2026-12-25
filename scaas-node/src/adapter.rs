@@ -463,6 +463,15 @@ async fn meter(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>, tx_
     }
 }
 
+const LOST: &str = "its transaction was not seen; its lane sequence moved on";
+
+/// Tx chỉ vào được đúng slot sequence của nó. Slot đã bị dùng mà hỏi lại vẫn không thấy tx ⇒ nó không bao giờ vào sổ nữa.
+async fn lost(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> bool {
+    let n = f.nonce.or(f.signed.map(|s| s.sequence));
+    let moved = matches!((n, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if s != n);
+    moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))
+}
+
 /// Một tx đang bay. `signed` = bytes còn trong tay (gửi lại được); `None` sau khởi động lại.
 struct InFlight<'a> {
     job: &'a Job,
@@ -622,7 +631,19 @@ async fn follow(
                             return None;
                         }
                         Err(e) => {
-                            warn!(chain = %adapter.chain_key(), job, "expired, op_consumed unreadable; asked again: {e:#}");
+                            warn!(chain = %adapter.chain_key(), job, "expired, not over or unread; asked again: {e:#}");
+                            // nothing is sent past the job's deadline; the lane is let go only once its slot is used by another
+                            if lost(adapter, &f).await {
+                                report(
+                                    external_pull,
+                                    Report {
+                                        error: Some(LOST.into()),
+                                        ..rep(job, "queued")
+                                    },
+                                )
+                                .await;
+                                return Some(LOST.into());
+                            }
                             tokio::time::sleep(STATUS_POLL).await;
                             continue;
                         }
@@ -673,22 +694,16 @@ async fn follow(
                     }
                     Some(_) => {}
                     None => {
-                        // Không còn bytes: tx chỉ vào được đúng slot sequence của nó. Slot đã bị dùng mà hỏi lại vẫn
-                        // không thấy tx ⇒ nó không bao giờ vào sổ nữa.
-                        let moved = matches!((f.nonce, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if s != n);
-                        if moved
-                            && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))
-                        {
-                            let why = "lost with a node restart; its lane sequence moved on";
+                        if lost(adapter, &f).await {
                             report(
                                 external_pull,
                                 Report {
-                                    error: Some(why.into()),
+                                    error: Some(LOST.into()),
                                     ..rep(job, "queued")
                                 },
                             )
                             .await;
-                            return Some(why.into());
+                            return Some(LOST.into());
                         }
                     }
                 }
@@ -870,6 +885,19 @@ pub(crate) async fn step_once(
             let (state, error) = match adapter.revert_verdict(&job, r).await {
                 Verdict::Consumed(label) => ("consumed", label.unwrap_or_else(|| "unknown".into())),
                 Verdict::Dead(e) => ("dead", e),
+                Verdict::Hold(e, next) => {
+                    external_pull.hold(job.id, next);
+                    report(
+                        external_pull,
+                        Report {
+                            error: Some(e),
+                            ..rep(job.id, "queued")
+                        },
+                    )
+                    .await;
+                    // skipped by the next polls: the lane goes on with the job behind it
+                    return Ok(Step::Done);
+                }
                 Verdict::Requeue(e) => {
                     report(
                         external_pull,
