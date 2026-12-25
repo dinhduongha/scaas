@@ -42,10 +42,7 @@ test("the statement's bytes, four forms", () => {
     [plain, copies.header.envelopeBinding],
     [copies, plain.header.envelopeBinding],
   ])
-    assert.throws(
-      () => zetherTaxStatement({ ...x, header: { ...x.header, envelopeBinding } }),
-      /envelopeBinding/,
-    );
+    assert.throws(() => zetherTaxStatement({ ...x, header: { ...x.header, envelopeBinding } }), /envelopeBinding/);
   assert.throws(out({ dOut: s.dOut.slice(0, -2) }), /dOut/);
 });
 
