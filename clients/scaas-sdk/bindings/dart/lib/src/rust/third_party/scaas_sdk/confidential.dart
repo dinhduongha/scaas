@@ -55,17 +55,18 @@ abstract class Confidential implements RustOpaqueInterface {
   });
 
   /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
-  /// of its form. Reads as [`Self::prepare_pqz_tax_payment`] does, proves and keeps nothing.
+  /// of its form. Reads and keeps the read as [`Self::prepare_pqz_tax_payment`] does, so a payment is read once; proves nothing.
   Future<TaxFit?> pqzTaxFit({required PqzTaxPayment r});
 
-  /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain, at most 256: each with its
-  /// class, the tax words of its landing where the landed call is found, and the reference out of the seller's envelope. The
-  /// pool's codes; `Argument`: a range above 10,000 blocks.
+  /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
+  /// tax words of its landing where the landed call is found, and the reference out of the seller's envelope. An answer of 256 or
+  /// more may be cut, after a whole block: ask again from the last one's `block` + 1. The pool's codes; `Argument`: a range
+  /// above 10,000 blocks.
   Future<List<TaxReceived>> pqzTaxReceived({required PqzTaxReceivedRequest r});
 
-  /// Reads anew what the taxed payment `payment` is built from, after a refusal that named a changed value, after a landed
-  /// state showed one, or for a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of
-  /// the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
+  /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
+  /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
+  /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
   /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
   Future<PqzTaxReread> pqzTaxReread({
     required String payment,
@@ -90,8 +91,9 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
 
   /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
-  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named a value that is no longer the record's, a new
-  /// read waits for the person, or the relayer's account is not in the record: [`Self::pqz_tax_reread`] first.
+  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named, or may stand for, a value that is no longer the
+  /// record's, a new read waits for the person, or the record lacks what this call asks (the relayer's account, an envelope's
+  /// key, the agreement of three nodes): [`Self::pqz_tax_reread`] first.
   /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
   /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
   /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
@@ -537,10 +539,12 @@ class PqzTaxPayment {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
-  /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+  /// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+  /// read names its reader); no answer about them is kept
   final List<String> readWith;
 
-  /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+  /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+  /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
   final bool readAgreed;
 
   /// the person saw that this reference, or this payment, is already paid and goes on

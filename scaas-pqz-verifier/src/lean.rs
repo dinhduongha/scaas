@@ -259,40 +259,51 @@ pub fn result_abi(id: B256, writer: B256, o: &Outcome) -> Vec<u8> {
     w.abi_encode()
 }
 
-/// The codes a request to the lean routes is refused with before it has a record, or that a final record holds, by VS-0018's table;
-/// the statuses VS-0020's last paragraph gives, 404 for an id the signer does not hold.
-pub const CODES: [(&str, u16); 31] = [
-    ("BAD_REQUEST", 400),
-    ("BODY_TIMEOUT", 408),
-    ("BODY_TOO_LARGE", 413),
-    ("BUSY", 503),
-    ("CHAIN_MISMATCH", 422),
-    ("FOREIGN_CHAIN_UID", 422),
-    ("FOREIGN_REGISTRY", 422),
-    ("JSON_TOO_DEEP", 400),
-    ("KEY_RECORD_FULL", 503),
-    ("KEY_SINK_MISMATCH", 422),
-    ("NOT_A_TOKEN", 422),
-    ("NOT_THIS_VERIFIER", 422),
-    ("OP_NOT_SERVED", 422),
-    ("PROOF_SYSTEM", 422),
-    ("PROOF_TOO_LARGE", 422),
-    ("RATE_LIMITED", 429),
-    ("REQUEST_EXPIRED", 422),
-    ("RESULT_TOO_LARGE", 422),
-    ("RPC_NO_MAJORITY", 503),
-    ("RPC_UNAVAILABLE", 503),
-    ("STATEMENT_LENGTH", 422),
-    ("STATEMENT_MISMATCH", 422),
-    ("STATEMENT_PROOF_SYSTEM", 422),
-    ("STATEMENT_VIEW_REVERTED", 422),
-    ("SUBJECT_MISMATCH", 422),
-    ("SUBJECT_SIG_INVALID", 422),
-    ("UNKNOWN_RELEASE", 422),
-    ("UNKNOWN_REQUEST", 404),
-    ("VALID_UNTIL_RANGE", 422),
-    ("VERDICT_ZERO", 422),
-    ("VERIFIER_FAULT", 503),
+const LEAN: &[&str] = &["/v1/pqz-verify"];
+const OLD: &[&str] = &["/v1/pqz-verdict"];
+const BOTH: &[&str] = &["/v1/pqz-verify", "/v1/pqz-verdict"];
+
+/// VS-0018's codes with the status and the routes that write each as an error body (VS-0020's last paragraph). A code of steps 5 to 9
+/// ends in a record: `/v1/pqz-verify` answers it inside a `200` result, the old route alone as an error body. 404: an id the signer
+/// does not hold.
+pub const CODES: [(&str, u16, &[&str]); 37] = [
+    ("BAD_REQUEST", 400, BOTH),
+    ("BODY_TIMEOUT", 408, BOTH),
+    ("BODY_TOO_LARGE", 413, BOTH),
+    ("BUSY", 503, BOTH),
+    ("CHAIN_MISMATCH", 422, BOTH),
+    ("FOREIGN_CHAIN_UID", 422, BOTH),
+    ("FOREIGN_REGISTRY", 422, BOTH),
+    ("JSON_TOO_DEEP", 400, BOTH),
+    ("KEY_MISMATCH", 422, OLD),
+    ("KEY_NOT_STORED", 422, OLD),
+    ("KEY_OWNED_ELSEWHERE", 422, OLD),
+    ("KEY_RECORD_FULL", 503, OLD),
+    ("KEY_SINK_MISMATCH", 422, OLD),
+    ("NOT_A_TOKEN", 422, BOTH),
+    ("NOT_THIS_VERIFIER", 422, BOTH),
+    ("OP_NOT_SERVED", 422, BOTH),
+    ("POP_HASH", 422, OLD),
+    ("POP_INVALID", 422, OLD),
+    ("POP_NOT_STORED", 422, OLD),
+    ("PROOF_SYSTEM", 422, BOTH),
+    ("PROOF_TOO_LARGE", 422, BOTH),
+    ("RATE_LIMITED", 429, BOTH),
+    ("REQUEST_EXPIRED", 422, BOTH),
+    ("RESULT_TOO_LARGE", 422, OLD),
+    ("RPC_NO_MAJORITY", 503, BOTH),
+    ("RPC_UNAVAILABLE", 503, BOTH),
+    ("STATEMENT_LENGTH", 422, BOTH),
+    ("STATEMENT_MISMATCH", 422, OLD),
+    ("STATEMENT_PROOF_SYSTEM", 422, BOTH),
+    ("STATEMENT_VIEW_REVERTED", 422, OLD),
+    ("SUBJECT_MISMATCH", 422, BOTH),
+    ("SUBJECT_SIG_INVALID", 422, BOTH),
+    ("UNKNOWN_RELEASE", 422, BOTH),
+    ("UNKNOWN_REQUEST", 404, LEAN),
+    ("VALID_UNTIL_RANGE", 422, BOTH),
+    ("VERDICT_ZERO", 422, OLD),
+    ("VERIFIER_FAULT", 503, OLD),
 ];
 
 /// A pending record's answer, whatever the request's encoding.

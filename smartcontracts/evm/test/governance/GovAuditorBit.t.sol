@@ -37,70 +37,70 @@ import {nid} from "../helpers/Ids.sol";
 contract AudMasks2 is NormalZetherToken {
     constructor(address f_, bytes memory a) NormalZetherToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks3 is WrappedZetherToken {
     constructor(address f_, bytes memory a) WrappedZetherToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks4 is NormalPqzToken {
     constructor(address f_, bytes memory a) NormalPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks5 is WrappedPqzToken {
     constructor(address f_, bytes memory a) WrappedPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks10 is NormalZetherRegulatedToken {
     constructor(address f_, bytes memory a) NormalZetherRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks11 is WrappedZetherRegulatedToken {
     constructor(address f_, bytes memory a) WrappedZetherRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks12 is NormalPqzRegulatedToken {
     constructor(address f_, bytes memory a) NormalPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract AudMasks13 is WrappedPqzRegulatedToken {
     constructor(address f_, bytes memory a) WrappedPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 /// The setAuditor round A1 (spec 2026-11-17-set-auditor.md §3, §13 "Bits and masks"; CTR-GOV-0031): bit 32 `AUDITOR`, a power
 /// of the confidential kinds 2, 3, 4, 5, 10, 11, 12, 13 only; any holder (a native EOA, a single-key UA, an `msig`, a
-/// contract), never contract-only, never delay-relaxed, never delegable (`DelegableRefused(32)`); not enableable, not in
+/// contract) at role-holder level 0, never delay-relaxed, never delegable (`DelegableRefused(32)`); not enableable, not in
 /// `REGULATED_ROLES` (kinds 8 and 9 refuse it as `NoSuchRole(32)`, never `RoleWithoutFeature(32)`); refused at `init` on a
 /// token without an auditor (`BadAuditorMode(0)`) or without an admin (`FeatureNeedsAdmin(32)`). The PQZ precompile is mocked.
 /// UNAUDITED.
@@ -177,7 +177,7 @@ contract GovAuditorBitTest is PqzOffchainBase {
 
     // ------------------------------------------------------------------ the kinds
 
-    function _masks(uint8 k) internal returns (uint256 v, uint256 r, uint256 c, uint256 d) {
+    function _masks(uint8 k) internal returns (uint256 v, uint256 r, uint256 d) {
         if (k == 2) return new AudMasks2(address(f), kindArgs(2, address(f), "")).masks();
         if (k == 3) return new AudMasks3(address(f), kindArgs(3, address(f), "")).masks();
         if (k == 4) return new AudMasks4(address(f), kindArgs(4, address(f), "")).masks();
@@ -188,15 +188,14 @@ contract GovAuditorBitTest is PqzOffchainBase {
         return new AudMasks13(address(f), kindArgs(13, address(f), regArgs())).masks();
     }
 
-    /// Each confidential kind: valid, a role bit (a power), never contract-only, never delay-relaxed.
+    /// Each confidential kind: valid, a role bit (a power), never delay-relaxed.
     function test_bit32_masks_confidentialKinds() public {
         uint8[8] memory ks = [2, 3, 4, 5, 10, 11, 12, 13];
         for (uint256 i; i < 8; ++i) {
-            (uint256 v, uint256 r, uint256 c, uint256 d) = _masks(ks[i]);
+            (uint256 v, uint256 r, uint256 d) = _masks(ks[i]);
             string memory k = vm.toString(ks[i]);
             assertTrue(v & M != 0, string.concat("valid on ", k));
             assertTrue(r & M != 0, string.concat("a power on ", k));
-            assertEq(c & M, 0, string.concat("never contract-only on ", k));
             assertEq(d & M, 0, string.concat("never delay-relaxed on ", k));
         }
         assertEq(GovernanceBits.AUDITOR, 32);
@@ -298,7 +297,7 @@ contract GovAuditorBitTest is PqzOffchainBase {
     function test_bit32_anyHolder() public {
         _granted(_tok32(4, 0), nid(vm.addr(0xE0A))); // a native EOA
         _granted(_tok32(5, 0), _mldsaUA(32)); // a derived single-key UA
-        _granted(_tok32(12, 0), keccak256("bit 32 msig")); // an msig id (no registry read: bit 32 is not contract-only)
+        _granted(_tok32(12, 0), keccak256("bit 32 msig")); // an msig id (no registry read at role-holder level 0)
         _granted(_tok32(13, 0), nid(address(new Holder()))); // a contract
     }
 

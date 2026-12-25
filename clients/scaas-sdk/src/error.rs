@@ -228,7 +228,7 @@ own_codes! {
     PublicWrapsUnfinished,
     /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
     /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it
+    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
     LaneCommitted,
     // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
     /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
@@ -327,6 +327,9 @@ pub const SHARED_CODES: &[&str] = &[
     "KemHashMismatch",
     // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
     "PqzOpeningUnsupported",
+    // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
+    "ProofNotValid",
+    "HandoffMismatch",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -350,6 +353,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            // PQP-0104: one name whichever of the two checked the handed proof or handoff
+            scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
+            scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,
             e => SdkError::Ua(e),
         }
     }

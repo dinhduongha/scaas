@@ -32,6 +32,7 @@ mod abi {
         struct TaxedBlobView {
             uint8 part; bool opening; bool auditorOn; bool feeLeg; bool envelope0; bool envelope1; bool sealedRef;
             uint8 taxClass; uint32 auditorEpoch; bytes32 auditorUA; address other; bool pool; bool feeShared;
+            bool shared; uint8 auditorCheck;
         }
         event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee,
             bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
@@ -42,7 +43,7 @@ mod abi {
 }
 use abi::*;
 
-/// The most payments one call returns.
+/// The payments after which one call ends, at the end of the block it is in.
 const RECEIVED_MAX: usize = 256;
 /// The words of the rule block in a logged header, after its 640 bytes of statement head: the rates and bounds are 3 to 6.
 const BLOCK: usize = 640;
@@ -93,6 +94,8 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
 bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
 const ENVELOPE: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
 const SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
+/// The auditor's words between the arguments and the proof (CTR-GOV-0037).
+const AUDITOR: &str = "bytes32,uint64,uint8";
 const VERDICT: &str = "(address,uint256,bytes32,bytes32,bytes32,uint32,uint64)";
 
 /// The class and words a landed call of the token's own entry carried, when it is the call that made the blob of `salt`: the
@@ -104,9 +107,11 @@ fn of_call(input: &[u8], salt: &[u8; 16]) -> Option<(u8, TaxWords)> {
     };
     let (called, body) = input.split_at_checked(4)?;
     let is = |types: String| selector(types).starts_with(called);
-    let head = if is(format!("{ARGS},bytes,{SIG},bytes")) {
+    let head = if is(format!("{ARGS},{AUDITOR},bytes,{SIG},bytes")) {
         0
-    } else if is(format!("{ENVELOPE},{ARGS},bytes,{SIG},bytes,{SIG}")) {
+    } else if is(format!(
+        "{ENVELOPE},{ARGS},{AUDITOR},bytes,{SIG},bytes,{SIG}"
+    )) {
         8 * 32
     } else {
         return None;
@@ -160,14 +165,18 @@ async fn landed(
         .topic3(B256::from(payee));
     let logs = pool.logs_at(at, from, to, &taxed).await?;
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
-    let mut out = vec![];
-    for l in logs.into_iter().take(RECEIVED_MAX) {
+    let mut out: Vec<Landed> = vec![];
+    for l in logs {
         let bad = |what: &'static str| malformed(at, what);
-        let e = ConfidentialPaymentTaxed::decode_raw_log(l.topics.iter().copied(), &l.data)
-            .map_err(|_| bad("an event that does not decode"))?;
         let block = l
             .block_number
             .ok_or_else(|| bad("a log without its block"))?;
+        // a block's payments are answered whole, so the next call goes on after the last one's
+        if out.len() >= RECEIVED_MAX && out.last().is_some_and(|x| x.received.block != block) {
+            break;
+        }
+        let e = ConfidentialPaymentTaxed::decode_raw_log(l.topics.iter().copied(), &l.data)
+            .map_err(|_| bad("an event that does not decode"))?;
         // from here the payment is what state holds of it, the event only named it
         let entry = view_at(
             pool,
@@ -235,9 +244,10 @@ async fn landed(
 }
 
 impl super::Confidential {
-    /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain, at most 256: each with its
-    /// class, the tax words of its landing where the landed call is found, and the reference out of the seller's envelope. The
-    /// pool's codes; `Argument`: a range above 10,000 blocks.
+    /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
+    /// tax words of its landing where the landed call is found, and the reference out of the seller's envelope. An answer of 256 or
+    /// more may be cut, after a whole block: ask again from the last one's `block` + 1. The pool's codes; `Argument`: a range
+    /// above 10,000 blocks.
     pub async fn pqz_tax_received(
         &self,
         r: PqzTaxReceivedRequest,
@@ -257,7 +267,8 @@ impl super::Confidential {
                 let all = crate::line::read_one(
                     p,
                     crate::op::final_block(&chain_profile),
-                    Purpose::Plain,
+                    // the blob it answers is opened with the seller's payment KEM key
+                    Purpose::FeedsDecryption,
                     read,
                 )
                 .await?;

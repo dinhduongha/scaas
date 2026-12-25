@@ -22230,6 +22230,7 @@ const _: fn() = || {
         let GasBase = None::<scaas_sdk::config::GasBase>.unwrap();
         let _: String = GasBase.entry;
         let _: String = GasBase.kind;
+        let _: Option<String> = GasBase.variant;
         let _: bool = GasBase.fresh;
         let _: u64 = GasBase.gas;
         let _: Option<scaas_sdk::config::GasPerByte> = GasBase.per_byte;
@@ -23333,6 +23334,7 @@ const _: fn() = || {
         let TaxClassView = None::<scaas_sdk::tax::TaxClassView>.unwrap();
         let _: u8 = TaxClassView.id;
         let _: bool = TaxClassView.retired;
+        let _: Option<u8> = TaxClassView.mode;
         let _: u32 = TaxClassView.rate_min_ppm;
         let _: u64 = TaxClassView.floor;
         let _: u32 = TaxClassView.rate_max_ppm;
@@ -26690,6 +26692,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_entry = <String>::sse_decode(deserializer);
         let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_variant = <Option<String>>::sse_decode(deserializer);
         let mut var_fresh = <bool>::sse_decode(deserializer);
         let mut var_gas = <u64>::sse_decode(deserializer);
         let mut var_perByte = <Option<scaas_sdk::config::GasPerByte>>::sse_decode(deserializer);
@@ -26702,6 +26705,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
         return scaas_sdk::config::GasBase {
             entry: var_entry,
             kind: var_kind,
+            variant: var_variant,
             fresh: var_fresh,
             gas: var_gas,
             per_byte: var_perByte,
@@ -30552,6 +30556,7 @@ impl SseDecode for scaas_sdk::tax::TaxClassView {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <u8>::sse_decode(deserializer);
         let mut var_retired = <bool>::sse_decode(deserializer);
+        let mut var_mode = <Option<u8>>::sse_decode(deserializer);
         let mut var_rateMinPpm = <u32>::sse_decode(deserializer);
         let mut var_floor = <u64>::sse_decode(deserializer);
         let mut var_rateMaxPpm = <u32>::sse_decode(deserializer);
@@ -30559,6 +30564,7 @@ impl SseDecode for scaas_sdk::tax::TaxClassView {
         return scaas_sdk::tax::TaxClassView {
             id: var_id,
             retired: var_retired,
+            mode: var_mode,
             rate_min_ppm: var_rateMinPpm,
             floor: var_floor,
             rate_max_ppm: var_rateMaxPpm,
@@ -36761,6 +36767,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::GasBase> {
         [
             self.0.entry.into_into_dart().into_dart(),
             self.0.kind.into_into_dart().into_dart(),
+            self.0.variant.into_into_dart().into_dart(),
             self.0.fresh.into_into_dart().into_dart(),
             self.0.gas.into_into_dart().into_dart(),
             self.0.per_byte.into_into_dart().into_dart(),
@@ -40300,6 +40307,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::TaxClassView> 
         [
             self.0.id.into_into_dart().into_dart(),
             self.0.retired.into_into_dart().into_dart(),
+            self.0.mode.into_into_dart().into_dart(),
             self.0.rate_min_ppm.into_into_dart().into_dart(),
             self.0.floor.into_into_dart().into_dart(),
             self.0.rate_max_ppm.into_into_dart().into_dart(),
@@ -44597,6 +44605,7 @@ impl SseEncode for scaas_sdk::config::GasBase {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.entry, serializer);
         <String>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.variant, serializer);
         <bool>::sse_encode(self.fresh, serializer);
         <u64>::sse_encode(self.gas, serializer);
         <Option<scaas_sdk::config::GasPerByte>>::sse_encode(self.per_byte, serializer);
@@ -47445,6 +47454,7 @@ impl SseEncode for scaas_sdk::tax::TaxClassView {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u8>::sse_encode(self.id, serializer);
         <bool>::sse_encode(self.retired, serializer);
+        <Option<u8>>::sse_encode(self.mode, serializer);
         <u32>::sse_encode(self.rate_min_ppm, serializer);
         <u64>::sse_encode(self.floor, serializer);
         <u32>::sse_encode(self.rate_max_ppm, serializer);

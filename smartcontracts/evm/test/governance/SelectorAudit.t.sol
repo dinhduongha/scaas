@@ -358,7 +358,7 @@ abstract contract SelectorAuditRows is Test {
 
     // ------------------------------------------------------------------ fixtures
 
-    /// Features on for every power, owner `OWNER_ID`, the holders the test (a contract: the contract-only rate bit) and
+    /// Features on for every power, owner `OWNER_ID`, the holders the test (a contract) and
     /// `OWNER_ID`; never the stranger.
     function _govern(IFactoryToken.TokenConfig memory c, address leg) internal view {
         c.admin = OWNER_ID;
@@ -375,7 +375,7 @@ abstract contract SelectorAuditRows is Test {
     }
 }
 
-/// A contract id for the regulated kinds' compliance holder (contract-only bit 10; `FORCE` and `RECORD` never one id).
+/// A contract id for the regulated kinds' compliance holder (bit 10; `FORCE` and `RECORD` never one id).
 contract AuditHolder {}
 
 /// `NORMAL`, `WRAPPED`, `SCaaSDex`, its `DexPuller`, the `GovernanceRouter`, `NORMAL_REGULATED`, `WRAPPED_REGULATED`; and

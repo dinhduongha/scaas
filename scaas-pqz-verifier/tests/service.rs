@@ -338,12 +338,12 @@ impl Chain for Fake {
                     return Err(ChainError::Revert(hex!("baadf00d").into()));
                 }
             }
-            // `taxStatement(PqzPayWithTaxArgs,bytes32)`, as the token: the header and block words an argument (field `f` of the
+            // `taxStatement(PqzPayWithTaxArgs,bytes32,uint64,uint8,bytes32)`, as the token: the header and block words an argument (field `f` of the
             // struct's head) or the binding gives are the call's, the rest state
-            if sel == hex!("44df76d2") {
+            if sel == hex!("08a51b58") {
                 let at = |i: usize| &data[4 + 32 * i..4 + 32 * (i + 1)];
                 let mut s = w.statement.clone();
-                s[32 * stmt::H_ENVELOPE..32 * (stmt::H_ENVELOPE + 1)].copy_from_slice(at(1));
+                s[32 * stmt::H_ENVELOPE..32 * (stmt::H_ENVELOPE + 1)].copy_from_slice(at(4));
                 for (word, f) in [
                     (stmt::H_P, 0),
                     (stmt::H_VALID_UNTIL, 1),
@@ -356,7 +356,7 @@ impl Chain for Fake {
                 .chain((23..31).zip(15..23))
                 // `taxRateLo` to `payId` (field 14, the class, is no word)
                 {
-                    s[32 * word..32 * (word + 1)].copy_from_slice(at(2 + f));
+                    s[32 * word..32 * (word + 1)].copy_from_slice(at(5 + f));
                 }
                 return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
             }
@@ -539,11 +539,20 @@ fn request(op: Value, st: &[u8], proof: &[u8]) -> Value {
     json!({"token": TOKEN, "chainId": CHAIN_ID, "op": op, "statement": hx(st), "proof": hx(proof), "pqzVerifierEpoch": EPOCH})
 }
 
+/// `op` with the auditor a payment names (ABS-0001): the shared one, or none (all 0).
+fn naming(mut op: Value, aud: bool) -> Value {
+    op["auditorUA"] = json!(if aud { AUD } else { B256::ZERO });
+    op["auditorKeyVersion"] = json!(0);
+    op["auditorCheck"] = json!(0);
+    op
+}
+
 fn single(from: B256, kv: u64, to: B256) -> Value {
-    json!({"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0",
+    let op = json!({"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0",
         "fromUA": from, "keyVersion": kv, "toUA": to, "beneficiaryUA": B256::ZERO, "salt": hx(&[0; 16]), "ownTag": TAG, "u": "0x",
         "vTo": "0x", "vFrom": "0x", "vAuditor": "0x", "uFrom": "0x", "sealedMemo": "0x", "openingTo": NO_OPENING.clone(),
-        "openingAuditor": NO_OPENING.clone()}})
+        "openingAuditor": NO_OPENING.clone()}});
+    naming(op, false)
 }
 
 /// op 7 to `legs`, the parts at their real sizes (`G` groups of `u`, a `v` and `vAuditor` per leg, the memo)
@@ -551,10 +560,11 @@ fn multi(from: B256, legs: &[B256], aud: bool) -> Value {
     let g = stmt::groups(legs.len(), aud);
     let v = hx(&[0; stmt::V_BYTES]);
     let va = if aud { v.clone() } else { "0x".into() };
-    json!({"entry": "mtxConfidentialTransfer", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0", "fromUA": from,
+    let op = json!({"entry": "mtxConfidentialTransfer", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0", "fromUA": from,
         "keyVersion": 0, "beneficiaryUA": B256::ZERO, "decoyFee": "0", "salt": hx(&[0; 16]), "ownTag": TAG,
         "u": vec![hx(&[0; PK]); g], "legs": legs.iter().map(|l| json!({"ua": l, "v": v, "vAuditor": va})).collect::<Vec<_>>(),
-        "vFrom": v, "sealedMemo": hx(&vec![0; 2 + 40 * legs.len()])}})
+        "vFrom": v, "sealedMemo": hx(&vec![0; 2 + 40 * legs.len()])}});
+    naming(op, aud)
 }
 
 fn unshield(from: B256, kv: u64) -> Value {
@@ -1830,9 +1840,10 @@ async fn start_pins_chain_id() {
 /// `views_are_the_contracts`); the opt-in anvil test reads the artifact itself.
 #[test]
 fn views_are_the_contracts() {
-    // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too)
-    assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("50f9be2f"));
-    assert_eq!(T::transferStatementCall::SELECTOR, hex!("8a2161ba"));
+    // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too);
+    // ABS-0010, the named auditor: 0x50f9be2f -> 0x422d9eb6, 0x8a2161ba -> 0xd70229ff, `taxStatement` 0x44df76d2 -> 0x08a51b58
+    assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("422d9eb6"));
+    assert_eq!(T::transferStatementCall::SELECTOR, hex!("d70229ff"));
     assert_eq!(T::burnStatementCall::SELECTOR, hex!("da8c9eed"));
     assert_eq!(T::unshieldUnwrapStatementCall::SELECTOR, hex!("8e4ccf2e"));
     assert_eq!(T::pqzVerifyConfigCall::SELECTOR, hex!("dc59c66e"));
@@ -1840,7 +1851,10 @@ fn views_are_the_contracts() {
     // the taxed payment's, from `out/IPqzTaxedPayment.sol/IPqzTaxedPayment.json`
     let args = &tax_op(&tax_vector("S0F0A0").0, false)["args"];
     let args: PqzPayWithTaxArgs = serde_json::from_value(args.clone()).unwrap();
-    assert_eq!(tax_statement_call(&args, TAG)[..4], hex!("44df76d2"));
+    assert_eq!(
+        tax_statement_call(&args, AUD, 7, 2, TAG)[..4],
+        hex!("08a51b58")
+    );
     assert_eq!(X::proofSystemIdTaxCall::SELECTOR, hex!("d4fe0b9b"));
     assert_eq!(X::taxedEntryCall::SELECTOR, hex!("568eda34"));
     // a selector holds neither a field's name nor a returned struct: both structs by name and order, from the interface's source
@@ -2328,7 +2342,7 @@ fn tax_op(st: &[u8], opening: bool) -> Value {
         }
     };
     let v = stmt::V_BYTES;
-    json!({"entry": "mtxConfidentialPayWithTax", "binding": st_word(st, stmt::H_ENVELOPE), "args": {
+    let op = json!({"entry": "mtxConfidentialPayWithTax", "binding": st_word(st, stmt::H_ENVELOPE), "args": {
         "p": n(stmt::H_P), "validUntilBlock": n(stmt::H_VALID_UNTIL).to_string(),
         "shieldIn": n(stmt::H_SHIELD_IN).to_string(), "fromUA": st_word(st, stmt::H_FROM), "keyVersion": 1,
         "beneficiaryUA": st_word(st, stmt::H_BENEFICIARY), "salt": hx(&[0; 16]), "ownTag": TAG, "vFrom": part(true, v),
@@ -2340,7 +2354,8 @@ fn tax_op(st: &[u8], opening: bool) -> Value {
         "vNetAuditor": part(aud, v), "vTaxAuditor": part(aud, v), "uFee": part(fee, PK), "vFee": part(fee, v),
         "vFeeAuditor": part(fee && aud, v), "openingPayee": open(opening), "openingTax": open(opening),
         "openingAuditor": open(opening && aud), "openingFeePayee": open(opening && fee),
-        "openingFeeAuditor": open(opening && fee && aud)}})
+        "openingFeeAuditor": open(opening && fee && aud)}});
+    naming(op, aud)
 }
 
 /// The production entry (the split id is served there only), `R_REG` accepted.
@@ -2352,6 +2367,26 @@ fn real_offchain() -> Pqz {
             scaas_pqz_verifier::offchain(i)
         }
     })
+}
+
+/// ABS-0010: a payment names its auditor in three required fields; an operation without a copy to name one takes none.
+#[tokio::test]
+async fn named_auditor_fields() {
+    let (st, proof) = tax_vector("S0F1A1");
+    let s = service(tax_world(&st, false), real_offchain());
+    let ask = |op: Value| request(op, &st, &proof);
+    let good = tax_op(&st, false);
+    assert_eq!(verdict(&s, &ask(good.clone())).await.0, 200, "control");
+    for k in ["auditorUA", "auditorKeyVersion", "auditorCheck"] {
+        for op in [good.clone(), single(A, 0, C), multi(A, &[C], false)] {
+            let mut op = op;
+            op.as_object_mut().unwrap().remove(k);
+            assert_refused(&verdict(&s, &ask(op)).await, "BAD_REQUEST");
+        }
+        let mut burn = unshield(A, 0);
+        burn[k] = good[k].clone();
+        assert_refused(&verdict(&s, &ask(burn)).await, "BAD_REQUEST");
+    }
 }
 
 /// PTX-0021, VS-0003's Change: a verdict per tax id, by the real proofs, carries that id; the length is checked before the id

@@ -461,11 +461,18 @@ async fn a_missing_part_holds_only_what_uses_it() {
         "the parts apart"
     );
     assert_eq!(r.version(0), Some(1), "another UA's stands");
+    s.lock().unwrap().no_code = false;
+    r.read(&uas(0..2)).await;
+    assert_eq!(r.version(1), Some(2), "the next read asks it again");
+    s.lock().unwrap().rotate(1, ua(1), 3);
+    s.lock().unwrap().no_code = true;
+    r.read(&uas(0..2)).await;
+    assert_eq!(r.keys.part(&ua(1), false), Got::Missing);
     r.keys.other_source();
     assert!(!r.keys.complete(&space()), "another source is asked");
     s.lock().unwrap().no_code = false;
     r.read(&uas(0..2)).await;
-    assert_eq!(r.version(1), Some(2));
+    assert_eq!(r.version(1), Some(3));
     // the pin lost among the parts
     s.lock().unwrap().rotate(1, ua(0), 2);
     r.keys.begin();
@@ -477,6 +484,15 @@ async fn a_missing_part_holds_only_what_uses_it() {
         by: r.keys.moved_by.clone().unwrap(),
     };
     r.keys.answered(ua(0), w, &by);
+    // the same number on another fork is not the pin: its answer is not taken for the pin's
+    let fork = Pin {
+        pool: &r.pool,
+        number,
+        hash: B256::repeat_byte(9),
+        source: Source::Any,
+    };
+    assert!(read_parts(&fork, &sp, &mut r.keys).await.is_err());
+    assert!(!r.keys.complete(&sp) && r.keys.missing.is_empty());
     s.lock().unwrap().no_state = true;
     let pin = Pin {
         pool: &r.pool,

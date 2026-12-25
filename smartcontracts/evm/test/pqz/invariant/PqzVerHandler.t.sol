@@ -11,6 +11,10 @@ import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {UACall} from "../../ua/UACall.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3g, T56 (spec 2026-11-06-pqz-key-versions §13): the handler of the key-version invariants. Actors: four `mldsa65` UAs
 /// holding a proven version 0. Actions: shields, op 1 (a third party, or the sender itself: the migration from a stale version),
@@ -116,7 +120,9 @@ contract PqzVerHandler is PqzFixture {
         uint64 p = tok.pqzAccount(from, kv).rolled;
         IPqzToken.PqzTransferArgs memory t = _ts(_payload(p, 0, from, to, bytes32(0), _out(nonce++, false), ""));
         t.keyVersion = kv;
-        try tok.mtxConfidentialTransferSingle(t, PROOF, _pqAuth(), "", noVerdict()) {
+        try tok.mtxConfidentialTransferSingle(
+            t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", noVerdict()
+        ) {
             if (!ok) ++bad;
             _landed(to, b, toCur);
             ++debits[from];
@@ -138,7 +144,7 @@ contract PqzVerHandler is PqzFixture {
         IPqzToken.PqzMultiArgs memory t =
             _ms(_mpayload(p, 0, from, bytes32(0), legs, _blob(nonce++, _outLen(2, false)), ""));
         t.keyVersion = kv;
-        try tok.mtxConfidentialTransfer(t, PROOF, _pqAuth(), "", noVerdict()) {
+        try tok.mtxConfidentialTransfer(t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", noVerdict()) {
             if (kv != cur) ++bad;
             _landed(a, sa, ca);
             _landed(b, sb, cb);

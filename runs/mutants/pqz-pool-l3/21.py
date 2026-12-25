@@ -11,7 +11,13 @@ def _t21(name):
 TASKS["21"] = [
     (
         "request-id-drops-epoch",
-        [(_V21, "                Some(ty) => out.extend(encode_atom(ty, self.r.get(name))?),\n", "                Some(\"uint32\") => out.extend([0; 32]),\n                Some(ty) => out.extend(encode_atom(ty, self.r.get(name))?),\n")],
+        [
+            (
+                _V21,
+                "                Some(ty) => out.extend(encode_atom(ty, self.r.get(name))?),\n",
+                '                Some("uint32") => out.extend([0; 32]),\n                Some(ty) => out.extend(encode_atom(ty, self.r.get(name))?),\n',
+            )
+        ],
         _t21("request_id_moves_with_each_bound_field"),
         "assertion `left == right` failed",
     ),
@@ -23,7 +29,13 @@ TASKS["21"] = [
     ),
     (
         "request-skips-proof-verify",
-        [(_V21, "        verified(built.op, &p.stmt, &p.proof)?;\n", "        let _ = verified(built.op, &p.stmt, &p.proof);\n")],
+        [
+            (
+                _V21,
+                "    valid.map_err(|e| named(e, Error::ProofNotValid))?;\n",
+                "    let _ = valid.map_err(|e| named(e, Error::ProofNotValid));\n",
+            )
+        ],
         _t21("handed_proof_with_one_change_and_recomputed_hash_not_signed"),
         "mtxPoolWithdraw",
     ),
@@ -35,7 +47,13 @@ TASKS["21"] = [
     ),
     (
         "recipient-taken-from-the-caller",
-        [(_V21, "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);", "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);")],
+        [
+            (
+                _V21,
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);",
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);",
+            )
+        ],
         _t21("step_b_and_link_recipient_read_from_the_record"),
         "another recipient landed",
     ),

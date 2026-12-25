@@ -121,6 +121,11 @@
    "error": "MissingRole(uint8,bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "settleOne((bytes32,(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256),(address,uint8,(address,address,uint256,uint256,uint256,uint256,address,address,address,uint8,uint256,uint256,uint256),(bytes32,address,uint256,uint256,uint256,uint256,address,address,bytes32,uint8,uint256,uint256,uint256),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),uint256)[]),address)",
    "class": "SIGNED",
    "error": "NotSelf()"

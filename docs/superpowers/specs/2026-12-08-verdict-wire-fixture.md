@@ -2,7 +2,7 @@
 
 2026-12-08. Status: VWF-0001 to VWF-0008 are **BUILT** for today's two routes (PQZ pool L4 Task 1: the generator and its
 check `scaas-pqz-verifier/src/wire.rs`, the SDK's and `scaas-rpc`'s readers, the SDK's verifier double); VWF-0009, VWF-0010
-(the node) are **SPECIFIED**; of VWF-0012 the file holds the lean routes' rows (its `lean` section, written by
+(the node) are **SPECIFIED**; of VWF-0012 the file holds the lean routes' rows of the entries a `requestSig` authenticates (its `lean` section, written by
 `scaas-pqz-verifier/src/lean.rs` over clientkeys' and forge's known answers) and `scaas-rpc` reads them, the routes themselves
 not built: the round that builds them answers these rows. A `503` error body is read by `scaas-rpc` as an endpoint that did
 not answer, its status kept, and not as `NodeRefused` (VWF-0007; the client's failover rule). Everything cryptographic is **UNAUDITED**

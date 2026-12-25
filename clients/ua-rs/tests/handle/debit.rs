@@ -897,7 +897,8 @@ fn a_debit_is_signed_as_shown() {
     let key = Asked::new(&alice.key);
     for (i, (b, shown)) in made.iter().enumerate() {
         let sig = h.sign_debit(b, shown, &key).unwrap();
-        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof()).unwrap();
+        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof(), b.auditor())
+            .unwrap();
         assert!(signed(&alice, &sig, "PqzAuth", &m), "debit {i}");
         assert_eq!(key.n(), i as u32 + 1);
     }

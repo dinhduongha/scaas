@@ -14,6 +14,10 @@ import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Set-auditor (spec §5.5, plan A2 / A4): the regulated twins 10, 11 (Zether) and 12, 13 (PQZ) take the setter and the views
 /// from their base layer, nothing regulated-specific: bit 32 granted by the admin under its grant delay, a proposal waits

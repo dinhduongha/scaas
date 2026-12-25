@@ -20,6 +20,7 @@ import {PqUA} from "../../src/ua/PqUA.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {PqzArgs} from "../../test/pqz/helpers/PqzArgs.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
@@ -214,8 +215,14 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         (b.u, b.vFrom) = (_blob(seed, PqzCt.PK), _blob(seed + 1, PqzCt.V));
     }
 
-    /// The holder's `PqzAuth` digest of statement `st` under op byte `op` (PqzCore.authDigest), in `t`'s domain.
-    function _authDigest(address t, uint8 op, bytes memory st) internal view returns (bytes32) {
+    /// The auditor a payment names (ABS-0001; key version 0, flag 0): `t`'s shared one with the auditor copies, else none.
+    function _namedAud(address t, bool copies) internal view returns (bytes32) {
+        return copies ? NormalPqzToken(t).auditorUA() : bytes32(0);
+    }
+
+    /// The holder's `PqzAuth` digest of statement `st` under op byte `op` (PqzCore.authDigest), in `t`'s domain; `aud` the
+    /// named auditor.
+    function _authDigest(address t, uint8 op, bytes memory st, bytes32 aud) internal view returns (bytes32) {
         bytes memory head = new bytes(640);
         for (uint256 i; i < 640; ++i) {
             head[i] = st[i];
@@ -224,15 +231,34 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         for (uint256 i; i < body.length; ++i) {
             body[i] = st[640 + i];
         }
-        // gas-8037 T3 (dec1576c0, 2026-11-30): PqzAuth's last field `proofHash`, keccak256 of the calldata proof (every debit
+        // gas-8037 T3 (dec1576c0, 2026-11-30): PqzAuth's field `proofHash`, keccak256 of the calldata proof (every debit
         // here sends VPROOF)
         return _digest(
-            t, keccak256(abi.encodePacked(PqzCore.AUTH_TYPEHASH, uint256(op), head, keccak256(body), keccak256(VPROOF)))
+            t,
+            keccak256(
+                abi.encodePacked(
+                    PqzCore.AUTH_TYPEHASH,
+                    uint256(op),
+                    head,
+                    keccak256(body),
+                    keccak256(VPROOF),
+                    aud,
+                    bytes32(0),
+                    bytes32(0)
+                )
+            )
         );
     }
 
     function _auth(address t, bytes32 from, uint8 op, bytes memory st) internal returns (IUARegistry.UASig memory) {
-        return _uaSig(_seedOf(from), UAKinds.PURPOSE_ZETHER_AUTH, _authDigest(t, op, st));
+        return _auth(t, from, op, st, bytes32(0));
+    }
+
+    function _auth(address t, bytes32 from, uint8 op, bytes memory st, bytes32 aud)
+        internal
+        returns (IUARegistry.UASig memory)
+    {
+        return _uaSig(_seedOf(from), UAKinds.PURPOSE_ZETHER_AUTH, _authDigest(t, op, st, aud));
     }
 
     /// The verifier's signed verdict over `st` and `VPROOF` on `t` (its epoch; a day).
@@ -257,22 +283,24 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
 
     function _send1(address t, IPqzToken.PqzTransferArgs memory a, bool compact) internal {
         if (compact) a.sealedMemo = _blob(uint256(keccak256(abi.encode(a.salt))), PqzCore.SEALED); // the commit-reveal memo
-        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, 0);
-        IUARegistry.UASig memory au = _auth(t, a.fromUA, 1, st);
+        bytes32 aud = _namedAud(t, a.vAuditor.length != 0);
+        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, aud, 0, 0, 0);
+        IUARegistry.UASig memory au = _auth(t, a.fromUA, 1, st, aud);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         vm.broadcast(k2);
-        if (compact) IPqzToken(t).mtxConfidentialTransferSingleCompact(a, VPROOF, au, "", sv);
-        else IPqzToken(t).mtxConfidentialTransferSingle(a, VPROOF, au, "", sv);
+        if (compact) IPqzToken(t).mtxConfidentialTransferSingleCompact(a, aud, 0, 0, VPROOF, au, "", sv);
+        else IPqzToken(t).mtxConfidentialTransferSingle(a, aud, 0, 0, VPROOF, au, "", sv);
     }
 
     function _send7(address t, IPqzToken.PqzMultiArgs memory a, bool compact) internal {
         if (compact) a.sealedMemo = _blob(uint256(keccak256(abi.encode(a.salt))), 2 + 40 * a.legs.length);
-        bytes memory st = NormalPqzToken(t).transferStatement(a, 0);
-        IUARegistry.UASig memory au = _auth(t, a.fromUA, 7, st);
+        bytes32 aud = _namedAud(t, a.legs[0].vAuditor.length != 0);
+        bytes memory st = NormalPqzToken(t).transferStatement(a, aud, 0, 0, 0);
+        IUARegistry.UASig memory au = _auth(t, a.fromUA, 7, st, aud);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         vm.broadcast(k2);
-        if (compact) IPqzToken(t).mtxConfidentialTransferCompact(a, VPROOF, au, "", sv);
-        else IPqzToken(t).mtxConfidentialTransfer(a, VPROOF, au, "", sv);
+        if (compact) IPqzToken(t).mtxConfidentialTransferCompact(a, aud, 0, 0, VPROOF, au, "", sv);
+        else IPqzToken(t).mtxConfidentialTransfer(a, aud, 0, 0, VPROOF, au, "", sv);
     }
 
     function _unshield(address t, bytes32 from, uint256 amount, bytes32 recipient, uint256 seed) internal {
@@ -337,35 +365,37 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     function _named1(address t, IPqzToken.PqzTransferArgs memory a, bool compact) internal {
         if (compact) a.sealedMemo = _blob(uint256(keccak256(abi.encode(a.salt))), PqzCore.SEALED);
         MetaTxLib.UAEnvelope memory e = _henv(t, a.fromUA);
-        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, _bindingOf(t, e));
-        IUARegistry.UASig memory pa = _auth(t, a.fromUA, 1, st);
+        bytes32 aud = _namedAud(t, a.vAuditor.length != 0);
+        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, aud, 0, 0, _bindingOf(t, e));
+        IUARegistry.UASig memory pa = _auth(t, a.fromUA, 1, st, aud);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         IUARegistry.UASig memory au = _envAuth(
             t,
             compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
             e,
-            abi.encode(_hashT(a), keccak256(VPROOF), keccak256(""))
+            abi.encode(_hashT(a), aud, uint256(0), uint256(0), keccak256(VPROOF), keccak256(""))
         );
         vm.broadcast(k2);
-        if (compact) NormalPqzToken(t).mtxConfidentialTransferSingleCompact(e, a, VPROOF, pa, "", au, sv);
-        else NormalPqzToken(t).mtxConfidentialTransferSingle(e, a, VPROOF, pa, "", au, sv);
+        if (compact) NormalPqzToken(t).mtxConfidentialTransferSingleCompact(e, a, aud, 0, 0, VPROOF, pa, "", au, sv);
+        else NormalPqzToken(t).mtxConfidentialTransferSingle(e, a, aud, 0, 0, VPROOF, pa, "", au, sv);
     }
 
     function _named7(address t, IPqzToken.PqzMultiArgs memory a, bool compact) internal {
         if (compact) a.sealedMemo = _blob(uint256(keccak256(abi.encode(a.salt))), 2 + 40 * a.legs.length);
         MetaTxLib.UAEnvelope memory e = _henv(t, a.fromUA);
-        bytes memory st = NormalPqzToken(t).transferStatement(a, _bindingOf(t, e));
-        IUARegistry.UASig memory pa = _auth(t, a.fromUA, 7, st);
+        bytes32 aud = _namedAud(t, a.legs[0].vAuditor.length != 0);
+        bytes memory st = NormalPqzToken(t).transferStatement(a, aud, 0, 0, _bindingOf(t, e));
+        IUARegistry.UASig memory pa = _auth(t, a.fromUA, 7, st, aud);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         IUARegistry.UASig memory au = _envAuth(
             t,
             compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
             e,
-            abi.encode(_hashM(a), keccak256(VPROOF), keccak256(""))
+            abi.encode(_hashM(a), aud, uint256(0), uint256(0), keccak256(VPROOF), keccak256(""))
         );
         vm.broadcast(k2);
-        if (compact) NormalPqzToken(t).mtxConfidentialTransferCompact(e, a, VPROOF, pa, "", au, sv);
-        else NormalPqzToken(t).mtxConfidentialTransfer(e, a, VPROOF, pa, "", au, sv);
+        if (compact) NormalPqzToken(t).mtxConfidentialTransferCompact(e, a, aud, 0, 0, VPROOF, pa, "", au, sv);
+        else NormalPqzToken(t).mtxConfidentialTransfer(e, a, aud, 0, 0, VPROOF, pa, "", au, sv);
     }
 
     function _namedUnshield(address t, bytes32 from, uint256 amount, bytes32 recipient, uint256 seed) internal {
@@ -815,7 +845,7 @@ contract PqzKeysSetup is PqzKeysKit {
     }
 
     /// DEX release 1 on this group's factory, as DeployBase's: env 1 the libraries forge links for this script (GovernanceLib,
-    /// TradeLib) and this factory's two modules (governance, liquidity), then the implementation.
+    /// TradeLib, RoleHolderLevelLib) and this factory's two modules (governance, liquidity), then the implementation.
     function _dexRelease() internal {
         IFactoryToken.Env memory e = f.dexEnvOf(1);
         address[] memory ms = new address[](2);
@@ -827,10 +857,11 @@ contract PqzKeysSetup is PqzKeysKit {
             bytes.concat(type(SCaaSDexLiquidityModule).creationCode, abi.encode(address(fp), bytes(""))),
             "pqzkeys-dex-liq"
         );
-        address[] memory l = new address[](4);
-        bytes32[] memory h = new bytes32[](4);
-        (l[0], l[1], l[2], l[3]) = (address(GovernanceLib), address(TradeLib), ms[0], ms[1]);
-        for (uint256 i; i < 4; ++i) {
+        address[] memory l = new address[](5);
+        bytes32[] memory h = new bytes32[](5);
+        (l[0], l[1], l[2], l[3], l[4]) =
+        (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib), ms[0], ms[1]);
+        for (uint256 i; i < 5; ++i) {
             h[i] = l[i].codehash;
         }
         (e.libs, e.libCodeHashes) = (l, h);
@@ -1166,7 +1197,7 @@ contract PqzKeysSetup is PqzKeysKit {
             _neg(
                 a2,
                 t,
-                abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, VPROOF, _pqStub(), "", none)),
+                abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, 0, 0, 0, VPROOF, _pqStub(), "", none)),
                 IPqzToken.OpUnsupported.selector,
                 string.concat(_label(t), ": op 7 with the opening on")
             );
@@ -1272,11 +1303,12 @@ contract PqzKeysSetup is PqzKeysKit {
     function _audited1(address t, uint256 seed) internal returns (bytes32 ref) {
         IPqzToken.PqzTransferArgs memory a = _op1(t, bob, uaM, seed);
         (a.vAuditor, a.openingAuditor) = (_blob(seed + 5, PqzCt.V), _opening(seed + 6));
-        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, 0);
-        IUARegistry.UASig memory au = _auth(t, bob, 1, st);
+        bytes32 aud = _namedAud(t, a.vAuditor.length != 0);
+        bytes memory st = NormalPqzToken(t).transferSingleStatement(a, aud, 0, 0, 0);
+        IUARegistry.UASig memory au = _auth(t, bob, 1, st, aud);
         IPqzToken.PqzSignedVerdict memory sv = _sv(t, st);
         vm.broadcast(k2);
-        ref = IPqzToken(t).mtxConfidentialTransferSingle(a, VPROOF, au, "", sv);
+        ref = IPqzToken(t).mtxConfidentialTransferSingle(a, aud, 0, 0, VPROOF, au, "", sv);
     }
 
     /// `holder` (bob, or the msig with bob's member signature) names `next` at `epoch` through the router, with `next`'s consent
@@ -1483,7 +1515,7 @@ contract PqzKeysSetup is PqzKeysKit {
         (c.name, c.symbol, c.decimals, c.admin) = ("Onchain PQZ regulated", "oPQR", 6, _pad(a1));
         c.features = 1 << GovernanceBits.PAYABLE | 1 << GovernanceBits.FREEZE | 1 << GovernanceBits.FORCE | 1
             << GovernanceBits.PAUSE | 1 << GovernanceBits.RECORD | 1 << GovernanceBits.OPERATOR_TRANSFER;
-        (c.roles.issuer, c.roles.compliance) = (_pad(address(fA)), _pad(address(fB))); // contracts (RoleNotContract)
+        (c.roles.issuer, c.roles.compliance) = (_pad(address(fA)), _pad(address(fB))); // contracts (any holder at level 0, CTR-GOV-0038)
         c.reg.termsHash = keccak256("onchain pqzkeys terms");
         c.conf = _conf(true, false);
         if (kind == 12) {

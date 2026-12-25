@@ -11,7 +11,7 @@ hidden credit stays shielded); `ledger-public-deposit-unscaled` moves `denominat
 
 POOL = "smartcontracts/evm/src/pqz/pool/"
 T = "test/pqz/pool/invariant/PqzPoolLedger.t.sol"
-P2 = "            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);\n"
+P2 = "            (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);\n"
 
 
 def m(name, edits, test):

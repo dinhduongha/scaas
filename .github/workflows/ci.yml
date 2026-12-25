@@ -174,7 +174,7 @@
 #                          app-core,arweave,vectors --test arweave; cargo test --locked --lib --features <the same>,native-networks,raw-native;
 #                          cargo test --locked --features <the same>,vectors --test pqchat_keys --test app_core_vault_rows (the test feature alone: a vectors build refuses
 #                          scaas-ua key handles until a test unlocks them); cargo clippy --locked --all-targets --features <the same>,vectors,native-networks,raw-native -- -D warnings; per PQZ set
-#                          (n2048-kmax1024, n2560-kmax16384, n2816-kmax65536): cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-<set> --test sets;
+#                          (n2048-kmax1024, n2560-kmax16384, n2816-kmax65536): cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-<set> --test sets; at n2816-kmax65536 also --lib …::a_set_without_a_pool_has_no_proof_bound;
 #                          cargo test --locked --test feature_tree (the e2e on anvil, 6 GB, stays the local gate sdk-e2e); the shared UniFFI
 #                          surface of every UniFFI language (review T26 C-8, C-9): cargo clippy --all-targets with <the UniFFI set>,uniffi and
 #                          ,sync-api, each with user-profile (review R2-D-2); cargo test --test binding with each (user-profile too), cargo
@@ -2429,6 +2429,9 @@ jobs:
           for s in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do
             cargo test --locked --no-default-features --features "vault,account,wallet,pqz,pqz-set-$s" --test sets
           done
+          # the set without a pool has no proof bound: the one arm of the pool's price table no other set reaches
+          cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-n2816-kmax65536 --lib confidential::pqz_pool::price::tests::a_set_without_a_pool_has_no_proof_bound -- --exact | tee "$RUNNER_TEMP/no-pool.txt"
+          grep -q '^test result: ok. 1 passed' "$RUNNER_TEMP/no-pool.txt"
       - name: one PQZ set in the feature tree
         run: cargo test --locked --test feature_tree
       # the shared UniFFI surface of every UniFFI language, whichever cells bindings/langs enables (review T26 C-9: it ran in

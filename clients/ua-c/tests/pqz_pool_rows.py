@@ -175,6 +175,9 @@ class PqzPoolRows:
                 self.X.free("poolTypedVerifyRequest", {k: r[k] for k in ("domain", "class", "requestId", "request")})
             )
             self.assertEqual(o["digest"], r["digest"], r["name"])
+        for r in s["verifyWire"]:
+            o = self.ok(self.X.free("poolRequestId", {"request": r["request"]}))
+            self.assertEqual(o["requestId"], r["requestId"], r["name"])
         base = {r["name"]: r for r in s["verifyRequests"]}
         for r in s["verifyRefusals"]:
             q = {
@@ -188,8 +191,8 @@ class PqzPoolRows:
             q = {**base[r["of"]]["request"], r["field"]: r["value"]}
             o = self.ok(self.X.free("poolRequestId", {"request": q}))
             self.assertEqual(o["requestId"], r["requestId"], r["field"])
-        n = [len(s[k]) for k in ("custody", "verifyRequests", "verifyRefusals", "verifyIds")]
-        self.assertEqual(n, [14, 9, 3, 11])
+        n = [len(s[k]) for k in ("custody", "verifyRequests", "verifyRefusals", "verifyIds", "verifyWire")]
+        self.assertEqual(n, [14, 9, 3, 11, 17])
 
     def test_typed_ops_and_payment_rows(self):
         ops = json.loads((VEC / "typed" / "typed_ops.json").read_text())["ops"]

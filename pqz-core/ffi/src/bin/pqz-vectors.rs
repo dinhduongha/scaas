@@ -338,7 +338,8 @@ fn with_id(stmt: &[u8], id: &Word) -> Vec<u8> {
 
 const PQZ_AUTH_TYPE: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,\
+bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)";
 const EIP712_DOMAIN_TYPE: &[u8] = b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
 
 /// The bytes a row's `auth_digest` binds as its proof (`auth_proof`): `PqzAuth.proofHash` (ARCH-POS-0033, owner 2026-11-30) is
@@ -346,9 +347,14 @@ const EIP712_DOMAIN_TYPE: &[u8] = b"EIP712Domain(string name,string version,uint
 /// statement or a zero word instead is caught.
 const AUTH_PROOF: &[u8] = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof)";
 
+/// The named auditor a row with the auditor copies signs (ABS-0010): `auditorUA` = keccak256 of this string,
+/// `auditorKeyVersion` 7, `auditorCheck` 2, three distinct values the statement does not hold; without the copies all
+/// three are 0.
+const AUTH_AUDITOR: &[u8] = b"pqz-vectors: PqzAuth.auditorUA";
+
 /// The typed `PqzAuth` of a debit statement (typed-signing TS-D19, TS-D20; the token's `PqzCore.authDigest`): hashStruct =
-/// typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(AUTH_PROOF), under
-/// the token's EIP-712 domain, whose chainId, verifyingContract and salt (chainUid) are the statement's own words 2, 3 and 16.
+/// typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(AUTH_PROOF), the
+/// named auditor's three words ([`AUTH_AUDITOR`], by the header's auditorOn), under the token's EIP-712 domain, whose chainId, verifyingContract and salt (chainUid) are the statement's own words 2, 3 and 16.
 fn auth_digest(op: u8, stmt: &[u8]) -> Word {
     let domain = keccak(&[
         &keccak(&[EIP712_DOMAIN_TYPE]),
@@ -360,12 +366,19 @@ fn auth_digest(op: u8, stmt: &[u8]) -> Word {
     ]);
     let mut o = [0u8; 32];
     o[31] = op;
+    let mut auditor = [0u8; 96];
+    if stmt[479] == 1 {
+        auditor[..32].copy_from_slice(&keccak(&[AUTH_AUDITOR]));
+        auditor[63] = 7;
+        auditor[95] = 2;
+    }
     let h = keccak(&[
         &keccak(&[PQZ_AUTH_TYPE]),
         &o,
         &stmt[..640],
         &keccak(&[&stmt[640..]]),
         &keccak(&[AUTH_PROOF]),
+        &auditor,
     ]);
     keccak(&[b"\x19\x01", &domain, &h])
 }
@@ -4183,7 +4196,8 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
              a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in \
              bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the \
              typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a \
-             fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the \
+             fixed string, not a proof; with auditorOn 1 auditorUA = keccak256(pqz-vectors: PqzAuth.auditorUA), auditorKeyVersion 7, \
+             auditorCheck 2, else 0, 0, 0) under the token's domain (name SCaaS PqzToken, version 1, the \
              header's chainId, token, chainUid as salt); transfers: \
              entryRef, bundle_bytes / bundle_keccak of R = salt || P(u) || P(v_t) || [P(v_a)] || toUA, every part in the \
              stored form (P46): transferCiphertextHash's preimage (CTR-PQZ-23).",

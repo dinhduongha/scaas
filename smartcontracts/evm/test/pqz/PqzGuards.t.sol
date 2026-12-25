@@ -16,6 +16,10 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// A registry frame that runs out of gas: `INVALID` spends all the gas it was given and reverts with no data.
 contract OutOfGas {

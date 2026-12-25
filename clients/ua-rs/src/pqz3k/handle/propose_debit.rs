@@ -4,7 +4,7 @@
 //! tokens the contract verifies no proof, so a cosigner does: it rebuilds the statement from its own reads, verifies the proof,
 //! checks the leg and its openings from the leg seed, sees every term, and only then signs its slot. It uses no secret of the
 //! group. That the credits folded in are good stays the proposer's word. UNAUDITED.
-use super::debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
+use super::debit::{named, Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 use super::propose::{cosign, opened, Wiped};
 use super::roll::opening_token;
 use super::OUTCOMES_NOT_CHECKED_HERE;
@@ -319,7 +319,8 @@ impl PqzKeyHandle {
                 let seed = self.leased(SEED, |s| leg_seed(s, &d).map_err(Refused::Wallet))?;
                 x.leg_seed = Some(seed);
             }
-            let m = pqz_auth_message(b.op(), b.stmt(), b.proof()).map_err(Refused::Wallet)?;
+            let m = pqz_auth_message(b.op(), b.stmt(), b.proof(), b.auditor())
+                .map_err(Refused::Wallet)?;
             Ok(x.json(self.version, &m))
         })
     }
@@ -443,10 +444,11 @@ impl<'a> DebitProposal<'a> {
             _ => return Err(no()),
         };
 
+        let auditor = named(readers.as_ref().and_then(|(_, a)| *a));
         let t = total(read, p, shield_in)?;
         let given = (&x.own_tag, &x.memo[..], &x.openings[..]);
         let stmt = rebuilt(&h, &kind, read.pk, &t, &d, given).ok_or_else(no)?;
-        let m = pqz_auth_message(op, &stmt, &x.proof).map_err(Refused::Wallet)?;
+        let m = pqz_auth_message(op, &stmt, &x.proof, &auditor).map_err(Refused::Wallet)?;
         if stmt != x.stmt || *v != *Wiped(x.json(read.key_version, &m)) {
             return Err(no());
         }

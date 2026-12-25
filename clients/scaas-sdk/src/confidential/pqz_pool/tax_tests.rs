@@ -65,7 +65,7 @@ const FULL: TaxForm = TaxForm {
     envelopes: 0,
     reference: false,
     proof_store: 0,
-    epoch: 0,
+    auditor_word: false,
     signer: 0,
     credits: 0,
     materialised: false,
@@ -304,6 +304,7 @@ async fn the_job_names_its_contract() {
     let url = fake_chain::serve(fake_chain::fake()).await;
     let node = NodeClient::new(scaas_rpc::NodeList::from_urls(&[url]).unwrap()).unwrap();
     let op = job(&format!("0x{}", "a3".repeat(20)), json!({}));
+    assert_eq!(op["contract"], "pqz");
     let r = node.submit_op_at(0, 31337, &op).await.unwrap();
     assert!(matches!(r, NodeOutcome::Queued { .. }), "{r:?}");
     let mut bare = op;

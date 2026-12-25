@@ -18,6 +18,7 @@ import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {nid} from "../helpers/Ids.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
 
 /// T2: tầng 2 `WrappedToken` — wrap/unwrap/reserve, tỉ lệ, làm tròn (TW2 §5, R133, R134, R137, R143).
 contract Tier2Test is V2Fixture {
@@ -259,6 +260,19 @@ contract Tier2Test is V2Fixture {
         this.initExt(_one(u), d);
     }
 
+    /// An EOA holds bit 3 from the seat; the same grant is refused at levels 1 and 2.
+    function _eoaRateAdmin(IGovernance t) internal {
+        assertTrue(t.hasRole(3, nid(bob)));
+        bytes32 u = EnvKit.codeUidOf(address(t));
+        vm.startPrank(wrapperOwner);
+        for (uint8 l = 1; l < 3; ++l) {
+            t.setRoleHolderLevel(l, u);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), bob));
+            t.grantRole(3, nid(bob), u);
+        }
+        vm.stopPrank();
+    }
+
     function test_initRefusals() public {
         Rate memory f = _fixedRate();
         bytes4 inv = IWrappedToken.UnderlyingInvalid.selector;
@@ -280,13 +294,9 @@ contract Tier2Test is V2Fixture {
         c.rateDelay = 7 days;
         bytes memory cfgErr = abi.encodeWithSelector(IWrappedToken.RateConfigInvalid.selector);
         _refuse(address(usdc), 1, 1, c, cfgErr);
-        // adjustable: admin must have code, delay [2d, 30d], step [1, 1000]
-        _refuse(
-            address(usdc),
-            1,
-            1,
-            _adjustable(bob),
-            abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), bob)
+        // adjustable: any rate admin at creation (level 0, CTR-GOV-0038), delay [2d, 30d], step [1, 1000]
+        _eoaRateAdmin(
+            IGovernance(this.initExt(_one(address(usdc)), _singleInit(address(usdc), 6, 1, 1, _adjustable(bob))))
         );
         address adm = address(new RateAdminForwarder());
         c = _adjustable(adm);

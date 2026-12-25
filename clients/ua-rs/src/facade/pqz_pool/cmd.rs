@@ -210,7 +210,17 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolSignRagequitHandoff",
         FREE,
         SIGNERS,
-        &["domain", "op", "stmt", "proof", "shown", "by"],
+        &[
+            "token",
+            "domain",
+            "creator",
+            "leaf",
+            "readsAgreed",
+            "op",
+            "proof",
+            "shown",
+            "by",
+        ],
     ),
     c(
         "poolSignAspRoot",
@@ -1926,10 +1936,15 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
         })?),
         "poolSignRagequitHandoff" => signature_json(&with_by(h, f.v("by")?, |by| {
             sign_ragequit_handoff(
-                &domain(&f)?,
-                f.v("op")?,
-                &f.hex("stmt")?,
-                &f.hex("proof")?,
+                &PqzPoolHandoffArgs {
+                    token: &token(&f)?,
+                    domain: &domain(&f)?,
+                    creator: f.bool("creator")?,
+                    leaf: elem(&f, "leaf")?,
+                    reads_agreed: f.bool("readsAgreed")?,
+                    op: f.v("op")?,
+                    proof: &f.hex("proof")?,
+                },
                 &ragequit_shown(&f)?,
                 by,
             )

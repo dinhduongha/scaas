@@ -127,7 +127,7 @@ library PqzPoolWithdrawLib {
         if (l.config.ragequitMode == 1) s.vMemo = [uint64(w.vMemo.w0 >> 192), uint64(w.vMemo.w0 >> 128)];
         PqzCore.PqzStorage storage c = PqzCore.$();
         bytes32 ref = _creditPayout(w.recipient, w.recipientKeyVersion, w.salt, out, w.nullifier, c.auditorEpoch);
-        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);
+        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
         l.spendKey.push(k);
         l.spendEvent.push(1);
         c.totalShielded -= w.fee;
@@ -245,7 +245,7 @@ library PqzPoolWithdrawLib {
         PqzPoolStore.Spend storage s = l.spends[k];
         bytes32 ref = _creditPayout(r.recipient, b.recipientKeyVersion, s.salt, out, b.nullifier, r.auditorEpoch);
         PqzCore.PqzStorage storage c = PqzCore.$();
-        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);
+        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorMeta[ref].epoch);
         r.consumed = true;
         l.spendKey.push(k);
         l.spendEvent.push(5);
@@ -347,8 +347,8 @@ library PqzPoolWithdrawLib {
     ///      fields as received (the stored form): `R ‖ P(v_f) ‖ tail`, on an opening token `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
     ///      tail`, `R = salt ‖ P(u ‖ vRecipient) ‖ [P(vAuditor)] ‖ to`, the sender-only `P(u_f)`, `P(v_f)` and `ownTag` zero at
     ///      full width, `tail = ownTag ‖ be64(kv) ‖ [be64(auditor's version)] ‖ u8(1 + a)`; `entryRef =
-    ///      keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, `entryPtr[entryRef]` the blob, the auditor
-    ///      epoch as op 1 records it; one pending slot of `(to, kv)` and `Credited`, as op 1's. `epoch`: the auditor copy's
+    ///      keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, `entryPtr[entryRef]` the blob, the shared
+    ///      auditor and its epoch as op 1 records them (ABS-0008, ABS-0009); one pending slot of `(to, kv)` and `Credited`, as op 1's. `epoch`: the auditor copy's
     ///      epoch (the current one; step B's the step-A record's, PQP-0028), its auditor `PqzCore.auditorAt(epoch)`.
     function _creditPayout(
         bytes32 to,
@@ -363,7 +363,7 @@ library PqzPoolWithdrawLib {
         PqzCore._credit(to, kv, ptr, 16, 16 + PqzCt.PKP, ref);
         PqzCore.PqzStorage storage s = PqzCore.$();
         s.entryPtr[ref] = ptr;
-        if (s.auditorMode != ZetherTypes.AuditorMode.NONE && epoch != 0) s.entryAuditorEpoch[ref] = epoch;
+        if (s.auditorMode != ZetherTypes.AuditorMode.NONE) PqzCore._recordShared(ref, epoch, 0);
     }
 
     /// @dev `_creditPayout`'s op blob, written by SSTORE2.

@@ -22,6 +22,7 @@ fn class(id: u8, rate_min_ppm: u32, floor: u64, rate_max_ppm: u32, cap: u64) -> 
     TaxClassView {
         id,
         retired: false,
+        mode: Some(1),
         rate_min_ppm,
         floor,
         rate_max_ppm,

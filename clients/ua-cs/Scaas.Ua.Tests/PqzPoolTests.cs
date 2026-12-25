@@ -178,7 +178,9 @@ public partial class PoolTests
             var q = Merge(by[S(r!["of"])]["request"]!, O((S(r["field"]), r["value"])));
             Eq(S(r["field"]), QOk("poolRequestId", O(("request", q)))["requestId"], r["requestId"]);
         }
-        Assert.Equal((14, 9, 3, 11), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count, Rows(s["verifyIds"]).Count));
+        foreach (var r in Rows(s["verifyWire"]))
+            Eq(S(r!["name"]), QOk("poolRequestId", Pick(r, "request"))["requestId"], r["requestId"]);
+        Assert.Equal((14, 9, 3, 11, 17), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count, Rows(s["verifyIds"]).Count, Rows(s["verifyWire"]).Count));
     }
 
     [Fact]

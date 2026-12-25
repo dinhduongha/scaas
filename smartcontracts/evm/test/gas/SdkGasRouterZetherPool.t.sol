@@ -19,7 +19,7 @@ import {sgReadKey} from "./SdkGasOps.sol";
 /// zether-pool L2 Task 32 Step 1 (review R2-2, ZAP-0080's exclusion row, CTR-GOV-0034): the relayed `mtxZetherPoolExclude`
 /// through the merged `GovernanceRouter` into the real token's `poolExclude`, replacing Part S's router-and-stub rows. The
 /// token is `PoolExcludeBase`'s X (kind 10, `CREATOR`, `CHAIN_DERIVED`, three deposits in the association tree). Bit 5
-/// takes any holder (CTR-GOV-0038; `PoolExclude.t.sol` runs an EOA and a single-key UA). Measured here: the
+/// takes any holder at role-holder level 0 (CTR-GOV-0038; `PoolExclude.t.sol` runs an EOA and a single-key UA). Measured here: the
 /// granted ERC-1271 wallet whose owner is an ECDSA key (variant `zetherpool1271`), a fresh lane and a used one; the `msig`
 /// holder is not measured (no `msig` kind in the pool fixture's registry). Each row excludes label 0 with the tree's current
 /// siblings at fee 0, its own transaction (`poolGasSplit`: regular and state apart, pinned in

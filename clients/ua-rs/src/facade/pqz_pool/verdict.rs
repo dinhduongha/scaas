@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The verifier request of an `OFFCHAIN` token and the assembly of a verdict (pqz-pool L3 Task 21; PQP-0113, PQP-0104, PQP-0099,
 //! VS-0002, VS-0003, VS-0007). A `PqzVerifyRequest` admits a request to a verifier and authorizes nothing on chain; it is signed
-//! under its own purpose by [`sign_verify_request`] alone, for the entries `requestSig` authenticates (every other entry is
-//! `Argument`):
+//! under its own purpose by [`sign_verify_request`] alone, for the entries `requestSig` authenticates. A debit, the pool's step 1 and
+//! a ragequit carry the operation's own `pqzAuth` or `poolAuth`: they have a `requestId` and an ABI form here, and nothing to sign
+//! (`Argument`). The subjects:
 //!
 //! ```text
 //! step 2                       poolNoteIn    the deposit record's depositor
@@ -22,7 +23,7 @@ use super::derive::Elem;
 use super::exit::{link_hash, link_statement, LinkParts};
 use super::keys::PqzPoolSpend;
 use super::link::PqzPoolLinkAuditor;
-use super::request::{agreed, key_on_record, PqzPoolToken};
+use super::request::{agreed, instance, key_on_record, PqzPoolToken};
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::verify::{disclosed, verified};
 use super::withdraw::{
@@ -44,7 +45,7 @@ use crate::wallet::{
 };
 use crate::Domain;
 use pqz_ffi::stmt::{max_proof, u64_word, MAX_INPUT};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 type Word = [u8; 32];
 
@@ -59,50 +60,70 @@ pub enum PqzPoolVerifyClass {
     Disclose,
 }
 
-/// VS-0003's map: the entry, its class, its op byte (a disclosure's follows its kind) and its `<Args>` (`wallet::entries`).
-const MAP: [(&str, PqzPoolVerifyClass, u8, &str); 7] = [
-    (
-        "mtxPoolDepositComplete",
-        PqzPoolVerifyClass::NoteIn,
-        8,
-        "PqzVerifyNoteIn",
-    ),
-    (
-        "mtxPoolWithdraw",
-        PqzPoolVerifyClass::NoteOut,
-        9,
-        "PqzVerifyWithdraw",
-    ),
-    (
-        "mtxPoolWithdrawStepA",
-        PqzPoolVerifyClass::NoteOut,
-        9,
-        "PqzVerifyStepA",
-    ),
-    (
-        "mtxPoolWithdrawHidden",
-        PqzPoolVerifyClass::NoteOut,
-        10,
-        "PqzVerifyHidden",
-    ),
-    (
-        "mtxPoolWithdrawStepB",
-        PqzPoolVerifyClass::NoteOut,
-        11,
-        "PqzVerifyStepB",
-    ),
-    (
-        "mtxPoolLink",
-        PqzPoolVerifyClass::NoteOut,
-        14,
-        "PqzVerifyLink",
-    ),
-    (
-        "verifyTransferAmount",
-        PqzPoolVerifyClass::Disclose,
-        0,
-        "PqzVerifyDisclose",
-    ),
+/// What authenticates an entry's request (VS-0003).
+#[derive(Clone, Copy)]
+enum Auth {
+    /// the operation's own `pqzAuth`: a debit or the pool's step 1
+    Pqz,
+    /// the operation's own `poolAuth`: a ragequit
+    Pool,
+    /// a `PqzVerifyRequest`, made here: its class and the entry's op byte (a disclosure's follows its kind)
+    Request(PqzPoolVerifyClass, u8),
+}
+impl Auth {
+    fn field(self) -> &'static str {
+        match self {
+            Auth::Pqz => "pqzAuth",
+            Auth::Pool => "poolAuth",
+            Auth::Request(..) => "requestSig",
+        }
+    }
+}
+
+/// One row of VS-0003's map.
+struct Entry {
+    name: &'static str,
+    auth: Auth,
+    /// Its `<Args>` (VS-0007; `wallet::entries`): a pool entry's statement view's parameters, a debit's argument struct.
+    args: &'static str,
+    /// The fields of `op` it names beside `entry` and `args`; any other is refused, and zero in the ABI form (VS-0001).
+    named: &'static [&'static str],
+}
+const fn e(
+    name: &'static str,
+    auth: Auth,
+    args: &'static str,
+    named: &'static [&'static str],
+) -> Entry {
+    Entry {
+        name,
+        auth,
+        args,
+        named,
+    }
+}
+const BINDING: &[&str] = &["binding"];
+const fn out(op: u8) -> Auth {
+    Auth::Request(PqzPoolVerifyClass::NoteOut, op)
+}
+#[rustfmt::skip]
+static MAP: [Entry; 16] = [
+    e("mtxConfidentialTransferSingle", Auth::Pqz, "PqzTransferArgs", BINDING),
+    e("mtxConfidentialTransferSingleCompact", Auth::Pqz, "PqzTransferArgs", BINDING),
+    e("mtxConfidentialTransfer", Auth::Pqz, "PqzMultiArgs", BINDING),
+    e("mtxConfidentialTransferCompact", Auth::Pqz, "PqzMultiArgs", BINDING),
+    e("mtxConfidentialPayWithTax", Auth::Pqz, "PqzPayWithTaxArgs", BINDING),
+    e("mtxUnshield", Auth::Pqz, "PqzBurnArgs", &["binding", "amount", "recipient"]),
+    e("mtxUnshieldUnwrap", Auth::Pqz, "PqzBurnArgs", &["binding", "unwrap"]),
+    e("mtxPoolDepositHidden", Auth::Pqz, "PqzVerifyDepositHidden", BINDING),
+    e("mtxPoolRagequit", Auth::Pool, "PqzVerifyRagequit", &[]),
+    e("mtxPoolDepositComplete", Auth::Request(PqzPoolVerifyClass::NoteIn, 8), "PqzVerifyNoteIn", &[]),
+    e("mtxPoolWithdraw", out(9), "PqzVerifyWithdraw", &[]),
+    e("mtxPoolWithdrawStepA", out(9), "PqzVerifyStepA", &[]),
+    e("mtxPoolWithdrawHidden", out(10), "PqzVerifyHidden", &[]),
+    e("mtxPoolWithdrawStepB", out(11), "PqzVerifyStepB", &[]),
+    e("mtxPoolLink", out(14), "PqzVerifyLink", &[]),
+    e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
 /// `PqzVerifyRequestWire`'s authentication fields, zeroed in `requestId`.
 const AUTH: [&str; 3] = ["pqzAuth", "poolAuth", "requestSig"];
@@ -124,10 +145,8 @@ const FIELDS: [(&str, Option<&str>); 11] = [
 /// A request's parts, its field names checked: every field but the authentication's, and no unknown one (VS-0001).
 struct Parts<'a> {
     r: &'a Value,
-    class: PqzPoolVerifyClass,
-    entry: &'static str,
-    op: u8,
-    abi: &'static str,
+    of: &'static Entry,
+    op: &'a Map<String, Value>,
     args: &'a Value,
     stmt: Vec<u8>,
     proof: Vec<u8>,
@@ -143,13 +162,13 @@ impl<'a> Parts<'a> {
         let o = r.as_object().ok_or(Error::Argument)?;
         let known = |k: &str| AUTH.contains(&k) || FIELDS.iter().any(|f| f.0 == k);
         let op = r.get("op").and_then(Value::as_object);
-        // no entry of the map names `binding`, `amount`, `recipient` or `unwrap`
-        let op = op.filter(|x| x.len() == 2).ok_or(Error::Argument)?;
+        let op = op.ok_or(Error::Argument)?;
         let name = op.get("entry").and_then(Value::as_str);
-        let (entry, class, byte, abi) = *MAP
-            .iter()
-            .find(|m| Some(m.0) == name)
-            .ok_or(Error::Argument)?;
+        let of = MAP.iter().find(|m| Some(m.name) == name);
+        let of = of.ok_or(Error::Argument)?;
+        if op.len() != 2 + of.named.len() || of.named.iter().any(|n| !op.contains_key(*n)) {
+            return Err(Error::Argument);
+        }
         // an atom left out would be encoded as 0
         let missing = FIELDS.iter().any(|f| r.get(f.0).is_none_or(Value::is_null));
         if missing
@@ -160,43 +179,55 @@ impl<'a> Parts<'a> {
         }
         Ok(Parts {
             r,
-            class,
-            entry,
-            op: byte,
-            abi,
+            of,
+            op,
             args: op.get("args").ok_or(Error::Argument)?,
             stmt: bytes(r, "statement")?,
             proof: bytes(r, "proof")?,
         })
     }
 
+    /// The class and the op byte of an entry `requestSig` authenticates; `Argument` for one with a signature of its own.
+    fn class(&self) -> Result<(PqzPoolVerifyClass, u8)> {
+        match self.of.auth {
+            Auth::Request(c, op) => Ok((c, op)),
+            Auth::Pqz | Auth::Pool => Err(Error::Argument),
+        }
+    }
+
     /// VS-0002: `keccak256(abi.encode(PqzVerifyRequestWire))`, the three `UASig`s empty.
     fn id(&self) -> Result<Word> {
+        Ok(crate::keccak256(&self.wire(None)?))
+    }
+
+    /// `abi.encode(PqzVerifyRequestWire)` (VS-0007), `sig` (a `UASig`'s tuple) in the entry's own authentication field.
+    fn wire(&self, sig: Option<&[u8]>) -> Result<Vec<u8>> {
         let zero: Value = to_hex(&[0; 32]).into();
         let unwrap =
             json!({"underlying": to_hex(&[0; 20]), "recipient": zero, "amount": 0, "minOut": 0});
+        // a field the entry does not name is not there (`of`)
+        let named = |k: &str, or| self.op.get(k).unwrap_or(or);
         let op = abi_encode(
             &[
                 "string",
-                self.abi,
+                self.of.args,
                 "bytes32",
                 "uint256",
                 "bytes32",
                 "PqzVerifyUnwrap",
             ],
             &[
-                &self.entry.into(),
+                &self.of.name.into(),
                 self.args,
-                &zero,
-                &0.into(),
-                &zero,
-                &unwrap,
+                named("binding", &zero),
+                named("amount", &0.into()),
+                named("recipient", &zero),
+                named("unwrap", &unwrap),
             ],
         )?;
         let (mut stmt, mut proof) = (vec![], vec![]);
         abi_bytes(&mut stmt, &self.stmt);
         abi_bytes(&mut proof, &self.proof);
-        let empty_sig = [96, 128, 160, 0, 0, 0].map(u64_word).concat();
         let head = 32 * (FIELDS.len() + AUTH.len());
         let (mut out, mut tail) = (u64_word(32).to_vec(), vec![]);
         let mut dynamic = [op, stmt, proof].into_iter();
@@ -209,12 +240,14 @@ impl<'a> Parts<'a> {
                 }
             }
         }
-        for _ in AUTH {
+        let empty = empty_sig();
+        for name in AUTH {
             out.extend(u64_word((head + tail.len()) as u64));
-            tail.extend(&empty_sig);
+            let own = sig.filter(|_| name == self.of.auth.field());
+            tail.extend(own.unwrap_or(&empty));
         }
         out.extend(tail);
-        Ok(crate::keccak256(&out))
+        Ok(out)
     }
 
     /// The `PqzVerifyRequest` in the token's domain, which the request's own chain and token must be.
@@ -233,6 +266,11 @@ impl<'a> Parts<'a> {
     }
 }
 
+/// An empty `UASig`'s ABI tuple.
+fn empty_sig() -> Vec<u8> {
+    [96, 128, 160, 0, 0, 0].map(u64_word).concat()
+}
+
 /// An EVM address as its native id, and as an ABI word.
 fn native(a: &[u8; 20]) -> Word {
     let mut w = [0; 32];
@@ -240,14 +278,35 @@ fn native(a: &[u8; 20]) -> Word {
     w
 }
 
-/// VS-0002's `requestId` of a request by its named fields (VS-0001's JSON): every field bound but its authentication, which may be
-/// there or not. `Argument` for an unknown field, one missing, or an entry `requestSig` does not authenticate.
+/// VS-0002's `requestId` of a request by its named fields (VS-0001's JSON), of every entry of VS-0003's map: every field bound but
+/// its authentication, which may be there or not. `Argument` for an unknown field, one missing (a debit's `op.binding` among them,
+/// 0 in a direct call), one its entry does not name, or an entry outside the map.
 pub fn pqz_request_id(request: &Value) -> Result<[u8; 32]> {
     Parts::of(request)?.id()
 }
 
+/// VS-0007's binary form of a whole request, what an endpoint takes as `application/x-scaas-pqzv-abi`: [`pqz_request_id`]'s fields
+/// and the entry's authentication (`pqzAuth` of a debit or step 1, `poolAuth` of a ragequit, `requestSig` of any other), a `UASig` by
+/// its named fields. It encodes; it checks no signature. `Argument` as [`pqz_request_id`], and for that authentication missing, empty
+/// or beside another, or of more than 16 slots at a level.
+pub fn pqz_request_abi(request: &Value) -> Result<Vec<u8>> {
+    let p = Parts::of(request)?;
+    let own = p.of.auth.field();
+    if AUTH.iter().any(|n| *n != own && request.get(*n).is_some()) {
+        return Err(Error::Argument);
+    }
+    let sig = abi_encode(&["UASig"], &[request.get(own).ok_or(Error::Argument)?])?;
+    // the tuple alone, without the offset of a lone dynamic value
+    let sig = sig.get(32..).ok_or(Error::InternalFault)?;
+    if sig == empty_sig() {
+        return Err(Error::Argument);
+    }
+    p.wire(Some(sig))
+}
+
 /// The `PqzVerifyRequest` of `request` sent as class `class` under `request_id`, for a reader of one (never signed from here).
-/// `Argument` for an id its content does not recompute, a class that is not its entry's, another chain or token.
+/// `Argument` for an id its content does not recompute, a class that is not its entry's (an entry with a signature of its own has none),
+/// another chain or token.
 pub fn verify_request_typed_data(
     domain: &PqzPoolDomain,
     class: PqzPoolVerifyClass,
@@ -256,7 +315,7 @@ pub fn verify_request_typed_data(
 ) -> Result<TypedData> {
     let p = Parts::of(request)?;
     let id = p.id()?;
-    if id != *request_id || class != p.class {
+    if id != *request_id || class != p.class()?.0 {
         return Err(Error::Argument);
     }
     p.typed_data(domain, &id)
@@ -440,7 +499,7 @@ impl PqzPoolVerifyOf<'_> {
         let h = Hash::of(t)?;
         let relayer = |op: &Value| encode_atom("address", op.get("relayer")).map(Some);
         let nf = |op: &Value| digest_elem(op.get("nullifier").ok_or(Error::Argument)?);
-        let (stmt, relayer, party) = match (p.entry, self) {
+        let (stmt, relayer, party) = match (p.of.name, self) {
             (
                 "mtxPoolDepositComplete",
                 PqzPoolVerifyOf::NoteIn {
@@ -548,7 +607,7 @@ impl PqzPoolVerifyOf<'_> {
             _ => return Err(Error::Argument),
         };
         Ok(Rebuilt {
-            op: p.op,
+            op: p.class()?.1,
             stmt,
             relayer,
             party,
@@ -609,6 +668,15 @@ impl PqzPoolPayoutWords<'_> {
     }
 }
 
+/// `e`, a refusal without a name of its own as `name`; a fault stays one.
+fn named(e: Error, name: Error) -> Error {
+    if e == Error::Argument {
+        name
+    } else {
+        e
+    }
+}
+
 /// `t` in `(now, now + max]` and a multiple of 60 (VS-0004, PQP-0105).
 fn in_time(t: u64, now: u64, max: u64) -> bool {
     now < t && t <= now.saturating_add(max) && t.is_multiple_of(60)
@@ -617,10 +685,13 @@ fn in_time(t: u64, now: u64, max: u64) -> bool {
 /// The signature of the `PqzVerifyRequest` of `request` (VS-0001's named fields) by its subject (module doc). `of` is what the chain
 /// and the readers' records say of the operation, `registry` the domain a native relayer signs in (an `msig`'s is its signer's).
 ///
-/// Nothing signed: `Argument` for reads not agreed, a request that does not parse, a proof over its relation's bound (before anything is
-/// hashed), another token, verifier, epoch or a time outside the caps, a statement that is not the one rebuilt, a subject that is not
-/// VS-0003's or not this signer, a proof that does not verify, a step 2 that is not this seed's; `PolicyRefused` for a term that is not
-/// the one shown; `PqzSetMismatch`; `InternalFault` when the verifier could not run; the signer's own codes.
+/// Nothing signed: `HandoffMismatch` for a statement that is not the one rebuilt or of no relation of the pool's, or a step 2 that is
+/// not this seed's (another deposit or leaf); `ProofNotValid` for a proof that is empty, over its relation's bound (before anything is
+/// hashed) or does not verify (PQP-0104); `Argument` for reads not agreed, a request that does not parse, an entry with a signature of
+/// its own, another token, verifier, epoch or a time outside the caps, records no statement is rebuilt from, a subject that is not
+/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzScopedKeyUnsupported`
+/// for a step 2 on an `OFFCHAIN` token whose credit names another key than the one handed; `InternalFault` when the verifier could
+/// not run; the signer's own codes.
 #[allow(clippy::too_many_arguments)]
 pub fn sign_verify_request(
     domain: &PqzPoolDomain,
@@ -637,19 +708,23 @@ pub fn sign_verify_request(
         return Err(Error::Argument);
     }
     let p = Parts::of(request)?;
-    let disclose = p.class == PqzPoolVerifyClass::Disclose;
+    let (class, op) = p.class()?;
+    instance(token)?;
+    let disclose = class == PqzPoolVerifyClass::Disclose;
     let head = |i: usize| {
         let w = p.stmt.get(32 * i..32 * (i + 1));
         w.and_then(|w| <Word>::try_from(w).ok())
-            .ok_or(Error::Argument)
     };
     let most = if disclose {
-        max_proof(&head(1)?)
+        head(1).and_then(|id| max_proof(&id))
     } else {
-        pqz_ffi::pool::max_proof_len(p.op, &head(0)?, &token.pool_psid)
+        head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &token.pool_psid))
     };
-    if p.stmt.len() > MAX_INPUT || p.proof.is_empty() || Some(p.proof.len()) > most {
-        return Err(Error::Argument);
+    // a statement no relation here has bounds no proof
+    let most = most.filter(|_| p.stmt.len() <= MAX_INPUT);
+    let most = most.ok_or(Error::HandoffMismatch)?;
+    if p.proof.is_empty() || p.proof.len() > most {
+        return Err(Error::ProofNotValid);
     }
 
     let digest = p.typed_data(domain, &p.id()?)?.digest()?;
@@ -670,7 +745,7 @@ pub fn sign_verify_request(
 
     let built = of.rebuild(&p, token, domain)?;
     if built.stmt != p.stmt {
-        return Err(Error::Argument);
+        return Err(Error::HandoffMismatch);
     }
     let subject = word(request, "subject")?;
     if (subject != built.party && Some(subject) != built.relayer)
@@ -679,7 +754,7 @@ pub fn sign_verify_request(
         return Err(Error::Argument);
     }
 
-    let note_in = match p.class {
+    let note_in = match class {
         PqzPoolVerifyClass::NoteIn => {
             let n = p.args.get("n").ok_or(Error::Argument)?;
             let leaf = digest_elem(n.get("leaf").ok_or(Error::Argument)?)?;
@@ -688,8 +763,8 @@ pub fn sign_verify_request(
         _ => None,
     };
     let terms = PqzPoolVerifyShown {
-        class: p.class,
-        entry: p.entry,
+        class,
+        entry: p.of.name,
         token: domain.contract,
         verifier: verifier.ua,
         epoch: verifier.epoch,
@@ -698,18 +773,19 @@ pub fn sign_verify_request(
         statement_hash: crate::keccak256(&p.stmt),
         proof_hash: crate::keccak256(&p.proof),
         deposit: note_in.map(|(no, leaf, _)| (no, leaf)),
-        links_recipient: p.class == PqzPoolVerifyClass::NoteOut && subject == built.party,
+        links_recipient: class == PqzPoolVerifyClass::NoteOut && subject == built.party,
         amount_in_clear: disclose,
     };
     if *shown != terms {
         return Err(Error::PolicyRefused);
     }
 
-    if disclose {
-        disclosed(built.op, &p.stmt, &p.proof)?;
+    let valid = if disclose {
+        disclosed(built.op, &p.stmt, &p.proof)
     } else {
-        verified(built.op, &p.stmt, &p.proof)?;
-    }
+        verified(built.op, &p.stmt, &p.proof)
+    };
+    valid.map_err(|e| named(e, Error::ProofNotValid))?;
     if let (
         Some((no, leaf, until)),
         PqzPoolVerifyOf::NoteIn {
@@ -735,9 +811,12 @@ pub fn sign_verify_request(
                     credit,
                     valid_until_block: until,
                 };
-                let own = o.handle.completed(&a, |_, _, _, _, _| Ok(vec![]))?;
+                // one name for every `Argument` of the rebuild: which check failed is not told (ARCH-POS-0013); another key than the
+                // credit's keeps its own, a comparison of public keys
+                let own = o.handle.completed(&a, |_, _, _, _, _| Ok(vec![]));
+                let own = own.map_err(|e| named(e, Error::HandoffMismatch))?;
                 if own.leaf != leaf || own.stmt != p.stmt {
-                    return Err(Error::Argument);
+                    return Err(Error::HandoffMismatch);
                 }
             }
             None if matches!(by, PqzPoolSigner::Ua(_)) => return Err(Error::Argument),

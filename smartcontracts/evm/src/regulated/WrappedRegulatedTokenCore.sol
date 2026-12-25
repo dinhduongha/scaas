@@ -33,10 +33,6 @@ abstract contract WrappedRegulatedTokenCore is WrappedTokenCore, RegulatedBase {
         return GovernanceBits.WRAPPED_ROLES | REG_ROLES;
     }
 
-    function _contractOnlyBits() internal pure override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY;
-    }
-
     /// @notice `WrappedToken`'s pending-rate drop and the regulated mirror sync, each only once the disable applied.
     function _disableFeatureBody(uint8 bit) internal override(RegulatedBase, WrappedTokenCore) {
         _wrapControlsOff(bit); // group 3l

@@ -36,8 +36,8 @@ use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
 use scaas_ua::facade::pqz::{
-    bind_mode, envelope_binding, pqz_auth_message, pqz_set, unwrap_envelope, Mode, PqzEnvelope,
-    Verification, V_BYTES,
+    bind_mode, envelope_binding, pqz_auth_message, pqz_set, unwrap_envelope, Mode, NamedAuditor,
+    PqzEnvelope, Verification, V_BYTES,
 };
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -421,7 +421,10 @@ impl super::Confidential {
                 o.insert("registry".into(), json!(hex(&r.registry)));
                 o.insert("validUntilBlock".into(), json!(d.valid_until_block));
                 o.insert("shieldIn".into(), json!(0));
-                let pk_a = r.auditor.as_ref().map(|a| hex(&a.1));
+                // the copy is the shared auditor's: its UA, the version of the key read and flag 0 are what the payment names
+                // (ABS-0001); a burn reads no auditor and names none
+                let pk_a = r.auditor.as_ref().map(|a| hex(&a.2));
+                let named = r.auditor.as_ref().map_or_else(NamedAuditor::default, |a| NamedAuditor { ua: a.0, key_version: a.1, check: 0 });
                 let (cmd, op, env_word) = match &d.form {
                     Form::Single { to, amount } => {
                         o.insert("toUA".into(), json!(hex(to)));
@@ -557,9 +560,17 @@ impl super::Confidential {
                     .find(|row| row.name == d.name && row.kinds.contains(&"pqz"))
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
-                let vop = super::verdict::verifier_op(entry, &hex(&binding), args.clone(), vop)?;
                 message.insert("from".into(), json!(hex(&ua)));
-                message.insert("args".into(), Value::Object(args));
+                message.insert("args".into(), Value::Object(args.clone()));
+                if !others.is_empty() {
+                    message.insert("auditorUA".into(), json!(hex(&named.ua)));
+                    message.insert("auditorKeyVersion".into(), json!(named.key_version.to_string()));
+                    message.insert("auditorCheck".into(), json!(named.check));
+                    for k in ["auditorUA", "auditorKeyVersion", "auditorCheck"] {
+                        vop.insert(k.into(), message.get(k).cloned().unwrap_or_default());
+                    }
+                }
+                let vop = super::verdict::verifier_op(entry, &hex(&binding), args, vop)?;
                 message.insert("proof".into(), json!(proof));
                 message.insert("accHint".into(), json!("0x"));
                 put_envelope(&mut message, &d.batch, e);
@@ -580,7 +591,7 @@ impl super::Confidential {
                 } else {
                     None
                 };
-                let auth = pqz_auth_message(op, &stmt, &unhex(&proof)?)?;
+                let auth = pqz_auth_message(op, &stmt, &unhex(&proof)?, &named)?;
                 // round 3t (CTR-PQZ-0036): an `OFFCHAIN` debit names its proved fee word for the node
                 let mut extra = Map::new();
                 extra.insert("pqzVerdict".into(), no_verdict());

@@ -77,7 +77,12 @@ fn w20(b: u8) -> Address {
 
 pub fn terms(lo: u32, floor: u64, hi: u32, cap: u64) -> TaxTerms {
     TaxTerms {
-        mode: u8::from(lo != hi || floor != 0 || cap != 0),
+        // PTX-0003's table: T1 one exact rate, T3 a floor alone, T2 the rest
+        mode: match (lo == hi && cap == 0, floor) {
+            (true, 0) => 1,
+            (_, 0) => 2,
+            _ => 3,
+        },
         taxRateLo: lo,
         taxFloor: floor,
         taxRateHi: hi,
@@ -132,12 +137,13 @@ pub fn set_tax_account(c: &Fake, seller: &W, account: &W) {
     answer(c, TOKEN, taxAccountOfCall { seller }, r);
 }
 
-/// The auditor `who` of epoch 1, in mode `mode` (0: none).
+/// The auditor `who` of epoch 1, in mode `mode` (0: none), of a token created with bit 32.
 pub fn set_auditor(c: &Fake, who: &W, mode: u8) {
-    // slot 0: `auditorMode` at byte 21, the four bytes of `auditorEpoch` from byte 26
+    // slot 0: `auditorMode` at byte 21, the four bytes of `auditorEpoch` from byte 26, `auditorList` at byte 30
     let mut w = slot0(c);
     w[32 - 21 - 1] = mode;
     w[32 - 26 - 1] = u8::from(mode != 0);
+    w[32 - 30 - 1] = u8::from(mode != 0);
     put(c, TOKEN, &root(), &w);
     put(c, TOKEN, &add(&root(), 7), who);
 }
@@ -252,19 +258,21 @@ impl World {
 
     /// How many `call`s the nodes were asked, whatever its arguments.
     pub fn asked<C: SolCall>(&self) -> usize {
+        self.args::<C>().len()
+    }
+
+    /// The arguments' bytes of every `call` the nodes were asked, in order, node by node.
+    pub fn args<C: SolCall>(&self) -> Vec<String> {
         let sel = hx(&C::SELECTOR);
         let one = |c: &Fake| {
             let of = |r: &serde_json::Value| {
                 let p = &r["params"][0];
-                let d = p["input"].as_str().or(p["data"].as_str());
-                d.is_some_and(|d| d.starts_with(&sel))
+                let d = p["input"].as_str().or(p["data"].as_str())?;
+                (r["method"] == "eth_call").then(|| d.strip_prefix(&sel).map(str::to_string))?
             };
-            log(c)
-                .iter()
-                .filter(|r| r["method"] == "eth_call" && of(r))
-                .count()
+            log(c).iter().filter_map(of).collect::<Vec<_>>()
         };
-        self.nodes.iter().map(one).sum()
+        self.nodes.iter().flat_map(one).collect()
     }
 
     pub fn pay(&self, id: &str) -> PqzTaxPayment {

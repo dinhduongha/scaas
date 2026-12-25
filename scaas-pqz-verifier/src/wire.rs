@@ -97,9 +97,14 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
     let (plan, binding) = Plan::of(&r.op)?;
     let mut m = json!({"token": r.token.named(), "chainId": r.chain_id.named(), "pqzVerifierEpoch": r.pqz_verifier_epoch.named(),
         "statement": r.statement.named(), "proof": r.proof.named(), "entry": r.op.entry, "binding": binding.named()});
+    if let Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) = &plan {
+        m["auditorUA"] = n.ua.named();
+        m["auditorKeyVersion"] = n.key_version.named();
+        m["auditorCheck"] = n.check.named();
+    }
     m["args"] = match &plan {
-        Plan::Multi(t) => t.named(),
-        Plan::Single(t) => t.named(),
+        Plan::Multi(t, _) => t.named(),
+        Plan::Single(t, _) => t.named(),
         Plan::Burn(b, amount, recipient) => {
             (m["amount"], m["recipient"]) = (amount.named(), recipient.named());
             b.named()
@@ -109,7 +114,7 @@ fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
             b.named()
         }
         Plan::Disclose(d) => d.named(),
-        Plan::Tax(t) => t.named(),
+        Plan::Tax(t, _) => t.named(),
     };
     Ok(m)
 }
@@ -184,6 +189,12 @@ fn request(entry: &str, binding: Option<String>) -> Value {
         }
         "mtxUnshieldUnwrap" => {
             op["unwrap"] = json!({"underlying": x(0x1d, 20), "recipient": x(0x1e, 32), "amount": "250", "minOut": "240"});
+        }
+        // ABS-0010: a payment names its auditor, that key's version and the check flag
+        e if e != "verifyTransferAmount" => {
+            op["auditorUA"] = x(0x1f, 32).into();
+            op["auditorKeyVersion"] = 5.into();
+            op["auditorCheck"] = 2.into();
         }
         _ => {}
     }
@@ -355,7 +366,7 @@ fn keys(body: &str) -> Vec<String> {
 }
 
 /// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, and a step 2's in ABI too; each outcome and
-/// the pending answer in both encodings; every code with its status.
+/// the pending answer in both encodings; every code with its status and the routes that write it as an error body.
 fn lean() -> Value {
     use crate::lean::{
         note_in, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
@@ -440,10 +451,10 @@ fn lean() -> Value {
         .collect();
     let errors: Vec<Value> = CODES
         .iter()
-        .map(|(c, s)| json!({"error": c, "status": s, "keys": ["error", "code", "detail"]}))
+        .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
         .collect();
     json!({
-        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); request rows from pqz-pool/n2304-kmax4096/typed-signer.json",
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); the requests are the entries a `requestSig` authenticates, from pqz-pool/n2304-kmax4096/typed-signer.json",
         "counts": {"requests": requests.len(), "answers": answers.len(), "errorBodies": errors.len()},
         "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
             "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),

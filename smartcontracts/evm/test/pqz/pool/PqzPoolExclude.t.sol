@@ -113,6 +113,27 @@ contract PqzPoolExcludeTest is PqzPoolAssocBase {
         );
     }
 
+    /// CTR-GOV-0038: an EOA granted bit 5 at level 0 excludes, and still does after a raise to 2, which refuses the same grant
+    /// to another EOA.
+    function test_eoaHolderExcludes_andAfterARaise() public {
+        address t = _three(0);
+        address e = address(0xE0A);
+        IGovernance.GrantTerms memory g;
+        g.max = type(uint128).max;
+        _grant(t, e, g);
+        (bool ok,) = _try(t, e, 0, REF, _pathFor(t, 0), _uid(t));
+        assertTrue(ok, "an EOA's exclusion lands");
+        _kitSet(0, PqzPoolDigest(0, 0));
+        bytes32 u = _uid(t);
+        vm.startPrank(ownerA);
+        IGovernance(t).setRoleHolderLevel(2, u);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, nid(address(0xE0B))));
+        IGovernance(t).grantRole(FREEZE, nid(address(0xE0B)), u);
+        vm.stopPrank();
+        (ok,) = _try(t, e, 1, REF, _pathFor(t, 1), _uid(t));
+        assertTrue(ok, "and after the raise");
+    }
+
     /// A kind-12 token without bit 5 (the admin's `disableFeature`, delayed: two calls a `grantDelay` apart):
     /// `FeatureNotSet(5)` (no exclusion).
     function test_tokenWithoutFreeze_hasNoExclusion() public {

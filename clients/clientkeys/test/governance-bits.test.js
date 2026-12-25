@@ -24,21 +24,27 @@ test("governance_bits.json: every row equals GOVERNANCE_BITS, none missing, each
 });
 
 // ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-0017, CTR-GOV-0020): the regulated rows name their kinds (bit 8 not on the
-// confidential 10-13) and their holder rule (contract-only with an `msig` UA counting, RK-1; bit 22 any holder); the
+// confidential 10-13); every bit with holders takes any holder (CTR-GOV-0038); the
 // confidential decoy-fee sentence; bit 22 `OPERATOR_TRANSFER`; bit 23 `TAX` (any holder, T39); bit 24 `PQZ_PROOF` (3h T61) last.
 test("governance_bits.json: the regulated rows carry their kinds and holder rule; bit 22; the decoy-fee sentence", () => {
   const v = JSON.parse(readFileSync(FILE, "utf8"));
   const all = [8, 9, 10, 11, 12, 13];
   // round 3s (CTR-GOV-0024): 8 and 9 the token's lists, any holder; 28 `KYC` a capability on 8-13
+  // CTR-GOV-0038: every bit with holders says `any`
   const want = {
-    5: [all, "any"], // CTR-GOV-0038
-    6: [all, "contractOrMsig"],
-    7: [all, "contractOrMsig"],
+    1: [undefined, "any"],
+    3: [undefined, "any"],
+    4: [undefined, "any"],
+    11: [undefined, "any"],
+    12: [undefined, "any"],
+    5: [all, "any"],
+    6: [all, "any"],
+    7: [all, "any"],
     8: [[8, 9], "any"],
     9: [all, "any"],
-    10: [all, "contractOrMsig"],
+    10: [all, "any"],
     28: [all, undefined],
-    21: [all, "contractOrMsig"],
+    21: [all, "any"],
     22: [all, "any"],
     23: [all, "any"],
     24: [[4, 5, 12, 13], "any"],
@@ -49,7 +55,7 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
     31: [[1, 3, 5, 9, 11, 13], undefined],
     32: [[2, 3, 4, 5, 10, 11, 12, 13], "any"],
     33: [[10, 11, 12, 13], "any"],
-    34: [[10, 11, 12, 13], "contractOrMsig"],
+    34: [[10, 11, 12, 13], "any"],
   };
   for (const row of v.bits) {
     const w = want[row.bit];
@@ -62,13 +68,18 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   // `sentences.wrapCap`, selected by `maxWrapSupply() != 0`
   // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder), its four
   // sentences and the rule that selects them (`sentencesWhen`)
-  // CTR-GOV-0035, CTR-GOV-0036: bits 33 `RELAY_FEE_MIN` (any holder) and 34 `TAX_ACCOUNT` (contract-only, an `msig` UA counts), kinds
+  // CTR-GOV-0035, CTR-GOV-0036: bits 33 `RELAY_FEE_MIN` and 34 `TAX_ACCOUNT`, kinds
   // 10 to 13, the last rows; bit 23's sentence of those kinds names its confidential powers
   assert.equal(v.bits.at(-1).bit, 34, "bit 34 TAX_ACCOUNT is the last row (CTR-GOV-0036)");
   assert.deepEqual(Object.keys(v.bits[23].sentences), ["all", "confidential"]);
   for (const k of ["kinds 10 to 13", "tax classes", "default tax account", "minAmt"])
     assert.ok(v.bits[23].sentences.confidential.includes(k), k);
-  assert.ok(v.sentences.msig.includes("34"), "bit 34's holder rule");
+  // CTR-GOV-0038: the three levels, read at a grant only; an msig is recommended, never required
+  for (const k of ["roleHolderLevel()", "0 any holder", "1 a threshold (msig) UA or a contract", "2 a contract only"])
+    assert.ok(v.sentences.holderLevel.includes(k), k);
+  assert.ok(v.sentences.msig.includes("recommended, never required"), "msig");
+  assert.ok(!JSON.stringify(v).includes("contractOrMsig"), "no bit names a holder's form");
+  assert.ok(!v.bits[3].sentences.all.includes("contract"), "bit 3 takes any holder");
   assert.deepEqual(
     v.bits.slice(25).map((r) => r.name),
     [

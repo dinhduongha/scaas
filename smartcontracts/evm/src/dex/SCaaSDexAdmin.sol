@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
+import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {GovernanceBaseCore} from "../governance/GovernanceBase.sol";
 import {IGovernance} from "../governance/IGovernance.sol";
@@ -43,16 +44,22 @@ abstract contract SCaaSDexGovernance is ReentrancyGuardTransient, GovernanceBase
         return GovernanceBits.DEX_BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return 0;
-    }
-
     function _scalarBits() internal pure override returns (uint256) {
         return 0;
     }
 
     function _scopeBits() internal pure override returns (uint256) {
         return 0;
+    }
+
+    /// @dev The DEX's factory (`SCaaSDexCore`'s accessor).
+    function _factoryAt() internal view virtual returns (address);
+
+    /// @dev CTR-GOV-0038: `max(noticePeriod(), grantDelay)`, the notice from the DEX's own factory.
+    function _levelDelay() internal view override returns (uint64 d) {
+        d = IOpenFactory(_factoryAt()).noticePeriod();
+        uint64 g = _grantDelayBody();
+        if (g > d) d = g;
     }
 
     function _govRouter() internal view virtual override returns (address) {
@@ -65,7 +72,7 @@ abstract contract SCaaSDexGovernance is ReentrancyGuardTransient, GovernanceBase
 }
 
 /// @title SCaaSDexGovernanceModule: the DEX's governance module (named D until owner ruling R7, 2026-11-10; T66b, spec §4.2,
-///        owner 2026-11-09 ruling (a)): its 26 entries (22 governance; the four powers `setMarket`, `setExchangeTarget`,
+///        owner 2026-11-09 ruling (a)): its 27 entries (23 governance; the four powers `setMarket`, `setExchangeTarget`,
 ///        `setListedOnly`, `setFeeSplit` since round 3zb + 3zc, O8, CTR-TOK-0030 Change), reached only by DELEGATECALL from the DEX's
 ///        stubs (M2; `validBits` is `pure` and reads nothing), no guard of its own (the stub's `_forward` holds it, M3), no
 ///        state of its own (M6): it writes `scaas.dex` and `scaas.governance` at the DEX's slots. UNAUDITED.
@@ -179,6 +186,10 @@ contract SCaaSDexGovernanceModule is SCaaSDexGovernance, SCaaSDexCore {
         _disableFeatureBody(bit, chainUid_);
     }
 
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
+    }
+
     function transferAdmin(bytes32 newAdmin, bytes32 chainUid_) external onlyDelegated {
         _transferAdminBody(newAdmin, chainUid_);
     }
@@ -194,7 +205,7 @@ contract SCaaSDexGovernanceModule is SCaaSDexGovernance, SCaaSDexCore {
     // ------------------------------------------------------------------ the powers (O8, CTR-TOK-0030 Change; bodies moved verbatim)
 
     /// @dev The DEX's factory: this module's immutable, equal to the DEX's (its constructor checks `factory()`).
-    function _factoryAt() internal view override returns (address) {
+    function _factoryAt() internal view override(SCaaSDexGovernance, SCaaSDexCore) returns (address) {
         return _FACTORY;
     }
 

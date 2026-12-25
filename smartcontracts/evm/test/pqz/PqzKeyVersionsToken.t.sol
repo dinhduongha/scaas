@@ -14,6 +14,11 @@ import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {UACall} from "../ua/UACall.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3g, T52 (spec 2026-11-06-pqz-key-versions §3, §14 token rows; CTR-PQZ-0031 draft): PQZ state per `(ua, version)`,
 /// `sendCounter` per UA, credits to `current` read once, debits naming `keyVersion` (captured once), a stale version only
@@ -201,9 +206,16 @@ contract PqzKeyVersionsTokenTest is PqzFixture {
         assertEq(_slice(st, 640 + 2 * PqzCt.PK, PqzCt.PK), _keyAt(aud, 0), "pk_a: the auditor's version 0");
         _exactOnly(1, st);
         _rotate(aud, 1, _pk(33));
-        assertEq(_slice(tok.transferSingleStatement(t, 0), 640 + 2 * PqzCt.PK, PqzCt.PK), _pk(33), "pk_a: version 1");
+        assertEq(
+            _slice(tok.transferSingleStatement(t, aud, 1, 0, 0), 640 + 2 * PqzCt.PK, PqzCt.PK),
+            _pk(33),
+            "pk_a: version 1"
+        );
+        // ABS-0001: the signed version is the old key's; naming the new one, the old copies' proof fails
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.AuditorKeyMoved.selector, aud, uint64(0), uint64(1)));
+        tok.mtxConfidentialTransferSingle(t, aud, 0, 0, PROOF, _pqAuth(), "", noVerdict());
         vm.expectRevert(IPqzToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(t, PROOF, _pqAuth(), "", noVerdict());
+        tok.mtxConfidentialTransferSingle(t, aud, 1, 0, PROOF, _pqAuth(), "", noVerdict());
     }
 
     // ----- debits name their version; a stale version only migrates or refreshes (KV-8) -----

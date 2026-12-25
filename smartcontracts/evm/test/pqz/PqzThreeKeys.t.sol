@@ -18,6 +18,10 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {UACall} from "../ua/UACall.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {nid} from "../helpers/Ids.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice The three-key model on the token (spec 2026-11-13 pqz-three-keys, CTR-PQZ-0037 .. -0041, CTR-UA-0043; §14 items 3, 4,
 ///         5, 6, 11, 15, 16, 17, 20, contract side). Four tokens: `pre` class `registry` (`PRECOMPILE`), `c2`

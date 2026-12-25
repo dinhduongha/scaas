@@ -21,6 +21,10 @@ import {UARegistryRegLib} from "../../../src/ua/UARegistryRegLib.sol";
 import {PqUA} from "../../../src/ua/PqUA.sol";
 import {MldsaVerifier} from "../../../src/ua/MlDsa.sol";
 import {P256Verifier} from "../../../src/ua/verifiers/P256Verifier.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// A stand-in verifier of a pure-Solidity PQ kind (the fixture's `SlhStandIn` form, controller call T24c-1 (2)): burns `B`,
 /// accepts a signature whose first word is `keccak256(abi.encode(key, message))` (so another key's signature is refused) or

@@ -25,7 +25,7 @@ const _pqzStructs = <String, String>{
       'uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,'
       'bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,'
       'uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,'
-      'bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash',
+      'bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck',
   'UAPqzPoolDepositHidden':
       'bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,'
       '$_pqzEnvelope',
@@ -164,16 +164,20 @@ Uint8List _pqzFold(Object? opMemoHash, Object? commitment, Object? delivery) => 
   _k(_deliveryAbi(delivery, 'PqzPoolDelivery')),
 ]);
 
+const _pqzNoAuditor = {'auditorUA', 'auditorKeyVersion', 'auditorCheck'};
+
 /// Step 1 of a hidden deposit: op 1's `PqzAuth` to the pool, `{auth, opMemoHash, commitment, delivery}`; `auth` its fields but
-/// `op` (1), the domain's `chainId`, `token` and `chainUid`, and `memoHash`, built here ([_pqzFold]).
+/// `op` (1), the domain's `chainId`, `token` and `chainUid`, `memoHash`, built here ([_pqzFold]), and the three words of the
+/// named auditor, zero: a pool deposit names none (ABS-0009).
 PoolTyped pqzPoolTypedStep1(PqzPoolDomain d, Map fields) {
-  const own = {'op', 'chainId', 'token', 'chainUid', 'memoHash'};
+  const own = {'op', 'chainId', 'token', 'chainUid', 'memoHash', ..._pqzNoAuditor};
   final f = _named(fields, const ['auth', 'opMemoHash', 'commitment', 'delivery']);
   _canonical(d, 'PqzPoolDigest', f['commitment']);
   final auth = _named(f['auth'], _fields('PqzAuth').map((x) => x.$2).where((n) => !own.contains(n)));
   final m = {
     ...auth,
     'op': 1,
+    for (final n in _pqzNoAuditor) n: n == 'auditorUA' ? _zero32 : 0,
     'chainId': '${d.chainId}',
     'token': _hex(d.contract),
     'chainUid': _hex(d.chainUid),

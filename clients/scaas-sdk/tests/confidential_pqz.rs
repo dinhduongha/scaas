@@ -1030,7 +1030,7 @@ fn auth_of(p: &scaas_sdk::op::Prepared) -> (Value, W) {
     for f in p.review() {
         if let Some(k) = f.name.strip_prefix("pqzAuth.") {
             let v = match k {
-                "op" => serde_json::json!(f.value.parse::<u64>().unwrap()),
+                "op" | "auditorCheck" => serde_json::json!(f.value.parse::<u64>().unwrap()),
                 "auditorOn" => serde_json::json!(f.value == "true"),
                 _ => serde_json::json!(f.value),
             };
@@ -1137,6 +1137,7 @@ async fn pqz_transfer_single_pairs() {
         let memo = unhex(args["sealedMemo"].as_str().unwrap()).len();
         assert_eq!(memo, if compact { 42 } else { 0 });
         assert_eq!(args["vAuditor"], serde_json::json!("0x"));
+        named_auditor(&op["args"], &m, &[0; 32], 0);
         assert!(
             op["args"].get("pqz_verdict").is_none(),
             "no verdict on a PRECOMPILE token"
@@ -1163,6 +1164,15 @@ async fn pqz_transfer_single_pairs() {
         "ReceiverUnregistered"
     );
     c.lock().unwrap().code.insert(ptr, good);
+}
+
+/// ABS-0001: the job and the signed `PqzAuth` name the auditor `ua`, its key version `v` and flag 0.
+fn named_auditor(args: &Value, auth: &Value, ua: &W, v: u64) {
+    for m in [args, auth] {
+        assert_eq!(m["auditorUA"], serde_json::json!(hx(ua)));
+        assert_eq!(m["auditorKeyVersion"], serde_json::json!(v.to_string()));
+        assert_eq!(m["auditorCheck"], serde_json::json!(0));
+    }
 }
 
 /// The low 20 bytes of a word, hex without `0x`.
@@ -2888,7 +2898,8 @@ async fn pqz_auditor_never_a_decoy() {
 
 /// core-l0 T5b (CZT-7's PQZ twin, `pkA` on ops 1 and 7 only): an audited token (`auditorMode` 1, `auditorUA` a third
 /// registered UA) on every debit form. The transfers (single and multi, each in both forms) read the auditor's key and carry its
-/// part (`vAuditor` non-empty on the single); the burns (`proveBurn`, plain and unwrapping) take no `pkA` and prepare.
+/// part (`vAuditor` non-empty on the single), and name it, its current key version and flag 0 in the job and in `PqzAuth`
+/// (ABS-0001); the burns (`proveBurn`, plain and unwrapping) take no `pkA`, sign the three words 0 and prepare.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_audited_token_every_form() {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
@@ -2910,6 +2921,11 @@ async fn pqz_audited_token_every_form() {
         );
     }
     put(&c, TOKEN, &add(&root(), 7), &aud);
+    // `latest(64) ‖ current(64) ‖ listed(8)`: a version other than 0, so a client that drops it is seen
+    let mut versions = w(&r0["request"]["keyVersions"]);
+    versions[16..24].copy_from_slice(&3u64.to_be_bytes());
+    versions[24..].copy_from_slice(&3u64.to_be_bytes());
+    put(&c, REGISTRY, &map(&aud, &be(17)), &versions);
     let cf = s.confidential();
     for compact in [false, true] {
         let r = transfer(&seed, &a, "10");
@@ -2919,7 +2935,10 @@ async fn pqz_audited_token_every_form() {
             cf.prepare_pqz_transfer(r).await
         }
         .unwrap_or_else(|e| panic!("single, compact {compact}: {e:?}"));
+        let (auth, digest) = auth_of(&p);
         let (_, op) = relay(&s, &c, &store, p).await;
+        pqz_auth_ok(&op, &digest);
+        named_auditor(&op["args"], &auth, &aud, 3);
         assert_ne!(
             op["args"]["args"]["vAuditor"],
             serde_json::json!("0x"),
@@ -2945,22 +2964,28 @@ async fn pqz_audited_token_every_form() {
         } else {
             cf.prepare_pqz_transfer_multi(m).await
         };
-        p.unwrap_or_else(|e| panic!("multi, compact {compact}: {e:?}"));
+        let p = p.unwrap_or_else(|e| panic!("multi, compact {compact}: {e:?}"));
+        let (auth, _) = auth_of(&p);
+        let (_, op) = relay(&s, &c, &store, p).await;
+        named_auditor(&op["args"], &auth, &aud, 3);
     }
     let to = hx(&[3u8; 32]);
-    cf.prepare_pqz_unshield(PqzUnshield {
-        signer: signer(&seed, 1),
-        chain: "local".into(),
-        token: TOKEN.into(),
-        batch: "0".into(),
-        key_version: 0,
-        recipient: to.clone(),
-        amount: "7".into(),
-        valid_until_block: 1000,
-        envelope: env(),
-    })
-    .await
-    .unwrap();
+    let p = cf
+        .prepare_pqz_unshield(PqzUnshield {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            recipient: to.clone(),
+            amount: "7".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        })
+        .await
+        .unwrap();
+    let (auth, _) = auth_of(&p);
+    named_auditor(&auth, &auth, &[0; 32], 0);
     cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
         signer: signer(&seed, 1),
         chain: "local".into(),
@@ -3216,6 +3241,89 @@ async fn resume_holding_a_removed_row_neither_writes_nor_sends() {
     assert_eq!(tx_nonces(&c), vec![0]);
 }
 
+/// [`debit_setup`] of an `OFFCHAIN` token whose verifier is a server of its own, so that one of its answers holds up nothing else.
+async fn slow_verifier(
+    answers: fake_chain::VerdictFn,
+) -> (Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    let (c, mut pr) = debit_chain(true, None).await;
+    let v = fake();
+    v.lock().unwrap().verdict_fn = Some(answers);
+    pr.verifiers = vec![endpoint(&serve(v).await)];
+    let (s, seed, c, a, _, store) = debit_on(c, pr, true).await;
+    (s, seed, c, a, store)
+}
+
+async fn asked(n: &std::sync::atomic::AtomicUsize, times: usize) {
+    while n.load(std::sync::atomic::Ordering::SeqCst) < times {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+/// OPL-0005 (a), OPL-0008: `submit` and a `resume` ask over the same Pending row; the first answer attaches and is sent, and the
+/// second's refusal, which comes later, does not write the row back as one that nothing left for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_refusal_never_covers_a_sent_row() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    fn answers(b: &Value) -> (u16, Value) {
+        let first = N.fetch_add(1, Ordering::SeqCst) == 0;
+        std::thread::sleep(std::time::Duration::from_millis(if first {
+            600
+        } else {
+            1_500
+        }));
+        if first {
+            verifier_answers(b)
+        } else {
+            fake_chain::fake_verifier::error("RATE_LIMITED")
+        }
+    }
+    let (s, seed, c, a, store) = slow_verifier(answers).await;
+    let p = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let s2 = s.clone();
+    let submitted = tokio::spawn(async move { s2.op().submit(p, q).await });
+    asked(&N, 1).await;
+    assert_eq!(s.op().resume().await.unwrap(), 0, "refused");
+    assert_eq!(N.load(Ordering::SeqCst), 2, "both asked");
+    let op = submitted.await.unwrap().unwrap();
+    row_at(&store, &op, "sent", "Queued").await;
+    assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    assert_eq!(c.lock().unwrap().bodies.len(), 1);
+}
+
+/// OPL-0005 (a): a `resume` whose ask is refused after another operation's `submit` removed the row does not bring it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_refusal_never_brings_a_removed_row_back() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    fn answers(b: &Value) -> (u16, Value) {
+        match N.fetch_add(1, Ordering::SeqCst) {
+            0 => fake_chain::fake_verifier::error("BUSY"),
+            1 => {
+                std::thread::sleep(std::time::Duration::from_millis(2_500));
+                fake_chain::fake_verifier::error("RATE_LIMITED")
+            }
+            _ => verifier_answers(b),
+        }
+    }
+    let (s, seed, _, a, store) = slow_verifier(answers).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(
+        s.op().state(first.clone()).await.unwrap(),
+        verdict_pending()
+    );
+    let p = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let s2 = s.clone();
+    let resumed = tokio::spawn(async move { s2.op().resume().await });
+    asked(&N, 2).await;
+    let second = s.op().submit(p, q).await.unwrap();
+    resumed.await.unwrap().unwrap();
+    assert!(row_of(&store, &first).await.is_none(), "not written again");
+    row_at(&store, &second, "sent", "Queued").await;
+}
+
 /// OPL-0005: from its commitment point until a chain fact ends an operation, no other is prepared on its lane and nonce, on a
 /// `PRECOMPILE` and an `OFFCHAIN` token; another lane is free, and the lane is once the nonce moved.
 #[tokio::test(flavor = "multi_thread")]
@@ -3232,10 +3340,12 @@ async fn prepare_on_a_committed_lane_and_nonce_refused() {
     }
 }
 
-/// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write.
+/// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write. Once `stall` is
+/// set, the next lock of `sdk.state` clears it and is given two seconds late.
 struct Cut {
     inner: Arc<MemoryStore>,
     cut: &'static str,
+    stall: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[async_trait::async_trait]
@@ -3266,6 +3376,9 @@ impl scaas_sdk::vault::SecureStore for Cut {
         &self,
         n: String,
     ) -> Result<Arc<scaas_sdk::vault::StoreLock>, scaas_sdk::vault::StoreError> {
+        if n == "sdk.state" && self.stall.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
         self.inner.lock(n).await
     }
 }
@@ -3273,6 +3386,14 @@ impl scaas_sdk::vault::SecureStore for Cut {
 /// [`debit_setup`] of an `OFFCHAIN` token with a second `Sdk` over its store, whose writes of `sdk.state` that would hold `cut`
 /// fail: `(the first, the second, the seed, the fake, A, the store)`.
 async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    stalled_setup(cut, Arc::default()).await
+}
+
+/// [`cut_setup`], the second `Sdk`'s store with this `stall`.
+async fn stalled_setup(
+    cut: &'static str,
+    stall: Arc<std::sync::atomic::AtomicBool>,
+) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
     let (c, pr) = debit_chain(true, None).await;
     let (s, seed, c, a, _, store) = debit_on(c, pr.clone(), true).await;
     let second = Sdk::open(SdkConfig {
@@ -3280,6 +3401,7 @@ async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, A
         store: Arc::new(Cut {
             inner: store.clone(),
             cut,
+            stall,
         }),
         authenticator: None,
         rp_id: None,
@@ -3300,6 +3422,33 @@ async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, A
         .await
         .unwrap();
     (s, second, seed, c, a, store)
+}
+
+/// OPL-0004: two calls attach the verdict of one Pending self-relay at once, the first of them slow to write the row. One payer
+/// transaction is signed, at the payer's next nonce, so nothing of that payer waits behind a nonce no transaction has.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_attaches_of_one_row_take_one_payer_nonce() {
+    let stall: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+    let (_first, s, seed, c, a, _) = stalled_setup("no such text", stall.clone()).await;
+    let own = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    no_verifier(&c);
+    sent_on(&s, &seed, &a, "0", own()).await.unwrap();
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    stall.store(true, std::sync::atomic::Ordering::SeqCst);
+    let s2 = s.clone();
+    let slow = tokio::spawn(async move { s2.op().resume().await });
+    while stall.load(std::sync::atomic::Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let sent = s.op().resume().await.unwrap() + slow.await.unwrap().unwrap();
+    assert_eq!(sent, 1, "one of the two sends it");
+    assert_eq!(tx_nonces(&c), vec![0], "the payer's next nonce");
+    // the payer's next operation follows it
+    sent_on(&s, &seed, &a, "1", own()).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 2).await, "sent");
+    assert_eq!(tx_nonces(&c), vec![0, 1]);
 }
 
 /// OPL-0006, the crash table's row "before the write ahead": nothing on disk, nothing left the SDK, nothing to resume.

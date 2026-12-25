@@ -43,6 +43,10 @@ import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {IPqzMergedT5} from "../merge/PqzPairs.t.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {PqzNamed, T_NAMED} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 string constant T_TRANSFER = '"PqzTransferArgs":[{"name":"p","type":"uint64"},{"name":"validUntilBlock","type":"uint256"},{"name":"shieldIn","type":"uint256"},'
     '{"name":"fromUA","type":"bytes32"},{"name":"keyVersion","type":"uint64"},{"name":"toUA","type":"bytes32"},{"name":"beneficiaryUA","type":"bytes32"},{"name":"salt","type":"bytes16"},'
@@ -338,7 +342,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
 
     /// The word of a row's typehash in the code and in `typed_ops.json`, and the type string pinned by value.
     function test_pqzAuthTypehashPinned() public view {
-        assertEq(PqzCore.AUTH_TYPEHASH, bytes32(0x9994af6d716e7f94357cfdb13abfb310f4d7f424bfdb5bc0857f3596cd2896b6));
+        assertEq(PqzCore.AUTH_TYPEHASH, bytes32(0x1fcc75efebfe55c861caf64bb7a13d0e18d461ed8092332cfd4aa6f69c661458));
         assertEq(PqzCore.AUTH_TYPEHASH, VM.parseJsonBytes32(vm.readFile(TYPED_OPS), ".ops.PqzAuth.typehash"));
     }
 
@@ -378,10 +382,25 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 VM.parseJsonUint(j, string.concat(m, "salt")),
                 VM.parseJsonBytes32(j, string.concat(m, "memoHash")),
                 VM.parseJsonBytes32(j, string.concat(m, "bodyHash")),
-                VM.parseJsonBytes32(j, string.concat(m, "proofHash"))
+                VM.parseJsonBytes32(j, string.concat(m, "proofHash")),
+                VM.parseJsonBytes32(j, string.concat(m, "auditorUA")),
+                VM.parseJsonUint(j, string.concat(m, "auditorKeyVersion")),
+                VM.parseJsonUint(j, string.concat(m, "auditorCheck"))
             )
         );
         assertEq(keccak256(words), VM.parseJsonBytes32(j, ".ops.PqzAuth.structHash"));
+    }
+
+    /// The named auditor of a vector row (pqz-vectors' `AUTH_AUDITOR`): by the header's `auditorOn`, else 0.
+    function _rowNamed(bytes memory st) internal pure returns (bytes32[3] memory w) {
+        if (uint256(_word(st, 448)) == 1) {
+            w = [keccak256("pqz-vectors: PqzAuth.auditorUA"), bytes32(uint256(7)), bytes32(uint256(2))];
+        }
+    }
+
+    /// The token's shared auditor, key version 0, flag 0.
+    function _sharedNamed() internal view returns (bytes32[3] memory w) {
+        w[0] = aud;
     }
 
     /// A statement row's own domain, from its header words: `chainId`, `token`, `chainUid` (the salt).
@@ -422,7 +441,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
             if (!vm.keyExistsJson(j, key)) continue;
             bytes memory s = _withId(st, k == 0 ? PqzSet.PQZL_ID : PqzSet.PQZH_ID);
             assertEq(
-                ref_.digest(op, s, pf, _rowDomain(s)),
+                ref_.digest(op, s, pf, _rowNamed(s), _rowDomain(s)),
                 vm.parseBytes32(string.concat("0x", VM.parseJsonString(j, key))),
                 string.concat(file, r, " ", id)
             );
@@ -466,7 +485,8 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 string.concat(
                     '{"name":"sendCounter","type":"uint64"},{"name":"p","type":"uint64"},{"name":"validUntilBlock","type":"uint256"},{"name":"auditorOn","type":"bool"},',
                     '{"name":"shieldIn","type":"uint256"},{"name":"chainUid","type":"bytes32"},{"name":"binding","type":"bytes32"},{"name":"salt","type":"uint128"},',
-                    '{"name":"memoHash","type":"bytes32"},{"name":"bodyHash","type":"bytes32"},{"name":"proofHash","type":"bytes32"}'
+                    '{"name":"memoHash","type":"bytes32"},{"name":"bodyHash","type":"bytes32"},{"name":"proofHash","type":"bytes32"},',
+                    '{"name":"auditorUA","type":"bytes32"},{"name":"auditorKeyVersion","type":"uint64"},{"name":"auditorCheck","type":"uint8"}'
                 ),
                 ']},"primaryType":"PqzAuth","domain":',
                 _domainJson(),
@@ -475,7 +495,11 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 "}"
             )
         );
-        assertEq(d, ref_.digest(1, st, hex"c0de", domainOf(address(tok))), "the code's digest of the statement");
+        assertEq(
+            d,
+            ref_.digest(1, st, hex"c0de", _sharedNamed(), domainOf(address(tok))),
+            "the code's digest of the statement"
+        );
         vm.expectCall(
             address(reg),
             abi.encodeCall(IUARegistry.requireAuthorized, (alice, UAKinds.PURPOSE_ZETHER_AUTH, d, _pqAuth()))
@@ -495,7 +519,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
         );
     }
 
-    function _authJson(bytes memory st) internal pure returns (string memory) {
+    function _authJson(bytes memory st) internal view returns (string memory) {
         return string.concat(
             string.concat(
                 '{"op":1,"opTag":',
@@ -546,7 +570,9 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 h(keccak256(_slice(st, 640, st.length - 640))),
                 ',"proofHash":',
                 h(keccak256(hex"c0de")),
-                "}"
+                ',"auditorUA":',
+                h(aud),
+                ',"auditorKeyVersion":0,"auditorCheck":0}'
             )
         );
     }
@@ -558,8 +584,10 @@ contract PqzAuthDigestTest is PqzNamedBase {
         _fund(tok, alice, 100);
         bytes memory pl = _sPl(tok, alice, true, "", 1);
         bytes memory st = tok.transferSingleStatement(_ts(pl), 0);
-        bytes32 d = ref_.digest(1, st, hex"c0de", domainOf(address(tok)));
-        assertTrue(d != ref_.digest(1, st, hex"c0df", domainOf(address(tok))), "the proof moves the digest");
+        bytes32 d = ref_.digest(1, st, hex"c0de", _sharedNamed(), domainOf(address(tok)));
+        assertTrue(
+            d != ref_.digest(1, st, hex"c0df", _sharedNamed(), domainOf(address(tok))), "the proof moves the digest"
+        );
         vm.mockCallRevert(
             address(reg),
             abi.encodeWithSelector(IUARegistry.requireAuthorized.selector, alice, UAKinds.PURPOSE_ZETHER_AUTH),
@@ -579,7 +607,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
         _fund(tok, alice, 100);
         bytes memory st = tok.transferSingleStatement(_ts(_sPl(tok, alice, true, "", 2)), 0);
         assertTrue(
-            ref_.digest(1, st, hex"c0de", domainOf(address(tok)))
+            ref_.digest(1, st, hex"c0de", _sharedNamed(), domainOf(address(tok)))
                 != keccak256(abi.encodePacked("SCAAS-PQZ-AUTH-V1", keccak256(st)))
         );
     }
@@ -785,11 +813,17 @@ contract PqzNamedTest is PqzNamedBase {
         bytes memory proof,
         bytes memory hint
     ) internal view returns (bytes memory) {
-        string memory m = _msg(_argMsg(transferJson(t), "", proof, hint), nonce, ua, until);
+        string memory m = _msg(
+            _argMsg(transferJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), proof, hint), nonce, ua, until
+        );
         return ecdsa(
             PK,
             typedDigest(
-                address(tok), _name(ua, base), _argFields(ua, "PqzTransferArgs", ""), string.concat(",", T_TRANSFER), m
+                address(tok),
+                _name(ua, base),
+                _argFields(ua, "PqzTransferArgs", T_NAMED),
+                string.concat(",", T_TRANSFER),
+                m
             )
         );
     }
@@ -867,9 +901,34 @@ contract PqzNamedTest is PqzNamedBase {
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
         _callSingle(compact, u, t, proof, hint, sig);
         t.vTo[7] ^= 0x01;
+        // ABS-0014 test 5, relayed: each of the auditor's three fields
+        bytes32 ua = PqzNamed.sharedAuditor(address(tok));
+        _namedSingle(compact, u, t, [ua ^ bytes32(uint256(1)), bytes32(0), bytes32(0)], sig);
+        _namedSingle(compact, u, t, [ua, bytes32(uint256(1)), bytes32(0)], sig);
+        _namedSingle(compact, u, t, [ua, bytes32(0), bytes32(uint256(1))], sig);
         vm.prank(relayer);
         _callSingle(compact, u, t, proof, hint, sig);
         assertEq(tok.mtxNonce(u.from, LANE), 2, "only the unchanged call used the nonce");
+    }
+
+    /// `t` with the proof and no hint for the auditor words `n`, under a signature that named others: refused.
+    function _namedSingle(
+        bool compact,
+        MetaTxLib.UAEnvelope memory u,
+        IPqzToken.PqzTransferArgs memory t,
+        bytes32[3] memory n,
+        bytes memory sig
+    ) internal {
+        (uint64 v, uint8 c) = (uint64(uint256(n[1])), uint8(uint256(n[2])));
+        vm.prank(relayer);
+        vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
+        if (compact) {
+            tok.mtxConfidentialTransferSingleCompact(
+                u, t, n[0], v, c, hex"c0de", _pqAuth(), "", _uaSig(sig), noVerdict()
+            );
+        } else {
+            tok.mtxConfidentialTransferSingle(u, t, n[0], v, c, hex"c0de", _pqAuth(), "", _uaSig(sig), noVerdict());
+        }
     }
 
     function test_pqzNamedTransferSingle_addressStructRefused() public {
@@ -899,13 +958,15 @@ contract PqzNamedTest is PqzNamedBase {
         bytes memory proof,
         bytes memory hint
     ) internal view returns (bytes memory) {
-        string memory m = _msg(_argMsg(multiJson(t), "", proof, hint), nonce, ua, until);
+        string memory m = _msg(
+            _argMsg(multiJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), proof, hint), nonce, ua, until
+        );
         return ecdsa(
             PK,
             typedDigest(
                 address(tok),
                 _name(ua, base),
-                _argFields(ua, "PqzMultiArgs", ""),
+                _argFields(ua, "PqzMultiArgs", T_NAMED),
                 string.concat(",", T_LEG, ",", T_MULTI),
                 m
             )
@@ -970,9 +1031,28 @@ contract PqzNamedTest is PqzNamedBase {
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
         _callMulti(compact, _uaEnv(1), t, proof, "", sig);
         t.legs[2].v[7] ^= 0x01;
+        bytes32 ua = PqzNamed.sharedAuditor(address(tok));
+        _namedMulti(compact, t, [ua ^ bytes32(uint256(1)), bytes32(0), bytes32(0)], sig);
+        _namedMulti(compact, t, [ua, bytes32(uint256(1)), bytes32(0)], sig);
+        _namedMulti(compact, t, [ua, bytes32(0), bytes32(uint256(1))], sig);
         vm.prank(relayer);
         _callMulti(compact, _uaEnv(1), t, proof, "", sig);
         assertEq(tok.mtxNonce(MetaTxLib.pad(signer), LANE), 2, "only the unchanged call used the nonce");
+    }
+
+    /// As `_namedSingle`.
+    function _namedMulti(bool compact, IPqzToken.PqzMultiArgs memory t, bytes32[3] memory n, bytes memory sig)
+        internal
+    {
+        (uint64 v, uint8 c) = (uint64(uint256(n[1])), uint8(uint256(n[2])));
+        MetaTxLib.UAEnvelope memory u = _uaEnv(1);
+        vm.prank(relayer);
+        vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
+        if (compact) {
+            tok.mtxConfidentialTransferCompact(u, t, n[0], v, c, hex"c0de", _pqAuth(), "", _uaSig(sig), noVerdict());
+        } else {
+            tok.mtxConfidentialTransfer(u, t, n[0], v, c, hex"c0de", _pqAuth(), "", _uaSig(sig), noVerdict());
+        }
     }
 
     function test_pqzNamedTransfer_addressStructRefused() public {
@@ -1306,7 +1386,7 @@ contract PqzNamedTest is PqzNamedBase {
             '"from":',
             ua ? h(u.from) : a(signer),
             ",",
-            _argMsg(transferJson(t), "", proof, ""),
+            _argMsg(transferJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), proof, ""),
             ",",
             eJson(LANE, 0, e.validUntil, e.mode, e.fee)
         );
@@ -1315,7 +1395,7 @@ contract PqzNamedTest is PqzNamedBase {
             typedDigest(
                 address(tok),
                 _name(ua, "PqzTransferSingle"),
-                _argFields(ua, "PqzTransferArgs", ""),
+                _argFields(ua, "PqzTransferArgs", T_NAMED),
                 string.concat(",", T_TRANSFER),
                 m
             )
@@ -1494,7 +1574,16 @@ contract PqzPartLengthsTest is PqzNamedBase {
         bytes32 dirty = bytes32(uint256(bytes32(salt)) | 1);
         bytes memory cd = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_sPl(tok, alice, true, "", 73)), hex"01", _pqAuth(), "", noVerdict())
+            (
+                _ts(_sPl(tok, alice, true, "", 73)),
+                PqzNamed.aud(address(tok), _ts(_sPl(tok, alice, true, "", 73))),
+                0,
+                0,
+                hex"01",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         // group 3g T52: `keyVersion` (a `uint64`, word 4) after `fromUA`; `salt` moved from word 6 to 7
         _refusedRaw(_patched(cd, 0, 0, tooBig));
@@ -1502,7 +1591,16 @@ contract PqzPartLengthsTest is PqzNamedBase {
         _refusedRaw(_patched(cd, 0, 7, dirty));
         bytes memory cm = abi.encodeCall(
             IPqzToken.mtxConfidentialTransfer,
-            (_ms(_mPl(tok, alice, _legsN(2), true, "", 74)), hex"01", _pqAuth(), "", noVerdict())
+            (
+                _ms(_mPl(tok, alice, _legsN(2), true, "", 74)),
+                PqzNamed.aud(address(tok), _ms(_mPl(tok, alice, _legsN(2), true, "", 74))),
+                0,
+                0,
+                hex"01",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _refusedRaw(_patched(cm, 0, 0, tooBig));
         _refusedRaw(_patched(cm, 0, 4, tooBig));
@@ -1629,6 +1727,19 @@ contract PqzTypedRowsTest is PqzNamedBase {
         x.minOut = j.readUint(_p(op, "unwrap.minOut"));
     }
 
+    /// The auditor a payment's row names (ABS-0010).
+    function _r32(string memory op, string memory f) internal view returns (bytes32) {
+        return j.readBytes32(_p(op, f));
+    }
+
+    function _kv(string memory op) internal view returns (uint64) {
+        return uint64(j.readUint(_p(op, "auditorKeyVersion")));
+    }
+
+    function _chk(string memory op) internal view returns (uint8) {
+        return uint8(j.readUint(_p(op, "auditorCheck")));
+    }
+
     function _hint(string memory op) internal view returns (bytes memory) {
         return j.readBytes(_p(op, "accHint"));
     }
@@ -1715,17 +1826,33 @@ contract PqzTypedRowsTest is PqzNamedBase {
         }
     }
 
+    /// One op a test: every field read copies the whole file into memory, and two ops pass the gas limit.
     function test_typedOpsVectors_UAPqzTransferSingle() public {
-        for (uint256 k; k < 2; ++k) {
-            string memory op = k == 0 ? "UAPqzTransferSingle" : "UAPqzTransferSingleCompact";
-            _bothRenamed(
-                op,
-                abi.encodeWithSignature(
-                    _head(op), _uaE(op), _single(op), _proofOf(op), _pa(op), _hint(op), _auth(op), noVerdict()
-                ),
-                IPqzToken.BadPayload.selector
-            );
-        }
+        _rowTransferSingle("UAPqzTransferSingle");
+    }
+
+    function test_typedOpsVectors_UAPqzTransferSingleCompact() public {
+        _rowTransferSingle("UAPqzTransferSingleCompact");
+    }
+
+    function _rowTransferSingle(string memory op) internal {
+        _bothRenamed(
+            op,
+            abi.encodeWithSignature(
+                _head(op),
+                _uaE(op),
+                _single(op),
+                _r32(op, "auditorUA"),
+                _kv(op),
+                _chk(op),
+                _proofOf(op),
+                _pa(op),
+                _hint(op),
+                _auth(op),
+                noVerdict()
+            ),
+            IPqzToken.BadPayload.selector
+        );
     }
 
     function test_typedOpsVectors_PqzTransferRowsHaveNoEntry() public {
@@ -1736,17 +1863,33 @@ contract PqzTypedRowsTest is PqzNamedBase {
         }
     }
 
+    /// One op a test: every field read copies the whole file into memory, and two ops pass the gas limit.
     function test_typedOpsVectors_UAPqzTransfer() public {
-        for (uint256 k; k < 2; ++k) {
-            string memory op = k == 0 ? "UAPqzTransfer" : "UAPqzTransferCompact";
-            _bothRenamed(
-                op,
-                abi.encodeWithSignature(
-                    _head(op), _uaE(op), _multiOf(op), _proofOf(op), _pa(op), _hint(op), _auth(op), noVerdict()
-                ),
-                IPqzToken.BadPayload.selector
-            );
-        }
+        _rowTransfer("UAPqzTransfer");
+    }
+
+    function test_typedOpsVectors_UAPqzTransferCompact() public {
+        _rowTransfer("UAPqzTransferCompact");
+    }
+
+    function _rowTransfer(string memory op) internal {
+        _bothRenamed(
+            op,
+            abi.encodeWithSignature(
+                _head(op),
+                _uaE(op),
+                _multiOf(op),
+                _r32(op, "auditorUA"),
+                _kv(op),
+                _chk(op),
+                _proofOf(op),
+                _pa(op),
+                _hint(op),
+                _auth(op),
+                noVerdict()
+            ),
+            IPqzToken.BadPayload.selector
+        );
     }
 
     function test_typedOpsVectors_PqzUnshieldRowHasNoEntry() public {

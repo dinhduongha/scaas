@@ -33,14 +33,16 @@ library GovernanceLib {
     uint8 internal constant REVOKE = 3;
     uint8 internal constant RENOUNCE = 4;
     uint8 internal constant DISABLE = 5;
+    /// @dev The role-holder level (CTR-GOV-0038): 0 any holder, 1 an `msig` or a contract, 2 a contract only.
+    uint8 internal constant LEVEL_CONTRACT = 2;
 
     /// @notice Initial role holders (CTR-TOK-0025 `Roles`); each only for a set flag, 0 = none.
     struct Roles {
         bytes32 minter; // MINTABLE
-        bytes32 rateAdmin; // RATE_ADJUSTABLE, contract only: a native id with code
+        bytes32 rateAdmin; // RATE_ADJUSTABLE
         bytes32 guardian; // WRAP_DISABLEABLE
-        bytes32 issuer; // each set bit of FREEZE / FORCE / PAUSE (5-7), contract only, an `msig` UA too (RK-1); 8, 9 (any holder)
-        bytes32 compliance; // RECORD (bit 10), contract only, an `msig` UA too
+        bytes32 issuer; // each set bit of FREEZE / FORCE / PAUSE (5-7), and 8, 9
+        bytes32 compliance; // RECORD (bit 10)
         bytes32 burner; // BURNER (bit 30, CTR-GOV-0029), any holder; the twin of `minter`
     }
 
@@ -72,6 +74,9 @@ library GovernanceLib {
         uint64 grantDelay; // +4, no writer after init (spec §1.6)
         uint32 adminGeneration; //    completed changes of admin
         uint64 lastProposedAt;
+        uint8 holderLevel; //    CTR-GOV-0038: the level before `levelEta`; read through `levelOf` alone
+        uint8 pendingLevel; //    the level from `levelEta` on
+        uint64 levelEta; //    0 = no lower scheduled
         mapping(uint256 bit => mapping(bytes32 account => uint8)) roles; // +5, 0 none, 1 WHOLE, 2 LIMITED
         mapping(uint256 bit => Counts) counts; // +6
         mapping(uint256 bit => mapping(bytes32 holder => IGovernance.Grant)) grants; // +7
@@ -88,14 +93,20 @@ library GovernanceLib {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
+    /// @notice The role-holder level in force (CTR-GOV-0038): the one reader of the stored level, which applies a lower whose
+    ///         `eta` has come. With nothing scheduled `levelEta` is 0 and both words hold the level.
+    function levelOf(GovernanceStorage storage s) internal view returns (uint8) {
+        return block.timestamp < s.levelEta ? s.holderLevel : s.pendingLevel;
+    }
+
     // ------------------------------------------------------------------ init (CTR-TOK-0022 "Validation in the token")
 
     /// @notice Validates the flags against the contract's masks and writes features, admin, `grantDelay` and initial roles.
     ///         Called once by the contract's `initialize`. `grantDelay` above 30 days is refused (B-27); `rescueTo` comes only
     ///         with bit 17 and is never the contract itself or a pool (spec §6.2, `RescueConfigInvalid`); bit 17 with
     ///         `rescueTo` 0 stores `RescueLib.SCAAS_DEV_RESCUE` (CTR-GOV-0025). `roles.issuer` holds
-    ///         each set bit of 5-7, `roles.compliance` bit 10 (regulated-kinds spec §2.4); `uaRegistry` answers `kindOf` for
-    ///         a derived holder of a regulated contract-only bit (RK-1).
+    ///         each set bit of 5-7, `roles.compliance` bit 10 (regulated-kinds spec §2.4). The role-holder level is 0 here, so a
+    ///         seat takes any holder and no registry is asked (CTR-GOV-0038).
     function init(
         uint256 features,
         uint256 locked,
@@ -104,9 +115,7 @@ library GovernanceLib {
         address rescueTo,
         Roles memory roles,
         uint256 valid,
-        uint256 roleBits,
-        uint256 contractOnly,
-        address uaRegistry
+        uint256 roleBits
     ) public {
         if (grantDelay > MAX_GRANT_DELAY) revert IGovernance.GrantDelayTooLong(grantDelay);
         uint256 bad = features & ~valid;
@@ -126,13 +135,13 @@ library GovernanceLib {
         s.lockedFeatures = locked | (features & GovernanceBits.ALWAYS_LOCKED);
         s.grantDelay = grantDelay;
         if (features & _bit(GovernanceBits.RESCUABLE) != 0) s.rescueTo = RescueLib.to(rescueTo);
-        if (roles.minter != 0) _grant(s, GovernanceBits.MINTABLE, roles.minter, 0, roleBits, contractOnly, uaRegistry);
-        if (roles.burner != 0) _grant(s, GovernanceBits.BURNER, roles.burner, 0, roleBits, contractOnly, uaRegistry);
+        if (roles.minter != 0) _grant(s, GovernanceBits.MINTABLE, roles.minter, 0, roleBits, address(0));
+        if (roles.burner != 0) _grant(s, GovernanceBits.BURNER, roles.burner, 0, roleBits, address(0));
         if (roles.rateAdmin != 0) {
-            _grant(s, GovernanceBits.RATE_ADJUSTABLE, roles.rateAdmin, 0, roleBits, contractOnly, uaRegistry);
+            _grant(s, GovernanceBits.RATE_ADJUSTABLE, roles.rateAdmin, 0, roleBits, address(0));
         }
         if (roles.guardian != 0) {
-            _grant(s, GovernanceBits.WRAP_DISABLEABLE, roles.guardian, 0, roleBits, contractOnly, uaRegistry);
+            _grant(s, GovernanceBits.WRAP_DISABLEABLE, roles.guardian, 0, roleBits, address(0));
         }
         if (roles.issuer != 0) {
             // the set issuer bits, and each list bit 8, 9 that can still be enabled (round 3s, spec §6.3, §5.5, R-7)
@@ -140,14 +149,14 @@ library GovernanceLib {
                 & GovernanceBits.ISSUER_BITS;
             if (iss == 0) revert IGovernance.RoleWithoutFeature(GovernanceBits.FREEZE);
             for (; iss != 0; iss &= iss - 1) {
-                _grant(s, _lowest(iss), roles.issuer, 0, roleBits, contractOnly, uaRegistry);
+                _grant(s, _lowest(iss), roles.issuer, 0, roleBits, address(0));
             }
         }
         if (roles.compliance != 0) {
             if (features & _bit(GovernanceBits.RECORD) == 0) {
                 revert IGovernance.RoleWithoutFeature(GovernanceBits.RECORD);
             }
-            _grant(s, GovernanceBits.RECORD, roles.compliance, 0, roleBits, contractOnly, uaRegistry);
+            _grant(s, GovernanceBits.RECORD, roles.compliance, 0, roleBits, address(0));
         }
         if (admin != 0) {
             _notPool(admin);
@@ -160,27 +169,20 @@ library GovernanceLib {
 
     /// @notice The DEX's admin holds bits 11 and 12 from `initialize` (spec §2.3, B-27): an INIT grant, undelayed, as
     ///         `init`'s roles. Reachable from a contract's `initialize` alone.
-    function initHolder(uint8 bit, bytes32 account, uint256 roleBits, uint256 contractOnly, address uaRegistry) public {
-        _grant($(), bit, account, 0, roleBits, contractOnly, uaRegistry);
+    function initHolder(uint8 bit, bytes32 account, uint256 roleBits) public {
+        _grant($(), bit, account, 0, roleBits, address(0));
     }
 
     // ------------------------------------------------------------------ admin
 
     /// @notice Spec §1.6: on a `WHOLE` holder a no-op; else, with a `grantDelay`, two calls (action `GRANT`).
-    function grantRole(
-        uint8 bit,
-        bytes32 account,
-        bytes32 caller,
-        uint256 roleBits,
-        uint256 contractOnly,
-        address uaRegistry
-    ) public {
+    function grantRole(uint8 bit, bytes32 account, bytes32 caller, uint256 roleBits, address uaRegistry) public {
         GovernanceStorage storage s = _onlyAdmin(caller);
-        _check(s, bit, account, roleBits, contractOnly, uaRegistry);
+        _check(s, bit, account, roleBits, uaRegistry);
         if (s.roles[bit][account] == WHOLE) return;
         IGovernance.GrantTerms memory none;
         if (s.grantDelay != 0 && !_due(s, bit, account, caller, GRANT, none)) return;
-        _grant(s, bit, account, caller, roleBits, contractOnly, uaRegistry);
+        _grant(s, bit, account, caller, roleBits, uaRegistry);
     }
 
     /// @notice Deletes a pending of any action, live or dead; none is a no-op (spec §1.6, agy C-3). The admin, or the
@@ -254,7 +256,6 @@ library GovernanceLib {
         IGovernance.GrantTerms calldata t,
         bytes32 caller,
         uint256 roleBits,
-        uint256 contractOnly,
         uint256 scalarBits,
         uint256 scopeBits,
         address uaRegistry,
@@ -263,7 +264,7 @@ library GovernanceLib {
         // CTR-GOV-0031: no holder of bit 32 adds another at once and unannounced (no leaves, no delegable root)
         if (bit == GovernanceBits.AUDITOR && t.delegable) revert IGovernance.DelegableRefused(bit);
         (leaf, parentScope) = _leafPath(bit, holder, t, caller);
-        _check($(), bit, holder, roleBits, contractOnly, uaRegistry);
+        _check($(), bit, holder, roleBits, uaRegistry);
         _words(bit, t, scalarBits, scopeBits);
         if (_setDue(bit, holder, t, caller, leaf, delayedRelax)) _write(bit, holder, t, caller, leaf);
     }
@@ -566,10 +567,9 @@ library GovernanceLib {
         bytes32 account,
         bytes32 caller,
         uint256 roleBits,
-        uint256 contractOnly,
         address uaRegistry
     ) private {
-        _check(s, bit, account, roleBits, contractOnly, uaRegistry);
+        _check(s, bit, account, roleBits, uaRegistry);
         uint8 r = s.roles[bit][account];
         if (r == WHOLE) return;
         if (r == LIMITED) ++s.epoch[bit][account]; // B-18: an upgrade kills the leaves; a later narrowing revives none
@@ -579,16 +579,12 @@ library GovernanceLib {
     }
 
     /// @dev Every grant path, at every call (the propose and the confirm): the holder is no pool and not this contract
-    ///      (F-07), the bit is a set role bit, a contract-only bit's holder is a contract, and no id holds both `FORCE` and
+    ///      (F-07), the bit is a set role bit, the role-holder level accepts the holder, and no id holds both `FORCE` and
     ///      `RECORD` (CTR-AS-0003).
-    function _check(
-        GovernanceStorage storage s,
-        uint8 bit,
-        bytes32 account,
-        uint256 roleBits,
-        uint256 contractOnly,
-        address uaRegistry
-    ) private view {
+    function _check(GovernanceStorage storage s, uint8 bit, bytes32 account, uint256 roleBits, address uaRegistry)
+        private
+        view
+    {
         if (account == 0) revert IGovernance.RoleAccountZero(bit);
         if (_isPool(account)) revert IGovernance.RoleAccountPool(bit, account);
         if (roleBits & _bit(bit) == 0) revert IGovernance.NoSuchRole(bit);
@@ -596,13 +592,15 @@ library GovernanceLib {
         if (s.features & _bit(bit) == 0 && GovernanceBits.ENABLEABLE & ~s.lockedFeatures & _bit(bit) == 0) {
             revert IGovernance.RoleWithoutFeature(bit);
         }
-        // contract-only: a native id (top 96 bits 0) whose address has code; on a bit of `MSIG_HOLDER_BITS` also a threshold
-        // (`msig`) UA, its kind read from the registry here, at the grant, never at a use (RK-1)
+        // CTR-GOV-0038, the one read of the level: 1 an `msig` or a contract, 2 a contract only. A contract is a native id (top 96
+        // bits 0) whose address has code; an `msig` UA's kind is read from the registry, and with none (the DEX) level 1 takes a
+        // contract only. Read at a grant, never at a use
+        uint8 level = levelOf(s);
         if (
-            contractOnly & _bit(bit) != 0
+            level != 0
                 && (uint256(account) >> 160 == 0
                         ? !SigCheck.isContract(address(uint160(uint256(account))))
-                        : (GovernanceBits.MSIG_HOLDER_BITS & _bit(bit) == 0
+                        : (level == LEVEL_CONTRACT
                             || uaRegistry == address(0)
                             || IUARegistry(uaRegistry).kindOf(account) != UAKinds.MSIG))
         ) {

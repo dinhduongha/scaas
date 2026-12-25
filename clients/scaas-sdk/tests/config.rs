@@ -152,6 +152,12 @@ fn error_codes_are_names() {
         SdkError::from(scaas_ua::wallet::Error::VaultOpen).code(),
         "VaultOpen"
     );
+    // one variant for a binding, whichever layer refused
+    use scaas_ua::wallet::Error as Ua;
+    assert!(matches!(
+        (Ua::ProofNotValid.into(), Ua::HandoffMismatch.into()),
+        (SdkError::ProofNotValid, SdkError::HandoffMismatch)
+    ));
     assert_eq!(
         SdkError::from(scaas_rpc::RpcError::EndpointListEmpty).code(),
         "EndpointListEmpty"

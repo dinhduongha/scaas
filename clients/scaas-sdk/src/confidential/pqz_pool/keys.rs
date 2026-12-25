@@ -15,7 +15,8 @@
 //!   with the evidence of its own read. One that a source which still serves the pin did not give is missing: what uses it waits.
 //!
 //! The pins of one read, the choice of the next source, the opening check of the kept evidence and the commit are the scan's
-//! (Tasks 8 and 10). PQZ ≠ Zether. UNAUDITED.
+//! (Tasks 8 and 10). Two reads of the rule are not here either: the key-version list of each UA a page names, and the key at the
+//! `(ua, version)` a page's blob records; they come with the pages. PQZ ≠ Zether. UNAUDITED.
 use crate::confidential::words::{pad, PURPOSE, W};
 use crate::line::{call_at, malformed, At};
 use crate::SdkError;

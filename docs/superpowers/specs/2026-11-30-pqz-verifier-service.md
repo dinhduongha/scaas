@@ -84,7 +84,7 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-0007
 | `token` | address | the token; a `PqzVerdict` field |
 | `verifier` | bytes32 | the verifier UA the request asks (a single signer, or the `msig` whose member is asked) |
 | `pqzVerifierEpoch` | uint32 | the epoch the verdict carries |
-| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`); the token's statement view rebuilds `statement` from them |
+| `op` | object | `entry` (VS-0003's map), `args`, `binding`, and `amount`, `recipient`, `unwrap` where today's `op` has them (README of `scaas-pqz-verifier`), `binding` always present for a debit and step 1, zero in a direct call; the token's statement view rebuilds `statement` from them |
 | `statement`, `proof` | bytes | the public statement and the proof |
 | `verdictValidUntil` | uint64, unix s | the verdict's `validUntil` (VS-0004) |
 | `expiresAt` | uint64, unix s | no work starts after it (VS-0004) |
@@ -266,7 +266,7 @@ ResultRowWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 expiresAt,PqzVerif
 ```
 
 `UASig`, `MemberSig`, `InnerSig` and `PqzVerdict` are `IUARegistry`'s and `IPqzToken`'s. `<Args>` is the entry's own argument
-tuple (for a pool entry its statement view's arguments without `binding`; for `verifyTransferAmount`
+tuple (for a debit its argument struct itself; for a pool entry its statement view's arguments without `binding`; for `verifyTransferAmount`
 `(bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter)`, the
 last two 0 where unused), so the type string is one per entry: a reader decodes `op.entry` at `Op`'s fixed head first, then
 the whole object by that entry's type, and re-encodes it; an unknown entry, or bytes that do not re-encode to themselves, are

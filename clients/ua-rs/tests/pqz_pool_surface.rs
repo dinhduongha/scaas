@@ -582,9 +582,17 @@ mod pool {
                 r["name"]
             );
         }
+        for r in list(&s, "verifyWire") {
+            assert_eq!(
+                free("poolRequestId", &json!({"request": r["request"]})).unwrap()["requestId"],
+                r["requestId"],
+                "{}",
+                r["name"]
+            );
+        }
         assert_eq!(
-            (list(&s, "custody").len(), list(&s, "verifyRequests").len()),
-            (14, 9)
+            ["custody", "verifyRequests", "verifyWire"].map(|k| list(&s, k).len()),
+            [14, 9, 17]
         );
     }
 

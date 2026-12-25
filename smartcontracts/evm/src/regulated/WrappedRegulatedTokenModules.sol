@@ -534,10 +534,6 @@ contract WrappedRegulatedTokenA is WrappedRegulatedTokenCore {
         return _grantDelayBody();
     }
 
-    function grantOf(uint8 bit, bytes32 holder) external view onlyDelegated returns (IGovernance.Grant memory _p0) {
-        return _grantOfBody(bit, holder);
-    }
-
     function grantRole(uint8 bit, bytes32 account, bytes32 chainUid_) external onlyDelegated {
         _grantRoleBody(bit, account, chainUid_);
     }
@@ -583,15 +579,6 @@ contract WrappedRegulatedTokenA is WrappedRegulatedTokenCore {
         return _pendingAdminBody();
     }
 
-    function pendingGrant(uint8 bit, bytes32 account)
-        external
-        view
-        onlyDelegated
-        returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3)
-    {
-        return _pendingGrantBody(bit, account);
-    }
-
     function renounceAdmin(bytes32 chainUid_) external onlyDelegated {
         _renounceAdminBody(chainUid_);
     }
@@ -613,6 +600,10 @@ contract WrappedRegulatedTokenA is WrappedRegulatedTokenCore {
         onlyDelegated
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportsInterface(bytes4 id) external view onlyDelegated returns (bool _p0) {

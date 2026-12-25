@@ -18,8 +18,8 @@ use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
 use scaas_ua::facade::pqz::{
-    envelope_binding, HiddenFee, KeyCache, Mode, PayReference, PqzEnvelope, ProvenTax, SealTo,
-    TaxError, TaxPayment, TokenKeyClass,
+    bind_mode, envelope_binding, HiddenFee, KeyCache, Mode, PayReference, PqzEnvelope, ProvenTax,
+    SealTo, TaxError, TaxPayment, TokenKeyClass, Verification,
 };
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::pqz3k::Refused;
@@ -34,7 +34,7 @@ const ENTRY: &str = "mtxConfidentialPayWithTax";
 const PAYMENT_MAX: usize = 128;
 
 /// What is paid.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzTaxPay {
@@ -54,7 +54,7 @@ pub enum PqzTaxPay {
 
 /// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
 /// units. An amount of 0 is no fee, and the payment carries none.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzHiddenFee {
@@ -78,7 +78,7 @@ pub enum PqzTaxSeal {
 
 /// The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
 /// `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzTaxReference {
@@ -90,7 +90,7 @@ pub struct PqzTaxReference {
 }
 
 /// A taxed confidential payment from the holder's account (the UA key `signer`, PQZ key version `key_version`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzTaxPayment {
@@ -108,13 +108,18 @@ pub struct PqzTaxPayment {
     pub reference: PqzTaxReference,
     pub valid_until_block: u64,
     pub envelope: Envelope,
-    /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+    /// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+    /// read names its reader); no answer about them is kept
     pub read_with: Vec<String>,
-    /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+    /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+    /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
     pub read_agreed: bool,
     /// the person saw that this reference, or this payment, is already paid and goes on
     pub paid_confirmed: bool,
 }
+
+// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
+crate::text::name_only!(PqzTaxPay, PqzHiddenFee, PqzTaxReference, PqzTaxPayment);
 
 /// The payee, the amounts and the class of a payment, in shielded units.
 struct Pay {
@@ -153,27 +158,31 @@ fn salt32() -> Result<W, SdkError> {
     Ok(b)
 }
 
-/// The operations of the taxed payment among the SDK's own rows that say this payment, or its reference, is paid or on its
-/// way: `payId` of a sent message, or a statement salt built from the payment's record.
+/// Whether an operation of the taxed payment among the SDK's own rows says this payment, or its reference, is paid or on its
+/// way: `payId` of a sent message, or a statement salt built from the payment's record (`salts`). A row that may still land counts
+/// whatever a gateway said of it; one its simulation refused, never sent, is no try of the payment.
 fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, salts: &[String]) -> bool {
     let zero = hex(&[0; 32]);
     rows.iter()
         .filter(|r| r.entry == ENTRY && r.chain == chain && r.contract.eq_ignore_ascii_case(token))
         .filter(|r| match r.state.as_str() {
-            "landed" => true,
-            "sent" | "signed" => !changed(r),
+            "landed" | "sent" => true,
+            "signed" => !changed(r),
             _ => false,
         })
         .any(|r| {
             let arg = |k: &str| r.message.get("args").and_then(|a| a.get(k)?.as_str());
             arg("payId").is_some_and(|p| p == pay_id && p != zero)
-                || (r.state == "landed"
+                || ((r.state != "signed" || r.detail != "SimRefused")
                     && arg("salt").is_some_and(|s| salts.iter().any(|x| x == s)))
         })
 }
 
-/// The token's refusals that name a value of the build read as no longer the token's.
-const CHANGED: [&str; 8] = [
+/// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: an auditor or its key
+/// replaced since is refused by name, another party's key as a statement the buyer did not sign, and so is a debit that landed in
+/// between.
+const CHANGED: [&str; 11] = [
+    "AuthRejected()",
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
     "FeeFloorMismatch()",
@@ -182,9 +191,11 @@ const CHANGED: [&str; 8] = [
     "StaleKeyVersion(bytes32,uint64,uint64)",
     "AuditorForbidden()",
     "AuditorRequired()",
+    "AuditorNotListed(bytes32)",
+    "AuditorKeyMoved(bytes32,uint64,uint64)",
 ];
 
-/// Whether `row`'s last refusal names a changed value, as the endpoint decoded it or by its selector.
+/// Whether `row`'s last refusal names a changed value, as the endpoint or the gateway decoded it or by its selector.
 fn changed(row: &state::Row) -> bool {
     let Some(why) = row.refusal.as_deref() else {
         return false;
@@ -228,7 +239,7 @@ impl super::Confidential {
                     chain_uid: chain_profile.chain_uid.clone(),
                     token: invoice.token.clone(),
                     buyer,
-                    classes: classes.iter().map(Into::into).collect(),
+                    classes,
                     shield_scale: scale.to_string(),
                 };
                 invoice_offer(&invoice, &token, sdk.now())
@@ -237,8 +248,9 @@ impl super::Confidential {
     }
 
     /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
-    /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named a value that is no longer the record's, a new
-    /// read waits for the person, or the relayer's account is not in the record: [`Self::pqz_tax_reread`] first.
+    /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named, or may stand for, a value that is no longer the
+    /// record's, a new read waits for the person, or the record lacks what this call asks (the relayer's account, an envelope's
+    /// key, the agreement of three nodes): [`Self::pqz_tax_reread`] first.
     /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
     /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
     /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
@@ -252,7 +264,7 @@ impl super::Confidential {
     }
 
     /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
-    /// of its form. Reads as [`Self::prepare_pqz_tax_payment`] does, proves and keeps nothing.
+    /// of its form. Reads and keeps the read as [`Self::prepare_pqz_tax_payment`] does, so a payment is read once; proves nothing.
     pub async fn pqz_tax_fit(
         &self,
         r: PqzTaxPayment,
@@ -260,7 +272,7 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                match before_proof(&sdk, &r, false).await {
+                match before_proof(&sdk, &r).await {
                     Ok(_) => Ok(None),
                     Err(SdkError::TxExceedsChainLimit(f)) => Ok(Some(*f)),
                     Err(e) => Err(e),
@@ -335,7 +347,7 @@ fn amounts(
     }
 }
 
-async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment, keep: bool) -> Result<Ready, SdkError> {
+async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkError> {
     let (chain_profile, _, _) = evm(sdk, &r.chain)?;
     crate::op::kind_enabled(&chain_profile, "pqz")?;
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX {
@@ -378,10 +390,15 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment, keep: bool) -> Result<R
     };
     let rows = state::rows(sdk).await?;
     let record = match Record::load(sdk, &r.payment).await? {
-        Some(k) => {
+        Some(mut k) => {
             if (k.read.chain.as_str(), k.read.token, k.read.payee) != (r.chain.as_str(), t, payee) {
                 // another payment's record under this id
                 return Err(SdkError::Argument);
+            }
+            if k.ask != ask {
+                // what a whole reread asks: this call's, never an earlier one's
+                k.ask = ask.clone();
+                k.keep(sdk, &r.payment).await?;
             }
             let since = k.salts.get(k.answered..).unwrap_or_default();
             let refused = rows.iter().any(|row| {
@@ -400,10 +417,9 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment, keep: bool) -> Result<R
             k
         }
         None => {
-            let k = Record::new(build_read(sdk, &r.chain, &r.token, &ask).await?);
-            if keep {
-                k.keep(sdk, &r.payment).await?;
-            }
+            let read = build_read(sdk, &r.chain, &r.token, &ask).await?;
+            let k = Record::new(read, ask.clone());
+            k.keep(sdk, &r.payment).await?;
             k
         }
     };
@@ -461,7 +477,6 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment, keep: bool) -> Result<R
         2 => r.audited,
         _ => true,
     };
-    let epoch = super::pqz::field(&words.slot0, "auditorEpoch");
     let account = |k: &str, f: &dyn Fn(&Value) -> u64| words.words.get(k).map_or(0, f);
     let form = crate::tax::fit::TaxForm {
         opening: false,
@@ -471,7 +486,8 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment, keep: bool) -> Result<R
         reference: false,
         signer: crate::op::quote::key_kind(sdk, &r.signer, None).await?,
         proof_store: record.read.proof_store,
-        epoch,
+        // ABS-0008: written for every audited entry of a token created with bit 32, by which alone an epoch moves
+        auditor_word: audited && super::pqz::field(&words.slot0, "auditorList") != 0,
         credits: account("pending", &|v| v.as_array().map_or(0, |a| a.len() as u64)),
         materialised: account("accWords", &|v| {
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))
@@ -503,7 +519,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         words,
         reads,
         batch,
-    } = before_proof(sdk, &r, true).await?;
+    } = before_proof(sdk, &r).await?;
     let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     let uid = w32(&chain_profile.chain_uid)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
@@ -530,6 +546,8 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     } else {
         Mode::Bundle
     };
+    // the statement's envelope word: the token folds its mode into the binding (`PqzCore._bindMode`)
+    let binding = bind_mode(&binding, mode, Verification::Precompile);
     let mut debit = words.words.clone();
     let o = debit.as_object_mut().ok_or(SdkError::Internal)?;
     o.remove("forOp7");
@@ -593,18 +611,28 @@ async fn build(
     let mut message = Map::new();
     message.insert("from".into(), json!(hex(&shown.from)));
     message.insert("args".into(), args);
+    // CTR-GOV-0037: the auditor of the copy, its key's version and no check of an assignment asked, as the builder signs them
+    message.insert("auditorUA".into(), json!(hex(&shown.auditor)));
+    message.insert(
+        "auditorKeyVersion".into(),
+        json!(shown.auditor_key_version.to_string()),
+    );
+    message.insert("auditorCheck".into(), json!(0));
     message.insert("proof".into(), json!(hex(proven.proof())));
     message.insert("accHint".into(), json!("0x"));
     put_envelope(&mut message, &r.batch, &r.envelope);
     message.insert("nonce".into(), json!(nonce.to_string()));
     let own = |k: &str, v: String| field(k, &v, &v, Source::Derived);
     let w = shown.class.words;
+    let class = record.read.classes.iter().find(|c| c.id == shown.class.id);
+    let tax_mode = class.and_then(|c| c.mode).ok_or(SdkError::Internal)?;
     let mut review = vec![
         own("payment.payee", hex(&shown.payee)),
         own("payment.net", shown.net.to_string()),
         own("payment.tax", shown.tax.to_string()),
         own("payment.taxAccount", hex(&shown.tax_account)),
         own("payment.taxClass", shown.class.id.to_string()),
+        own("payment.taxMode", tax_mode.to_string()),
         own("payment.taxRateLo", w.rate_lo.to_string()),
         own("payment.taxFloor", w.floor.to_string()),
         own("payment.taxRateHi", w.rate_hi.to_string()),
@@ -612,6 +640,10 @@ async fn build(
         own("payment.hiddenFee", shown.hidden_fee.to_string()),
         own("payment.hiddenFeePayee", hex(&shown.fee_payee)),
         own("payment.auditor", hex(&shown.auditor)),
+        own(
+            "payment.auditorKeyVersion",
+            shown.auditor_key_version.to_string(),
+        ),
     ];
     for ua in &shown.pay_no_readers {
         review.push(own("payment.payNoReader", hex(ua)));

@@ -36,6 +36,20 @@ pub(crate) fn hidden(c: char) -> bool {
     c.is_control() || CF.iter().any(|(lo, hi)| (*lo..=*hi).contains(&u))
 }
 
+/// `Debug` of its name alone, for a type that holds what no log line may (CLI-SDK-0002): hidden amounts, a reference, a request.
+#[allow(unused_macros)]
+macro_rules! name_only {
+    ($($t:ident),+) => {
+        $(impl ::core::fmt::Debug for $t {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.write_str(stringify!($t))
+            }
+        })+
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use name_only;
+
 /// `b` as `0x` + lowercase hex.
 #[cfg_attr(not(any(feature = "account", feature = "wallet")), allow(dead_code))]
 pub(crate) fn hex(b: &[u8]) -> String {

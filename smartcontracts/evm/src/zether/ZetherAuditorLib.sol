@@ -11,17 +11,12 @@ import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {IAdmin} from "../governance/IAdmin.sol";
 import {IGovernanceRouter} from "../governance/IGovernanceRouter.sol";
 import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
-import {AuditorRules} from "../confidential/AuditorRules.sol";
+import {AuditorRules, IFactoryOf} from "../confidential/AuditorRules.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IZetherVerifier} from "./IZetherVerifier.sol";
 import {ZetherTranscript} from "./ZetherTranscript.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
-
-/// @dev The token's own factory, which its implementation holds as an immutable.
-interface IFactoryOf {
-    function factory() external view returns (address);
-}
 
 /// @title The auditors of a Zether token: the shared auditor's replacement (bit 32, CTR-ZTH-0095), the token's auditor list with
 ///        its assignments, and the record of a landing's auditor (spec 2026-12-24-auditor-by-sender.md, CTR-GOV-0037).

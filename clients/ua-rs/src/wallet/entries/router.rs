@@ -15,6 +15,8 @@ pub(super) const ROWS: &[Def] = &[
     ("UASetGrant", "mtxSetGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid,E", ""),
     ("UACancelGrant", "mtxCancelGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 account,bytes32 chainUid,E", ""),
     ("UADisableFeature", "mtxDisableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-0038: who may be granted a role from now on
+    ("UASetRoleHolderLevel", "mtxSetRoleHolderLevel", GR, "bytes32 from,address target,uint8 level,bytes32 chainUid,E", ""),
     ("UATransferAdmin", "mtxTransferAdmin", GR, "bytes32 from,address target,bytes32 newAdmin,bytes32 chainUid,E", ""),
     ("UAAcceptAdmin", "mtxAcceptAdmin", GR, "bytes32 from,address target,E", ""),
     ("UARenounceAdmin", "mtxRenounceAdmin", GR, "bytes32 from,address target,bytes32 chainUid,E", ""),
@@ -56,7 +58,9 @@ pub(super) const ROWS: &[Def] = &[
         "E target newKey epoch pop:bytes chainUid @"),
     ("UASetAuditorUA", "mtxSetAuditorUA", GR, "bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,E",
         "E target newAuditor epoch consent:UASig chainUid @"),
-    // the auditor list (ABS-0003 to ABS-0006), bit 32 too; an enrolment's proof of possession rides unsigned beside the struct
+    // the auditor list (ABS-0003 to ABS-0006), bit 32 too; an enrolment's consent (PQZ) or proof of possession (Zether) rides
+    // unsigned beside the struct
+    ("UAEnrolAuditorUA", "mtxEnrolAuditorUA", GR, "bytes32 from,address target,bytes32 auditor,bytes32 chainUid,E", "E target auditor consent:UASig chainUid @"),
     ("UAEnrolAuditorKey", "mtxEnrolAuditorKey", GR, "bytes32 from,address target,bytes key,bytes32 chainUid,E", "E target key pop:bytes chainUid @"),
     ("UAEnableAuditor", "mtxEnableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),
     ("UADisableAuditor", "mtxDisableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),

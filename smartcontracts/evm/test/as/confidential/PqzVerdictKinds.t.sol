@@ -17,6 +17,10 @@ import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3f, T45 on the regulated PQZ kinds 12 and 13 (PQZ verifier mode spec §5.3, §4.2): `mtxSelectors()` lists the
 /// proof-carrying entries with the verdict last and none of the pre-3f forms; an `OFFCHAIN` regulated token takes the
@@ -39,7 +43,8 @@ abstract contract PqzVerdictKinds is PqzRegFixture {
 
     function _selectors() internal view {
         string memory v = string.concat(",bytes,", SIG_T, ",bytes,", VERDICT_T, ")");
-        assertTrue(_has(bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", TARGS_T, v))))), "op 1");
+        string memory n = string.concat(",bytes32,uint64,uint8", v); // a payment names its auditor (ABS-0010)
+        assertTrue(_has(bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", TARGS_T, n))))), "op 1");
         assertTrue(
             _has(bytes4(keccak256(bytes(string.concat("mtxUnshield(", BARGS_T, ",uint256,bytes32", v))))), "unshield"
         );

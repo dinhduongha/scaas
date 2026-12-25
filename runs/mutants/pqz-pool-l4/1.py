@@ -7,7 +7,7 @@ _L = "scaas-pqz-verifier/src/lib.rs"
 TASKS["1"] = [
     (
         "sdk-sends-p-as-string",
-        [(_V, 'for k in ["p", "keyVersion"] {', 'for k in ["keyVersion"] {')],
+        [(_V, 'number(&mut args, "p")?;', "")],
         sdk_test("--lib sdk_request_equals_a_request_row"),
         "sdk_request_equals_a_request_row",
     ),

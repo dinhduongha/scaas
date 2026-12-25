@@ -78,8 +78,8 @@ pub use derive::vectors::{
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
 pub use exit::{
-    sign_ragequit_handoff, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord,
-    PqzPoolRagequitArgs, PqzPoolRagequitTo,
+    check_ragequit_handoff, sign_ragequit_handoff, PqzPoolHandoffArgs, PqzPoolLinkArgs,
+    PqzPoolLinkBuilt, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
 };
 #[cfg(feature = "vectors")]
 pub use exit::{
@@ -133,9 +133,9 @@ pub use tax::{
 pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub use verdict::{
-    assemble_verdict, pqz_request_id, sign_verify_request, verify_request_typed_data,
-    PqzPoolOwnNote, PqzPoolPayoutWords, PqzPoolRecordWords, PqzPoolVerifier, PqzPoolVerifyClass,
-    PqzPoolVerifyOf, PqzPoolVerifyShown,
+    assemble_verdict, pqz_request_abi, pqz_request_id, sign_verify_request,
+    verify_request_typed_data, PqzPoolOwnNote, PqzPoolPayoutWords, PqzPoolRecordWords,
+    PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
 };
 #[cfg(feature = "vectors")]
 pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};

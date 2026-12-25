@@ -8,7 +8,9 @@ import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
+import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
+import "../governance/RoleHolderLevelLib.sol";
 import "./ITokenModule.sol";
 import "./NormalTokenCore.sol";
 import "../trade/ITradeToken.sol";
@@ -89,6 +91,9 @@ interface INormalTokenAbi {
     event UATradeFilled(
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
     error AdminAccountPool(bytes32 account);
     error AdminHasHolders(uint8 bit);
     error BadFlags(bytes32 orderHash);
@@ -176,6 +181,7 @@ interface INormalTokenAbi {
     error ZeroFill(bytes32 orderHash);
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error RoleHolderLevelInvalid(uint8 level);
 }
 
 /// @title NormalToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -236,6 +242,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function GOV_ROUTER() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function acceptAdmin() external {
@@ -244,10 +251,12 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function admin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function bitLabel(uint8) external view returns (IGovernance.BitType _p0, bytes4 _p1, string memory _p2) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function burn(uint256) external {
@@ -264,14 +273,17 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function cancelOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function creator() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function disableFeature(uint8, bytes32) external {
@@ -292,22 +304,32 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         )
     {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata, bytes calldata) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function features() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantDelay() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
-        _forwardView(_MA);
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantRole(uint8, bytes32, bytes32) external {
@@ -316,10 +338,12 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function hasRole(uint8, bytes32) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function holderCount(uint8) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function initialize(bytes32, uint64, bytes calldata) external {
@@ -328,22 +352,27 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function invalidateNoncesDigest(bytes32, uint256, uint256) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lastProposedAt() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lockedFeatures() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function minNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mint(address, uint256, bytes32) external {
@@ -359,6 +388,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata, IUARegistry.UASig[] calldata)
@@ -366,6 +396,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBurn(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -373,6 +404,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelNonce(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -380,6 +412,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelOrder(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata) external {
@@ -388,6 +421,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function mtxDigest(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecute(MetaTxLib.UAMetaTransaction calldata, IUARegistry.UASig calldata)
@@ -395,6 +429,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecuteTransfer(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata)
@@ -402,6 +437,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxInvalidateNonces(bytes32, uint256, uint256, IUARegistry.UASig calldata) external {
@@ -416,6 +452,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function mtxNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPay(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata, MetaTxLib.PayMeta calldata)
@@ -423,6 +460,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPayWithPayeeFee(
@@ -435,6 +473,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxRelayFee(
@@ -453,6 +492,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTrade(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata, ITradeToken.TradeFill calldata)
@@ -473,10 +513,12 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferDigest(MetaTxLib.UAMetaTransfer calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferWithFee(
@@ -493,10 +535,12 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -504,6 +548,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFeeToUA(bytes32, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -511,6 +556,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payeeFeeDigest(MetaTxLib.UAMetaTransfer calldata, uint256, address, uint256)
@@ -519,26 +565,32 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         returns (bytes32 _p0)
     {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentCount(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentsOf(bytes32, uint256, uint256) external view returns (MetaTxLib.PayRecord[] memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingAdmin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
-        _forwardView(_MA);
+        _forwardView(address(GovernanceLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function renounceAdmin(bytes32) external {
@@ -555,6 +607,7 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function rescueTo() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function restorePulled(ITradeToken.UATradeOrder calldata, uint256) external {
@@ -569,16 +622,23 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
         _forward(_MA);
     }
 
+    function setRoleHolderLevel(uint8, bytes32) external {
+        _forward(_MA);
+    }
+
     function supportedModes() external pure returns (uint32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function tradeOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferAdmin(bytes32, bytes32) external {
@@ -587,10 +647,12 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function underlyings() external view returns (address[] memory us) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validBits() external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
@@ -599,5 +661,6 @@ contract NormalToken is NormalTokenCore, INormalTokenAbi {
 
     function version() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 }

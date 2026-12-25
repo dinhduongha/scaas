@@ -18,6 +18,10 @@ import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Round 3t (CTR-PQZ-0036, verifier fee spec §6.4, §15 (7); Fable P2-1, owner 2026-11-11: the current approach kept): on the regulated
 /// PQZ kinds 12 (op 1) and 13 (the unshield-unwrap) the verifier fee is a fee leg (CTR-AS-0025): `_regName(verifierPayee())`
@@ -90,7 +94,10 @@ abstract contract PqzVerifierFeeKinds is PqzRegFixture {
             IPqzToken.PqzTransferArgs memory t = _single(false, bob, bytes32(0), shieldIn, 80);
             IPqzToken.PqzSignedVerdict memory sv =
                 verdict && shieldIn == 0 ? _sv(tok.transferSingleStatement(t, 0)) : noVerdict();
-            return abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (t, PROOF, _pqAuth(), "", sv));
+            return abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle,
+                (t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", sv)
+            );
         }
         IConfidentialWrappedToken.Unwrap memory x =
             IConfidentialWrappedToken.Unwrap(address(usd), MetaTxLib.pad(address(0xD00D)), 5, 5 * SCALE);

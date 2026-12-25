@@ -21,7 +21,7 @@
 // each form of signer signs, whole rows computed here and held to typed.json's and auth.json's; and (Task 9, PQP-0112) the
 // custody attestation's rows, each with the record it attests. UNAUDITED.
 //   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
-// (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
+// (`signed` with `--set` writes that set alone; auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -76,8 +76,10 @@ import {
   poolAssocLeaves,
   poolAspTree,
   pqzVerifyRequestId,
+  pqzVerifyRequestAbi,
   pqzVerifyRequestDigest,
   PQZ_VERIFY_ENTRIES,
+  PQZ_WIRE_STRUCTS,
   PQZ_VERIFY_TYPES,
 } from "../src/pqz-pool.js";
 import {
@@ -1794,6 +1796,10 @@ function custodyRows(set) {
         memoHash: foldMemoHash(opMemoHash, commitment, delivery),
         bodyHash: hex(ctag("bodyHash")),
         proofHash: hex(ctag("proofHash")),
+        // a pool deposit names no auditor (ABS-0010): the copies are the token's shared auditor's
+        auditorUA: hex(fill(32, 0)),
+        auditorKeyVersion: "0",
+        auditorCheck: 0,
       };
       const td = OP_BUILDERS.pqzAuthTypedData({ name: "SCaaS PqzToken", ...domain, message: value });
       const struct = "PqzAuth";
@@ -1874,6 +1880,9 @@ function custodyRows(set) {
 // `PqzVerifyRequest`'s fields, hashStruct, digest and what its subject signs: a native id (a relayer) `UAAuth` under the
 // registry's domain, a UA `uaMessage`; `verifyIds`, the first row's `requestId` after one field was set: unmoved by an
 // authentication field, moved by every bound one; `verifyRefusals`, S6's list: a class and an id beside the ones that hold.
+// `verifyWire`, one row per entry of VS-0003's map, the request with its authentication: `requestId` and the length and keccak256
+// of its ABI form (VS-0007), every field another value, so the authentication's bytes are its layout alone; the last row,
+// `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074).
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -1887,6 +1896,20 @@ const wireJson = (name, value) =>
       return [n, /^uint(64|256)$/.test(type) ? BigInt(v).toString() : v];
     }),
   );
+
+/// values by type, no two alike in one request, in VS-0007's JSON spelling
+function sampler() {
+  let n = 0;
+  return function next(t) {
+    if (t.endsWith("[]")) return [next(t.slice(0, -2)), next(t.slice(0, -2))];
+    if (PQZ_WIRE_STRUCTS[t]) return Object.fromEntries(PQZ_WIRE_STRUCTS[t].map((f) => [f.name, next(f.type)]));
+    n += 1;
+    if (t === "bytes") return hex(fill(20 + n, n));
+    if (t === "address") return hex(fill(20, n));
+    if (t.startsWith("bytes")) return hex(fill(Number(t.slice(5)), n));
+    return /^uint(8|16|32)$/.test(t) ? n : (2n ** 60n + BigInt(n)).toString();
+  };
+}
 
 function verifyRows(set) {
   const ctx = JSON.parse(readFileSync(`${DIR}/${set}/typed.json`, "utf8")).ctx;
@@ -2000,6 +2023,49 @@ function verifyRows(set) {
     if ((r.twin === undefined) !== (twin === undefined)) throw new Error(`${set}: ${name}: ${r.error ?? "accept"}`);
     return { name, of: base.name, class: cls, requestId, ...r };
   });
+  // an `msig` at version 3: its version tag, no `keyData`, a single key's slot and a member `msig`'s at version 1
+  const versionTag = (v) => hex(new Uint8Array([0, 0, 0, 0, 0, 0, 0, v]));
+  const slotSig = (n) => hex(fill(65, n));
+  const msigSig = {
+    keyData: "0x",
+    signature: versionTag(3),
+    members: [
+      { index: 0, members: [], sig: slotSig(0x71) },
+      {
+        index: 2,
+        members: [
+          { index: 0, sig: slotSig(0x72) },
+          { index: 1, sig: slotSig(0x73) },
+        ],
+        sig: versionTag(1),
+      },
+    ],
+  };
+  const wire = [...Object.keys(PQZ_VERIFY_ENTRIES), "mtxPoolDepositComplete/msig"].map((name) => {
+    const [entry, msig] = name.split("/");
+    const [, args, auth, names] = PQZ_VERIFY_ENTRIES[entry];
+    const next = sampler();
+    const op = { entry, args: Object.fromEntries(args.map((f) => [f.name, next(f.type)])) };
+    const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
+    for (const n of names) op[n] = next(typed[n]);
+    const sig = next("UASig");
+    const request = {
+      ...base.request,
+      op,
+      subject: next("bytes32"),
+      // a single key's beside one with slots, its members' `members` among them
+      [auth]: msig ? msigSig : entry === "mtxUnshield" ? { ...sig, members: [] } : sig,
+    };
+    const abi = pqzVerifyRequestAbi(request);
+    return {
+      name,
+      auth,
+      request,
+      requestId: pqzVerifyRequestId(request),
+      abiBytes: abi.length,
+      abiKeccak256: hex(keccak_256(abi)),
+    };
+  });
   return {
     verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
       struct,
@@ -2009,6 +2075,7 @@ function verifyRows(set) {
     verifyRequests: rows,
     verifyIds: ids,
     verifyRefusals: refusals,
+    verifyWire: wire,
   };
 }
 
@@ -2272,7 +2339,8 @@ if (args[0] === "derive") {
     console.log(`wrote ${set}/${TREES_FILE}`);
   }
 } else if (args[0] === "signed") {
-  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/auth.json`))) {
+  const one = args.includes("--set") ? expected() : sets();
+  for (const set of one.filter((s) => existsSync(`${DIR}/${s}/auth.json`))) {
     writeFileSync(`${DIR}/${set}/${SIGNED_FILE}`, signedRows(set));
     console.log(`wrote ${set}/${SIGNED_FILE}`);
   }

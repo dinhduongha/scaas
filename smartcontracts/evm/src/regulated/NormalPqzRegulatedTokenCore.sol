@@ -60,10 +60,6 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
             | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
-    }
-
     /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
     function _confMaxShielded() internal view override returns (uint256) {
         return PqzCore.$().maxShielded;
@@ -134,7 +130,12 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
         super._regFeeTo(feeTo, fee);
     }
 
-    function _regMove(bytes32 from, bytes32 to, uint256 value) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regMove(bytes32 from, bytes32 to, uint256 value)
+        internal
+        view
+        virtual
+        override(ERC20MetaTx, RegulatedBase)
+    {
         super._regMove(from, to, value);
     }
 
@@ -142,7 +143,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
         super._regPayer();
     }
 
-    function _regSender(bytes32 a) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regSender(bytes32 a) internal view virtual override(ERC20MetaTx, RegulatedBase) {
         super._regSender(a);
     }
 

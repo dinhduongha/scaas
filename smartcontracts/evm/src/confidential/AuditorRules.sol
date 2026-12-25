@@ -6,6 +6,11 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {IGovernance} from "../governance/IGovernance.sol";
 import {IConfidentialToken} from "./IConfidentialToken.sol";
 
+/// @dev The token's own factory, which its implementation holds as an immutable.
+interface IFactoryOf {
+    function factory() external view returns (address);
+}
+
 /// @title The rules both confidential families share for replacing the auditor on bit 32 `AUDITOR` (set-auditor spec §4, §5.1,
 ///        §8; CTR-GOV-0031): the confirm window, the status of a stored proposal, the proposer and epoch checks, the
 ///        `AuditorConsent` digest. Internal only, compiled into `ZetherLib` and `PqzStateLib`; each family keeps its own fields.

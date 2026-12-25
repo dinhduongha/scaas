@@ -7,6 +7,11 @@ import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UACall} from "../ua/UACall.sol";
+import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3g, T53 (spec 2026-11-06-pqz-key-versions §3.6 KV-11, §14): the PQZ disclosure names the key version it checks.
 /// `keyVersion` selects which registered key of the leg's owner (the auditor's for `AUDITOR`) the opening is checked

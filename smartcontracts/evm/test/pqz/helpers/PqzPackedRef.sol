@@ -23,8 +23,16 @@ contract PqzPackedRef {
         PqzCore._bindMode(e);
         PqzCore.Op memory o = _parseTransfer(payload, e.mode);
         PqzCore._common(o, e);
+        if (o.auditorOn == 1) o.named = _shared(e.registry);
         PqzCore._receiver(o, e);
         return PqzCore._stmtOf(_transferBuffer(o, e, payload[T_OUT:T_OUT + o.outLen]));
+    }
+
+    /// The payment names the shared auditor (ABS-0001), which a packed payload could not say.
+    function _shared(address registry) private view returns (bytes32[3] memory) {
+        bytes32 ua = PqzCore.$().auditorUA;
+        (, uint64 v) = PqzCore._keyPtrV(registry, ua);
+        return [ua, bytes32(uint256(v)), bytes32(0)];
     }
 
     function multi(PqzCore.Env memory e, bytes calldata payload) external view returns (bytes memory) {
@@ -207,14 +215,20 @@ contract PqzPackedRef {
         PqzCore._put(r, d + ls - 32, abi.encode(bytes32(payload[M_OUT + 32 * j:M_OUT + 32 * j + 32])));
     }
 
-    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer, and its proof.
-    function digest(uint8 op, bytes calldata stmt, bytes calldata proof, bytes32 domainSeparator)
-        external
-        pure
-        returns (bytes32)
-    {
+    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer, its proof and the named auditor's words.
+    function digest(
+        uint8 op,
+        bytes calldata stmt,
+        bytes calldata proof,
+        bytes32[3] calldata named,
+        bytes32 domainSeparator
+    ) external pure returns (bytes32) {
         return PqzCore.authDigest(
-            bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, keccak256(proof), domainSeparator
+            bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt),
+            stmt.length,
+            keccak256(proof),
+            named,
+            domainSeparator
         );
     }
 }

@@ -25,6 +25,8 @@ pub(crate) struct Modes {
     pub offchain: bool,
     /// the token carries openings
     pub opening: bool,
+    /// the token's value proofs are PQZH (a class of its own in step 1, `n2048-kmax1024` alone)
+    pub pqzh_value: bool,
     /// `poolAssocStep()`
     pub assoc_step: u8,
 }
@@ -62,8 +64,22 @@ impl Entry {
         }
     }
 
+    /// This entry with its delivery known; `None`: it is, or the entry has none.
+    fn with_delivery(self, on: bool) -> Option<Entry> {
+        let delivery = Some(on);
+        Some(match self {
+            Entry::DepositHidden { delivery: None } => Entry::DepositHidden { delivery },
+            Entry::DepositPublic { delivery: None } => Entry::DepositPublic { delivery },
+            Entry::Withdraw { delivery: None } => Entry::Withdraw { delivery },
+            Entry::WithdrawHidden { delivery: None } => Entry::WithdrawHidden { delivery },
+            Entry::StepA { delivery: None } => Entry::StepA { delivery },
+            _ => return None,
+        })
+    }
+
     /// The row's `variant`: PQP-0120's columns of the entry in the table's order (`gas/inputs.json`, `pqz_pool.columns`), a column
-    /// not known here open. An opening token's payouts and value proof have no measured row and never take another's.
+    /// not known here `*`, which no row is. An opening token's payouts and value proof and a PQZH value proof have no measured row
+    /// and never take another's.
     pub(crate) fn variant(self, m: &Modes) -> String {
         let bit = |n: &str, on: bool| format!("{n}={}", u8::from(on));
         let (a, c) = (bit("A", m.association), bit("C", m.creator));
@@ -81,10 +97,10 @@ impl Entry {
         };
         let columns = match self {
             Entry::DepositHidden { delivery } => {
-                let op1 = if m.opening {
-                    "op1=pqzl-split"
-                } else {
-                    "op1=pqzl"
+                let op1 = match (m.pqzh_value, m.opening) {
+                    (true, _) => "op1=pqzh",
+                    (false, true) => "op1=pqzl-split",
+                    (false, false) => "op1=pqzl",
                 };
                 vec![op1.into(), u, sent(delivery).into(), step, path]
             }
@@ -125,14 +141,20 @@ pub(crate) struct Tables<'a> {
 }
 
 impl Tables<'_> {
-    /// The entry's execution gas `(regular, regular + state)`; `None`: not measured.
+    /// The entry's execution gas `(regular, regular + state)`; `None`: not measured. A delivery not known: the dearer of its two
+    /// values, each side by its own largest, and not measured where one of them is not (PQP-0118).
     pub(crate) fn row(&self, e: Entry, m: &Modes) -> Option<((u64, u64), GasFrom)> {
+        if let (Some(kept), Some(passed)) = (e.with_delivery(false), e.with_delivery(true)) {
+            let ((a, from), (b, other)) = (self.row(kept, m)?, self.row(passed, m)?);
+            let dearest = (a.0.max(b.0), a.1.max(b.1));
+            return Some((dearest, gas::coarser(from, &other)));
+        }
         let key = (e.name(), KIND);
         gas::variant_gas(self.rows, self.opt_in, self.tables, key, &e.variant(m))
     }
 
-    /// What a signature of a `kind` key adds, by the chain's verify rows; its calldata too where `bytes`.
-    pub(crate) fn signature(&self, kind: u16, bytes: bool) -> Option<u64> {
+    /// What a signature of a `kind` key adds, by the chain's verify rows, and their source; its calldata too where `bytes`.
+    pub(crate) fn signature(&self, kind: u16, bytes: bool) -> Option<(u64, GasFrom)> {
         let (r, o, t) = (self.rows, self.opt_in, self.tables);
         gas::signature_gas(r, o, t, kind, self.registry, self.precompiled, bytes)
     }
@@ -150,11 +172,8 @@ impl Tables<'_> {
         let tx = gas::tx_gas(self.rows, self.opt_in, self.tables)?;
         let measured = self.row(e, m).zip(self.signature(signer, true));
         let ((regular, total), from) = match (measured, app) {
-            (Some((((r, t), from), v)), _) => {
-                let sources = GasSources {
-                    base: from.clone(),
-                    verify: from,
-                };
+            (Some((((r, t), base), (v, verify))), _) => {
+                let sources = GasSources { base, verify };
                 ((r.saturating_add(v), t.saturating_add(v)), sources)
             }
             (None, Some(g)) => ((g, g), GasSources::both(GasFrom::App)),

@@ -5,7 +5,7 @@ _C = "clients/scaas-sdk/src/confidential/pqz_pool/price.rs"
 TASKS["19"] = [
     (
         "variant-ignored",
-        [(_G, "is_some_and(|v| like_variant(like, v))", "is_some()")],
+        [(_G, ".find(|b| b.variant.as_deref() == Some(variant))", ".find(|b| b.variant.is_some())")],
         sdk_test("--lib withdraw_row_picked_by_variant"),
         "withdraw_row_picked_by_variant",
     ),

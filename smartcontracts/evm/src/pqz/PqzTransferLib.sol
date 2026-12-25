@@ -21,13 +21,14 @@ library PqzTransferLib {
     ///      Arguments ordered for the stack: the ones used last on top.
     function transfer(
         PqzCore.Env memory e,
+        bytes32[3] memory named,
         IPqzToken.PqzTransferArgs calldata t,
         bytes calldata hint,
         bytes calldata proof,
         IUARegistry.UASig calldata authSig,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public returns (bytes32 ref, PqzCore.Paid memory paid) {
-        (PqzCore.Op memory o, bytes memory buf) = PqzCore.prepareTransfer(e, t, hint, proof.length);
+        (PqzCore.Op memory o, bytes memory buf) = PqzCore.prepareTransfer(e, named, t, hint, proof.length);
         PqzCore._check(o, buf, proof, authSig, pqzVerdict);
         ref = PqzCore._settleTransfer(o, t);
         PqzCore._logProof(o, buf, proof);
@@ -39,13 +40,14 @@ library PqzTransferLib {
     ///         token pays txFee to the beneficiary and `decoyFee` to every leg from `SHIELD_POOL`.
     function transferMulti(
         PqzCore.Env memory e,
+        bytes32[3] memory named,
         IPqzToken.PqzMultiArgs calldata t,
         bytes calldata hint,
         bytes calldata proof,
         IUARegistry.UASig calldata authSig,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public returns (bytes32 ref, PqzCore.Paid memory paid) {
-        (PqzCore.Op memory o, bytes memory buf) = PqzCore.prepareMulti(e, t, hint, proof.length);
+        (PqzCore.Op memory o, bytes memory buf) = PqzCore.prepareMulti(e, named, t, hint, proof.length);
         PqzCore._check(o, buf, proof, authSig, pqzVerdict);
         ref = PqzCore._settleMulti(o, t);
         PqzCore._logProof(o, buf, proof);

@@ -8,6 +8,11 @@ package uniffi.scaas_sdk;
 public class GasBase {
     private java.lang.String entry;
     private java.lang.String kind;
+    /**
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
+     */
+    private java.lang.String variant;
     private boolean fresh;
     private long gas;
     /**
@@ -46,6 +51,7 @@ public class GasBase {
     public GasBase(
         java.lang.String entry, 
         java.lang.String kind, 
+        java.lang.String variant, 
         boolean fresh, 
         long gas, 
         GasPerByte perByte, 
@@ -60,6 +66,8 @@ public class GasBase {
         this.entry = entry;
         
         this.kind = kind;
+        
+        this.variant = variant;
         
         this.fresh = fresh;
         
@@ -86,6 +94,10 @@ public class GasBase {
     
     public java.lang.String kind() {
         return this.kind;
+    }
+    
+    public java.lang.String variant() {
+        return this.variant;
     }
     
     public boolean fresh() {
@@ -129,6 +141,9 @@ public class GasBase {
     public void setKind(java.lang.String kind) {
         this.kind = kind;
     }
+    public void setVariant(java.lang.String variant) {
+        this.variant = variant;
+    }
     public void setFresh(boolean fresh) {
         this.fresh = fresh;
     }
@@ -169,6 +184,8 @@ public class GasBase {
               
               java.util.Objects.equals(kind, t.kind) && 
               
+              java.util.Objects.equals(variant, t.variant) && 
+              
               fresh == t.fresh && 
               
               gas == t.gas && 
@@ -196,6 +213,7 @@ public class GasBase {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(entry);
         result = 31 * result + java.util.Objects.hashCode(kind);
+        result = 31 * result + java.util.Objects.hashCode(variant);
         result = 31 * result + java.lang.Boolean.hashCode(fresh);
         result = 31 * result + java.lang.Long.hashCode(gas);
         result = 31 * result + java.util.Objects.hashCode(perByte);

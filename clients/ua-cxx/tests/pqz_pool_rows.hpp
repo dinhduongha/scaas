@@ -206,8 +206,11 @@ static void pqz_typed_rows() {
         q[r["field"].get<std::string>()] = r["value"];
         EQ(qok("poolRequestId", {{"request", q}})["requestId"], r["requestId"], r["field"]);
     }
-    EQ(json::array({s["custody"].size(), base.size(), s["verifyRefusals"].size(), s["verifyIds"].size()}),
-       json::array({14, 9, 3, 11}), "counts");
+    for (auto &r : s["verifyWire"])
+        EQ(qok("poolRequestId", pick(r, {"request"}))["requestId"], r["requestId"], r["name"]);
+    EQ(json::array({s["custody"].size(), base.size(), s["verifyRefusals"].size(), s["verifyIds"].size(),
+                    s["verifyWire"].size()}),
+       json::array({14, 9, 3, 11, 17}), "counts");
 }
 
 static void pqz_typed_ops_and_payment_rows() {

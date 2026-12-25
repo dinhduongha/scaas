@@ -33,7 +33,8 @@ pub fn request(name: &str) -> Value {
 }
 
 /// The same keys at every level and each value of the same JSON type and form (`0x` hex or digits), an array's elements as the
-/// row's first: VWF-0006's comparison with the values a test varies left open.
+/// row's first: VWF-0006's comparison with the values a test varies left open. A `0x` value of 16, 20 or 32 bytes is a `bytes16`, an
+/// address or a word, which the service decodes at that width alone; no `bytes` field of the file has one of these lengths.
 pub fn same_form(a: &Value, row: &Value) -> bool {
     match (a, row) {
         (Value::Object(a), Value::Object(r)) => {
@@ -45,9 +46,10 @@ pub fn same_form(a: &Value, row: &Value) -> bool {
             r.first().is_none_or(|r| a.iter().all(|a| same_form(a, r)))
         }
         (Value::String(a), Value::String(r)) => match r.strip_prefix("0x") {
-            Some(_) => a
-                .strip_prefix("0x")
-                .is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit())),
+            Some(r) => a.strip_prefix("0x").is_some_and(|h| {
+                let fixed = matches!(r.len(), 32 | 40 | 64);
+                h.bytes().all(|b| b.is_ascii_hexdigit()) && (!fixed || h.len() == r.len())
+            }),
             None => !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()) || a == r,
         },
         (Value::Number(a), Value::Number(r)) => a.is_u64() == r.is_u64(),

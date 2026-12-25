@@ -27,7 +27,7 @@ pub enum InvoiceSignature {
 }
 
 /// An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct InvoiceReference {
@@ -36,7 +36,7 @@ pub struct InvoiceReference {
 }
 
 /// A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxInvoice {
@@ -68,7 +68,7 @@ pub enum TaxChoice {
 }
 
 /// What the buyer chose and confirmed.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct InvoiceChoice {
@@ -93,7 +93,7 @@ pub struct InvoiceToken {
 }
 
 /// The payment an invoice and a choice name, in shielded units.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct InvoicePayment {
@@ -107,8 +107,17 @@ pub struct InvoicePayment {
     pub signed: bool,
 }
 
+// CLI-SDK-0002: a log line never holds the hidden price or the reference
+crate::text::name_only!(
+    InvoiceReference,
+    TaxInvoice,
+    InvoiceChoice,
+    InvoicePayment,
+    InvoiceOffer
+);
+
 /// What to show of an invoice before the person chooses.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct InvoiceOffer {
@@ -261,11 +270,11 @@ pub fn invoice_offer(
         return Err(TaxRefusal::NoMatchingClass.into());
     }
     Ok(InvoiceOffer {
-        classes: r
+        classes: token
             .classes
             .iter()
             .filter(|c| ids.contains(&c.id))
-            .map(TaxClassView::from)
+            .cloned()
             .collect(),
         untaxed: stated == StatedTax::Nothing,
         price: invoice.amount.clone(),

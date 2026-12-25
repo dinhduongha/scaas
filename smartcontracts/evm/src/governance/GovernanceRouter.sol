@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceRouterBase, GovernanceRouterTypes as T} from "./GovernanceRouterBase.sol";
+import {WrapLimitsHashLib} from "./WrapLimitsHashLib.sol";
 import {IWrappedToken} from "../metatx/IWrappedToken.sol";
 import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
@@ -567,6 +568,26 @@ contract GovernanceRouter is GovernanceRouterBase {
 
     // ------------------------------------------------------------------ the auditor list (ABS-0003 to ABS-0006), bit 32
 
+    /// @notice A holder's `enrolAuditorUA` on a PQZ token: `consent`, the auditor's own signature over its
+    ///         `AuditorListConsent`, rides beside the struct. Fee mode `NONE`, relayable at fee 0.
+    function mtxEnrolAuditorUA(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditor,
+        IUARegistry.UASig calldata consent,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ENROL_AUDITOR_UA,
+            e,
+            target,
+            abi.encode(auditor, chainUid),
+            abi.encodeCall(IPqzToken.enrolAuditorUA, (auditor, consent, chainUid)),
+            auth
+        );
+    }
+
     /// @notice A holder's `enrolAuditorKey` on a Zether token: `key` hashed into the struct as EIP-712 hashes `bytes`; `pop`, the
     ///         auditor's own proof over its `AuditorListConsent`, rides beside it. Fee mode `NONE`, relayable at fee 0.
     function mtxEnrolAuditorKey(
@@ -595,7 +616,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         bytes32 chainUid,
         IUARegistry.UASig calldata auth
     ) external {
-        _ua(T.UA_ENABLE_AUDITOR, e, target, IZetherToken.enableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
+        _ua(T.UA_ENABLE_AUDITOR, e, target, IPqzToken.enableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
     }
 
     /// @notice An entry off the list at once. Fee mode `NONE`, on every confidential family.
@@ -606,9 +627,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         bytes32 chainUid,
         IUARegistry.UASig calldata auth
     ) external {
-        _ua(
-            T.UA_DISABLE_AUDITOR, e, target, IZetherToken.disableAuditor.selector, abi.encode(auditorUA, chainUid), auth
-        );
+        _ua(T.UA_DISABLE_AUDITOR, e, target, IPqzToken.disableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
     }
 
     /// @notice `ua`'s own auditor, 0 for none. Fee mode `NONE`, on every confidential family.
@@ -620,14 +639,7 @@ contract GovernanceRouter is GovernanceRouterBase {
         bytes32 chainUid,
         IUARegistry.UASig calldata auth
     ) external {
-        _ua(
-            T.UA_SET_UA_AUDITOR,
-            e,
-            target,
-            IZetherToken.setUaAuditor.selector,
-            abi.encode(ua, auditorUA, chainUid),
-            auth
-        );
+        _ua(T.UA_SET_UA_AUDITOR, e, target, IPqzToken.setUaAuditor.selector, abi.encode(ua, auditorUA, chainUid), auth);
     }
 
     /// @notice The group `ua` belongs to, 0 for none. Fee mode `NONE`, on every confidential family.
@@ -643,7 +655,7 @@ contract GovernanceRouter is GovernanceRouterBase {
             T.UA_SET_UA_AUDITOR_GROUP,
             e,
             target,
-            IZetherToken.setUaAuditorGroup.selector,
+            IPqzToken.setUaAuditorGroup.selector,
             abi.encode(ua, group, chainUid),
             auth
         );
@@ -662,7 +674,7 @@ contract GovernanceRouter is GovernanceRouterBase {
             T.UA_SET_GROUP_AUDITOR,
             e,
             target,
-            IZetherToken.setGroupAuditor.selector,
+            IPqzToken.setGroupAuditor.selector,
             abi.encode(group, auditorUA, chainUid),
             auth
         );
@@ -688,7 +700,7 @@ contract GovernanceRouter is GovernanceRouterBase {
             T.UA_SET_WRAP_LIMITS,
             e,
             target,
-            abi.encode(_legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
+            abi.encode(WrapLimitsHashLib.legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
             abi.encodeCall(IWrappedToken.setWrapLimits, (legs, netUnwrap, wrapList, unwrapList, chainUid)),
             auth
         );
@@ -743,31 +755,6 @@ contract GovernanceRouter is GovernanceRouterBase {
             abi.encode(account, canWrap, canUnwrap, chainUid),
             auth
         );
-    }
-
-    /// @dev EIP-712 `WrapLegLimits[]`: `keccak256` of the concatenated struct hashes.
-    function _legsHash(IWrappedToken.WrapLegLimits[] calldata legs) private pure returns (bytes32) {
-        bytes32[] memory h = new bytes32[](legs.length);
-        for (uint256 i; i < legs.length; ++i) {
-            IWrappedToken.WrapLegLimits calldata l = legs[i];
-            h[i] = keccak256(
-                abi.encode(
-                    T.WRAP_LEG_LIMITS,
-                    l.underlying,
-                    l.unitExp,
-                    l.decayDays,
-                    _limitHash(l.wrapShort),
-                    _limitHash(l.wrapLong),
-                    _limitHash(l.unwrapShort),
-                    _limitHash(l.unwrapLong)
-                )
-            );
-        }
-        return keccak256(abi.encodePacked(h));
-    }
-
-    function _limitHash(IWrappedToken.WrapLimit calldata x) private pure returns (bytes32) {
-        return keccak256(abi.encode(T.WRAP_LIMIT, x.perUser, x.tokenWide, x.period));
     }
 
     // ------------------------------------------------------------------ the powers on the DEX

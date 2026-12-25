@@ -112,8 +112,8 @@ mod t {
         struct PqzVerdict { address token; uint256 chainId; bytes32 proofSystemId; bytes32 statementHash; bytes32 proofHash;
             uint32 pqzVerifierEpoch; uint64 validUntil; }
         struct PqzSignedVerdict { PqzVerdict pqzVerdict; UASig sig; }
-        function mtxConfidentialTransferSingle(PqzTransferArgs t, bytes proof, UASig pqzAuth, bytes accHint,
-            PqzSignedVerdict pqzVerdict) external returns (bytes32 entryRef);
+        function mtxConfidentialTransferSingle(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck,
+            bytes proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict) external returns (bytes32 entryRef);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
         error PqzVerdictMismatch(uint8 field);
         error PqzVerdictRejected();
@@ -725,7 +725,7 @@ fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
 bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
-bytes32 proofHash)";
+bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -747,6 +747,7 @@ bytes32 proofHash)";
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
             &keccak256(proof)[..],
+            &[0; 96], // no auditor is named (ABS-0001)
         ]
         .concat(),
     );
@@ -1136,6 +1137,9 @@ rate_per_minute = 1000
         token,
         IPqzToken::transferSingleStatementCall {
             t: ours,
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
             binding: B256::ZERO,
         },
     )
@@ -1147,7 +1151,7 @@ rate_per_minute = 1000
     let proof = vec![0x9f; 96];
     let req = json!({"token": token, "chainId": CHAIN_ID, "pqzVerifierEpoch": epoch,
         "statement": format!("0x{}", alloy::hex::encode(&stmt)), "proof": format!("0x{}", alloy::hex::encode(&proof)),
-        "op": {"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": args.validUntilBlock, "shieldIn": "0",
+        "op": {"entry": "mtxConfidentialTransferSingle", "auditorUA": B256::ZERO, "auditorKeyVersion": 0, "auditorCheck": 0, "args": {"p": 0, "validUntilBlock": args.validUntilBlock, "shieldIn": "0",
             "fromUA": from.ua, "keyVersion": 0, "toUA": to.ua, "beneficiaryUA": B256::ZERO, "salt": args.salt, "ownTag": TAG,
             "u": args.u, "vTo": args.vTo, "vFrom": args.vFrom, "vAuditor": "0x", "uFrom": "0x", "sealedMemo": "0x",
             "openingTo": {"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"},
@@ -1210,6 +1214,9 @@ rate_per_minute = 1000
     };
     let with_probe = t::mtxConfidentialTransferSingleCall {
         t: args.clone(),
+        auditorUA: B256::ZERO,
+        auditorKeyVersion: 0,
+        auditorCheck: 0,
         proof: proof.clone().into(),
         pqzAuth: auth.clone(),
         accHint: Bytes::new(),
@@ -1238,6 +1245,9 @@ rate_per_minute = 1000
         bad.sig.signature = sig.into();
         let call = t::mtxConfidentialTransferSingleCall {
             t: args.clone(),
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
             proof: proof.clone().into(),
             pqzAuth: auth.clone(),
             accHint: Bytes::new(),
@@ -1264,6 +1274,9 @@ rate_per_minute = 1000
         token,
         t::mtxConfidentialTransferSingleCall {
             t: args,
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
             proof: proof.clone().into(),
             pqzAuth: auth,
             accHint: Bytes::new(),

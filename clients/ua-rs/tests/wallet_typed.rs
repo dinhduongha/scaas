@@ -164,8 +164,9 @@ fn typed_ops_json_rows() {
     // -> (122, 157), `UAPqzPoolDepositHidden`; pqz-tax C7: -> (128, 163), the router's six ops of the confidential tax configuration;
     // zether-pool-tax P3 (ZPX-0003): -> (129, 164), `ZetherPoolPayWithTaxCtx`; zether-tax Z13: -> (130, 165), `UAZetherPayWithTax`;
     // pqz-tax C9, C10: -> (132, 167), `PqzTaxAuth`, `UAPqzPayWithTax`
-    // ABS-0003 to ABS-0006: -> (139, 174), the router's six ops of the auditor list and `AuditorListConsent` (Zether domain)
-    assert_eq!((ops, rows), (139, 174));
+    // CTR-GOV-0038: -> (133, 168), `UASetRoleHolderLevel`
+    // ABS-0003 to ABS-0006: -> (141, 177), the router's seven ops of the auditor list and `AuditorListConsent` (both domains)
+    assert_eq!((ops, rows), (141, 177));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes

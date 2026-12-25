@@ -83,10 +83,17 @@ impl CosignTerms {
     /// and compared byte for byte. `PolicyRefused`: a leg is not what the group's key makes at the statement's own location and
     /// salt, nothing to approve; the verdict is for this cosigner's review alone, never told to the proposal's source.
     /// `Argument`: a statement this key does not debit. `KeyRevoked` and any other error say nothing of the amounts. Not checked:
-    /// that the debit is fresh; its `sendCounter` is in [`Self::auth`], for a wallet to compare with the account's.
-    pub fn checked(op: u8, stmt: &[u8], proof: &[u8], key: &PqzKey) -> Result<Self> {
+    /// that the debit is fresh; its `sendCounter` is in [`Self::auth`], for a wallet to compare with the account's; that `auditor`, the
+    /// auditor the payment names (ABS-0001), is the holder of the statement's copy: it is in [`Self::auth`] too.
+    pub fn checked(
+        op: u8,
+        stmt: &[u8],
+        proof: &[u8],
+        auditor: &NamedAuditor,
+        key: &PqzKey,
+    ) -> Result<Self> {
         let l = legs(op, stmt)?;
-        let auth = pqz_auth_message(op, stmt, proof)?;
+        let auth = pqz_auth_message(op, stmt, proof, auditor)?;
         let w = |i: usize| l.header.get(i).ok_or(Error::Argument);
         let low = |i: usize, n: usize| w(i).map(|w| w.get(32 - n..).unwrap_or_default());
         let token: &[u8; 20] = low(H_TOKEN, 20)?.try_into().map_err(|_| Error::Argument)?;
@@ -124,7 +131,13 @@ impl CosignTerms {
     }
 
     /// For a wallet that does not hold the group's PQZ key (one that does calls [`Self::checked`]): `amounts`, the building member's word for each leg in order, flagged as not checked.
-    pub fn stated(op: u8, stmt: &[u8], proof: &[u8], amounts: &[u64]) -> Result<Self> {
+    pub fn stated(
+        op: u8,
+        stmt: &[u8],
+        proof: &[u8],
+        auditor: &NamedAuditor,
+        amounts: &[u64],
+    ) -> Result<Self> {
         let l = legs(op, stmt)?;
         if amounts.len() != l.legs.len() {
             return Err(Error::Argument);
@@ -142,7 +155,7 @@ impl CosignTerms {
             .collect::<Result<_>>()?;
         Ok(Self {
             header: l.header,
-            auth: pqz_auth_message(op, stmt, proof)?,
+            auth: pqz_auth_message(op, stmt, proof, auditor)?,
             legs,
             checked: false,
         })

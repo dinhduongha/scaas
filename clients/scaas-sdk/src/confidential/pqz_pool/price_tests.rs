@@ -85,6 +85,14 @@ fn flat(n: usize, kind: u16) -> Verifier {
     msig(n as u64, &vec![(1, kind); n])
 }
 
+/// No pool exists at `n2816-kmax65536`, so no proof has a bound there; every other set has one.
+#[test]
+fn a_set_without_a_pool_has_no_proof_bound() {
+    let bound = max_proof(Entry::DepositComplete, &Modes::default());
+    let pool = !cfg!(feature = "pqz-set-n2816-kmax65536");
+    assert_eq!(bound.is_some(), pool);
+}
+
 /// §10's floor table: the calldata-only ceiling, one more over, and the attainable quorum.
 #[test]
 fn the_floor_table_per_set_and_its_attainable_quorum() {
@@ -264,7 +272,7 @@ fn continuation_prices_reachable_slots() {
         195_840,
         "64 of the 66 path words"
     );
-    let b = |fee, epoch| fresh_slots(Later::StepB { fee, epoch }) * CHAIN.slot;
+    let b = |fee, auditor| fresh_slots(Later::StepB { fee, auditor }) * CHAIN.slot;
     assert_eq!((b(false, false), b(true, false)), (195_840, 391_680));
     assert_eq!(b(false, true) - b(false, false), CHAIN.slot);
     let link = |after_step_a, fee, link_fee| {
@@ -280,11 +288,6 @@ fn continuation_prices_reachable_slots() {
     );
     assert_eq!(link(true, true, true) - link(true, false, false), 293_760);
     assert_eq!(link(true, true, false), 293_760);
-    // the epoch word: a replacement can still apply, or did; never on a token that gave it up at epoch 0
-    let before = |replaceable, now| epoch_word(true, replaceable, now, None);
-    assert!(before(true, 0) && before(false, 1) && !before(false, 0));
-    assert!(epoch_word(true, false, 0, Some(1)) && !epoch_word(true, true, 5, Some(0)));
-    assert!(!epoch_word(false, true, 1, None), "no auditor's copy");
 }
 
 fn one(entry: Entry, later: Later) -> [Continuation; 1] {
@@ -332,10 +335,10 @@ fn one_slot_over_the_block_refuses_before_the_first_step() {
         "AnonDepositUnavailable"
     );
     assert!(deposit(&step1, false, &priced(&k, &at(room)), &at(room)).is_ok());
-    // the auditor's epoch word of a step B, and a token that gave up replacement at epoch 0
-    let word = |replaceable| Later::StepB {
+    // the auditor's word of a step B on a token created with an auditor list, and one created without
+    let word = |auditor| Later::StepB {
         fee: false,
-        epoch: epoch_word(true, replaceable, 0, None),
+        auditor,
     };
     let k = one(Entry::StepB, word(true));
     let limit = total(&k) - 1;
@@ -626,7 +629,8 @@ fn chain_figures_are_the_tables() {
         };
         let c = Chain::of(&t, Some(CAP), 60_000_000);
         // a member's check without its calldata, which its bytes price
-        let check = t.signature(MLDSA65, true).unwrap() - t.signature(MLDSA65, false).unwrap();
+        let of = |bytes| t.signature(MLDSA65, bytes).unwrap().0;
+        let check = of(true) - of(false);
         c.map(|c| {
             (
                 c.intrinsic,

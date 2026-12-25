@@ -18355,8 +18355,11 @@ func (_ FfiDestroyerExecute) Destroy(value Execute) {
 type GasBase struct {
 	Entry string
 	Kind  string
-	Fresh bool
-	Gas   uint64
+	// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+	// order; `None`: an entry without one
+	Variant *string
+	Fresh   bool
+	Gas     uint64
 	// the part that grows with an input's length (owner 2026-11-19, ruling B)
 	PerByte *GasPerByte
 	// the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
@@ -18380,6 +18383,7 @@ type GasBase struct {
 func (r *GasBase) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Entry)
 	FfiDestroyerString{}.Destroy(r.Kind)
+	FfiDestroyerOptionalString{}.Destroy(r.Variant)
 	FfiDestroyerBool{}.Destroy(r.Fresh)
 	FfiDestroyerUint64{}.Destroy(r.Gas)
 	FfiDestroyerOptionalGasPerByte{}.Destroy(r.PerByte)
@@ -18403,6 +18407,7 @@ func (c FfiConverterGasBase) Read(reader io.Reader) GasBase {
 	return GasBase{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterOptionalGasPerByteINSTANCE.Read(reader),
@@ -18426,6 +18431,7 @@ func (c FfiConverterGasBase) LowerExternal(value GasBase) ExternalCRustBuffer {
 func (c FfiConverterGasBase) Write(writer io.Writer, value GasBase) {
 	FfiConverterStringINSTANCE.Write(writer, value.Entry)
 	FfiConverterStringINSTANCE.Write(writer, value.Kind)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Variant)
 	FfiConverterBoolINSTANCE.Write(writer, value.Fresh)
 	FfiConverterUint64INSTANCE.Write(writer, value.Gas)
 	FfiConverterOptionalGasPerByteINSTANCE.Write(writer, value.PerByte)
@@ -22137,9 +22143,11 @@ type PqzTaxPayment struct {
 	Reference       PqzTaxReference
 	ValidUntilBlock uint64
 	Envelope        Envelope
-	// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+	// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+	// read names its reader); no answer about them is kept
 	ReadWith []string
-	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+	// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
 	ReadAgreed bool
 	// the person saw that this reference, or this payment, is already paid and goes on
 	PaidConfirmed bool
@@ -24912,8 +24920,11 @@ func (_ FfiDestroyerSubmitQuote) Destroy(value SubmitQuote) {
 
 // A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
 type TaxClassView struct {
-	Id         uint8
-	Retired    bool
+	Id      uint8
+	Retired bool
+	// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+	// payment, whose call carries the words alone
+	Mode       *uint8
 	RateMinPpm uint32
 	Floor      uint64
 	RateMaxPpm uint32
@@ -24923,6 +24934,7 @@ type TaxClassView struct {
 func (r *TaxClassView) Destroy() {
 	FfiDestroyerUint8{}.Destroy(r.Id)
 	FfiDestroyerBool{}.Destroy(r.Retired)
+	FfiDestroyerOptionalUint8{}.Destroy(r.Mode)
 	FfiDestroyerUint32{}.Destroy(r.RateMinPpm)
 	FfiDestroyerUint64{}.Destroy(r.Floor)
 	FfiDestroyerUint32{}.Destroy(r.RateMaxPpm)
@@ -24941,6 +24953,7 @@ func (c FfiConverterTaxClassView) Read(reader io.Reader) TaxClassView {
 	return TaxClassView{
 		FfiConverterUint8INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalUint8INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
@@ -24959,6 +24972,7 @@ func (c FfiConverterTaxClassView) LowerExternal(value TaxClassView) ExternalCRus
 func (c FfiConverterTaxClassView) Write(writer io.Writer, value TaxClassView) {
 	FfiConverterUint8INSTANCE.Write(writer, value.Id)
 	FfiConverterBoolINSTANCE.Write(writer, value.Retired)
+	FfiConverterOptionalUint8INSTANCE.Write(writer, value.Mode)
 	FfiConverterUint32INSTANCE.Write(writer, value.RateMinPpm)
 	FfiConverterUint64INSTANCE.Write(writer, value.Floor)
 	FfiConverterUint32INSTANCE.Write(writer, value.RateMaxPpm)
@@ -25255,7 +25269,7 @@ type TaxSellerMatch struct {
 	// the commitment of the invoice's reference
 	InvoicePayId *string
 	Net          *uint64
-	// the invoice's price in shielded units
+	// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
 	InvoiceNet *uint64
 	TaxClass   uint8
 	Terms      *TaxClassView
@@ -35846,6 +35860,15 @@ var ErrSdkErrorInvoiceUnsigned = fmt.Errorf("SdkErrorInvoiceUnsigned")
 var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
 var ErrSdkErrorTaxReadUnconfirmed = fmt.Errorf("SdkErrorTaxReadUnconfirmed")
 var ErrSdkErrorPoolSpendEventUnknown = fmt.Errorf("SdkErrorPoolSpendEventUnknown")
+var ErrSdkErrorAnonDepositUnavailable = fmt.Errorf("SdkErrorAnonDepositUnavailable")
+var ErrSdkErrorAnonPayeeDepositUnfit = fmt.Errorf("SdkErrorAnonPayeeDepositUnfit")
+var ErrSdkErrorAnonBlockTooSmall = fmt.Errorf("SdkErrorAnonBlockTooSmall")
+var ErrSdkErrorAnonContinuationUnfit = fmt.Errorf("SdkErrorAnonContinuationUnfit")
+var ErrSdkErrorAnonExitUnfit = fmt.Errorf("SdkErrorAnonExitUnfit")
+var ErrSdkErrorNoFittingPath = fmt.Errorf("SdkErrorNoFittingPath")
+var ErrSdkErrorRecipientUnverified = fmt.Errorf("SdkErrorRecipientUnverified")
+var ErrSdkErrorProofNotValid = fmt.Errorf("SdkErrorProofNotValid")
+var ErrSdkErrorHandoffMismatch = fmt.Errorf("SdkErrorHandoffMismatch")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
@@ -38080,14 +38103,14 @@ func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
 
 // a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
 // may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it
+// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 type SdkErrorLaneCommitted struct {
 	message string
 }
 
 // a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
 // may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it
+// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 func NewSdkErrorLaneCommitted() *SdkError {
 	return &SdkError{err: &SdkErrorLaneCommitted{}}
 }
@@ -38355,6 +38378,195 @@ func (err SdkErrorPoolSpendEventUnknown) Error() string {
 
 func (self SdkErrorPoolSpendEventUnknown) Is(target error) bool {
 	return target == ErrSdkErrorPoolSpendEventUnknown
+}
+
+// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+// was not read
+type SdkErrorAnonDepositUnavailable struct {
+	message string
+}
+
+// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+// was not read
+func NewSdkErrorAnonDepositUnavailable() *SdkError {
+	return &SdkError{err: &SdkErrorAnonDepositUnavailable{}}
+}
+
+func (e SdkErrorAnonDepositUnavailable) destroy() {
+}
+
+func (err SdkErrorAnonDepositUnavailable) Error() string {
+	return fmt.Sprintf("AnonDepositUnavailable: %s", err.message)
+}
+
+func (self SdkErrorAnonDepositUnavailable) Is(target error) bool {
+	return target == ErrSdkErrorAnonDepositUnavailable
+}
+
+// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+type SdkErrorAnonPayeeDepositUnfit struct {
+	message string
+}
+
+// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+func NewSdkErrorAnonPayeeDepositUnfit() *SdkError {
+	return &SdkError{err: &SdkErrorAnonPayeeDepositUnfit{}}
+}
+
+func (e SdkErrorAnonPayeeDepositUnfit) destroy() {
+}
+
+func (err SdkErrorAnonPayeeDepositUnfit) Error() string {
+	return fmt.Sprintf("AnonPayeeDepositUnfit: %s", err.message)
+}
+
+func (self SdkErrorAnonPayeeDepositUnfit) Is(target error) bool {
+	return target == ErrSdkErrorAnonPayeeDepositUnfit
+}
+
+// a pool transaction whose regular and state gas together are above the chain's block gas limit
+type SdkErrorAnonBlockTooSmall struct {
+	message string
+}
+
+// a pool transaction whose regular and state gas together are above the chain's block gas limit
+func NewSdkErrorAnonBlockTooSmall() *SdkError {
+	return &SdkError{err: &SdkErrorAnonBlockTooSmall{}}
+}
+
+func (e SdkErrorAnonBlockTooSmall) destroy() {
+}
+
+func (err SdkErrorAnonBlockTooSmall) Error() string {
+	return fmt.Sprintf("AnonBlockTooSmall: %s", err.message)
+}
+
+func (self SdkErrorAnonBlockTooSmall) Is(target error) bool {
+	return target == ErrSdkErrorAnonBlockTooSmall
+}
+
+// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+type SdkErrorAnonContinuationUnfit struct {
+	message string
+}
+
+// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+func NewSdkErrorAnonContinuationUnfit() *SdkError {
+	return &SdkError{err: &SdkErrorAnonContinuationUnfit{}}
+}
+
+func (e SdkErrorAnonContinuationUnfit) destroy() {
+}
+
+func (err SdkErrorAnonContinuationUnfit) Error() string {
+	return fmt.Sprintf("AnonContinuationUnfit: %s", err.message)
+}
+
+func (self SdkErrorAnonContinuationUnfit) Is(target error) bool {
+	return target == ErrSdkErrorAnonContinuationUnfit
+}
+
+// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+type SdkErrorAnonExitUnfit struct {
+	message string
+}
+
+// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+func NewSdkErrorAnonExitUnfit() *SdkError {
+	return &SdkError{err: &SdkErrorAnonExitUnfit{}}
+}
+
+func (e SdkErrorAnonExitUnfit) destroy() {
+}
+
+func (err SdkErrorAnonExitUnfit) Error() string {
+	return fmt.Sprintf("AnonExitUnfit: %s", err.message)
+}
+
+func (self SdkErrorAnonExitUnfit) Is(target error) bool {
+	return target == ErrSdkErrorAnonExitUnfit
+}
+
+// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+type SdkErrorNoFittingPath struct {
+	message string
+}
+
+// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+func NewSdkErrorNoFittingPath() *SdkError {
+	return &SdkError{err: &SdkErrorNoFittingPath{}}
+}
+
+func (e SdkErrorNoFittingPath) destroy() {
+}
+
+func (err SdkErrorNoFittingPath) Error() string {
+	return fmt.Sprintf("NoFittingPath: %s", err.message)
+}
+
+func (self SdkErrorNoFittingPath) Is(target error) bool {
+	return target == ErrSdkErrorNoFittingPath
+}
+
+// the token's verifier could not be read from the chain: nothing asked
+type SdkErrorRecipientUnverified struct {
+	message string
+}
+
+// the token's verifier could not be read from the chain: nothing asked
+func NewSdkErrorRecipientUnverified() *SdkError {
+	return &SdkError{err: &SdkErrorRecipientUnverified{}}
+}
+
+func (e SdkErrorRecipientUnverified) destroy() {
+}
+
+func (err SdkErrorRecipientUnverified) Error() string {
+	return fmt.Sprintf("RecipientUnverified: %s", err.message)
+}
+
+func (self SdkErrorRecipientUnverified) Is(target error) bool {
+	return target == ErrSdkErrorRecipientUnverified
+}
+
+// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+type SdkErrorProofNotValid struct {
+	message string
+}
+
+// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+func NewSdkErrorProofNotValid() *SdkError {
+	return &SdkError{err: &SdkErrorProofNotValid{}}
+}
+
+func (e SdkErrorProofNotValid) destroy() {
+}
+
+func (err SdkErrorProofNotValid) Error() string {
+	return fmt.Sprintf("ProofNotValid: %s", err.message)
+}
+
+func (self SdkErrorProofNotValid) Is(target error) bool {
+	return target == ErrSdkErrorProofNotValid
+}
+
+type SdkErrorHandoffMismatch struct {
+	message string
+}
+
+func NewSdkErrorHandoffMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorHandoffMismatch{}}
+}
+
+func (e SdkErrorHandoffMismatch) destroy() {
+}
+
+func (err SdkErrorHandoffMismatch) Error() string {
+	return fmt.Sprintf("HandoffMismatch: %s", err.message)
+}
+
+func (self SdkErrorHandoffMismatch) Is(target error) bool {
+	return target == ErrSdkErrorHandoffMismatch
 }
 
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -38711,12 +38923,30 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 123:
 		return &SdkError{&SdkErrorPoolSpendEventUnknown{message}}
 	case 124:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorAnonDepositUnavailable{message}}
 	case 125:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorAnonPayeeDepositUnfit{message}}
 	case 126:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorAnonBlockTooSmall{message}}
 	case 127:
+		return &SdkError{&SdkErrorAnonContinuationUnfit{message}}
+	case 128:
+		return &SdkError{&SdkErrorAnonExitUnfit{message}}
+	case 129:
+		return &SdkError{&SdkErrorNoFittingPath{message}}
+	case 130:
+		return &SdkError{&SdkErrorRecipientUnverified{message}}
+	case 131:
+		return &SdkError{&SdkErrorProofNotValid{message}}
+	case 132:
+		return &SdkError{&SdkErrorHandoffMismatch{message}}
+	case 133:
+		return &SdkError{&SdkErrorTax{message}}
+	case 134:
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+	case 135:
+		return &SdkError{&SdkErrorUa{message}}
+	case 136:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -38972,14 +39202,32 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 122)
 	case *SdkErrorPoolSpendEventUnknown:
 		writeInt32(writer, 123)
-	case *SdkErrorTax:
+	case *SdkErrorAnonDepositUnavailable:
 		writeInt32(writer, 124)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorAnonPayeeDepositUnfit:
 		writeInt32(writer, 125)
-	case *SdkErrorUa:
+	case *SdkErrorAnonBlockTooSmall:
 		writeInt32(writer, 126)
-	case *SdkErrorRpc:
+	case *SdkErrorAnonContinuationUnfit:
 		writeInt32(writer, 127)
+	case *SdkErrorAnonExitUnfit:
+		writeInt32(writer, 128)
+	case *SdkErrorNoFittingPath:
+		writeInt32(writer, 129)
+	case *SdkErrorRecipientUnverified:
+		writeInt32(writer, 130)
+	case *SdkErrorProofNotValid:
+		writeInt32(writer, 131)
+	case *SdkErrorHandoffMismatch:
+		writeInt32(writer, 132)
+	case *SdkErrorTax:
+		writeInt32(writer, 133)
+	case *SdkErrorTxExceedsChainLimit:
+		writeInt32(writer, 134)
+	case *SdkErrorUa:
+		writeInt32(writer, 135)
+	case *SdkErrorRpc:
+		writeInt32(writer, 136)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -39235,6 +39483,24 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorTaxReadUnconfirmed:
 		variantValue.destroy()
 	case SdkErrorPoolSpendEventUnknown:
+		variantValue.destroy()
+	case SdkErrorAnonDepositUnavailable:
+		variantValue.destroy()
+	case SdkErrorAnonPayeeDepositUnfit:
+		variantValue.destroy()
+	case SdkErrorAnonBlockTooSmall:
+		variantValue.destroy()
+	case SdkErrorAnonContinuationUnfit:
+		variantValue.destroy()
+	case SdkErrorAnonExitUnfit:
+		variantValue.destroy()
+	case SdkErrorNoFittingPath:
+		variantValue.destroy()
+	case SdkErrorRecipientUnverified:
+		variantValue.destroy()
+	case SdkErrorProofNotValid:
+		variantValue.destroy()
+	case SdkErrorHandoffMismatch:
 		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()

@@ -8,8 +8,8 @@
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
-import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
-import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
+import { utf8ToBytes, hex, fromHex, abiEncode, intOf } from "./bytes.js";
+import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE, STRUCTS } from "./evm.js";
 import { portableDomainSeparator } from "./ua.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import { kemEncapsVector } from "./kem.js";
@@ -1016,36 +1016,53 @@ export function poolAspTree(hash, pi, list) {
 
 // ------------------------------------------------------------------ the verifier request (pqz-pool L3 Task 21, PQP-0113)
 
-/// VS-0003's entries authenticated by `requestSig`: each one's class and its statement view's parameters (VS-0007's `<Args>`)
-export const PQZ_VERIFY_ENTRIES = Object.freeze({
-  mtxPoolDepositComplete: ["poolNoteIn", "PqzPoolNoteIn n"],
-  mtxPoolWithdraw: ["poolNoteOut", "PqzPoolWithdraw w"],
-  mtxPoolWithdrawStepA: ["poolNoteOut", "PqzPoolWithdrawStepA w"],
-  mtxPoolWithdrawHidden: ["poolNoteOut", "PqzPoolWithdrawHidden w,PqzPoolOutput out"],
-  mtxPoolWithdrawStepB: ["poolNoteOut", "PqzPoolWithdrawStepB b,PqzPoolOutput out"],
-  mtxPoolLink: ["poolNoteOut", "PqzPoolLinkOpen l,PqzPoolLink link"],
-  verifyTransferAmount: [
-    "disclose",
-    "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter",
-  ],
-});
 const fieldList = (s) =>
   s.split(",").map((f) => {
     const [type, name] = f.split(" ");
     return { type, name };
   });
+/// VS-0003's map as VS-0007 encodes it: per entry the class of an entry `requestSig` authenticates, its `<Args>` (a pool
+/// entry's statement view's parameters without `binding`, a debit's argument struct), the authentication field, and the
+/// fields of `op` it names beside `entry` and `args` (VS-0001: any other is absent in JSON and zero in ABI)
+const ownAuth = (args, auth, op = "") => [undefined, args, auth, op.split(" ").filter(Boolean)];
+const requestAuth = (cls, args) => [cls, fieldList(args), "requestSig", []];
+export const PQZ_VERIFY_ENTRIES = Object.freeze({
+  mtxConfidentialTransferSingle: ownAuth(STRUCTS.PqzTransferArgs, "pqzAuth", "binding"),
+  mtxConfidentialTransferSingleCompact: ownAuth(STRUCTS.PqzTransferArgs, "pqzAuth", "binding"),
+  mtxConfidentialTransfer: ownAuth(STRUCTS.PqzMultiArgs, "pqzAuth", "binding"),
+  mtxConfidentialTransferCompact: ownAuth(STRUCTS.PqzMultiArgs, "pqzAuth", "binding"),
+  mtxConfidentialPayWithTax: ownAuth(STRUCTS.PqzPayWithTaxArgs, "pqzAuth", "binding"),
+  mtxUnshield: ownAuth(STRUCTS.PqzBurnArgs, "pqzAuth", "binding amount recipient"),
+  mtxUnshieldUnwrap: ownAuth(STRUCTS.PqzBurnArgs, "pqzAuth", "binding unwrap"),
+  mtxPoolDepositHidden: ownAuth(
+    fieldList("PqzTransferArgs t,PqzPoolDigest commitment,PqzPoolDelivery delivery"),
+    "pqzAuth",
+    "binding",
+  ),
+  mtxPoolRagequit: ownAuth(fieldList("PqzPoolRagequit r,PqzPoolOutput out"), "poolAuth"),
+  mtxPoolDepositComplete: requestAuth("poolNoteIn", "PqzPoolNoteIn n"),
+  mtxPoolWithdraw: requestAuth("poolNoteOut", "PqzPoolWithdraw w"),
+  mtxPoolWithdrawStepA: requestAuth("poolNoteOut", "PqzPoolWithdrawStepA w"),
+  mtxPoolWithdrawHidden: requestAuth("poolNoteOut", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
+  mtxPoolWithdrawStepB: requestAuth("poolNoteOut", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
+  mtxPoolLink: requestAuth("poolNoteOut", "PqzPoolLinkOpen l,PqzPoolLink link"),
+  verifyTransferAmount: requestAuth(
+    "disclose",
+    "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter",
+  ),
+});
 const VERIFY_AUTH = ["pqzAuth", "poolAuth", "requestSig"];
-const VERIFY_FIELDS =
-  "uint8 v,uint256 chainId,address token,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig";
-const WIRE_TYPES = {
+export const PQZ_WIRE_STRUCTS = Object.freeze({
+  ...STRUCTS,
   ...TYPES,
   // the ABI-only structs (no struct is hashed over them): PQP-0027's packed ciphertexts, and VS-0007's
   PqzPoolOutput: fieldList("bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
   PqzPoolLink: fieldList("bytes u,bytes v"),
-  Unwrap: fieldList("address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
-  // its `members` empty here: the authentication field is zeroed in `requestId`
-  UASig: fieldList("bytes keyData,bytes signature,bytes[] members"),
-};
+  Op: fieldList("string entry,Args args,bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap"),
+  Request: fieldList(
+    "uint8 v,uint256 chainId,address token,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig",
+  ),
+});
 const ZERO_WORD = "0x" + "00".repeat(32);
 const WIRE_ZERO = {
   binding: ZERO_WORD,
@@ -1055,43 +1072,69 @@ const WIRE_ZERO = {
 };
 const NO_SIG = { keyData: "0x", signature: "0x", members: [] };
 
-/// the ABI tuple type and values of `value` by the named fields `fields`, every one present and no other (`Argument`)
-function wireTuple(types, fields, value) {
-  const names = fields.map((f) => f.name);
+/// a type's ABI form, its structs as tuples
+const wireType = (types, t) => {
+  if (t.endsWith("[]")) return `${wireType(types, t.slice(0, -2))}[]`;
+  return types[t] ? `(${types[t].map((f) => wireType(types, f.type)).join(",")})` : t;
+};
+/// an integer within its declared type `uint<bits>`
+const wireUint = (bits, value) => {
+  let n;
+  try {
+    n = intOf(value, `uint${bits}`);
+  } catch (e) {
+    refuse(e.message);
+  }
+  if (n < 0n || n >> BigInt(bits)) refuse(`uint${bits}: ${n}`);
+  return n;
+};
+/// the ABI values of `value` as type `t`, a struct's every named field present and no other, an integer within its type, at most
+/// 16 slots at a level of a `UASig` (VS-0005; `Argument`)
+function wireValue(types, t, value) {
+  if (t.endsWith("[]")) {
+    const slots = t === "MemberSig[]" || t === "InnerSig[]";
+    if (!Array.isArray(value) || (slots && value.length > 16)) refuse(`a list: ${t}`);
+    return value.map((v) => wireValue(types, t.slice(0, -2), v));
+  }
+  if (!types[t]) return t.startsWith("uint") ? wireUint(Number(t.slice(4)), value) : value;
+  const names = types[t].map((f) => f.name);
   if (Object.keys(value ?? {}).length !== names.length || !names.every((n) => Object.hasOwn(value, n)))
     refuse(`fields: ${names}`);
-  const parts = fields.map(({ type, name }) =>
-    types[type] ? wireTuple(types, types[type], value[name]) : [type, value[name]],
-  );
-  return [`(${parts.map((p) => p[0]).join(",")})`, parts.map((p) => p[1])];
+  return types[t].map((f) => wireValue(types, f.type, value[f.name]));
+}
+
+/// `abi.encode(PqzVerifyRequestWire)` of a request's named fields, `sigs` its authentication
+function verifyWire(request, sigs) {
+  const { entry, args, ...rest } = request.op;
+  const row = Object.hasOwn(PQZ_VERIFY_ENTRIES, entry) ? PQZ_VERIFY_ENTRIES[entry] : refuse(`op.entry ${entry}`);
+  if (Object.keys(rest).length !== row[3].length || !row[3].every((n) => Object.hasOwn(rest, n)) || request.v !== 1)
+    refuse("op, v");
+  const body = Object.fromEntries(Object.entries(request).filter(([k]) => !VERIFY_AUTH.includes(k)));
+  const none = Object.fromEntries(VERIFY_AUTH.map((k) => [k, NO_SIG]));
+  const value = { ...body, op: { entry, args, ...WIRE_ZERO, ...rest }, ...none, ...sigs };
+  const types = { ...PQZ_WIRE_STRUCTS, Args: row[1] };
+  return abiEncode([wireType(types, "Request")], [wireValue(types, "Request", value)]);
 }
 
 /// VS-0002: `keccak256(abi.encode(PqzVerifyRequestWire))` of a request's named fields, its authentication field zeroed
-export function pqzVerifyRequestId(request) {
-  const { entry, args, ...rest } = request.op;
-  const row = Object.hasOwn(PQZ_VERIFY_ENTRIES, entry) ? PQZ_VERIFY_ENTRIES[entry] : refuse(`op.entry ${entry}`);
-  // no entry of these names `binding`, `amount`, `recipient` or `unwrap`
-  if (Object.keys(rest).length || request.v !== 1) refuse("op, v");
-  const op = [
-    { type: "string", name: "entry" },
-    { type: "Args", name: "args" },
-    ...fieldList("bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap"),
-  ];
-  const body = Object.fromEntries(Object.entries(request).filter(([k]) => !VERIFY_AUTH.includes(k)));
-  const value = {
-    ...body,
-    op: { entry, args, ...WIRE_ZERO },
-    ...Object.fromEntries(VERIFY_AUTH.map((k) => [k, NO_SIG])),
-  };
-  const [type, values] = wireTuple({ ...WIRE_TYPES, Args: fieldList(row[1]), Op: op }, fieldList(VERIFY_FIELDS), value);
-  return hex(keccak_256(abiEncode([type], [values])));
+export const pqzVerifyRequestId = (request) => hex(keccak_256(verifyWire(request, {})));
+
+/// VS-0007's binary form of a request with the one authentication field its entry names (`Argument`: another, none, an empty one)
+export function pqzVerifyRequestAbi(request) {
+  const auth = PQZ_VERIFY_ENTRIES[request.op.entry]?.[2];
+  const sig = request[auth];
+  if (!sig || VERIFY_AUTH.some((k) => k !== auth && Object.hasOwn(request, k))) refuse(`authentication: ${auth}`);
+  const tuple = (v) => hex(abiEncode([wireType(PQZ_WIRE_STRUCTS, "UASig")], [wireValue(PQZ_WIRE_STRUCTS, "UASig", v)]));
+  if (tuple(sig) === tuple(NO_SIG)) refuse("no signature");
+  return verifyWire(request, { [auth]: sig });
 }
 
 /// the `PqzVerifyRequest` of `request` sent as class `cls` under `requestId`: `{ message, digest }` in the token's domain.
 /// `Argument`: a class that is not its entry's, an id its content does not recompute, another chain or token
 export function pqzVerifyRequestDigest(domain, { cls, requestId, request }) {
   const id = pqzVerifyRequestId(request);
-  if (PQZ_VERIFY_ENTRIES[request.op.entry][0] !== cls) refuse(`class ${cls}`);
+  // an entry of the operation's own signature has no class here: no `PqzVerifyRequest` is made for it
+  if (cls === undefined || PQZ_VERIFY_ENTRIES[request.op.entry][0] !== cls) refuse(`class ${cls}`);
   if (id !== requestId) refuse("requestId does not recompute");
   if (BigInt(request.chainId) !== big(domain.chainId) || request.token !== domain.contract) refuse("domain");
   const { verifier, subject, pqzVerifierEpoch, verdictValidUntil, expiresAt } = request;

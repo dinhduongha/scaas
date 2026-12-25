@@ -237,7 +237,7 @@ contract RouterPairsTest is GovRouterFixture {
         }
     }
 
-    /// `RATE_ADJUSTABLE` is contract-only, and a derived UA never holds it (`GovernanceLib._check`): the EOA holds it with
+    /// `RATE_ADJUSTABLE` held as at role-holder level 2 (CTR-GOV-0038), so not by the derived id: the EOA holds it with
     /// code at its address at the grant only (removed before it signs, so its own key verifies); the derived id reaches the
     /// target on the merged entry and the target refuses it by its own rule (`NotRateAdmin`), the nonce unspent.
     function _rateBy(uint256 op, bytes32 s) internal {

@@ -19,6 +19,9 @@ use scaas_ua::tax::{TaxClass, TaxWords};
 pub struct TaxClassView {
     pub id: u8,
     pub retired: bool,
+    /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+    /// payment, whose call carries the words alone
+    pub mode: Option<u8>,
     pub rate_min_ppm: u32,
     pub floor: u64,
     pub rate_max_ppm: u32,
@@ -30,6 +33,7 @@ impl From<&TaxClass> for TaxClassView {
         TaxClassView {
             id: c.id,
             retired: c.retired,
+            mode: None,
             rate_min_ppm: c.words.rate_lo,
             floor: c.words.floor,
             rate_max_ppm: c.words.rate_hi,

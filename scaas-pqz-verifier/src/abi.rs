@@ -176,8 +176,11 @@ alloy::sol! {
     }
 
     interface IPqzToken {
-        function transferStatement(PqzMultiArgs t, bytes32 binding) external view returns (bytes);
-        function transferSingleStatement(PqzTransferArgs t, bytes32 binding) external view returns (bytes);
+        // ABS-0010: a payment's statement view takes the auditor it names
+        function transferStatement(PqzMultiArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck, bytes32 binding)
+            external view returns (bytes);
+        function transferSingleStatement(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck,
+            bytes32 binding) external view returns (bytes);
         function burnStatement(PqzBurnArgs b, uint256 amount, bytes32 recipient, bytes32 binding) external view returns (bytes);
         function unshieldUnwrapStatement(PqzBurnArgs b, Unwrap x, bytes32 binding) external view returns (bytes);
         function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
@@ -206,6 +209,8 @@ alloy::sol! {
         address other;
         bool pool;
         bool feeShared;
+        bool shared;
+        uint8 auditorCheck;
     }
 
     /// The taxed payment's views (PTX-0031, PTX-0034), on the kinds 12 and 13 only.
@@ -337,12 +342,24 @@ long_struct! {
     }
 }
 
-/// `IPqzTaxedPayment.taxStatement(t, binding)`'s calldata.
-pub fn tax_statement_call(t: &PqzPayWithTaxArgs, binding: B256) -> Vec<u8> {
-    let sig = format!("taxStatement({},bytes32)", PqzPayWithTaxArgs::abi_type());
+/// `IPqzTaxedPayment.taxStatement(t, auditorUA, auditorKeyVersion, auditorCheck, binding)`'s calldata.
+pub fn tax_statement_call(
+    t: &PqzPayWithTaxArgs,
+    auditor_ua: B256,
+    auditor_key_version: u64,
+    auditor_check: u8,
+    binding: B256,
+) -> Vec<u8> {
+    let sig = format!(
+        "taxStatement({},bytes32,uint64,uint8,bytes32)",
+        PqzPayWithTaxArgs::abi_type()
+    );
     [
         &keccak256(sig)[..4],
-        &U256::from(64).to_be_bytes::<32>(),
+        &U256::from(5 * 32).to_be_bytes::<32>(),
+        auditor_ua.as_slice(),
+        &U256::from(auditor_key_version).to_be_bytes::<32>(),
+        &U256::from(auditor_check).to_be_bytes::<32>(),
         binding.as_slice(),
         &t.abi_encode(),
     ]
@@ -376,7 +393,10 @@ mod tests {
         let ours: Transfer = serde_json::from_value(v.clone()).unwrap();
         let alloys: PqzTransferArgs = serde_json::from_value(v).unwrap();
         assert_eq!(ours.abi_encode(), alloys.abi_encode()[32..]);
-        let sig = format!("transferSingleStatement({},bytes32)", Transfer::abi_type());
+        let sig = format!(
+            "transferSingleStatement({},bytes32,uint64,uint8,bytes32)",
+            Transfer::abi_type()
+        );
         assert_eq!(sig, IPqzToken::transferSingleStatementCall::SIGNATURE);
     }
 }

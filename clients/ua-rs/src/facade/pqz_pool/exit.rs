@@ -17,7 +17,8 @@
 //!
 //! **The cooperative exit** (PQP-0030): a note's owner proves a payout 1 to the deposit's depositor only as shown, the depositor
 //! and the value taken as named fields and compared with the record's depositor and the value the note rebuilds (`Argument`,
-//! no proof); the depositor signs the handoff only when the statement handed is the one its `op` names (`ctx`).
+//! no proof); the depositor signs the handoff only when the owner's proof verifies over the statement rebuilt here from its `op`
+//! and the leaf the depositor read.
 //!
 //! **One record fixes one value** (PQP-0064's Change of 2026-12-22): a link's `n` is held to the record's `linkCommit` before
 //! the link group's seed is derived, so a wrong `n` is refused with nothing encrypted or proved, after a restart too.
@@ -28,17 +29,20 @@ use super::prove::{encrypt, fresh_salt, PayoutOp, PqzPoolPayoutKeys};
 use super::request::{agreed, key_on_record, PqzPoolToken};
 use super::sink::{line_words, PqzPoolLineWords};
 use super::tree::Trees;
-use super::typed::{sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+use super::typed::{
+    digest_elem, sign_ragequit, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
+};
+use super::verify::verified;
 use super::withdraw::{
-    coeffs, header, lanes, readers, registered, spent_id, Hash, PqzPoolOpening, PqzPoolOutput,
-    PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, PqzPoolWithdrawBuilt,
+    coeffs, header, lanes, number, readers, registered, spent_id, Hash, PqzPoolOpening,
+    PqzPoolOutput, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, PqzPoolWithdrawBuilt,
 };
 use super::PqzPoolSpend;
 use crate::facade::pqz_pack::pack;
 use crate::wallet::entries::abi_encode;
-use crate::wallet::{pool_digest, pqz_pool_typed_data, to_hex, Error, Expect, Result};
+use crate::wallet::{pool_digest, to_hex, Error, Expect, Result};
 use pqz_ffi::pqzl::PK_BYTES;
-use pqz_ffi::stmt::pool::{decode_pool, Body, Flags, Link, Payout, PoolName, PoolStmt, Ragequit};
+use pqz_ffi::stmt::pool::{Body, Flags, Link, Payout, PoolName, PoolStmt, Ragequit};
 use pqz_ffi::stmt::u64_word;
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
@@ -376,42 +380,67 @@ pub(super) fn link_statement(
     stmt.encode().map_err(|_| Error::Argument)
 }
 
-/// The depositor's signature over a cooperative exit's handoff (PQP-0030): `op` the complete `PqzPoolRagequit`, `stmt` and
-/// `proof` the owner's. Signed only when `stmt` is op 12's payout 1 for this pool whose `ctx` is `op`'s struct hash, so the
-/// depositor signs the operation the proof was made for and no other (another `keyVersion` or `openingsHash` is another
-/// `ctx`); then [`sign_ragequit`]'s checks, over `op` and the proof's hash alone. The proof itself is the token's to verify:
-/// one of another statement gives a ragequit it refuses. `Argument` otherwise, nothing signed.
+/// A cooperative exit's handoff as its depositor checks it: the owner's two values and the depositor's own reads.
+pub struct PqzPoolHandoffArgs<'a> {
+    pub token: &'a PqzPoolToken,
+    pub domain: &'a PqzPoolDomain,
+    /// The token's `ragequitMode` is `CREATOR`, else `LINEAGE`.
+    pub creator: bool,
+    /// `leaves[op.leafIndex]` as stored.
+    pub leaf: Elem,
+    /// The caller's statement that its reads (`token`, `creator`, `leaf`) met ARCH-POS-0015; without it `Argument`.
+    pub reads_agreed: bool,
+    /// The handoff: the complete `PqzPoolRagequit` the owner proved over, every field by name, and the proof.
+    pub op: &'a Value,
+    pub proof: &'a [u8],
+}
+
+/// The check of a cooperative exit's handoff where the depositor prepares it, with no signer (OPL-0001, PQP-0116): op 12's
+/// payout 1 statement is rebuilt from `op` and the stored leaf as the token builds it, and the proof verified over it. The answer
+/// is that statement, what an `OFFCHAIN` exit's verifier request carries (PQP-0101). The owner's own statement is not taken: the
+/// handoff has none.
+///
+/// `Argument` for reads not agreed, another token, a payout other than 1, a proof empty or over its relation's bound (before the
+/// verifier runs) or one that does not verify; `PqzSetMismatch`; `InternalFault` when the verifier could not run, never a refusal
+/// of the handoff. The depositor against the signing UA and the amount against the confirmed one are [`sign_ragequit_handoff`]'s
+/// too. The deposit record, the leaf count, the nullifier's record and the block are the caller's to compare: they are the
+/// token's state, and no word here shows them.
+pub fn check_ragequit_handoff(a: &PqzPoolHandoffArgs<'_>) -> Result<Vec<u8>> {
+    let (t, d, op) = (a.token, a.domain, a.op);
+    agreed(a.reads_agreed)?;
+    let h = Hash::of(t)?;
+    if (t.chain_uid, t.token) != (d.chain_uid, d.contract) || number(op, "payout")? != 1 {
+        return Err(Error::Argument);
+    }
+    let index = |k: &str| u32::try_from(number(op, k)?).map_err(|_| Error::Argument);
+    let body = Ragequit {
+        depositor: word(op, "depositor")?,
+        pi: h.pi,
+        idx: index("leafIndex")?,
+        cm: a.leaf,
+        label: Trees::new(h.set, h.m, &t.chain_uid, &t.token).label(index("depositNo")?),
+        nf: digest_elem(op.get("nullifier").ok_or(Error::Argument)?)?,
+        payout: Payout::Public(number(op, "amount")?),
+    };
+    let stmt = ragequit_statement(t, u64_word(d.chain_id), a.creator, op, body)?;
+    let tag = stmt.first_chunk().ok_or(Error::InternalFault)?;
+    let most = pqz_ffi::pool::max_proof_len(12, tag, &t.pool_psid);
+    if a.proof.is_empty() || Some(a.proof.len()) > most {
+        return Err(Error::Argument);
+    }
+    verified(12, &stmt, a.proof)?;
+    Ok(stmt)
+}
+
+/// The depositor's signature over a cooperative exit's handoff (PQP-0030, PQP-0116): [`check_ragequit_handoff`], then
+/// [`sign_ragequit`]'s checks and signature; nothing signed on a refusal of either.
 pub fn sign_ragequit_handoff(
-    domain: &PqzPoolDomain,
-    op: &Value,
-    stmt: &[u8],
-    proof: &[u8],
+    a: &PqzPoolHandoffArgs<'_>,
     shown: &Expect,
     by: &PqzPoolSigner<'_>,
 ) -> Result<PqzPoolSignature> {
-    let s = decode_pool(12, stmt).map_err(|_| Error::Argument)?;
-    let td = pqz_pool_typed_data(
-        "PqzPoolRagequit",
-        &domain.contract,
-        0,
-        &domain.chain_uid,
-        op,
-    )?;
-    let h = &s.header;
-    if h.ctx != td.struct_hash()?
-        || (h.token, h.chain_uid, h.chain_id)
-            != (domain.contract, domain.chain_uid, u64_word(domain.chain_id))
-        || !matches!(
-            s.body,
-            Body::Ragequit(Ragequit {
-                payout: Payout::Public(_),
-                ..
-            })
-        )
-    {
-        return Err(Error::Argument);
-    }
-    sign_ragequit(domain, op, proof, shown, by)
+    check_ragequit_handoff(a)?;
+    sign_ragequit(a.domain, a.op, a.proof, shown, by)
 }
 
 /// The witnesses, each built at the prover's call and wiped by its own drop.

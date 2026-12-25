@@ -18,7 +18,8 @@ use super::custody::{fold_memo_hash, PqzPoolCustodyVerified};
 use super::deposit::{attested, shown_is, some_proof};
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use crate::facade::pqz::{
-    bind_mode, envelope_binding, pqz_auth_message, step1_system, Mode, PqzEnvelope, Verification,
+    bind_mode, envelope_binding, pqz_auth_message, step1_system, Mode, NamedAuditor, PqzEnvelope,
+    Verification,
 };
 use crate::ua_portable::UASig;
 use crate::wallet::{
@@ -67,7 +68,7 @@ fn step1_digest(d: &PqzPoolDomain, stmt: &[u8], m: &Value) -> Result<Word> {
     };
     let proof = hex_of(m, "proof")?;
     some_proof(&proof)?;
-    let mut auth = pqz_auth_message(1, stmt, &proof)?;
+    let mut auth = pqz_auth_message(1, stmt, &proof, &NamedAuditor::default())?;
     step1_system(&word(&auth, "psid")?)?;
     for (k, v) in [
         ("u", Some(s.u)),

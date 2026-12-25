@@ -694,6 +694,16 @@ typedef struct {
  */
 #define SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED 56
 
+/**
+ * "UAHandoffMismatch": a PQZ verifier request whose statement is not the one its entry and the records rebuild, or a step 2 of another deposit or leaf: nothing signed (PQP-0104: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_HANDOFF_MISMATCH 57
+
+/**
+ * "UAProofNotValid": a PQZ verifier request whose proof is empty, longer than its relation's bound or does not verify: nothing signed (PQP-0104: appended, ABI 9 kept).
+ */
+#define SCAAS_UA_ERR_PROOF_NOT_VALID 58
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus

@@ -195,7 +195,7 @@
       "kind": "wallet",
       "fresh": true,
       "gas": 528000,
-      "measured": 527352,
+      "measured": 527463,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_fresh_hedera,wallet_mtxPayUnderMandate_fresh_mandate",
       "per_byte": {
         "input": "meta.body",
@@ -214,7 +214,7 @@
       },
       "regular": {
         "gas": 136000,
-        "measured": 135672,
+        "measured": 135783,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_fresh_hedera_regular,wallet_mtxPayUnderMandate_fresh_mandate_regular"
       }
     },
@@ -223,7 +223,7 @@
       "kind": "wallet",
       "fresh": false,
       "gas": 430000,
-      "measured": 429432,
+      "measured": 429543,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_used_hedera,wallet_mtxPayUnderMandate_used_mandate",
       "per_byte": {
         "input": "meta.body",
@@ -242,7 +242,7 @@
       },
       "regular": {
         "gas": 136000,
-        "measured": 135672,
+        "measured": 135783,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_used_hedera_regular,wallet_mtxPayUnderMandate_used_mandate_regular"
       }
     },

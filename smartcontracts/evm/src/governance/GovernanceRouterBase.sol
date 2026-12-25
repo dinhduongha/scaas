@@ -44,6 +44,10 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_DISABLE_FEATURE = keccak256(
         "UADisableFeature(bytes32 from,address target,uint8 bit,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
+    // CTR-GOV-0038: who may be granted a role from now on
+    bytes32 internal constant UA_SET_ROLE_HOLDER_LEVEL = keccak256(
+        "UASetRoleHolderLevel(bytes32 from,address target,uint8 level,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
     bytes32 internal constant UA_TRANSFER_ADMIN = keccak256(
         "UATransferAdmin(bytes32 from,address target,bytes32 newAdmin,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -181,7 +185,11 @@ library GovernanceRouterTypes {
         "UASetAuditorUA(bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
     // ---- ABS-0005, ABS-0006, the same bit: a confidential token's auditor list and its assignments; any holder; fee mode `NONE`.
-    //      Five ops are every family's; `UAEnrolAuditorKey` is Zether's, `pop` beside the struct as at `UASetAuditorKey`
+    //      Five ops are every family's; `UAEnrolAuditorUA` is PQZ's, `consent` beside the struct as at `UASetAuditorUA`;
+    //      `UAEnrolAuditorKey` is Zether's, `pop` beside the struct as at `UASetAuditorKey`
+    bytes32 internal constant UA_ENROL_AUDITOR_UA = keccak256(
+        "UAEnrolAuditorUA(bytes32 from,address target,bytes32 auditor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
     bytes32 internal constant UA_ENROL_AUDITOR_KEY = keccak256(
         "UAEnrolAuditorKey(bytes32 from,address target,bytes key,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -519,6 +527,24 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
             target,
             IGovernance.disableFeature.selector,
             abi.encode(bit, chainUid),
+            auth
+        );
+    }
+
+    /// @notice CTR-GOV-0038: the target's role-holder level (`setRoleHolderLevel`), its admin's op. Fee mode `NONE`.
+    function mtxSetRoleHolderLevel(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint8 level,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            GovernanceRouterTypes.UA_SET_ROLE_HOLDER_LEVEL,
+            e,
+            target,
+            IGovernance.setRoleHolderLevel.selector,
+            abi.encode(level, chainUid),
             auth
         );
     }

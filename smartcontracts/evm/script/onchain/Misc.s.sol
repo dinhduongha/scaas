@@ -759,7 +759,7 @@ contract Misc is OnchainBase {
 
     function _dexModules(IFactoryToken.Env memory de) internal pure returns (address[] memory d) {
         d = new address[](2);
-        (d[0], d[1]) = (de.libs[2], de.libs[3]);
+        (d[0], d[1]) = (de.libs[3], de.libs[4]);
     }
 
     /// @dev The class kind through the router: kind 2's env 1, its release approved and deployed by key 3, the kind switched on;
@@ -883,11 +883,11 @@ contract Misc is OnchainBase {
         address[] memory l = new address[](n);
         bytes32[] memory h = new bytes32[](n);
         n = 0;
-        string[3] memory names = ["GovernanceLib", "HederaLib", "MtxPipelineLib"]; // DeployBase's order
+        string[4] memory names = ["GovernanceLib", "HederaLib", "MtxPipelineLib", "RoleHolderLevelLib"]; // DeployBase's order
         for (uint256 i; i < e.libs.length; ++i) {
             if (_in(e.libs[i], m5)) continue;
             (l[n], h[n]) = (e.libs[i], e.libCodeHashes[i]);
-            if (n < 3) _book(l[n], names[n]);
+            if (n < 4) _book(l[n], names[n]);
             ++n;
         }
         (e.libs, e.libCodeHashes) = (l, h);
@@ -926,13 +926,14 @@ contract Misc is OnchainBase {
         (c.initialSupply, c.initialHolder) = (1e12, a1);
     }
 
-    /// @dev The DEX on f2: the deployed DEX env (GovernanceLib, TradeLib, the governance and liquidity modules) and the
+    /// @dev The DEX on f2: the deployed DEX env (GovernanceLib, TradeLib, RoleHolderLevelLib, the governance and liquidity modules) and the
     ///      release, one clone, deprecated.
     function _dex() internal {
-        IFactoryToken.Env memory e = f5.dexEnvOf(1); // GovernanceLib, TradeLib, the deployed factory's two modules
+        IFactoryToken.Env memory e = f5.dexEnvOf(1); // GovernanceLib, TradeLib, RoleHolderLevelLib, the deployed factory's two modules
         _book(e.libs[1], "TradeLib");
-        _book(e.libs[2], "SCaaSDexGovernanceModule");
-        _book(e.libs[3], "SCaaSDexLiquidityModule");
+        _book(e.libs[2], "RoleHolderLevelLib");
+        _book(e.libs[3], "SCaaSDexGovernanceModule");
+        _book(e.libs[4], "SCaaSDexLiquidityModule");
         address[] memory d = new address[](2);
         vm.startBroadcast(k1);
         d[0] = address(new SCaaSDexGovernanceModule(address(f2), "")); // a module names its factory (M1): this factory's own
@@ -940,8 +941,8 @@ contract Misc is OnchainBase {
         vm.stopBroadcast();
         _book(d[0], "SCaaSDexGovernanceModule");
         _book(d[1], "SCaaSDexLiquidityModule");
-        (e.libs[2], e.libCodeHashes[2]) = (d[0], d[0].codehash);
-        (e.libs[3], e.libCodeHashes[3]) = (d[1], d[1].codehash);
+        (e.libs[3], e.libCodeHashes[3]) = (d[0], d[0].codehash);
+        (e.libs[4], e.libCodeHashes[4]) = (d[1], d[1].codehash);
         ISCaaSDex.DexConfig memory c = ISCaaSDex.DexConfig(_pad(a1), 0, a1, false, 0, a1, 0, 0);
         vm.startBroadcast(k1);
         f2.publishDexEnv(1, uid, e);

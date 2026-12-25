@@ -63,8 +63,8 @@ MUTANTS = [
             (CORE, CORE_IMPORT, CORE_IMPORT + 'import {PqzPoolStore} from "./pool/PqzPoolStore.sol";\n'),
             (
                 CORE,
-                "        requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);\n",
-                "        requireVerdict(sh, ph, pqzVerdict, PqzPoolStore.layout().psid, o.registry, o.domainSeparator);\n",
+                "        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);\n",
+                "        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, PqzPoolStore.layout().psid, o.registry, o.domainSeparator);\n",
             ),
         ],
         T_OFF,

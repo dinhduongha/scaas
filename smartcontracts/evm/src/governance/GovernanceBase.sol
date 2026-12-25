@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {IGovernance} from "./IGovernance.sol";
 import {IAdmin} from "./IAdmin.sol";
 import {GovernanceLib} from "./GovernanceLib.sol";
+import {RoleHolderLevelLib} from "./RoleHolderLevelLib.sol";
 import {IGovernanceRouter} from "./IGovernanceRouter.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 
@@ -72,8 +73,6 @@ abstract contract GovernanceBaseCore {
     function _validBits() internal pure virtual returns (uint256);
     /// @dev Subset with a holder; a valid bit outside it is a capability.
     function _roleBits() internal pure virtual returns (uint256);
-    /// @dev Subset whose holder must have code.
-    function _contractOnlyBits() internal pure virtual returns (uint256);
     /// @dev Subset whose power passes the number it acts on to `use` (B-09).
     function _scalarBits() internal pure virtual returns (uint256);
     /// @dev Subset whose power reads `use`'s returned scope (B-10).
@@ -85,11 +84,15 @@ abstract contract GovernanceBaseCore {
         return 0;
     }
 
-    /// @dev The UA registry a grant asks `kindOf` of a derived holder of a regulated contract-only bit (RK-1); 0 = none,
-    ///      so no derived id holds such a bit.
+    /// @dev The UA registry a grant asks `kindOf` of a derived holder at role-holder level 1 (CTR-GOV-0038); 0 = none, so
+    ///      level 1 takes a contract only.
     function _uaRegistry() internal view virtual returns (address) {
         return address(0);
     }
+
+    /// @dev `D` of a lower of the role-holder level (CTR-GOV-0038): `max(noticePeriod(), grantDelay)`, the notice from the
+    ///      contract's own factory.
+    function _levelDelay() internal view virtual returns (uint64);
 
     /// @dev Whether `child` narrows `parent` for `bit`: equality unless the contract defines an order on its scopes.
     function _scopeNarrows(uint8, bytes32 parent, bytes32 child) internal view virtual returns (bool) {
@@ -150,7 +153,7 @@ abstract contract GovernanceBaseCore {
     ///      (`setGrant`, `revokeRole`, `cancelGrant`; `_subjectWord`): the admin's call checks the word before any write; any
     ///      other caller is checked by `GovernanceLib` first (a stranger `NotAdmin`), then the word, the call reverting whole.
     function _grantRoleBody(uint8 bit, bytes32 account, bytes32 chainUid_) internal {
-        GovernanceLib.grantRole(bit, account, _adminOnChain(chainUid_), _roleBits(), _contractOnlyBits(), _uaRegistry());
+        GovernanceLib.grantRole(bit, account, _adminOnChain(chainUid_), _roleBits(), _uaRegistry());
     }
 
     /// @notice The admin sets any holder's grant, a widening in two calls (spec §1.6); a holder with a `delegable` grant sets
@@ -160,16 +163,7 @@ abstract contract GovernanceBaseCore {
     {
         (bytes32 c, bool admin) = _subjectWord(chainUid_);
         (bool leaf, bytes32 parentScope) = GovernanceLib.setGrant(
-            bit,
-            holder,
-            terms,
-            c,
-            _roleBits(),
-            _contractOnlyBits(),
-            _scalarBits(),
-            _scopeBits(),
-            _uaRegistry(),
-            _delayedRelaxBits()
+            bit, holder, terms, c, _roleBits(), _scalarBits(), _scopeBits(), _uaRegistry(), _delayedRelaxBits()
         );
         if (leaf && !_scopeNarrows(bit, parentScope, terms.scope)) revert IGovernance.GrantNotNarrower(7);
         if (!admin) _govChainWord(chainUid_);
@@ -202,6 +196,16 @@ abstract contract GovernanceBaseCore {
 
     function _disableFeatureBody(uint8 bit) internal virtual {
         GovernanceLib.disableFeature(bit, _govSubject(), _delayedRelaxBits());
+    }
+
+    /// @dev CTR-GOV-0038: the admin, then the word, then the level (`RoleHolderLevelLib.set`), the delay read now.
+    function _setRoleHolderLevelBody(uint8 level, bytes32 chainUid_) internal {
+        _adminOnChain(chainUid_);
+        RoleHolderLevelLib.set(level, _levelDelay());
+    }
+
+    function _roleHolderLevelBody() internal view returns (uint8, uint8, uint64) {
+        return RoleHolderLevelLib.roleHolderLevel();
     }
 
     function _transferAdminBody(bytes32 newAdmin, bytes32 chainUid_) internal {
@@ -333,6 +337,14 @@ abstract contract GovernanceBase is GovernanceBaseCore, IGovernance {
 
     function disableFeature(uint8 bit, bytes32 chainUid_) external virtual override governed {
         _disableFeatureBody(bit, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external override governed {
+        _setRoleHolderLevelBody(level, chainUid_);
+    }
+
+    function roleHolderLevel() external view override returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        return _roleHolderLevelBody();
     }
 
     function transferAdmin(bytes32 newAdmin, bytes32 chainUid_) external override governed {

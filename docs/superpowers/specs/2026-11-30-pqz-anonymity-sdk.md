@@ -939,7 +939,8 @@ relayer): the client rebuilds `PqzVerdict` from its own request (the type's seve
 equal and if the signature
 verifies (`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)` by `eth_call`, a part as VS-0051). The
 `proofSystemId` by entry (D-V13, pool PQP-0061): the token's value `proofSystemId()` for every op outside the pool (step 1
-included), its `poolPsid()` for ops 8–12 and 14 (VS-0003's map); a verdict built with the other id is refused by the token
+included) but the taxed payment (op 16), whose verdict names the token's tax id (VS-0003); its `poolPsid()` for ops 8–12 and 14
+(VS-0003's map); a verdict built with the other id is refused by the token
 (`PqzVerdictMismatch(2)`). A result whose epoch or verifier is not the one the client now reads is never an answer
 (VS-0011, PQP-0105). Nothing in a result is trusted for having come from a store or an endpoint; an unsigned refusal is a
 hint only (PQP-0100). **`ua-rs`**, the one signer, signs nothing new for a debit (its `pqzAuth` is the op's, after the

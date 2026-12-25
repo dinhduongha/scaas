@@ -7801,9 +7801,10 @@ class GasBase:
     contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
     is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
 """
-    def __init__(self, *, entry:str, kind:str, fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], per_item_also:typing.Optional[GasPerItem], regular:typing.Optional[int]):
+    def __init__(self, *, entry:str, kind:str, variant:typing.Optional[str], fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], per_item_also:typing.Optional[GasPerItem], regular:typing.Optional[int]):
         self.entry = entry
         self.kind = kind
+        self.variant = variant
         self.fresh = fresh
         self.gas = gas
         self.per_byte = per_byte
@@ -7818,11 +7819,13 @@ class GasBase:
 
     
     def __str__(self):
-        return "GasBase(entry={}, kind={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, per_item_also={}, regular={})".format(self.entry, self.kind, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.per_item_also, self.regular)
+        return "GasBase(entry={}, kind={}, variant={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, per_item_also={}, regular={})".format(self.entry, self.kind, self.variant, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.per_item_also, self.regular)
     def __eq__(self, other):
         if self.entry != other.entry:
             return False
         if self.kind != other.kind:
+            return False
+        if self.variant != other.variant:
             return False
         if self.fresh != other.fresh:
             return False
@@ -7850,6 +7853,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
         return GasBase(
             entry=_UniffiFfiConverterString.read(buf),
             kind=_UniffiFfiConverterString.read(buf),
+            variant=_UniffiFfiConverterOptionalString.read(buf),
             fresh=_UniffiFfiConverterBoolean.read(buf),
             gas=_UniffiFfiConverterUInt64.read(buf),
             per_byte=_UniffiFfiConverterOptionalTypeGasPerByte.read(buf),
@@ -7865,6 +7869,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.entry)
         _UniffiFfiConverterString.check_lower(value.kind)
+        _UniffiFfiConverterOptionalString.check_lower(value.variant)
         _UniffiFfiConverterBoolean.check_lower(value.fresh)
         _UniffiFfiConverterUInt64.check_lower(value.gas)
         _UniffiFfiConverterOptionalTypeGasPerByte.check_lower(value.per_byte)
@@ -7879,6 +7884,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterString.write(value.entry, buf)
         _UniffiFfiConverterString.write(value.kind, buf)
+        _UniffiFfiConverterOptionalString.write(value.variant, buf)
         _UniffiFfiConverterBoolean.write(value.fresh, buf)
         _UniffiFfiConverterUInt64.write(value.gas, buf)
         _UniffiFfiConverterOptionalTypeGasPerByte.write(value.per_byte, buf)
@@ -12567,14 +12573,40 @@ class _UniffiFfiConverterTypeInvoiceChoice(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeTaxChoice.write(value.pay, buf)
         _UniffiFfiConverterBoolean.write(value.unsigned_confirmed, buf)
 
+class _UniffiFfiConverterOptionalUInt8(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterUInt8.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterUInt8.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterUInt8.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class TaxClassView:
     """
     A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
 """
-    def __init__(self, *, id:int, retired:bool, rate_min_ppm:int, floor:int, rate_max_ppm:int, cap:int):
+    def __init__(self, *, id:int, retired:bool, mode:typing.Optional[int], rate_min_ppm:int, floor:int, rate_max_ppm:int, cap:int):
         self.id = id
         self.retired = retired
+        self.mode = mode
         self.rate_min_ppm = rate_min_ppm
         self.floor = floor
         self.rate_max_ppm = rate_max_ppm
@@ -12584,11 +12616,13 @@ class TaxClassView:
 
     
     def __str__(self):
-        return "TaxClassView(id={}, retired={}, rate_min_ppm={}, floor={}, rate_max_ppm={}, cap={})".format(self.id, self.retired, self.rate_min_ppm, self.floor, self.rate_max_ppm, self.cap)
+        return "TaxClassView(id={}, retired={}, mode={}, rate_min_ppm={}, floor={}, rate_max_ppm={}, cap={})".format(self.id, self.retired, self.mode, self.rate_min_ppm, self.floor, self.rate_max_ppm, self.cap)
     def __eq__(self, other):
         if self.id != other.id:
             return False
         if self.retired != other.retired:
+            return False
+        if self.mode != other.mode:
             return False
         if self.rate_min_ppm != other.rate_min_ppm:
             return False
@@ -12606,6 +12640,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
         return TaxClassView(
             id=_UniffiFfiConverterUInt8.read(buf),
             retired=_UniffiFfiConverterBoolean.read(buf),
+            mode=_UniffiFfiConverterOptionalUInt8.read(buf),
             rate_min_ppm=_UniffiFfiConverterUInt32.read(buf),
             floor=_UniffiFfiConverterUInt64.read(buf),
             rate_max_ppm=_UniffiFfiConverterUInt32.read(buf),
@@ -12616,6 +12651,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterUInt8.check_lower(value.id)
         _UniffiFfiConverterBoolean.check_lower(value.retired)
+        _UniffiFfiConverterOptionalUInt8.check_lower(value.mode)
         _UniffiFfiConverterUInt32.check_lower(value.rate_min_ppm)
         _UniffiFfiConverterUInt64.check_lower(value.floor)
         _UniffiFfiConverterUInt32.check_lower(value.rate_max_ppm)
@@ -12625,6 +12661,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterUInt8.write(value.id, buf)
         _UniffiFfiConverterBoolean.write(value.retired, buf)
+        _UniffiFfiConverterOptionalUInt8.write(value.mode, buf)
         _UniffiFfiConverterUInt32.write(value.rate_min_ppm, buf)
         _UniffiFfiConverterUInt64.write(value.floor, buf)
         _UniffiFfiConverterUInt32.write(value.rate_max_ppm, buf)
@@ -12709,31 +12746,6 @@ class _UniffiFfiConverterTypeInvoiceOffer(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.write(value.price, buf)
         _UniffiFfiConverterBoolean.write(value.price_fixed, buf)
         _UniffiFfiConverterBoolean.write(value.signed, buf)
-
-class _UniffiFfiConverterOptionalUInt8(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterUInt8.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterUInt8.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterUInt8.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
 
 @dataclass
 class InvoicePayment:
@@ -15351,7 +15363,7 @@ class SdkError:  # type: ignore
         """
         a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
         may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-        lane's nonce ends it
+        lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 """
         def __repr__(self):
             return "SdkError.LaneCommitted({})".format(repr(str(self)))
@@ -15441,6 +15453,67 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.PoolSpendEventUnknown({})".format(repr(str(self)))
     _UniffiTempSdkError.PoolSpendEventUnknown = PoolSpendEventUnknown # type: ignore
+    class AnonDepositUnavailable(_UniffiTempSdkError):
+        """
+        PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+        was not read
+"""
+        def __repr__(self):
+            return "SdkError.AnonDepositUnavailable({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonDepositUnavailable = AnonDepositUnavailable # type: ignore
+    class AnonPayeeDepositUnfit(_UniffiTempSdkError):
+        """
+        a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+"""
+        def __repr__(self):
+            return "SdkError.AnonPayeeDepositUnfit({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonPayeeDepositUnfit = AnonPayeeDepositUnfit # type: ignore
+    class AnonBlockTooSmall(_UniffiTempSdkError):
+        """
+        a pool transaction whose regular and state gas together are above the chain's block gas limit
+"""
+        def __repr__(self):
+            return "SdkError.AnonBlockTooSmall({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonBlockTooSmall = AnonBlockTooSmall # type: ignore
+    class AnonContinuationUnfit(_UniffiTempSdkError):
+        """
+        a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+"""
+        def __repr__(self):
+            return "SdkError.AnonContinuationUnfit({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonContinuationUnfit = AnonContinuationUnfit # type: ignore
+    class AnonExitUnfit(_UniffiTempSdkError):
+        """
+        a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+"""
+        def __repr__(self):
+            return "SdkError.AnonExitUnfit({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonExitUnfit = AnonExitUnfit # type: ignore
+    class NoFittingPath(_UniffiTempSdkError):
+        """
+        no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+"""
+        def __repr__(self):
+            return "SdkError.NoFittingPath({})".format(repr(str(self)))
+    _UniffiTempSdkError.NoFittingPath = NoFittingPath # type: ignore
+    class RecipientUnverified(_UniffiTempSdkError):
+        """
+        the token's verifier could not be read from the chain: nothing asked
+"""
+        def __repr__(self):
+            return "SdkError.RecipientUnverified({})".format(repr(str(self)))
+    _UniffiTempSdkError.RecipientUnverified = RecipientUnverified # type: ignore
+    class ProofNotValid(_UniffiTempSdkError):
+        """
+        a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+"""
+        def __repr__(self):
+            return "SdkError.ProofNotValid({})".format(repr(str(self)))
+    _UniffiTempSdkError.ProofNotValid = ProofNotValid # type: ignore
+    class HandoffMismatch(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.HandoffMismatch({})".format(repr(str(self)))
+    _UniffiTempSdkError.HandoffMismatch = HandoffMismatch # type: ignore
     class Tax(_UniffiTempSdkError):
         """
         A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -15972,18 +16045,54 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 124:
-            return SdkError.Tax(
+            return SdkError.AnonDepositUnavailable(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 125:
-            return SdkError.TxExceedsChainLimit(
+            return SdkError.AnonPayeeDepositUnfit(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 126:
-            return SdkError.Ua(
+            return SdkError.AnonBlockTooSmall(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 127:
+            return SdkError.AnonContinuationUnfit(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 128:
+            return SdkError.AnonExitUnfit(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 129:
+            return SdkError.NoFittingPath(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 130:
+            return SdkError.RecipientUnverified(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 131:
+            return SdkError.ProofNotValid(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 132:
+            return SdkError.HandoffMismatch(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 133:
+            return SdkError.Tax(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 134:
+            return SdkError.TxExceedsChainLimit(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 135:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 136:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -16236,6 +16345,24 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.TaxReadUnconfirmed):
             return
         if isinstance(value, SdkError.PoolSpendEventUnknown):
+            return
+        if isinstance(value, SdkError.AnonDepositUnavailable):
+            return
+        if isinstance(value, SdkError.AnonPayeeDepositUnfit):
+            return
+        if isinstance(value, SdkError.AnonBlockTooSmall):
+            return
+        if isinstance(value, SdkError.AnonContinuationUnfit):
+            return
+        if isinstance(value, SdkError.AnonExitUnfit):
+            return
+        if isinstance(value, SdkError.NoFittingPath):
+            return
+        if isinstance(value, SdkError.RecipientUnverified):
+            return
+        if isinstance(value, SdkError.ProofNotValid):
+            return
+        if isinstance(value, SdkError.HandoffMismatch):
             return
         if isinstance(value, SdkError.Tax):
             return
@@ -16494,14 +16621,32 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(122)
         if isinstance(value, SdkError.PoolSpendEventUnknown):
             buf.write_i32(123)
-        if isinstance(value, SdkError.Tax):
+        if isinstance(value, SdkError.AnonDepositUnavailable):
             buf.write_i32(124)
-        if isinstance(value, SdkError.TxExceedsChainLimit):
+        if isinstance(value, SdkError.AnonPayeeDepositUnfit):
             buf.write_i32(125)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.AnonBlockTooSmall):
             buf.write_i32(126)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.AnonContinuationUnfit):
             buf.write_i32(127)
+        if isinstance(value, SdkError.AnonExitUnfit):
+            buf.write_i32(128)
+        if isinstance(value, SdkError.NoFittingPath):
+            buf.write_i32(129)
+        if isinstance(value, SdkError.RecipientUnverified):
+            buf.write_i32(130)
+        if isinstance(value, SdkError.ProofNotValid):
+            buf.write_i32(131)
+        if isinstance(value, SdkError.HandoffMismatch):
+            buf.write_i32(132)
+        if isinstance(value, SdkError.Tax):
+            buf.write_i32(133)
+        if isinstance(value, SdkError.TxExceedsChainLimit):
+            buf.write_i32(134)
+        if isinstance(value, SdkError.Ua):
+            buf.write_i32(135)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(136)
 
 
 class SeedBackupProtocol(typing.Protocol):

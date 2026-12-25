@@ -18979,6 +18979,12 @@ data class GasBase (
     , 
     var `kind`: kotlin.String
     , 
+    /**
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
+     */
+    var `variant`: kotlin.String?
+    , 
     var `fresh`: kotlin.Boolean
     , 
     var `gas`: kotlin.ULong
@@ -19039,6 +19045,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
         return GasBase(
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterOptionalTypeGasPerByte.read(buf),
@@ -19054,6 +19061,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
     override fun allocationSize(value: GasBase) = (
             FfiConverterString.allocationSize(value.`entry`) +
             FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterOptionalString.allocationSize(value.`variant`) +
             FfiConverterBoolean.allocationSize(value.`fresh`) +
             FfiConverterULong.allocationSize(value.`gas`) +
             FfiConverterOptionalTypeGasPerByte.allocationSize(value.`perByte`) +
@@ -19068,6 +19076,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
     override fun write(value: GasBase, buf: ByteBuffer) {
             FfiConverterString.write(value.`entry`, buf)
             FfiConverterString.write(value.`kind`, buf)
+            FfiConverterOptionalString.write(value.`variant`, buf)
             FfiConverterBoolean.write(value.`fresh`, buf)
             FfiConverterULong.write(value.`gas`, buf)
             FfiConverterOptionalTypeGasPerByte.write(value.`perByte`, buf)
@@ -22899,12 +22908,14 @@ data class PqzTaxPayment (
     var `envelope`: Envelope
     , 
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+     * read names its reader); no answer about them is kept
      */
     var `readWith`: List<kotlin.String>
     , 
     /**
-     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+     * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
      */
     var `readAgreed`: kotlin.Boolean
     , 
@@ -25782,6 +25793,12 @@ data class TaxClassView (
     , 
     var `retired`: kotlin.Boolean
     , 
+    /**
+     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+     * payment, whose call carries the words alone
+     */
+    var `mode`: kotlin.UByte?
+    , 
     var `rateMinPpm`: kotlin.UInt
     , 
     var `floor`: kotlin.ULong
@@ -25807,6 +25824,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
         return TaxClassView(
             FfiConverterUByte.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalUByte.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
@@ -25817,6 +25835,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
     override fun allocationSize(value: TaxClassView) = (
             FfiConverterUByte.allocationSize(value.`id`) +
             FfiConverterBoolean.allocationSize(value.`retired`) +
+            FfiConverterOptionalUByte.allocationSize(value.`mode`) +
             FfiConverterUInt.allocationSize(value.`rateMinPpm`) +
             FfiConverterULong.allocationSize(value.`floor`) +
             FfiConverterUInt.allocationSize(value.`rateMaxPpm`) +
@@ -25826,6 +25845,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
     override fun write(value: TaxClassView, buf: ByteBuffer) {
             FfiConverterUByte.write(value.`id`, buf)
             FfiConverterBoolean.write(value.`retired`, buf)
+            FfiConverterOptionalUByte.write(value.`mode`, buf)
             FfiConverterUInt.write(value.`rateMinPpm`, buf)
             FfiConverterULong.write(value.`floor`, buf)
             FfiConverterUInt.write(value.`rateMaxPpm`, buf)
@@ -26156,7 +26176,7 @@ data class TaxSellerMatch (
     var `net`: kotlin.ULong?
     , 
     /**
-     * the invoice's price in shielded units
+     * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
      */
     var `invoiceNet`: kotlin.ULong?
     , 
@@ -38281,7 +38301,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
     /**
      * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
      * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it
+     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
      */
         class LaneCommitted(message: String) : SdkException(message)
         
@@ -38345,6 +38365,49 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
      * a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
      */
         class PoolSpendEventUnknown(message: String) : SdkException(message)
+        
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+        class AnonDepositUnavailable(message: String) : SdkException(message)
+        
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+        class AnonPayeeDepositUnfit(message: String) : SdkException(message)
+        
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+        class AnonBlockTooSmall(message: String) : SdkException(message)
+        
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+        class AnonContinuationUnfit(message: String) : SdkException(message)
+        
+    /**
+     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     */
+        class AnonExitUnfit(message: String) : SdkException(message)
+        
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+        class NoFittingPath(message: String) : SdkException(message)
+        
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+        class RecipientUnverified(message: String) : SdkException(message)
+        
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+        class ProofNotValid(message: String) : SdkException(message)
+        
+        class HandoffMismatch(message: String) : SdkException(message)
         
     /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -38503,10 +38566,19 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             121 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
             122 -> SdkException.TaxReadUnconfirmed(FfiConverterString.read(buf))
             123 -> SdkException.PoolSpendEventUnknown(FfiConverterString.read(buf))
-            124 -> SdkException.Tax(FfiConverterString.read(buf))
-            125 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            126 -> SdkException.Ua(FfiConverterString.read(buf))
-            127 -> SdkException.Rpc(FfiConverterString.read(buf))
+            124 -> SdkException.AnonDepositUnavailable(FfiConverterString.read(buf))
+            125 -> SdkException.AnonPayeeDepositUnfit(FfiConverterString.read(buf))
+            126 -> SdkException.AnonBlockTooSmall(FfiConverterString.read(buf))
+            127 -> SdkException.AnonContinuationUnfit(FfiConverterString.read(buf))
+            128 -> SdkException.AnonExitUnfit(FfiConverterString.read(buf))
+            129 -> SdkException.NoFittingPath(FfiConverterString.read(buf))
+            130 -> SdkException.RecipientUnverified(FfiConverterString.read(buf))
+            131 -> SdkException.ProofNotValid(FfiConverterString.read(buf))
+            132 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
+            133 -> SdkException.Tax(FfiConverterString.read(buf))
+            134 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            135 -> SdkException.Ua(FfiConverterString.read(buf))
+            136 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -39010,20 +39082,56 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(123)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.AnonDepositUnavailable -> {
                 buf.putInt(124)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.AnonPayeeDepositUnfit -> {
                 buf.putInt(125)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.AnonBlockTooSmall -> {
                 buf.putInt(126)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.AnonContinuationUnfit -> {
                 buf.putInt(127)
+                Unit
+            }
+            is SdkException.AnonExitUnfit -> {
+                buf.putInt(128)
+                Unit
+            }
+            is SdkException.NoFittingPath -> {
+                buf.putInt(129)
+                Unit
+            }
+            is SdkException.RecipientUnverified -> {
+                buf.putInt(130)
+                Unit
+            }
+            is SdkException.ProofNotValid -> {
+                buf.putInt(131)
+                Unit
+            }
+            is SdkException.HandoffMismatch -> {
+                buf.putInt(132)
+                Unit
+            }
+            is SdkException.Tax -> {
+                buf.putInt(133)
+                Unit
+            }
+            is SdkException.TxExceedsChainLimit -> {
+                buf.putInt(134)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(135)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(136)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

@@ -17,6 +17,8 @@ import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {IPqzPoolTax} from "../../../src/pqz/pool/IPqzPoolTax.sol";
 import {
     PqzPoolDigest,
+    PqzPoolLink,
+    PqzPoolLinkOpen,
     PqzPoolOutput,
     PqzPoolPayWithTax,
     PqzPoolStepARecord,
@@ -100,6 +102,16 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
         IPqzToken.PqzSignedVerdict memory v = _verdictAt(_pool().poolStepAStatement(w), _pool().poolPsid());
         _pool().mtxPoolWithdrawStepA(w, PROOF, v);
         assertFalse(_consumed(seed));
+    }
+
+    /// The auditor link of obligation `seed`.
+    function _landLink(uint256 seed) internal {
+        PqzPoolLink memory l = PqzPoolLink(_packed(_blob(1, PqzCt.PK)), _packed(_blob(2, PqzCt.V)));
+        PqzPoolLinkOpen memory o;
+        (o.chainUid, o.token, o.nullifier) = (_uid(), address(tok), _nf(seed));
+        (o.linkHash, o.validUntilBlock) = (keccak256(abi.encode(l)), uint64(block.number + 1));
+        _mockOp(14, 1);
+        _pool().mtxPoolLink(o, l, PROOF, noVerdict());
     }
 
     function _consumed(uint256 seed) internal view returns (bool) {

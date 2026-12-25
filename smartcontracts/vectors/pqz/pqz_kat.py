@@ -265,7 +265,7 @@ PQZ_AUTH_TYPEHASH = keccak256(
     b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,"
     b"bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,"
     b"bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,"
-    b"bytes32 proofHash)"
+    b"bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)"
 )
 EIP712_DOMAIN_TYPEHASH = keccak256(
     b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
@@ -275,16 +275,29 @@ EIP712_DOMAIN_TYPEHASH = keccak256(
 # the bytes a vector row's `auth_digest` binds as its proof (pqz-vectors' AUTH_PROOF): a fixed string, not a proof
 AUTH_PROOF = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof)"
 
+# the named auditor a row's `auth_digest` binds when its statement has the auditor copies (ABS-0010, pqz-vectors' AUTH_AUDITOR)
+AUTH_AUDITOR = b"pqz-vectors: PqzAuth.auditorUA"
 
-def auth_digest(op, stmt, proof):
+
+def row_auditor(stmt):
+    """The three auditor words of a vector row: AUTH_AUDITOR, version 7, flag 2 by the header's auditorOn, else zero."""
+    on = int.from_bytes(stmt[448:480], "big") == 1
+    return (kec(AUTH_AUDITOR), 7, 2) if on else NO_AUDITOR
+
+
+NO_AUDITOR = (bytes(32), 0, 0)
+
+
+def auth_digest(op, stmt, proof, auditor=NO_AUDITOR):
     """The typed `PqzAuth` (TS-D19): hashStruct = typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640:]),
-    proofHash = keccak256(proof) (ARCH-POS-0033, owner 2026-11-30), under the token's domain: name, version 1, and the
-    statement's own chainId, token and chainUid (the salt) words."""
+    proofHash = keccak256(proof) (ARCH-POS-0033, owner 2026-11-30), the named auditor's three words `(auditorUA,
+    auditorKeyVersion, auditorCheck)` (0 without the copies, on a burn and on a pool deposit), under the token's domain: name, version 1, and the statement's own chainId, token and chainUid (the salt) words."""
     domain = keccak256(
         EIP712_DOMAIN_TYPEHASH, keccak256(b"SCaaS PqzToken"), keccak256(b"1"), stmt[64:96], stmt[96:128], stmt[512:544]
     )
+    named = auditor[0] + word(auditor[1]) + word(auditor[2])
     return keccak256(
-        b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:]), kec(proof))
+        b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:]), kec(proof), named)
     )
 
 
@@ -1817,7 +1830,7 @@ def check_statement(j, d):
                     bad,
                     f"{form} {n} auth_digest",
                     r["auth_digest"].get(n),
-                    auth_digest(OP_BYTE[form.rstrip("0")], s, AUTH_PROOF).hex(),
+                    auth_digest(OP_BYTE[form.rstrip("0")], s, AUTH_PROOF, row_auditor(s)).hex(),
                 )
         if form.startswith("TRANSFER"):
             h = {k: fval(v) for k, v in r["header"].items()}
@@ -2007,7 +2020,9 @@ def check_multi(j, d):
         for n in r["ids"]:
             s = with_id(st, IDS[n])
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
-            cmp(bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s, AUTH_PROOF).hex())
+            cmp(
+                bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s, AUTH_PROOF, row_auditor(s)).hex()
+            )
         cmp(
             bad,
             f"{case} entry_ref",

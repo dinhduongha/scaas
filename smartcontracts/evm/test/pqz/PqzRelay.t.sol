@@ -21,6 +21,10 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Relaying (CTR-PQZ-0015 / -0021, P6g plan D4): the address path binds the envelope into the statement (header word 17), the
 /// UA path with an `mldsa65` fee UA likewise with its own tag, PQZ selectors are never batched, `PERCENT` is refused.
@@ -121,7 +125,8 @@ contract PqzRelayTest is PqzFixture {
         bytes memory out = _out(1, true);
         bytes memory pl = _payload(1, 0, alice, bob, bytes32(0), out, "");
         bytes memory data = abi.encodeCall(
-            IPqzToken.mtxConfidentialTransferSingle, (_ts(pl), hex"c0de", _pqAuth(), bytes(""), noVerdict())
+            IPqzToken.mtxConfidentialTransferSingle,
+            (_ts(pl), PqzNamed.aud(address(tok), _ts(pl)), 0, 0, hex"c0de", _pqAuth(), bytes(""), noVerdict())
         );
         m = _m(data, 1, 0);
         bytes32 b = _addrBinding(tok, m); // the client formula (R36: no address view)
@@ -220,7 +225,8 @@ contract PqzRelayTest is PqzFixture {
         minted += 2 * SCALE;
         bytes memory pl = _payload(1, 2, alice, bob, bytes32(0), _out(2, false), "");
         m.data = abi.encodeCall(
-            IPqzToken.mtxConfidentialTransferSingle, (_ts(pl), hex"c0de", _pqAuth(), bytes(""), noVerdict())
+            IPqzToken.mtxConfidentialTransferSingle,
+            (_ts(pl), PqzNamed.aud(address(tok), _ts(pl)), 0, 0, hex"c0de", _pqAuth(), bytes(""), noVerdict())
         );
         m.nonce = 1;
         m.mode = 0;

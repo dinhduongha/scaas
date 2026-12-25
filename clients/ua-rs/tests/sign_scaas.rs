@@ -37,7 +37,8 @@ fn row(name: &str, kind: &str) -> Row {
         contract: hexb(&d["domain"]["verifyingContract"]).try_into().unwrap(),
         chain_id: d["domain"]["chainId"].as_str().unwrap().parse().unwrap(),
         uid: hexb(&d["domain"]["salt"]).try_into().unwrap(),
-        message: o["message"].clone(),
+        // a consent names its token: the domain's own message, else the op's
+        message: d.get("message").unwrap_or(&o["message"]).clone(),
         digest: hexb(&d["digest"]),
         signature: hexb(&d["signature"]),
     }
@@ -240,6 +241,7 @@ fn owner_statements_sign_under_their_contract_purpose() {
         // P-T16-1: the debit's `pqzAuth` (`PqzCore.requireHolder`, `PURPOSE_ZETHER_AUTH`)
         ("PqzAuth", "pqz", "zether-auth"),
         ("AuditorConsent", "pqz", "auditor-consent"),
+        ("AuditorListConsent", "pqz", "auditor-consent"),
         ("AuditorListConsent", "zether", "auditor-consent"),
     ] {
         let r = row(name, kind);

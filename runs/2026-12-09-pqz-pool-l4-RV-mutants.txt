@@ -1,0 +1,15 @@
+# RV mutants at commit 4f87ef61b (name | outcome | test)
+S-1-part-held-unverified | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_junk_part_on_the_store_hides_nothing
+S-1-verdict-held-unverified | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_junk_verdict_of_a_single_key_hides_nothing
+V-3-ended-signers-stores-unread | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_part_on_the_store_after_the_endpoints_refusal_wins
+V-4-busy-endpoint-counted-as-refusing | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_busy_endpoint_is_no_endpoint_that_refused
+S-2c-lost-answer-never-fetched | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_lost_answer_is_fetched_after_the_expiry
+S-2a-proxys-body-read-as-a-refusal | killed | ../../scripts/capped cargo test --locked --all-features --test pqz_verify an_error_body_not_the_services_is_a_transport_fault
+S-6-unmatched-close-read-on | killed | ../../scripts/capped cargo test --locked --all-features --test pqz_verify an_unmatched_close_ends_the_reading_and_a_scalar_is_passed_over
+V-6-search-of-the-first-list-alone | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib thirteen_members_searched_to_the_list_that_fits
+L4P1-05-verify-under-the-rows-source | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_quote_names_the_source_of_each_part
+O-6-part-of-another-fork | not loaded | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_missing_part_holds_only_what_uses_it
+10 mutants, 9 killed, 0 survived (0 killed elsewhere), 1 not loaded
+# RV mutants at commit 4f87ef61b (name | outcome | test)
+O-6-part-of-another-fork | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_missing_part_holds_only_what_uses_it
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

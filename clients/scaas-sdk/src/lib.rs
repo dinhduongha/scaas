@@ -387,6 +387,11 @@ pub struct Sdk {
     /// such a row's `resend` can meet its nonce taken by a later write)
     #[cfg(feature = "evm")]
     pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
+    /// held from the payer nonce an attach takes to the write of its row, so that of two calls attaching one row the second
+    /// finds it written and takes none (OPL-0004)
+    // ponytail: one lock for every payer; one a payer if a slow endpoint of one ever holds up another
+    #[cfg(feature = "evm")]
+    pub(crate) attaching: tokio::sync::Mutex<()>,
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
@@ -773,6 +778,8 @@ impl Sdk {
             sent_nonces: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             given_back: Mutex::default(),
+            #[cfg(feature = "evm")]
+            attaching: tokio::sync::Mutex::default(),
             #[cfg(feature = "evm")]
             watching: Mutex::default(),
             #[cfg(feature = "evm")]

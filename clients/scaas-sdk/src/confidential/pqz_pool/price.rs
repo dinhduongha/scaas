@@ -25,6 +25,9 @@ const MAX_PROOF: &str = if cfg!(feature = "pqz-set-n2048-kmax1024") {
     include_str!(
         "../../../../../smartcontracts/vectors/pqz-pool/n2560-kmax16384/max-proof-len.json"
     )
+} else if cfg!(feature = "pqz-set-n2816-kmax65536") {
+    // no pool at this set
+    r#"{"rows": []}"#
 } else {
     include_str!("../../../../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json")
 };
@@ -154,8 +157,8 @@ pub(crate) struct Asked<'a> {
     pub auth: &'a [usize],
     /// `Limits::verdict_margin_secs`
     pub margin: u64,
-    /// this build makes a request in ABI (`scaas-ua` encodes one only for its `requestId` today); without it a signer whose result fits
-    /// no JSON answer is not counted, before anything is sent
+    /// this build sends a request in ABI (`scaas-ua` encodes one, `pqz_request_abi`; nothing here sends it yet); without it a signer whose
+    /// result fits no JSON answer is not counted, before anything is sent
     pub abi: bool,
 }
 
@@ -285,8 +288,9 @@ pub(crate) enum Later {
         excluded: bool,
         rooted: bool,
     },
-    /// step B. `epoch`: [`epoch_word`]
-    StepB { fee: bool, epoch: bool },
+    /// step B. `auditor`: it writes `entryAuditorMeta`, for a payout with the auditor's copy on a token created with bit 32, whatever
+    /// the epoch step A records (ABS-0008)
+    StepB { fee: bool, auditor: bool },
     /// the link; `after_step_a`, else after a public withdraw
     Link {
         after_step_a: bool,
@@ -315,7 +319,7 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
             frontier + association + 1
         }
         // the spend log and the recipient's queue header; a fee's recipient and the pool account's balance
-        Later::StepB { fee, epoch } => 2 + 2 * u64::from(fee) + u64::from(epoch),
+        Later::StepB { fee, auditor } => 2 + 2 * u64::from(fee) + u64::from(auditor),
         Later::Link {
             after_step_a,
             fee,
@@ -327,30 +331,32 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
     }
 }
 
-/// Whether step B writes `entryAuditorEpoch`: by the epoch the landed step A recorded, or before it by any a landing may record (the
-/// auditor can still be replaced, or was). `audited`: the payout carries the auditor's copy.
-pub(crate) fn epoch_word(
-    audited: bool,
-    replaceable: bool,
-    now: u64,
-    recorded: Option<u64>,
-) -> bool {
-    audited && recorded.map_or(replaceable || now != 0, |e| e != 0)
-}
-
 /// A member with what its signature adds to a transaction: the bytes of its `MemberSig` and its check.
 #[derive(Clone, Copy, Debug)]
-struct Cost {
-    index: u16,
+pub(super) struct Cost {
+    pub(super) index: u16,
     weight: u64,
-    bytes: u64,
+    pub(super) bytes: u64,
     verify: u64,
     fixed: bool,
 }
 
+impl Cost {
+    /// A part in hand, by the bytes it adds alone.
+    pub(super) fn of_part(index: u16, weight: u64, bytes: u64) -> Self {
+        Cost {
+            index,
+            weight,
+            bytes,
+            verify: 0,
+            fixed: true,
+        }
+    }
+}
+
 /// Every list `UARegistry._msig` accepts over `m`, which is in slot order: the weight below the threshold before its last member and at
 /// least the threshold with it, no minimality (CTR-UA-0007).
-fn lists(m: &[Cost], threshold: u64, take: &mut impl FnMut(&[Cost])) {
+pub(super) fn lists(m: &[Cost], threshold: u64, take: &mut impl FnMut(&[Cost])) {
     fn go(m: &[Cost], threshold: u64, acc: u64, l: &mut Vec<Cost>, take: &mut impl FnMut(&[Cost])) {
         for (i, x) in m.iter().enumerate() {
             l.push(*x);
