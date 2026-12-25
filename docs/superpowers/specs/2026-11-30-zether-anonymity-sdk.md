@@ -802,27 +802,59 @@ a record that `ua-rs` seals under a type of its own
 opened the set, for an imported view handle's items too. The index holds its own item's name, its revision and the random id
 of its store. Beside it a **head**, sealed the same way, holds that id and the revision and hash of the last index. These two
 items alone are found without an index: `ua-rs` derives their names from the wallet's key and the scope, and they tell
-nothing without the seed. An index that does not open, is another wallet's, scope's or store's, is older than its head, has
-no head or is missing beside one is `PoolIndexRefused` to every read and write: never used, and never read as empty (a
-store with neither is empty). A scan takes nothing from a refused index and writes the pool's again from the chain, every
-list from position 0 (the store's condition, cause (a) of "the reads below a checkpoint that remain" below);
-`zether_anon_dedications_confirm` begins the UA's again. No item is found by its name again, so what a refused index named
-and neither the chain nor the seed gives (among them an imported replacement opening, an outgoing deposit's opening, the
-paid and the issued requests) is lost to the wallet with it, as with a lost store: a stated limit; the items stay, unread.
-A hidden set has no item and no index outside its session (b). A profile keeps its HMAC naming and routes these names to
-its Zether tree by their form ([CLI-UPR-0019](../../clients/scaas-sdk.md#pool-manifests)). **A fault of the code against
-the Change of 2026-12-14 (3), not a limit:** that Change gives the kept entries no count limit, and one index of at most
-11 MiB (ZAP-0074) holds about 2 × 10^5 names, two or more a followed line [estimate from the names' lengths]; a write
-that would pass it is refused (`Argument`), a scan's commit included. Nothing is evicted and nothing kept is lost; an index
-in parts is not built. **What a plain store still shows** to whoever reads the locked device: the number and the sizes of
-the items; the kept pages, the ASP lists and the excluded labels,
-which are the pool's public words in clear, the same for every reader of that pool, so that this device reads this pool and
-how far; and `sdk.state`, which holds each pool operation's public row in clear: a main set's withdraw with its nullifier
-and change leaf, a ragequit with its nullifier, a deposit with its UA, label and leaf, an ASP post with its root and `seq`.
-So that reader learns which pool entries this device sent. A plain store put back whole, the head with it, is not told from
-itself; a profile's anchor tells it ([CLI-UPR-0028](../../clients/scaas-sdk.md#CLI-UPR-0028)). An app whose users must hide
-these from a reader of the device opens the pool over a profile. Tests: `names_on_a_plain_store_are_random`,
-`index_not_the_last_of_this_wallet_and_store_is_refused`, `refused_index_is_rebuilt_from_the_chain`.
+nothing without the seed. **The index in ranges.** The index's own record holds at most 4,096 names, the lowest in the
+names' order. The names above them rest in **ranges**: sealed items of their own, which the index lists by their item names.
+A range holds at most 4,096 names that follow one another in that order, and is sealed as the index is, by the same call and
+key, with its own random item name and the store's id inside. A range is written once. When a name of it is kept, kept again
+or removed, its names go to a new item under a new random name, written before the index that lists it, and the item it
+replaces is deleted after that index is in place: a stop between any two writes leaves the index before or the one after,
+whole. A range that passes 4,096 names is divided at its middle, and one left with no name is dropped. So a write of one
+name costs that name's item, its range, the index and the head, whatever the count of names, and a scope of at most 4,096
+names has no range. **What is refused.** An index that does not open, is another wallet's, scope's or store's, is older than
+its head, has no head or is missing beside one is `PoolIndexRefused` to every read and write: never used, and never read as
+empty (a store with neither is empty). So is an index one of whose ranges is missing, does not open, holds no name, or is
+not the item the index lists (an earlier item of that range, another range of the same index, another scope's or another
+wallet's, each put under the listed name): a range refused is the index refused, never an index of fewer names. A scan takes
+nothing from a refused index and writes the pool's again from the chain, every list from position 0 (the store's condition,
+cause (a) of "the reads below a checkpoint that remain" below); `zether_anon_dedications_confirm` begins the UA's again.
+**What a refused index loses** (a stated limit: no recovery from the store is built, and none is planned). The items it
+named and its ranges stay in the store, unread. A `SecureStore` has no call that lists its items (it gets, puts and deletes
+by name), an item's name is random, and but for the index, its head and its ranges a sealed item holds neither its item's
+name nor a revision: no item is found again, and a later one would not be told from an earlier one. So what the index named
+and neither the chain nor the seed gives is lost to the wallet with it. In a pool's scope: an imported replacement opening,
+an outgoing deposit's opening, the paid requests (with them an outgoing deposit's payee, and what a withdraw keeps with its
+operation for its next attempt), the `k` values issued, a pending `setPaymentRequest`. In the UA's scope: the dedication
+list, an owed step and a cosigner's role-2 attestations. In an imported view handle's scope: its imported openings and the
+`k` values it issued. This is the loss of a wallet restored from its seed alone, and no more: each of these is outside
+seed-only recovery already ("Kept" above; ZAP-0074, "A record is outside seed-only recovery"), a limit the owner accepted on
+2026-11-30 ([§17 Q5 = (c)](2026-11-30-zether-anonymity.md#17-open-questions-for-the-owner): a resent opening lives off
+chain, in the payee's vault, and a wallet restored from its seed alone does not have it). What differs from such a restore
+lies beside the index, not in it: `sdk.state` keeps its public rows, which a restore has not, so a main set's withdraw in
+flight keeps its row, while a further attempt of it, whose kept terms are gone, is refused. A hidden set has no item and no
+index outside its session (b). A profile keeps its HMAC naming and routes these names to its Zether tree by their form
+([CLI-UPR-0019](../../clients/scaas-sdk.md#pool-manifests)). **The count of names** (it replaces the fault stated here
+before: one index of at most 11 MiB held about 2 × 10^5 names and refused the write past it, against the Change of
+2026-12-14 (3)). ZAP-0074's 11 MiB bounds each sealed piece, the index's own record and each range, and no longer the count
+of names: nothing is evicted and nothing kept is lost. **The ceiling that is left** is the index's own record, which lists a
+range in 35 bytes: it meets its 11 MiB at about 3 × 10^5 ranges, some 6 × 10^8 names with the ranges half full [computed
+from the lengths], each name an item of the store beside it. A write past it is refused (`Argument`), a scan's commit
+included, with nothing lost; a second level of ranges is not built. The Change of 2026-12-14 (3) names no ceiling at all:
+this one is a bound of the form, stated and not ruled. **What a plain store still shows** to whoever reads the locked
+device: the number and the sizes of the items, among them the ranges, about one for each 2,048 to 4,096 names above the
+index's own, each of a size that follows the count of its names; to a reader who sees the store at two times, which items
+one write replaced together (a name's item, its range, the index and the head), so whether two writes fell in the same
+range, never which names; the kept pages, the ASP lists and the excluded labels, which are the pool's public words in clear,
+the same for every reader of that pool, so that this device reads this pool and how far; and `sdk.state`, which holds each
+pool operation's public row in clear: a main set's withdraw with its nullifier and change leaf, a ragequit with its
+nullifier, a deposit with its UA, label and leaf, an ASP post with its root and `seq`. So that reader learns which pool
+entries this device sent. A plain store put back whole, the head with it, is not told from itself; a profile's anchor tells
+it ([CLI-UPR-0028](../../clients/scaas-sdk.md#CLI-UPR-0028)). An app whose users must hide these from a reader of the device
+opens the pool over a profile. Tests: `names_on_a_plain_store_are_random`,
+`index_not_the_last_of_this_wallet_and_store_is_refused`, `refused_index_is_rebuilt_from_the_chain`; for the ranges
+`names_have_no_count_limit` (75,000 names kept by one commit and read by an SDK opened again; a name kept again in at most
+six writes and deletions; no piece of 2 MiB; no name in clear), `index_in_ranges_survives_a_stop_at_every_write`,
+`range_that_is_not_the_indexs_is_refused` (a range lost, changed, an earlier one, another of the same index, another
+scope's, another wallet's; the untouched one as control).
 (b) **Hidden sets** (BUILT on branch `zether-pool-l4-build`). A hidden set's withdraw, the one pool entry no key signs, has its row in the session: never
 written to `sdk.state`, no event, counted by `HiddenOpsAbandoned` and listed by the lock's own result when the seed or the
 set is locked (which lock returns the list: the SDK spec's
