@@ -534,7 +534,7 @@ fn tax_envelope_kem_admission() {
     let v = load("pqchat/tree.json");
     let rows = |k: &str| v["admission"][k].as_array().unwrap().clone();
     let (accepted, refused) = (rows("accepted"), rows("refused"));
-    assert_eq!((accepted.len(), refused.len()), (5, 15));
+    assert_eq!((accepted.len(), refused.len()), (7, 17));
     let sealed = |x: &Value| seal_envelope(&[9; 32], &c, &hx(&x["kemPk"]), &r);
     for x in &accepted {
         assert!(sealed(x).is_ok(), "{}", x["name"]);

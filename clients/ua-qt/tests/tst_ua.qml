@@ -357,7 +357,7 @@ TestCase {
         }
         // CTR-UA-0079: every admission row of pqchat/tree.json through the record digest
         const adm = vectors.load("../pqchat/tree.json").admission
-        compare([adm.accepted.length, adm.refused.length], [5, 15])
+        compare([adm.accepted.length, adm.refused.length], [7, 17])
         for (const r of adm.accepted) {
             verify(UaKinds.kemRecordDigest(ua, 1, r.kemPk) !== "", r.name)
             compare(UaKinds.lastError, "", r.name)

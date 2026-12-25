@@ -985,7 +985,7 @@ func TestHolderRefusals(t *testing.T) {
 func TestKemAdmission(t *testing.T) {
 	a := load(t, "../pqchat/tree.json")["admission"].(obj)
 	accepted, refused := rows(a, "accepted"), rows(a, "refused")
-	if len(accepted) < 5 || len(refused) < 15 {
+	if len(accepted) < 7 || len(refused) < 17 {
 		t.Fatal("admission rows", len(accepted), len(refused))
 	}
 	for _, r := range accepted {

@@ -522,7 +522,10 @@ impl SorobanAdapter {
                 return Err(SimError::Revert(stale));
             }
         }
-        let data = sim_data(&sim, self.max_deposit)?;
+        let data = sim_data(&sim, self.max_deposit).map_err(|e| match e {
+            SimError::Revert(r) if registry_write => SimError::Revert(name_registry_error(r)),
+            e => e,
+        })?;
         if u64::try_from(data.resource_fee).map_or(true, |f| f > self.max_resource_fee) {
             return Err(SimError::Revert(format!(
                 "{RESOURCE_FEE_OVER_CAP}: {} stroops declared, params.max_resource_fee_per_job {}",
@@ -2743,6 +2746,44 @@ fn sim_data(
         )));
     }
     Ok(data)
+}
+
+/// The registry's errors by code, from 1 (`contracts/ua-registry`'s `Error`; SOR-D16, U8S-D5, CTR-UA-0079).
+const REGISTRY_ERRORS: [&str; 22] = [
+    "KindDisabled",
+    "KeyData",
+    "IdInNativeSpace",
+    "AlreadyRegistered",
+    "KeyInUse",
+    "MemberUnknown",
+    "Attrs",
+    "Pop",
+    "NotRegistered",
+    "Unauthorized",
+    "NotVerifiable",
+    "RelayerNotListed",
+    "PqzHolder",
+    "KemHolder",
+    "KemVersion",
+    "KemKeyLength",
+    "PqzPopHash",
+    "KemScheme",
+    "PqzKeySet",
+    "KindUnknown",
+    "KemKeyHash",
+    "KemCheck",
+];
+
+/// A refused registry write's reason with the contract error's name before it, as an EVM revert's; any other text unchanged.
+fn name_registry_error(reason: String) -> String {
+    let name = reason
+        .split_once("Error(Contract, #")
+        .and_then(|(_, r)| r.split_once(')')?.0.parse::<usize>().ok())
+        .and_then(|code| REGISTRY_ERRORS.get(code.checked_sub(1)?));
+    match name {
+        Some(n) => format!("{n}: {reason}"),
+        None => reason,
+    }
 }
 
 /// The `msig` kind.
@@ -8033,8 +8074,8 @@ mod tests {
         }
     }
 
-    /// CTR-UA-0079: the relayer refuses a KEM record whose key fails the public key check, also while the Soroban contract still
-    /// stores such a key; the control is the same row with its own key.
+    /// CTR-UA-0079: the relayer refuses a KEM record whose key fails the public key check before it simulates, as the contract
+    /// would (`KemCheck`); the control is the same row with its own key.
     #[test]
     fn an_inadmissible_kem_key_is_refused() {
         let k = row("kemRecords", "fndsa512/v1");
@@ -8277,6 +8318,62 @@ mod tests {
         assert!(
             matches!(&r, Err(SimError::Revert(e)) if e.contains(why)),
             "{why}: {r:?}"
+        );
+    }
+
+    /// The registry's refusals by the contract's own names, in its code order (`contracts/ua-registry`'s `Error`): the source
+    /// is read here, so a code added there fails this test until it is named.
+    #[test]
+    fn registry_errors_are_the_contracts() {
+        let src = include_str!("../../../smartcontracts/soroban/contracts/ua-registry/src/lib.rs");
+        let body = src.split_once("pub enum Error {\n").unwrap().1;
+        let body = body.split_once("\n}").unwrap().0;
+        let want: Vec<String> = REGISTRY_ERRORS
+            .iter()
+            .enumerate()
+            .map(|(i, n)| format!("    {n} = {},", i + 1))
+            .collect();
+        assert_eq!(body.lines().collect::<Vec<_>>(), want);
+    }
+
+    /// A registry write the contract refuses is final (`Revert`, one claim, zero sends) and named, `KemCheck` of a KEM key that
+    /// fails the public key check (CTR-UA-0079) as every other; a code the contract has not, or another host error, stays as the
+    /// RPC gave it, and so does the same code of a contract that is not the registry.
+    #[tokio::test]
+    async fn registry_refusals_are_named_and_final() {
+        for (error, want) in [
+            (
+                "Error(Contract, #22)",
+                "KemCheck: HostError: Error(Contract, #22)",
+            ),
+            (
+                "Error(Contract, #2)",
+                "KeyData: HostError: Error(Contract, #2)",
+            ),
+            ("Error(Contract, #0)", "HostError: Error(Contract, #0)"),
+            ("Error(Contract, #99)", "HostError: Error(Contract, #99)"),
+            (
+                "Error(Auth, InvalidAction)",
+                "HostError: Error(Auth, InvalidAction)",
+            ),
+        ] {
+            let answer: Answer = Arc::new(move |_| json!({"error": format!("HostError: {error}")}));
+            let (a, calls) = ua_portable_adapter(answer).await;
+            let reg = reg_op(row("registrations", "mldsa65#1"), &NONE);
+            let e = run(&a, &reg).await.unwrap_err();
+            assert!(matches!(&e, SimError::Revert(r) if r == want), "{e:?}");
+            assert_eq!(logged(&calls), ["register"], "nothing sent");
+        }
+        let answer: Answer = Arc::new(|_| json!({"error": "HostError: Error(Contract, #22)"}));
+        let (a, _) = stub_adapter(answer, false).await;
+        let (c, f, args) = ua_ops(ScVal::Void)
+            .into_iter()
+            .find(|o| o.1 == "mtx_withdraw")
+            .unwrap();
+        let e = a.build(&ua_job(c, f, args), 0).await.err().unwrap();
+        assert!(
+            matches!(&e, SimError::Revert(r) if r.starts_with("HostError")),
+            "{e:?}"
         );
     }
 

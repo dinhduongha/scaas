@@ -1656,8 +1656,12 @@ and kept: the list is immutable); a part the chain cannot verify needs a `relaye
 checked off chain first (`scaas_ua::ua_portable::check_*`, feature `pq`), a part the chain verifies is not; the transaction carries one
 `SourceAccount` entry (the relayer's attestation over `attest_digest` of the call's arguments) only when a relayer is named; a
 simulation that records any other signer is refused before signing; a finished transaction over `tx_max_size_bytes`, or a largest
-entry over the entry limit, is `Revert`: the job is `dead` on one claim and nothing is signed. A failed `relayers()` read holds
-only the relayer-mode jobs, never payments. The `UA_REGISTER_SPLIT` rule is EVM's; a Soroban job splits a proof off by sending
+entry over the entry limit, is `Revert`: the job is `dead` on one claim and nothing is signed. So is a write the registry refuses in
+simulation: a refusal by one of the contract's own errors carries that error's name before the host's text, after the `simulation: ` every
+simulated refusal starts with (`simulation: KemCheck: HostError: Error(Contract, #22)…` for a KEM key that fails the public key
+check, [CTR-UA-0079](../contracts/accounts.md#CTR-UA-0079)), as an EVM job's with the custom error's; a failure of a host crypto
+call (a wrong ed25519, P-256 or ML-DSA signature: `HostError: Error(Crypto, InvalidInput)…`) keeps the host's text, no name. A failed
+`relayers()` read holds only the relayer-mode jobs, never payments. The `UA_REGISTER_SPLIT` rule is EVM's; a Soroban job splits a proof off by sending
 `store_pqz_pop` itself. `call` jobs are free to the client, so a job's cost to the lane is bounded by
 `params.max_resource_fee_per_job` ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029)) and the spend breaker
 ([NET-SOR-0014](../networks/soroban.md#NET-SOR-0014)); whether they should stay free is an open owner question. `store_pqz_pop` reads

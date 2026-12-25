@@ -36,7 +36,7 @@ const PATHS = {
 
 for (const [name, [build, code = (r) => CODE[r.error] ?? "UAKemCheck"]] of Object.entries(PATHS))
   test(`${name}: every admission row`, () => {
-    assert.ok(accepted.length >= 5 && refused.length >= 15);
+    assert.ok(accepted.length >= 7 && refused.length >= 17);
     for (const a of accepted) {
       assert.equal(hex(keccak_256(fromHex(a.kemPk))), a.kemHash);
       assert.doesNotThrow(() => build(a.kemPk), a.name);
