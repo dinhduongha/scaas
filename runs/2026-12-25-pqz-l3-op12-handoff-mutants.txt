@@ -1,0 +1,8 @@
+# handoff mutants at commit 08258da40 (name | outcome | test)
+handoff-proof-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_with_other_keyversion_or_openingshash_refused
+handoff-mode-always-lineage | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_with_other_keyversion_or_openingshash_refused
+handoff-reads-unstated | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_with_other_keyversion_or_openingshash_refused
+handoff-proof-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_proof_bounded_before_verify_and_a_fault_signs_nothing
+handoff-any-payout | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_proof_bounded_before_verify_and_a_fault_signs_nothing
+handoff-fault-as-refusal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_proof_bounded_before_verify_and_a_fault_signs_nothing
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
