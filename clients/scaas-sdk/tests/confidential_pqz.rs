@@ -2415,8 +2415,7 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
             .collect()
     };
     assert!(asked(&c).is_empty(), "none in prepare");
-    let path = scaas_sdk::op::SubmitPath::Gateway;
-    let q = s.op().quote(p.clone(), path).await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
     let op = s.op().submit(p.clone(), q).await.unwrap();
     let sent = asked(&c);
     assert_eq!(sent.len(), 1);
@@ -2434,7 +2433,7 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
         "not the other route"
     );
     assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
-    let q = s.op().quote(pay.clone(), path).await.unwrap();
+    let q = s.op().quote(pay.clone(), GATEWAY).await.unwrap();
     let op = s.op().submit(pay, q).await.unwrap();
     let r = row_of(&store, &op).await.unwrap();
     assert_eq!(r["detail"], "VerdictCommitted");
@@ -3773,10 +3772,11 @@ async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
     audited(&c, &old, 2);
     let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
     row_at(&store, &first, "sent", "Queued").await;
+    let cf = s.confidential();
     let again = |op: &str| {
         let mut t = transfer(&seed, &a, "100");
         t.rebuilds = Some(op.into());
-        s.confidential().prepare_pqz_transfer(t)
+        cf.prepare_pqz_transfer(t)
     };
     refuse(&c, "AuditorKeyMoved(bytes32,uint64,uint64)");
     let q = ops_quote(&s, &seed, &a).await;

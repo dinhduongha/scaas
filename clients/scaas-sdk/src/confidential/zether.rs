@@ -404,8 +404,6 @@ enum Owner {
     Mode(u8),
 }
 
-/// A real recipient's UA and amount.
-
 /// What a proof needs beside the words.
 struct Proof {
     name: &'static str,

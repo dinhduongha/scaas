@@ -1248,7 +1248,7 @@ async fn a_short_page_is_the_nodes_fault() {
 
 // ------------------------------------------------------------------ Task 16: the view keys
 
-use super::super::viewkey::*;
+use super::super::viewkey::{PqzAnonTier, PqzAnonVersionUse, PqzAnonViewKey, PqzAnonViewScope};
 
 fn view_scope(w: &World, tier: PqzAnonTier, version: Option<u64>) -> PqzAnonViewScope {
     PqzAnonViewScope {

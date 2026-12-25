@@ -158,6 +158,27 @@ const ZETHER_POOL_UNTIL_L6: [(&str, &str); 49] = [
     ("Op", "submit_linked"),
 ];
 
+/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+const PQZ_POOL_UNTIL_L6: [(&str, &str); 12] = [
+    ("Confidential", "pqz_anon_import_opening"),
+    ("Confidential", "pqz_anon_notes"),
+    ("Confidential", "pqz_anon_request_auth"),
+    ("Confidential", "pqz_anon_scan"),
+    ("Confidential", "pqz_anon_view_import_opening"),
+    ("Confidential", "pqz_anon_view_key_check_confirm"),
+    ("Confidential", "pqz_anon_view_key_export"),
+    ("Confidential", "pqz_anon_view_key_import"),
+    ("Confidential", "pqz_anon_view_key_import_notice"),
+    ("Confidential", "pqz_anon_view_key_terms"),
+    ("Confidential", "pqz_anon_view_notes"),
+    ("Confidential", "pqz_anon_view_scan"),
+];
+
+/// Whether `f` of `o` waits for its binding.
+fn until_l6(o: &str, f: &str) -> bool {
+    ZETHER_POOL_UNTIL_L6.contains(&(o, f)) || PQZ_POOL_UNTIL_L6.contains(&(o, f))
+}
+
 #[test]
 fn every_async_call_has_a_blocking_twin() {
     let list = scaas_sdk::binding::surface();
@@ -174,6 +195,7 @@ fn every_async_call_has_a_blocking_twin() {
     assert!(src_named.len() > 100, "control: the source is read");
     let later: BTreeSet<_> = ZETHER_POOL_UNTIL_L6
         .iter()
+        .chain(&PQZ_POOL_UNTIL_L6)
         .map(|(o, f)| (o.to_string(), f.to_string()))
         .collect();
     let stale: Vec<_> = later
@@ -273,7 +295,7 @@ fn every_sync_call_is_exported() {
         .filter(|(o, f)| {
             !exported_here.contains(&(o.clone(), f.clone()))
                 && !rust_only.contains(&(o.as_str(), f.as_str()))
-                && !ZETHER_POOL_UNTIL_L6.contains(&(o.as_str(), f.as_str()))
+                && !until_l6(o, f)
         })
         .collect();
     assert!(

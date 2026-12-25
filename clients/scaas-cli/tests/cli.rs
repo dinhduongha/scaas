@@ -254,6 +254,24 @@ const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
     "ZetherAnonViewKey::shown",
 ];
 
+/// The PQZ pool's, in the same place until its own L6 (PQP-0116).
+const PQZ_POOL_UNTIL_L6: [&str; 14] = [
+    "Confidential::pqz_anon_import_opening",
+    "Confidential::pqz_anon_notes",
+    "Confidential::pqz_anon_request_auth",
+    "Confidential::pqz_anon_scan",
+    "Confidential::pqz_anon_view_import_opening",
+    "Confidential::pqz_anon_view_key_check_confirm",
+    "Confidential::pqz_anon_view_key_export",
+    "Confidential::pqz_anon_view_key_import",
+    "Confidential::pqz_anon_view_key_import_notice",
+    "Confidential::pqz_anon_view_key_terms",
+    "Confidential::pqz_anon_view_notes",
+    "Confidential::pqz_anon_view_scan",
+    "PqzAnonViewKey::scope",
+    "PqzAnonViewKey::shown",
+];
+
 #[test]
 fn one_command_per_sdk_call_both_ways() {
     let c = commands();
@@ -291,9 +309,11 @@ fn one_command_per_sdk_call_both_ways() {
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
         .filter(|s| !ZETHER_POOL_UNTIL_L6.contains(&s.as_str()))
+        .filter(|s| !PQZ_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
     let stale: Vec<_> = ZETHER_POOL_UNTIL_L6
         .iter()
+        .chain(&PQZ_POOL_UNTIL_L6)
         .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
         .collect();
     assert!(stale.is_empty(), "exceptions to drop: {stale:?}");

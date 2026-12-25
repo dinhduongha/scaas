@@ -207,8 +207,8 @@ enum Part {
     Dynamic(Vec<u8>),
 }
 
-fn word(x: impl Into<U256>) -> Part {
-    Part::Static(x.into().to_be_bytes::<32>().to_vec())
+fn word(x: impl Into<u64>) -> Part {
+    Part::Static(U256::from(x.into()).to_be_bytes::<32>().to_vec())
 }
 
 /// A value's own encoding as a dynamic component.
@@ -221,7 +221,7 @@ fn tuple(parts: &[Part]) -> Vec<u8> {
         .iter()
         .map(|p| if let Part::Static(w) = p { w.len() } else { 32 })
         .sum();
-    let (mut out, mut tail) = (Vec::with_capacity(head), Vec::new());
+    let (mut out, mut tail) = (Vec::with_capacity(head), Vec::<u8>::new());
     for p in parts {
         match p {
             Part::Static(w) => out.extend(w),
