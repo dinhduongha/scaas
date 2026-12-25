@@ -242,7 +242,8 @@ interface IPqzToken is IConfidentialToken {
     error AuditorForbidden();
     /// F-4: with the auditor copies on, the auditor UA is neither the sender nor a recipient (op 1, op 7)
     error AuditorAsParty(bytes32 ua);
-    /// @notice ABS-0001: the named auditor's key moved between the signing and the landing; final, a version only grows.
+    /// @notice ABS-0001: the named auditor's key moved between the signing and the landing. Final when `signedVersion <
+    ///         currentVersion`, for a version only grows; the other way it is a key version the chain does not hold (yet).
     error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
     /// @notice ABS-0003: the entry's auditor has another key than the one it consented with; it is enrolled again.
     error AuditorConsentRequired(bytes32 auditorUA);

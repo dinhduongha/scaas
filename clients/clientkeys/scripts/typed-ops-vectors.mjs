@@ -790,6 +790,11 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
         lane: String(plan.lane),
         routerCalldata: hex(plan.calldata(signature)),
       });
+    // CTR-GOV-0038: the same row as a relayer sends it, a non-zero unbound `relayer` and `feeRecipient` in the envelope: one digest
+    if (name === "UASetRoleHolderLevel") {
+      const sent = { ...td.message, relayer: RELAYER, feeRecipient: FEE_TO };
+      d.unbound = { message: sent, calldata: hex(op.call({ ...td, message: sent }, signature, extra).data) };
+    }
     if (MSIG_ROW[name]?.kind === kind) d.msig = msigRow(MSIG_ROW[name], op, at, message);
     row.domains[kind] = d;
   }
@@ -810,7 +815,7 @@ const out = {
     "(`UA*` rows, ua-mtx-merge CTR-MTX-30: one signed entry per operation; the address rows of merged ops are in " +
     "vectors/typed/legacy/ua-mtx-merge/), `bytes` on the address entries left (the five wraps, `SmartKeyAccount`), " +
     "`AccountSig{0, [], signature}` on the account's own entries. An unbound `relayer` / `feeRecipient` is 0 in the message, " +
-    "as the contract hashes it. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
+    "as the contract hashes it; `UASetRoleHolderLevel`'s `unbound` is its row sent with both non-zero, under the same digest and signature. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
     "proofs or ciphertexts. `extra`: what the entry takes unsigned (`meta`: the `PayMeta` a pay entry takes last, pay-meta-tax T41; " +
     "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
     "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +

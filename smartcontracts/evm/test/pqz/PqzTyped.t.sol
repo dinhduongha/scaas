@@ -1826,27 +1826,33 @@ contract PqzTypedRowsTest is PqzNamedBase {
         }
     }
 
+    /// One op a test: every field read copies the whole file into memory, and two ops pass the gas limit.
     function test_typedOpsVectors_UAPqzTransferSingle() public {
-        for (uint256 k; k < 2; ++k) {
-            string memory op = k == 0 ? "UAPqzTransferSingle" : "UAPqzTransferSingleCompact";
-            _bothRenamed(
-                op,
-                abi.encodeWithSignature(
-                    _head(op),
-                    _uaE(op),
-                    _single(op),
-                    _r32(op, "auditorUA"),
-                    _kv(op),
-                    _chk(op),
-                    _proofOf(op),
-                    _pa(op),
-                    _hint(op),
-                    _auth(op),
-                    noVerdict()
-                ),
-                IPqzToken.BadPayload.selector
-            );
-        }
+        _rowTransferSingle("UAPqzTransferSingle");
+    }
+
+    function test_typedOpsVectors_UAPqzTransferSingleCompact() public {
+        _rowTransferSingle("UAPqzTransferSingleCompact");
+    }
+
+    function _rowTransferSingle(string memory op) internal {
+        _bothRenamed(
+            op,
+            abi.encodeWithSignature(
+                _head(op),
+                _uaE(op),
+                _single(op),
+                _r32(op, "auditorUA"),
+                _kv(op),
+                _chk(op),
+                _proofOf(op),
+                _pa(op),
+                _hint(op),
+                _auth(op),
+                noVerdict()
+            ),
+            IPqzToken.BadPayload.selector
+        );
     }
 
     function test_typedOpsVectors_PqzTransferRowsHaveNoEntry() public {
@@ -1857,27 +1863,33 @@ contract PqzTypedRowsTest is PqzNamedBase {
         }
     }
 
+    /// One op a test: every field read copies the whole file into memory, and two ops pass the gas limit.
     function test_typedOpsVectors_UAPqzTransfer() public {
-        for (uint256 k; k < 2; ++k) {
-            string memory op = k == 0 ? "UAPqzTransfer" : "UAPqzTransferCompact";
-            _bothRenamed(
-                op,
-                abi.encodeWithSignature(
-                    _head(op),
-                    _uaE(op),
-                    _multiOf(op),
-                    _r32(op, "auditorUA"),
-                    _kv(op),
-                    _chk(op),
-                    _proofOf(op),
-                    _pa(op),
-                    _hint(op),
-                    _auth(op),
-                    noVerdict()
-                ),
-                IPqzToken.BadPayload.selector
-            );
-        }
+        _rowTransfer("UAPqzTransfer");
+    }
+
+    function test_typedOpsVectors_UAPqzTransferCompact() public {
+        _rowTransfer("UAPqzTransferCompact");
+    }
+
+    function _rowTransfer(string memory op) internal {
+        _bothRenamed(
+            op,
+            abi.encodeWithSignature(
+                _head(op),
+                _uaE(op),
+                _multiOf(op),
+                _r32(op, "auditorUA"),
+                _kv(op),
+                _chk(op),
+                _proofOf(op),
+                _pa(op),
+                _hint(op),
+                _auth(op),
+                noVerdict()
+            ),
+            IPqzToken.BadPayload.selector
+        );
     }
 
     function test_typedOpsVectors_PqzUnshieldRowHasNoEntry() public {

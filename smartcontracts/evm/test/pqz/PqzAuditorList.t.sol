@@ -13,6 +13,7 @@ import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {IAdmin} from "../../src/governance/IAdmin.sol";
+import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
@@ -543,6 +544,36 @@ contract PqzAuditorListTest is PqzOffchainBase {
         _refused(t, a1, 0, 0, REJECTED);
     }
 
+    /// ABS-0001, C2-5: the `shieldIn` of a payment is pulled before its checks; a refusal by the auditor's name undoes it.
+    function test_refusal_withShieldIn_movesNothing() public {
+        _go(0, true);
+        _public(tok, address(this), 5 * SCALE);
+        IPqzToken.PqzTransferArgs memory t = _built();
+        t.shieldIn = 5;
+        bytes32 before = _publicState();
+        vm.expectRevert(_notListed(a1));
+        tok.mtxConfidentialTransferSingle(t, a1, 0, 0, PROOF, _pqAuth(), "", noVerdict());
+        IPqzToken.PqzMultiArgs memory m = _two();
+        m.shieldIn = 5;
+        vm.expectRevert(_notListed(a1));
+        _multi(m, a1, 0);
+        assertEq(_publicState(), before, "nothing moved");
+        _enrol(a1);
+        _land(t, a1, 0, 0); // the control: the same payment
+        assertEq(tok.balanceOf(address(this)), 0, "pulled");
+    }
+
+    function _publicState() internal view returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                tok.balanceOf(address(this)),
+                tok.balanceOf(MetaTxLib.SHIELD_POOL),
+                tok.totalSupply(),
+                tok.pqzAccount(alice, 0)
+            )
+        );
+    }
+
     // ------------------------------------------------------------------ parties (test 8)
 
     /// A listed auditor as the sender, the recipient or a leg's recipient of the payment that names it; the control a
@@ -742,9 +773,22 @@ contract PqzAuditorListTest is PqzOffchainBase {
         (ptr, h,) = reg.pqzKeyAt(a3, 0);
         _keyIs(a3, 0, ptr, h);
         _enrol(a3); // the control: its own key
-        // the shared line binds its auditor's key too
+    }
+
+    /// ABS-0003: on the shared line the confirmation alone binds the key: a proposal, a cancelled one too, binds none.
+    function test_keyOwner_sharedLine_atTheConfirmation() public {
+        _go(1 days, true);
+        bytes32 h = keccak256(_pk(43));
+        _share(a3, 1);
+        assertEq(_word(h, KEY_OWNER), 0, "proposed");
+        _share(aud, 1); // the proposer's cancel
+        assertEq(_word(h, KEY_OWNER), 0, "cancelled");
+        _share(a3, 1);
+        vm.warp(block.timestamp + 1 days);
+        assertEq(_word(h, KEY_OWNER), 0, "waiting");
         _share(a3, 1);
         assertEq(tok.auditorUA(), a3);
+        assertEq(_word(h, KEY_OWNER), a3, "confirmed");
     }
 
     /// A payment by a new auditor writes no key word.
@@ -913,6 +957,7 @@ contract PqzAuditorListTest is PqzOffchainBase {
         }
         _of(2, a1, 0);
         _record(_pay(a1, 0, 1), a1, 1 << 32, a1, _pk(41));
+        _record(_pay(aud, 0, 0), 0, SHARED, aud, _audKey()); // the word by the creation's bit, not the live one
     }
 
     // ------------------------------------------------------------------ the record (ABS-0008; test 12)

@@ -2071,6 +2071,33 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(level, 2);
     }
 
+    /// CTR-GOV-0038: the row's `unbound` call, a non-zero `relayer` and `feeRecipient` in the envelope, lands under the signature
+    /// over the digest with both 0; the control: with another level it does not.
+    function test_routerRow_SetRoleHolderLevel_unbound() public {
+        string memory f = _forms("SetRoleHolderLevel")[0];
+        NormalToken t = _normalAt(f, me, 0, 0);
+        bytes memory cd = vm.parseJsonBytes(j, domainField(f, K, "unbound.calldata"));
+        bytes32 sent = keccak256(vm.parseJsonBytes(j, domainField(f, K, "calldata")));
+        assertTrue(keccak256(cd) != sent, "not the canonical call");
+        address relayer = vm.parseJsonAddress(j, domainField(f, K, "unbound.message.relayer"));
+        assertTrue(
+            relayer != address(0)
+                && vm.parseJsonAddress(j, domainField(f, K, "unbound.message.feeRecipient")) != address(0)
+        );
+        bytes memory bad = bytes.concat(cd);
+        uint256 at = 4 + 32 * 9; // after the envelope's eight words and the target
+        assertEq(uint8(bad[at + 31]), 2, "the level's word");
+        bad[at + 31] = 0x01;
+        vm.startPrank(relayer);
+        (bool ok,) = router.call(bad);
+        assertFalse(ok, "another level");
+        (ok,) = router.call(cd);
+        assertTrue(ok);
+        vm.stopPrank();
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, 2);
+    }
+
     function test_routerRow_TransferAdmin() public {
         string[1] memory f = _forms("TransferAdmin");
         uint256 s = vm.snapshotState();

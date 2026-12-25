@@ -379,10 +379,15 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
 
     /// The digest of the buyer's `PqzTaxAuth` over statement `st`, class `cls`: the struct's words one by one.
     function _authRef(bytes memory st, uint8 cls) internal view returns (bytes32) {
+        return _authRef(st, cls, 0, 0);
+    }
+
+    /// The same under the named auditor's key version `v` and the flag `check`.
+    function _authRef(bytes memory st, uint8 cls, uint64 v, uint8 check) internal view returns (bytes32) {
         bytes memory words = abi.encodePacked(PqzTaxLib.TAX_AUTH_TYPEHASH, uint256(16), _slice(st, 0, 1_024));
         words = abi.encodePacked(words, uint256(cls), keccak256(_slice(st, 1_024, st.length - 1_024)), keccak256(PROOF));
         bool on = uint256(_wordOf(st, 14)) != 0; // `auditorOn`
-        words = abi.encodePacked(words, PqzNamed.shared(address(tok), on), new bytes(64));
+        words = abi.encodePacked(words, PqzNamed.shared(address(tok), on), uint256(v), uint256(check));
         return MessageHashUtils.toTypedDataHash(_sepOf(address(tok)), keccak256(words));
     }
 

@@ -292,7 +292,7 @@ const relayFeeOf = (id) =>
 const PAYEE_FEE = "uint256 fee,address feeRecipient,uint256 validUntil";
 
 // Every struct a signed type nests or an entry takes (Appendix X.2). The last group is calldata only, never signed.
-const STRUCTS = Object.fromEntries(
+export const STRUCTS = Object.fromEntries(
   Object.entries({
     // the order's sell side (CTR-DEX-0013, CTR-DEX-0025: ids as bytes32) and an outside token's `DexOrder` (CTR-DEX-0018)
     // ua-mtx-merge (R12, R39, R46): the token's address `TradeOrder`, `WrapOrder` and `MetaTransfer` left; `TradeOrder` stays

@@ -15,7 +15,6 @@ import {ERC20MetaTx} from "../metatx/ERC20MetaTx.sol";
 import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
-import {RegulatedLib} from "./RegulatedLib.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 import {RegulatedLib} from "./RegulatedLib.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";

@@ -1,6 +1,6 @@
 {
  "file": "statement_transfer.json",
- "description": "Statements (pq-zero-knowledge.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, bundle_bytes / bundle_keccak of R = salt || P(u) || P(v_t) || [P(v_a)] || toUA, every part in the stored form (P46): transferCiphertextHash's preimage (CTR-PQZ-23).",
+ "description": "Statements (pq-zero-knowledge.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof; with auditorOn 1 auditorUA = keccak256(pqz-vectors: PqzAuth.auditorUA), auditorKeyVersion 7, auditorCheck 2, else 0, 0, 0) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, bundle_bytes / bundle_keccak of R = salt || P(u) || P(v_t) || [P(v_a)] || toUA, every part in the stored form (P46): transferCiphertextHash's preimage (CTR-PQZ-23).",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {
@@ -51,7 +51,7 @@
     "pqzl": "7a273a5a3033d6fc01973c03a95c33fbb670c85b00b86a2ae5265b8c5083ad68"
    },
    "auth_digest": {
-    "pqzl": "33e48cb9385b049b795c9c0855e35bf9ad2e2d3a6b1bba85d23ddfa469210f30"
+    "pqzl": "4f0d2281a277c1d35bb4ef03f0bc841146edd868bd878c7da22261e7f4ac47d7"
    },
    "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",
@@ -103,7 +103,7 @@
     "pqzl": "2874b083c36a6aa04416d131f6662df59f6df9de074dbffe787f9a5a22d308df"
    },
    "auth_digest": {
-    "pqzl": "35ed6702c14f73d9d341af730b182ec70bed4d4da7fbef1dd1847023379b7c0d"
+    "pqzl": "e68c82194ed0c8cae3e9ac5459092145d328b846f6f65d468c5d04e999a3e5b8"
    },
    "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",

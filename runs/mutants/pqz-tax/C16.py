@@ -39,7 +39,7 @@ TASKS["C16"] = [
     ),
     (
         "terms-not-compared",
-        [(_LAYER, "        ConfTaxLib.requireTerms(p);\n", "")],
+        [(_LAYER, "        _requireTerms();\n        _pullShieldIn(", "        _pullShieldIn(")],
         forge(_T, "test_terms_eachWord"),
         "test_terms_eachWord",
     ),
