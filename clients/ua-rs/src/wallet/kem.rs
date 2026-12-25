@@ -32,7 +32,6 @@ type Ek = ml_kem::EncapsulationKey<MlKem1024>;
 const EK: usize = 1568;
 const DK: usize = 3168;
 const SEED: usize = 96;
-const KEM_PK_LEN: usize = 1 + EK + 32;
 const LABEL: &[u8] = b"scaas.kem.1";
 const SALT: &[u8] = b"scaas.ua.kem.v1";
 
@@ -83,18 +82,7 @@ pub fn x25519(k: &[u8; 32], u: &[u8; 32]) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(MontgomeryPoint(*u).mul_clamped(*k).to_bytes())
 }
 
-/// FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q, of a
-/// 1,568-byte `ek`.
-pub fn ek_modulus_ok(ek: &[u8]) -> bool {
-    let lt_q = |c: &[u8]| match c {
-        [a, b, c] => {
-            (u16::from(*a) | u16::from(*b & 15) << 8) < 3329
-                && (u16::from(*b >> 4) | u16::from(*c) << 4) < 3329
-        }
-        _ => false,
-    };
-    ek.len() == EK && ek.get(..1536).is_some_and(|t| t.chunks(3).all(lt_q))
-}
+pub use crate::ua_portable::ek_modulus_ok;
 
 /// FIPS 203 §7.3 decapsulation-key check of an expanded `dk`: its length, and `H(dk[384k : 768k + 32]) == dk[768k + 32 :
 /// 768k + 64]`.
@@ -124,23 +112,18 @@ fn combine(ss_m: &[u8], ss_x: &[u8; 32], e: &[u8; 32], pk_x: &[u8]) -> Zeroizing
 }
 
 pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encapsulated> {
-    if kem_pk.first() != Some(&1) || kem_pk.len() != KEM_PK_LEN {
-        return Err(Error::KemCheck);
-    }
+    super::tree_public::admit_kem_key(kem_pk)?;
     let (ek, pk_x) = kem_pk
         .get(1..)
         .and_then(|b| b.split_at_checked(EK))
         .ok_or(Error::KemCheck)?;
-    if !ek_modulus_ok(ek) {
-        return Err(Error::KemCheck);
-    }
     // the crate runs the same type and modulus checks (FIPS 203 §7.2) again
     let ek = Ek::new(&ml_kem::Key::<Ek>::try_from(ek).map_err(|_| Error::KemCheck)?)
         .map_err(|_| Error::KemCheck)?;
     let pk_x: &[u8; 32] = pk_x.try_into().map_err(|_| Error::KemCheck)?;
     let ss_x = x25519(e, pk_x);
     if *ss_x == [0; 32] {
-        return Err(Error::KemCheck); // a small-order pk_X
+        return Err(Error::KemCheck); // a small-order pk_X, refused above already
     }
     let big_e = MontgomeryPoint::mul_base_clamped(*e).to_bytes();
     let m = Zeroizing::new(ml_kem::B32::from(*m));

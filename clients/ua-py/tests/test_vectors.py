@@ -467,7 +467,7 @@ class Vectors(unittest.TestCase):
             ua.kem_record_message(0x0120, b(mq["ua"]), 1, b(P["kemRecords"][0]["kemPk"]))
         self.assertEqual(e.exception.code, "UAKemHolder")
         u = bytes([1]) * 32
-        kem = lambda n, scheme=1: bytes([scheme]) + bytes(n - 1)  # scheme byte, zeros, n bytes in all
+        kem = lambda n, scheme=1: bytes([scheme]) + bytes(n - 2) + b"\x09"  # scheme byte, zeros, 9: n bytes in all
         for args, code in (
             ((u, 0, kem(1601)), "UAKemVersion"),
             ((u, 2**64, kem(1601)), "UAKemVersion"),
@@ -500,11 +500,26 @@ class Vectors(unittest.TestCase):
         # known answer shared with ua-rs: pins the 8-byte version word
         self.assertEqual(
             hx(ua.kem_record_digest(u, 2**64 - 1, kem(1601))),
-            "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07",
+            "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123",
         )
         self.assertEqual(
             hx(ua.chain_key_hash(2**40 + 7)), "0x6e45d591a544f53396f6e86d49f5809196c5725f9d99dbd2ca97f9925c7ce950"
         )  # keccak256("evm:1099511627783")
+
+    def test_kem_admission(self):
+        """CTR-UA-0079: every ``admission`` row of pqchat/tree.json, through the check and the record builder."""
+        a = json.loads((VEC.parent / "pqchat" / "tree.json").read_text())["admission"]
+        self.assertGreaterEqual((len(a["accepted"]), len(a["refused"])), (5, 15))
+        u = bytes([1]) * 32
+        for r in a["accepted"]:
+            self.assertIsNone(ua.kem_admission(b(r["kemPk"])), r["name"])
+            ua.kem_record_digest(u, 1, b(r["kemPk"]))
+        for r in a["refused"]:
+            self.assertEqual(ua.kem_admission(b(r["kemPk"])), r["error"], r["name"])
+            with self.assertRaises(ua.UAError) as e:
+                ua.kem_record_digest(u, 1, b(r["kemPk"]))
+            want = {"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}.get(r["error"], "UAKemCheck")
+            self.assertEqual(e.exception.code, want, r["name"])
 
     def test_pqz_key_record(self):
         regs = P["registrations"]

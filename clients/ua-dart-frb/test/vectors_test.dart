@@ -36,7 +36,9 @@ String? errCode(void Function() f) {
 List rows(Map<String, dynamic> m, String k) => m[k] as List;
 
 /// A KEM key of [n] bytes: the scheme byte, then zeros.
-Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)..[0] = scheme;
+Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
+  ..[0] = scheme
+  ..[n - 1] = 9;
 
 void main() {
   setUpAll(() async {
@@ -408,6 +410,28 @@ void main() {
     }
   });
 
+  test('CTR-UA-0079: every admission row of pqchat/tree.json', () {
+    final a = (load('../pqchat/tree.json') as Map)['admission'] as Map;
+    final (accepted, refused) = (a['accepted'] as List, a['refused'] as List);
+    expect(accepted.length >= 5 && refused.length >= 15, isTrue);
+    final u = U8Array32(Uint8List(32));
+    for (final r in accepted) {
+      kemRecordDigest(ua: u, version: BigInt.one, kemPk: bytes(r['kemPk']));
+    }
+    for (final r in refused) {
+      final want = switch (r['error']) {
+        'wrong scheme byte' => 'UAKemScheme',
+        'wrong length' => 'UAKemKeyLength',
+        _ => 'UAKemCheck',
+      };
+      expect(
+        errCode(() => kemRecordDigest(ua: u, version: BigInt.one, kemPk: bytes(r['kemPk']))),
+        want,
+        reason: r['name'],
+      );
+    }
+  });
+
   test('kem record', () {
     for (final r in rows(pv, 'kemRecords')) {
       final ua = b32(r['ua']), pk = bytes(r['kemPk']), v = BigInt.from(r['version'] as int);
@@ -457,7 +481,7 @@ void main() {
     }
     expect(
       hx(kemRecordDigest(ua: u, version: (BigInt.one << 64) - BigInt.one, kemPk: _kem(1601))),
-      '0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07',
+      '0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123',
     ); // pins the 8-byte version word
     // m-C3: frb would wrap 2^64 + 1 to 1 and -1 to 2^64 - 1; the package refuses them (as ua-dart / JS)
     final pk = _kem(1601), big = (BigInt.one << 64) + BigInt.one;

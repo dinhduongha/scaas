@@ -100,8 +100,8 @@ const recHand = (u, kind, pqzKeyHash, kemHash) =>
 const regHand = (recHash, pqzPopHash) => keccak_256(concatBytes(TH.UARegistration, recHash, B(pqzPopHash)));
 const pkHand = (u, pqzKeyHash) => keccak_256(concatBytes(TH.UAPqzKey, B(u), B(pqzKeyHash)));
 const pkrHand = (keyHash, pqzPopHash) => keccak_256(concatBytes(TH.UAPqzKeyRecord, keyHash, B(pqzPopHash)));
-// the shared KEM KAT (review part 2 I-C1): ua = 0x01 × 32, version 2^64 − 1, kemPk = 0x01 ‖ 1,600 zero bytes, now typed
-const KAT_KEM_DIGEST = "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07";
+// the shared KEM KAT (review part 2 I-C1): ua = 0x01 × 32, version 2^64 − 1, kemPk = 0x01 ‖ 1,599 zero bytes ‖ 9, typed
+const KAT_KEM_DIGEST = "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123";
 const zeroKem = (u) => ({ ua: u, version: 0, scheme: 0, kemPkHash: Z });
 
 const rec = (name) => P.pqzKeyRecords.find((r) => r.name === name) ?? assert.fail(`no PQZ key record ${name}`);
@@ -473,8 +473,8 @@ test("holder refusals", () => {
   );
   assert.throws(() => ua.kemRecordDigest({ ua: kem.ua, version: 2n ** 64n, kemPk: kem.kemPk }), code("UAKemVersion"));
   // the shared KATs (review part 2 I-C1): the mesh chain key and the top byte of the 8-byte KEM version word; the KEM key is
-  // scheme 1 with a zero key (0x01 ‖ 1,600 zero bytes, CTR-UA-0032)
-  const KAT_KEM_PK = new Uint8Array(1601).fill(1, 0, 1);
+  // scheme 1 (CTR-UA-0032) with an all-zero ek and a pk_X the public check admits (CTR-UA-0079)
+  const KAT_KEM_PK = new Uint8Array(1601).fill(1, 0, 1).fill(9, 1600);
   assert.equal(
     hex(ua.chainKeyHash(2n ** 40n + 7n)),
     "0x6e45d591a544f53396f6e86d49f5809196c5725f9d99dbd2ca97f9925c7ce950",

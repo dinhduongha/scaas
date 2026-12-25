@@ -163,6 +163,15 @@ fn kem_json_encaps_refusals_release() {
         );
     }
     assert_eq!(kem_encaps(&[]).err(), Some(Error::KemCheck));
+    // CTR-UA-0079: the whole admission rule before an encapsulation (a non-canonical pk_X too), by tree.json's rows
+    let a = load("../pqchat/tree.json")["admission"].clone();
+    for r in arr(&a, "accepted") {
+        assert!(kem_encaps(&bytes(&r["kemPk"])).is_ok(), "{}", r["name"]);
+    }
+    for r in arr(&a, "refused") {
+        let got = kem_encaps(&bytes(&r["kemPk"])).err();
+        assert_eq!(got, Some(Error::KemCheck), "{}", r["name"]);
+    }
 }
 
 /// Ephemeral keys (OS RNG, a store of their own): two differ, each decapsulates what is sealed to it.

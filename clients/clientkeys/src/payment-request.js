@@ -5,7 +5,7 @@
 // `UAPaymentKemRecord` (`setPaymentKemKey`, a registration's entry), under the same domain and purpose (review C-1). UNAUDITED.
 import { keccak_256, concatBytes, utf8ToBytes, fromHex, hex, word, addressWord, intOf } from "./bytes.js";
 import { encodeType } from "./evm.js";
-import { portableDomainSeparator, uaMessage, PAYMENT_KEM_TAG, KEM_PK_LENGTH, KEM_SCHEME } from "./ua.js";
+import { portableDomainSeparator, uaMessage, PAYMENT_KEM_TAG, KEM_PK_LENGTH, KEM_SCHEME, kemAdmission } from "./ua.js";
 
 export const PURPOSE_PAYMENT_KEM = PAYMENT_KEM_TAG;
 export const PAYMENT_REQUEST_TYPES = Object.freeze({
@@ -90,8 +90,8 @@ export const paymentRequestMessage = (kind, record) =>
   uaMessage(kind, PURPOSE_PAYMENT_KEM, paymentRequestDigest(record));
 
 /** `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kemPk[0], kemPkHash: keccak256(kemPk)})` (`UAKinds
- *  .paymentKemRecordDigest`'s struct); the registry's checks a signer can make first (family listed, scheme 1, 1,601 B)
- *  refused here. Version 0 is a valid payment KEM version. */
+ *  .paymentKemRecordDigest`'s struct); the registry's checks a signer can make first (family listed, scheme 1, 1,601 B,
+ *  `kemAdmission`) refused here. Version 0 is a valid payment KEM version. */
 export function paymentKemRecordHash({ ua, family, version, kemPk }) {
   const f = Number(uint(family, 8, "family"));
   if (!AK_LENGTH[f]) throw new Error(`PaymentKemFamily: ${f}`);
@@ -99,6 +99,8 @@ export function paymentKemRecordHash({ ua, family, version, kemPk }) {
   if (pk.length === 0) throw new Error("UAKemKeyLength: 0");
   if (pk[0] !== KEM_SCHEME.mlkem1024X25519) throw new Error(`UAKemScheme: ${pk[0]}`);
   if (pk.length !== KEM_PK_LENGTH) throw new Error(`UAKemKeyLength: ${pk.length}`);
+  const why = kemAdmission(pk);
+  if (why) throw new Error(`UAKemCheck: ${why}`);
   return keccak_256(
     concatBytes(
       PAYMENT_KEM_RECORD_TYPEHASH,

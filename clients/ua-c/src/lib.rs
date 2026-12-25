@@ -95,7 +95,7 @@ pub const SCAAS_UA_ERR_UNAUTHORIZED: ScaasUaStatus = 20;
 pub const SCAAS_UA_ERR_SEAL_OPEN: ScaasUaStatus = 21;
 /// "UASealVersion": a seal or container of a version or scheme other than 1.
 pub const SCAAS_UA_ERR_SEAL_VERSION: ScaasUaStatus = 22;
-/// "UAKemCheck": a KEM input refused by its checks (kemPk scheme, length or modulus, ciphertext length, a small-order X25519 key).
+/// "UAKemCheck": a KEM input refused by its checks (kemPk scheme, length or modulus, ciphertext length, a non-canonical or small-order X25519 key).
 pub const SCAAS_UA_ERR_KEM_CHECK: ScaasUaStatus = 23;
 /// "UAAead": an AEAD tag that does not verify; nothing is written.
 pub const SCAAS_UA_ERR_AEAD: ScaasUaStatus = 24;
@@ -231,6 +231,7 @@ impl From<ua::UAError> for Fail {
             PqzKeyVersion => SCAAS_UA_ERR_PQZ_KEY_VERSION,
             KeyInUse => SCAAS_UA_ERR_KEY_IN_USE,
             KemScheme => SCAAS_UA_ERR_KEM_SCHEME,
+            KemCheck => SCAAS_UA_ERR_KEM_CHECK,
             MemberUnknown => SCAAS_UA_ERR_MEMBER_UNKNOWN,
             Pop => SCAAS_UA_ERR_POP,
             Unauthorized => SCAAS_UA_ERR_UNAUTHORIZED,
