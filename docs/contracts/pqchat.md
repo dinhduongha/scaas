@@ -1254,7 +1254,8 @@ slot 3 (the layout pin's row `used|leaves|owed|sincePath|pathBound` → `…|pat
 admitted, one live leaf per `kemHash`, `keysOf` and the ancestors' `th` written bottom-up; it returns whether the UA was
 not listed yet, `_treeListed` marks one), `_treeGenesis` (the head and the genesis tree hash), `_treeHash` (for a one-leaf tree the leaf's `th`, also in a commit's
 walk: Change 2026-11-24, F-5, BUILT; PqChat cannot reach it, its sessions have two UAs at least), RFC 9420
-Appendix C's math, and `_admissible`, the public admission check of a scheme-1 `kemPk` (spec §8, C19, C32). The storage
+Appendix C's math. The public admission check of a scheme-1 `kemPk` (spec §8, C19, C32) is `UAKinds.kemAdmissible`,
+the registry's function too ([CTR-UA-0079](accounts.md#CTR-UA-0079); it was `PqGroupTree._admissible`). The storage
 layout is pinned in `test/v2/layout/namespaces.json` (`pqchatTree`): per group `treeId`, `genesisTreeHash`, the head,
 `used`, `leaves` and `owed`, per leaf two slots, per parent its `th` and its key, `keysOf`, `liveKey`, `gone`, the pair set
 `goneOwnKey[ua][kemHash]` and the group-wide set `goneKey[kemHash]` at distinct slots (the owner's two-level set), the

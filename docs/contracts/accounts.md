@@ -460,8 +460,8 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   X25519, after FIPS 207) is reserved and refused today, like any other id (`UAKemScheme(scheme)`), so a later scheme needs no new
   registry generation. The call takes the key as explicit fields, `KemKey {uint8 scheme; bytes mlkemEk; bytes32 x25519}`, and the registry
   assembles `kemPk = scheme ‖ mlkemEk ‖ x25519` for storage and for the hash ([CTR-UA-0036](#CTR-UA-0036)). The registry checks the scheme id and that
-  scheme's exact length (empty or wrong length: `UAKemKeyLength`), and, SPECIFIED, the key itself
-  ([CTR-UA-0079](#CTR-UA-0079)); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
+  scheme's exact length (empty or wrong length: `UAKemKeyLength`), and the key itself by the public key check
+  (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
   scheme byte is signed. The vector keys are real keys from fixed seeds.
 - **Record.** `(ua, version, kemPk)`; the UA signs the chain-independent typed record `kemRecordDigest = typed(UAKemRecord{ua, version, scheme,
   keccak256(kemPk)})` ([CTR-UA-0007](#CTR-UA-0007)) as `uaMessage(kind, PURPOSE_KEM, kemRecordDigest)` with `PURPOSE_KEM =
@@ -510,7 +510,8 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
 - **State and events.** The registry stores `kemPk ‖ sig` per version (SSTORE2 chunks); `setKemKey` emits `UAKemKeySet(ua, version, keyHash,
   kem, sig)` with the call's key and the stored signature bytes (`keyHash = keccak256(kemPk)`), checked on chain. Check order of `setKemKey`: an id this
   registry does not hold (`UAUnauthorized`; on gen 2 a gen-1 record goes to gen 1) → holder (`UAKemHolder`) → a stored version, or version 0
-  not committed (`UAKemVersion`) → the key: scheme (`UAKemScheme`), length (`UAKemKeyLength`) → signature (`UAUnauthorized`; version 0: a non-empty
+  not committed (`UAKemVersion`) → the key: scheme (`UAKemScheme`), length (`UAKemKeyLength`), the public key check
+  (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)) → signature (`UAUnauthorized`; version 0: a non-empty
   `sig`) / version 0 the committed hash (`UAKemKeyHash`). `setKemKey` decodes the whole registration blob (the key data and `pop` of a single
   PQ key), a few per cent of its gas ([§1.15](#gas)).
 
@@ -536,7 +537,8 @@ L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../cli
   ([`acceptMembership`](#CTR-UA-0037)) it publishes by `setPaymentKemKey`, as every group does at first receive.
 - **The record:** `setPaymentKemKey(ua, family, version, kem, sig)` (`0x3cbc8a46`), anyone, no fee: checks in order the
   holder (`UAUnauthorized`), the family, the version unused for `(ua, family)` (`UAKemVersion`), scheme 1 (`UAKemScheme`),
-  1,601 B (`UAKemKeyLength`), the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
+  1,601 B (`UAKemKeyLength`), the public key check (`UAKemCheck`, [CTR-UA-0079](#CTR-UA-0079)), the signature over
+  `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
   `UAPaymentKemRecord{ua, family, version, scheme, kemPkHash}` under the portable domain (`UAUnauthorized`); stores
   `kemPk ‖ sig` by `SSTORE2.writeChunks`, the hash and the version in publication order; `UAPaymentKemSet`. Views
   `paymentKemAt`, `paymentKemCount`, `paymentKemVersions` (`n ≤ 100`), `paymentKemLatest` (the last published).
@@ -564,7 +566,8 @@ L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../cli
   of an earlier release is no target (as the stated limit of the registration entries below).
 - **At registration:** `UAAttrs.paymentKems` (`UAPaymentKemAttr{family, version, kem, sig}[]`): after the record is
   stored (step 8 of [the register steps](#registry); an `msig`'s `pop` slots accepted first, [CTR-UA-0037](#CTR-UA-0037)) and
-  `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path; a
+  `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path
+  (`UAKemCheck` among them, so after the registration's PoP: [CTR-UA-0079](#CTR-UA-0079)); a
   second entry for a family is `PaymentKemFamily`; any refusal reverts the registration. Outside the PoP: no typehash of
   [CTR-UA-0007](#CTR-UA-0007) moves, a copy may carry the entries or drop them, and a registration landed without them is
   completed by `setPaymentKemKey` with the entry's own signature. `registrationOf` ([CTR-UA-0031](#CTR-UA-0031)) and
@@ -582,26 +585,29 @@ L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../cli
 ML-KEM part, the canonical and small-order rule on the X25519 part** (owner 2026-12-25: the EVM registry checks a KEM key
 by FIPS 203 §7.2 where a KEM key is registered; the X25519 part, the writes covered beyond `register` and `setKemKey`,
 the refusal's name and the Soroban scope are controller calls, owner: no, the owner may override;
-[decision](../decisions/CTR-UA-0079.md)). Status: **SPECIFIED**; no registry runs it: a registry checks the scheme byte
-and the length ([CTR-UA-0032](#CTR-UA-0032)). BUILT, UNAUDITED, on the TreeKEM path only: the same rule in
-`PqGroupTree._admissible`, clientkeys' `admitKemKey`, `ua-rs`'s `kem_admission` and the node's `tree_set::admissible`
+[decision](../decisions/CTR-UA-0079.md)). Status: **BUILT, UNAUDITED** on the EVM registry (`UAKinds.kemAdmissible`,
+which was `PqGroupTree._admissible`; `test/ua/UAKemCheck.t.sol`; mutants `runs/2026-12-25-contract-last-KEM-mutants.txt`)
+and in the clients (below); **SPECIFIED** on Soroban, whose registry checks the scheme byte and the length only
+([CTR-UA-0032](#CTR-UA-0032)) and takes the rule in its own PR before the freeze. The TreeKEM path holds the same rule,
+BUILT, UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, clientkeys' `admitKemKey` is its
+`kemAdmission`, the node's `tree_set::admissible` is `ua-rs`'s `kem_admission`
 ([CTR-CHAT-0027](pqchat.md#CTR-CHAT-0027); [spec](../superpowers/specs/2026-11-23-pqchat-treekem.md) §8, C19, C32).
 
 - **The check.** A scheme-1 `kemPk` (1,601 B) is admitted when every 12-bit coefficient of the first 1,536 B of `ek` is
   below 3,329 (FIPS 203 §7.2: its type check is the length, its modulus check is this one; the last 32 B of `ek` are any
   bytes) and `pk_X`, little-endian, has bit 255 clear, is below `p = 2^255 − 19` and is none of the five small-order
   values (0, 1, the two of order 8, `p − 1`). It is the trees' rule, unchanged, and one definition: the registry's
-  libraries and the trees compile the same function.
+  libraries and the trees compile the same function, `UAKinds.kemAdmissible`.
 - **The X25519 part belongs to it** (controller call). With the ML-KEM part alone the registry would store keys that no
   client encapsulates to (a small-order `pk_X` gives the all-zero shared secret) and that a tree refuses (`T_KEM_KEY`,
   `PqChatKemKey`): a registered key that is dead, and two rules for one object.
 - **Writes covered: every write that stores a `KemKey`.**
 
-  | Write | Key | Checked today by |
+  | Write | Key | Checked by |
   |---|---|---|
   | the six registration entries, `attrs.kem` in full | chat key, version 0 | `UARegistryRegLib._checkKemPk` |
   | `setKemKey`: a version ≥ 1, and the version-0 fill of a hash commit | chat key | the same, from `UARegistryAuxLib` |
-  | `setPaymentKemKey`, and each `attrs.paymentKems` entry at registration ([CTR-UA-0075](#CTR-UA-0075)) | payment key of a family | `UAPayKem.check`, scheme and length lines of its own |
+  | `setPaymentKemKey`, and each `attrs.paymentKems` entry at registration ([CTR-UA-0075](#CTR-UA-0075)) | payment key of a family | `UAPayKem.check`, after scheme and length lines of its own |
   | `setPqzScopedKey` with an `openKem` ([CTR-UA-0043](#CTR-UA-0043)) | opening key of a scoped PQZ record | `_checkKemPk`, from `UARegistryAuxLib` |
 
   Nothing else stores one. A hash commit at registration gives the registry a hash only: the bytes are checked at the
@@ -613,8 +619,17 @@ and the length ([CTR-UA-0032](#CTR-UA-0032)). BUILT, UNAUDITED, on the TreeKEM p
   answers what the holding generation stored.
 - **Refusal.** `UAKemCheck()`, one name for both parts, no argument. Fail closed: a revert, nothing stored, no event; at
   registration the whole registration reverts. Its place is directly after the scheme (`UAKemScheme`) and the length
-  (`UAKemKeyLength`), which keep their names: after the holder and version checks, before the signature, the PoP and the
-  committed-hash comparison of a version-0 fill (`UAKemKeyHash`).
+  (`UAKemKeyLength`), which keep their names, and before the signature that names the key:
+  - `attrs.kem` in full at registration: in step 5 of [the register steps](#registry), with the other attributes,
+    before the PoP;
+  - `setKemKey`: after the holder and version checks, before the signature and, at a version-0 fill, before the
+    committed-hash comparison (`UAKemKeyHash`);
+  - `setPaymentKemKey`: after the holder, family and version checks, before the signature;
+  - `setPqzScopedKey`: after `UAPqzOpenKem`, before the signature;
+  - an `attrs.paymentKems` entry at registration: the same place among `setPaymentKemKey`'s checks, before the entry's
+    own signature. Those checks run after the record is stored ([CTR-UA-0075](#CTR-UA-0075): the entries are outside
+    the PoP), so after the registration's attributes, PoP and consent: a registration with a bad PoP and a payment
+    key that fails answers `UAPoP`. Nothing stays either way.
 - **Unchanged.** A registration without a KEM key (`kem` all zero, `kemPkHash` 0) and a scoped record without an opening
   key run no key check; whether the opening key must be there stays `UAPqzOpenKem`'s; an empty key at `setKemKey` stays
   `UAKemKeyLength(0)`. No record is unset or replaced ([CTR-UA-0032](#CTR-UA-0032)).
@@ -624,21 +639,32 @@ and the length ([CTR-UA-0032](#CTR-UA-0032)). BUILT, UNAUDITED, on the TreeKEM p
   same secret (the tree spec's §8).
 - **Clients.** A client runs the check before it signs a record that names a key (a registration with a full or a
   committed key, a `setKemKey` record, a payment KEM record, a scoped record's opening key) and before it encapsulates
-  to a key, whatever registry, generation or chain answered it; refusal `KemCheck`. Missing today: the record builders
-  check the scheme and the length only (clientkeys `ua.js` and `payment-request.js`; `ua-rs` `ua_portable.rs`, and
-  through it `ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb`; the own code of `ua-py`, `ua-go`, `ua-cs`, `ua-dart`), and
-  encapsulation (clientkeys `checkKemPk`, `ua-rs` `encaps`) checks the modulus and refuses an all-zero X25519 output but
-  takes a `pk_X` that is not canonical.
-- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (3 accepted, 13
+  to a key, whatever registry, generation or chain answered it. The refusal has the registry's name, `UAKemCheck`,
+  from a record builder or a record verifier, and is `KemCheck` from an encapsulation and on the tree paths (`ua-rs`;
+  clientkeys `kem.js` and `recordKey`); clientkeys' `checkKemPk` answers the failed part by its text, the vector
+  row's `error`. A tree path that authenticates a key by its registry record answers `KemCheck` for an authentic
+  record whose key fails, not `TreeKemRecord`, which stays the name of a record that does not authenticate
+  ([CLI-PQC-0017](../decisions/CLI-PQC-0017.md)). BUILT, UNAUDITED: the record builders (clientkeys `ua.js` and
+  `payment-request.js`; `ua-rs` `ua_portable.rs`, and through it `ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb`; the own
+  code of `ua-py`, `ua-go`, `ua-cs`, `ua-dart`) and encapsulation (clientkeys `checkKemPk`, `ua-rs` `encaps`,
+  `zether-prover`'s `encapsulate` of a taxed payment's envelope) run the whole rule. One encapsulator does not:
+  `encaps` of `pqz-core/ffi/src/opening.rs` checks the scheme, the length and the modulus and refuses an all-zero
+  X25519 output, but takes a `pk_X` that is not canonical. It relies on its caller: whoever calls the ffi's seals runs
+  the check first, as `ua-rs` does (`kem_pk_check`); the core is not edited for it.
+- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (5 accepted, 15
   refused, each refused key with one fault and its accepted twin), from their generator; the registry's tests and every
-  library read them, with no second set. Rows to add: the high coefficient of a pair at 3,329 with its twin at 3,328,
+  library read them, with no second set. Among them: the high coefficient of a pair at 3,329 with its twin at 3,328,
   the last pair at 3,329, and an accepted key whose last 32 B of `ek` are all `0xff`. A row maps to `UAKemScheme` (wrong
   scheme byte), `UAKemKeyLength` (wrong length) or `UAKemCheck` (every other).
 - **Other families.** One rule on every chain, and byte arithmetic that a contract runs itself, never a relayer's part
   ([CTR-UA-0034](#CTR-UA-0034)). Soroban's `ua-registry` stores KEM records and checks the scheme and the length at
-  `register` and `set_kem_key` (`check_kem_pk`); it takes this rule there, refusal `KemCheck`: SPECIFIED. No other
+  `register` and `set_kem_key` (`check_kem_pk`); it takes this rule there, refusal `KemCheck`: SPECIFIED, its own PR
+  before the freeze. Until then the node's off-chain check of a relayer-checked record
+  ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)) refuses a key that fails the rule and that the Soroban
+  contract would still store: a relayer's extra refusal, never the rule's guard. No other
   family's contracts in the tree store a KEM record; a family takes the rule with its first one.
-- **Gas and size.** The build measures both: the gas of each covered write, where the check runs once per key, and the
+- **Gas and size.** Measured: about 105,132 regular gas a checked key and no state gas (at `n2304-kmax4096`, the pins
+  moved old → new in `19351cb3c`). The build measures both: the gas of each covered write, where the check runs once per key, and the
   bytes of each library that compiles it (`UARegistryRegLib`, `UARegistryAuxLib`, `UARegistryPayLib`), with every pin
   that moves old → new in the commit. A library that would pass its line gives functions to another linked library
   ([CTR-UA-0078](#CTR-UA-0078)).
@@ -1789,7 +1815,8 @@ registry generation; nothing deployed is upgraded), UNAUDITED; other families ta
   is stored unproven even where the verifier is enabled (`CHECKED_NONE`, owner 2026-11-15, Codex U4h-1,
   [CTR-PQZ-0030](pq-zero-knowledge.md#CTR-PQZ-0030)'s Change).
 - **Opening KEM key.** A scoped record may carry `KemKey openKem {uint8 scheme; bytes mlkemEk; bytes32 x25519}`
-  ([CTR-UA-0032](#CTR-UA-0032)'s scheme 1 and length checks, 1,601 B stored), signed as `openKemHash`. It is present **if and only if
+  ([CTR-UA-0032](#CTR-UA-0032)'s scheme 1 and length checks, then the public key check of
+  [CTR-UA-0079](#CTR-UA-0079), `UAKemCheck`; 1,601 B stored), signed as `openKemHash`. It is present **if and only if
   the scope's tokens have the opening on**: always on an `offchain-shared` record (absent: refused); on an `offchain-token` record
   the registry reads the token's `pqzOpening` (`pqzVerifyConfig()`, one static call to `scope`; a scope that does not answer is
   refused) and refuses a record that has the key for an opening-off token or lacks it for an opening-on token
@@ -2265,6 +2292,7 @@ interface IUARegistry is IERC5267 {
     error UAKemKeyHash(bytes32 ua);               // setKemKey version 0: the key does not hash to the committed kemPkHash
     error UAKemKeyLength(uint256 length);         // empty, or ≠ 1,601 for scheme 1
     error UAKemScheme(uint8 scheme);              // first byte of kemPk: not an enabled scheme (1 only; 2 reserved)
+    error UAKemCheck();                           // the key fails the public key check (CTR-UA-0079): after the two above, before any signature
     error UAPqzPopHash(bytes32 ua);               // a PQZ key without its proof hash or a hash without a key, the hash of "" (an empty proof is no proof), or proof bytes that do not hash to the stored pqzPopHash
     error UAPqzKeySet(bytes32 ua);                // setPqzKey of version 0 on a record that has a version 0 (whatever its set)
     error UAPqzKeyVersion(bytes32 ua, uint64 version);   // group 3g: v ≥ 1 without version 0, or v ≠ latest + 1
@@ -2432,7 +2460,7 @@ it. The v3 token's own native path keeps its `UAMetaTransaction` typed data.
    registry's `txGasCap`; the worst case is the consumer path's fallback worst, [CTR-UA-0059](#CTR-UA-0059)) — `UAPqzHolder`. KEM key (only if `attrs.kem` or `attrs.kemPkHash` is set): a holder of the same set
    (without the debit bound) — `UAKemHolder`. A PQZ key comes with `attrs.pqzPopHash` and only with it, the hash is not
    `keccak256("")`, and given proof bytes hash to it — `UAPqzPopHash`; the key has the length of one of the four parameter
-   sets — `UAKeyData(0x0142)`; the KEM key is version 0 ([CTR-UA-0032](#CTR-UA-0032)): in full, scheme 1 — `UAKemScheme` — and 1,601 B assembled — `UAKemKeyLength`; hash-committed (`kemPkHash` ≠ 0), the scheme alone, other key bytes — `UAKemKeyLength`, scheme 1 — `UAKemScheme`. `h = keyHashOf(0x0142,
+   sets — `UAKeyData(0x0142)`; the KEM key is version 0 ([CTR-UA-0032](#CTR-UA-0032)): in full, scheme 1 — `UAKemScheme` —, 1,601 B assembled — `UAKemKeyLength` — and the public key check ([CTR-UA-0079](#CTR-UA-0079)) — `UAKemCheck`; hash-committed (`kemPkHash` ≠ 0), the scheme alone, other key bytes — `UAKemKeyLength`, scheme 1 — `UAKemScheme`. `h = keyHashOf(0x0142,
    pqzKey)` (0 without a key). The key's owner (`UAKeyInUse`) is checked at step 7, only for a proven key.
 6. PoP: verify `pop` over `uaMessage(kind, PURPOSE_POP_V2, registrationDigest(ua, kind, h, kemRecordHash, pqzPopHash))` with the
    kind's verifier (ML-DSA: on the cached expanded key when every part is stored; MuSig2: the KeyAgg
