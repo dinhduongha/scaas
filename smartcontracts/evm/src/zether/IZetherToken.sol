@@ -286,7 +286,8 @@ interface IZetherToken is IConfidentialToken {
     function setAuditorKey(bytes calldata newKey, uint32 epoch, bytes calldata pop, bytes32 chainUid_) external;
     /// @notice Bit 32: `key`'s auditor (`toUA(key)`) joins the token's auditor list after the same delay (ABS-0003), or a disabled
     ///         one comes back with a new consent. `pop` as `setAuditorKey`'s, over the typed `AuditorListConsent(address
-    ///         token,bytes32 auditor,bytes32 chainUid)`. `AuditorAlreadyListed` while enabled or waiting.
+    ///         token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)` with `keyVersion` 0. `AuditorAlreadyListed` while
+    ///         enabled or waiting.
     function enrolAuditorKey(bytes calldata key, bytes calldata pop, bytes32 chainUid_) external;
     /// @notice Bit 32: a disabled entry back on the list after the delay, without a new consent.
     function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;

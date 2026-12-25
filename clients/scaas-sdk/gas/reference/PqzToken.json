@@ -925,7 +925,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 26978000,
-      "measured": 26977108,
+      "measured": 26977109,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal,pqz_mtxConfidentialTransferSingle_fresh_normal_reg,pqz_mtxConfidentialTransferSingle_fresh_wrapped,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -934,7 +934,7 @@
       },
       "regular": {
         "gas": 5169000,
-        "measured": 5168488,
+        "measured": 5168489,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_fresh_normal_regular,pqz_mtxConfidentialTransferSingle_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingle_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -944,7 +944,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 26880000,
-      "measured": 26879188,
+      "measured": 26879189,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal,pqz_mtxConfidentialTransferSingle_used_normal_reg,pqz_mtxConfidentialTransferSingle_used_wrapped,pqz_mtxConfidentialTransferSingle_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -953,7 +953,7 @@
       },
       "regular": {
         "gas": 5169000,
-        "measured": 5168488,
+        "measured": 5168489,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingle_used_normal_regular,pqz_mtxConfidentialTransferSingle_used_normal_reg_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_regular,pqz_mtxConfidentialTransferSingle_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -963,7 +963,7 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 27309000,
-      "measured": 27308480,
+      "measured": 27308481,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -972,7 +972,7 @@
       },
       "regular": {
         "gas": 5207000,
-        "measured": 5206100,
+        "measured": 5206101,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_fresh_normal_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_fresh_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"
@@ -982,7 +982,7 @@
       "kind": "pqz",
       "fresh": false,
       "gas": 27211000,
-      "measured": 27210560,
+      "measured": 27210561,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg,pqz_mtxConfidentialTransferSingleCompact_used_wrapped,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg",
       "fee_extra": {
         "gas": 148000,
@@ -991,7 +991,7 @@
       },
       "regular": {
         "gas": 5207000,
-        "measured": 5206100,
+        "measured": 5206101,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxConfidentialTransferSingleCompact_used_normal_regular,pqz_mtxConfidentialTransferSingleCompact_used_normal_reg_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_regular,pqz_mtxConfidentialTransferSingleCompact_used_wrapped_reg_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: TRANSFER 3,302,000 + 3 a word of its 140,015-byte input = 3,315,128, the worse of TRANSFER and TRANSFER0) and the holder's ML-DSA-65 authorization a GasBurner at 100,006 (PqzStateGas._precompiles), each less 2,900 (a cold stand-in against a warm precompile); the proof a filler of the row's 46,698 bytes"

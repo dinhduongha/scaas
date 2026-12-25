@@ -421,8 +421,6 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("debitRec[U][7].w1", 19, 1, 0, 32),
     // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
     ("auditorEpoch", 0, 0, 26, 4),
-    // ABS-0008: the token was created with bit 32, so each of its audited entries has its `entryAuditorMeta` word
-    ("auditorList", 0, 0, 30, 1),
     ("auditorUAs[E]", 25, 0, 0, 32),
     ("entryAuditorEpoch[V]", 26, 0, 0, 4),
     // scaas-sdk T16 (owner 2026-11-19, T16-b): `proofStore` (NONE 0 / LOG 1) read as a storage word, never by `eth_call`; the

@@ -24,7 +24,7 @@ library AuditorRules {
 
     /// @dev ABS-0006: the consent to the token's auditor list, a struct of its own: never a consent to the shared line.
     bytes32 internal constant AUDITOR_LIST_CONSENT_TYPEHASH =
-        keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)");
+        keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)");
 
     uint8 internal constant NONE = 0;
     uint8 internal constant WAITING = 1;
@@ -81,8 +81,9 @@ library AuditorRules {
         );
     }
 
-    /// @notice The typed `AuditorListConsent` of this token, likewise (ABS-0006).
-    function listConsentDigest(bytes32 domainSeparator, bytes32 auditor, bytes32 chainUid)
+    /// @notice The typed `AuditorListConsent` of this token, likewise (ABS-0006). `keyVersion`: on PQZ the version the token's own
+    ///         key check returned, so a consent signed before a rotation is none after it; on Zether 0, where the UA is the key.
+    function listConsentDigest(bytes32 domainSeparator, bytes32 auditor, uint64 keyVersion, bytes32 chainUid)
         internal
         view
         returns (bytes32)
@@ -91,7 +92,7 @@ library AuditorRules {
             abi.encodePacked(
                 hex"1901",
                 domainSeparator,
-                keccak256(abi.encode(AUDITOR_LIST_CONSENT_TYPEHASH, address(this), auditor, chainUid))
+                keccak256(abi.encode(AUDITOR_LIST_CONSENT_TYPEHASH, address(this), auditor, keyVersion, chainUid))
             )
         );
     }

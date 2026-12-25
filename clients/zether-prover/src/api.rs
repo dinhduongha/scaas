@@ -1307,7 +1307,8 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
         // Set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
         // `AuditorConsent` of this key's own UA, the epoch it takes and the token's chain word: named fields only, the digest
         // built here (never a caller's digest); `pop = R ‖ be32(z)`.
-        // `auditorListPop` (ABS-0006): the same proof for `enrolAuditorKey`, over the token's `AuditorListConsent`, no epoch.
+        // `auditorListPop` (ABS-0006): the same proof for `enrolAuditorKey`, over the token's `AuditorListConsent`, no epoch;
+        // its `keyVersion` is 0, since on Zether the auditor's UA is the key.
         "auditorPop" | "auditorListPop" => {
             let k = key(v)?;
             let (chain_id, chain_uid) = (num(v, "chainId")?, fixed::<32>(v, "chainUid")?);
@@ -1318,6 +1319,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 m["epoch"] = json!(num32(v, "epoch")?);
                 "AuditorConsent"
             } else {
+                m["keyVersion"] = json!(0);
                 "AuditorListConsent"
             };
             let t = crate::typed::typed_digest(op, chain_id, &chain_uid, &token, &m)?;

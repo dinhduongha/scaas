@@ -96,14 +96,15 @@ library PqzAuditorLib {
 
     // ------------------------------------------------------------------ the list's setters (ABS-0003 to ABS-0006)
 
-    /// @notice ABS-0006: `auditor` joins the list `D` from now, or comes back with a new consent.
+    /// @notice ABS-0006: `auditor` joins the list `D` from now, or comes back with a new consent. The consent holds the key version the
+    ///         check here returns: one signed for an earlier key enrols nobody.
     function enrolAuditorUA(bytes32 auditor, IUARegistry.UASig calldata consent, bytes32 chainUid_) public {
         _holder(chainUid_);
         PqzCore.PqzStorage storage s = PqzCore.$();
         PqzCore.ListedAuditor storage l = s.listedAuditors[auditor];
         if (l.enabled) revert IConfidentialToken.AuditorAlreadyListed(auditor);
         (uint64 v, bytes32 h) = _keyChecks(s, auditor);
-        _requireConsent(auditor, AuditorRules.listConsentDigest(_domain(chainUid_), auditor, chainUid_), consent);
+        _requireConsent(auditor, AuditorRules.listConsentDigest(_domain(chainUid_), auditor, v, chainUid_), consent);
         s.auditorKeyOwner[h] = auditor;
         emit IConfidentialToken.AuditorEnrolled(auditor, _enable(l, v));
     }

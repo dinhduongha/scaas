@@ -295,7 +295,16 @@ abstract contract ZetherFixture is Test {
         return _popOver(x, _listDigest(t, _uaOfKey(x), address(t), EnvKit.codeUidOf(address(t))));
     }
 
+    /// @dev `keyVersion` 0: on Zether the UA is the key (ABS-0006).
     function _listDigest(NormalZetherToken t, bytes32 auditor, address token, bytes32 uid)
+        internal
+        view
+        returns (bytes32)
+    {
+        return _listDigest(t, auditor, token, 0, uid);
+    }
+
+    function _listDigest(NormalZetherToken t, bytes32 auditor, address token, uint64 keyVersion, bytes32 uid)
         internal
         view
         returns (bytes32)
@@ -304,7 +313,11 @@ abstract contract ZetherFixture is Test {
             t,
             keccak256(
                 abi.encode(
-                    keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"), token, auditor, uid
+                    keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
+                    token,
+                    auditor,
+                    keyVersion,
+                    uid
                 )
             )
         );

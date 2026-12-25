@@ -487,7 +487,7 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         signer: crate::op::quote::key_kind(sdk, &r.signer, None).await?,
         proof_store: record.read.proof_store,
         // ABS-0008: written for every audited entry of a token created with bit 32, by which alone an epoch moves
-        auditor_word: audited && super::pqz::field(&words.slot0, "auditorList") != 0,
+        auditor_word: audited && super::pqz::auditor_list(&words.slot0),
         credits: account("pending", &|v| v.as_array().map_or(0, |a| a.len() as u64)),
         materialised: account("accWords", &|v| {
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))

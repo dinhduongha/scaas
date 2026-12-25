@@ -166,7 +166,7 @@ pub(super) const ROWS: &[Def] = &[
         "AuditorListConsent",
         "",
         ZP,
-        "address token,bytes32 auditor,bytes32 chainUid",
+        "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid",
         "",
     ),
 ];

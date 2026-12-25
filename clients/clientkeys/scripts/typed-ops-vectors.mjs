@@ -435,7 +435,13 @@ ROW.UADisableAuditor = { chainUid: contexts.A.chainUid };
 ROW.UASetUaAuditor = { chainUid: contexts.A.chainUid };
 ROW.UASetUaAuditorGroup = { chainUid: contexts.A.chainUid };
 ROW.UASetGroupAuditor = { chainUid: contexts.A.chainUid };
-ROW.AuditorListConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), chainUid: contexts.A.chainUid };
+// `keyVersion` (ABS-0006): the auditor's key version on PQZ; on Zether 0, the UA being the key (the `zether` domain's own message)
+ROW.AuditorListConsent = {
+  token: CONTRACT.pqz,
+  auditor: hex(nativeUa),
+  keyVersion: 3,
+  chainUid: contexts.A.chainUid,
+};
 // the consent signatures (plan A7): a native and a derived signer, each over the `AuditorConsent` naming its own UA, under
 // `PURPOSE_AUDITOR_CONSENT` (`UASig` for `requireAuthorized`): the native id's ECDSA over the registry's `uaAuthDigest` (context A,
 // generation 1), a secp256k1 UA's over `uaMessage(0x0108, purpose, digest)`
@@ -749,7 +755,8 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
     // the two auditor consents name the token they are for: each domain's message names that domain's own contract (its `message` and
     // `structHash` on the domain; the op's are the last domain's, `pqz`)
     const consent = name === "AuditorConsent" || name === "AuditorListConsent";
-    const own = consent ? { ...message, token: at.contract } : message;
+    const version = name === "AuditorListConsent" && kind === "zether" ? { keyVersion: 0 } : {};
+    const own = consent ? { ...message, token: at.contract, ...version } : message;
     const td = plan ? plan.typedData : OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: own });
     row.message = td.message;
     row.structHash = hex(hashStruct(td.types, op.primary, td.message));

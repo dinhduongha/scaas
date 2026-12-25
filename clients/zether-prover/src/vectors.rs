@@ -502,7 +502,7 @@ pub fn auditor_pop() -> Value {
         let x = decode_scalar::<C>(&hex::decode(xh).expect("hex")).expect("scalar");
         let y = g * x;
         let ua = crate::curve::ua_of::<C>(&y);
-        let m = json!({"token": TOKEN, "auditor": hx(&ua), "chainUid": CHAIN_UID});
+        let m = json!({"token": TOKEN, "auditor": hx(&ua), "keyVersion": 0, "chainUid": CHAIN_UID});
         let t = crate::typed::typed_digest("AuditorListConsent", CHAIN, &uid, &token, &m)
             .expect("a typed op");
         let d: [u8; 32] = hex::decode(&t["digest"].as_str().unwrap()[2..])
@@ -513,7 +513,7 @@ pub fn auditor_pop() -> Value {
             format!("scaas auditor list consent nonce {i}").as_bytes(),
         ));
         list.push(json!({"x": hx(&encode_scalar::<C>(&x)), "y": hx(&encode_point::<C>(&y)), "chainId": CHAIN,
-            "chainUid": CHAIN_UID, "token": TOKEN, "auditor": hx(&ua), "d": hx(&d),
+            "chainUid": CHAIN_UID, "token": TOKEN, "auditor": hx(&ua), "keyVersion": 0, "d": hx(&d),
             "pop": hx(&schnorr::auditor_pop_with_k::<C>(&x, &d, &k))}));
         for check in 0..3 {
             let word = crate::envelope::NamedAuditor { ua, check }.binding();

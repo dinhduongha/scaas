@@ -12,6 +12,8 @@
 #                                          whose pin differs (a branch that moves it) is installed here as a real copy.
 #                                          check reads through a link exactly as through a directory; install never
 #                                          writes through one (SYMLINK_FAILS_CHECK when the linked copy is not the pin)
+#                                          It also copies the main checkout's smartcontracts/algorand/out (built, git-ignored)
+#                                          when it matches this checkout's artifacts.json
 # Groups: core (what CI builds: Aerie and Akita (pqz-core/fndsa-multi; aerie-49b6c21 and akita-e023b6a carry patch files, PATCHED below), ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
 # for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params; LaBRADOR, LaZer b958e24 and SIMDe for
 # pqz-core/research/labrador-spike).
@@ -292,6 +294,24 @@ fi
 for grp in "$@"; do
     echo "$PINS" | grep -q "^$grp|" || die "UNKNOWN_GROUP: $grp (core, kat, research)"
 done
+# The built Algorand programs (git-ignored; the node's adapter tests read them): a worktree gets a real copy of the main
+# checkout's when it is the build this checkout's artifacts.json pins; else the line names the command that builds them.
+copy_algorand_out() {
+    A=smartcontracts/algorand
+    if [ -e "$root/$A/out" ] && python3 -I "$root/$A/scripts/artifacts.py" --check >/dev/null 2>&1; then
+        say "$A/out: OK"
+        return 0
+    fi
+    if [ ! -e "$root/$A/out" ] && [ ! -L "$root/$A/out" ] && [ -d "$M/$A/out" ]; then
+        cp -r "$M/$A/out" "$root/$A/out"
+        if python3 -I "$root/$A/scripts/artifacts.py" --check >/dev/null 2>&1; then
+            say "$A/out: COPIED from $M (matches artifacts.json)"
+            return 0
+        fi
+        rm -rf "${root:?}/$A/out"
+    fi
+    say "$A/out: MISSING or not artifacts.json's build: run smartcontracts/scripts/build.sh algorand"
+}
 t=
 trap 'rm -rf "$t"' EXIT
 case "$cmd" in
@@ -323,6 +343,7 @@ ROW
             fi
         done
         write_links "$@"
+        copy_algorand_out
         ;;
     check)
         bad=0
