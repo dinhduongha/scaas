@@ -1967,7 +1967,9 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     or when the record is lost (a changed fee payee: the next point). The person is shown what changed and confirms
     before the payment is encrypted anew from the new read. A new payment is a new read. What the record and the
     payment's rows guarantee across retries, calls made at once and a lost record is
-    [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26).
+    [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) (controller call 2026-12-26): the record is kept
+    sealed under the payment's keyed name, the review writes it and a prepare only takes it, and while an attempt
+    may still land no other one is built.
   - **A retry through a relayer with another hidden-fee UA is a changed input: one read of that UA's keys,
     and the person's confirmation** (the rule of the Zether routes). The fee payee is the caller's input (above)
     and the record holds the keys of the one it was read for. With a fee leg, a relayer whose fee UA is not in

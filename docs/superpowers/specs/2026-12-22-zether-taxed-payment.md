@@ -363,8 +363,8 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   the refusal is
   reported and the same values are not proven again. It ends no attempt: the refusal may be a relayer's word,
   the signed bytes may still land, and only the chain decides that they cannot. While one may land the review
-  names it (`warning.live`) and a prepare of those values is `LaneCommitted`; `TaxRefusalStands` is answered
-  only once none may (OPL-0010, 2).
+  names it (`warning.live`) and a prepare of those values is `LaneCommitted`. The refusal stands no longer than
+  the attempts: once every one is decided and none landed, the next review reads anew (OPL-0010, 2).
 - **What a reused record cannot notice:** PTX-0043's two stated limits, cited and not restated. On this route:
   a seller that must cut an old KEM key off asks its buyers for a new payment, not a retry. After a
   reorganisation replaced the record at the read's version (the retry sealed to `A`, state holds `B`), the
@@ -396,8 +396,10 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5). **The last payment is looked for on both
   routes** (controller call 2026-12-26; review row A-4): among the kept records of the payments from a balance
-  and of those from this token's pool. A payment whose record is no longer kept does not count (a limit,
-  OPL-0010, 4). Test: the warning after balance then note, note then balance, and note then note.
+  and of those from this token's pool, and among the payments' rows, the newest by the block it was read at
+  winning. A payment from a note that another UA of the seed owns left only its row there. A payment that left
+  neither a kept record nor a row does not count (a limit, OPL-0010, 4). Test: the warning after balance then
+  note, note then balance, and note then note.
 - **Residual, stated.** A named or a default node is trusted by ARCH-POS-0015 and a lie of one is not detected
   here: it can make a wallet encrypt the tax leg, and the second envelope when one is asked for, to another
   registered account, or the auditor copies to another key. The chain refuses the payment, and the holder of
