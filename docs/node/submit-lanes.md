@@ -524,8 +524,12 @@ has an attempt cap.** Adapters classify each outcome as **not included** (preche
 `BUSY`, dropped: nothing billed) ⇒ `queued`; included failures such as `OUT_OF_GAS` are billed; or **included and billed** ⇒ at most **one** requeue per job, and only
 when the family doc names the parameter the retry changes (gas or CU limit raised to the configured cap); otherwise,
 and on the second time, `reverted` with the decoded reason (consumption still checked first). `Rejected` carries
-`billed: bool`. Independently, `chain.max_attempts` (hot, default 5) caps `job.attempt_count` (incremented at
-`leased`): over it ⇒ `dead`, `ATTEMPTS_EXHAUSTED`. Each family doc keeps its own code → class table (Hedera, Aptos,
+`billed: bool`. Independently, `chain.max_attempts` (hot, default 5) caps `job.attempt_count`: over it ⇒ `dead`, `ATTEMPTS_EXHAUSTED`. **An attempt is
+a lease that journaled a transaction** (`leased → signed`; Change 2026-12-26, a controller call, was "incremented at `leased`"; the cap
+is SPECIFIED, not built). A lease put back with zero sends is no attempt: a refusal the lane names as one that may lift
+([NODE-LANE-0009](#NODE-LANE-0009)'s `queued` classes, `AUDITOR_REFUSED` and a waiting `AUDITOR_KEY_MOVED` among them), a
+transport or read failure, a digest in flight elsewhere. Such a job waits until its `validUntil` or a spent nonce and is
+never ended by the cap: a payment refused for its auditor may still land with the same bytes (ABS-0012). Each family doc keeps its own code → class table (Hedera, Aptos,
 Solana, Cosmos, Soroban, Sui, GRAM). A genuinely transient billed failure costs the payer a re-sign after two tries.
 
 <a id="grief"></a><a id="NODE-LANE-0015"></a>**NODE-LANE-0015** — **Per-subject grief score, node-wide, every family.**

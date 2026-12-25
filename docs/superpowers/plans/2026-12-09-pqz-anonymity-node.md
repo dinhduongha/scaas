@@ -311,8 +311,12 @@ The review of the written text by a fresh Fable agent (Task 1's Step 4) is still
 ### SH-1: the durable EVM door
 
 **Files:** Modify `N/gateway.rs` (`post_op`, `post_ua_metatx`, `enqueue`, `get_intent`, `gateway_origin`),
-`N/external_pull.rs` (`OwnQueue`, `GATEWAY_NAMESPACE`), `N/submit.rs`, `N/main.rs`; the in-memory feed that is
-replaced moves to `scaas-node/legacy/` (backup, not delete); Test in those modules and `scaas-node/tests/e2e.rs`.
+`N/external_pull.rs` (`OwnQueue`, `GATEWAY_NAMESPACE`), `N/submit.rs`, `N/main.rs`, `N/store/mod.rs` and
+`N/store/sqlite.rs` (the queue query, the expired rows, the cap per chain); the in-memory feed that is replaced moves
+to `scaas-node/legacy/` (backup, not delete); Test in those modules, `N/store/tests.rs` and `scaas-node/tests/e2e.rs`.
+
+**After SH-2** (review of 2026-12-25, S-1): the built `job.kind` check refuses `ua_metatx`, the doors' main kind, so the
+door is built on schema version 5, which SH-2's migration makes.
 
 **Reuses:** the family door of plan T28: `post_ops` writes a `~gateway` row by `Backend::accept` under its origin key,
 the family's lanes take those rows through `OwnQueue` by the same calls as the pull path, and `get_intent` answers
@@ -322,14 +326,22 @@ them. The EVM door becomes that, not a second mechanism.
 its paragraphs, and a property it states that is not repeated here is required too):
 - an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, the row the job API
   holds for the same payload, committed before the `202`; its origin key is its typed digest, which is its
-  `intent_id` (a `PqChat` topic record: its `call_hash`); a store that does not commit answers `503 SUBMIT_BUSY`
+  `intent_id` (a `PqChat` topic record: its call key); a store that does not commit answers `503 SUBMIT_BUSY`
   with nothing queued;
 - a second post of the same item is answered `200` with the stored state, looked up before anything is simulated, a
   terminal row included; a `dead` row of the kinds [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) names (as SH-D
   amends it) is that rule's generation decision, SH-8;
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
-- the queue is bounded by `~gateway`'s `max_live_jobs`: at the cap `429 QUOTA`, nothing inserted;
+- the queue is bounded by `~gateway`'s `max_live_jobs`, counted per chain: at the cap `429 QUOTA`, nothing inserted,
+  and another chain's door stays open; the store's live `~gateway` rows are at most that cap times the configured
+  chains; the built `/v1/ops` door takes the same count;
+- the lease ([its paragraph](../../node/gateway.md#door-lease)): a lane is offered only rows it may send (the hint,
+  the hold and the deadline in the store's query); rows are offered by their last entry into `queued`, then `uid`, so
+  a row put back goes behind the rows that entered before it; at lease the consumption read comes first; each round
+  the chain's lanes end the expired `queued` rows after the consumption read; a put-back with zero sends is no attempt;
+- two posts of one digest with different bytes leave one row, the second answered `200`; an item bound to a relayer is
+  simulated at intake from the lane its hint names;
 - a `queued` or `leased` row past `valid_until` is `dead` ("expired before submit"); a `signed` or `broadcast` row is
   never `dead` by the clock, only at its gap-filler's receipt; no gateway route cancels a row;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
@@ -347,13 +359,26 @@ its paragraphs, and a property it states that is not repeated here is required t
   `evm_door_at_the_live_job_cap_answers_quota_nothing_inserted`; `evm_door_store_failure_answers_503_nothing_queued`;
   `expired_queued_row_is_dead_a_signed_one_only_at_its_gap_filler`; `evm_door_digest_live_once_across_door_and_pull`;
   `evm_lane_journals_in_the_store_before_send`; `intents_route_answers_an_evm_door_row` beside
-  `…_404_for_a_job_of_another_origin`; `pulled_job_unchanged`.
+  `…_404_for_a_job_of_another_origin`; `pulled_job_unchanged`; the lease:
+  `row_hinted_to_another_lane_is_not_offered`; `ten_waiting_rows_do_not_hold_the_window` (ten rows put back under a
+  named refusal, an eleventh inserted after: it is leased in the next round); `put_back_row_goes_behind_older_entries`;
+  `expired_row_never_leased_ends_dead_or_consumed` (a spent nonce `consumed`, an unreadable one left `queued`);
+  `consumption_is_read_before_the_deadline_and_the_simulation`; `one_chain_at_its_cap_leaves_another_chain_open` (the EVM door) and
+  `ops_door_cap_is_per_chain` (the built `/v1/ops` door: a family chain at its cap answers `429 QUOTA`, another
+  chain's post is taken; before this build the cap was the namespace's over all chains);
+  `same_digest_other_bytes_racing_one_row_second_200`; `bound_item_is_simulated_from_its_hinted_lane`.
 - [ ] **Steps 2–4:** red; implement; `cd scaas-node && ../scripts/capped cargo test gateway::` then
   `external_pull::`, `submit::`, `store::`; clippy.
 - [ ] **Step 5:** the door's e2e, alone: `../scripts/capped cargo test --test e2e -- --ignored` with the filter of
   the tests that post at `/v1/op` and `/v1/ua-metatx`; each still lands.
 - [ ] **Step 6: Mutants:** `door-202-before-commit`; `door-second-post-new-row`; `lane-send-before-journal`;
-  `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`; each killed by its test.
+  `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`;
+  `queue-query-without-the-hint`; `queue-ordered-by-uid`; `expired-row-dead-without-the-consumption-read`;
+  `cap-counted-over-all-chains`; each killed by its test.
+- [ ] **Step 6a:** the note for clients and operators in `D/ops.md` §14, written by the code's writer with this
+  commit: `202` gains `intent_id`; a repeat is `200` with the row's state, a `dead` or `reverted` row included, until
+  the row is purged; a wallet whose row ended so signs again; `429 QUOTA` is per chain, on `/v1/ops` too, and the
+  store's bound is the cap times the configured chains.
 - [ ] **Step 7: Commit** `pool-node SH-1: the durable EVM door`.
 
 ### SH-2: the store migration
@@ -361,7 +386,12 @@ its paragraphs, and a property it states that is not repeated here is required t
 **Files:** Create `M/sqlite/<next number>_pool.sql`; Modify `N/store/mod.rs`, `N/store/sqlite.rs`; Test
 `N/store/tests.rs`.
 
-**Required properties** (NODE-STO-0011, the parts both pools use; its SQL is the authority for names and keys):
+**Required properties** (NODE-STO-0011, the parts both pools use; its SQL is the authority for names and keys; and
+[store.md](../../node/store.md#door-store)'s for the doors' rows). The migration is schema version 5 and is built
+before SH-1:
+- `job.kind` also admits `ua_metatx` and `pqz_call`, and the digest check reads
+  `(digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))`; `job` is rebuilt once, in this migration, with the
+  column below; a `ua_metatx` row with its digest is inserted and one without is refused;
 - `job.valid_until_block`, 32 bytes big-endian, NULL for every job that has no block bound; compared bytewise as a
   number;
 - `pool_spend_claim` and `pool_nonce_tx` as the rule writes them, `restore_epoch` taken from the store's identity
@@ -377,7 +407,8 @@ The tables only one pool uses are that pool's own migration, in its own plan.
 
 - [ ] **Step 1: Write the failing tests:** `block_bound_2_pow_63_and_above_2_pow_64_stored_and_compared` (the rule's
   pin); `claim_second_insert_refused_by_constraint` beside `…_another_class_or_token_inserted`;
-  `nonce_tx_rows_keep_every_hash_and_kind`; `migration_on_a_populated_store_keeps_rows`;
+  `nonce_tx_rows_keep_every_hash_and_kind`; `migration_on_a_populated_store_keeps_rows` (with `job`'s indexes present after it);
+  `ua_metatx_row_inserted_with_its_digest_refused_without`;
   `pool_settings_default_and_imported`.
 - [ ] **Steps 2–4:** red; implement; `../scripts/capped cargo test store::`; clippy.
 - [ ] **Step 5: Mutants:** `bound-as-signed-integer` (killed by the `2^63` test); `claim-key-without-class`;
@@ -1257,12 +1288,12 @@ closes the round.
 
 ## Execution notes
 
-- **Order.** Task 0, then Task 1 and its review. Then SH-1 and SH-2 (in parallel: different files). Task 2 after
+- **Order.** Task 0, then Task 1 and its review. Then SH-2, then SH-1 (the door's rows need SH-2's schema). Task 2 after
   SH-1; Task 3 after SH-2. SH-3 → SH-6 → Task 4 → Task 5. SH-4 → SH-5 → Task 6; Task 7 after Tasks 5 and 6; Task 8
   after Task 7. SH-8 → Task 10 → Task 11 (SH-7 and the announce half of Task 9 wait for the announce's own round,
   owner 2026-12-25; SH-8 does not wait for them). Part F in its order, after the verifier-service round. SH-9 →
   Task 19; SH-10 → Task 20; SH-11 → Task 21. Part H last.
-- **In parallel** (one worktree each, or `git commit --only` in one): {SH-1} beside {SH-2 → Task 3}; {SH-4 → SH-5}
+- **In parallel** (one worktree each, or `git commit --only` in one): SH-2 first, then {SH-1} beside {Task 3}; {SH-4 → SH-5}
   beside {SH-6 → Task 4} once SH-3 is in; {SH-9, Task 19} and {SH-11, Task 21} beside Part E. Two tasks that edit
   `N/gateway.rs`, `N/submit.rs` or `N/store/sqlite.rs` do not run in parallel.
 - **On a `PRECOMPILE` token nothing of Part F is needed:** the round closes its `PRECOMPILE` runs first; the

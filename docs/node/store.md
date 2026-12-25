@@ -401,6 +401,22 @@ CREATE TABLE sponsor_usage (                          -- buckets: day (cost), ho
   PRIMARY KEY (policy_id, bucket));                   -- hour/payer buckets pruned after 48 h, day buckets after 400 d
 ```
 
+<a id="door-store"></a>**The durable doors' rows** (schema version 5; **SPECIFIED**, the pool round's store migration, plan
+SH-2; [NODE-GW-0011](gateway.md#NODE-GW-0011)). The built `job` table (SQLite `0001_store_v2.sql`) checks
+`kind IN ('metatx', 'call', 'signed_op', 'tombstone')` and `(digest IS NULL) = (kind IN ('call', 'tombstone'))`; the SQL
+above is the target. The migration brings both to the target: `kind` also admits `ua_metatx` (digest-bearing) and
+`pqz_call` (no digest), and the digest check reads `(digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))`.
+SQLite cannot alter a check: the migration builds the new `job`, copies every row, drops the old table, renames, and
+creates `job`'s indexes again, in the migration's transaction; no table references `job` by a foreign key. A store that
+holds jobs reads every row back unchanged, and a `ua_metatx` row without a digest is still refused. PostgreSQL and MySQL
+carry the same two checks in their own migration when those backends are built. Three properties of the same build, each
+with its test in SH-1: the queue query filters by `lane_hint`, hold and `valid_until` and orders by the row's last entry
+into `queued`, then `uid`, served by an index (`updated_at` is that time only if no other write to a `queued` row moves
+it; else a column of its own); a second query gives the expired `queued` rows of a chain, oldest first, bounded; and for
+`~gateway` the count behind `max_live_jobs` is the chain's live rows, not the namespace's over all chains, so the
+store's live `~gateway` rows are at most `max_live_jobs` times the configured chains; the built `/v1/ops` door, which
+writes the same namespace, changes with it.
+
 <a id="auditor-index-tables"></a>**The auditor index's tables** (`auditor_line`, `auditor_event`, `auditor_entry`; BUILT on
 SQLite, UNAUDITED): what is written, the range read again and the three bounded reads (at most 500 rows a page) are
 [NODE-IDX-0010](indexer-feeds.md#NODE-IDX-0010)'s. A range is written in one transaction with the fencing check. These
