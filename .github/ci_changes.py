@@ -782,7 +782,11 @@ if __name__ == "__main__":
     }
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["node"]
-    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "node", "docs"}
+    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {
+        "scaas-pqz-verifier",
+        "node",
+        "docs",
+    }
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
     # zether-pool L3 Task 25b: ua-dart's own job, and frb's whose signing path reads its digests
     assert {j for j, r in needed(["clients/ua-dart/lib/src/pool.dart"]).items() if r} >= {"ua-dart", "ua-dart-frb"}
