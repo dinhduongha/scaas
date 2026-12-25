@@ -23,7 +23,8 @@ use crate::confidential::pool_read::tests::{
 use crate::confidential::pool_read::{final_resume, Pages};
 use crate::confidential::pool_scan::scan;
 use crate::vault::{
-    FileStore, ImportWords, MemoryStore, SecureStore, StoreLock, StoredItem, Unlock,
+    io, FileStore, ImportWords, MemoryStore, SecureStore, StoreError, StoreLock, StorePolicy,
+    StoredItem, Unlock,
 };
 use crate::{Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
@@ -337,7 +338,7 @@ async fn kept_pages_are_whole_or_none() {
             "item {i} missing"
         );
     }
-    let (n, t) = pages_item(List::Leaves, 4_096, &[[5; 32]; 904]);
+    let (n, t) = pages_item(List::Leaves.of(), 4_096, &[[5; 32]; 904]);
     assert!(!all.contains(&n));
     put(&s, "main", &scope, &all[1], &t).await.unwrap();
     assert_eq!(

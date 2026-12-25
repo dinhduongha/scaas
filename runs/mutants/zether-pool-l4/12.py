@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 12 (dedications: ZAP-0087, ZAP-0077's dedication row): each mutant drops one refusal, one direction or one fact of the
 # notice, and is killed by the assertion that names it.
+_SHELF = "clients/scaas-sdk/src/confidential/pool_shelf.rs"
 _D = "clients/scaas-sdk/src/confidential/pool_dedications.rs"
 _T = "--lib confidential::pool_dedications::tests"
 _BAD = sdk_test(f"{_T}::dedication_lists_refused", POOL)
@@ -43,5 +44,5 @@ TASKS["12"] = [
     # the list in clear in the store
     ("ded-list-kept-in-clear", [(_D, "    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())\n}\n\n/// The list this wallet keeps", "    let _ = sealed;\n    Ok(hex(&plain))\n}\n\n/// The list this wallet keeps"), (_D, "    let r = on_handle(\n        h,\n        \"poolOpenRecord\",\n        &json!({\"recordType\": KIND, \"uaScope\": true, \"record\": sealed}),\n    )?;", "    let _ = h;\n    let r = json!({\"plaintext\": sealed});")], _KEPT, "the list sealed"),
     # a store lock taken around the store's own: `MemoryStore` has one for every name
-    ("ded-confirmation-under-a-second-lock", [("clients/scaas-sdk/src/confidential/pool_store.rs", "    fn session_index(&self) -> String {", "    pub(crate) fn sdk(&self) -> &Sdk {\n        self.sdk\n    }\n\n    fn session_index(&self) -> String {"), (_D, "    listed: &BTreeMap<W, Listed>,\n) -> Result<Held, SdkError> {\n    begin_again(at).await?;\n", "    listed: &BTreeMap<W, Listed>,\n) -> Result<Held, SdkError> {\n    let _one = at.sdk().store.lock(\"dedications\".into()).await.map_err(crate::vault::io)?;\n    begin_again(at).await?;\n")], _KEPT, "a lock taken twice"),
+    ("ded-confirmation-under-a-second-lock", [(_SHELF, "    fn session_index(&self) -> String {", "    pub(crate) fn sdk(&self) -> &Sdk {\n        self.sdk\n    }\n\n    fn session_index(&self) -> String {"), (_D, "    listed: &BTreeMap<W, Listed>,\n) -> Result<Held, SdkError> {\n    begin_again(at).await?;\n", "    listed: &BTreeMap<W, Listed>,\n) -> Result<Held, SdkError> {\n    let _one = at.sdk().store.lock(\"dedications\".into()).await.map_err(crate::vault::io)?;\n    begin_again(at).await?;\n")], _KEPT, "a lock taken twice"),
 ]

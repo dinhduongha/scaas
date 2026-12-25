@@ -17,6 +17,7 @@ pub(crate) mod keys;
 pub(crate) mod ops;
 pub(crate) mod price;
 pub(crate) mod ragequit;
+pub(crate) mod records;
 pub(crate) mod relay;
 pub(crate) mod request;
 pub(crate) mod tax;

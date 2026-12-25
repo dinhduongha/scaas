@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # The pre-merge review's reads and store (S-2, R-1, R-2, R-3, R-6, R-7, ZL4-06; ZAP-0056, ZAP-0077, ZAP-0078, ZAP-0010).
+_SHELF = "clients/scaas-sdk/src/confidential/pool_shelf.rs"
 _N = "clients/scaas-sdk/src/confidential/pool_notes.rs"
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
@@ -22,5 +23,5 @@ TASKS["H"] = [
     ("hidden-label-of-another-counter", [(_N, "ua, hidden, n) != d.label {", "ua, hidden, n) == [0; 32] {")], _t("confidential::pool_ragequit::tests::hidden_deposit_past_2_20_sends_is_found"), "another counter's label"),
     ("paid-k-forgotten-with-its-line", [(_N, "                *top = k.max(*top);", "                *top = k.min(*top);")], _t("confidential::pool_ragequit::tests::received_note_events"), "right: 3"),
     ("every-write-refuses-the-scan", [(_S, "        let Name::Record { kind, .. } = self else {\n            return true;\n        };\n        [", "        let Name::Record { kind, .. } = self else {\n            return true;\n        };\n        [*kind,")], _t("confidential::pool_store::ckpt_tests::request_issued_during_a_scan_keeps_both"), "issued-1"),
-    ("deletion-after-publication-fails-the-scan", [(_S, "    discard(at.sdk, &old).await;\n    Ok(())", "    for i in old {\n        at.sdk.store.delete(i).await.map_err(io)?;\n    }\n    Ok(())")], _t("confidential::pool_store::ckpt_tests::failed_deletion_after_publication_is_no_failure"), "called `Result::unwrap()`"),
+    ("deletion-after-publication-fails-the-scan", [(_SHELF, "    discard(at.sdk, &old).await;\n    Ok(())", "    for i in old {\n        at.sdk.store.delete(i).await.map_err(io)?;\n    }\n    Ok(())")], _t("confidential::pool_store::ckpt_tests::failed_deletion_after_publication_is_no_failure"), "called `Result::unwrap()`"),
 ]

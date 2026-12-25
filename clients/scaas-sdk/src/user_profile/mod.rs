@@ -33,11 +33,6 @@ use crate::{ChainProfile, Clock, Event, GasTable, Limits, RuntimeChoice, Sdk, Sd
 use async_trait::async_trait;
 use scaas_profile::{OpenProfile, PoolTree, Profiles};
 
-/// Whether `name` has the form of the SDK's Zether pool record names (CLI-UPR-0019; `confidential::pool_store`): 32 hex
-/// digits, which no other item of part `sdk` has.
-fn pool_zether(name: &str) -> bool {
-    name.len() == 32 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
@@ -1047,9 +1042,17 @@ impl PartStore {
         }
     }
 
-    /// CLI-UPR-0019: part `sdk`'s Zether pool records (ZAP-0078; [`pool_zether`]'s names) go to the Zether tree: separate items, indexed outside part `sdk`'s list.
+    /// CLI-UPR-0019: part `sdk`'s pool items (ZAP-0078, PQP-0117; `confidential::pool_shelf`'s names) go to their pool's tree,
+    /// indexed outside part `sdk`'s list: 32 hex digits, a PQZ pool's after a `q`, which no other item of the part has.
     fn pool_tree(&self, name: &str) -> Option<PoolTree> {
-        (self.part == ProfilePart::Sdk && pool_zether(name)).then_some(PoolTree::Zether)
+        let (tree, digits) = match name.strip_prefix('q') {
+            Some(d) => (PoolTree::Pqz, d),
+            None => (PoolTree::Zether, name),
+        };
+        let hex = digits
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+        (self.part == ProfilePart::Sdk && digits.len() == 32 && hex).then_some(tree)
     }
 
     async fn run<T: Send + 'static>(

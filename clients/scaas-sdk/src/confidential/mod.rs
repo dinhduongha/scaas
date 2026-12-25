@@ -62,6 +62,8 @@ pub use pool_notes::{
     ZetherAnonTaxDetail, ZetherAnonTaxPayment, ZetherAnonTaxReference,
 };
 /// Zether anonymity L4 Task 5: the pool's sealed records
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) mod pool_shelf;
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;
 #[cfg(feature = "pqz")]
