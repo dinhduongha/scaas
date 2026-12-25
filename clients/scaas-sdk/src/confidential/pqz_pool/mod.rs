@@ -4,12 +4,17 @@
 // the scan (Task 10) and the operation call these; until they land only their tests do
 #![cfg_attr(not(test), allow(dead_code))]
 
+pub(crate) mod audit;
 pub(crate) mod custody;
+pub(crate) mod deposit;
 pub(crate) mod door;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod keys;
 pub(crate) mod ops;
+pub(crate) mod ragequit;
+pub(crate) mod relay;
 pub(crate) mod request;
 pub(crate) mod tax;
 pub(crate) mod viewkey;
+pub(crate) mod withdraw;
