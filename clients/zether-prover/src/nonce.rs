@@ -13,6 +13,9 @@ use crate::ZError;
 pub struct Nonces {
     seed: [u8; 64],
     ctr: u64,
+    /// Every draw's 64 bytes before the reduction, for a test that no draw is made twice. Never in a product build.
+    #[cfg(feature = "test-hooks")]
+    pub log: Vec<[u8; 64]>,
 }
 
 impl Nonces {
@@ -30,6 +33,8 @@ impl Nonces {
         Ok(Self {
             seed: h.finalize().into(),
             ctr: 0,
+            #[cfg(feature = "test-hooks")]
+            log: Vec::new(),
         })
     }
 
@@ -39,7 +44,10 @@ impl Nonces {
         let mut h = Sha512::new();
         h.update(self.seed);
         h.update(self.ctr.to_be_bytes());
-        Fr::<C>::from_be_bytes_mod_order(&h.finalize())
+        let wide = h.finalize();
+        #[cfg(feature = "test-hooks")]
+        self.log.push(wide.into());
+        Fr::<C>::from_be_bytes_mod_order(&wide)
     }
 }
 

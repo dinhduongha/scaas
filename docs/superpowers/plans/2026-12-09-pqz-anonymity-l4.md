@@ -352,6 +352,12 @@ mutant sweep run on CI at Task 38.
 13. **The registration carries both KEM families by default** (PQP-0115's "both by default"), the row built once
     (controller call 2) (2026-12-09).
 14. **The group id's name** (OPL-0001's Change of 2026-12-09) is this plan's, a public field of the row.
+15. **A relayer-bound row is never resent elsewhere** (2026-12-25; S3's revision 9, §9 point P, answers 5 and 6).
+    A `resend` of a row whose entry names `relayer ≠ 0` to another gateway or to another path, and a `resend` that
+    asks any pool row for a path its class does not have, answer `Argument` with zero sends. A self-relay of such
+    an operation is a build of its own, made by the next attempt's call, `Op::revise`, with the user's own address
+    as `relayer` and fee 0, after PQP-0093's display; it keeps the gates of a job read `dead` and of a landed
+    attempt, and is not refused `NoFreeRelayer`: the user's own address is no relayer of the list.
 
 ## Part A — entry
 
@@ -2079,7 +2085,8 @@ Changed by Task 6 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-ke
 
 **The classes compared** are ruling 7's (OPL-0007's Change of 2026-12-09): every pool `prepare` that proves over a
 note the wallet received (a withdraw of each form, `Op::revise` on each (Task 31; re-review 8, Opus P4-34), step A,
-step B, the link, a ragequit, the cooperative exit's proof) and the hidden deposit's step 1. **The outcomes compared** are what binds today (ruling 13): a covered and
+step B, the link, a ragequit, the cooperative exit's proof) and the hidden deposit's step 1; also its step 2 and
+the build of a next attempt (S3's revision 9, §9 point P, answers 1 and 5; review F6). **The outcomes compared** are what binds today (ruling 13): a covered and
 an uncovered debit for step 1, a note that proves and one the facade refuses for the others; BCF-0005's SDK test
 is built as a test of today's behaviour; BCF-0003's wider outcome set waits for CLI-SDK-0038.
 

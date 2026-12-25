@@ -5832,6 +5832,7 @@ dependencies = [
  "ark-std 0.5.0",
  "getrandom 0.2.17",
  "hex",
+ "hkdf",
  "jf-pcs",
  "jf-plonk",
  "jf-relation",
@@ -5842,6 +5843,7 @@ dependencies = [
  "sha3 0.12.0",
  "wasm-bindgen",
  "zeroize",
+ "zether-prover",
 ]
 
 [[package]]
@@ -5855,10 +5857,12 @@ dependencies = [
  "ark-serialize 0.6.0",
  "ark-std 0.6.0",
  "bip39",
+ "curve25519-dalek",
  "getrandom 0.2.17",
  "hex",
  "hkdf",
  "hmac 0.13.0",
+ "ml-kem",
  "rand_chacha 0.3.1",
  "rand_core 0.6.4",
  "scaas-ct",
@@ -5867,6 +5871,7 @@ dependencies = [
  "sha2 0.10.9",
  "sha2 0.11.1",
  "sha3 0.12.0",
+ "shake",
  "thiserror",
  "wasm-bindgen",
  "zeroize",

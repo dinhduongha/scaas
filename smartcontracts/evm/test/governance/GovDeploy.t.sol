@@ -39,6 +39,9 @@ import {Catalogue, plainEnv, pinned, withModules, closureLibs, regArgs} from "..
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IComplianceRegistry} from "../../src/regulated/IComplianceRegistry.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {IZetherPoolTaxVerifier} from "../../src/zether/pool/ZetherPoolTaxVerifier.sol";
+import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
@@ -266,7 +269,8 @@ contract GovDeployTest is Test {
     }
 
     /// Plan T30 (regulated-kinds spec §6.1): `DEPLOY_ZETHER` also deploys the regulated Zether releases 10 and 11 (version 1,
-    /// env 1: the base kind's deps, its closure and `RegulatedLib` pinned, the UA registry and the router; `implArgs` the
+    /// env 1: the base kind's deps with the taxed verifier for the pool's, its closure, `RegulatedLib` and `ZetherTaxLib`
+    /// pinned, the UA registry and the router; `implArgs` the
     /// registry code pin), gated by `chainUid()`, both kinds enabled; JSON `implementation_{normal,wrapped}_zether_regulated_bls12381`.
     function test_deployZetherRegulatedPath() public {
         DeployHarness h = new DeployHarness();
@@ -292,13 +296,14 @@ contract GovDeployTest is Test {
             IFactoryToken.Env memory b = envClosure(
                 f.tokenEnvOf(IOpenFactory.TokenKind(2 + i), 1), f.implementationOf(IOpenFactory.TokenKind(2 + i), 1)
             );
-            // the base kind's env libraries (DeployBase's order) and `RegulatedLib`: the closure as a set
-            assertEq(e.libs.length, b.libs.length + 1, "link closure");
+            // the base kind's env libraries (DeployBase's order), `RegulatedLib`, `ConfTaxLib` and `ZetherTaxLib`: the closure as a set
+            address[] memory want = closureLibs(k);
+            assertEq(e.libs.length, want.length, "link closure");
             for (uint256 j; j < b.libs.length; ++j) {
                 assertEq(e.libs[j], b.libs[j], "the base kind's closure");
             }
             assertEq(e.libs[b.libs.length], address(RegulatedLib), "RegulatedLib");
-            address[] memory want = closureLibs(k);
+            assertEq(e.libs[b.libs.length + 2], address(ZetherTaxLib), "ZetherTaxLib");
             for (uint256 j; j < want.length; ++j) {
                 bool found;
                 for (uint256 m; m < e.libs.length; ++m) {
@@ -309,9 +314,12 @@ contract GovDeployTest is Test {
             for (uint256 j; j < e.libs.length; ++j) {
                 assertEq(e.libCodeHashes[j], e.libs[j].codehash, "pinned");
             }
-            assertEq(
-                keccak256(abi.encode(e.deps)), keccak256(abi.encode(b.deps)), "the base kind's verifiers and disclosure"
-            );
+            assertEq(e.deps.length, 7, "a taxed release with the pool");
+            for (uint256 j; j < 5; ++j) {
+                assertEq(e.deps[j], b.deps[j], "the base kind's verifiers, disclosure and pool verifier set");
+            }
+            assertTrue(IZetherTaxVerifier(e.deps[5]).taxRoleBalance(), "the balance's taxed verifier");
+            assertTrue(IZetherPoolTaxVerifier(e.deps[6]).taxRolePool(), "the pool's taxed verifier");
             assertEq(e.registry, vm.parseJsonAddress(json, ".ua_registry"));
             assertEq(f.govRouter(), vm.parseJsonAddress(json, ".governance_router"));
         }
@@ -1097,8 +1105,9 @@ contract GovDeployTest is Test {
         // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
         // 2026-12-03, `SCAAS_DEV_RESCUE`): 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07; CTR-GOV-0034 (the two pool exclusions
         // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec; pqz-tax C7 (PTX-0005 to
-        // PTX-0008: the six ops of the confidential tax configuration): -> this
-        assertEq(router, 0x40e38DB0f5dE4132EB37c6088000c486954D82b4, "GovernanceRouter");
+        // PTX-0008: the six ops of the confidential tax configuration): 0x40e38DB0f5dE4132EB37c6088000c486954D82b4; auditor by
+        // sender T2 (ABS-0005: the six ops of the auditor list, `_preAt` in the linked `GovernanceRouterLib`): -> this
+        assertEq(router, 0x5039b233bDdE7B0215748F3078BaC51fdA48f5CB, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

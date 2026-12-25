@@ -666,7 +666,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-AS-0017](decisions/CTR-AS-0017.md) | Regulated controls are flags 5-8 on the ordinary kinds | current | yes |
 | [CTR-AS-0018](decisions/CTR-AS-0018.md) | mtxPayWithTax on the regulated kinds, public balances only, split by the payer | current | yes |
 | [CTR-AS-0019](decisions/CTR-AS-0019.md) | One token-wide PERCENT rate: an increase after the factory's notice period, a decrease at once, floor rounding | current | yes |
-| [CTR-AS-0020](decisions/CTR-AS-0020.md) | A threshold UA counts as a contract for bits 5-7, 10, 21; bit 22 takes any holder | current | yes |
+| [CTR-AS-0020](decisions/CTR-AS-0020.md) | A threshold UA counts as a contract for bits 6, 7, 10, 21; bits 5 and 22 take any holder | current | yes |
 | [CTR-AS-0021](decisions/CTR-AS-0021.md) | A relaxation of a delay-masked bit is one pending per (bit, account), confirmed by its proposer | current | no |
 | [CTR-AS-0022](decisions/CTR-AS-0022.md) | A relaxation proposal changes nothing until its confirm | current | no |
 | [CTR-AS-0023](decisions/CTR-AS-0023.md) | A freeze's until never decreases except by unfreeze and revokeOrder | current | no |

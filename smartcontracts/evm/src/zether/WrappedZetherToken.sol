@@ -10,6 +10,7 @@ import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
+import "../metatx/FaceLedgerLib.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "../pqz/IPqzToken.sol";
@@ -19,6 +20,7 @@ import "./ITransferDisclosure.sol";
 import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./WrappedZetherTokenCore.sol";
+import "./ZetherAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./ZetherWrappedLib.sol";
 import "./pool/ZetherPoolTypes.sol";
@@ -28,6 +30,9 @@ import "./pool/ZetherPoolTypes.sol";
 interface IWrappedZetherTokenAbi {
     event AdminTransferStarted(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
     event AdminTransferred(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
+    event AuditorDisabled(bytes32 auditor);
+    event AuditorEnabled(bytes32 auditor, uint64 eta);
+    event AuditorEnrolled(bytes32 auditor, uint64 eta);
     event AuditorKeyProposed(uint32 epoch, bytes newKey, bytes32 proposer, uint64 eta);
     event AuditorKeySet(uint32 epoch, bytes previousKey, bytes newKey);
     event AuditorProposalCancelled(uint32 epoch);
@@ -63,6 +68,7 @@ interface IWrappedZetherTokenAbi {
     );
     event GrantSet(uint8 indexed bit, bytes32 indexed holder, bytes32 indexed grantor);
     event GrantUsed(uint8 indexed bit, bytes32 indexed holder, uint256 scalar);
+    event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
     event LiquidityPulled(bytes32 indexed orderHash, bytes32 indexed from, address indexed dex, uint256 amount);
     event MetaNonceCancelled(address indexed from, uint256 indexed batch, uint256 newNonce);
     event MetaTransactionExecuted(
@@ -148,6 +154,8 @@ interface IWrappedZetherTokenAbi {
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
     event UAWrapped(bytes32 indexed to, address indexed underlying, uint256 underlyingIn, uint256 minted);
+    event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+    event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     event Unwrapped(
         address indexed account, address indexed underlying, address recipient, uint256 burned, uint256 underlyingOut
@@ -173,6 +181,7 @@ interface IWrappedZetherTokenAbi {
     event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);
     event MaxWrapSupplyProposed(bytes32 indexed by, uint256 maxWrapSupply, uint64 eta);
     event MaxWrapSupplySet(bytes32 indexed by, uint256 oldMaxWrapSupply, uint256 newMaxWrapSupply);
+    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);
     error AccountNotRegistered(ZetherTypes.UA account);
     error AdminAccountPool(bytes32 account);
     error AdminHasHolders(uint8 bit);
@@ -182,18 +191,23 @@ interface IWrappedZetherTokenAbi {
     error AspSeq();
     error AssociateFailed(int64 responseCode);
     error AssociationPathStale();
+    error AuditorAlreadyListed(bytes32 auditorUA);
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
+    error AuditorGroupZero();
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
     error AuditorLinkForbidden();
     error AuditorLinkRequired();
+    error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+    error AuditorNotListed(bytes32 auditorUA);
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
+    error BadAuditorCheck(uint8 auditorCheck);
     error BadAuditorLink();
     error BadAuditorMode(uint8 mode);
     error BadCredit();
@@ -387,6 +401,13 @@ interface IWrappedZetherTokenAbi {
     error MaxWrapSupplyAboveMaxSupply(uint256 maxWrapSupply, uint256 maxSupply);
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error PayToZero();
+    error UAKindNotAccepted(bytes32 ua, uint16 kind);
+    error UALedgerOff();
+    error UANotRegistered(bytes32 ua);
+    error TransferToSelf();
+    error UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed);
+    error UAPoolNotPayable();
 }
 
 /// @title WrappedZetherToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -454,6 +475,19 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         (m[0], m[1], m[2], m[3], m[4], m[5]) = (_MP, _MT, _MA, _MW, _MZ, _MO);
     }
 
+    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)
+    function _update(address from, address to, uint256 value) internal override {
+        FaceLedgerLib.update(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
+    }
+
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal override {
+        FaceLedgerLib.poolMove(from, to, value);
+    }
+
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        FaceLedgerLib.checkDerivedReceiver(_registry(), to);
+    }
+
     function GOV_ROUTER() external view returns (address _p0) {
         _forwardView(_MA);
     }
@@ -478,19 +512,7 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         _forwardView(_MZ);
     }
 
-    function auditorKeyOf(bytes32) external view returns (bytes memory _p0) {
-        _forwardView(_MZ);
-    }
-
     function auditorMode() external view returns (ZetherTypes.AuditorMode _p0) {
-        _forwardView(_MZ);
-    }
-
-    function auditorState()
-        external
-        view
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
         _forwardView(_MZ);
     }
 
@@ -701,26 +723,33 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherMulti calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
     }
 
-    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata, bytes calldata) external returns (bytes32 _p0) {
+    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata, bytes32, uint8, bytes calldata)
+        external
+        returns (bytes32 _p0)
+    {
         _forward(_MZ);
     }
 
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherMulti calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
     }
 
-    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata, bytes calldata)
+    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata, bytes32, uint8, bytes calldata)
         external
         returns (bytes32 _p0)
     {
@@ -730,13 +759,15 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherSingle calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
     }
 
-    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata, bytes calldata)
+    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata, bytes32, uint8, bytes calldata)
         external
         returns (bytes32 _p0)
     {
@@ -1278,10 +1309,6 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         _forwardView(_MZ);
     }
 
-    function setAuditorKey(bytes calldata, uint32, bytes calldata, bytes32) external {
-        _forward(_MZ);
-    }
-
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
         _forward(_MA);
     }
@@ -1413,5 +1440,73 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
 
     function wrapToUA(address, uint256, bytes32) external payable returns (uint256 _p0) {
         _forward(_MW);
+    }
+
+    function setAuditorKey(bytes calldata, uint32, bytes calldata, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function enrolAuditorKey(bytes calldata, bytes calldata, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function enableAuditor(bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function disableAuditor(bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setUaAuditor(bytes32, bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setUaAuditorGroup(bytes32, uint32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setGroupAuditor(uint32, bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function auditorKeyOf(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function auditorState()
+        external
+        view
+        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
+    {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function auditorListed(bytes32) external view returns (bool listed, bool shared) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function listedAuditor(bytes32) external view returns (bool enabled, uint64 eta, bytes memory key) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function auditorOf(bytes32) external view returns (uint8 level, bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function uaAuditorState(bytes32) external view returns (bytes32 auditorUA, uint32 group) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function groupAuditor(uint32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function entryAuditorUA(bytes32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+    }
+
+    function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
+        _forwardView(address(ZetherAuditorLib));
     }
 }

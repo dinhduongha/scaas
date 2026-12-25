@@ -1,0 +1,19 @@
+# Gas of the taxed confidential payment (Zether kind 10, spec 2026-12-22-zether-taxed-payment §8), ZTX-0030; UNAUDITED code
+# forge test --match-path test/zether/ZetherTaxGas.t.sol -vv, isolate, default set; the signed entry, auditor on, public outer fee, first credits
+# pins at 1 % in the test: regular <= 2^24 (EIP-7825), regular + state <= 60,000,000 (spec §8's example block limit)
+form | fee | envelopes | regular | state (EIP-8037) | spec §8's regular estimate, M gas
+T3 above a floor | public fee, M=2 | 0 | 3,583,003 | 5,791,050 | 5.5
+T3 above a floor | hidden fee, floor, M=3 | 0 | 4,234,404 | 7,749,450 | 7.2
+T3 above a floor | hidden fee, rate, M=3 | 0 | 5,988,395 | 7,749,450 | 9.8
+T2 without a maximum | public fee, M=2 | 0 | 5,321,430 | 5,791,050 | 8.1
+T2 without a maximum | hidden fee, floor, M=3 | 0 | 5,988,272 | 7,749,450 | 9.8
+T2 without a maximum | hidden fee, rate, M=3 | 0 | 6,679,902 | 7,749,450 | 12.4
+T1 | public fee, M=2 | 0 | 4,470,365 | 5,791,050 | 8.5
+T1 | public fee, M=2 | 1 | 4,533,025 | 8,656,740 | 8.5
+T1 | hidden fee, floor, M=3 | 0 | 5,128,431 | 7,749,450 | 10.2
+T1 | hidden fee, floor, M=3 | 1 | 5,191,378 | 10,615,140 | 10.2
+T1 | hidden fee, rate, M=3 | 0 | 6,907,195 | 7,749,450 | 12.8
+T2 within bounds | public fee, M=2 | 0 | 6,008,726 | 5,791,050 | 10.7
+T2 within bounds | hidden fee, floor, M=3 | 0 | 6,679,434 | 7,749,450 | 12.4
+T2 within bounds | hidden fee, rate, M=3 | 0 | 7,374,657 | 7,749,450 | 15.0
+T2 within bounds | hidden fee, rate, M=3 | 2 | 7,476,787 | 13,197,780 | 15.0

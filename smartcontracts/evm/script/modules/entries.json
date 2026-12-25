@@ -5202,28 +5202,6 @@
     "group": "Z"
    },
    {
-    "sel": "24174abc",
-    "sig": "auditorKeyOf(bytes32)",
-    "name": "auditorKeyOf",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes memory _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "35d330fe",
     "sig": "auditorMode()",
     "name": "auditorMode",
@@ -5234,24 +5212,6 @@
     "params": [],
     "names": [],
     "returns": "ZetherTypes.AuditorMode _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
     "ifaces": [
      "IZetherToken"
     ],
@@ -6192,8 +6152,8 @@
     "group": "T"
    },
    {
-    "sel": "5aefe761",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b583226a",
+    "sig": "mtxConfidentialTransfer(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6202,12 +6162,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -6218,8 +6182,8 @@
     "group": "Z"
    },
    {
-    "sel": "42459440",
-    "sig": "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "1a5670a0",
+    "sig": "mtxConfidentialTransfer(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6227,10 +6191,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -6242,8 +6210,8 @@
     "group": "Z"
    },
    {
-    "sel": "daf44d97",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "32942739",
+    "sig": "mtxConfidentialTransferCompact(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6252,12 +6220,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -6268,8 +6240,8 @@
     "group": "Z"
    },
    {
-    "sel": "3624c406",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "d7701f04",
+    "sig": "mtxConfidentialTransferCompact(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6277,10 +6249,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -6292,8 +6268,8 @@
     "group": "Z"
    },
    {
-    "sel": "19107db3",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b0672f70",
+    "sig": "mtxConfidentialTransferSingle(MetaTxLib.UAEnvelope,IZetherToken.ZetherSingle,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6302,12 +6278,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -6318,8 +6298,8 @@
     "group": "Z"
    },
    {
-    "sel": "923dc4c9",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes)",
+    "sel": "34ad43e9",
+    "sig": "mtxConfidentialTransferSingle(IZetherToken.ZetherSingle,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -6327,10 +6307,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -8067,34 +8051,6 @@
     "group": "Z"
    },
    {
-    "sel": "2328ce6c",
-    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
-    "name": "setAuditorKey",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "nonpayable",
-    "guard": "nonReentrant",
-    "params": [
-     "bytes calldata newKey",
-     "uint32 epoch",
-     "bytes calldata pop",
-     "bytes32 chainUid_"
-    ],
-    "names": [
-     "newKey",
-     "epoch",
-     "pop",
-     "chainUid_"
-    ],
-    "returns": "",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "789a7b4b",
     "sig": "setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),bytes32)",
     "name": "setGrant",
@@ -8493,6 +8449,396 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "2328ce6c",
+    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
+    "name": "setAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata newKey",
+     "uint32 epoch",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "newKey",
+     "epoch",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "6e12ed78",
+    "sig": "enrolAuditorKey(bytes,bytes,bytes32)",
+    "name": "enrolAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata key",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "key",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "24174abc",
+    "sig": "auditorKeyOf(bytes32)",
+    "name": "auditorKeyOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, bytes memory key",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
    }
   ],
   "WrappedZetherToken": [
@@ -8725,28 +9071,6 @@
     "group": "Z"
    },
    {
-    "sel": "24174abc",
-    "sig": "auditorKeyOf(bytes32)",
-    "name": "auditorKeyOf",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes memory _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "35d330fe",
     "sig": "auditorMode()",
     "name": "auditorMode",
@@ -8757,24 +9081,6 @@
     "params": [],
     "names": [],
     "returns": "ZetherTypes.AuditorMode _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
     "ifaces": [
      "IZetherToken"
     ],
@@ -9863,8 +10169,8 @@
     "group": "T"
    },
    {
-    "sel": "5aefe761",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b583226a",
+    "sig": "mtxConfidentialTransfer(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9873,12 +10179,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -9889,8 +10199,8 @@
     "group": "Z"
    },
    {
-    "sel": "42459440",
-    "sig": "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "1a5670a0",
+    "sig": "mtxConfidentialTransfer(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9898,10 +10208,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -9913,8 +10227,8 @@
     "group": "Z"
    },
    {
-    "sel": "daf44d97",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "32942739",
+    "sig": "mtxConfidentialTransferCompact(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9923,12 +10237,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -9939,8 +10257,8 @@
     "group": "Z"
    },
    {
-    "sel": "3624c406",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "d7701f04",
+    "sig": "mtxConfidentialTransferCompact(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9948,10 +10266,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -9963,8 +10285,8 @@
     "group": "Z"
    },
    {
-    "sel": "19107db3",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b0672f70",
+    "sig": "mtxConfidentialTransferSingle(MetaTxLib.UAEnvelope,IZetherToken.ZetherSingle,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9973,12 +10295,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -9989,8 +10315,8 @@
     "group": "Z"
    },
    {
-    "sel": "923dc4c9",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes)",
+    "sel": "34ad43e9",
+    "sig": "mtxConfidentialTransferSingle(IZetherToken.ZetherSingle,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -9998,10 +10324,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -12257,34 +12587,6 @@
     "group": "Z"
    },
    {
-    "sel": "2328ce6c",
-    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
-    "name": "setAuditorKey",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "nonpayable",
-    "guard": "nonReentrant",
-    "params": [
-     "bytes calldata newKey",
-     "uint32 epoch",
-     "bytes calldata pop",
-     "bytes32 chainUid_"
-    ],
-    "names": [
-     "newKey",
-     "epoch",
-     "pop",
-     "chainUid_"
-    ],
-    "returns": "",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "789a7b4b",
     "sig": "setGrant(uint8,bytes32,(uint128,uint128,uint128,uint128,uint32,uint64,uint32,bool,bytes32),bytes32)",
     "name": "setGrant",
@@ -13067,6 +13369,396 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "2328ce6c",
+    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
+    "name": "setAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata newKey",
+     "uint32 epoch",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "newKey",
+     "epoch",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "6e12ed78",
+    "sig": "enrolAuditorKey(bytes,bytes,bytes32)",
+    "name": "enrolAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata key",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "key",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "24174abc",
+    "sig": "auditorKeyOf(bytes32)",
+    "name": "auditorKeyOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, bytes memory key",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
    }
   ],
   "NormalPqzToken": [
@@ -29104,28 +29796,6 @@
     "group": "Z"
    },
    {
-    "sel": "24174abc",
-    "sig": "auditorKeyOf(bytes32)",
-    "name": "auditorKeyOf",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes memory _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "35d330fe",
     "sig": "auditorMode()",
     "name": "auditorMode",
@@ -29136,24 +29806,6 @@
     "params": [],
     "names": [],
     "returns": "ZetherTypes.AuditorMode _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
     "ifaces": [
      "IZetherToken"
     ],
@@ -30260,8 +30912,8 @@
     "group": "T"
    },
    {
-    "sel": "5aefe761",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b583226a",
+    "sig": "mtxConfidentialTransfer(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30270,12 +30922,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -30286,8 +30942,8 @@
     "group": "Z"
    },
    {
-    "sel": "42459440",
-    "sig": "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "1a5670a0",
+    "sig": "mtxConfidentialTransfer(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30295,10 +30951,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -30310,8 +30970,8 @@
     "group": "Z"
    },
    {
-    "sel": "daf44d97",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "32942739",
+    "sig": "mtxConfidentialTransferCompact(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30320,12 +30980,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -30336,8 +31000,8 @@
     "group": "Z"
    },
    {
-    "sel": "3624c406",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "d7701f04",
+    "sig": "mtxConfidentialTransferCompact(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30345,10 +31009,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -30360,8 +31028,8 @@
     "group": "Z"
    },
    {
-    "sel": "19107db3",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b0672f70",
+    "sig": "mtxConfidentialTransferSingle(MetaTxLib.UAEnvelope,IZetherToken.ZetherSingle,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30370,12 +31038,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -30386,8 +31058,8 @@
     "group": "Z"
    },
    {
-    "sel": "923dc4c9",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes)",
+    "sel": "34ad43e9",
+    "sig": "mtxConfidentialTransferSingle(IZetherToken.ZetherSingle,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -30395,10 +31067,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -32425,34 +33101,6 @@
     "group": "W"
    },
    {
-    "sel": "2328ce6c",
-    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
-    "name": "setAuditorKey",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "nonpayable",
-    "guard": "nonReentrant",
-    "params": [
-     "bytes calldata newKey",
-     "uint32 epoch",
-     "bytes calldata pop",
-     "bytes32 chainUid_"
-    ],
-    "names": [
-     "newKey",
-     "epoch",
-     "pop",
-     "chainUid_"
-    ],
-    "returns": "",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "095a70d0",
     "sig": "setDenied(bytes32[],bool,bytes32)",
     "name": "setDenied",
@@ -32993,6 +33641,948 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "bdb52834",
+    "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+    "name": "setConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "uint8 taxMode",
+     "uint32 rateMinPpm",
+     "uint32 rateMaxPpm",
+     "bool capped",
+     "uint64 floor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "taxMode",
+     "rateMinPpm",
+     "rateMaxPpm",
+     "capped",
+     "floor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "d7baddee",
+    "sig": "retireConfTaxClass(uint8,bytes32)",
+    "name": "retireConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e78c41e0",
+    "sig": "confTaxClasses()",
+    "name": "confTaxClasses",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IConfidentialTax.ConfTaxClass[] memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "4b1e51b6",
+    "sig": "confTaxClass(uint8)",
+    "name": "confTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass"
+    ],
+    "names": [
+     "taxClass"
+    ],
+    "returns": "IConfidentialTax.ConfTaxClass memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6d7af90f",
+    "sig": "liveTaxClassCount()",
+    "name": "liveTaxClassCount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "df0e7146",
+    "sig": "mtxConfidentialPayWithTax(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "0297f1c5",
+    "sig": "mtxConfidentialPayWithTax(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "dcc86f5c",
+    "sig": "payEnvelope(bytes32,uint8)",
+    "name": "payEnvelope",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint8 role"
+    ],
+    "names": [
+     "entryRef",
+     "role"
+    ],
+    "returns": "bytes memory envelope, uint64 kemVersion",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "f6bd4704",
+    "sig": "taxedCreditAt(bytes32,uint64)",
+    "name": "taxedCreditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "c0a1a2de",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "57443d4f",
+    "sig": "mtxPoolPayWithTax(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,bytes,bytes,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "bytes memory envelopePayee",
+     "bytes memory envelopeTax",
+     "bytes memory splitMemo",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "sigma",
+     "rangeProofs",
+     "envelopePayee",
+     "envelopeTax",
+     "splitMemo",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "97f776d0",
+    "sig": "poolTaxedSpends(uint32,uint32)",
+    "name": "poolTaxedSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "5948a30e",
+    "sig": "poolTaxed(bytes32)",
+    "name": "poolTaxed",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "2328ce6c",
+    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
+    "name": "setAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata newKey",
+     "uint32 epoch",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "newKey",
+     "epoch",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "6e12ed78",
+    "sig": "enrolAuditorKey(bytes,bytes,bytes32)",
+    "name": "enrolAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata key",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "key",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "24174abc",
+    "sig": "auditorKeyOf(bytes32)",
+    "name": "auditorKeyOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, bytes memory key",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -33240,28 +34830,6 @@
     "group": "Z"
    },
    {
-    "sel": "24174abc",
-    "sig": "auditorKeyOf(bytes32)",
-    "name": "auditorKeyOf",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes memory _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "35d330fe",
     "sig": "auditorMode()",
     "name": "auditorMode",
@@ -33272,24 +34840,6 @@
     "params": [],
     "names": [],
     "returns": "ZetherTypes.AuditorMode _p0",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
     "ifaces": [
      "IZetherToken"
     ],
@@ -34544,8 +36094,8 @@
     "group": "T"
    },
    {
-    "sel": "5aefe761",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b583226a",
+    "sig": "mtxConfidentialTransfer(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34554,12 +36104,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -34570,8 +36124,8 @@
     "group": "Z"
    },
    {
-    "sel": "42459440",
-    "sig": "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "1a5670a0",
+    "sig": "mtxConfidentialTransfer(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransfer",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34579,10 +36133,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -34594,8 +36152,8 @@
     "group": "Z"
    },
    {
-    "sel": "daf44d97",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "32942739",
+    "sig": "mtxConfidentialTransferCompact(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34604,12 +36162,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -34620,8 +36182,8 @@
     "group": "Z"
    },
    {
-    "sel": "3624c406",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes)",
+    "sel": "d7701f04",
+    "sig": "mtxConfidentialTransferCompact(IZetherToken.ZetherMulti,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferCompact",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34629,10 +36191,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherMulti calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -34644,8 +36210,8 @@
     "group": "Z"
    },
    {
-    "sel": "19107db3",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "sel": "b0672f70",
+    "sig": "mtxConfidentialTransferSingle(MetaTxLib.UAEnvelope,IZetherToken.ZetherSingle,bytes32,uint8,bytes,IUARegistry.UASig)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34654,12 +36220,16 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata auth"
     ],
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof",
      "auth"
     ],
@@ -34670,8 +36240,8 @@
     "group": "Z"
    },
    {
-    "sel": "923dc4c9",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),bytes)",
+    "sel": "34ad43e9",
+    "sig": "mtxConfidentialTransferSingle(IZetherToken.ZetherSingle,bytes32,uint8,bytes)",
     "name": "mtxConfidentialTransferSingle",
     "decl": "ZetherLayer",
     "kept": false,
@@ -34679,10 +36249,14 @@
     "guard": "nonReentrant",
     "params": [
      "IZetherToken.ZetherSingle calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
      "bytes calldata proof"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorCheck",
      "proof"
     ],
     "returns": "bytes32 _p0",
@@ -37188,34 +38762,6 @@
     "group": "W"
    },
    {
-    "sel": "2328ce6c",
-    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
-    "name": "setAuditorKey",
-    "decl": "ZetherLayer",
-    "kept": false,
-    "mut": "nonpayable",
-    "guard": "nonReentrant",
-    "params": [
-     "bytes calldata newKey",
-     "uint32 epoch",
-     "bytes calldata pop",
-     "bytes32 chainUid_"
-    ],
-    "names": [
-     "newKey",
-     "epoch",
-     "pop",
-     "chainUid_"
-    ],
-    "returns": "",
-    "ifaces": [
-     "IZetherToken"
-    ],
-    "vis": "external",
-    "domain": "zether",
-    "group": "Z"
-   },
-   {
     "sel": "095a70d0",
     "sig": "setDenied(bytes32[],bool,bytes32)",
     "name": "setDenied",
@@ -38140,6 +39686,948 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "bdb52834",
+    "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+    "name": "setConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "uint8 taxMode",
+     "uint32 rateMinPpm",
+     "uint32 rateMaxPpm",
+     "bool capped",
+     "uint64 floor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "taxMode",
+     "rateMinPpm",
+     "rateMaxPpm",
+     "capped",
+     "floor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "d7baddee",
+    "sig": "retireConfTaxClass(uint8,bytes32)",
+    "name": "retireConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e78c41e0",
+    "sig": "confTaxClasses()",
+    "name": "confTaxClasses",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IConfidentialTax.ConfTaxClass[] memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "4b1e51b6",
+    "sig": "confTaxClass(uint8)",
+    "name": "confTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass"
+    ],
+    "names": [
+     "taxClass"
+    ],
+    "returns": "IConfidentialTax.ConfTaxClass memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6d7af90f",
+    "sig": "liveTaxClassCount()",
+    "name": "liveTaxClassCount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "df0e7146",
+    "sig": "mtxConfidentialPayWithTax(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "0297f1c5",
+    "sig": "mtxConfidentialPayWithTax(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "dcc86f5c",
+    "sig": "payEnvelope(bytes32,uint8)",
+    "name": "payEnvelope",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint8 role"
+    ],
+    "names": [
+     "entryRef",
+     "role"
+    ],
+    "returns": "bytes memory envelope, uint64 kemVersion",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "f6bd4704",
+    "sig": "taxedCreditAt(bytes32,uint64)",
+    "name": "taxedCreditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "c0a1a2de",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 auditorUA",
+     "uint8 auditorCheck",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "auditorUA",
+     "auditorCheck",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "57443d4f",
+    "sig": "mtxPoolPayWithTax(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,bytes,bytes,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "bytes memory envelopePayee",
+     "bytes memory envelopeTax",
+     "bytes memory splitMemo",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "sigma",
+     "rangeProofs",
+     "envelopePayee",
+     "envelopeTax",
+     "splitMemo",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "97f776d0",
+    "sig": "poolTaxedSpends(uint32,uint32)",
+    "name": "poolTaxedSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "5948a30e",
+    "sig": "poolTaxed(bytes32)",
+    "name": "poolTaxed",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "2328ce6c",
+    "sig": "setAuditorKey(bytes,uint32,bytes,bytes32)",
+    "name": "setAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata newKey",
+     "uint32 epoch",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "newKey",
+     "epoch",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "6e12ed78",
+    "sig": "enrolAuditorKey(bytes,bytes,bytes32)",
+    "name": "enrolAuditorKey",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes calldata key",
+     "bytes calldata pop",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "key",
+     "pop",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "24174abc",
+    "sig": "auditorKeyOf(bytes32)",
+    "name": "auditorKeyOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, bytes memory key",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "ZetherAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IZetherToken"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherAuditorLib"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -50167,7 +52655,10 @@
    "IGovernance",
    "IRescuable",
    "IZetherToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken",
+   "IConfidentialTax",
+   "IZetherPoolTax"
   ],
   "WrappedZetherRegulatedToken": [
    "IERC5267",
@@ -50184,7 +52675,10 @@
    "IWrappedToken",
    "IZetherToken",
    "IZetherWrappedToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken",
+   "IConfidentialTax",
+   "IZetherPoolTax"
   ],
   "NormalPqzRegulatedToken": [
    "IERC5267",
@@ -50269,6 +52763,9 @@
   "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol",
   "IConfidentialTax": "src/regulated/IRegulatedToken.sol",
   "IPqzTaxedPayment": "src/pqz/IPqzTaxedPayment.sol",
+  "IZetherTaxToken": "src/zether/IZetherTaxToken.sol",
+  "IZetherPoolTax": "src/zether/pool/IZetherPoolTax.sol",
+  "ZetherAuditorLib": "src/zether/ZetherAuditorLib.sol",
   "IPqzPoolTax": "src/pqz/pool/IPqzPoolTax.sol",
   "PqzPoolPayWithTax": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol"

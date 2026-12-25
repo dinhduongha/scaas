@@ -60,7 +60,7 @@ contract RegulatedSkeletonTest is PqzFixture {
     /// Round 3s: + 8, 9 (the lists, any holder; 9 alone on 10-13).
     uint256 constant REG_ROLES =
         (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 21) | (1 << 22) | (1 << 23);
-    uint256 constant REG_CONTRACT_ONLY = (1 << 5) | (1 << 6) | (1 << 7) | (1 << 10) | (1 << 21);
+    uint256 constant REG_CONTRACT_ONLY = (1 << 6) | (1 << 7) | (1 << 10) | (1 << 21);
 
     function setUp() public {
         _stack();
@@ -112,7 +112,7 @@ contract RegulatedSkeletonTest is PqzFixture {
     }
 
     /// Spec §2.1 and bit 22 (CTR-GOV-0020): base | 5-10, 21, 22 (9) or base | 5-7, 9, 10, 21, 22 (13); roles | 5, 6, 7, 10, 21,
-    /// 22; contract-only | 5, 6, 7, 10, 21 (never 22); scalar 1 | 6, 21, 22; delayed relax 5, 6, 7.
+    /// 22; contract-only | 6, 7, 10, 21 (never 5, CTR-GOV-0038; never 22); scalar 1 | 6, 21, 22; delayed relax 5, 6, 7.
     function test_masks() public {
         (uint256 v, uint256 r, uint256 c, uint256 s, uint256 d) =
             new WrappedRegulatedMasks(address(factory), kindArgs(9, address(factory), regArgs())).masks();

@@ -288,6 +288,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
+    // the Zether token's auditor list (ABS-0003 to ABS-0006), no SDK entry point yet (`surface::PLANNED`)
+    ("mtxDisableAuditor", &["gov_router"]),
+    ("mtxEnableAuditor", &["gov_router"]),
+    ("mtxEnrolAuditorKey", &["gov_router"]),
+    ("mtxSetGroupAuditor", &["gov_router"]),
+    ("mtxSetUaAuditor", &["gov_router"]),
+    ("mtxSetUaAuditorGroup", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -312,6 +319,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolSetAspRoot", &["zether"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
+    // zether-tax Z13 (ZTX-0020): Zether's taxed payment, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxConfidentialPayWithTax", &["zether"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
 ];
@@ -344,6 +353,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxCancelOrders",
     "mtxCancelRate",
     "mtxCancelRecovery",
+    "mtxConfidentialPayWithTax",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
     "mtxConfidentialTransferSingle",
@@ -355,9 +365,12 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxDeprecateDex",
     "mtxDeprecateRelease",
     "mtxDeprecateToken",
+    "mtxDisableAuditor",
     "mtxDisableFeature",
     "mtxDisableWrap",
+    "mtxEnableAuditor",
     "mtxEnableFeature",
+    "mtxEnrolAuditorKey",
     "mtxExecute",
     "mtxExecuteRate",
     "mtxExecuteTransfer",
@@ -416,6 +429,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetFeeSplit",
     "mtxSetGrant",
     "mtxSetGuardian",
+    "mtxSetGroupAuditor",
     "mtxSetKycProvider",
     "mtxSetListedOnly",
     "mtxSetMandate",
@@ -429,6 +443,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetTaxRate",
     "mtxSetTaxRecipient",
     "mtxSetTokenKindEnabled",
+    "mtxSetUaAuditor",
+    "mtxSetUaAuditorGroup",
     "mtxSetVerifierFee",
     "mtxSetWrapLimits",
     "mtxSetWrapMember",

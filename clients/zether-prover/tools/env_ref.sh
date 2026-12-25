@@ -19,11 +19,13 @@ P="(0x$G,0x$G,0x$G,0x$G)"
 B1=0x2222222222222222222222222222222222222222222222222222222222222222
 SALT=0x11111111111111111111111111111111
 G1T='(bytes32,bytes32,bytes32,bytes32)'
-echo "transfer_single_call $(cast calldata "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,$G1T,$G1T,$G1T,$G1T,$G1T,$G1T),bytes)" "(5,3,100,$SALT,$B1,$P,$P,$P,$P,$P,$P)" 0xccddee)"
-echo "transfer_multi_call $(cast calldata "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,$G1T,$G1T,$G1T,($G1T,$G1T,$G1T,$G1T)[],bytes),bytes)" "(5,3,100,$SALT,$B1,7,$P,$P,$P,[($P,$P,$P,$P)],0xabcd)" 0xccddee)"
+AUD=0x7777777777777777777777777777777777777777777777777777777777777777
+echo "transfer_single_call $(cast calldata "mtxConfidentialTransferSingle((uint64,uint64,uint256,bytes16,bytes32,$G1T,$G1T,$G1T,$G1T,$G1T,$G1T),bytes32,uint8,bytes)" "(5,3,100,$SALT,$B1,$P,$P,$P,$P,$P,$P)" $AUD 2 0xccddee)"
+echo "transfer_multi_call $(cast calldata "mtxConfidentialTransfer((uint64,uint64,uint256,bytes16,bytes32,uint256,$G1T,$G1T,$G1T,($G1T,$G1T,$G1T,$G1T)[],bytes),bytes32,uint8,bytes)" "(5,3,100,$SALT,$B1,7,$P,$P,$P,[($P,$P,$P,$P)],0xabcd)" $AUD 2 0xccddee)"
 echo "unshield_call $(cast calldata "mtxUnshield((uint64,uint64,uint256,bytes32,$G1T),uint256,bytes32,bytes)" "(5,3,100,0x$G,$P)" 400000 0x0000000000000000000000004444444444444444444444444444444444444444 0xccdd)"
 echo "entry_ref $(cast keccak $(cast abi-encode 'f(bytes32,uint256,bytes32,address,bytes32,uint256)' $(cast keccak SCAAS-ZETHER-ENTRY-V1) 31337 $CUID $TOK 0x5555555555555555555555555555555555555555555555555555555555555555 3))"
 echo "unwrap_binding $(cast keccak $(cast abi-encode 'f(bytes32,address,uint256)' $(cast keccak SCAAS-ZETHER-UNWRAP-V1) 0x4444444444444444444444444444444444444444 1000))"
+echo "auditor_binding $(cast keccak $(cast abi-encode 'f(bytes32,bytes32,uint8)' $(cast keccak SCAAS-ZETHER-AUDITOR-V1) $AUD 2))"
 for s in 'mtxShield(bytes32,uint256)'; do echo "sel $s $(cast sig "$s")"; done
 # ua-mtx-merge T12 (R35, CTR-ZTH-0051): the UA binding and the UAMetaTransaction digest of the merged entries, `from` a padded
 # native id and a derived id; and one UASig with keyData and members (the last parameter of every merged entry).

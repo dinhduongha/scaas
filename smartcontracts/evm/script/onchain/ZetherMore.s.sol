@@ -367,13 +367,19 @@ contract ZetherMore is ZetherE2E {
                     ',"amount":',
                     vm.toString(v),
                     ',"auditorMode":"optional",',
-                    _q("yAud", vm.toString(y))
+                    _auditedBy(y)
                 )
             )
         );
         vm.broadcast(vm.envUint("PRIVATE_KEY"));
         ref = _send(t, out, what);
         _moved(v, v, what);
+    }
+
+    /// @dev The copy under `y`, naming its auditor (ABS-0001).
+    function _auditedBy(bytes memory y) private pure returns (string memory) {
+        bytes32 a = ZetherTypes.UA.unwrap(ZetherTypes.toUA(y));
+        return string.concat(_q("yAud", vm.toString(y)), ",", _q("auditorUA", vm.toString(a)), ',"auditorCheck":0');
     }
 
     /// @dev Does an `AUDITOR` opening of leg 0 of `ref` for `amount` by the key `x` (`zether-cli openDisclosure`) verify?
@@ -596,21 +602,21 @@ contract ZetherMore is ZetherE2E {
                 string.concat(_bindingOf(m), ',"uaSigner":"ecdsa",', _q("yTo", vm.toString(ys[1])), ',"amount":4')
             )
         );
-        _named("UAZetherTransferSingle", m, out, "", string.concat("named single alice -> bob 4", w));
+        _named("UAZetherTransferSingle", m, out, NO_AUDITOR, string.concat("named single alice -> bob 4", w));
         _moved(4, 4, "named single");
         m = _envelope();
         out = _cli(
             "proveTransferMulti",
             _req(t, aAcc, string.concat(',"mode":"compact"', _bindingOf(m), ',"uaSigner":"ecdsa"', _two(3)))
         );
-        _named("UAZetherTransferCompact", m, out, "", string.concat("named Compact M = 2 (bob 3)", w));
+        _named("UAZetherTransferCompact", m, out, NO_AUDITOR, string.concat("named Compact M = 2 (bob 3)", w));
         _moved(3, 3, "named Compact");
         m = _envelope();
         out = _cli(
             "proveTransferMulti",
             _req(t, aAcc, string.concat(',"mode":"bundle"', _bindingOf(m), ',"uaSigner":"ecdsa"', _two(3)))
         );
-        _named("UAZetherTransfer", m, out, "", string.concat("named BUNDLE M = 2 (bob 3)", w));
+        _named("UAZetherTransfer", m, out, NO_AUDITOR, string.concat("named BUNDLE M = 2 (bob 3)", w));
         _moved(3, 3, "named BUNDLE");
         m = _envelope();
         out = _cli(

@@ -107,7 +107,9 @@ abstract contract ZetherFreezeSuite is ZetherRegFixture {
         bytes[3] memory cds;
         cds[0] = _multiTo(to, vs, BAL, carol.ua);
         Tx memory x = _proveTransfer(tok, alice, bob, 10, BAL, carol.ua, 0);
-        cds[1] = abi.encodeWithSelector(_sel(2), _zSingle(x.payload, carol.ua), x.proof);
+        cds[1] = abi.encodeWithSelector(
+            _sel(2), _zSingle(x.payload, carol.ua), _namedAud(_zSingle(x.payload, carol.ua)), 0, x.proof
+        );
         (bytes memory pl, bytes memory pr) = _proveUnshield(tok, alice, 10, BAL, address(0xB0C), carol.ua, 0);
         cds[2] = abi.encodeWithSelector(
             IZetherToken.mtxUnshield.selector, _zBurn(pl, carol.ua), 10, MetaTxLib.pad(address(0xB0C)), pr

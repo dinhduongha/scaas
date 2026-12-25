@@ -2002,6 +2002,19 @@ async fn zether_auditor_choice() {
         sent += 1;
         c.lock().unwrap().nonces.insert(TOKEN.into(), sent as u64); // it landed: the lane is free (OPL-0005)
         assert_eq!(o, want == "omit", "{case}: C_aud = O exactly when omitted");
+        // ABS-0001: the operation names the shared auditor's UA beside its copy, 0 without one
+        let args = signed_by_zether(&c, sent - 1, &p.id(), &k).await["op"]["args"].clone();
+        let ua = if want == "omit" {
+            format!("0x{}", "00".repeat(32))
+        } else {
+            ka.ua.to_ascii_lowercase()
+        };
+        assert_eq!(args["auditorUA"], json!(ua), "{case}");
+        assert_eq!(
+            args["auditorCheck"].to_string().trim_matches('"'),
+            "0",
+            "{case}"
+        );
     }
 }
 

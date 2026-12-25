@@ -6317,7 +6317,10 @@ pub(crate) mod tests {
         // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
         // pqz-tax C7: -> 151, the router's six ops of the confidential tax configuration; C10: -> 152, `UAPqzPayWithTax`
         assert_eq!(
-            n, 152,
+            // zether-tax Z13: -> 153, `UAZetherPayWithTax`
+            // ABS-0003 to ABS-0006: -> 159, the router's six ops of the auditor list
+            n,
+            159,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

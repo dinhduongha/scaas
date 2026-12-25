@@ -86,7 +86,8 @@ contract ConfidentialSelectorsTest is Test {
     }
 
     /// The Zether layer's explicit entries (Appendix X.3); `IZetherToken` has the direct forms only, the signed ones are
-    /// `ZetherLayer`'s, read from `typed_ops.json` in `ZetherTyped.t.sol`.
+    /// `ZetherLayer`'s, read from `typed_ops.json` in `ZetherTyped.t.sol`. ABS-0011: a payment's `auditorUA`, `auditorCheck`
+    /// before the proof.
     function test_zetherExplicitSignaturesPinned() public pure {
         string memory head = "(uint64,uint64,uint256,bytes16,bytes32,";
         string memory single = string.concat(head, G1, ",", G1, ",", G1, ",", G1, ",", G1, ",", G1, ")");
@@ -96,15 +97,15 @@ contract ConfidentialSelectorsTest is Test {
         string memory sig = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
         assertEq(
             IZetherToken.mtxConfidentialTransferSingle.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", single, ",bytes)"))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferSingle(", single, ",bytes32,uint8,bytes)"))))
         );
         assertEq(
             IZetherToken.mtxConfidentialTransfer.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, ",bytes)"))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, ",bytes32,uint8,bytes)"))))
         );
         assertEq(
             IZetherToken.mtxConfidentialTransferCompact.selector,
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, ",bytes)"))))
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, ",bytes32,uint8,bytes)"))))
         );
         assertEq(
             IZetherToken.mtxUnshield.selector,

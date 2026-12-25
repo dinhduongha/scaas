@@ -8,6 +8,7 @@ use crate::confidential::tax_read::Kept;
 use crate::tax::fit::{self, Tables, TaxFit, TaxForm};
 use crate::SdkError;
 use scaas_ua::facade::pqz::{BlobRefusal, FeeBlob, MainBlob, TaxedBlob};
+use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 type W = [u8; 32];
@@ -17,6 +18,12 @@ type Cost = (u64, u64);
 
 /// The entry of the taxed step B.
 pub(crate) const ENTRY: &str = "mtxPoolPayWithTax";
+
+/// The node's job of the taxed step B. It names its `contract`: the Zether pool has an entry of the same name, and the node
+/// refuses a job that names neither (`ENTRY_AMBIGUOUS`, docs/node/job-api.md).
+pub(crate) fn job(token: &str, args: Value) -> Value {
+    json!({"entry": ENTRY, "contract": "pqz", "token": token, "args": args})
+}
 
 /// The operation's other transactions, each by its own measured row.
 #[derive(Clone, Copy, Debug)]

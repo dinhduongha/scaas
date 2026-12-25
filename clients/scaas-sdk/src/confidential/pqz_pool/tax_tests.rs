@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The pool taxed payment's rules over rows, blobs and records of the tests' own.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+#[path = "../../../tests/common/fake_chain.rs"]
+mod fake_chain;
+
 use super::*;
 use crate::tax::fit::TaxFitOffer;
 use crate::{GasBase, GasLine, GasRows};
@@ -288,5 +291,23 @@ fn pool_tax_reads_of_a_page() {
     assert_eq!(
         page_reads((&code, &main), None),
         Err(BlobRefusal::Malformed)
+    );
+}
+
+/// The taxed step B's job names its contract; the same job without it is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_job_names_its_contract() {
+    use scaas_rpc::node::{NodeClient, NodeOutcome};
+    let url = fake_chain::serve(fake_chain::fake()).await;
+    let node = NodeClient::new(scaas_rpc::NodeList::from_urls(&[url]).unwrap()).unwrap();
+    let op = job(&format!("0x{}", "a3".repeat(20)), json!({}));
+    let r = node.submit_op_at(0, 31337, &op).await.unwrap();
+    assert!(matches!(r, NodeOutcome::Queued { .. }), "{r:?}");
+    let mut bare = op;
+    bare.as_object_mut().unwrap().remove("contract");
+    let r = node.submit_op_at(0, 31337, &bare).await.unwrap();
+    assert!(
+        matches!(&r, NodeOutcome::Refused(scaas_rpc::RpcError::NodeRefused { code, .. }) if code == "ENTRY_AMBIGUOUS"),
+        "{r:?}"
     );
 }

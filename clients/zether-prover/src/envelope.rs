@@ -217,6 +217,34 @@ pub fn unwrap_binding(underlying: &[u8; 20], min_out: &[u8; 32]) -> [u8; 32] {
     )
 }
 
+/// The auditor a payment names (ABS-0001) and its check flag (ABS-0015): the call's parameters after the operation's struct.
+/// Both 0 with the auditor copy left out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NamedAuditor {
+    /// `toUA` of the auditor's key.
+    pub ua: [u8; 32],
+    /// 0: on the list; 1: the sender's auditor; 2: the recipients'.
+    pub check: u8,
+}
+
+impl NamedAuditor {
+    /// The binding word of a direct payment with the copy on (ABS-0011), under `ZTX_V1_DIRECT`.
+    pub fn binding(&self) -> [u8; 32] {
+        keccak256(
+            &[
+                keccak256(b"SCAAS-ZETHER-AUDITOR-V1"),
+                self.ua,
+                abi::u256(self.check.into()),
+            ]
+            .concat(),
+        )
+    }
+
+    fn toks(&self) -> [Tok; 2] {
+        [Tok::Word(self.ua), Tok::Word(abi::u256(self.check.into()))]
+    }
+}
+
 pub fn selector(sig: &str) -> [u8; 4] {
     keccak256(sig.as_bytes())[..4].try_into().unwrap()
 }
@@ -363,69 +391,91 @@ pub fn ua_sig_tok(s: &UASig) -> Tok {
     ])
 }
 
-/// Calldata of `mtxConfidentialTransferSingle(ZetherSingle t, bytes proof)` from the prover's packed `payload`
-/// (`head ‖ salt16 ‖ 6 points`): the direct call and, unchanged, the envelope's `data`. The proof alone authorizes the
-/// spend (UA-6).
-pub fn transfer_single_call(payload: &[u8], proof: &[u8], beneficiary: &[u8; 32]) -> Vec<u8> {
-    let mut toks = single_toks(payload, beneficiary);
-    toks.push(Tok::Bytes(proof.to_vec()));
-    call(
-        &format!("mtxConfidentialTransferSingle({},bytes)", single_type()),
-        &toks,
-    )
-}
-
-/// `mtxConfidentialTransferSingle(UAEnvelope e, ZetherSingle t, bytes proof, UASig auth)`: the merged relayed entry (R35);
-/// `env` the eight `UAEnvelope` words.
-pub fn named_transfer_single_call(
-    env: &[Tok],
+/// Calldata of `mtxConfidentialTransferSingle(ZetherSingle t, bytes32 auditorUA, uint8 auditorCheck, bytes proof)` from the
+/// prover's packed `payload` (`head ‖ salt16 ‖ 6 points`): the direct call and, unchanged, the envelope's `data`. The proof
+/// alone authorizes the spend (UA-6).
+pub fn transfer_single_call(
     payload: &[u8],
+    auditor: &NamedAuditor,
     proof: &[u8],
     beneficiary: &[u8; 32],
-    auth: &UASig,
 ) -> Vec<u8> {
-    let mut toks = env.to_vec();
-    toks.extend(single_toks(payload, beneficiary));
-    toks.extend([Tok::Bytes(proof.to_vec()), ua_sig_tok(auth)]);
+    let mut toks = single_toks(payload, beneficiary);
+    toks.extend(auditor.toks());
+    toks.push(Tok::Bytes(proof.to_vec()));
     call(
         &format!(
-            "mtxConfidentialTransferSingle({UA_ENV_TYPE},{},bytes,{UA_SIG_TYPE})",
+            "mtxConfidentialTransferSingle({},bytes32,uint8,bytes)",
             single_type()
         ),
         &toks,
     )
 }
 
-/// Calldata of `mtxConfidentialTransfer` / `…Compact` (`name`) `(ZetherMulti t, bytes proof)` from the packed `payload`.
-pub fn transfer_multi_call(
-    name: &str,
-    payload: &[u8],
-    proof: &[u8],
-    beneficiary: &[u8; 32],
-) -> Vec<u8> {
-    call(
-        &format!("{name}({},bytes)", multi_type()),
-        &[multi_tok(payload, beneficiary), Tok::Bytes(proof.to_vec())],
-    )
-}
-
-/// `{name}(UAEnvelope e, ZetherMulti t, bytes proof, UASig auth)`.
-pub fn named_transfer_multi_call(
-    name: &str,
+/// `mtxConfidentialTransferSingle(UAEnvelope e, ZetherSingle t, bytes32 auditorUA, uint8 auditorCheck, bytes proof, UASig auth)`: the merged relayed entry (R35);
+/// `env` the eight `UAEnvelope` words.
+pub fn named_transfer_single_call(
     env: &[Tok],
     payload: &[u8],
+    auditor: &NamedAuditor,
     proof: &[u8],
     beneficiary: &[u8; 32],
     auth: &UASig,
 ) -> Vec<u8> {
     let mut toks = env.to_vec();
-    toks.extend([
-        multi_tok(payload, beneficiary),
-        Tok::Bytes(proof.to_vec()),
-        ua_sig_tok(auth),
-    ]);
+    toks.extend(single_toks(payload, beneficiary));
+    toks.extend(auditor.toks());
+    toks.extend([Tok::Bytes(proof.to_vec()), ua_sig_tok(auth)]);
     call(
-        &format!("{name}({UA_ENV_TYPE},{},bytes,{UA_SIG_TYPE})", multi_type()),
+        &format!(
+            "mtxConfidentialTransferSingle({UA_ENV_TYPE},{},bytes32,uint8,bytes,{UA_SIG_TYPE})",
+            single_type()
+        ),
+        &toks,
+    )
+}
+
+/// Calldata of `mtxConfidentialTransfer` / `…Compact` (`name`) `(ZetherMulti t, bytes32 auditorUA, uint8 auditorCheck, bytes
+/// proof)` from the packed `payload`.
+pub fn transfer_multi_call(
+    name: &str,
+    payload: &[u8],
+    auditor: &NamedAuditor,
+    proof: &[u8],
+    beneficiary: &[u8; 32],
+) -> Vec<u8> {
+    let [ua, check] = auditor.toks();
+    call(
+        &format!("{name}({},bytes32,uint8,bytes)", multi_type()),
+        &[
+            multi_tok(payload, beneficiary),
+            ua,
+            check,
+            Tok::Bytes(proof.to_vec()),
+        ],
+    )
+}
+
+/// `{name}(UAEnvelope e, ZetherMulti t, bytes32 auditorUA, uint8 auditorCheck, bytes proof, UASig auth)`.
+#[allow(clippy::too_many_arguments)]
+pub fn named_transfer_multi_call(
+    name: &str,
+    env: &[Tok],
+    payload: &[u8],
+    auditor: &NamedAuditor,
+    proof: &[u8],
+    beneficiary: &[u8; 32],
+    auth: &UASig,
+) -> Vec<u8> {
+    let mut toks = env.to_vec();
+    toks.push(multi_tok(payload, beneficiary));
+    toks.extend(auditor.toks());
+    toks.extend([Tok::Bytes(proof.to_vec()), ua_sig_tok(auth)]);
+    call(
+        &format!(
+            "{name}({UA_ENV_TYPE},{},bytes32,uint8,bytes,{UA_SIG_TYPE})",
+            multi_type()
+        ),
         &toks,
     )
 }

@@ -13,12 +13,12 @@ import {nid} from "../helpers/Ids.sol";
 /// no control on, the two lists, `KYC` (one bounded registry call), `KYC` with a list; `mtxTransfer` at fee 0 and with a
 /// fee under the lists. Each figure is pinned (`PIN_*`): a pin moves only with old → new in the commit.
 contract RegulatedGasTest is ListFixture {
-    uint256 constant PIN_PLAIN = 55_789;
-    uint256 constant PIN_LISTS = 60_425;
-    uint256 constant PIN_KYC = 64_802;
-    uint256 constant PIN_KYC_LIST = 69_410;
-    uint256 constant PIN_MTX_LISTS = 100_160; // Part S T3 (pool fields): 100,156 -> 100,160
-    uint256 constant PIN_MTX_FEE_LISTS = 123_645; // Part S T3: 123,641 -> 123,645
+    uint256 constant PIN_PLAIN = 55_836;
+    uint256 constant PIN_LISTS = 60_472;
+    uint256 constant PIN_KYC = 64_849;
+    uint256 constant PIN_KYC_LIST = 69_457;
+    uint256 constant PIN_MTX_LISTS = 100_207; // Part S T3 (pool fields): 100,156 -> 100,160
+    uint256 constant PIN_MTX_FEE_LISTS = 123_692; // Part S T3: 123,641 -> 123,645
     /// T9 (no regulated transfer pin existed before; spec §14's estimates: lists +4.6 k over no control, measured; KYC +9.0 k,
     /// KYC with a list +13.6 k): measured at 298ddc5b, Foundry 1.8.5, the token's frame gas. Stacked gate (3r + 3s + 3t): the
     /// two `mtxExecuteTransfer` rows 97,074 -> 97,075 and 120,471 -> 120,472, from round 3t's two `ConfidentialConfig` fields
@@ -38,7 +38,9 @@ contract RegulatedGasTest is ListFixture {
     /// 5.7.0): every row +2,900, the test's own CALL to the cooled token now charged as a cold account access (3,000 at
     /// Amsterdam, EIP-8038) where Foundry 1.8.5 charged it warm (100); the token's frames are unchanged (52,508 / 33,858 on
     /// both toolchains, `-vvvvv`): 52,889 -> 55,789, 57,525 -> 60,425, 61,902 -> 64,802, 66,510 -> 69,410; 97,256 -> 100,156,
-    /// 120,741 -> 123,641.
+    /// 120,741 -> 123,641. zether-tax ZC (the fixtures' release catalogue grew): every row +47, all of it this contract's own
+    /// frame around the call; the token's frames are unchanged (52,508 / 33,858 before and after, `-vvvvv`): 55,789 -> 55,836,
+    /// 60,425 -> 60,472, 64,802 -> 64,849, 69,410 -> 69,457; 100,160 -> 100,207, 123,645 -> 123,692.
     bool constant PINNED = true;
 
     uint256 nonce;

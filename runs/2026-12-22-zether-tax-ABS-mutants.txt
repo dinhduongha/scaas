@@ -1,0 +1,28 @@
+# ABS mutants at commit d0920d616 (name | outcome | test)
+list-check-dropped | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_disabledBeforeTheLanding\('
+sender-flag-read-as-0 | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_flag1_senderAtEachLevel\('
+taxed-other-side-checked | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorCheck_sides\('
+own-level-skipped | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_auditorOf_order\('
+disabled-entry-in-force | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_auditorOf_order\('
+direct-binding-without-the-flag | killed | forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_direct_bindingWord\('
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABS mutants at commit 3535971d0 (name | outcome | test)
+relayed-single-flag-0 | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_relayed_flag1_single\('
+flag2-first-leg-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_multi_flag2_firstLeg\('
+setter-on-the-relay-list | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_authority_noSetterByRelay\('
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABS mutants at commit 3535971d0 (name | outcome | test)
+relayed-multi-flag-0 | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_relayed_flag1_multi\('
+relayed-compact-flag-0 | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_relayed_flag1_compact\('
+statement-views-off-the-list | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test '^test_statementViews_unlisted_refused\('
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABS mutants at commit 3535971d0 (name | outcome | test)
+transfer-typehash-without-the-flag | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolTyped.t.sol' --match-test '^test_nestedTransferIsUAZetherTransferHash\('
+pool-hidden-deposit-reads-an-assignment | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test '^test_listAndAssignments_notRead\('
+pool-public-deposit-reads-an-assignment | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test '^test_listAndAssignments_notRead\('
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABS mutants at commit 3535971d0 (name | outcome | test)
+pool-hidden-withdraw-reads-an-assignment | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test '^test_listAndAssignments_notRead\('
+pool-ragequit-reads-an-assignment | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test '^test_listAndAssignments_notRead\('
+pool-taxed-payment-reads-an-assignment | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_listAndAssignments_notRead\('
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

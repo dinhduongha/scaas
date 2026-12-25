@@ -354,7 +354,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
 
     /// @dev The receiver of every `…ToUA` function (CTR-UA-0028): the ledger on and a registered SIGNING derived id; a
     ///      native id belongs to the address twin (`UANotRegistered`).
-    function _requireDerivedReceiver(bytes32 to) internal view {
+    function _requireDerivedReceiver(bytes32 to) internal view virtual {
         _uaOn();
         if (UAKinds.inNativeSpace(to)) revert IUALedger.UANotRegistered(to);
         MtxPipelineLib._checkTo(_registry(), to); // the one receiver rule (internal: inlined, no DELEGATECALL)
@@ -381,7 +381,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     }
 
     /// @dev `_uaMove` without the pool refusal: for a shielding layer's own moves into / out of `SHIELD_POOL` (D19).
-    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal {
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal virtual {
         bool fromUA = !UAKinds.inNativeSpace(from);
         bool toUA = !UAKinds.inNativeSpace(to);
         // a native `UA_POOL` side would credit or debit the pool's slot without the ledger (Fable B P3-1, CTR-UA-0018)

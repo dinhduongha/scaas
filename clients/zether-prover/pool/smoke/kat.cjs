@@ -10,4 +10,7 @@ const row = (f) => JSON.parse(fs.readFileSync(path.join(dir, f))).rows.find((r) 
 const [digest, proof] = pool.ragequit17();
 assert.equal("0x" + digest, row("keys.json").digest, "key digest");
 assert.equal("0x" + proof, row("proofs.json").proof, "proof bytes");
+// the taxed credit's link, range proofs and merged check on wasm32 give tax_pool_transcript.json's rows
+const { comment, ...tax } = JSON.parse(fs.readFileSync(path.join(dir, "tax_pool_transcript.json")));
+assert.deepEqual(JSON.parse(pool.taxPoolTranscripts()), tax, "tax_pool_transcript.json");
 console.log("zether-pool wasm32 prover smoke: ok");

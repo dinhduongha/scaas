@@ -21,10 +21,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub const CHAIN_ID: u64 = 31337;
 
-/// How the gateway answers `POST /v1/op`.
 /// A verifier's answer `(status, body)` from its request.
 pub type VerdictFn = fn(&Value) -> (u16, Value);
 
+/// How the gateway answers `POST /v1/op`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Gw {
     Queue,
@@ -670,6 +670,26 @@ pub fn executed_log(contract: &str, digest: &str, n: u64, account: bool) -> Valu
         "transactionHash": format!("0x{}", "ab".repeat(32)), "transactionIndex": "0x0", "logIndex": "0x0", "removed": false})
 }
 
+/// The entries both confidential families name (docs/node/ops.md "shared pool entries", and the taxed payment).
+const SHARED: [&str; 7] = [
+    "mtxConfidentialPayWithTax",
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositPublic",
+    "mtxPoolPayWithTax",
+    "mtxPoolRagequit",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawHidden",
+];
+
+/// Whether the node refuses the job `ENTRY_AMBIGUOUS` (docs/node/job-api.md): a shared entry without `contract`.
+fn ambiguous(body: &str) -> bool {
+    let v: Value = serde_json::from_str(body).unwrap_or_default();
+    v["op"]["contract"].is_null()
+        && v["op"]["entry"]
+            .as_str()
+            .is_some_and(|e| SHARED.contains(&e))
+}
+
 /// Serves `c` on 127.0.0.1:0: JSON-RPC on `/`, the gateway on `/v1/op`. Returns the base URL.
 pub async fn serve(c: Fake) -> String {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -749,6 +769,10 @@ pub async fn serve(c: Fake) -> String {
                                 f(&mut c, &v);
                             }
                             match c.gw {
+                                _ if ambiguous(&text) => (
+                                    422,
+                                    json!({"code": "ENTRY_AMBIGUOUS", "detail": "op.contract"}),
+                                ),
                                 Gw::Queue => (202, json!({"status": "queued", "intent_id": "i1"})),
                                 Gw::Down => (503, json!({"error": "BUSY"})),
                                 Gw::Refuse => {

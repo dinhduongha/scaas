@@ -2090,8 +2090,9 @@ Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcont
   of the contracts' `kat.py` files (`tests/s2_crosscheck.rs`).
 
 In `smartcontracts/vectors/zether/` (cross-language rows): `state.json` (storage words of a token, written by
-`test/zether/ZetherStateVectors.t.sol`) and `auditor_pop.json` (the auditor's proof of possession, written by `zether-cli
-auditor-pop`).
+`test/zether/ZetherStateVectors.t.sol`; its `epochs` section holds the shared auditor's entries and a listed auditor's) and
+`auditor_pop.json` (the auditor's proofs of possession over `AuditorConsent` and `AuditorListConsent`, and the binding word of
+a direct payment that names its auditor; written by `zether-cli auditor-pop`).
 
 The contracts check: a correct vector ⇒ `verifyTransfer/verifyBurn == true`; flipping any bit of proof/statement ⇒
 `false` or revert. Since `n_v = 64` the transfer/disclosure vectors carry a balance of `2^44 + 10^6` and an amount of

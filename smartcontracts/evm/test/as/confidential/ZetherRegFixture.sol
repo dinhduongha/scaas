@@ -8,6 +8,7 @@ import {
     typedDigest,
     multiJson,
     singleJson,
+    F_PAY,
     T_G1,
     T_LEG,
     T_MULTI,
@@ -38,18 +39,24 @@ interface IZetherSigned {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
@@ -269,7 +276,10 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
         returns (bytes memory)
     {
         Tx memory x = _proveMulti(tok, alice, to, vs, bal, ben, _defaultForm(tok));
-        return abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(x.payload, ben), x.proof));
+        return abi.encodeCall(
+            IZetherToken.mtxConfidentialTransfer,
+            (_zMulti(x.payload, ben), _namedAud(_zMulti(x.payload, ben)), 0, x.proof)
+        );
     }
 
     /// The named (signed) call of transfer entry `k` (0-2), `alice`'s proof bound to envelope `e`; the signature by `payer`
@@ -288,11 +298,14 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
         bytes32 d = typedDigest(
             address(tok),
             "UAZetherTransferSingle",
-            _fields(true, "ZetherSingle", '{"name":"proof","type":"bytes"}'),
+            _fields(true, "ZetherSingle", F_PAY),
             string.concat(",", T_G1, ",", T_SINGLE),
-            _msg(e.from, _argsMsg(singleJson(t), x.proof), e)
+            _msg(e.from, _payMsg(singleJson(t), _namedAud(t), 0, x.proof), e)
         );
-        return abi.encodeCall(IZetherSigned.mtxConfidentialTransferSingle, (e, t, x.proof, _auth(e, d, bad)));
+        return
+            abi.encodeCall(
+                IZetherSigned.mtxConfidentialTransferSingle, (e, t, _namedAud(t), 0, x.proof, _auth(e, d, bad))
+            );
     }
 
     function _signedMulti(bool compact, MetaTxLib.UAEnvelope memory e, uint256 bal, bool bad)
@@ -304,8 +317,8 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
         IZetherToken.ZetherMulti memory m = _zMulti(y.payload, _none());
         IUARegistry.UASig memory s = _auth(e, _multiDigest(compact, e, m, y.proof), bad);
         return compact
-            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, m, y.proof, s))
-            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, m, y.proof, s));
+            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, m, _namedAud(m), 0, y.proof, s))
+            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, m, _namedAud(m), 0, y.proof, s));
     }
 
     /// `alice`'s multi transfer of 10 to `bob`, no beneficiary, COMPACT or the default form, bound to `bd`.
@@ -329,9 +342,9 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
         return typedDigest(
             address(tok),
             compact ? "UAZetherTransferCompact" : "UAZetherTransfer",
-            _fields(true, "ZetherMulti", '{"name":"proof","type":"bytes"}'),
+            _fields(true, "ZetherMulti", F_PAY),
             string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
-            _msg(e.from, _argsMsg(multiJson(m), proof), e)
+            _msg(e.from, _payMsg(multiJson(m), _namedAud(m), 0, proof), e)
         );
     }
 

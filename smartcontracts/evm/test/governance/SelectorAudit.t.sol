@@ -589,19 +589,22 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
         string[4] memory faces =
             ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"];
         string memory open = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)";
-        string[7] memory names = [
+        // ZPX-0013: the taxed payment, kinds 10 and 11 only
+        string memory taxed = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)";
+        string[8] memory names = [
             "mtxPoolDepositHidden",
             "mtxPoolDepositPublic",
             "mtxPoolWithdraw",
             "mtxPoolWithdrawHidden",
             "mtxPoolRagequit",
             "mtxPoolSetAspRoot",
-            "poolExclude"
+            "poolExclude",
+            "mtxPoolPayWithTax"
         ];
-        string[7] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)"];
+        string[8] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)", taxed];
         for (uint256 f; f < 4; ++f) {
             AuditRow[] memory rows = _pin(faces[f]);
-            uint256 want = f >= 2 ? 7 : 6;
+            uint256 want = f >= 2 ? 8 : 6;
             uint256 seen;
             for (uint256 i; i < rows.length; ++i) {
                 string memory name = vm.split(rows[i].sig, "(")[0];

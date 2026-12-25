@@ -1,0 +1,6 @@
+# MR mutants at commit 77c74fbbf (name | outcome | test)
+sigma-response-above-r + pool-response-above-r + pool-taxFloor-not-compared + pool-feeRateLo-not-compared + pool-tax-envelope-checked-for-the-payee + pool-named-asp-root-not-checked + pool-delivery-not-checked + pool-credit-epoch-0 + pool-event-without-relayer-and-fee + balance-auditor-epoch-not-recorded + balance-event-counter-0 + balance-sender-not-registered + router-class-floor-0 | killed | echo "exactly the 13 named tests red"; exit $rc
+range-scalar-above-r + pool-minAmt-not-compared + pool-link-epoch-0 + router-fee-floor-0 | killed | echo "exactly the 4 named tests red"; exit $rc
+pool-link-loses-dA | killed | echo "exactly the 1 named tests red"; exit $rc
+pool-delivery-of-leaf-0 | killed | echo "exactly the 1 named tests red"; exit $rc
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

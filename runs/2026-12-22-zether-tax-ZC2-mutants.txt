@@ -1,0 +1,7 @@
+# ZC2 mutants at commit d8094986f (name | outcome | test)
+tax-account-seat | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_creditSeats\('
+fee-payee-seat | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_creditSeats\('
+auditor-key-only-with-copies | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorKeyAsParty_withoutCopies\('
+tax-account-from-the-call | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxToAccount\('
+envelope-flags-swapped | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTaxEffects.t.sol' --match-test '^test_envelopes_toldByFlags\('
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

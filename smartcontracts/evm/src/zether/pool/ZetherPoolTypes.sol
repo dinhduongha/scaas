@@ -25,6 +25,7 @@ library ZetherPoolTypes {
     uint8 internal constant SPEND_WITHDRAW = 1;
     uint8 internal constant SPEND_RAGEQUIT = 2;
     uint8 internal constant SPEND_WITHDRAW_HIDDEN = 3;
+    uint8 internal constant SPEND_PAY_WITH_TAX = 4; // ZPX-0012: a taxed hidden withdraw
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field
@@ -185,5 +186,105 @@ library ZetherPoolTypes {
         IZetherToken.G1 dWa;
         uint32 keyEpoch;
         bytes auditorKey;
+    }
+
+    /// ZPX-0004, ZPX-0010: one leg of a taxed withdraw's credit: `c = v·G + s·Y`, the auditor copy (`O` when left out), the
+    /// Pedersen commitment `v` the range proofs stand on.
+    struct ZetherPoolTaxCreditLeg {
+        IZetherToken.G1 c;
+        IZetherToken.G1 cA;
+        IZetherToken.G1 dA;
+        IZetherToken.G1 v;
+    }
+
+    /// ZPX-0010: a taxed withdraw's credit: one `dW` for the legs, `cCpW` the proof's commitment to their sum; `relayFee`
+    /// all `O` without a fee leg.
+    struct ZetherPoolTaxCredit {
+        IZetherToken.G1 dW;
+        IZetherToken.G1 cCpW;
+        ZetherPoolTaxCreditLeg net;
+        ZetherPoolTaxCreditLeg tax;
+        ZetherPoolTaxCreditLeg relayFee;
+    }
+
+    /// ZPX-0004: a leg's part of the link.
+    struct ZetherPoolTaxSigmaLeg {
+        IZetherToken.G1 a2;
+        IZetherToken.G1 a3;
+        IZetherToken.G1 a4;
+        IZetherToken.G1 a6;
+        uint256 zV;
+        uint256 zT;
+        uint256 zG;
+    }
+
+    /// ZPX-0004, ZPX-0010: the taxed credit's Σ link with the PoK of `cCpW`. The member order is not the transcript's.
+    struct ZetherPoolTaxSigma {
+        IZetherToken.G1 a1;
+        IZetherToken.G1 a5;
+        ZetherPoolTaxSigmaLeg net;
+        ZetherPoolTaxSigmaLeg tax;
+        ZetherPoolTaxSigmaLeg relayFee;
+        uint256 zS;
+        uint256 zR0;
+        uint256 zR1;
+        ZetherPoolOpeningPok pok;
+    }
+
+    /// ZPX-0010: the taxed withdraw's own fields, its member order the typed struct's: the hidden withdraw's words without
+    /// its recipient; the parties (`feePayee` 0 without a fee leg); the terms the payer proved against, equal to the words
+    /// in force; `payId`; each envelope's KEM version (0 without one); the class the payer names.
+    struct ZetherPoolPayWithTax {
+        bytes32 chainUid;
+        bytes32 root;
+        bytes32 aspRoot;
+        bytes32 nullifier;
+        bytes32 changeLeaf;
+        bytes32 wMemo;
+        bytes32 relayer;
+        uint64 fee;
+        uint64 validUntilBlock;
+        bytes32 payee;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        uint32 taxRateLo;
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        uint64 taxCap;
+        uint64 minAmt;
+        uint32 feeRateLo;
+        uint64 feeFloor;
+        bytes32 payId;
+        uint64 kemVersionPayee;
+        uint64 kemVersionTax;
+        uint8 taxClass;
+    }
+
+    /// ZPX-0012: a taxed spend's tax record: `taxClass` 1 to 16 (0: not a taxed spend), which parts it has, the parties, the
+    /// payer's `splitMemo`, and where the envelopes are.
+    struct ZetherPoolTaxRecord {
+        uint8 taxClass;
+        bool feeLeg;
+        bool auditorOn;
+        bool envelopePayee;
+        bool envelopeTax;
+        bytes32 payee;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        bytes32 payId;
+        bytes24 splitMemo;
+        address envelopeData;
+    }
+
+    /// ZPX-0012: one position of `poolTaxedSpends`, and `poolTaxed`'s answer; empty for a spend of another kind.
+    /// `creditRecord` is `Y ‖ c ‖ dW ‖ cA ‖ dA` (640 B) per leg in leg order, with the epoch of the auditor key it was made
+    /// under and that epoch's key (empty under `NONE`); `envelopes` is `envelope ‖ be8(kemVersion)` per present envelope in
+    /// role order, told apart by the record's two flags.
+    struct ZetherPoolTaxedSpend {
+        bytes creditRecord;
+        uint32 keyEpoch;
+        bytes auditorKey;
+        ZetherPoolTaxRecord tax;
+        bytes envelopes;
     }
 }
