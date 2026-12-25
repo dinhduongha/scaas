@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 #[cfg(feature = "store-sqlite")]
 pub mod sqlite;
 #[cfg(all(test, feature = "store-sqlite"))]
-mod tests;
+pub(crate) mod tests;
 
 pub type Store = Arc<dyn Backend>;
 
@@ -513,6 +513,58 @@ pub struct AuditorHold {
     pub proposer: Vec<u8>,
 }
 
+/// ABS-0012, the auditor index (store.md §4): what an `auditor_event` row changes (`kind`, by number), its subject and value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuditorChange {
+    /// An entry of the list: enabled from `eta`, or `None` disabled.
+    Listed([u8; 32], Option<u64>),
+    /// A UA's group (0 none), a UA's own auditor (0 none), a group's auditor (0 none).
+    UaGroup([u8; 32], u32),
+    UaAuditor([u8; 32], [u8; 32]),
+    GroupAuditor(u32, [u8; 32]),
+}
+
+impl AuditorChange {
+    /// `(kind, subject, value, eta)` as stored.
+    pub fn row(&self) -> (i64, Vec<u8>, Vec<u8>, i64) {
+        match *self {
+            Self::Listed(a, eta) => (
+                0,
+                a.into(),
+                vec![eta.is_some().into()],
+                eta.map_or(0, |x| i64::try_from(x).unwrap_or(i64::MAX)),
+            ),
+            Self::UaGroup(ua, g) => (1, ua.into(), g.to_be_bytes().into(), 0),
+            Self::UaAuditor(ua, a) => (2, ua.into(), a.into(), 0),
+            Self::GroupAuditor(g, a) => (3, g.to_be_bytes().into(), a.into(), 0),
+        }
+    }
+}
+
+/// An entry's auditor as the token recorded it, at its event's position. `recorded` false: both record words are 0 (a token without the
+/// list): `auditor` is the shared one of epoch 0 and the entry may carry no auditor copy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+pub struct AuditorEntry {
+    pub auditor: Vec<u8>,
+    pub block: i64,
+    pub log_index: i64,
+    pub entry_ref: Vec<u8>,
+    pub shared: bool,
+    pub auditor_check: i64,
+    pub epoch: i64,
+    pub recorded: bool,
+}
+
+/// One contract's rows of a range: each change at `(block, log_index)`, and the entries.
+#[derive(Debug, Clone, Default)]
+pub struct AuditorRows {
+    pub changes: Vec<(i64, i64, AuditorChange)>,
+    pub entries: Vec<AuditorEntry>,
+}
+
+/// A page of the auditor index holds at most this many rows.
+pub const AUDITOR_PAGE: i64 = 500;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
 pub struct LaneRow {
     pub chain_key: String,
@@ -814,6 +866,41 @@ pub trait Backend: Send + Sync {
 
     /// Drop the hold at the job's final verdict (`dead`, `consumed`, `mined`, `reverted`), with fencing; none is no error.
     async fn release_auditor(&self, chain_key: &str, job_id: i64) -> Result<()>;
+
+    /// ABS-0012: the auditor rows of blocks `from..=to` of each contract, in one transaction with fencing. Every row a contract
+    /// has at `from` or above is taken back first, so a range read again (a reorganisation, a cursor set back) replaces it.
+    async fn index_auditors(
+        &self,
+        chain_key: &str,
+        from: i64,
+        to: i64,
+        rows: &[(Vec<u8>, AuditorRows)],
+    ) -> Result<()>;
+
+    /// The blocks `(from, to)` the index has read of `contract` without a gap; `None`: none. An answer below covers these alone.
+    async fn auditor_line(&self, chain_key: &str, contract: &[u8]) -> Result<Option<(i64, i64)>>;
+
+    /// "The listed auditors" (`group` `None`: the enabled entries with their `eta`; the shared auditor is the token's own view) or
+    /// "members of a group" (the UAs, `eta` 0): `(subject, eta)` in the subject's order, after `after` (empty: from the
+    /// first), at most `limit` (clamped to 1..=[`AUDITOR_PAGE`]).
+    async fn auditor_subjects(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        group: Option<u32>,
+        after: &[u8],
+        limit: i64,
+    ) -> Result<Vec<(Vec<u8>, i64)>>;
+
+    /// "Entries of an auditor", oldest first, after the position `after` (`(-1, -1)`: from the first), `limit` as above.
+    async fn auditor_entries(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        auditor: &[u8],
+        after: (i64, i64),
+        limit: i64,
+    ) -> Result<Vec<AuditorEntry>>;
 
     /// Janitor: job kết thúc với `updated_at < now − job_retention` VÀ `valid_until < now − 86 400`;
     /// `job_event`/`feed_item` cũ hơn `feed_retention`. Trả số dòng job đã xoá.

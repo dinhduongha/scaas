@@ -2224,6 +2224,13 @@ pub fn assemble(
     {
         bail!("BAD_PAYLOAD: args.wrapKind: 0 (zether) or 1 (pqz), the PublicWrapKind number");
     }
+    // ABS-0015: the token refuses any other flag (`BadAuditorCheck`)
+    if pos(&row.fields, "auditorCheck")
+        .and_then(|i| vals[i].as_uint())
+        .is_some_and(|(k, _)| k > U256::from(2))
+    {
+        bail!("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2");
+    }
     if row.contracts == PC {
         tree_shape(row.entry, &row.fields, &vals)?;
     }
@@ -6383,6 +6390,57 @@ mod tests {
         assert_eq!(parties(&op), (all[..2].to_vec(), true), "no fee leg");
         op["args"]["args"]["vNetAuditor"] = json!("0x");
         assert_eq!(parties(&op), (all[..2].to_vec(), false), "the auditor off");
+    }
+
+    /// ABS-0010, ABS-0012: a confidential transfer or taxed row of kind `kind` names its auditor (on PQZ the key version too) and
+    /// `auditorCheck` as fields of their own: the old shape is refused by name and nothing is filled in; a flag above 2 is refused
+    /// (ABS-0015). The rows are the table's own: every row with the flag, `n` of them.
+    fn auditor_job_shape(kind: &'static str, n: usize) {
+        let v = vectors();
+        let named: Vec<&Row> = rows()
+            .iter()
+            .filter(|r| !r.entry.is_empty() && r.contracts.contains(&kind))
+            .filter(|r| pos(&r.fields, "auditorCheck").is_some())
+            .collect();
+        assert_eq!(named.len(), n, "{kind}");
+        for row in named {
+            let good = op_of(row.name, kind, &v).unwrap();
+            Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{}: {e:#}", row.name));
+            let mut fields = vec!["auditorUA", "auditorCheck"];
+            if kind == "pqz" {
+                fields.push("auditorKeyVersion");
+            }
+            for f in fields {
+                let mut old = good.clone();
+                old["args"].as_object_mut().unwrap().remove(f);
+                let e = Op::parse(&old, FEE).unwrap_err().to_string();
+                assert_eq!(e, format!("BAD_PAYLOAD: args.{f}: missing"), "{}", row.name);
+            }
+            for (flag, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
+                let mut j = good.clone();
+                j["args"]["auditorCheck"] = json!(flag);
+                let r = Op::parse(&j, FEE).map(|_| ()).map_err(|e| e.to_string());
+                match ok {
+                    true => assert_eq!(r, Ok(()), "{}: {flag}", row.name),
+                    false => assert_eq!(
+                        r,
+                        Err("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2".into()),
+                        "{}: {flag}",
+                        row.name
+                    ),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn auditor_job_shape_pqz() {
+        auditor_job_shape("pqz", 5);
+    }
+
+    #[test]
+    fn auditor_job_shape_zether() {
+        auditor_job_shape("zether", 4);
     }
 
     /// pay-meta-tax T42 (spec §7.1, C2, Codex #1): `tax_job_signer_is_payer_distinct_payee`, `tax_job_outer_digest_is_job_id`: the

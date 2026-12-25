@@ -2,7 +2,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use alloy::primitives::{Address, B256};
+use alloy::primitives::{keccak256, Address, B256};
 use alloy::providers::Provider;
 use alloy::rpc::types::{Filter, Log};
 use alloy::sol_types::SolEvent;
@@ -13,9 +13,10 @@ use crate::abi::{
     IGovernance, IPqzEvents, IPqzToken, IRegulatedToken, IRelayFeeRouter, IToken, IUALedger,
     IUARegistry,
 };
-use crate::chain::Chain;
+use crate::chain::{Chain, SimError};
 use crate::external_pull::ExternalPull;
 use crate::finality::{next_range, quorum_ok, safe_head, Mode};
+use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend};
 
 const MAX_SPAN: u64 = 1000;
 
@@ -1054,6 +1055,7 @@ pub async fn run(
     chain_key: String,
     router: Option<Address>,
     line: Line,
+    store: crate::store::Store,
 ) {
     let mut drift_due = std::time::Instant::now();
     let (mut health, mut owners) = (PqzHealth::default(), PqzOwners::default());
@@ -1065,6 +1067,7 @@ pub async fn run(
             &line,
             &mut health,
             &mut owners,
+            Some((&*store, &chain_key)),
         )
         .await
         {
@@ -1112,12 +1115,187 @@ pub async fn step_with(
         line,
         &mut PqzHealth::default(),
         &mut PqzOwners::default(),
+        None,
     )
     .await
 }
 
+/// The auditor list's and the entries' events the index reads (ABS-0012); every entry event names its `entryRef` first. A pool
+/// payout's record is not read: its events belong to the pool jobs.
+fn auditor_topics() -> Vec<B256> {
+    use crate::abi::{IAuditorList as L, IPqzEvents as C, IPqzTaxEvents, IZetherTaxEvents};
+    vec![
+        L::AuditorEnrolled::SIGNATURE_HASH,
+        L::AuditorEnabled::SIGNATURE_HASH,
+        L::AuditorDisabled::SIGNATURE_HASH,
+        L::UaAuditorSet::SIGNATURE_HASH,
+        L::UaAuditorGroupSet::SIGNATURE_HASH,
+        L::GroupAuditorSet::SIGNATURE_HASH,
+        C::ConfidentialTransfer::SIGNATURE_HASH,
+        C::ConfidentialTransferMulti::SIGNATURE_HASH,
+        IPqzTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
+        IZetherTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
+    ]
+}
+
+/// The change a list or an assignment event makes; `None`: an entry's event, or one that does not decode.
+fn auditor_change(log: &Log) -> Option<AuditorChange> {
+    use crate::abi::IAuditorList as L;
+    let t = *log.topic0()?;
+    Some(if t == L::AuditorEnrolled::SIGNATURE_HASH {
+        let e = log.log_decode::<L::AuditorEnrolled>().ok()?.inner.data;
+        AuditorChange::Listed(e.auditor.0, Some(e.eta))
+    } else if t == L::AuditorEnabled::SIGNATURE_HASH {
+        let e = log.log_decode::<L::AuditorEnabled>().ok()?.inner.data;
+        AuditorChange::Listed(e.auditor.0, Some(e.eta))
+    } else if t == L::AuditorDisabled::SIGNATURE_HASH {
+        let e = log.log_decode::<L::AuditorDisabled>().ok()?.inner.data;
+        AuditorChange::Listed(e.auditor.0, None)
+    } else if t == L::UaAuditorSet::SIGNATURE_HASH {
+        let e = log.log_decode::<L::UaAuditorSet>().ok()?.inner.data;
+        AuditorChange::UaAuditor(e.ua.0, e.auditor.0)
+    } else if t == L::UaAuditorGroupSet::SIGNATURE_HASH {
+        let e = log.log_decode::<L::UaAuditorGroupSet>().ok()?.inner.data;
+        AuditorChange::UaGroup(e.ua.0, e.group)
+    } else if t == L::GroupAuditorSet::SIGNATURE_HASH {
+        let e = log.log_decode::<L::GroupAuditorSet>().ok()?.inner.data;
+        AuditorChange::GroupAuditor(e.group, e.auditor.0)
+    } else {
+        return None;
+    })
+}
+
+/// Entry `entry_ref`'s auditor and flag from the token's views (ABS-0008): the record in state, never the current auditor.
+/// `None`: no auditor recorded, or a contract without the views. The record never changes once written.
+async fn entry_auditor(
+    chain: &Chain,
+    token: Address,
+    entry_ref: B256,
+    at: (i64, i64),
+) -> anyhow::Result<Option<AuditorEntry>> {
+    use crate::abi::IAuditorList as L;
+    /// A revert is "no such view"; a transport error stops the range, which is read again.
+    fn view<T>(r: Result<T, SimError>) -> anyhow::Result<Option<T>> {
+        match r {
+            Ok(v) => Ok(Some(v)),
+            Err(SimError::Revert(_)) => Ok(None),
+            Err(SimError::Transport(e)) => Err(anyhow::anyhow!("the entry's auditor: {e}")),
+        }
+    }
+    let ua = view(
+        chain
+            .call_view(
+                token,
+                L::entryAuditorUACall {
+                    entryRef: entry_ref,
+                },
+            )
+            .await,
+    )?;
+    let meta = view(
+        chain
+            .call_view(
+                token,
+                L::entryAuditorMetaCall {
+                    entryRef: entry_ref,
+                },
+            )
+            .await,
+    )?;
+    let (Some(ua), Some(meta)) = (ua, meta) else {
+        return Ok(None);
+    };
+    let recorded = !ua.is_zero() || meta.shared || meta.auditorCheck != 0 || meta.epoch != 0;
+    if !recorded {
+        // ABS-0008: on a token created with bit 32 `AUDITOR` two empty words are an entry without an auditor
+        let f = view(chain.call_view(token, L::featuresCall {}).await)?.unwrap_or_default();
+        if f.bit(32) {
+            return Ok(None);
+        }
+    }
+    let auditor = if !ua.is_zero() {
+        ua
+    } else if let Some(a) = view(
+        chain
+            .call_view(
+                token,
+                L::auditorUAOfCall {
+                    entryRef: entry_ref,
+                },
+            )
+            .await,
+    )? {
+        a
+    } else {
+        // Zether answers the key: its UA is `ZetherTypes.toUA`
+        let key = view(
+            chain
+                .call_view(
+                    token,
+                    L::auditorKeyOfCall {
+                        entryRef: entry_ref,
+                    },
+                )
+                .await,
+        )?;
+        match key.filter(|k| !k.is_empty()) {
+            Some(k) => keccak256([&keccak256("scaas.ua.zether-bls12381.v1")[..], &k[..]].concat()),
+            None => B256::ZERO,
+        }
+    };
+    Ok((!auditor.is_zero()).then(|| AuditorEntry {
+        auditor: auditor.to_vec(),
+        block: at.0,
+        log_index: at.1,
+        entry_ref: entry_ref.to_vec(),
+        shared: meta.shared,
+        auditor_check: meta.auditorCheck.into(),
+        epoch: meta.epoch.into(),
+        recorded,
+    }))
+}
+
+/// ABS-0012: the auditor index of blocks `from..=to` of every registered token, written before the client's cursor moves.
+// ponytail: 2 to 4 reads an entry, one after the other; a multicall when a range holds thousands of entries
+async fn index_auditors(
+    chain: &Chain,
+    (store, chain_key): (&dyn Backend, &str),
+    tokens: &[Address],
+    from: u64,
+    to: u64,
+) -> anyhow::Result<()> {
+    let f = Filter::new()
+        .from_block(from)
+        .to_block(to)
+        .address(tokens.to_vec())
+        .event_signature(auditor_topics());
+    let mut rows: Vec<(Vec<u8>, AuditorRows)> = tokens
+        .iter()
+        .map(|t| (t.to_vec(), AuditorRows::default()))
+        .collect();
+    for l in chain.primary().get_logs(&f).await? {
+        let (Some(i), Some(block), Some(log)) = (
+            tokens.iter().position(|t| *t == l.address()),
+            l.block_number.and_then(|b| i64::try_from(b).ok()),
+            l.log_index.and_then(|b| i64::try_from(b).ok()),
+        ) else {
+            continue;
+        };
+        if let Some(c) = auditor_change(&l) {
+            rows[i].1.changes.push((block, log, c));
+        } else if let Some(r) = l.topics().get(1) {
+            let e = entry_auditor(chain, l.address(), *r, (block, log)).await?;
+            rows[i].1.entries.extend(e);
+        }
+    }
+    store
+        .index_auditors(chain_key, from.try_into()?, to.try_into()?, &rows)
+        .await?;
+    Ok(())
+}
+
 /// [`step_with`] keeping the PQZ verifier state (group 3f, [`pqz_health`]) and the line's PQZ key owners ([`flag_duplicate_pqz`])
-/// across ranges.
+/// across ranges, and with `store` the auditor index of this chain key ([`index_auditors`]).
 pub async fn step_health(
     chain: &Chain,
     external_pull: &ExternalPull,
@@ -1125,6 +1303,7 @@ pub async fn step_health(
     line: &Line,
     health: &mut PqzHealth,
     owners: &mut PqzOwners,
+    store: Option<(&dyn Backend, &str)>,
 ) -> anyhow::Result<bool> {
     let nc = external_pull.node_config(chain.number, None).await?;
     // Không token nào đăng ký: không ai lọc được vùng này ⇒ giữ con trỏ (recipe M1), đọc lại khi có token.
@@ -1168,6 +1347,9 @@ pub async fn step_health(
             "quorum not reached; not advancing"
         );
         return Ok(false);
+    }
+    if let Some(s) = store {
+        index_auditors(chain, s, &addrs, from, to).await?;
     }
     let mut events = pqz_key_origin(
         pay_events(
@@ -2250,6 +2432,168 @@ mod tests {
                 Some(format!("{lane:#x}").as_str())
             )
         );
+    }
+
+    /// ABS-0008, ABS-0012: the index takes the list and the assignments from their events and an entry's auditor and flag from the
+    /// entry's record in state: a list entry's UA; a shared one's of its epoch (PQZ `auditorUAOf`, Zether the UA of
+    /// `auditorKeyOf`); two empty words are no auditor on a token with bit 32 and "not recorded" on one without. A range read
+    /// again after a reorganisation takes the first read's rows back.
+    #[tokio::test]
+    async fn auditor_index_reads_the_entries_records() {
+        use crate::abi::{IAuditorList as L, IPqzEvents as C, IPqzTaxEvents, IZetherTaxEvents};
+        use alloy::sol_types::{SolCall, SolValue};
+        const PQZ: Address = Address::repeat_byte(0x70);
+        const ZETHER: Address = Address::repeat_byte(0x71);
+        /// A PQZ token created without bit 32.
+        const PLAIN: Address = Address::repeat_byte(0x72);
+        const A: B256 = B256::repeat_byte(0xa1);
+        const SHARED: B256 = B256::repeat_byte(0x5a);
+        let zether_shared =
+            keccak256([&keccak256("scaas.ua.zether-bls12381.v1")[..], &[7u8; 48]].concat());
+        fn log(token: Address, block: u64, i: u64, d: LogData) -> Value {
+            json!({"address": token, "topics": d.topics(), "data": d.data, "blockNumber": format!("{block:#x}"),
+                "blockHash": B256::repeat_byte(0xb), "transactionHash": B256::repeat_byte(0xe), "transactionIndex": "0x0",
+                "logIndex": format!("{i:#x}"), "removed": false})
+        }
+        fn paid(r: u8) -> LogData {
+            C::ConfidentialTransfer {
+                entryRef: B256::repeat_byte(r),
+                fromUA: B256::ZERO,
+                toUA: B256::ZERO,
+                beneficiary: B256::ZERO,
+                fee: U256::ZERO,
+                sendCounter: 1,
+                blob: Address::ZERO,
+            }
+            .encode_log_data()
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(|r| {
+            let p = &r["params"][0];
+            if r["method"] == "eth_getLogs" {
+                let listed = log(PQZ, 11, 0, L::AuditorEnrolled { auditor: A, eta: 40 }.encode_log_data());
+                // the second read, from block 12: another chain of blocks, one payment
+                if p["fromBlock"] == "0xc" {
+                    return json!({"result": [log(PQZ, 12, 0, paid(2))]});
+                }
+                let multi = C::ConfidentialTransferMulti {
+                    entryRef: B256::repeat_byte(2),
+                    fromUA: B256::ZERO,
+                    beneficiary: B256::ZERO,
+                    fee: U256::ZERO,
+                    sendCounter: 1,
+                    recipients: vec![],
+                    mode: 0,
+                    blob: Address::ZERO,
+                };
+                let taxed = IPqzTaxEvents::ConfidentialPaymentTaxed {
+                    entryRef: B256::repeat_byte(1), fromUA: B256::ZERO, payee: B256::ZERO, taxAccount: B256::ZERO,
+                    feePayee: B256::ZERO, beneficiary: B256::ZERO, fee: U256::ZERO, sendCounter: 1, payId: B256::ZERO, taxClass: 1,
+                    blob: Address::ZERO, feeBlob: Address::ZERO,
+                };
+                let ztaxed = IZetherTaxEvents::ConfidentialPaymentTaxed {
+                    entryRef: B256::repeat_byte(2), fromUA: B256::ZERO, payee: B256::ZERO, taxAccount: B256::ZERO,
+                    feePayee: B256::ZERO, beneficiary: B256::ZERO, fee: U256::ZERO, sendCounter: 1, payId: B256::ZERO, taxClass: 1,
+                };
+                return json!({"result": [
+                    listed,
+                    log(PQZ, 12, 0, L::AuditorDisabled { auditor: A }.encode_log_data()),
+                    log(PQZ, 13, 0, paid(1)),
+                    log(PQZ, 13, 1, multi.encode_log_data()),
+                    log(PQZ, 13, 2, paid(3)),
+                    log(PQZ, 13, 3, taxed.encode_log_data()),
+                    log(ZETHER, 14, 0, ztaxed.encode_log_data()),
+                    log(PLAIN, 15, 0, paid(3)),
+                ]});
+            }
+            let to: Address = p["to"].as_str().unwrap().parse().unwrap();
+            let input = p["input"].as_str().or(p["data"].as_str()).unwrap();
+            let input = alloy::hex::decode(input).unwrap();
+            let entry = input.get(4).copied().unwrap_or_default();
+            let out = match <[u8; 4]>::try_from(&input[..4]).unwrap() {
+                // entry 1: the list's auditor `A`; 2: the shared one; 3: both words empty
+                L::entryAuditorUACall::SELECTOR => (if entry == 1 { A } else { B256::ZERO }).abi_encode(),
+                L::entryAuditorMetaCall::SELECTOR => match entry {
+                    1 => (false, U256::from(2), U256::ZERO).abi_encode(),
+                    2 => (true, U256::from(1), U256::from(4)).abi_encode(),
+                    _ => (false, U256::ZERO, U256::ZERO).abi_encode(),
+                },
+                L::featuresCall::SELECTOR if to == PLAIN => U256::ZERO.abi_encode(),
+                L::featuresCall::SELECTOR => (U256::from(1u8) << 32usize).abi_encode(),
+                L::auditorUAOfCall::SELECTOR if to != ZETHER => SHARED.abi_encode(),
+                L::auditorKeyOfCall::SELECTOR if to == ZETHER => alloy::primitives::Bytes::from(vec![7u8; 48]).abi_encode(),
+                _ => return json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}}),
+            };
+            json!({"result": format!("0x{}", alloy::hex::encode(out))})
+        })
+        .await;
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 296,
+            rpc_urls: vec![url],
+            ..Default::default()
+        };
+        let chain =
+            Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random()).unwrap();
+        let (_t, st) = crate::store::tests::scratch().await;
+        let tokens = [PQZ, ZETHER, PLAIN];
+        let of = |token: Address, ua: B256| {
+            let st = &st;
+            async move {
+                let r = st
+                    .auditor_entries("evm:296", &token[..], &ua[..], (-1, -1), 9)
+                    .await
+                    .unwrap();
+                r.iter()
+                    .map(|e| {
+                        (
+                            e.block,
+                            e.log_index,
+                            e.shared,
+                            e.auditor_check,
+                            e.epoch,
+                            e.recorded,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            }
+        };
+        index_auditors(&chain, (&st, "evm:296"), &tokens, 10, 19)
+            .await
+            .unwrap();
+        let listed = || async {
+            st.auditor_subjects("evm:296", &PQZ[..], None, &[], 9)
+                .await
+                .unwrap()
+        };
+        assert!(listed().await.is_empty(), "disabled at 12");
+        assert_eq!(
+            of(PQZ, A).await,
+            [(13, 0, false, 2, 0, true), (13, 3, false, 2, 0, true)]
+        );
+        assert_eq!(
+            of(PQZ, SHARED).await,
+            [(13, 1, true, 1, 4, true)],
+            "entry 3 has no auditor"
+        );
+        assert_eq!(of(ZETHER, zether_shared).await, [(14, 0, true, 1, 4, true)]);
+        assert_eq!(
+            of(PLAIN, SHARED).await,
+            [(15, 0, false, 0, 0, false)],
+            "not recorded, said so"
+        );
+        assert_eq!(
+            st.auditor_line("evm:296", &PLAIN[..]).await.unwrap(),
+            Some((10, 19))
+        );
+        index_auditors(&chain, (&st, "evm:296"), &tokens, 12, 19)
+            .await
+            .unwrap();
+        assert_eq!(
+            listed().await,
+            [(A.to_vec(), 40)],
+            "the disable was reorganised away"
+        );
+        assert!(of(PQZ, A).await.is_empty());
+        assert_eq!(of(PQZ, SHARED).await, [(12, 0, true, 1, 4, true)]);
     }
 
     /// Merge TODO a (recipe M1 on the EVM indexer): no registered token ⇒ nobody can filter this range, so the

@@ -5045,6 +5045,126 @@ pub(crate) mod tests {
         );
     }
 
+    /// ABS-0007, ABS-0012: on a signed payment of `kind` only `AuditorKeyMoved` with the signed version below the current one is
+    /// final (a key version only grows); a signed version above it, `AuditorNotListed` and `AuditorNotAssigned` go back in the
+    /// queue by name (the same bytes may land once the state flips back) until the job's `validUntil`. A spent nonce is `consumed`
+    /// first, an unread one waits. The holder's own setter keeps `dead` by name.
+    async fn auditor_payment_verdicts(kind: &'static str) {
+        use crate::abi::{decode_revert, IAuditorSetter as A};
+        use crate::guard::{revert_verdict, Verdict};
+        use crate::typed::testkit::{op_of, vectors};
+        use alloy::sol_types::SolError;
+        let ua = B256::repeat_byte(0xa7);
+        let not_listed = A::AuditorNotListed { auditorUA: ua }.abi_encode();
+        let not_assigned = A::AuditorNotAssigned {
+            auditorUA: ua,
+            resolved: B256::repeat_byte(0xb8),
+        }
+        .abi_encode();
+        let moved = |signed: u64, current: u64| {
+            A::AuditorKeyMoved {
+                auditorUA: ua,
+                signedVersion: signed,
+                currentVersion: current,
+            }
+            .abi_encode()
+        };
+        let v = vectors();
+        let work = |name: &str, contract: &'static str| {
+            work_of_op(Some(1), &op_of(name, contract, &v).unwrap(), None)
+                .unwrap()
+                .0
+        };
+        let chain_at = |mtx_nonce: Option<u64>| async move {
+            let (url, _) = fake_evm(Evm {
+                mtx_nonce,
+                ..Default::default()
+            })
+            .await;
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap()
+        };
+        let chain = chain_at(Some(0)).await;
+        let named: Vec<&str> = crate::typed::rows()
+            .iter()
+            .filter(|r| {
+                !r.entry.is_empty()
+                    && r.contracts.contains(&kind)
+                    && r.fields.iter().any(|f| f.1 == "auditorCheck")
+            })
+            .map(|r| r.name)
+            .collect();
+        assert!(named.len() >= 4, "{named:?}");
+        for name in &named {
+            let w = work(name, kind);
+            for (err, want) in [
+                (&not_listed, "AUDITOR_REFUSED: AuditorNotListed("),
+                (&not_assigned, "AUDITOR_REFUSED: AuditorNotAssigned("),
+                (&moved(3, 2), "AUDITOR_KEY_MOVED: AuditorKeyMoved("),
+            ] {
+                let r = revert_verdict(&chain, &w, decode_revert(err)).await;
+                assert!(
+                    matches!(&r, Verdict::Requeue(e) if e.starts_with(want)),
+                    "{name}: {want}: {r:?}"
+                );
+            }
+            let r = revert_verdict(&chain, &w, decode_revert(&moved(2, 13))).await;
+            assert!(
+                matches!(&r, Verdict::Dead(e) if e.starts_with("AUDITOR_KEY_MOVED: AuditorKeyMoved(")),
+                "{name}: {r:?}"
+            );
+            // the job's own shape: never lifted
+            let r = revert_verdict(
+                &chain,
+                &w,
+                decode_revert(&A::BadAuditorCheck { auditorCheck: 3 }.abi_encode()),
+            )
+            .await;
+            assert!(
+                matches!(&r, Verdict::Dead(e) if e.starts_with("BadAuditorCheck(")),
+                "{name}: {r:?}"
+            );
+        }
+        let w = work(named[0], kind);
+        for err in [&not_listed, &moved(2, 13)] {
+            let r = revert_verdict(&chain_at(Some(u64::MAX)).await, &w, decode_revert(err)).await;
+            assert_eq!(r, Verdict::Consumed(None), "the nonce spent");
+            let r = revert_verdict(&chain_at(None).await, &w, decode_revert(err)).await;
+            assert!(
+                matches!(&r, Verdict::Requeue(e) if e.starts_with("mtxNonce: ")),
+                "an unread nonce: {r:?}"
+            );
+        }
+        let w = work("UADisableAuditor", "gov_router");
+        for (err, want) in [
+            (&not_listed, "AuditorNotListed("),
+            (
+                &A::AuditorAlreadyListed { auditorUA: ua }.abi_encode(),
+                "AuditorAlreadyListed(",
+            ),
+            (&A::AuditorGroupZero {}.abi_encode(), "AuditorGroupZero"),
+            (
+                &A::AuditorConsentRequired { auditorUA: ua }.abi_encode(),
+                "AuditorConsentRequired(",
+            ),
+        ] {
+            let r = revert_verdict(&chain, &w, decode_revert(err)).await;
+            assert!(
+                matches!(&r, Verdict::Dead(e) if e.starts_with(want)),
+                "the setter: {r:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn auditor_payment_verdicts_pqz() {
+        auditor_payment_verdicts("pqz").await;
+    }
+
+    #[tokio::test]
+    async fn auditor_payment_verdicts_zether() {
+        auditor_payment_verdicts("zether").await;
+    }
+
     /// The registry's two payment writes (the round 3 class rule's rows), each signed by a UA's key (the bytes are the
     /// contract's to check).
     pub(crate) fn payment_writes() -> [(&'static str, Vec<u8>); 2] {
@@ -9498,6 +9618,25 @@ pub(crate) mod tests {
         .await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         assert!(rpc.lock().unwrap().scopes_asked.iter().all(|s| *s == TOKEN));
+    }
+
+    /// ABS-0012: the scoped-key check asks for the auditor the payment names, never for the token's shared `auditorUA()` (here
+    /// `0xa7…`): the refusal carries the named one.
+    #[tokio::test]
+    async fn auditor_checks_ask_for_the_named_auditor() {
+        let named = format!("{:#x}", B256::repeat_byte(0xc4));
+        let mut j = with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
+        j["op"]["args"]["args"]["vAuditor"] = json!(format!("0x{}", "a1".repeat(32)));
+        j["op"]["args"]["auditorUA"] = json!(named);
+        let e = Evm {
+            scoped_none: true,
+            ..offchain()
+        };
+        let (r, _) = outcomes(e, vec![j], |_| {}).await;
+        assert!(
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.contains(&format!("the auditor {named}")),
+            "{r:?}"
+        );
     }
 
     /// NODE-JOB-0028 (CTR-UA-0043): on a class-3 token the pending-version check reads the scoped records of the token, never the

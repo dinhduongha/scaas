@@ -24,6 +24,12 @@ impl Drop for Tmp {
     }
 }
 
+pub(crate) async fn scratch() -> (impl Drop, SqliteStore) {
+    let t = tmp();
+    let s = SqliteStore::create(&t.url, "test").await.unwrap();
+    (t, s)
+}
+
 fn tmp() -> Tmp {
     let dir = std::env::temp_dir().join(format!(
         "scaas-store-{}-{:016x}",
@@ -174,7 +180,7 @@ async fn migrations_create_identity_and_counters() {
         .fetch_one(&s.pool)
         .await
         .unwrap();
-    assert_eq!(v, "3");
+    assert_eq!(v, "4");
     // reserved namespaces exist (R90; `~node`, T21 L63b)
     let n: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM namespace WHERE name IN ('~gateway', '~mesh', '~dex', '~node')",
@@ -1774,4 +1780,186 @@ async fn bootstrap_imports_mesh_peers_and_policy() {
     .execute(&s.pool)
     .await
     .is_err());
+}
+
+// ------------------------------------------------------------------ the auditor index (ABS-0012)
+
+/// ABS-0012: the three questions, "the listed auditors", "members of a group", "entries of an auditor", over an add, a disable, an
+/// enable again, a regrouping and a reorganisation (a range read again takes its blocks' rows back); each answer paged and
+/// bounded, by chain, contract and nothing else; the line of blocks read, restarted by a gap; a store that lost its lock writes
+/// nothing.
+#[tokio::test]
+async fn auditor_index_answers_after_changes_and_a_reorg() {
+    use AuditorChange::*;
+    let (_t, s) = scratch().await;
+    let (c, other) = (vec![0x70; 20], vec![0x71; 20]);
+    let [a, b, x, y] = [[0xa1; 32], [0xb2; 32], [0x11; 32], [0x12; 32]];
+    let entry = |auditor: [u8; 32], block: i64, log_index: i64| AuditorEntry {
+        auditor: auditor.into(),
+        block,
+        log_index,
+        entry_ref: vec![(block * 10 + log_index) as u8; 32],
+        shared: false,
+        auditor_check: 1,
+        epoch: 0,
+        recorded: true,
+    };
+    let put = |from: i64, to: i64, changes: Vec<(i64, i64, AuditorChange)>, entries| {
+        let rows = vec![(c.clone(), AuditorRows { changes, entries })];
+        let s = &s;
+        async move { s.index_auditors(CHAIN, from, to, &rows).await.unwrap() }
+    };
+    let listed = |after: Vec<u8>, limit: i64| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            s.auditor_subjects(CHAIN, &c, None, &after, limit)
+                .await
+                .unwrap()
+        }
+    };
+    let group = |g: u32| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            let r = s
+                .auditor_subjects(CHAIN, &c, Some(g), &[], 9)
+                .await
+                .unwrap();
+            r.into_iter().map(|x| x.0).collect::<Vec<_>>()
+        }
+    };
+    let entries = |of: [u8; 32], after: (i64, i64), limit: i64| {
+        let (s, c) = (&s, c.clone());
+        async move {
+            let r = s
+                .auditor_entries(CHAIN, &c, &of, after, limit)
+                .await
+                .unwrap();
+            r.iter().map(|e| (e.block, e.log_index)).collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), None);
+    // the add: two auditors, two UAs in group 7, entries of both auditors
+    put(
+        10,
+        19,
+        vec![
+            (11, 0, Listed(b, Some(50))),
+            (11, 1, Listed(a, Some(40))),
+            (12, 0, UaGroup(x, 7)),
+            (12, 1, UaGroup(y, 7)),
+            (12, 2, GroupAuditor(7, a)),
+            (12, 3, UaAuditor(x, b)),
+        ],
+        vec![
+            entry(a, 13, 0),
+            entry(a, 13, 2),
+            entry(b, 13, 1),
+            entry(a, 14, 0),
+        ],
+    )
+    .await;
+    assert_eq!(
+        listed(vec![], 9).await,
+        [(a.to_vec(), 40), (b.to_vec(), 50)]
+    );
+    assert_eq!(listed(vec![], 1).await, [(a.to_vec(), 40)], "a page");
+    assert_eq!(listed(vec![], 0).await.len(), 1, "the limit is clamped");
+    assert_eq!(
+        listed(a.to_vec(), 9).await,
+        [(b.to_vec(), 50)],
+        "the next page"
+    );
+    assert_eq!(group(7).await, [x, y]);
+    assert_eq!(entries(a, (-1, -1), 2).await, [(13, 0), (13, 2)]);
+    assert_eq!(entries(a, (13, 2), 2).await, [(14, 0)], "the next page");
+    assert_eq!(entries(b, (-1, -1), 9).await, [(13, 1)]);
+    // the disable and the regrouping
+    put(
+        20,
+        29,
+        vec![
+            (21, 0, Listed(a, None)),
+            (22, 0, UaGroup(x, 8)),
+            (23, 0, UaGroup(y, 0)),
+        ],
+        vec![entry(b, 25, 0)],
+    )
+    .await;
+    assert_eq!(listed(vec![], 9).await, [(b.to_vec(), 50)]);
+    assert_eq!(
+        (group(7).await.len(), group(8).await),
+        (0, vec![x.to_vec()])
+    );
+    assert_eq!(
+        entries(a, (-1, -1), 9).await.len(),
+        3,
+        "an entry keeps its auditor"
+    );
+    // enabled again
+    put(30, 39, vec![(31, 0, Listed(a, Some(60)))], vec![]).await;
+    assert_eq!(
+        listed(vec![], 9).await,
+        [(a.to_vec(), 60), (b.to_vec(), 50)]
+    );
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((10, 39)));
+    // blocks 22 and above reorganised: `x` stays in group 7, `y` too, `a` is disabled at 21, the entry at 25 is gone
+    put(22, 29, vec![], vec![]).await;
+    assert_eq!(listed(vec![], 9).await, [(b.to_vec(), 50)]);
+    assert_eq!(
+        (group(7).await, group(8).await.len()),
+        (vec![x.to_vec(), y.to_vec()], 0)
+    );
+    assert_eq!(entries(b, (-1, -1), 9).await, [(13, 1)]);
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((10, 29)));
+    // another contract, another chain, group 0
+    assert!(s
+        .auditor_subjects(CHAIN, &other, None, &[], 9)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(s
+        .auditor_subjects("evm:7", &c, None, &[], 9)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(matches!(
+        s.auditor_subjects(CHAIN, &c, Some(0), &[], 9).await,
+        Err(StoreError::Invalid(_))
+    ));
+    // a gap starts the line again
+    put(40, 49, vec![], vec![]).await;
+    assert_eq!(s.auditor_line(CHAIN, &c).await.unwrap(), Some((40, 49)));
+}
+
+#[tokio::test]
+async fn auditor_index_page_is_bounded_and_fenced() {
+    let t = tmp();
+    let s = SqliteStore::create(&t.url, "test").await.unwrap();
+    let c = vec![0x70; 20];
+    let many: Vec<(i64, i64, AuditorChange)> = (0..AUDITOR_PAGE + 1)
+        .map(|i| {
+            let mut a = [0u8; 32];
+            a[24..].copy_from_slice(&i.to_be_bytes());
+            (1, i, AuditorChange::Listed(a, Some(0)))
+        })
+        .collect();
+    let rows = vec![(
+        c.clone(),
+        AuditorRows {
+            changes: many,
+            ..Default::default()
+        },
+    )];
+    s.index_auditors(CHAIN, 1, 1, &rows).await.unwrap();
+    let page = s
+        .auditor_subjects(CHAIN, &c, None, &[], i64::MAX)
+        .await
+        .unwrap();
+    assert_eq!(page.len() as i64, AUDITOR_PAGE);
+    s.drop_lock_for_test();
+    let _b = SqliteStore::open(&t.url, "b").await.unwrap();
+    assert!(matches!(
+        s.index_auditors(CHAIN, 2, 2, &rows).await,
+        Err(StoreError::NotOwner)
+    ));
 }

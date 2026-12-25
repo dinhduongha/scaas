@@ -453,6 +453,44 @@ sol! {
         error AuditorEpochMismatch(uint32 expected, uint32 got);
         error AuditorKeyInvalid();
         error AuditorConsentInvalid();
+        // ABS-0003 to ABS-0015: the list, the assignments and a payment's named auditor
+        error AuditorNotListed(bytes32 auditorUA); error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+        error AuditorAlreadyListed(bytes32 auditorUA); error BadAuditorCheck(uint8 auditorCheck); error AuditorGroupZero();
+        error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+        error AuditorConsentRequired(bytes32 auditorUA); error AuditorAsParty(bytes32 ua); error AuditorKeyAsParty();
+        error AuditorRequired(); error AuditorForbidden(); error AuditorLegsMixed();
+    }
+
+    /// The auditor list's events and the record an entry leaves in state (ABS-0008, ABS-0012), on every confidential kind.
+    /// `auditorUAOf` is PQZ's, `auditorKeyOf` Zether's.
+    #[derive(Debug)]
+    interface IAuditorList {
+        event AuditorEnrolled(bytes32 auditor, uint64 eta);
+        event AuditorEnabled(bytes32 auditor, uint64 eta);
+        event AuditorDisabled(bytes32 auditor);
+        event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
+        event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+        event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
+        function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+        function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+        function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
+        function features() external view returns (uint256);
+    }
+
+    /// PQZ's taxed payment event (PTX-0035).
+    #[derive(Debug)]
+    interface IPqzTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob,
+            address feeBlob);
+    }
+
+    /// Zether's taxed payment event (`IZetherTaxToken`).
+    #[derive(Debug)]
+    interface IZetherTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);
     }
 
     /// `MetaTxLib.UAEnvelope`: a named op's envelope, its eight words inline.
@@ -920,9 +958,9 @@ pub fn supply_cap_refusal(reason: &str) -> Option<(&'static str, bool)> {
         .or_else(|| FINAL.into_iter().find(|n| *n == name).map(|n| (n, false)))
 }
 
-/// A governance error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
+/// A governance (or auditor) error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
 /// parsed whole (`bit: 31` is not bit 3).
-pub fn gov_word(reason: &str, name: &str, key: &str) -> Option<u8> {
+pub fn gov_word<T: std::str::FromStr>(reason: &str, name: &str, key: &str) -> Option<T> {
     let rest = reason
         .strip_prefix(name)?
         .strip_prefix('(')?

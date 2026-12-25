@@ -133,7 +133,25 @@ pub fn row(sel: [u8; 4], contract: &str) -> Option<&'static typed::Row> {
         .find(|r| r.sent == sel && !r.entry.is_empty() && r.contracts.contains(&contract))
 }
 
-/// The parties of a PQZ debit (group 3g, KV-7): its receivers and, with auditor copies, the token's `auditorUA()`; `None` for
+/// `w` is a payment that names its auditor (ABS-0001: the rows with `auditorCheck`), never a setter of the list.
+fn names_auditor(w: &Work) -> Option<&'static typed::Row> {
+    let t = w.typed.as_ref()?;
+    row(w.data.get(..4)?.try_into().ok()?, t.contract)
+        .filter(|r| r.fields.iter().any(|f| f.1 == "auditorCheck"))
+}
+
+/// The auditor of a PQZ debit (ABS-0012): the one the payment names; a pool job names none and has the token's `auditorUA()`.
+async fn auditor_of(chain: &Chain, w: &Work) -> Result<B256, SimError> {
+    match names_auditor(w) {
+        None => chain.call_view(w.to, IPqzToken::auditorUACall {}).await,
+        Some(r) => typed::call_values(r, &w.data)
+            .ok()
+            .and_then(|v| typed::word_of(&typed::arg_of(r, &v, "auditorUA")?.1))
+            .ok_or_else(|| SimError::Revert("BAD_PAYLOAD: no auditorUA".into())),
+    }
+}
+
+/// The parties of a PQZ debit (group 3g, KV-7): its receivers and, with auditor copies, its auditor ([`auditor_of`]); `None` for
 /// any other job.
 async fn pqz_parties(chain: &Chain, w: &Work) -> Result<Option<(Address, Vec<B256>)>, SimError> {
     let Some(t) = w
@@ -146,7 +164,7 @@ async fn pqz_parties(chain: &Chain, w: &Work) -> Result<Option<(Address, Vec<B25
     let registry = chain.call_view(w.to, IUALedger::registryCall {}).await?;
     let mut parties = t.pqz_parties.clone();
     if t.pqz_auditor {
-        parties.push(chain.call_view(w.to, IPqzToken::auditorUACall {}).await?);
+        parties.push(auditor_of(chain, w).await?);
     }
     Ok((registry != Address::ZERO).then_some((registry, parties)))
 }
@@ -295,8 +313,7 @@ async fn three_keys(chain: &Chain, w: &Work) -> Result<(), Refusal> {
         .call_view(w.to, IUALedger::registryCall {})
         .await
         .map_err(|e| tr("registry()", e))?;
-    let auditor = chain
-        .call_view(w.to, IPqzToken::auditorUACall {})
+    let auditor = auditor_of(chain, w)
         .await
         .map_err(|e| tr("auditorUA()", e))?;
     let k = chain
@@ -478,6 +495,25 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // setter's `GrantNotReady(31, …)`); every other auditor refusal stays `dead` by name below
     if reason.starts_with("AuditorNotReady") && auditor_op(&w.data) {
         return Verdict::Requeue(format!("AUDITOR_NOT_READY: {reason}"));
+    }
+    // ABS-0007: of a payment's auditor refusals only a signed key version below the current one is final (a version only grows);
+    // the list or an assignment may flip back and the same bytes land, until `validUntil` or a spent nonce (read above)
+    if names_auditor(w).is_some() {
+        let word = |k| crate::abi::gov_word::<u64>(&reason, "AuditorKeyMoved", k);
+        if let (Some(signed), Some(current)) = (word("signedVersion"), word("currentVersion")) {
+            let named = format!("AUDITOR_KEY_MOVED: {reason}");
+            return if signed < current {
+                Verdict::Dead(named)
+            } else {
+                Verdict::Requeue(named)
+            };
+        }
+        if ["AuditorNotListed(", "AuditorNotAssigned("]
+            .iter()
+            .any(|n| reason.starts_with(n))
+        {
+            return Verdict::Requeue(format!("AUDITOR_REFUSED: {reason}"));
+        }
     }
     // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
