@@ -28,7 +28,7 @@ import {POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
-import {Catalogue, pinned, regArgs, withModules} from "../../helpers/Catalogue.sol";
+import {Catalogue, regArgs, withModules} from "../../helpers/Catalogue.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
@@ -589,9 +589,10 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             (released, ver) = (kind, ver + 1);
             delete faceLibs;
             bytes memory code = _relCode(n);
-            // the env pins every library the face links (its code hash), beside the kind's closure and modules
+            // the env pins every library the face links (its code hash), then the kind's modules (`Catalogue.release`): as many
+            // as the kind's own release. The forge build's closure beside them would name most libraries twice, over `MAX_LIBS`
             Catalogue.release(
-                factory, tk, ver, withModules(pinned(_penv(), tk), faceLibs), code, kind == 13 ? regArgs() : bytes("")
+                factory, tk, ver, withModules(_penv(), faceLibs), code, kind == 13 ? regArgs() : bytes("")
             );
         }
         c.features = (1 << GovernanceBits.PAYABLE) | (kind == 13 ? c.features & ~uint256(0x1F) : 0);
