@@ -258,6 +258,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-IDX-0008](decisions/NODE-IDX-0008.md) | The node keeps and serves the bytes of an `msig`'s member signatures | current | yes |
 | [NODE-IDX-0009](decisions/NODE-IDX-0009.md) | Doorbell: a signed, content-free ping per API key | current | yes |
 | [NODE-IDX-0080](decisions/NODE-IDX-0080.md) | Quorum on one block hash | superseded | no |
+| [NODE-IDX-0010](decisions/NODE-IDX-0010.md) | The node indexes a confidential token's auditors and answers three questions from the index | current | no |
 
 ## 7. Node — Gateway
 

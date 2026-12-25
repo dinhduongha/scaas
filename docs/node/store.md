@@ -133,7 +133,7 @@ manual wallet send also trips it — the right default ([submit-lanes.md#lane-ke
 ## <a id="schema"></a>4. Schema
 
 <a id="schema"></a>Logical schema in SQLite dialect; the per-backend rules above apply. Migrations: `sqlx::migrate!`,
-one directory per backend, `meta.schema_version = '3'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`, BUILT); every implementing change ships one numbered migration per
+one directory per backend, `meta.schema_version = '4'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; both BUILT); every implementing change ships one numbered migration per
 backend directory (`schema_version` + 1). Every key/hash/address column compares **byte-exact** on every backend.
 Nonces are `BIGINT` (i64); adapters refuse values > `i64::MAX` (every family fits: EVM nonce, Cosmos/Aptos sequence,
 Stellar `ledger << 32`, GRAM u32).
@@ -279,6 +279,27 @@ CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_
 -- startup one too), deleted only at the job's final verdict (dead, consumed, mined, reverted)
 CREATE TABLE auditor_hold (chain_key TEXT NOT NULL, job_id BIGINT NOT NULL, token BLOB NOT NULL, pending BLOB NOT NULL,
   proposer BLOB NOT NULL, held_at BIGINT NOT NULL, PRIMARY KEY (chain_key, job_id));
+-- the auditor index (NODE-IDX-0010, ABS-0012; BUILT on SQLite, 0003_auditor_index.sql, schema_version 4). The token's
+-- state is the authority; a row is an aid. No retention: rows are never purged.
+-- auditor_line: the blocks this store has read of a contract without a gap; an answer covers these alone
+CREATE TABLE auditor_line (chain_key TEXT NOT NULL, contract BLOB NOT NULL, from_block INTEGER NOT NULL,
+  to_block INTEGER NOT NULL, PRIMARY KEY (chain_key, contract));
+-- auditor_event: every change of the list and the assignments at its log's position; the current value of a
+-- (kind, subject) is its latest row. kind 0: the list (subject an auditor's UA; value 1 enabled / 0 disabled; eta);
+-- 1: a UA's group (value uint32 big-endian, 0 none); 2: a UA's own auditor; 3: a group's auditor (subject the group,
+-- uint32 big-endian; value 32 bytes, 0 none)
+CREATE TABLE auditor_event (chain_key TEXT NOT NULL, contract BLOB NOT NULL, kind INTEGER NOT NULL, subject BLOB NOT NULL,
+  block INTEGER NOT NULL, log_index INTEGER NOT NULL, value BLOB NOT NULL, eta INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, kind, subject, block, log_index));
+CREATE INDEX auditor_event_value ON auditor_event (chain_key, contract, kind, value, subject);
+CREATE INDEX auditor_event_block ON auditor_event (chain_key, contract, block);
+-- auditor_entry: an entry's auditor and flag as the token recorded them (ABS-0008). recorded 0: both record words are 0
+-- on a token without the list; the auditor is the shared one of epoch 0 and the entry may carry no auditor copy
+CREATE TABLE auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, auditor BLOB NOT NULL, block INTEGER NOT NULL,
+  log_index INTEGER NOT NULL, entry_ref BLOB NOT NULL, shared INTEGER NOT NULL, auditor_check INTEGER NOT NULL,
+  epoch INTEGER NOT NULL, recorded INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, auditor, block, log_index));
+CREATE INDEX auditor_entry_block ON auditor_entry (chain_key, contract, block);
 CREATE TABLE subject_grief (chain_key TEXT NOT NULL, subject TEXT NOT NULL, day TEXT NOT NULL,  -- NODE-LANE-0015, 'YYYY-MM-DD'
   billed_failures INTEGER NOT NULL DEFAULT 0, cost TEXT NOT NULL DEFAULT '0', last_at BIGINT NOT NULL,
   PRIMARY KEY (chain_key, subject, day));                                         -- rows kept 30 d
@@ -375,6 +396,11 @@ CREATE TABLE sponsor_usage (                          -- buckets: day (cost), ho
   cost_reserved TEXT NOT NULL DEFAULT '0',            -- Σ job.sponsor_reserved of live jobs of this day
   PRIMARY KEY (policy_id, bucket));                   -- hour/payer buckets pruned after 48 h, day buckets after 400 d
 ```
+
+<a id="auditor-index-tables"></a>**The auditor index's tables** (`auditor_line`, `auditor_event`, `auditor_entry`; BUILT on
+SQLite, UNAUDITED): what is written, the range read again and the three bounded reads (at most 500 rows a page) are
+[NODE-IDX-0010](indexer-feeds.md#NODE-IDX-0010)'s. A range is written in one transaction with the fencing check. These
+tables hold public chain data only: no key, no ciphertext, no job field.
 
 Per-backend notes: new address/name/bucket columns are byte-exact keys (MySQL lengths: addresses, `contract`,
 `receiver`, `token` 128; `name`, `sponsor_policy` 64; `bucket` 160; `day` 10; `breaker` 40; `order_ref`, `lift_ref`

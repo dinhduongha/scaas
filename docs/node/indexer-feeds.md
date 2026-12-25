@@ -3,7 +3,8 @@
 The indexer turns chain data into **final, quorum-agreed, contiguous ranges** of normalized events and writes them to
 the events feed; job state changes go to the jobs feed. Clients book only from these feeds (nothing is booked before
 finality, [NODE-GEN-0008](README.md#NODE-GEN-0008)). Status: finality gate, ranges ≤ 1 000 blocks, normalization and
-drift on EVM **BUILT** (written to the legacy client sink); store-backed feeds and the event-set quorum on every family
+drift on EVM **BUILT** (written to the legacy client sink); the auditor index **BUILT** on EVM and its read routes
+**SPECIFIED** ([NODE-IDX-0010](#NODE-IDX-0010)); store-backed feeds and the event-set quorum on every family
 **SPECIFIED**.
 
 **Contents**
@@ -17,6 +18,7 @@ drift on EVM **BUILT** (written to the legacy client sink); store-backed feeds a
 5. [Drift and readiness](#5-drift-and-readiness)
 6. [Snapshots](#snapshots)
 7. [Limitations](#limitations)
+8. [Auditor index](#auditor-index)
 
 ## <a id="finality"></a>1. Finality
 
@@ -425,3 +427,82 @@ blocks and can yield again, so anyone can stall the feed cheaply; payments made 
 NEP-366 delegate actions are not seen at all. Relaying is not affected and no funds are lost. Both are one TODO item:
 index the watched receipts themselves, with non-final transactions parked
 ([near.md limitations](../networks/near.md#limitations)).
+
+## <a id="auditor-index"></a>8. Auditor index
+
+<a id="auditor-index"></a><a id="NODE-IDX-0010"></a>**NODE-IDX-0010** — **The node indexes a confidential token's auditor
+list, its assignments and each entry's auditor, and answers three questions from that index.** Status: the index **BUILT**
+on EVM (`scaas-node/src/indexer.rs` `index_auditors`, node store v4, [store.md](store.md#auditor-index-tables); tests
+`auditor_index_reads_the_entries_records`, `auditor_index_answers_after_changes_and_a_reorg`,
+`auditor_index_page_is_bounded_and_fenced`), **UNAUDITED**; the read routes **SPECIFIED** (the store's three queries exist
+and nothing serves them). The rule it serves is the auditor-by-sender spec's
+[ABS-0012](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0012): the list has no enumeration in state, so "the
+listed auditors", "members of a group" and "entries of an auditor" are answered from an index of the events. The token's
+state is the authority and a row is an aid: the node never chooses an auditor, decrypts nothing and reads no ciphertext for
+this index ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+
+**What the index reads** (BUILT), for every registered token of the chain, in each range the indexer delivers, written in
+one store transaction before the client's cursor moves:
+
+- **The list and the assignments, from their events:** `AuditorEnrolled(auditor, eta)` and `AuditorEnabled(auditor, eta)`
+  (the auditor enabled from `eta`), `AuditorDisabled(auditor)`, `UaAuditorSet(ua, auditor)`, `UaAuditorGroupSet(ua, group)`,
+  `GroupAuditorSet(group, auditor)`. Every change is kept at its log's position; the value of a subject is its latest row.
+- **An entry's auditor and flag, from the entry's record in state, never from the current auditor**
+  (ABS-0008): for each `ConfidentialTransfer`, `ConfidentialTransferMulti` and `ConfidentialPaymentTaxed` (PQZ and Zether)
+  the node calls `entryAuditorUA(entryRef)` and `entryAuditorMeta(entryRef)`. A list entry is recorded under its UA; an
+  entry of the shared auditor under the shared auditor of its recorded epoch (PQZ `auditorUAOf(entryRef)`; Zether the UA
+  of `auditorKeyOf(entryRef)`). Two empty words on a token created with bit 32 are an entry with no auditor: no row. On a
+  token without the list (no bit 32) two empty words give a row with `recorded = false` under the shared auditor of epoch
+  0; such an entry may carry no auditor copy. A token without these views gives no rows.
+- **Not read:** a pool payout's record (ABS-0009: pools keep the shared auditor; its index comes with the pool jobs).
+- **The blocks covered.** Per token the index keeps one line `(from_block, to_block)`: the blocks it has read without a gap.
+  A range that starts past `to_block + 1` starts the line again at its own first block: what lies before a gap is not known
+  to be complete. A node started after a token's first list event covers only the blocks from its start on; an earlier
+  history needs the indexer's cursor set back.
+- **A range read again** (a reorganisation under a soft finality rule, a cursor set back) first takes back every row of
+  the token at or above its first block, in the same transaction, so the index holds one reading of each block.
+- **Retention:** none. Rows are never purged: an old entry stays findable for as long as the store lives.
+
+**The read routes** (SPECIFIED), on the gateway listener, under the gateway's auth mode, its concurrency limit and its
+error contract ([NODE-GW-0006](gateway.md#NODE-GW-0006)):
+
+| Route | Answers | `items`, in order | Cursor |
+|---|---|---|---|
+| `GET /v1/auditors/{chain_key}/{token}/listed?after=&limit=` | the enabled entries of the list | `{"auditor_ua", "eta"}` by `auditor_ua` ascending | `after`: the last `auditor_ua` of the page before |
+| `GET /v1/auditors/{chain_key}/{token}/groups/{group}/members?after=&limit=` | the UAs whose group is `group` | `{"ua"}` by `ua` ascending | `after`: the last `ua` of the page before |
+| `GET /v1/auditors/{chain_key}/{token}/entries/{auditor_ua}?after_block=&after_log_index=&limit=` | the entries recorded to that auditor | `{"entry_ref", "block", "log_index", "shared", "auditor_check", "epoch", "recorded"}`, oldest first | `after_block` and `after_log_index`: the last item's, both or neither |
+
+Every answer is `{"chain_key", "token", "from_block", "to_block", "items": [...]}`:
+
+- **Named fields.** `auditor_ua`, `ua` and `entry_ref` are `0x` and 64 hex digits; `token` is the token's address; `group`
+  is a decimal `uint32` above 0 (no UA belongs to group 0); `eta` is the time, in unix seconds, from which the entry is
+  enabled; `block`, `log_index` and `epoch` are JSON numbers; `shared` and `recorded` are booleans; `auditor_check` is 0, 1
+  or 2 (ABS-0015). No field packs two values, and no hex bundle is taken or given.
+- **The page bound.** `limit` is 1 to 500; absent, or above 500, it is 500. A page shorter than `limit` is the last one;
+  the next page is asked with the last item's key. There is no total and no count.
+- **The block the answer covers.** `from_block` and `to_block` are the token's line, read in the store transaction that
+  reads the page: the answer states the list, the assignments or the entries as of the end of `to_block`, and knows nothing
+  below `from_block`. `to_block` is the last block of a range the indexer delivered, final under the chain's finality rule
+  ([NODE-IDX-0002](#NODE-IDX-0002)). Pages of one read may carry different `to_block`; a reader that needs one block's
+  state reads again from the first page when it moves.
+- **What an answer is not.** An item of `listed` whose `eta` is later than the chain's time is enrolled and not yet on the
+  list (ABS-0003). The shared auditor is not an item unless it also has an enabled entry: it is the token's own view
+  (`auditorState()`). `members` lists a group's UAs, not the auditor each resolves to: an assignment to a disabled auditor
+  is skipped by the token's `auditorOf(ua)`, not by this index. The index is a list of where to look: a reader checks an
+  item against the token's views (`auditorListed`, `uaAuditorState`, `groupAuditor`, `entryAuditorUA`,
+  `entryAuditorMeta`) under its own node list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) before it relies on it,
+  and an auditor's reader takes the entry's record as ABS-0008 states it, never from this route. A node that leaves an
+  item out cannot be caught from this route alone: completeness is the reader's own read of the events.
+- **Who may read.** Any caller the gateway's listener admits; there is no namespace, no token subset and no entitlement per
+  auditor or per UA. ABS-0007 and ABS-0012 restrict no reader, and the route gives nothing the chain does not: the list,
+  every assignment (`UaAuditorSet`, `UaAuditorGroupSet`, `GroupAuditorSet`) and every entry's auditor
+  (`entryAuditorUA`, `entryAuditorMeta`) are public events and unkeyed views of the token.
+- **Refusals, by name, zero store reads before the first two:** `UNKNOWN_CHAIN`; `TOKEN_NOT_SERVED` (not a registered
+  token of the chain); `BAD_PAYLOAD` (a malformed id or cursor, one cursor field of the two, `group` 0, a `limit` that is
+  no positive number); `404 NOT_INDEXED` (the index holds no line of the token: no block of it was read, so an empty
+  page would say nothing); `503 SUBMIT_BUSY` (the store does not answer).
+
+Tests (the build's): each route answers the store's query with its line; a second page starts after the first's last key
+and a page of 501 is 500; `limit` 0 and a cursor of one field are `BAD_PAYLOAD`; a token with no line is `NOT_INDEXED`,
+beside one with a line and no rows, which is an empty page; an unregistered token is refused with zero store reads; after
+a range is read again the taken-back rows are gone from the answer.

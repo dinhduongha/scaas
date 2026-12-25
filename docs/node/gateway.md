@@ -108,6 +108,7 @@ answers the highest generation's row.
 | `GET /v1/intents/{intent_id}` (BUILT for `/v1/ops` rows, plan T28; EVM door rows with NODE-GW-0011 and `consumed_kind` SPECIFIED) | the `~gateway` job: `{"intent_id", "state", "consumed_kind"?, "tx_hash"?, "updated_at"}` | **only for gateway-origin rows**: rows from peers or from the job API (incl. private-chain intents) answer 404, the same as unknown or expired ids |
 | `POST /v1/dex/orders`, `…/cancel`, `…/cancel-all`; `GET /v1/dex/{markets,depth,trades,ticker,orders}` (`GET /v1/dex/orders?maker=`), `GET /v1/dex/exchanges/{ref}` (SPECIFIED) | [dex-venue.md#routes](dex-venue.md#routes) | managed markets add `NOT_ELIGIBLE {reason}`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`, `PAUSED`, `ATTESTATION_SHORTER`; mesh `route_order` ⇒ `MANAGED_LOCAL` ([dex-venue.md#managed-markets](dex-venue.md#managed-markets)) |
 | `GET /v1/dex/depth?scope=network`, `GET /v1/dex/homes` | network depth and DEX homes ([dex-venue.md#gossip](dex-venue.md#gossip)) | — |
+| `GET /v1/auditors/{chain_key}/{token}/listed`, `…/groups/{group}/members`, `…/entries/{auditor_ua}` (SPECIFIED) | a token's listed auditors, a group's members, an auditor's entries, from the auditor index, with the blocks covered | [NODE-IDX-0010](indexer-feeds.md#NODE-IDX-0010) |
 
 `POST /v1/ops` (the non-EVM families; BUILT, plan T28: `scaas-node/src/gateway.rs` `post_ops`, the lanes' queue
 `external_pull::OwnQueue`; tests `ops_accept_checks_in_order_each_by_its_code`, `a_client_digest_other_than_the_nodes_is_bad_payload`,
