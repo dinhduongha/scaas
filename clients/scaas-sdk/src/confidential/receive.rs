@@ -628,7 +628,9 @@ pub(crate) async fn change<F: Receives>(
     f: impl Fn(F::List) -> Result<F::List, SdkError>,
 ) -> Result<F::List, SdkError> {
     replace(at, &list_name::<F>(), |was| {
-        let was = was.map(|t| opened::<F, _>(h, pair, F::LIST.0, t)).transpose()?;
+        let was = was
+            .map(|t| opened::<F, _>(h, pair, F::LIST.0, t))
+            .transpose()?;
         let next = f(was.unwrap_or_default())?;
         let sealed = F::seal_record(h, pair, F::LIST.0, &json_bytes(&next)?)?;
         Ok((sealed, next))
@@ -672,10 +674,7 @@ fn publishes<F: Receives>(
     F::publishes(list, &p)
 }
 
-async fn plan<F: Receives>(
-    call: AnonReceiveCall,
-    me: &Me<'_, F>,
-) -> Result<Plan<F>, SdkError> {
+async fn plan<F: Receives>(call: AnonReceiveCall, me: &Me<'_, F>) -> Result<Plan<F>, SdkError> {
     use AnonReceiveCall as C;
     let (req, version) = (me.req, me.req.version);
     let (ua, (uid, token)) = (me.ua, me.pair);
@@ -1117,6 +1116,7 @@ fn refused(e: &SdkError) -> bool {
         SdkError::KemKeyNotOwn
             | SdkError::KemVersionDedicated
             | SdkError::KemDedicationsUnconfirmed
+            | SdkError::PayoutBundleNotCurrent
             | SdkError::Argument
             | SdkError::SubmitPathNone
     )
@@ -1246,10 +1246,7 @@ async fn published_reads(
         while let Some(prev) = next.last_chunk::<20>().filter(|p| **p != [0; 20]) {
             // no write makes a structure its own ancestor: a node's answer alone does
             if seen.contains(prev) {
-                return Err(malformed(
-                    at,
-                    "a cycle of msig structures",
-                ));
+                return Err(malformed(at, "a cycle of msig structures"));
             }
             seen.push(*prev);
             next = r.code(*prev).await?;
@@ -1326,7 +1323,8 @@ pub(crate) async fn published(
     let r = got.value.ok_or(SdkError::AnonRequestNone)?;
     let words: Vec<_> = r.words.iter().map(|(s, w)| [hex(s), hex(w)]).collect();
     let code: Vec<_> = r.code.iter().map(|(a, c)| [hex(a), hex(c)]).collect();
-    let body = json!({"words": words, "code": code, "payee": hex(&payee), "seq": r.seq, "agreed": agreed});
+    let body =
+        json!({"words": words, "code": code, "payee": hex(&payee), "seq": r.seq, "agreed": agreed});
     Ok((uid, r, body))
 }
 

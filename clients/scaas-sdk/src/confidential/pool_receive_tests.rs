@@ -19,12 +19,15 @@ use crate::confidential::pool_read::tests::{
 };
 use crate::confidential::pool_store::by_id::{reader, shelf};
 use crate::confidential::pool_store::{open_set, put, Scope};
-use crate::confidential::receive::{confirmed, list_slot, owed_name, AnonReceiveStep, Facts, Pending};
+use crate::confidential::receive::{
+    confirmed, list_slot, owed_name, AnonReceiveStep, Facts, Pending,
+};
 use crate::confidential::words::{add, be, map_slot, pad};
 use crate::op::KeyRef;
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
+use std::sync::Mutex;
 use zeroize::Zeroizing;
 
 const PASS: &str = "river-otter-7 ünï";
@@ -341,7 +344,7 @@ impl R {
     }
 
     /// A new process: what the memory of this one held is gone.
-    fn restart(&self) {
+    pub(crate) fn restart(&self) {
         confirmed(&self.s).clear();
     }
 }
@@ -412,7 +415,10 @@ async fn first_receive_holds_nothing_signed() {
     assert_eq!(crate::op::state::rows(&t.s).await.unwrap().len(), 1);
     let me_req = t.req(1);
     let me = Me::<Zether>::of(&t.s, &me_req).await.unwrap();
-    let sealed = get(&me.ua_at, &owed_name::<Zether>(&group)).await.unwrap().unwrap();
+    let sealed = get(&me.ua_at, &owed_name::<Zether>(&group))
+        .await
+        .unwrap()
+        .unwrap();
     let o = Zether::open_record(&me.h, &me.pair, Zether::OWED, &sealed).unwrap();
     let o = std::str::from_utf8(&o).unwrap();
     assert!(!o.contains("signature") && !o.contains("confirm"), "{o}");
@@ -691,12 +697,7 @@ impl R {
             out.extend(be(0));
             out
         };
-        blob(
-            &self.c,
-            &map_slot(&self.ua, &be(6)),
-            0x61,
-            &abi(&key_data),
-        );
+        blob(&self.c, &map_slot(&self.ua, &be(6)), 0x61, &abi(&key_data));
         let r = me.record(kept.version).unwrap();
         let sig = standalone::sign_kem(&self.s, &me.signer, &self.seed, &r).await;
         let of = map_slot(&family, &map_slot(&self.ua, &be(27)));

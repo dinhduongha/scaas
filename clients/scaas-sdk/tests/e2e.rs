@@ -3122,10 +3122,10 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     };
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
-    use scaas_sdk::confidential::receive::AnonReceiveRequest;
     use scaas_sdk::confidential::pool_withdraw::{
         ZetherAnonLeg, ZetherAnonWithdraw, ZetherAnonWithdrawHidden,
     };
+    use scaas_sdk::confidential::receive::AnonReceiveRequest;
     use scaas_sdk::confidential::{
         ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest, ZetherBalanceRequest,
         ZetherRollOver, ZetherShield,
@@ -3179,6 +3179,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         dedicate: None,
         unnamed_key: false,
         no_republication: false,
+        hidden_payout: false,
         payer: Some(key0(&seed)),
     });
     let plan = asked.await.unwrap();

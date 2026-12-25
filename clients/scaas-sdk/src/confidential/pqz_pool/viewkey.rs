@@ -382,7 +382,11 @@ impl PqzAnonViewKey {
             .clone()
     }
 
-    pub(super) fn request(&self, token: String, asp: Option<PqzAnonAspLists>) -> PqzAnonScanRequest {
+    pub(super) fn request(
+        &self,
+        token: String,
+        asp: Option<PqzAnonAspLists>,
+    ) -> PqzAnonScanRequest {
         PqzAnonScanRequest {
             seed: self.scope.seed.clone(),
             ua: self.scope.ua.clone(),

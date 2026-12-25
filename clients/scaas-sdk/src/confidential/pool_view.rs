@@ -5,8 +5,8 @@
 //! takes one, so the refusal is its type's. A handle lives in this process; its notes are kept in the store of the set it
 //! was imported beside. UNAUDITED.
 use super::pool::{on_handle, open_set, spend, view_import, Door};
-use super::pool_dedications::{self as dedications, Held, Listed};
 use super::pool_dedications::ZetherAnonVersionUse;
+use super::pool_dedications::{self as dedications, Held, Listed};
 use super::pool_notes::{
     import_view, notes_view, scan_view, view_shelf, ZetherAnonNote, ZetherAnonNotes,
     ZetherAnonScanRequest,

@@ -7,9 +7,9 @@ use super::pool_dedications::{self as dedications, Held, Listed, ZetherAnonVersi
 use super::pool_notes::{open, scanned_k, seal};
 use super::pool_store::{get, replace, Name, Shelf, Zether};
 use super::receive::{
-    self, facts, group_id, next, owes, prepare, quote, resume, submit,
-    AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest,
-    AnonReceiveTerm, AnonReceived, Me, Pair, Publishes, Receives,
+    self, facts, group_id, next, owes, prepare, quote, resume, submit, AnonDedication, AnonOwed,
+    AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest, AnonReceiveTerm,
+    AnonReceived, Me, Pair, Publishes, Receives,
 };
 use super::words::W;
 use crate::op::{hex, unhex, SubmitQuote};
@@ -325,8 +325,7 @@ impl super::Confidential {
         &self,
         req: AnonReceiveRequest,
     ) -> Result<Arc<AnonReceive>, SdkError> {
-        self.receive(AnonReceiveCall::PublishRequest, req)
-            .await
+        self.receive(AnonReceiveCall::PublishRequest, req).await
     }
 
     async fn receive(

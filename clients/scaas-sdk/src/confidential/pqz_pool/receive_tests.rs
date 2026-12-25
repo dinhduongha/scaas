@@ -12,14 +12,12 @@ use super::super::pages::abi::*;
 use super::super::viewkey::{PqzAnonTier, PqzAnonViewScope};
 use super::*;
 use crate::confidential::pool_read::tests::fake_chain::{hash_of, keccak_hex, Fake};
-use crate::confidential::pool_read::tests::{
-    publish_in, put as put_word, FACTORY, REGISTRY,
-};
+use crate::confidential::pool_read::tests::{publish_in, put as put_word, FACTORY, REGISTRY};
 use crate::confidential::pool_receive::tests::{blob, code, code_at, kem, R};
 use crate::confidential::pool_shelf::{open_set, put};
 use crate::confidential::pqz::ns;
 use crate::confidential::receive::list_slot;
-use crate::confidential::words::{add, be, map_slot, rec_slot};
+use crate::confidential::words::{add, be, map_slot, pad, rec_slot};
 use alloy::sol_types::SolCall;
 use scaas_ua::facade::pqz_ffi::stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
 
@@ -115,8 +113,8 @@ impl P {
     }
 
     async fn confirm(&self, entries: Vec<AnonDedication>) -> &'static str {
-        let r = self.api().pqz_anon_dedications_confirm(self.req(1), entries);
-        code(r.await)
+        let api = self.api();
+        code(api.pqz_anon_dedications_confirm(self.req(1), entries).await)
     }
 
     async fn asks(&self, r: AnonReceiveRequest) -> &'static str {
@@ -174,8 +172,8 @@ async fn first_receive_steps_and_a_dedicated_version_1() {
     let t = P::new().await;
     t.lists(&t.other, &[1]);
     let mut there = t.entry(1);
-    let uid = |p: &str| t.s.chain(p).unwrap().chain_profile.chain_uid.clone();
-    there.chain_uid = uid("other");
+    let chain = t.s.chain("other").unwrap();
+    there.chain_uid = chain.chain_profile.chain_uid.clone();
     assert_eq!(t.confirm(vec![there]).await, "Ok");
     assert_eq!(t.kem_asks(t.req(1)).await, "KemVersionDedicated");
     assert_eq!(t.asks(t.req(1)).await, "KemVersionDedicated");
@@ -231,7 +229,10 @@ async fn a_restored_wallet_waits_for_its_confirmation() {
     let t = P::new().await;
     t.lists(&t.c, &[1, 7]);
     assert_eq!(t.asks(t.req(1)).await, "KemDedicationsUnconfirmed");
-    assert_eq!(t.kem_asks(t.dedicated(9)).await, "KemDedicationsUnconfirmed");
+    assert_eq!(
+        t.kem_asks(t.dedicated(9)).await,
+        "KemDedicationsUnconfirmed"
+    );
     let mut unlisted = t.entry(7);
     unlisted.version = 8;
     let mut nowhere = t.entry(7);
@@ -256,7 +257,11 @@ async fn a_restored_wallet_waits_for_its_confirmation() {
     t.lists(&t.c, &[1, 7, 9]);
     let nine = at(OTHER, t.req(9));
     assert_eq!(t.asks(nine.clone()).await, "KemDedicationsUnconfirmed");
-    assert_eq!(t.asks(t.req(7)).await, "Ok", "the known versions still issue");
+    assert_eq!(
+        t.asks(t.req(7)).await,
+        "Ok",
+        "the known versions still issue"
+    );
     assert_eq!(t.confirm(vec![]).await, "Ok", "an empty list is one");
     assert_eq!(t.asks(nine).await, "Ok");
     assert!(t.sent_none().await);
@@ -294,7 +299,9 @@ async fn the_next_address_number_is_above_every_one_seen() {
     let req = t.req(1);
     let me = Me::<Pqz>::of(&t.s, &req).await.unwrap();
     for n in names(&me.pool_at).await.unwrap() {
-        crate::confidential::pool_shelf::remove(&me.pool_at, &n).await.unwrap();
+        crate::confidential::pool_shelf::remove(&me.pool_at, &n)
+            .await
+            .unwrap();
     }
     t.requests(&t.token, &[(1, 60), (7, 90), (1, 50)]);
     let p = t.api().pqz_anon_request(k(None)).await.unwrap();
@@ -336,12 +343,10 @@ async fn a_hidden_payout_names_the_current_key() {
         ..t.req(1)
     };
     let key_word = |version: u64, ptr: u8| {
-        let w = pqzKeyOfCall::abi_encode_returns(&pqzKeyOfReturn {
-            version,
-            ptr: Address::repeat_byte(ptr),
-            ..Default::default()
-        });
-        answer(&t.c, REGISTRY, pqzKeyOfCall::SELECTOR, &w);
+        let at = pad(&[ptr; 20]);
+        let w = [be(version), at, [0; 32], be(1)].concat();
+        let sel = unhex(&keccak_hex(b"pqzKeyOf(bytes32)")[..10]).unwrap();
+        answer(&t.c, REGISTRY, sel.try_into().unwrap(), &w);
     };
     key_word(0, 0);
     assert_eq!(t.asks(hidden()).await, "PayoutBundleNotCurrent");
@@ -430,9 +435,8 @@ async fn published_request_read_and_verified() {
     let api = t.api();
     t.lists(&t.c, &[1]);
     assert_eq!(t.confirm(vec![]).await, "Ok");
-    let of = |token: &str| {
-        api.pqz_anon_published_request("local".into(), hex(&t.ua), token.to_owned())
-    };
+    let of =
+        |token: &str| api.pqz_anon_published_request("local".into(), hex(&t.ua), token.to_owned());
     let read = || of(&t.token);
     assert_eq!(code(read().await), "AnonRequestNone");
     let p = api.pqz_anon_publish_request(t.req(1)).await.unwrap();
@@ -506,7 +510,10 @@ async fn late_dedication_republishes_after_its_record() {
     assert_eq!(t.sent(1).await.len(), 1);
     let req = t.req(1);
     let me = Me::<Pqz>::of(&t.s, &req).await.unwrap();
-    assert!(me.pending(1).await.unwrap().is_empty(), "signed before its record");
+    assert!(
+        me.pending(1).await.unwrap().is_empty(),
+        "signed before its record"
+    );
     let go = || api.pqz_anon_receive_resume(t.req(1), group.clone());
     assert_eq!(go().await.unwrap(), None);
     t.lists(&t.c, &[1, 2]);
@@ -524,7 +531,12 @@ async fn late_dedication_republishes_after_its_record() {
 }
 
 /// The key of `tier` and `version` exported by `t`'s wallet and imported there, its check compared when `compared`.
-async fn view(t: &P, tier: PqzAnonTier, version: Option<u64>, compared: bool) -> Arc<PqzAnonViewKey> {
+async fn view(
+    t: &P,
+    tier: PqzAnonTier,
+    version: Option<u64>,
+    compared: bool,
+) -> Arc<PqzAnonViewKey> {
     let api = t.api();
     let scope = PqzAnonViewScope {
         seed: t.seed.clone(),
@@ -533,7 +545,10 @@ async fn view(t: &P, tier: PqzAnonTier, version: Option<u64>, compared: bool) ->
         tier,
         version,
     };
-    let e = api.pqz_anon_view_key_terms(scope.clone(), None).await.unwrap();
+    let e = api
+        .pqz_anon_view_key_terms(scope.clone(), None)
+        .await
+        .unwrap();
     let b = api.pqz_anon_view_key_export(scope.clone(), None, e.check.clone());
     let b = b.await.unwrap();
     let v = api.pqz_anon_view_key_import(b, scope, true).await.unwrap();
@@ -589,10 +604,7 @@ async fn a_view_handle_issues_only_for_what_its_key_carries() {
         let v = view(&t, tier, None, true).await;
         assert_eq!(code(ask(&v, OTHER, 1, Some(30)).await), "Ok");
         assert_eq!(code(ask(&v, &t.token, 7, Some(30)).await), "Ok");
-        assert_eq!(
-            code(ask(&v, OTHER, 7, None).await),
-            "KemVersionDedicated"
-        );
+        assert_eq!(code(ask(&v, OTHER, 7, None).await), "KemVersionDedicated");
         // its confirm shows and checks; it keeps nothing
         let confirm = |l| api.pqz_anon_view_dedications_confirm(v.clone(), l);
         assert_eq!(code(confirm(vec![t.entry(7)]).await), "Ok");

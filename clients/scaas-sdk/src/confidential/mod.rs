@@ -90,8 +90,8 @@ pub use pqz_pool::scan::{
 };
 #[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
-    PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport,
-    PqzAnonViewImport, PqzAnonViewKey, PqzAnonViewScope,
+    PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
+    PqzAnonViewKey, PqzAnonViewScope,
 };
 #[cfg(feature = "pqz")]
 mod pqz_tax;

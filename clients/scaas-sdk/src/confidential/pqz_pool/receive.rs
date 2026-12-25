@@ -11,9 +11,9 @@ use super::scan::{word32, On, DEDICATIONS};
 use super::viewkey::{PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewKey};
 use crate::confidential::pool_shelf::{begin_again, names, replace};
 use crate::confidential::receive::{
-    self, change, facts, group_id, listed, next, owes, prepare, quote, resume,
-    submit, AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall,
-    AnonReceiveRequest, AnonReceiveTerm, AnonReceived, Me, Pair, Publishes, Receives,
+    self, change, facts, group_id, listed, next, owes, prepare, quote, resume, submit,
+    AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest,
+    AnonReceiveTerm, AnonReceived, Me, Pair, Publishes, Receives,
 };
 use crate::op::{addr20, evm, hex, unhex, SubmitQuote};
 use crate::vault::OpenSeed;
@@ -157,12 +157,7 @@ impl Receives for Pqz {
         index(h, at, published, of, take).await
     }
 
-    fn issue(
-        h: &Handle,
-        t: &Issuance,
-        of: (u64, u32),
-        registered: &W,
-    ) -> Result<Value, SdkError> {
+    fn issue(h: &Handle, t: &Issuance, of: (u64, u32), registered: &W) -> Result<Value, SdkError> {
         issue(h, t, of, registered)
     }
 
@@ -279,7 +274,10 @@ pub struct PqzAnonVersions {
 
 fn dedicated(e: &AnonDedication) -> Result<Dedicated, SdkError> {
     Ok(Dedicated {
-        pool: (word32(&e.chain_uid)?, addr20(&e.token.to_ascii_lowercase())?),
+        pool: (
+            word32(&e.chain_uid)?,
+            addr20(&e.token.to_ascii_lowercase())?,
+        ),
         version: e.version,
     })
 }
@@ -377,7 +375,10 @@ async fn view_request(
     let list = &state.dedications;
     list.before_reads(state.tier, &pool, version)?;
     let f = facts::<Pqz>(sdk, &r.chain, on.who.ua, on.token).await?;
-    let hash = f.versions.get(&version).filter(|_| f.versions.contains_key(&1));
+    let hash = f
+        .versions
+        .get(&version)
+        .filter(|_| f.versions.contains_key(&1));
     let hash = hash.ok_or(SdkError::AnonTierRefused)?;
     list.may_issue(state.tier, &pool, version, &f.order)?;
     let t = issuance(sdk, &r.chain, on.who.ua, pool, offers).await?;

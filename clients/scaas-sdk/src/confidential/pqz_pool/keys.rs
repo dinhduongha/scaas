@@ -627,8 +627,7 @@ pub(crate) async fn current(
     let raw = pool
         .call_at(at, space.registry, space.call(ua).into())
         .await?;
-    let Some((version, ptr)) =
-        word_of(&raw).ok_or_else(|| malformed(at, "a current-key word"))?
+    let Some((version, ptr)) = word_of(&raw).ok_or_else(|| malformed(at, "a current-key word"))?
     else {
         return Ok(None);
     };

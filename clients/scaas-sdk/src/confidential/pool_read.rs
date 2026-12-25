@@ -24,11 +24,11 @@
 //! read, nothing returned. UNAUDITED.
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
+use super::receive::{kem_list, Versions};
 use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
-use super::receive::{kem_list, Versions};
 use crate::line::{each, malformed, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
