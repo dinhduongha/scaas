@@ -305,7 +305,7 @@ fn own_signature_requests_have_an_id_and_an_abi_form() {
             assert_eq!(pqz_request_abi(&x), Err(Error::Argument), "{name}: {what}");
         }
     }
-    assert_eq!(l.len(), 17);
+    assert_eq!(l.len(), 18);
 }
 
 /// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113);

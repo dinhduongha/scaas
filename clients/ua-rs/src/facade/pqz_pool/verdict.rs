@@ -107,7 +107,7 @@ const fn out(op: u8) -> Auth {
     Auth::Request(PqzPoolVerifyClass::NoteOut, op)
 }
 #[rustfmt::skip]
-static MAP: [Entry; 16] = [
+static MAP: [Entry; 17] = [
     e("mtxConfidentialTransferSingle", Auth::Pqz, "PqzTransferArgs", BINDING),
     e("mtxConfidentialTransferSingleCompact", Auth::Pqz, "PqzTransferArgs", BINDING),
     e("mtxConfidentialTransfer", Auth::Pqz, "PqzMultiArgs", BINDING),
@@ -123,6 +123,8 @@ static MAP: [Entry; 16] = [
     e("mtxPoolWithdrawHidden", out(10), "PqzVerifyHidden", &[]),
     e("mtxPoolWithdrawStepB", out(11), "PqzVerifyStepB", &[]),
     e("mtxPoolLink", out(14), "PqzVerifyLink", &[]),
+    // PPX-0063; its request has an id and an ABI form, no statement is rebuilt for it here yet, so none is signed
+    e("mtxPoolPayWithTax", out(17), "PqzVerifyPayWithTax", &[]),
     e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
 /// `PqzVerifyRequestWire`'s authentication fields, zeroed in `requestId`.

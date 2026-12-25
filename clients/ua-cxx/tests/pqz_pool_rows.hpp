@@ -210,7 +210,7 @@ static void pqz_typed_rows() {
         EQ(qok("poolRequestId", pick(r, {"request"}))["requestId"], r["requestId"], r["name"]);
     EQ(json::array({s["custody"].size(), base.size(), s["verifyRefusals"].size(), s["verifyIds"].size(),
                     s["verifyWire"].size()}),
-       json::array({14, 9, 3, 11, 17}), "counts");
+       json::array({14, 9, 3, 11, 18}), "counts");
 }
 
 static void pqz_typed_ops_and_payment_rows() {

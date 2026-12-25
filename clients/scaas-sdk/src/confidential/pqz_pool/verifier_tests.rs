@@ -847,7 +847,6 @@ fn a_request_carries_each_value_under_its_own_name() {
     let typed: Value = serde_json::from_str(&typed).unwrap();
     let wire = typed["verifyWire"].as_array().unwrap().iter();
     let (lean, mut entries) = (lean(), BTreeSet::new());
-    let service_only = std::cell::Cell::new(false);
     let service = lean["requests"].as_array().unwrap();
     let rows = wire.map(|w| (&w["request"], &w["requestId"]));
     for (row, id) in rows.chain(service.iter().map(|l| (&l["body"], &l["requestId"]))) {
@@ -871,12 +870,6 @@ fn a_request_carries_each_value_under_its_own_name() {
         };
         let t = t(secs("expiresAt"), secs("verdictValidUntil"));
         let mut got = request(&a, &side, t);
-        if entry == "mtxPoolPayWithTax" {
-            // PPX-0063: `scaas-ua`'s map has no such row yet; with it the row is held like the others
-            assert!(pqz_request_id(&got).is_err(), "{entry}: now in the map");
-            assert!(!service_only.replace(true));
-            continue;
-        }
         assert_eq!(hex(&pqz_request_id(&got).unwrap()), *id, "{entry}");
         if !a.named.is_empty() {
             let bare = About {
@@ -896,11 +889,15 @@ fn a_request_carries_each_value_under_its_own_name() {
         assert_eq!(got, *row, "{entry}");
         entries.insert(entry);
     }
-    assert_eq!(entries.len(), 16);
-    assert!(service_only.get(), "the row of op 17");
+    assert_eq!(entries.len(), 17);
     // VS-0007: the binary form the service reads is `ua-rs`'s
-    let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&service[0]["body"]).unwrap();
-    assert_eq!(hex(&abi), service[0]["abi"]);
+    let mut abis = 0;
+    for r in service.iter().filter(|r| !r["abi"].is_null()) {
+        let abi = scaas_ua::facade::pqz_pool::pqz_request_abi(&r["body"]).unwrap();
+        assert_eq!(hex(&abi), r["abi"], "{}", r["name"]);
+        abis += 1;
+    }
+    assert_eq!(abis, 2, "a step 2's and op 17's");
 }
 
 /// PQP-0100, VS-0036: every field of a result is public, so a row with a junk signature is anyone's: it holds nothing, the store is read

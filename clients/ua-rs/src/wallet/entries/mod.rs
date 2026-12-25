@@ -208,12 +208,13 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
 /// `eip712`'s).
 #[cfg(feature = "pqz")]
-const POOL_ABI: [(&str, &str); 12] = [
+const POOL_ABI: [(&str, &str); 14] = [
     (
         "PqzPoolOutput",
         "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
     ),
     ("PqzPoolLink", "bytes u,bytes v"),
+    ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
     ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     ("PqzVerifyDepositHidden", "PqzTransferArgs t,PqzPoolDigest commitment,PqzPoolDelivery delivery"),
@@ -224,6 +225,7 @@ const POOL_ABI: [(&str, &str); 12] = [
     ("PqzVerifyHidden", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
     ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
     ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
+    ("PqzVerifyPayWithTax", "PqzPoolPayWithTax b,PqzPoolTaxOutput out"),
     ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
 ];
 

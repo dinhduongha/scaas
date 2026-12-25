@@ -592,7 +592,7 @@ mod pool {
         }
         assert_eq!(
             ["custody", "verifyRequests", "verifyWire"].map(|k| list(&s, k).len()),
-            [14, 9, 17]
+            [14, 9, 18]
         );
     }
 

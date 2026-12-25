@@ -364,6 +364,7 @@ const WIRE = [
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawStepB",
     "mtxPoolLink",
+    "mtxPoolPayWithTax",
     "verifyTransferAmount",
     "mtxPoolDepositComplete/msig",
   ].map((x) => [x, "requestSig"]),

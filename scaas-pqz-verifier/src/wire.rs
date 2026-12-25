@@ -368,8 +368,8 @@ fn keys(body: &str) -> Vec<String> {
 }
 
 /// The row of a taxed pool payment (PPX-0063), asked by its relayer: the head of the request `of`, clientkeys' value of the struct in
-/// VS-0007's spelling, every field of the output another value. clientkeys' request map has no such entry yet: `requestId` is this
-/// service's own encoding.
+/// VS-0007's spelling, every field of the output another value. `requestId` and the ABI form are this service's own encoding, held to
+/// `scaas-ua`'s by the SDK.
 fn tax_row(of: &Value, encode: impl Fn(&Value) -> Result<(Vec<u8>, B256), String>) -> Value {
     let typed: Value = serde_json::from_str(TYPED).unwrap();
     let mut rows = typed["ctx"].as_array().unwrap().iter();

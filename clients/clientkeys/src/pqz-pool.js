@@ -1046,6 +1046,7 @@ export const PQZ_VERIFY_ENTRIES = Object.freeze({
   mtxPoolWithdrawHidden: requestAuth("poolNoteOut", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
   mtxPoolWithdrawStepB: requestAuth("poolNoteOut", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
   mtxPoolLink: requestAuth("poolNoteOut", "PqzPoolLinkOpen l,PqzPoolLink link"),
+  mtxPoolPayWithTax: requestAuth("poolNoteOut", "PqzPoolPayWithTax b,PqzPoolTaxOutput out"),
   verifyTransferAmount: requestAuth(
     "disclose",
     "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter",
@@ -1058,6 +1059,9 @@ export const PQZ_WIRE_STRUCTS = Object.freeze({
   // the ABI-only structs (no struct is hashed over them): PQP-0027's packed ciphertexts, and VS-0007's
   PqzPoolOutput: fieldList("bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
   PqzPoolLink: fieldList("bytes u,bytes v"),
+  PqzPoolTaxOutput: fieldList(
+    "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef",
+  ),
   Op: fieldList("string entry,Args args,bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap"),
   Request: fieldList(
     "uint8 v,uint256 chainId,address token,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig",

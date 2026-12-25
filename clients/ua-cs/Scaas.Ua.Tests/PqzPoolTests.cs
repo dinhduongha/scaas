@@ -180,7 +180,7 @@ public partial class PoolTests
         }
         foreach (var r in Rows(s["verifyWire"]))
             Eq(S(r!["name"]), QOk("poolRequestId", Pick(r, "request"))["requestId"], r["requestId"]);
-        Assert.Equal((14, 9, 3, 11, 17), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count, Rows(s["verifyIds"]).Count, Rows(s["verifyWire"]).Count));
+        Assert.Equal((14, 9, 3, 11, 18), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count, Rows(s["verifyIds"]).Count, Rows(s["verifyWire"]).Count));
     }
 
     [Fact]
