@@ -53,4 +53,16 @@ TASKS["NR1"] = [
         node("a_refused_re_fill_requeues_never_dead"),
         "a_refused_re_fill_requeues_never_dead",
     ),
+    (
+        "m3-the-agreed-block-not-checked-again",
+        [(f"{NODE}/indexer.rs", "Chain::block_hash(p, to).await == Some(hash),", "Chain::block_hash(p, to).await.is_some(),")],
+        node("auditor_index_reads_one_source_at_one_block"),
+        "auditor_index_reads_one_source_at_one_block",
+    ),
+    (
+        "m3-a-record-read-at-the-head",
+        [(f"{NODE}/indexer.rs", "match p.call(tx).block(at_hash(state)).await {", "match p.call(tx).await {")],
+        node("auditor_index_reads_the_entries_records"),
+        "a state read is pinned",
+    ),
 ]

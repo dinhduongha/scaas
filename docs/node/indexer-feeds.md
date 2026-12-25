@@ -433,7 +433,7 @@ index the watched receipts themselves, with non-final transactions parked
 <a id="auditor-index"></a><a id="NODE-IDX-0010"></a>**NODE-IDX-0010** — **The node indexes a confidential token's auditor
 list, its assignments and each entry's auditor, and answers three questions from that index.** Status: the index **BUILT**
 on EVM (`scaas-node/src/indexer.rs` `index_auditors`, node store v4, [store.md](store.md#auditor-index-tables); tests
-`auditor_index_reads_the_entries_records`, `auditor_index_answers_after_changes_and_a_reorg`,
+`auditor_index_reads_the_entries_records`, `auditor_index_reads_one_source_at_one_block`, `auditor_index_answers_after_changes_and_a_reorg`,
 `auditor_index_page_is_bounded_and_fenced`), **UNAUDITED**; the read routes **SPECIFIED** (the store's three queries exist
 and nothing serves them). The rule it serves is the auditor-by-sender spec's
 [ABS-0012](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0012): the list has no enumeration in state, so "the
@@ -454,6 +454,11 @@ one store transaction before the client's cursor moves:
   of `auditorKeyOf(entryRef)`). Two empty words on a token created with bit 32 are an entry with no auditor: no row. On a
   token without the list (no bit 32) two empty words give a row with `recorded = false` under the shared auditor of epoch
   0; such an entry may carry no auditor copy. A token without these views gives no rows.
+- **One source, one block** ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md); test
+  `auditor_index_reads_one_source_at_one_block`): a range's logs and records come from the first endpoint alone, never failed
+  over; every record is read at the hash of the chain's newest final block (a record never changes once written, and a node
+  drops an old block's state). The range's last block must still have the hash the quorum agreed on when the read ends; else, or
+  when any part of the read fails, nothing is written and the range is read again.
 - **Not read:** a pool payout's record (ABS-0009: pools keep the shared auditor; its index comes with the pool jobs).
 - **The blocks covered.** Per token the index keeps one line `(from_block, to_block)`: the blocks it has read without a gap.
   A range that starts past `to_block + 1` starts the line again at its own first block and takes the token's rows below it

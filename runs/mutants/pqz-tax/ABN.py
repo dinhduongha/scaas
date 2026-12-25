@@ -51,7 +51,7 @@ TASKS["ABN"] = [
     ),
     (
         "3p-index-an-entry-without-an-auditor-given-one",
-        [(f"{NODE}/indexer.rs", "if f.bit(32) {", "if f.bit(31) {")],
+        [(f"{NODE}/indexer.rs", "unwrap_or_default().bit(32) {", "unwrap_or_default().bit(31) {")],
         node("auditor_index_reads_the_entries_records"),
         "entry 3 has no auditor",
     ),
