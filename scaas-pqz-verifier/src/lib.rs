@@ -19,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use alloy::primitives::hex;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
-use alloy::sol_types::{Eip712Domain, SolCall, SolStruct, SolValue};
+use alloy::sol_types::{Eip712Domain, SolCall, SolInterface, SolStruct, SolValue};
 use pqz_ffi::stmt::{self, Form};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
@@ -876,6 +876,20 @@ struct NamedAuditor {
     check: u8,
 }
 
+/// The statement view's refusal of a payment's named auditor (ABS-0001, ABS-0007), in the node's two classes and by the text the node
+/// writes, `None` for any other revert. `AUDITOR_REFUSED` (`AuditorNotListed`, `AuditorNotAssigned`): ask again, the list or the
+/// assignment may flip back. `AUDITOR_KEY_MOVED`: final only when `signedVersion` is below `currentVersion` (a version only
+/// grows). The error's words are the request's and public state: nothing about a ciphertext (ARCH-POS-0013).
+fn auditor_refusal(revert: &[u8]) -> Option<Refusal> {
+    use abi::IPqzAuditor::IPqzAuditorErrors as E;
+    let e = E::abi_decode(revert).ok()?;
+    let class = match e {
+        E::AuditorNotListed(_) | E::AuditorNotAssigned(_) => "AUDITOR_REFUSED",
+        E::AuditorKeyMoved(_) => "AUDITOR_KEY_MOVED",
+    };
+    Some(refuse(class, format!("{e:?}")))
+}
+
 fn args<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Result<T, Refusal> {
     serde_json::from_value(v).map_err(|e| refuse("BAD_REQUEST", format!("op.args: {e}")))
 }
@@ -920,7 +934,13 @@ impl Plan {
         let plain = amount.is_none() && recipient.is_none() && unwrap.is_none();
         let payment = || {
             let n = named.filter(|_| plain);
-            n.ok_or_else(|| fields(e, false).unwrap_err())
+            let n = n.ok_or_else(|| fields(e, false).unwrap_err())?;
+            if n.check > 2 {
+                // ABS-0015: no state lifts it (`BadAuditorCheck`)
+                let what = format!("op.auditorCheck: {} is no flag (0, 1 or 2)", n.check);
+                return Err(refuse("BAD_REQUEST", what));
+            }
+            Ok(n)
         };
         let plan = match e {
             "mtxConfidentialTransfer" | "mtxConfidentialTransferCompact" => {
@@ -961,6 +981,14 @@ impl Plan {
             Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
             Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
             Plan::Tax(..) => stmt::tax::OP_TRANSFER_TAX,
+        }
+    }
+
+    /// The auditor a payment names; none on any other operation.
+    fn named(&self) -> Option<&NamedAuditor> {
+        match self {
+            Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) => Some(n),
+            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) => None,
         }
     }
 
@@ -1535,13 +1563,17 @@ impl Service {
             ));
         }
         let scope = Some(Scope::of(&cfg, t.at));
-        // the statement the token's own view builds at the current state, byte for byte
+        // the statement the token's own view builds at the current state, byte for byte; for a payment the view first runs the
+        // landing's checks of the named auditor (`PqzCore._auditor`: the list, its key version, the flag's assignment)
         let out = at
             .chain
             .call(at.node, at.block, t.at, plan.view(binding).into())
             .await
             .map_err(|e| match e {
-                ChainError::Revert(d) => refuse("STATEMENT_VIEW_REVERTED", d.to_string()),
+                ChainError::Revert(d) => plan
+                    .named()
+                    .and_then(|_| auditor_refusal(&d))
+                    .unwrap_or_else(|| refuse("STATEMENT_VIEW_REVERTED", d.to_string())),
                 e => chain_refusal("statement view", e),
             })?;
         let rebuilt = Bytes::abi_decode(&out)
@@ -1766,7 +1798,8 @@ impl Service {
     }
 
     /// The keys the statement names, `(ua, version, offset)`: the sender at the args' `keyVersion`, the receiver or every
-    /// leg and the auditor at their current version (`PqzCore._receiver`, `_legs`); a disclosure's key owner at its
+    /// leg at their current version (`PqzCore._receiver`, `_legs`), the auditor the payment names at the version it names, which
+    /// the view held against the current one (ABS-0010); a disclosure's key owner at its
     /// `keyVersion` (`PqzCore.disclosureBuffer`): the leg's owner, read from the entry's blob as the token's key class cuts it
     /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-0043), as `_legOf` names it; of a
     /// taxed entry, by its record ([`Service::taxed_owner`]). A taxed payment names the payee, the tax account and a fee payee
@@ -1837,10 +1870,10 @@ impl Service {
                 k
             }
         };
-        if st[stmt::H_AUDITOR_ON * 32..][..32] == B256::with_last_byte(1)[..] {
-            let a = self.read(at, t.at, IPqzToken::auditorUACall {}).await?;
-            let v = self.current(at, a, scope).await?;
-            k.push((a, v, keys_at + k.len() * PK));
+        if let Some(n) = plan.named() {
+            if st[stmt::H_AUDITOR_ON * 32..][..32] == B256::with_last_byte(1)[..] {
+                k.push((n.ua, n.key_version, keys_at + k.len() * PK));
+            }
         }
         Ok(k)
     }

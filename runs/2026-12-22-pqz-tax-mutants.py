@@ -83,6 +83,7 @@ ORDER += ["ABS1"]  # the auditor the sender names, PQZ (plan 2026-12-24-auditor-
 ORDER += ["RV2"]  # the fixes of the pre-merge review of pqz-tax-contract
 ORDER += ["ACV"]  # the key version in the list consent (ABS-0006, review row A-1)
 ORDER += ["NF", "ABN"]  # the node: Tasks F1 to F3; the auditor plan's Task 3 and the role-holder level plan's RH4
+ORDER += ["ABV"]  # the verifier service: the auditor the sender names (the auditor plan's Task 3, 3P)
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
