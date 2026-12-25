@@ -23,6 +23,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherRollOverSigned(ZetherOwnerRollOver r, OwnerRelay relay) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherSetRollOverMode(ZetherOwnerSetMode r, OwnerRelay relay) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherShield(ZetherShield r) ;
+    public java.util.concurrent.CompletableFuture<Prepared> prepareZetherTaxPayment(ZetherTaxPayment r, java.lang.String confirm) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherTransfer(ZetherTransfer r) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherTransferCompact(ZetherTransferMulti r) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherTransferMulti(ZetherTransferMulti r) ;
@@ -32,6 +33,11 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<Value> requestVerdict(PqzVerdictRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherBalance> zetherBalance(ZetherBalanceRequest req) ;
     public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account) ;
+    public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherTaxInvoice> zetherTaxInvoice(ZetherTaxInvoiceRequest r) ;
+    public java.util.concurrent.CompletableFuture<TaxInvoice> zetherTaxInvoiceCheck(java.lang.String chain, ZetherTaxInvoice i) ;
+    public java.util.concurrent.CompletableFuture<ZetherTaxMatch> zetherTaxMatch(ZetherTaxReceived credit, ZetherTaxMeant meant) ;
+    public java.util.concurrent.CompletableFuture<ZetherTaxReview> zetherTaxReview(ZetherTaxPayment r, java.lang.String reported) ;
     
 }
 

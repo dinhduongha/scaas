@@ -488,6 +488,35 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+     */
+    public static class AuditorNotListed extends SdkException {
+      public AuditorNotListed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+     * transfer resolve to several: refused before anything is proven.
+     */
+    public static class AuditorNotAssigned extends SdkException {
+      public AuditorNotAssigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
+     * nonce; `Op::state` of the earlier operation gives the landing.
+     */
+    public static class PaymentLanded extends SdkException {
+      public PaymentLanded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
      * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
      * refused, nothing sent.
@@ -934,6 +963,144 @@ public class SdkException extends java.lang.Exception {
      */
     public static class NoFreeRelayer extends SdkException {
       public NoFreeRelayer(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+     * expiry or reference salt
+     */
+    public static class QrMalformed extends SdkException {
+      public QrMalformed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose signature is wrong, or by another than its payee: nothing is built
+     */
+    public static class QrSignatureInvalid extends SdkException {
+      public QrSignatureInvalid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request past its expiry
+     */
+    public static class QrExpired extends SdkException {
+      public QrExpired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another payer
+     */
+    public static class QrPayerMismatch extends SdkException {
+      public QrPayerMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another token or chain than the payment's
+     */
+    public static class QrTokenNotAllowed extends SdkException {
+      public QrTokenNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a tax field or a reference on a token that has no live tax class
+     */
+    public static class QrFieldUnknown extends SdkException {
+      public QrFieldUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * another price than the one a request with a tax amount fixes
+     */
+    public static class QrAmountNotAllowed extends SdkException {
+      public QrAmountNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a price that is no whole number of the token's shielded units
+     */
+    public static class QrAmountNotScaled extends SdkException {
+      public QrAmountNotScaled(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request without a signature this wallet could check: built only once the person has confirmed it
+     */
+    public static class InvoiceUnsigned extends SdkException {
+      public InvoiceUnsigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+     */
+    public static class TaxReadUnconfirmed extends SdkException {
+      public TaxReadUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+     */
+    public static class TaxRefusalStands extends SdkException {
+      public TaxRefusalStands(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+     */
+    public static class RollOverNeeded extends SdkException {
+      public RollOverNeeded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+     * pages is read and nothing is shown of it (ZPX-0012)
+     */
+    public static class PoolReleaseUnsupported extends SdkException {
+      public PoolReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+    public static class Tax extends SdkException {
+      public Tax(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+     * figures, the limits and what fits instead (PTX-0041).
+     */
+    public static class TxExceedsChainLimit extends SdkException {
+      public TxExceedsChainLimit(java.lang.String message) {
         super(message);
       }
     }

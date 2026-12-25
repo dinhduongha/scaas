@@ -1095,6 +1095,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_ro
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_tax_payment(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact(
@@ -1112,6 +1114,16 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_request_verdict(
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_balance(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_key(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_cancel_all(
 ): Int
@@ -1752,6 +1764,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_prepare_zether_set_roll_ove
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_zether_shield(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_prepare_zether_tax_payment(`ptr`: Long,`r`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_zether_transfer(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_zether_transfer_compact(`ptr`: Long,`r`: RustBuffer.ByValue,
@@ -1769,6 +1783,16 @@ external fun uniffi_scaas_sdk_fn_method_confidential_request_verdict(`ptr`: Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_balance(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_key(`ptr`: Long,`seed`: RustBuffer.ByValue,`account`: Int,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(`ptr`: Long,`chain`: RustBuffer.ByValue,`i`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(`ptr`: Long,`credit`: RustBuffer.ByValue,`meant`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(`ptr`: Long,`r`: RustBuffer.ByValue,`reported`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_clone_dex(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
@@ -2832,6 +2856,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield() != 26147) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_tax_payment() != 18269) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer() != 37591) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2857,6 +2884,21 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != 5198) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != 56755) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match() != 6770) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review() != 64749) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {
@@ -6925,6 +6967,8 @@ public interface ConfidentialInterface {
     
     suspend fun `prepareZetherShield`(`r`: ZetherShield): Prepared
     
+    suspend fun `prepareZetherTaxPayment`(`r`: ZetherTaxPayment, `confirm`: kotlin.String): Prepared
+    
     suspend fun `prepareZetherTransfer`(`r`: ZetherTransfer): Prepared
     
     suspend fun `prepareZetherTransferCompact`(`r`: ZetherTransferMulti): Prepared
@@ -6942,6 +6986,16 @@ public interface ConfidentialInterface {
     suspend fun `zetherBalance`(`req`: ZetherBalanceRequest): ZetherBalance
     
     suspend fun `zetherKey`(`seed`: kotlin.String, `account`: kotlin.UInt): ZetherKeyInfo
+    
+    suspend fun `zetherTaxCredits`(`r`: ZetherTaxCreditsRequest): ZetherTaxCredits
+    
+    suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest): ZetherTaxInvoice
+    
+    suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: ZetherTaxInvoice): TaxInvoice
+    
+    suspend fun `zetherTaxMatch`(`credit`: ZetherTaxReceived, `meant`: ZetherTaxMeant): ZetherTaxMatch
+    
+    suspend fun `zetherTaxReview`(`r`: ZetherTaxPayment, `reported`: kotlin.String?): ZetherTaxReview
     
     companion object
 }
@@ -7447,6 +7501,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `prepareZetherTaxPayment`(`r`: ZetherTaxPayment, `confirm`: kotlin.String) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_prepare_zether_tax_payment(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxPayment.lower(`r`),FfiConverterString.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `prepareZetherTransfer`(`r`: ZetherTransfer) : Prepared {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -7628,6 +7703,111 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeZetherKeyInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxCredits`(`r`: ZetherTaxCreditsRequest) : ZetherTaxCredits {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxCreditsRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherTaxCredits.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest) : ZetherTaxInvoice {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxInvoiceRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherTaxInvoice.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxInvoiceCheck`(`chain`: kotlin.String, `i`: ZetherTaxInvoice) : TaxInvoice {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterTypeZetherTaxInvoice.lower(`i`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeTaxInvoice.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxMatch`(`credit`: ZetherTaxReceived, `meant`: ZetherTaxMeant) : ZetherTaxMatch {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxReceived.lower(`credit`),FfiConverterTypeZetherTaxMeant.lower(`meant`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherTaxMatch.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTaxReview`(`r`: ZetherTaxPayment, `reported`: kotlin.String?) : ZetherTaxReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(
+                uniffiHandle,
+                FfiConverterTypeZetherTaxPayment.lower(`r`),FfiConverterOptionalString.lower(`reported`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherTaxReview.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -17078,6 +17258,56 @@ public object FfiConverterTypeAuditorConsent: FfiConverterRustBuffer<AuditorCons
 
 
 /**
+ * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
+ * the token's domain, no epoch.
+ */
+data class AuditorListConsent (
+    /**
+     * the auditor's Zether UA (`kind` 0x0141)
+     */
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAuditorListConsent: FfiConverterRustBuffer<AuditorListConsent> {
+    override fun read(buf: ByteBuffer): AuditorListConsent {
+        return AuditorListConsent(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AuditorListConsent) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`)
+    )
+
+    override fun write(value: AuditorListConsent, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+    }
+}
+
+
+
+/**
  * An account's balances at one block.
  */
 data class Balances (
@@ -19935,6 +20165,290 @@ public object FfiConverterTypeImportedKey: FfiConverterRustBuffer<ImportedKey> {
     override fun write(value: ImportedKey, buf: ByteBuffer) {
             FfiConverterString.write(value.`network`, buf)
             FfiConverterUInt.write(value.`index`, buf)
+    }
+}
+
+
+
+/**
+ * What the buyer chose and confirmed.
+ */
+data class InvoiceChoice (
+    /**
+     * the price, decimal public base units; `None`: the invoice's
+     */
+    var `price`: kotlin.String?
+    , 
+    var `pay`: TaxChoice?
+    , 
+    /**
+     * the person saw that the invoice is not signed and goes on
+     */
+    var `unsignedConfirmed`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceChoice: FfiConverterRustBuffer<InvoiceChoice> {
+    override fun read(buf: ByteBuffer): InvoiceChoice {
+        return InvoiceChoice(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeTaxChoice.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoiceChoice) = (
+            FfiConverterOptionalString.allocationSize(value.`price`) +
+            FfiConverterOptionalTypeTaxChoice.allocationSize(value.`pay`) +
+            FfiConverterBoolean.allocationSize(value.`unsignedConfirmed`)
+    )
+
+    override fun write(value: InvoiceChoice, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`price`, buf)
+            FfiConverterOptionalTypeTaxChoice.write(value.`pay`, buf)
+            FfiConverterBoolean.write(value.`unsignedConfirmed`, buf)
+    }
+}
+
+
+
+/**
+ * What to show of an invoice before the person chooses.
+ */
+data class InvoiceOffer (
+    /**
+     * the classes the invoice can be paid in, in the token's order
+     */
+    var `classes`: List<TaxClassView>
+    , 
+    /**
+     * the invoice states no tax: an untaxed payment is a choice too
+     */
+    var `untaxed`: kotlin.Boolean
+    , 
+    /**
+     * the invoice's price; editable unless `price_fixed`
+     */
+    var `price`: kotlin.String?
+    , 
+    var `priceFixed`: kotlin.Boolean
+    , 
+    var `signed`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceOffer: FfiConverterRustBuffer<InvoiceOffer> {
+    override fun read(buf: ByteBuffer): InvoiceOffer {
+        return InvoiceOffer(
+            FfiConverterSequenceTypeTaxClassView.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoiceOffer) = (
+            FfiConverterSequenceTypeTaxClassView.allocationSize(value.`classes`) +
+            FfiConverterBoolean.allocationSize(value.`untaxed`) +
+            FfiConverterOptionalString.allocationSize(value.`price`) +
+            FfiConverterBoolean.allocationSize(value.`priceFixed`) +
+            FfiConverterBoolean.allocationSize(value.`signed`)
+    )
+
+    override fun write(value: InvoiceOffer, buf: ByteBuffer) {
+            FfiConverterSequenceTypeTaxClassView.write(value.`classes`, buf)
+            FfiConverterBoolean.write(value.`untaxed`, buf)
+            FfiConverterOptionalString.write(value.`price`, buf)
+            FfiConverterBoolean.write(value.`priceFixed`, buf)
+            FfiConverterBoolean.write(value.`signed`, buf)
+    }
+}
+
+
+
+/**
+ * The payment an invoice and a choice name, in shielded units.
+ */
+data class InvoicePayment (
+    var `payee`: kotlin.String
+    , 
+    var `net`: kotlin.ULong
+    , 
+    /**
+     * `None`: an untaxed payment was chosen
+     */
+    var `class`: kotlin.UByte?
+    , 
+    var `tax`: kotlin.ULong
+    , 
+    /**
+     * the reference's commitment, `None` for an invoice without one and for an untaxed payment
+     */
+    var `payId`: kotlin.String?
+    , 
+    var `signed`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoicePayment: FfiConverterRustBuffer<InvoicePayment> {
+    override fun read(buf: ByteBuffer): InvoicePayment {
+        return InvoicePayment(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoicePayment) = (
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterULong.allocationSize(value.`net`) +
+            FfiConverterOptionalUByte.allocationSize(value.`class`) +
+            FfiConverterULong.allocationSize(value.`tax`) +
+            FfiConverterOptionalString.allocationSize(value.`payId`) +
+            FfiConverterBoolean.allocationSize(value.`signed`)
+    )
+
+    override fun write(value: InvoicePayment, buf: ByteBuffer) {
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterULong.write(value.`net`, buf)
+            FfiConverterOptionalUByte.write(value.`class`, buf)
+            FfiConverterULong.write(value.`tax`, buf)
+            FfiConverterOptionalString.write(value.`payId`, buf)
+            FfiConverterBoolean.write(value.`signed`, buf)
+    }
+}
+
+
+
+/**
+ * An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
+ */
+data class InvoiceReference (
+    var `salt`: kotlin.String
+    , 
+    var `payNo`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceReference: FfiConverterRustBuffer<InvoiceReference> {
+    override fun read(buf: ByteBuffer): InvoiceReference {
+        return InvoiceReference(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoiceReference) = (
+            FfiConverterString.allocationSize(value.`salt`) +
+            FfiConverterString.allocationSize(value.`payNo`)
+    )
+
+    override fun write(value: InvoiceReference, buf: ByteBuffer) {
+            FfiConverterString.write(value.`salt`, buf)
+            FfiConverterString.write(value.`payNo`, buf)
+    }
+}
+
+
+
+/**
+ * What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
+ */
+data class InvoiceToken (
+    var `chainUid`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `buyer`: kotlin.String
+    , 
+    var `classes`: List<TaxClassView>
+    , 
+    /**
+     * public base units a shielded unit, decimal
+     */
+    var `shieldScale`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceToken: FfiConverterRustBuffer<InvoiceToken> {
+    override fun read(buf: ByteBuffer): InvoiceToken {
+        return InvoiceToken(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeTaxClassView.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InvoiceToken) = (
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`buyer`) +
+            FfiConverterSequenceTypeTaxClassView.allocationSize(value.`classes`) +
+            FfiConverterString.allocationSize(value.`shieldScale`)
+    )
+
+    override fun write(value: InvoiceToken, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`buyer`, buf)
+            FfiConverterSequenceTypeTaxClassView.write(value.`classes`, buf)
+            FfiConverterString.write(value.`shieldScale`, buf)
     }
 }
 
@@ -25149,6 +25663,220 @@ public object FfiConverterTypeSubmitQuote: FfiConverterRustBuffer<SubmitQuote> {
 
 
 /**
+ * A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
+ */
+data class TaxClassView (
+    var `id`: kotlin.UByte
+    , 
+    var `retired`: kotlin.Boolean
+    , 
+    var `rateMinPpm`: kotlin.UInt
+    , 
+    var `floor`: kotlin.ULong
+    , 
+    var `rateMaxPpm`: kotlin.UInt
+    , 
+    var `cap`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView> {
+    override fun read(buf: ByteBuffer): TaxClassView {
+        return TaxClassView(
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TaxClassView) = (
+            FfiConverterUByte.allocationSize(value.`id`) +
+            FfiConverterBoolean.allocationSize(value.`retired`) +
+            FfiConverterUInt.allocationSize(value.`rateMinPpm`) +
+            FfiConverterULong.allocationSize(value.`floor`) +
+            FfiConverterUInt.allocationSize(value.`rateMaxPpm`) +
+            FfiConverterULong.allocationSize(value.`cap`)
+    )
+
+    override fun write(value: TaxClassView, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`id`, buf)
+            FfiConverterBoolean.write(value.`retired`, buf)
+            FfiConverterUInt.write(value.`rateMinPpm`, buf)
+            FfiConverterULong.write(value.`floor`, buf)
+            FfiConverterUInt.write(value.`rateMaxPpm`, buf)
+            FfiConverterULong.write(value.`cap`, buf)
+    }
+}
+
+
+
+/**
+ * Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
+ * would fit.
+ */
+data class TaxFit (
+    var `regularGas`: kotlin.ULong
+    , 
+    /**
+     * regular and state gas together
+     */
+    var `totalGas`: kotlin.ULong
+    , 
+    var `regularCap`: kotlin.ULong?
+    , 
+    var `blockGasLimit`: kotlin.ULong
+    , 
+    var `fits`: List<TaxFitOffer>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxFit: FfiConverterRustBuffer<TaxFit> {
+    override fun read(buf: ByteBuffer): TaxFit {
+        return TaxFit(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceTypeTaxFitOffer.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TaxFit) = (
+            FfiConverterULong.allocationSize(value.`regularGas`) +
+            FfiConverterULong.allocationSize(value.`totalGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`regularCap`) +
+            FfiConverterULong.allocationSize(value.`blockGasLimit`) +
+            FfiConverterSequenceTypeTaxFitOffer.allocationSize(value.`fits`)
+    )
+
+    override fun write(value: TaxFit, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`regularGas`, buf)
+            FfiConverterULong.write(value.`totalGas`, buf)
+            FfiConverterOptionalULong.write(value.`regularCap`, buf)
+            FfiConverterULong.write(value.`blockGasLimit`, buf)
+            FfiConverterSequenceTypeTaxFitOffer.write(value.`fits`, buf)
+    }
+}
+
+
+
+/**
+ * A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
+ */
+data class TaxInvoice (
+    var `chainUid`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the seller's UA
+     */
+    var `to`: kotlin.String
+    , 
+    /**
+     * the only UA that may pay it
+     */
+    var `payer`: kotlin.String?
+    , 
+    /**
+     * the price before tax, decimal public base units
+     */
+    var `amount`: kotlin.String?
+    , 
+    var `taxRatePpm`: kotlin.UInt?
+    , 
+    var `taxAmount`: kotlin.String?
+    , 
+    var `reference`: InvoiceReference?
+    , 
+    /**
+     * unix seconds
+     */
+    var `validUntil`: kotlin.ULong?
+    , 
+    var `signature`: InvoiceSignature
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxInvoice: FfiConverterRustBuffer<TaxInvoice> {
+    override fun read(buf: ByteBuffer): TaxInvoice {
+        return TaxInvoice(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeInvoiceReference.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterTypeInvoiceSignature.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TaxInvoice) = (
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`to`) +
+            FfiConverterOptionalString.allocationSize(value.`payer`) +
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalUInt.allocationSize(value.`taxRatePpm`) +
+            FfiConverterOptionalString.allocationSize(value.`taxAmount`) +
+            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`) +
+            FfiConverterOptionalULong.allocationSize(value.`validUntil`) +
+            FfiConverterTypeInvoiceSignature.allocationSize(value.`signature`)
+    )
+
+    override fun write(value: TaxInvoice, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`to`, buf)
+            FfiConverterOptionalString.write(value.`payer`, buf)
+            FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalUInt.write(value.`taxRatePpm`, buf)
+            FfiConverterOptionalString.write(value.`taxAmount`, buf)
+            FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
+            FfiConverterOptionalULong.write(value.`validUntil`, buf)
+            FfiConverterTypeInvoiceSignature.write(value.`signature`, buf)
+    }
+}
+
+
+
+/**
  * One token's balance.
  */
 data class TokenBalance (
@@ -26692,6 +27420,79 @@ public object FfiConverterTypeUaDeprecateToken: FfiConverterRustBuffer<UaDepreca
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableAuditor
+ */
+data class UaDisableAuditor (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `auditorUa`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaDisableAuditor: FfiConverterRustBuffer<UaDisableAuditor> {
+    override fun read(buf: ByteBuffer): UaDisableAuditor {
+        return UaDisableAuditor(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaDisableAuditor) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`auditorUa`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaDisableAuditor, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`auditorUa`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableFeature
  */
 data class UaDisableFeature (
@@ -26843,6 +27644,79 @@ public object FfiConverterTypeUaDisableWrap: FfiConverterRustBuffer<UaDisableWra
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAEnableAuditor
+ */
+data class UaEnableAuditor (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `auditorUa`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaEnableAuditor: FfiConverterRustBuffer<UaEnableAuditor> {
+    override fun read(buf: ByteBuffer): UaEnableAuditor {
+        return UaEnableAuditor(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaEnableAuditor) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`auditorUa`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaEnableAuditor, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`auditorUa`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAEnableFeature
  */
 data class UaEnableFeature (
@@ -26907,6 +27781,84 @@ public object FfiConverterTypeUaEnableFeature: FfiConverterRustBuffer<UaEnableFe
             FfiConverterString.write(value.`batch`, buf)
             FfiConverterString.write(value.`target`, buf)
             FfiConverterString.write(value.`bit`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAEnrolAuditorKey
+ */
+data class UaEnrolAuditorKey (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `key`: kotlin.String
+    , 
+    var `pop`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaEnrolAuditorKey: FfiConverterRustBuffer<UaEnrolAuditorKey> {
+    override fun read(buf: ByteBuffer): UaEnrolAuditorKey {
+        return UaEnrolAuditorKey(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaEnrolAuditorKey) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`pop`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaEnrolAuditorKey, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterString.write(value.`pop`, buf)
             FfiConverterOptionalString.write(value.`chainUid`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
@@ -29406,6 +30358,84 @@ public object FfiConverterTypeUaSetGrant: FfiConverterRustBuffer<UaSetGrant> {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetGroupAuditor
+ */
+data class UaSetGroupAuditor (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `group`: kotlin.String
+    , 
+    var `auditorUa`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaSetGroupAuditor: FfiConverterRustBuffer<UaSetGroupAuditor> {
+    override fun read(buf: ByteBuffer): UaSetGroupAuditor {
+        return UaSetGroupAuditor(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaSetGroupAuditor) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`group`) +
+            FfiConverterString.allocationSize(value.`auditorUa`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaSetGroupAuditor, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`group`, buf)
+            FfiConverterString.write(value.`auditorUa`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetKycProvider
  */
 data class UaSetKycProvider (
@@ -30074,6 +31104,162 @@ public object FfiConverterTypeUaSetTokenKindEnabled: FfiConverterRustBuffer<UaSe
             FfiConverterString.write(value.`target`, buf)
             FfiConverterString.write(value.`kind`, buf)
             FfiConverterBoolean.write(value.`on`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetUaAuditor
+ */
+data class UaSetUaAuditor (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `ua`: kotlin.String
+    , 
+    var `auditorUa`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaSetUaAuditor: FfiConverterRustBuffer<UaSetUaAuditor> {
+    override fun read(buf: ByteBuffer): UaSetUaAuditor {
+        return UaSetUaAuditor(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaSetUaAuditor) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterString.allocationSize(value.`auditorUa`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaSetUaAuditor, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterString.write(value.`auditorUa`, buf)
+            FfiConverterOptionalString.write(value.`chainUid`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetUaAuditorGroup
+ */
+data class UaSetUaAuditorGroup (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * the lane, decimal
+     */
+    var `batch`: kotlin.String
+    , 
+    var `target`: kotlin.String
+    , 
+    var `ua`: kotlin.String
+    , 
+    var `group`: kotlin.String
+    , 
+    /**
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    var `chainUid`: kotlin.String?
+    , 
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUaSetUaAuditorGroup: FfiConverterRustBuffer<UaSetUaAuditorGroup> {
+    override fun read(buf: ByteBuffer): UaSetUaAuditorGroup {
+        return UaSetUaAuditorGroup(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UaSetUaAuditorGroup) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterString.allocationSize(value.`group`) +
+            FfiConverterOptionalString.allocationSize(value.`chainUid`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: UaSetUaAuditorGroup, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterString.write(value.`group`, buf)
             FfiConverterOptionalString.write(value.`chainUid`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
     }
@@ -31601,6 +32787,48 @@ public object FfiConverterTypeZetherBalanceRequest: FfiConverterRustBuffer<Zethe
 
 
 /**
+ * A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+ * units. An amount of 0 is no fee, and the payment carries none.
+ */
+data class ZetherHiddenFee (
+    var `payee`: kotlin.String
+    , 
+    var `amount`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherHiddenFee: FfiConverterRustBuffer<ZetherHiddenFee> {
+    override fun read(buf: ByteBuffer): ZetherHiddenFee {
+        return ZetherHiddenFee(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherHiddenFee) = (
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`amount`)
+    )
+
+    override fun write(value: ZetherHiddenFee, buf: ByteBuffer) {
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+    }
+}
+
+
+
+/**
  * A Zether key's public parts.
  */
 data class ZetherKeyInfo (
@@ -31808,6 +33036,115 @@ public object FfiConverterTypeZetherOwnerSetMode: FfiConverterRustBuffer<ZetherO
 
 
 /**
+ * One transfer to build: the auditor it names, how it was chosen (`sender:own`, `recipient:shared`, `listed`, …) and its
+ * recipients.
+ */
+data class ZetherPaymentAuditor (
+    var `auditorUa`: kotlin.String
+    , 
+    var `chosen`: kotlin.String
+    , 
+    var `toUas`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherPaymentAuditor: FfiConverterRustBuffer<ZetherPaymentAuditor> {
+    override fun read(buf: ByteBuffer): ZetherPaymentAuditor {
+        return ZetherPaymentAuditor(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherPaymentAuditor) = (
+            FfiConverterString.allocationSize(value.`auditorUa`) +
+            FfiConverterString.allocationSize(value.`chosen`) +
+            FfiConverterSequenceString.allocationSize(value.`toUas`)
+    )
+
+    override fun write(value: ZetherPaymentAuditor, buf: ByteBuffer) {
+            FfiConverterString.write(value.`auditorUa`, buf)
+            FfiConverterString.write(value.`chosen`, buf)
+            FfiConverterSequenceString.write(value.`toUas`, buf)
+    }
+}
+
+
+
+/**
+ * What [`super::Confidential::zether_payment_auditors`] resolves: a payment from `from_ua` to `to_uas`, its two options as on
+ * [`ZetherTransfer`]. Public data, no key.
+ */
+data class ZetherPaymentAuditors (
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `fromUa`: kotlin.String
+    , 
+    var `toUas`: List<kotlin.String>
+    , 
+    var `auditorOf`: ZetherAuditorOf?
+    , 
+    var `auditorCheck`: kotlin.UByte
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherPaymentAuditors: FfiConverterRustBuffer<ZetherPaymentAuditors> {
+    override fun read(buf: ByteBuffer): ZetherPaymentAuditors {
+        return ZetherPaymentAuditors(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalTypeZetherAuditorOf.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherPaymentAuditors) = (
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`fromUa`) +
+            FfiConverterSequenceString.allocationSize(value.`toUas`) +
+            FfiConverterOptionalTypeZetherAuditorOf.allocationSize(value.`auditorOf`) +
+            FfiConverterUByte.allocationSize(value.`auditorCheck`)
+    )
+
+    override fun write(value: ZetherPaymentAuditors, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`fromUa`, buf)
+            FfiConverterSequenceString.write(value.`toUas`, buf)
+            FfiConverterOptionalTypeZetherAuditorOf.write(value.`auditorOf`, buf)
+            FfiConverterUByte.write(value.`auditorCheck`, buf)
+    }
+}
+
+
+
+/**
  * `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
  */
 data class ZetherRollOver (
@@ -32001,6 +33338,778 @@ public object FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield>
 
 
 /**
+ * One value of a payment's build read that is no longer what it was.
+ */
+data class ZetherTaxChange (
+    /**
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+     */
+    var `item`: kotlin.String
+    , 
+    /**
+     * `-`: not held before
+     */
+    var `was`: kotlin.String
+    , 
+    var `now`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxChange: FfiConverterRustBuffer<ZetherTaxChange> {
+    override fun read(buf: ByteBuffer): ZetherTaxChange {
+        return ZetherTaxChange(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxChange) = (
+            FfiConverterString.allocationSize(value.`item`) +
+            FfiConverterString.allocationSize(value.`was`) +
+            FfiConverterString.allocationSize(value.`now`)
+    )
+
+    override fun write(value: ZetherTaxChange, buf: ByteBuffer) {
+            FfiConverterString.write(value.`item`, buf)
+            FfiConverterString.write(value.`was`, buf)
+            FfiConverterString.write(value.`now`, buf)
+    }
+}
+
+
+
+/**
+ * The taxed credits between `handled` and the last one read.
+ */
+data class ZetherTaxCredits (
+    var `credits`: List<ZetherTaxReceived>
+    , 
+    /**
+     * credits whose words do not hold together, or that are above the bound: named, never a value
+     */
+    var `refused`: List<kotlin.ULong>
+    , 
+    /**
+     * what the next call takes as `handled`
+     */
+    var `handled`: kotlin.ULong
+    , 
+    /**
+     * the account's last credit is among them
+     */
+    var `complete`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxCredits: FfiConverterRustBuffer<ZetherTaxCredits> {
+    override fun read(buf: ByteBuffer): ZetherTaxCredits {
+        return ZetherTaxCredits(
+            FfiConverterSequenceTypeZetherTaxReceived.read(buf),
+            FfiConverterSequenceULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxCredits) = (
+            FfiConverterSequenceTypeZetherTaxReceived.allocationSize(value.`credits`) +
+            FfiConverterSequenceULong.allocationSize(value.`refused`) +
+            FfiConverterULong.allocationSize(value.`handled`) +
+            FfiConverterBoolean.allocationSize(value.`complete`)
+    )
+
+    override fun write(value: ZetherTaxCredits, buf: ByteBuffer) {
+            FfiConverterSequenceTypeZetherTaxReceived.write(value.`credits`, buf)
+            FfiConverterSequenceULong.write(value.`refused`, buf)
+            FfiConverterULong.write(value.`handled`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+    }
+}
+
+
+
+/**
+ * The credits of one Zether account to read, in the order they arrived.
+ */
+data class ZetherTaxCreditsRequest (
+    var `seed`: kotlin.String
+    , 
+    var `account`: kotlin.UInt
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the last `pendingSeq` the caller has handled; 0 for the first call
+     */
+    var `handled`: kotlin.ULong
+    , 
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    var `tableBits`: kotlin.UInt?
+    , 
+    var `boundBits`: kotlin.UInt?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxCreditsRequest: FfiConverterRustBuffer<ZetherTaxCreditsRequest> {
+    override fun read(buf: ByteBuffer): ZetherTaxCreditsRequest {
+        return ZetherTaxCreditsRequest(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxCreditsRequest) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`handled`) +
+            FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+    )
+
+    override fun write(value: ZetherTaxCreditsRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`account`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`handled`, buf)
+            FfiConverterOptionalUInt.write(value.`tableBits`, buf)
+            FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+    }
+}
+
+
+
+/**
+ * An invoice as its seller hands it over.
+ */
+data class ZetherTaxInvoice (
+    var `invoice`: TaxInvoice
+    , 
+    /**
+     * the seller's Zether key `Y` and its signature, `0x` hex; both or neither
+     */
+    var `key`: kotlin.String?
+    , 
+    var `signature`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxInvoice: FfiConverterRustBuffer<ZetherTaxInvoice> {
+    override fun read(buf: ByteBuffer): ZetherTaxInvoice {
+        return ZetherTaxInvoice(
+            FfiConverterTypeTaxInvoice.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxInvoice) = (
+            FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`) +
+            FfiConverterOptionalString.allocationSize(value.`key`) +
+            FfiConverterOptionalString.allocationSize(value.`signature`)
+    )
+
+    override fun write(value: ZetherTaxInvoice, buf: ByteBuffer) {
+            FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+            FfiConverterOptionalString.write(value.`key`, buf)
+            FfiConverterOptionalString.write(value.`signature`, buf)
+    }
+}
+
+
+
+/**
+ * A seller's invoice to make.
+ */
+data class ZetherTaxInvoiceRequest (
+    var `seed`: kotlin.String
+    , 
+    var `account`: kotlin.UInt
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the price before tax, decimal public base units; `None`: the buyer's word
+     */
+    var `amount`: kotlin.String?
+    , 
+    /**
+     * the tax as a rate or as an amount beside a price, or neither
+     */
+    var `taxRatePpm`: kotlin.UInt?
+    , 
+    var `taxAmount`: kotlin.String?
+    , 
+    /**
+     * the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+     */
+    var `payNo`: kotlin.String?
+    , 
+    var `payer`: kotlin.String?
+    , 
+    /**
+     * unix seconds
+     */
+    var `validUntil`: kotlin.ULong?
+    , 
+    /**
+     * sign it with the account's Zether key, the key that also spends
+     */
+    var `sign`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxInvoiceRequest: FfiConverterRustBuffer<ZetherTaxInvoiceRequest> {
+    override fun read(buf: ByteBuffer): ZetherTaxInvoiceRequest {
+        return ZetherTaxInvoiceRequest(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxInvoiceRequest) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalUInt.allocationSize(value.`taxRatePpm`) +
+            FfiConverterOptionalString.allocationSize(value.`taxAmount`) +
+            FfiConverterOptionalString.allocationSize(value.`payNo`) +
+            FfiConverterOptionalString.allocationSize(value.`payer`) +
+            FfiConverterOptionalULong.allocationSize(value.`validUntil`) +
+            FfiConverterBoolean.allocationSize(value.`sign`)
+    )
+
+    override fun write(value: ZetherTaxInvoiceRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`account`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalUInt.write(value.`taxRatePpm`, buf)
+            FfiConverterOptionalString.write(value.`taxAmount`, buf)
+            FfiConverterOptionalString.write(value.`payNo`, buf)
+            FfiConverterOptionalString.write(value.`payer`, buf)
+            FfiConverterOptionalULong.write(value.`validUntil`, buf)
+            FfiConverterBoolean.write(value.`sign`, buf)
+    }
+}
+
+
+
+/**
+ * A credit against an invoice. The seller delivers on `paid` alone.
+ */
+data class ZetherTaxMatch (
+    var `net`: kotlin.Boolean
+    , 
+    var `class`: kotlin.Boolean
+    , 
+    var `reference`: kotlin.Boolean
+    , 
+    var `paid`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxMatch: FfiConverterRustBuffer<ZetherTaxMatch> {
+    override fun read(buf: ByteBuffer): ZetherTaxMatch {
+        return ZetherTaxMatch(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxMatch) = (
+            FfiConverterBoolean.allocationSize(value.`net`) +
+            FfiConverterBoolean.allocationSize(value.`class`) +
+            FfiConverterBoolean.allocationSize(value.`reference`) +
+            FfiConverterBoolean.allocationSize(value.`paid`)
+    )
+
+    override fun write(value: ZetherTaxMatch, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`net`, buf)
+            FfiConverterBoolean.write(value.`class`, buf)
+            FfiConverterBoolean.write(value.`reference`, buf)
+            FfiConverterBoolean.write(value.`paid`, buf)
+    }
+}
+
+
+
+/**
+ * What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+ */
+data class ZetherTaxMeant (
+    var `net`: kotlin.String
+    , 
+    var `class`: kotlin.UByte
+    , 
+    var `reference`: InvoiceReference
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxMeant: FfiConverterRustBuffer<ZetherTaxMeant> {
+    override fun read(buf: ByteBuffer): ZetherTaxMeant {
+        return ZetherTaxMeant(
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeInvoiceReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxMeant) = (
+            FfiConverterString.allocationSize(value.`net`) +
+            FfiConverterUByte.allocationSize(value.`class`) +
+            FfiConverterTypeInvoiceReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: ZetherTaxMeant, buf: ByteBuffer) {
+            FfiConverterString.write(value.`net`, buf)
+            FfiConverterUByte.write(value.`class`, buf)
+            FfiConverterTypeInvoiceReference.write(value.`reference`, buf)
+    }
+}
+
+
+
+/**
+ * A taxed confidential payment from the holder's Zether account (`seed`, `account`).
+ */
+data class ZetherTaxPayment (
+    var `seed`: kotlin.String
+    , 
+    var `account`: kotlin.UInt
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `batch`: kotlin.String
+    , 
+    /**
+     * the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+     */
+    var `payment`: kotlin.String
+    , 
+    var `pay`: ZetherTaxPay
+    , 
+    var `hiddenFee`: ZetherHiddenFee?
+    , 
+    /**
+     * the hidden-fee accounts of other relayers a retry may turn to: read and kept with the payment's own
+     */
+    var `relayers`: List<kotlin.String>
+    , 
+    /**
+     * give the auditor its copy where the token leaves it to the payer (`None`: the token's default)
+     */
+    var `auditor`: ZetherAuditorChoice?
+    , 
+    /**
+     * whose auditor the payment names (`None`: the sender's); the recipient's side is the payee's alone
+     */
+    var `auditorOf`: ZetherAuditorOf?
+    , 
+    /**
+     * 0 none, 1 the auditor is the sender's, 2 the payee's
+     */
+    var `auditorCheck`: kotlin.UByte
+    , 
+    var `reference`: ZetherTaxReference
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    var `envelope`: Envelope
+    , 
+    /**
+     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     */
+    var `readWith`: List<kotlin.String>
+    , 
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    var `tableBits`: kotlin.UInt?
+    , 
+    var `boundBits`: kotlin.UInt?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTaxPayment> {
+    override fun read(buf: ByteBuffer): ZetherTaxPayment {
+        return ZetherTaxPayment(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeZetherTaxPay.read(buf),
+            FfiConverterOptionalTypeZetherHiddenFee.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
+            FfiConverterOptionalTypeZetherAuditorOf.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeZetherTaxReference.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxPayment) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterString.allocationSize(value.`payment`) +
+            FfiConverterTypeZetherTaxPay.allocationSize(value.`pay`) +
+            FfiConverterOptionalTypeZetherHiddenFee.allocationSize(value.`hiddenFee`) +
+            FfiConverterSequenceString.allocationSize(value.`relayers`) +
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`) +
+            FfiConverterOptionalTypeZetherAuditorOf.allocationSize(value.`auditorOf`) +
+            FfiConverterUByte.allocationSize(value.`auditorCheck`) +
+            FfiConverterTypeZetherTaxReference.allocationSize(value.`reference`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
+            FfiConverterSequenceString.allocationSize(value.`readWith`) +
+            FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+    )
+
+    override fun write(value: ZetherTaxPayment, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`account`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterString.write(value.`payment`, buf)
+            FfiConverterTypeZetherTaxPay.write(value.`pay`, buf)
+            FfiConverterOptionalTypeZetherHiddenFee.write(value.`hiddenFee`, buf)
+            FfiConverterSequenceString.write(value.`relayers`, buf)
+            FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
+            FfiConverterOptionalTypeZetherAuditorOf.write(value.`auditorOf`, buf)
+            FfiConverterUByte.write(value.`auditorCheck`, buf)
+            FfiConverterTypeZetherTaxReference.write(value.`reference`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+            FfiConverterSequenceString.write(value.`readWith`, buf)
+            FfiConverterOptionalUInt.write(value.`tableBits`, buf)
+            FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+    }
+}
+
+
+
+/**
+ * One taxed payment's credit to the account: its own leg's amount alone.
+ */
+data class ZetherTaxReceived (
+    var `pendingSeq`: kotlin.ULong
+    , 
+    var `receiver`: ZetherTaxReceiver
+    , 
+    /**
+     * decimal, in shielded units
+     */
+    var `amount`: kotlin.String
+    , 
+    var `fromUa`: kotlin.String
+    , 
+    var `entryRef`: kotlin.String
+    , 
+    /**
+     * the class of the payment's record, which the payer named
+     */
+    var `taxClass`: kotlin.UByte
+    , 
+    var `payId`: kotlin.String
+    , 
+    var `payee`: kotlin.String
+    , 
+    var `taxAccount`: kotlin.String
+    , 
+    /**
+     * out of the envelope sealed to this account; `None` without one it can open
+     */
+    var `reference`: InvoiceReference?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTaxReceived> {
+    override fun read(buf: ByteBuffer): ZetherTaxReceived {
+        return ZetherTaxReceived(
+            FfiConverterULong.read(buf),
+            FfiConverterTypeZetherTaxReceiver.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeInvoiceReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxReceived) = (
+            FfiConverterULong.allocationSize(value.`pendingSeq`) +
+            FfiConverterTypeZetherTaxReceiver.allocationSize(value.`receiver`) +
+            FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterString.allocationSize(value.`fromUa`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterUByte.allocationSize(value.`taxClass`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`taxAccount`) +
+            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: ZetherTaxReceived, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`pendingSeq`, buf)
+            FfiConverterTypeZetherTaxReceiver.write(value.`receiver`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+            FfiConverterString.write(value.`fromUa`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterUByte.write(value.`taxClass`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`taxAccount`, buf)
+            FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
+    }
+}
+
+
+
+/**
+ * The payment's reference. Its commitment goes on chain with a fresh salt, one for every try of the payment; the salt and the
+ * number are in the review as `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+ */
+data class ZetherTaxReference (
+    /**
+     * `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+     */
+    var `payNo`: kotlin.String?
+    , 
+    var `seal`: ZetherTaxSeal
+    , 
+    /**
+     * no reference at all, which the chain shows as such
+     */
+    var `without`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxReference: FfiConverterRustBuffer<ZetherTaxReference> {
+    override fun read(buf: ByteBuffer): ZetherTaxReference {
+        return ZetherTaxReference(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeZetherTaxSeal.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxReference) = (
+            FfiConverterOptionalString.allocationSize(value.`payNo`) +
+            FfiConverterTypeZetherTaxSeal.allocationSize(value.`seal`) +
+            FfiConverterBoolean.allocationSize(value.`without`)
+    )
+
+    override fun write(value: ZetherTaxReference, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`payNo`, buf)
+            FfiConverterTypeZetherTaxSeal.write(value.`seal`, buf)
+            FfiConverterBoolean.write(value.`without`, buf)
+    }
+}
+
+
+
+/**
+ * What a taxed payment will do, for the person to see before anything is proven.
+ */
+data class ZetherTaxReview (
+    /**
+     * the amounts, the class with its bounds, the accounts, the auditor, who reads the reference, what to be wary of
+     * (`warning.…`)
+     */
+    var `fields`: List<ReviewField>
+    , 
+    /**
+     * what a new read replaced since the person last confirmed this payment
+     */
+    var `changes`: List<ZetherTaxChange>
+    , 
+    /**
+     * what [`super::Confidential::prepare_zether_tax_payment`] takes once the person has seen all of it
+     */
+    var `confirm`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
+    override fun read(buf: ByteBuffer): ZetherTaxReview {
+        return ZetherTaxReview(
+            FfiConverterSequenceTypeReviewField.read(buf),
+            FfiConverterSequenceTypeZetherTaxChange.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherTaxReview) = (
+            FfiConverterSequenceTypeReviewField.allocationSize(value.`fields`) +
+            FfiConverterSequenceTypeZetherTaxChange.allocationSize(value.`changes`) +
+            FfiConverterString.allocationSize(value.`confirm`)
+    )
+
+    override fun write(value: ZetherTaxReview, buf: ByteBuffer) {
+            FfiConverterSequenceTypeReviewField.write(value.`fields`, buf)
+            FfiConverterSequenceTypeZetherTaxChange.write(value.`changes`, buf)
+            FfiConverterString.write(value.`confirm`, buf)
+    }
+}
+
+
+
+/**
  * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
  * UA), the proof valid until block `valid_until_block`.
  */
@@ -32034,6 +34143,21 @@ data class ZetherTransfer (
      * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
      */
     var `auditor`: ZetherAuditorChoice? = null 
+    , 
+    /**
+     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+     */
+    var `auditorOf`: ZetherAuditorOf? = null 
+    , 
+    /**
+     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+     */
+    var `auditorCheck`: kotlin.UByte = 0u 
+    , 
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     */
+    var `rebuilds`: kotlin.String? = null 
     
 ){
     
@@ -32062,6 +34186,9 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
+            FfiConverterOptionalTypeZetherAuditorOf.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -32077,7 +34204,10 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
             FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
-            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`) +
+            FfiConverterOptionalTypeZetherAuditorOf.allocationSize(value.`auditorOf`) +
+            FfiConverterUByte.allocationSize(value.`auditorCheck`) +
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
     )
 
     override fun write(value: ZetherTransfer, buf: ByteBuffer) {
@@ -32093,6 +34223,9 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
             FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
+            FfiConverterOptionalTypeZetherAuditorOf.write(value.`auditorOf`, buf)
+            FfiConverterUByte.write(value.`auditorCheck`, buf)
+            FfiConverterOptionalString.write(value.`rebuilds`, buf)
     }
 }
 
@@ -32136,6 +34269,21 @@ data class ZetherTransferMulti (
      * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
      */
     var `auditor`: ZetherAuditorChoice? = null 
+    , 
+    /**
+     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+     */
+    var `auditorOf`: ZetherAuditorOf? = null 
+    , 
+    /**
+     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+     */
+    var `auditorCheck`: kotlin.UByte = 0u 
+    , 
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+     */
+    var `rebuilds`: kotlin.String? = null 
     
 ){
     
@@ -32166,6 +34314,9 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
+            FfiConverterOptionalTypeZetherAuditorOf.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -32183,7 +34334,10 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
             FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
-            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`) +
+            FfiConverterOptionalTypeZetherAuditorOf.allocationSize(value.`auditorOf`) +
+            FfiConverterUByte.allocationSize(value.`auditorCheck`) +
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
     )
 
     override fun write(value: ZetherTransferMulti, buf: ByteBuffer) {
@@ -32201,6 +34355,9 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
             FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
+            FfiConverterOptionalTypeZetherAuditorOf.write(value.`auditorOf`, buf)
+            FfiConverterUByte.write(value.`auditorCheck`, buf)
+            FfiConverterOptionalString.write(value.`rebuilds`, buf)
     }
 }
 
@@ -34650,6 +36807,53 @@ public object FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
 
 
 /**
+ * What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
+ */
+
+enum class InvoiceSignature {
+    
+    /**
+     * the payee signed these fields
+     */
+    VALID,
+    /**
+     * no signature, or one of a signer this wallet cannot check
+     */
+    UNSIGNED,
+    /**
+     * a signature that is wrong or another's
+     */
+    INVALID;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInvoiceSignature: FfiConverterRustBuffer<InvoiceSignature> {
+    override fun read(buf: ByteBuffer) = try {
+        InvoiceSignature.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: InvoiceSignature) = 4UL
+
+    override fun write(value: InvoiceSignature, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
  * authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
  */
@@ -36422,6 +38626,23 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PqzAuditorNative(message: String) : SdkException(message)
         
     /**
+     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+     */
+        class AuditorNotListed(message: String) : SdkException(message)
+        
+    /**
+     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+     * transfer resolve to several: refused before anything is proven.
+     */
+        class AuditorNotAssigned(message: String) : SdkException(message)
+        
+    /**
+     * The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
+     * nonce; `Op::state` of the earlier operation gives the landing.
+     */
+        class PaymentLanded(message: String) : SdkException(message)
+        
+    /**
      * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
      * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
      * refused, nothing sent.
@@ -36633,6 +38854,84 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class NoFreeRelayer(message: String) : SdkException(message)
         
     /**
+     * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+     * expiry or reference salt
+     */
+        class QrMalformed(message: String) : SdkException(message)
+        
+    /**
+     * a payment request whose signature is wrong, or by another than its payee: nothing is built
+     */
+        class QrSignatureInvalid(message: String) : SdkException(message)
+        
+    /**
+     * a payment request past its expiry
+     */
+        class QrExpired(message: String) : SdkException(message)
+        
+    /**
+     * a payment request that names another payer
+     */
+        class QrPayerMismatch(message: String) : SdkException(message)
+        
+    /**
+     * a payment request that names another token or chain than the payment's
+     */
+        class QrTokenNotAllowed(message: String) : SdkException(message)
+        
+    /**
+     * a tax field or a reference on a token that has no live tax class
+     */
+        class QrFieldUnknown(message: String) : SdkException(message)
+        
+    /**
+     * another price than the one a request with a tax amount fixes
+     */
+        class QrAmountNotAllowed(message: String) : SdkException(message)
+        
+    /**
+     * a price that is no whole number of the token's shielded units
+     */
+        class QrAmountNotScaled(message: String) : SdkException(message)
+        
+    /**
+     * a payment request without a signature this wallet could check: built only once the person has confirmed it
+     */
+        class InvoiceUnsigned(message: String) : SdkException(message)
+        
+    /**
+     * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+     */
+        class TaxReadUnconfirmed(message: String) : SdkException(message)
+        
+    /**
+     * the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+     */
+        class TaxRefusalStands(message: String) : SdkException(message)
+        
+    /**
+     * the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+     */
+        class RollOverNeeded(message: String) : SdkException(message)
+        
+    /**
+     * a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+     * pages is read and nothing is shown of it (ZPX-0012)
+     */
+        class PoolReleaseUnsupported(message: String) : SdkException(message)
+        
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+        class Tax(message: String) : SdkException(message)
+        
+    /**
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+     * figures, the limits and what fits instead (PTX-0041).
+     */
+        class TxExceedsChainLimit(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -36721,68 +39020,86 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             64 -> SdkException.PqzHomeNone(FfiConverterString.read(buf))
             65 -> SdkException.DexNotListed(FfiConverterString.read(buf))
             66 -> SdkException.PqzAuditorNative(FfiConverterString.read(buf))
-            67 -> SdkException.GasAboveBlockShare(FfiConverterString.read(buf))
-            68 -> SdkException.ImportKindRefused(FfiConverterString.read(buf))
-            69 -> SdkException.ImportNotPayee(FfiConverterString.read(buf))
-            70 -> SdkException.ImportRelayerBound(FfiConverterString.read(buf))
-            71 -> SdkException.ImportFeeRefused(FfiConverterString.read(buf))
-            72 -> SdkException.ImportExpired(FfiConverterString.read(buf))
-            73 -> SdkException.ImportConsumed(FfiConverterString.read(buf))
-            74 -> SdkException.ImportedOpRefused(FfiConverterString.read(buf))
-            75 -> SdkException.PayerUnavailable(FfiConverterString.read(buf))
-            76 -> SdkException.PaymentRequired(FfiConverterString.read(buf))
-            77 -> SdkException.UploadRejected(FfiConverterString.read(buf))
-            78 -> SdkException.UploadUnsettled(FfiConverterString.read(buf))
-            79 -> SdkException.ArweaveItem(FfiConverterString.read(buf))
-            80 -> SdkException.FileTooLarge(FfiConverterString.read(buf))
-            81 -> SdkException.FileHashMismatch(FfiConverterString.read(buf))
-            82 -> SdkException.Cancelled(FfiConverterString.read(buf))
-            83 -> SdkException.ProfileInUse(FfiConverterString.read(buf))
-            84 -> SdkException.ProfileOpen(FfiConverterString.read(buf))
-            85 -> SdkException.ProfileUnknown(FfiConverterString.read(buf))
-            86 -> SdkException.ProfileNameTaken(FfiConverterString.read(buf))
-            87 -> SdkException.ProfileNameInvalid(FfiConverterString.read(buf))
-            88 -> SdkException.ProfileLimit(FfiConverterString.read(buf))
-            89 -> SdkException.ProfileHiddenLimit(FfiConverterString.read(buf))
-            90 -> SdkException.ProfilePartFull(FfiConverterString.read(buf))
-            91 -> SdkException.ProfileRootUnsafe(FfiConverterString.read(buf))
-            92 -> SdkException.ProfilePassphraseRequired(FfiConverterString.read(buf))
-            93 -> SdkException.ProfilePassphraseWeak(FfiConverterString.read(buf))
-            94 -> SdkException.ProfileFormat(FfiConverterString.read(buf))
-            95 -> SdkException.ProfileVersion(FfiConverterString.read(buf))
-            96 -> SdkException.ProfileKdfTooLarge(FfiConverterString.read(buf))
-            97 -> SdkException.ProfileKdfOutOfMemory(FfiConverterString.read(buf))
-            98 -> SdkException.ProfileSearchTooLarge(FfiConverterString.read(buf))
-            99 -> SdkException.ProfileImportOpen(FfiConverterString.read(buf))
-            100 -> SdkException.ProfileExportTooLarge(FfiConverterString.read(buf))
-            101 -> SdkException.ProfileLocked(FfiConverterString.read(buf))
-            102 -> SdkException.ProfileBusy(FfiConverterString.read(buf))
-            103 -> SdkException.KeyLocked(FfiConverterString.read(buf))
-            104 -> SdkException.ProfileRollback(FfiConverterString.read(buf))
-            105 -> SdkException.ProfileDamaged(FfiConverterString.read(buf))
-            106 -> SdkException.ProfileHiddenAmbiguous(FfiConverterString.read(buf))
-            107 -> SdkException.CredentialMissing(FfiConverterString.read(buf))
-            108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
-            109 -> SdkException.UnderlyingFeeOnTop(FfiConverterString.read(buf))
-            110 -> SdkException.PublicWrapsUnfinished(FfiConverterString.read(buf))
-            111 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
-            112 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
-            113 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
-            114 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
-            115 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
-            116 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
-            117 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
-            118 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
-            119 -> SdkException.AspListRefused(FfiConverterString.read(buf))
-            120 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
-            121 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
-            122 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
-            123 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
-            124 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
-            125 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
-            126 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
-            127 -> SdkException.Ua(FfiConverterString.read(buf))
-            128 -> SdkException.Rpc(FfiConverterString.read(buf))
+            67 -> SdkException.AuditorNotListed(FfiConverterString.read(buf))
+            68 -> SdkException.AuditorNotAssigned(FfiConverterString.read(buf))
+            69 -> SdkException.PaymentLanded(FfiConverterString.read(buf))
+            70 -> SdkException.GasAboveBlockShare(FfiConverterString.read(buf))
+            71 -> SdkException.ImportKindRefused(FfiConverterString.read(buf))
+            72 -> SdkException.ImportNotPayee(FfiConverterString.read(buf))
+            73 -> SdkException.ImportRelayerBound(FfiConverterString.read(buf))
+            74 -> SdkException.ImportFeeRefused(FfiConverterString.read(buf))
+            75 -> SdkException.ImportExpired(FfiConverterString.read(buf))
+            76 -> SdkException.ImportConsumed(FfiConverterString.read(buf))
+            77 -> SdkException.ImportedOpRefused(FfiConverterString.read(buf))
+            78 -> SdkException.PayerUnavailable(FfiConverterString.read(buf))
+            79 -> SdkException.PaymentRequired(FfiConverterString.read(buf))
+            80 -> SdkException.UploadRejected(FfiConverterString.read(buf))
+            81 -> SdkException.UploadUnsettled(FfiConverterString.read(buf))
+            82 -> SdkException.ArweaveItem(FfiConverterString.read(buf))
+            83 -> SdkException.FileTooLarge(FfiConverterString.read(buf))
+            84 -> SdkException.FileHashMismatch(FfiConverterString.read(buf))
+            85 -> SdkException.Cancelled(FfiConverterString.read(buf))
+            86 -> SdkException.ProfileInUse(FfiConverterString.read(buf))
+            87 -> SdkException.ProfileOpen(FfiConverterString.read(buf))
+            88 -> SdkException.ProfileUnknown(FfiConverterString.read(buf))
+            89 -> SdkException.ProfileNameTaken(FfiConverterString.read(buf))
+            90 -> SdkException.ProfileNameInvalid(FfiConverterString.read(buf))
+            91 -> SdkException.ProfileLimit(FfiConverterString.read(buf))
+            92 -> SdkException.ProfileHiddenLimit(FfiConverterString.read(buf))
+            93 -> SdkException.ProfilePartFull(FfiConverterString.read(buf))
+            94 -> SdkException.ProfileRootUnsafe(FfiConverterString.read(buf))
+            95 -> SdkException.ProfilePassphraseRequired(FfiConverterString.read(buf))
+            96 -> SdkException.ProfilePassphraseWeak(FfiConverterString.read(buf))
+            97 -> SdkException.ProfileFormat(FfiConverterString.read(buf))
+            98 -> SdkException.ProfileVersion(FfiConverterString.read(buf))
+            99 -> SdkException.ProfileKdfTooLarge(FfiConverterString.read(buf))
+            100 -> SdkException.ProfileKdfOutOfMemory(FfiConverterString.read(buf))
+            101 -> SdkException.ProfileSearchTooLarge(FfiConverterString.read(buf))
+            102 -> SdkException.ProfileImportOpen(FfiConverterString.read(buf))
+            103 -> SdkException.ProfileExportTooLarge(FfiConverterString.read(buf))
+            104 -> SdkException.ProfileLocked(FfiConverterString.read(buf))
+            105 -> SdkException.ProfileBusy(FfiConverterString.read(buf))
+            106 -> SdkException.KeyLocked(FfiConverterString.read(buf))
+            107 -> SdkException.ProfileRollback(FfiConverterString.read(buf))
+            108 -> SdkException.ProfileDamaged(FfiConverterString.read(buf))
+            109 -> SdkException.ProfileHiddenAmbiguous(FfiConverterString.read(buf))
+            110 -> SdkException.CredentialMissing(FfiConverterString.read(buf))
+            111 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
+            112 -> SdkException.UnderlyingFeeOnTop(FfiConverterString.read(buf))
+            113 -> SdkException.PublicWrapsUnfinished(FfiConverterString.read(buf))
+            114 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
+            115 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
+            116 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
+            117 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
+            118 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
+            119 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
+            120 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
+            121 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
+            122 -> SdkException.AspListRefused(FfiConverterString.read(buf))
+            123 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
+            124 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
+            125 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
+            126 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
+            127 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
+            128 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
+            129 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
+            130 -> SdkException.QrMalformed(FfiConverterString.read(buf))
+            131 -> SdkException.QrSignatureInvalid(FfiConverterString.read(buf))
+            132 -> SdkException.QrExpired(FfiConverterString.read(buf))
+            133 -> SdkException.QrPayerMismatch(FfiConverterString.read(buf))
+            134 -> SdkException.QrTokenNotAllowed(FfiConverterString.read(buf))
+            135 -> SdkException.QrFieldUnknown(FfiConverterString.read(buf))
+            136 -> SdkException.QrAmountNotAllowed(FfiConverterString.read(buf))
+            137 -> SdkException.QrAmountNotScaled(FfiConverterString.read(buf))
+            138 -> SdkException.InvoiceUnsigned(FfiConverterString.read(buf))
+            139 -> SdkException.TaxReadUnconfirmed(FfiConverterString.read(buf))
+            140 -> SdkException.TaxRefusalStands(FfiConverterString.read(buf))
+            141 -> SdkException.RollOverNeeded(FfiConverterString.read(buf))
+            142 -> SdkException.PoolReleaseUnsupported(FfiConverterString.read(buf))
+            143 -> SdkException.Tax(FfiConverterString.read(buf))
+            144 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            145 -> SdkException.Ua(FfiConverterString.read(buf))
+            146 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -37058,252 +39375,324 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(66)
                 Unit
             }
-            is SdkException.GasAboveBlockShare -> {
+            is SdkException.AuditorNotListed -> {
                 buf.putInt(67)
                 Unit
             }
-            is SdkException.ImportKindRefused -> {
+            is SdkException.AuditorNotAssigned -> {
                 buf.putInt(68)
                 Unit
             }
-            is SdkException.ImportNotPayee -> {
+            is SdkException.PaymentLanded -> {
                 buf.putInt(69)
                 Unit
             }
-            is SdkException.ImportRelayerBound -> {
+            is SdkException.GasAboveBlockShare -> {
                 buf.putInt(70)
                 Unit
             }
-            is SdkException.ImportFeeRefused -> {
+            is SdkException.ImportKindRefused -> {
                 buf.putInt(71)
                 Unit
             }
-            is SdkException.ImportExpired -> {
+            is SdkException.ImportNotPayee -> {
                 buf.putInt(72)
                 Unit
             }
-            is SdkException.ImportConsumed -> {
+            is SdkException.ImportRelayerBound -> {
                 buf.putInt(73)
                 Unit
             }
-            is SdkException.ImportedOpRefused -> {
+            is SdkException.ImportFeeRefused -> {
                 buf.putInt(74)
                 Unit
             }
-            is SdkException.PayerUnavailable -> {
+            is SdkException.ImportExpired -> {
                 buf.putInt(75)
                 Unit
             }
-            is SdkException.PaymentRequired -> {
+            is SdkException.ImportConsumed -> {
                 buf.putInt(76)
                 Unit
             }
-            is SdkException.UploadRejected -> {
+            is SdkException.ImportedOpRefused -> {
                 buf.putInt(77)
                 Unit
             }
-            is SdkException.UploadUnsettled -> {
+            is SdkException.PayerUnavailable -> {
                 buf.putInt(78)
                 Unit
             }
-            is SdkException.ArweaveItem -> {
+            is SdkException.PaymentRequired -> {
                 buf.putInt(79)
                 Unit
             }
-            is SdkException.FileTooLarge -> {
+            is SdkException.UploadRejected -> {
                 buf.putInt(80)
                 Unit
             }
-            is SdkException.FileHashMismatch -> {
+            is SdkException.UploadUnsettled -> {
                 buf.putInt(81)
                 Unit
             }
-            is SdkException.Cancelled -> {
+            is SdkException.ArweaveItem -> {
                 buf.putInt(82)
                 Unit
             }
-            is SdkException.ProfileInUse -> {
+            is SdkException.FileTooLarge -> {
                 buf.putInt(83)
                 Unit
             }
-            is SdkException.ProfileOpen -> {
+            is SdkException.FileHashMismatch -> {
                 buf.putInt(84)
                 Unit
             }
-            is SdkException.ProfileUnknown -> {
+            is SdkException.Cancelled -> {
                 buf.putInt(85)
                 Unit
             }
-            is SdkException.ProfileNameTaken -> {
+            is SdkException.ProfileInUse -> {
                 buf.putInt(86)
                 Unit
             }
-            is SdkException.ProfileNameInvalid -> {
+            is SdkException.ProfileOpen -> {
                 buf.putInt(87)
                 Unit
             }
-            is SdkException.ProfileLimit -> {
+            is SdkException.ProfileUnknown -> {
                 buf.putInt(88)
                 Unit
             }
-            is SdkException.ProfileHiddenLimit -> {
+            is SdkException.ProfileNameTaken -> {
                 buf.putInt(89)
                 Unit
             }
-            is SdkException.ProfilePartFull -> {
+            is SdkException.ProfileNameInvalid -> {
                 buf.putInt(90)
                 Unit
             }
-            is SdkException.ProfileRootUnsafe -> {
+            is SdkException.ProfileLimit -> {
                 buf.putInt(91)
                 Unit
             }
-            is SdkException.ProfilePassphraseRequired -> {
+            is SdkException.ProfileHiddenLimit -> {
                 buf.putInt(92)
                 Unit
             }
-            is SdkException.ProfilePassphraseWeak -> {
+            is SdkException.ProfilePartFull -> {
                 buf.putInt(93)
                 Unit
             }
-            is SdkException.ProfileFormat -> {
+            is SdkException.ProfileRootUnsafe -> {
                 buf.putInt(94)
                 Unit
             }
-            is SdkException.ProfileVersion -> {
+            is SdkException.ProfilePassphraseRequired -> {
                 buf.putInt(95)
                 Unit
             }
-            is SdkException.ProfileKdfTooLarge -> {
+            is SdkException.ProfilePassphraseWeak -> {
                 buf.putInt(96)
                 Unit
             }
-            is SdkException.ProfileKdfOutOfMemory -> {
+            is SdkException.ProfileFormat -> {
                 buf.putInt(97)
                 Unit
             }
-            is SdkException.ProfileSearchTooLarge -> {
+            is SdkException.ProfileVersion -> {
                 buf.putInt(98)
                 Unit
             }
-            is SdkException.ProfileImportOpen -> {
+            is SdkException.ProfileKdfTooLarge -> {
                 buf.putInt(99)
                 Unit
             }
-            is SdkException.ProfileExportTooLarge -> {
+            is SdkException.ProfileKdfOutOfMemory -> {
                 buf.putInt(100)
                 Unit
             }
-            is SdkException.ProfileLocked -> {
+            is SdkException.ProfileSearchTooLarge -> {
                 buf.putInt(101)
                 Unit
             }
-            is SdkException.ProfileBusy -> {
+            is SdkException.ProfileImportOpen -> {
                 buf.putInt(102)
                 Unit
             }
-            is SdkException.KeyLocked -> {
+            is SdkException.ProfileExportTooLarge -> {
                 buf.putInt(103)
                 Unit
             }
-            is SdkException.ProfileRollback -> {
+            is SdkException.ProfileLocked -> {
                 buf.putInt(104)
                 Unit
             }
-            is SdkException.ProfileDamaged -> {
+            is SdkException.ProfileBusy -> {
                 buf.putInt(105)
                 Unit
             }
-            is SdkException.ProfileHiddenAmbiguous -> {
+            is SdkException.KeyLocked -> {
                 buf.putInt(106)
                 Unit
             }
-            is SdkException.CredentialMissing -> {
+            is SdkException.ProfileRollback -> {
                 buf.putInt(107)
                 Unit
             }
-            is SdkException.CredentialFileReadable -> {
+            is SdkException.ProfileDamaged -> {
                 buf.putInt(108)
                 Unit
             }
-            is SdkException.UnderlyingFeeOnTop -> {
+            is SdkException.ProfileHiddenAmbiguous -> {
                 buf.putInt(109)
                 Unit
             }
-            is SdkException.PublicWrapsUnfinished -> {
+            is SdkException.CredentialMissing -> {
                 buf.putInt(110)
                 Unit
             }
-            is SdkException.KemKeyNotOwn -> {
+            is SdkException.CredentialFileReadable -> {
                 buf.putInt(111)
                 Unit
             }
-            is SdkException.KemVersionDedicated -> {
+            is SdkException.UnderlyingFeeOnTop -> {
                 buf.putInt(112)
                 Unit
             }
-            is SdkException.KemDedicationsUnconfirmed -> {
+            is SdkException.PublicWrapsUnfinished -> {
                 buf.putInt(113)
                 Unit
             }
-            is SdkException.AnonRequestForeign -> {
+            is SdkException.KemKeyNotOwn -> {
                 buf.putInt(114)
                 Unit
             }
-            is SdkException.AnonRequestNone -> {
+            is SdkException.KemVersionDedicated -> {
                 buf.putInt(115)
                 Unit
             }
-            is SdkException.AnonRequestUnverified -> {
+            is SdkException.KemDedicationsUnconfirmed -> {
                 buf.putInt(116)
                 Unit
             }
-            is SdkException.KemHashMismatch -> {
+            is SdkException.AnonRequestForeign -> {
                 buf.putInt(117)
                 Unit
             }
-            is SdkException.HandoffMismatch -> {
+            is SdkException.AnonRequestNone -> {
                 buf.putInt(118)
                 Unit
             }
-            is SdkException.AspListRefused -> {
+            is SdkException.AnonRequestUnverified -> {
                 buf.putInt(119)
                 Unit
             }
-            is SdkException.OpeningRefused -> {
+            is SdkException.KemHashMismatch -> {
                 buf.putInt(120)
                 Unit
             }
-            is SdkException.CustodyAttestationRefused -> {
+            is SdkException.HandoffMismatch -> {
                 buf.putInt(121)
                 Unit
             }
-            is SdkException.AnonTierRefused -> {
+            is SdkException.AspListRefused -> {
                 buf.putInt(122)
                 Unit
             }
-            is SdkException.RegistryReleaseUnsupported -> {
+            is SdkException.OpeningRefused -> {
                 buf.putInt(123)
                 Unit
             }
-            is SdkException.ViewKeyCheckUnconfirmed -> {
+            is SdkException.CustodyAttestationRefused -> {
                 buf.putInt(124)
                 Unit
             }
-            is SdkException.AnonRecipientKeyMismatch -> {
+            is SdkException.AnonTierRefused -> {
                 buf.putInt(125)
                 Unit
             }
-            is SdkException.NoFreeRelayer -> {
+            is SdkException.RegistryReleaseUnsupported -> {
                 buf.putInt(126)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.ViewKeyCheckUnconfirmed -> {
                 buf.putInt(127)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.AnonRecipientKeyMismatch -> {
                 buf.putInt(128)
+                Unit
+            }
+            is SdkException.NoFreeRelayer -> {
+                buf.putInt(129)
+                Unit
+            }
+            is SdkException.QrMalformed -> {
+                buf.putInt(130)
+                Unit
+            }
+            is SdkException.QrSignatureInvalid -> {
+                buf.putInt(131)
+                Unit
+            }
+            is SdkException.QrExpired -> {
+                buf.putInt(132)
+                Unit
+            }
+            is SdkException.QrPayerMismatch -> {
+                buf.putInt(133)
+                Unit
+            }
+            is SdkException.QrTokenNotAllowed -> {
+                buf.putInt(134)
+                Unit
+            }
+            is SdkException.QrFieldUnknown -> {
+                buf.putInt(135)
+                Unit
+            }
+            is SdkException.QrAmountNotAllowed -> {
+                buf.putInt(136)
+                Unit
+            }
+            is SdkException.QrAmountNotScaled -> {
+                buf.putInt(137)
+                Unit
+            }
+            is SdkException.InvoiceUnsigned -> {
+                buf.putInt(138)
+                Unit
+            }
+            is SdkException.TaxReadUnconfirmed -> {
+                buf.putInt(139)
+                Unit
+            }
+            is SdkException.TaxRefusalStands -> {
+                buf.putInt(140)
+                Unit
+            }
+            is SdkException.RollOverNeeded -> {
+                buf.putInt(141)
+                Unit
+            }
+            is SdkException.PoolReleaseUnsupported -> {
+                buf.putInt(142)
+                Unit
+            }
+            is SdkException.Tax -> {
+                buf.putInt(143)
+                Unit
+            }
+            is SdkException.TxExceedsChainLimit -> {
+                buf.putInt(144)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(145)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(146)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -38309,6 +40698,135 @@ public object FfiConverterTypeSubmitPath : FfiConverterRustBuffer<SubmitPath>{
 
 
 /**
+ * How the person pays an invoice that leaves it open.
+ */
+sealed class TaxChoice {
+    
+    /**
+     * in the tax class of this id
+     */
+    data class Class(
+        val `id`: kotlin.UByte) : TaxChoice()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * as a confidential transfer without tax, which carries no reference
+     */
+    object Untaxed : TaxChoice()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxChoice : FfiConverterRustBuffer<TaxChoice>{
+    override fun read(buf: ByteBuffer): TaxChoice {
+        return when(buf.getInt()) {
+            1 -> TaxChoice.Class(
+                FfiConverterUByte.read(buf),
+                )
+            2 -> TaxChoice.Untaxed
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: TaxChoice) = when(value) {
+        is TaxChoice.Class -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUByte.allocationSize(value.`id`)
+            )
+        }
+        is TaxChoice.Untaxed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: TaxChoice, buf: ByteBuffer) {
+        when(value) {
+            is TaxChoice.Class -> {
+                buf.putInt(1)
+                FfiConverterUByte.write(value.`id`, buf)
+                Unit
+            }
+            is TaxChoice.Untaxed -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Something that fits this chain where the payment asked for does not.
+ */
+
+enum class TaxFitOffer {
+    
+    /**
+     * the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
+     */
+    WITHOUT_HIDDEN_FEE,
+    /**
+     * the same payment without its envelopes
+     */
+    WITHOUT_ENVELOPE,
+    /**
+     * the same payment without its sealed reference
+     */
+    WITHOUT_REFERENCE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
+    override fun read(buf: ByteBuffer) = try {
+        TaxFitOffer.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TaxFitOffer) = 4UL
+
+    override fun write(value: TaxFitOffer, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
  */
 sealed class Unlock: Disposable  {
@@ -38484,6 +41002,301 @@ public object FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer<Zether
     override fun allocationSize(value: ZetherAuditorChoice) = 4UL
 
     override fun write(value: ZetherAuditorChoice, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Whose auditor a payment names on a token with an auditor list (ABS-0002, ABS-0012): what the assignments resolve for the
+ * sender or for the recipient at the build read, or one auditor of the list by its UA. On a token without a list each is the
+ * shared auditor. The multi-recipient form takes `Recipient` when its recipients share one auditor, else
+ * `AuditorNotAssigned`: [`super::Confidential::zether_payment_auditors`] says which recipients go together.
+ */
+sealed class ZetherAuditorOf {
+    
+    object Sender : ZetherAuditorOf()
+    
+    
+    object Recipient : ZetherAuditorOf()
+    
+    
+    data class Listed(
+        val `ua`: kotlin.String) : ZetherAuditorOf()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherAuditorOf : FfiConverterRustBuffer<ZetherAuditorOf>{
+    override fun read(buf: ByteBuffer): ZetherAuditorOf {
+        return when(buf.getInt()) {
+            1 -> ZetherAuditorOf.Sender
+            2 -> ZetherAuditorOf.Recipient
+            3 -> ZetherAuditorOf.Listed(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ZetherAuditorOf) = when(value) {
+        is ZetherAuditorOf.Sender -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ZetherAuditorOf.Recipient -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ZetherAuditorOf.Listed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`ua`)
+            )
+        }
+    }
+
+    override fun write(value: ZetherAuditorOf, buf: ByteBuffer) {
+        when(value) {
+            is ZetherAuditorOf.Sender -> {
+                buf.putInt(1)
+                Unit
+            }
+            is ZetherAuditorOf.Recipient -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ZetherAuditorOf.Listed -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`ua`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What is paid.
+ */
+sealed class ZetherTaxPay {
+    
+    /**
+     * the caller's own amounts, in shielded units (decimal), in tax class `class`
+     */
+    data class Amounts(
+        val `payee`: kotlin.String, 
+        val `net`: kotlin.String, 
+        val `tax`: kotlin.String, 
+        val `class`: kotlin.UByte) : ZetherTaxPay()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * a seller's invoice and what the buyer chose of it
+     */
+    data class Invoice(
+        val `invoice`: uniffi.scaas_sdk.TaxInvoice, 
+        val `choice`: uniffi.scaas_sdk.InvoiceChoice) : ZetherTaxPay()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxPay : FfiConverterRustBuffer<ZetherTaxPay>{
+    override fun read(buf: ByteBuffer): ZetherTaxPay {
+        return when(buf.getInt()) {
+            1 -> ZetherTaxPay.Amounts(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUByte.read(buf),
+                )
+            2 -> ZetherTaxPay.Invoice(
+                FfiConverterTypeTaxInvoice.read(buf),
+                FfiConverterTypeInvoiceChoice.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ZetherTaxPay) = when(value) {
+        is ZetherTaxPay.Amounts -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`payee`)
+                + FfiConverterString.allocationSize(value.`net`)
+                + FfiConverterString.allocationSize(value.`tax`)
+                + FfiConverterUByte.allocationSize(value.`class`)
+            )
+        }
+        is ZetherTaxPay.Invoice -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeTaxInvoice.allocationSize(value.`invoice`)
+                + FfiConverterTypeInvoiceChoice.allocationSize(value.`choice`)
+            )
+        }
+    }
+
+    override fun write(value: ZetherTaxPay, buf: ByteBuffer) {
+        when(value) {
+            is ZetherTaxPay.Amounts -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`payee`, buf)
+                FfiConverterString.write(value.`net`, buf)
+                FfiConverterString.write(value.`tax`, buf)
+                FfiConverterUByte.write(value.`class`, buf)
+                Unit
+            }
+            is ZetherTaxPay.Invoice -> {
+                buf.putInt(2)
+                FfiConverterTypeTaxInvoice.write(value.`invoice`, buf)
+                FfiConverterTypeInvoiceChoice.write(value.`choice`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Which leg of a payment a credit is.
+ */
+
+enum class ZetherTaxReceiver {
+    
+    /**
+     * the net
+     */
+    PAYEE,
+    /**
+     * the tax
+     */
+    TAX_ACCOUNT,
+    /**
+     * the hidden fee
+     */
+    FEE_PAYEE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxReceiver: FfiConverterRustBuffer<ZetherTaxReceiver> {
+    override fun read(buf: ByteBuffer) = try {
+        ZetherTaxReceiver.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ZetherTaxReceiver) = 4UL
+
+    override fun write(value: ZetherTaxReceiver, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+ */
+
+enum class ZetherTaxSeal {
+    
+    /**
+     * not carried: the buyer hands `payNo` and the salt to the seller
+     */
+    HANDED_OVER,
+    /**
+     * in an envelope to the payee
+     */
+    PAYEE,
+    /**
+     * in an envelope to the payee and one to its tax account
+     */
+    PAYEE_AND_TAX_ACCOUNT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherTaxSeal: FfiConverterRustBuffer<ZetherTaxSeal> {
+    override fun read(buf: ByteBuffer) = try {
+        ZetherTaxSeal.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ZetherTaxSeal) = 4UL
+
+    override fun write(value: ZetherTaxSeal, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -39040,6 +41853,38 @@ public object FfiConverterOptionalTypeGasSources: FfiConverterRustBuffer<GasSour
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeInvoiceReference: FfiConverterRustBuffer<InvoiceReference?> {
+    override fun read(buf: ByteBuffer): InvoiceReference? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeInvoiceReference.read(buf)
+    }
+
+    override fun allocationSize(value: InvoiceReference?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeInvoiceReference.allocationSize(value)
+        }
+    }
+
+    override fun write(value: InvoiceReference?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeInvoiceReference.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeKdfParams: FfiConverterRustBuffer<KdfParams?> {
     override fun read(buf: ByteBuffer): KdfParams? {
         if (buf.get().toInt() == 0) {
@@ -39328,6 +42173,38 @@ public object FfiConverterOptionalTypeWebAuthnArgs: FfiConverterRustBuffer<WebAu
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeZetherHiddenFee: FfiConverterRustBuffer<ZetherHiddenFee?> {
+    override fun read(buf: ByteBuffer): ZetherHiddenFee? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherHiddenFee.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherHiddenFee?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherHiddenFee.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherHiddenFee?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherHiddenFee.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeEndpointAuth: FfiConverterRustBuffer<EndpointAuth?> {
     override fun read(buf: ByteBuffer): EndpointAuth? {
         if (buf.get().toInt() == 0) {
@@ -39552,6 +42429,38 @@ public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<Prof
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeTaxChoice: FfiConverterRustBuffer<TaxChoice?> {
+    override fun read(buf: ByteBuffer): TaxChoice? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTaxChoice.read(buf)
+    }
+
+    override fun allocationSize(value: TaxChoice?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTaxChoice.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TaxChoice?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTaxChoice.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
     override fun read(buf: ByteBuffer): ZetherAuditorChoice? {
         if (buf.get().toInt() == 0) {
@@ -39574,6 +42483,38 @@ public object FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffe
         } else {
             buf.put(1)
             FfiConverterTypeZetherAuditorChoice.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherAuditorOf: FfiConverterRustBuffer<ZetherAuditorOf?> {
+    override fun read(buf: ByteBuffer): ZetherAuditorOf? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherAuditorOf.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherAuditorOf?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherAuditorOf.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherAuditorOf?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherAuditorOf.write(value, buf)
         }
     }
 }
@@ -39694,6 +42635,34 @@ public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterUInt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULong>> {
+    override fun read(buf: ByteBuffer): List<kotlin.ULong> {
+        val len = buf.getInt()
+        return List<kotlin.ULong>(len) {
+            FfiConverterULong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.ULong>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterULong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.ULong>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterULong.write(it, buf)
         }
     }
 }
@@ -40544,6 +43513,34 @@ public object FfiConverterSequenceTypeStepGas: FfiConverterRustBuffer<List<StepG
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeTaxClassView: FfiConverterRustBuffer<List<TaxClassView>> {
+    override fun read(buf: ByteBuffer): List<TaxClassView> {
+        val len = buf.getInt()
+        return List<TaxClassView>(len) {
+            FfiConverterTypeTaxClassView.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TaxClassView>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTaxClassView.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TaxClassView>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTaxClassView.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeTokenBalance: FfiConverterRustBuffer<List<TokenBalance>> {
     override fun read(buf: ByteBuffer): List<TokenBalance> {
         val len = buf.getInt()
@@ -40684,6 +43681,62 @@ public object FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<List<Zet
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeZetherTaxChange: FfiConverterRustBuffer<List<ZetherTaxChange>> {
+    override fun read(buf: ByteBuffer): List<ZetherTaxChange> {
+        val len = buf.getInt()
+        return List<ZetherTaxChange>(len) {
+            FfiConverterTypeZetherTaxChange.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ZetherTaxChange>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeZetherTaxChange.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ZetherTaxChange>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeZetherTaxChange.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeZetherTaxReceived: FfiConverterRustBuffer<List<ZetherTaxReceived>> {
+    override fun read(buf: ByteBuffer): List<ZetherTaxReceived> {
+        val len = buf.getInt()
+        return List<ZetherTaxReceived>(len) {
+            FfiConverterTypeZetherTaxReceived.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ZetherTaxReceived>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeZetherTaxReceived.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ZetherTaxReceived>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeZetherTaxReceived.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeAccountRow: FfiConverterRustBuffer<List<AccountRow>> {
     override fun read(buf: ByteBuffer): List<AccountRow> {
         val len = buf.getInt()
@@ -40786,6 +43839,34 @@ public object FfiConverterSequenceTypePublicWrapWarning: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypePublicWrapWarning.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTaxFitOffer: FfiConverterRustBuffer<List<TaxFitOffer>> {
+    override fun read(buf: ByteBuffer): List<TaxFitOffer> {
+        val len = buf.getInt()
+        return List<TaxFitOffer>(len) {
+            FfiConverterTypeTaxFitOffer.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TaxFitOffer>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTaxFitOffer.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TaxFitOffer>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTaxFitOffer.write(it, buf)
         }
     }
 }
