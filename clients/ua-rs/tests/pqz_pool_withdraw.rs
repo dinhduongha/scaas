@@ -1765,8 +1765,9 @@ fn lock_waits_withdraw() {
 // ------------------------------------------------------------------ Task 15: the ragequit
 
 use scaas_ua::facade::pqz_pool::{
-    pqz_pool_call, sign_ragequit_handoff, PqzPoolHandles, PqzPoolHandoffArgs, PqzPoolLinkArgs,
-    PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo, PqzPoolSignature, PqzPoolSigner,
+    check_ragequit_handoff, pqz_pool_call, sign_ragequit_handoff, PqzPoolHandles,
+    PqzPoolHandoffArgs, PqzPoolLinkArgs, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
+    PqzPoolSignature, PqzPoolSigner,
 };
 use scaas_ua::wallet::{Expect, KeyRef, PqzPoolRagequitPayout, SignRequest, Signer, UaKey};
 use std::sync::Mutex;
@@ -2106,6 +2107,8 @@ fn depositor_signs_handoff_op_and_proof_only() {
     };
     let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop)).unwrap();
     let a = handoff(&w, &b.op, &b.proof);
+    // the prepare's check (OPL-0001): no signer, and the statement a verifier's request carries
+    assert_eq!(check_ragequit_handoff(&a), Ok(b.stmt.clone()));
     let s = sign_ragequit_handoff(&a, &ragequit_shown(d), &PqzPoolSigner::Ua(&k)).unwrap();
     assert!(
         signed_over(&k, &s, &b.op, &b.proof),
@@ -2175,6 +2178,8 @@ fn handoff_with_other_keyversion_or_openingshash_refused() {
     };
     let b = w.h.prove_ragequit(&w.ragequit(MERGED, d, coop())).unwrap();
     let no = |what: &str, a: &PqzPoolHandoffArgs, shown: &Expect| {
+        let r = check_ragequit_handoff(a);
+        assert_eq!(r, Err(Error::Argument), "{what}: at the prepare");
         let r = sign_ragequit_handoff(a, shown, &by);
         assert_eq!(r.err(), Some(Error::Argument), "{what}");
         assert_eq!(k.n(), 0, "{what}: nothing signed");
@@ -2309,6 +2314,8 @@ fn handoff_proof_bounded_before_verify_and_a_fault_signs_nothing() {
     for f in [F::NotReady, F::SelfTest, F::Verify] {
         fail(Some(f));
         assert_eq!(sign(&b.proof), Some(Error::InternalFault), "{f:?}");
+        let r = check_ragequit_handoff(&handoff(&w, &b.op, &b.proof));
+        assert_eq!(r, Err(Error::InternalFault), "{f:?}: at the prepare");
         assert_eq!(
             sign(&vec![1; max]),
             Some(Error::InternalFault),
@@ -2322,6 +2329,11 @@ fn handoff_proof_bounded_before_verify_and_a_fault_signs_nothing() {
         let a = handoff(&w, &op, &b.proof);
         let r = sign_ragequit_handoff(&a, &ragequit_shown(d), &PqzPoolSigner::Ua(&k));
         assert_eq!(r.err(), Some(Error::Argument), "payout 2");
+        // a deposit number past the pool's 2^32 is no other deposit's: refused before the verifier
+        let mut op = b.op.clone();
+        op["depositNo"] = json!((1u64 << 32) + u64::from(NO));
+        let r = check_ragequit_handoff(&handoff(&w, &op, &b.proof));
+        assert_eq!(r, Err(Error::Argument), "depositNo 2^32 + n");
         fail(None);
     }
     assert_eq!(k.n(), 0, "nothing signed");

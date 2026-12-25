@@ -395,19 +395,17 @@ pub struct PqzPoolHandoffArgs<'a> {
     pub proof: &'a [u8],
 }
 
-/// The depositor's signature over a cooperative exit's handoff (PQP-0030, PQP-0116): op 12's payout 1 statement is rebuilt from
-/// `op` and the stored leaf as the token builds it, the proof verified over it, then [`sign_ragequit`]'s checks and signature.
-/// The owner's own statement is not taken: the handoff has none.
+/// The check of a cooperative exit's handoff where the depositor prepares it, with no signer (OPL-0001, PQP-0116): op 12's
+/// payout 1 statement is rebuilt from `op` and the stored leaf as the token builds it, and the proof verified over it. The answer
+/// is that statement, what an `OFFCHAIN` exit's verifier request carries (PQP-0101). The owner's own statement is not taken: the
+/// handoff has none.
 ///
-/// Nothing signed: `Argument` for reads not agreed, another token, a payout other than 1, a proof empty or over its relation's
-/// bound (before the verifier runs) or one that does not verify; `PqzSetMismatch`; `InternalFault` when the verifier could not
-/// run, never a refusal of the handoff; [`sign_ragequit`]'s codes. The deposit record, the leaf count, the nullifier's record
-/// and the block are the caller's to compare: they are the token's state, and no word here shows them.
-pub fn sign_ragequit_handoff(
-    a: &PqzPoolHandoffArgs<'_>,
-    shown: &Expect,
-    by: &PqzPoolSigner<'_>,
-) -> Result<PqzPoolSignature> {
+/// `Argument` for reads not agreed, another token, a payout other than 1, a proof empty or over its relation's bound (before the
+/// verifier runs) or one that does not verify; `PqzSetMismatch`; `InternalFault` when the verifier could not run, never a refusal
+/// of the handoff. The depositor against the signing UA and the amount against the confirmed one are [`sign_ragequit_handoff`]'s
+/// too. The deposit record, the leaf count, the nullifier's record and the block are the caller's to compare: they are the
+/// token's state, and no word here shows them.
+pub fn check_ragequit_handoff(a: &PqzPoolHandoffArgs<'_>) -> Result<Vec<u8>> {
     let (t, d, op) = (a.token, a.domain, a.op);
     agreed(a.reads_agreed)?;
     let h = Hash::of(t)?;
@@ -431,7 +429,18 @@ pub fn sign_ragequit_handoff(
         return Err(Error::Argument);
     }
     verified(12, &stmt, a.proof)?;
-    sign_ragequit(d, op, a.proof, shown, by)
+    Ok(stmt)
+}
+
+/// The depositor's signature over a cooperative exit's handoff (PQP-0030, PQP-0116): [`check_ragequit_handoff`], then
+/// [`sign_ragequit`]'s checks and signature; nothing signed on a refusal of either.
+pub fn sign_ragequit_handoff(
+    a: &PqzPoolHandoffArgs<'_>,
+    shown: &Expect,
+    by: &PqzPoolSigner<'_>,
+) -> Result<PqzPoolSignature> {
+    check_ragequit_handoff(a)?;
+    sign_ragequit(a.domain, a.op, a.proof, shown, by)
 }
 
 /// The witnesses, each built at the prover's call and wiped by its own drop.
