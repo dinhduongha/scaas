@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Zether anonymity L4 Task 27: the auditor's scan over the fake chain with `state.json`'s `link_lineage`, whose token's
-//! auditor key is replaced before its last deposit and withdraw. The histories leave the deposits' copies out and are
+//! auditor key is replaced before its last deposit and withdraw. That history leaves the deposits' copies out and is
 //! made for a key of no wallet: here the token's keys, the links and the copies are written again, as the contract
-//! stores them, for two accounts of the test seed. UNAUDITED.
+//! stores them, for two accounts of the test seed. The `auditors_*` histories hold copies the prover made for two accounts
+//! of that seed, read as they are. UNAUDITED.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -130,12 +131,10 @@ impl A {
             let c = copy(k, Fr::<B>::from(1000 + i), 5 + i);
             entry[leg + 384..leg + 640].copy_from_slice(&c);
             a.put_bytes(&map_slot(&r, &z(9)), &entry);
-            put(
-                &a.c,
-                &a.token,
-                &map_slot(&r, &z(17)),
-                &be(u64::from(i == 4)),
-            );
+            // the shared auditor of its epoch; said so beside it where the token has a list (byte 26 of the modes)
+            let mut meta = be(u64::from(i == 4));
+            meta[31 - 5] = get(&a.c, &a.token, &z(0))[31 - 26];
+            put(&a.c, &a.token, &map_slot(&r, &z(17)), &meta);
             let nf = a.nf(i);
             let link = get(&a.c, &a.token, &keyed("auditorLinks[V].pointer", &nf));
             let l = copy(k, decode_scalar::<B>(&label).unwrap(), 50 + i);
@@ -265,6 +264,47 @@ async fn each_auditor_reads_its_own_epoch() {
     }
     let (again, sent_again) = a.scan(0).await;
     assert_eq!((again.unwrap(), sent_again), (first, sent));
+}
+
+/// The same rotation over copies the prover made and the contract verified (`auditors_bundle`, `auditors_compact`: the seed's
+/// accounts 2 and 3): each auditor reads its own epoch's deposits, the unspent one too, credits and links, and nothing of the
+/// other's; both send the same requests.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_auditor_reads_its_proved_copies() {
+    use ZetherAnonAuditAmount::Refused;
+    for name in ["auditors_bundle", "auditors_compact"] {
+        let a = A::over(name, "final").await;
+        let link = |i| ZetherAnonAuditLink::Label {
+            label: hex(&a.label(i)),
+        };
+        let none = ZetherAnonAuditLink::Refused;
+        a.scan(2).await.0.unwrap(); // the node's chain checked, once
+        let mut sent = vec![];
+        for (account, deposits, spends) in [
+            (
+                2,
+                [value(1000), value(1000), Refused],
+                [(value(250), link(0)), (Refused, none.clone())],
+            ),
+            (
+                3,
+                [Refused, Refused, value(1000)],
+                [(Refused, none.clone()), (value(120), link(2))],
+            ),
+        ] {
+            let (got, s) = a.scan(account).await;
+            let got = got.unwrap();
+            assert_eq!(amounts(&got), deposits, "{name}, account {account}");
+            let seen = got
+                .spends
+                .iter()
+                .map(|x| (x.payout.clone(), x.link.clone()));
+            let seen: Vec<_> = seen.collect();
+            assert_eq!(seen, spends, "{name}, account {account}");
+            sent.push(s);
+        }
+        assert_eq!(sent[0], sent[1], "{name}: the trace names the auditor");
+    }
 }
 
 /// ABS-0008 on a token created with an auditor list (bit 32): the auditor of a deposit's transfer is the one its two words name,

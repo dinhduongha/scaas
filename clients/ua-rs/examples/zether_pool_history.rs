@@ -114,6 +114,20 @@ fn account(r: &Value) -> R<Value> {
     )
 }
 
+/// `auditor`: the seed's Zether key of `account` as the token's auditor of `epoch`: its key and its proof over the consent.
+fn auditor(r: &Value) -> R<Value> {
+    let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
+    let k = zkey(&w, r)?;
+    let d = domain(r)?;
+    let q = json!({"curve": "bls12381", "chainId": d.chain_id.to_string(), "chainUid": hx(&d.chain_uid),
+        "token": hx(&d.contract), "epoch": num(r, "epoch")?});
+    let out = k
+        .vectors_call("auditorPop", q.to_string().as_bytes(), &mut rng(r)?)
+        .map_err(|e| format!("{e:?}"))?;
+    let pop: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
+    Ok(json!({"key": hx(&k.y()), "pop": pop["pop"]}))
+}
+
 /// The seed's EVM native key at index 0, the public depositor of the histories.
 fn native(w: &Wallet) -> R<NativeKey> {
     w.native_key(Network::Evm, 0, None)
@@ -205,7 +219,8 @@ fn ua_sig(s: &DepositSignature) -> R<Value> {
     }
 }
 
-/// `depositHidden`: a self-deposit of `amount` from the account words forge read; the entry's calldata.
+/// `depositHidden`: a self-deposit of `amount` from the account words forge read, with the copy for `auditor.key` when it is
+/// given; the entry's calldata.
 fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
     let w = wallet(get(r, "seed")?.as_str().unwrap_or_default())?;
     let k = zkey(&w, r)?;
@@ -228,13 +243,14 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
     );
     let h_pool = bytes(r, "hPool")?;
     let req = payee(r, &d)?;
+    let aud = r.get("auditor").map(|a| bytes(a, "key")).transpose()?;
     let args = HiddenDepositArgs {
         domain: &d,
         amount,
         payee: req.as_ref(),
         compact,
         h_pool: &h_pool,
-        auditor: None,
+        auditor: aud.as_deref(),
         fee: 0,
         beneficiary: [0; 32],
         valid_until_block: num(r, "validUntilBlock")?,
@@ -245,7 +261,7 @@ fn deposit_hidden(r: &Value, keys: &PoolKeys) -> R<Value> {
     let shown = DepositShown {
         amount,
         fee: 0,
-        auditor: false,
+        auditor: aud.is_some(),
         payee: req.as_ref().map(terms),
         group_terms: false,
         attesting: None,
@@ -688,6 +704,7 @@ fn main() {
             let keys = PoolKeys::vectors_test_string;
             match get(&r, "cmd")?.as_str() {
                 Some("account") => account(&r),
+                Some("auditor") => auditor(&r),
                 Some("depositHidden") => deposit_hidden(&r, &keys()),
                 Some("depositPublic") if r.get("count").is_some() => deposit_public_many(&r),
                 Some("depositPublic") => deposit_public(&r),

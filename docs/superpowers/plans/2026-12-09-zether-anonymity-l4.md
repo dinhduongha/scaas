@@ -4,8 +4,8 @@
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 34 but for what waits.
-Waiting: Task 34's run (its two cases compile, not run yet) on a machine with no other heavy work; Task 15's close for the custody confirmation of the PQZ L3 round;
-Task 27's two auditor histories with a proved copy for the vectors' generator; Task 35 for CI and the owner.
+Waiting: Task 34's run (its two cases compile, not run yet) on a machine with no other heavy work; Task 35 for CI and the
+owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record
 and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
@@ -1284,10 +1284,9 @@ the payee shown is the attested one. Verify a native member by address and a UA 
 as in L3 Task 13. Test `role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's
 request approved and its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
 
-**Open (coordinator 2026-12-22, from Codex's review of the PQZ pool).** The custody attestation's API changes in the PQZ L3
-round, for both pools: the decoded record is confirmed before it is signed. This task was built (`d4c453382`) on the
-attestation before that change and adopts the new one at the merge of that round, with its tests and mutants; until then
-the task is not closed.
+**Closed (2026-12-24).** The custody attestation's API changed in the PQZ L3 round, for both pools: the decoded record is
+confirmed before it is signed. This task, built (`d4c453382`) on the attestation before that change, took the new one with
+its tests and mutants (`0ec773231`, list F).
 
 - [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
   another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
