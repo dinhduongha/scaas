@@ -25,15 +25,19 @@ def _t(name):
 
 _CHANGED = _t("handoff_with_other_keyversion_or_openingshash_refused")
 _FAULT = _t("handoff_proof_bounded_before_verify_and_a_fault_signs_nothing")
-_ROWS = _t("handoff_entries_rows_through_the_door")
 
 MUTANTS = [
-    ("handoff-proof-not-verified", [(_E, _VERIFY, "    let _ = verified(12, &stmt, a.proof);")], _CHANGED, "keyVersion"),
+    (
+        "handoff-proof-not-verified",
+        [(_E, _VERIFY, "    let _ = verified(12, &stmt, a.proof);")],
+        _CHANGED,
+        "keyVersion",
+    ),
     (
         "handoff-mode-always-lineage",
         [(_E, "u64_word(d.chain_id), a.creator, op, body)?;", "u64_word(d.chain_id), false, op, body)?;")],
-        _ROWS,
-        "creator",
+        _CHANGED,
+        "the other ragequitMode",
     ),
     ("handoff-reads-unstated", [(_E, "    agreed(a.reads_agreed)?;\n", "")], _CHANGED, "reads not agreed"),
     (
