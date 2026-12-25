@@ -1115,6 +1115,46 @@ fn pool_announce_read_by_name() {
     );
 }
 
+/// ZPX-0015: the taxed payment's minimum is token base units (above a `u64`) and its hidden fee's account any UA, zero and
+/// absent alike none; a form of neither is refused.
+#[test]
+fn zpool_tax_announce_fields() {
+    let read = |min: Option<Value>, ua: Option<Value>| {
+        let mut o = pool_object();
+        if let Some(v) = min {
+            o["fee_min"]["pay_with_tax"] = v;
+        }
+        if let Some(v) = ua {
+            o["hidden_fee_ua"] = v;
+        }
+        zether_pool_token(&announced(json!([o])), &POOL)
+            .map(|t| t.map(|t| (t.fee_min.pay_with_tax, t.hidden_fee_ua)))
+    };
+    let id = |b: &str| Some(json!(format!("0x{}", b.repeat(32))));
+    assert_eq!(read(None, None), Ok(Some((None, None))));
+    let above = u128::from(u64::MAX) + 1;
+    assert_eq!(
+        read(Some(json!(above.to_string())), id("7c")),
+        Ok(Some((Some(above), Some([0x7c; 32]))))
+    );
+    assert_eq!(read(None, id("00")), Ok(Some((None, None))));
+    let max = u128::MAX.to_string();
+    assert_eq!(
+        read(Some(json!(max)), None),
+        Ok(Some((Some(u128::MAX), None)))
+    );
+    let over = "340282366920938463463374607431768211456";
+    for min in [json!(over), json!(7), json!("-1"), json!("0x7"), json!("")] {
+        let e = read(Some(min.clone()), None);
+        assert_eq!(e, Err(FailureKind::AnswerMalformed), "{min}");
+    }
+    let short = format!("0x{}", "7c".repeat(20));
+    for ua in [json!(short), json!("7c".repeat(32)), json!(1)] {
+        let e = read(None, Some(ua.clone()));
+        assert_eq!(e, Err(FailureKind::AnswerMalformed), "{ua}");
+    }
+}
+
 /// A missing required field, an unknown one and a value out of form are each refused; the object as it was is the control.
 #[test]
 fn pool_announce_refuses_a_malformed_object() {
