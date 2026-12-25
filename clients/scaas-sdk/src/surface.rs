@@ -26,7 +26,8 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
 /// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED). The router's six
 /// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payments (PTX-0030, ZTX-0020) wait for the SDK
-/// part of their rounds; so do the router's six ops of the auditor list and its consent (ABS-0003 to ABS-0006).
+/// part of their rounds. The router's six ops of the auditor list and its Zether consent (ABS-0003 to ABS-0006) are calls of
+/// [`crate::admin`]; their command and binding rows are PLANNED.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "zether"),

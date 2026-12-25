@@ -8,7 +8,8 @@
 //! builders (every field named, no other); a creation's `initHash` is the keccak of the config or initializer call `scaas-ua`
 //! encodes. Also: the router's `UACancelNonce` and its keyed `UACancelNonceFor` (CTR-GOV-0033: a lane in the map the router checks
 //! for an op on `target`, read as `mtxNonceFor`), the CREATE3 preview ([`Admin::create3_address`]), the rescue vault
-//! ([`Admin::sign_rescue_vault`]) and the set-auditor consent ([`Admin::sign_auditor_consent`]). Off by default. UNAUDITED.
+//! ([`Admin::sign_rescue_vault`]) and an auditor's consents ([`Admin::sign_zether_auditor_consent`], [`Admin::sign_zether_auditor_list_consent`],
+//! [`Admin::sign_pqz_auditor_consent`]). Off by default. UNAUDITED.
 use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{draft, from_of, id32, ids, kind_of, put_envelope, Envelope};
 use crate::{Sdk, SdkError};
@@ -239,6 +240,12 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaSetProofStore, admin_ua_set_proof_store, "UASetProofStore" { target: s => "target", next: n => "next" }
     UaSetAuditorKey, admin_ua_set_auditor_key, "UASetAuditorKey" { target: s => "target", new_key: s => "newKey", epoch: n => "epoch", pop: x => "pop" }
     UaSetAuditorUA, admin_ua_set_auditor_ua, "UASetAuditorUA" { target: s => "target", new_auditor: s => "newAuditor", epoch: n => "epoch", consent: xj => "consent" }
+    UaEnrolAuditorKey, admin_ua_enrol_auditor_key, "UAEnrolAuditorKey" { target: s => "target", key: s => "key", pop: x => "pop" }
+    UaEnableAuditor, admin_ua_enable_auditor, "UAEnableAuditor" { target: s => "target", auditor_ua: s => "auditorUA" }
+    UaDisableAuditor, admin_ua_disable_auditor, "UADisableAuditor" { target: s => "target", auditor_ua: s => "auditorUA" }
+    UaSetUaAuditor, admin_ua_set_ua_auditor, "UASetUaAuditor" { target: s => "target", ua: s => "ua", auditor_ua: s => "auditorUA" }
+    UaSetUaAuditorGroup, admin_ua_set_ua_auditor_group, "UASetUaAuditorGroup" { target: s => "target", ua: s => "ua", group: n => "group" }
+    UaSetGroupAuditor, admin_ua_set_group_auditor, "UASetGroupAuditor" { target: s => "target", group: n => "group", auditor_ua: s => "auditorUA" }
     UaSetVerifierFee, admin_ua_set_verifier_fee, "UASetVerifierFee" { target: s => "target", next: s => "next" }
     UaSetWrapLimits, admin_ua_set_wrap_limits, "UASetWrapLimits" { target: s => "target", legs: j => "legs", net_unwrap: b => "netUnwrap", wrap_list: b => "wrapList", unwrap_list: b => "unwrapList" }
     UaSetWrapMember, admin_ua_set_wrap_member, "UASetWrapMember" { target: s => "target", account: s => "account", can_wrap: b => "canWrap", can_unwrap: b => "canUnwrap" }
@@ -320,6 +327,18 @@ pub struct AuditorConsent {
     pub chain: String,
     pub token: String,
     pub epoch: u32,
+}
+
+/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
+/// the token's domain, no epoch.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct AuditorListConsent {
+    /// the auditor's Zether UA (`kind` 0x0141)
+    pub signer: KeyRef,
+    pub chain: String,
+    pub token: String,
 }
 
 impl Admin {
@@ -484,7 +503,7 @@ impl Admin {
     /// `auditor-consent`, JSON (the `consent` argument). `PqzAuditorNative` for a native (address) auditor, before any read;
     /// `Argument` for another domain kind.
     pub async fn sign_pqz_auditor_consent(&self, req: AuditorConsent) -> Result<String, SdkError> {
-        self.consent(req, "pqz").await
+        self.consent(req, "pqz", false).await
     }
 
     /// The new auditor's consent on a Zether token (`AuditorConsent`, for `UASetAuditorKey`): the Zether key's proof of
@@ -494,10 +513,32 @@ impl Admin {
         &self,
         req: AuditorConsent,
     ) -> Result<String, SdkError> {
-        self.consent(req, "zether").await
+        self.consent(req, "zether", false).await
     }
 
-    async fn consent(&self, req: AuditorConsent, want: &'static str) -> Result<String, SdkError> {
+    /// The auditor's consent to a Zether token's auditor list (`AuditorListConsent`, for `UAEnrolAuditorKey`): the Zether key's
+    /// proof of possession over it, `0x` hex (the `pop` argument), by `scaas-ua`'s Zether facade (`auditorListPop`); neither
+    /// it nor [`Admin::sign_zether_auditor_consent`]'s verifies as the other. `Argument` for another domain kind.
+    pub async fn sign_zether_auditor_list_consent(
+        &self,
+        req: AuditorListConsent,
+    ) -> Result<String, SdkError> {
+        let req = AuditorConsent {
+            signer: req.signer,
+            chain: req.chain,
+            token: req.token,
+            epoch: 0,
+        };
+        self.consent(req, "zether", true).await
+    }
+
+    /// `list`: a Zether token's list consent, which has no epoch.
+    async fn consent(
+        &self,
+        req: AuditorConsent,
+        want: &'static str,
+        list: bool,
+    ) -> Result<String, SdkError> {
         // a group auditor has no consent path (M16; PLANNED)
         if matches!(req.signer, KeyRef::BlsMulti { .. }) {
             return Err(SdkError::Argument);
@@ -561,9 +602,15 @@ impl Admin {
                             return Err(SdkError::Argument);
                         };
                         let (_s, key) = crate::confidential::handle(&sdk, seed, *account)?;
-                        let q = json!({"curve": "bls12381", "chainId": chain_id.to_string(), "chainUid": hex(&uid),
-                            "token": hex(&token), "epoch": req.epoch});
-                        let out = key.call("auditorPop", q.to_string().as_bytes())?;
+                        let mut q = json!({"curve": "bls12381", "chainId": chain_id.to_string(), "chainUid": hex(&uid),
+                            "token": hex(&token)});
+                        let cmd = if list {
+                            "auditorListPop"
+                        } else {
+                            crate::confidential::set(&mut q, "epoch", json!(req.epoch))?;
+                            "auditorPop"
+                        };
+                        let out = key.call(cmd, q.to_string().as_bytes())?;
                         let v: Value = serde_json::from_str(&out).map_err(|_| SdkError::Internal)?;
                         let pop = v.get("pop").and_then(Value::as_str).ok_or(SdkError::Internal)?;
                         unhex(pop)?;

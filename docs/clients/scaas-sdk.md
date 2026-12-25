@@ -439,6 +439,27 @@ any proof. The resolved choice is the review field `auditor` (`include` or `omit
 shown before the holder signs. A burn (`unshield`, `unshield-unwrap`) never carries the auditor key. When auditor
 copies are carried, the auditor's UA is excluded from the decoy sample. Every binding and `scaas-cli` pass this one
 field by this name; none adds a spelling of its own.
+
+**The auditor a Zether transfer names** (BUILT, UNAUDITED; [CTR-GOV-0037](../decisions/CTR-GOV-0037.md), rules in the
+[auditor-by-sender spec](../superpowers/specs/2026-12-24-auditor-by-sender.md), ABS-0007, ABS-0012, ABS-0015). The three
+transfer requests also take `auditor_of` (`Sender`, the default; `Recipient`; `Listed { ua }`), `auditor_check` (the flag the
+sender signs: 0, the default, 1 or 2) and `rebuilds`. The list, the assignments and the named auditor's key are storage words
+of the build read, under the rule for a read that feeds a decryption. Refused by name before anything is proven:
+`AuditorNotListed` (a UA named itself that is not on the list), `AuditorNotAssigned` (the flag would not pass, or the
+recipients of one multi-recipient transfer resolve to several auditors). The review shows `auditor.ua`, `auditor.chosen`
+(`sender:own`, `recipient:group`, `listed`, …) and `auditor.check`; `zether_payment_auditors` gives the same before a proof,
+one row per transfer to build. The named auditor is never a decoy, and under flag 2 every decoy is of the same auditor.
+A token without a list resolves to its shared auditor.
+
+- **After a refusal** of the auditor's checks the payment is prepared again with `rebuilds`, the refused operation's id: a new
+  read and proof on the same nonce, `auditor.was` in the review when the auditor changed. Once that nonce is spent the answer
+  is `PaymentLanded`, after a restart too (the operation's row is in `sdk.state`), and nothing is built: a build without
+  `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between as `PreparedStale`; prepare again
+  with the same `rebuilds`.
+- **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
+  `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
+  `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
+
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
 code and `psid` first, a token of another set `PqzSetMismatch` with no account word read; then the account's slots, `sendCounter`,

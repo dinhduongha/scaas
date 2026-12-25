@@ -12,6 +12,8 @@ mod handoff;
 pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
+#[cfg(feature = "zether")]
+pub(crate) mod rebuild;
 pub(crate) mod state;
 pub(crate) mod submit;
 #[cfg(test)]

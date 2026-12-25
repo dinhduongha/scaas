@@ -111,7 +111,12 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("entryAuditorEpoch[V]", 17, 0, 0, 4),
     ("entryAuditorMeta[V].auditorCheck", 17, 0, 4, 1),
     ("entryAuditorMeta[V].shared", 17, 0, 5, 1),
+    ("listedAuditors[V].enabled", 20, 0, 0, 1),
+    ("listedAuditors[V].eta", 20, 0, 1, 8),
     ("listedAuditors[V].key", 20, 1, 0, 32),
+    ("uaAuditors[U]", 21, 0, 0, 32),
+    ("uaGroups[U]", 22, 0, 0, 4),
+    ("groupAuditors[G]", 23, 0, 0, 32),
     ("entryAuditorUA[V]", 24, 0, 0, 32),
 ];
 

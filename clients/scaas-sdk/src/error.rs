@@ -140,6 +140,14 @@ own_codes! {
     /// A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
     /// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
     PqzAuditorNative,
+    /// The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+    AuditorNotListed,
+    /// The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+    /// transfer resolve to several: refused before anything is proven.
+    AuditorNotAssigned,
+    /// The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
+    /// nonce; `Op::state` of the earlier operation gives the landing.
+    PaymentLanded,
     /// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
     /// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
     /// refused, nothing sent.
