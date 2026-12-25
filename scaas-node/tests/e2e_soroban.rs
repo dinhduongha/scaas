@@ -180,12 +180,12 @@ async fn soroban_payments_anti_lock_fee_bump_and_finality() {
         "the lane's own sequence advanced; the subject sent nothing"
     );
 
-    // Replaying X: the host refuses the spent (address, nonce) at simulation — dead, no fee spent.
+    // Replaying X: the host refuses the spent (address, nonce) at simulation; the nonce read says `consumed` (NET-SOR-0012), no fee spent.
     let mut replay = x.job.clone();
     replay["id"] = json!(3);
     state.lock().unwrap().jobs.push(replay);
     assert!(lane_step(&adapter, &external_pull, 0, "n#0").await.unwrap());
-    assert_eq!(last_state(&state.lock().unwrap(), 3), "dead");
+    assert_eq!(last_state(&state.lock().unwrap(), 3), "consumed");
     assert_eq!(adapter.sequence(0).await.unwrap(), seq0 + 1);
 
     // Fee-bump: lane 0 pays for lane 1's tx.

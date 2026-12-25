@@ -509,7 +509,7 @@ class Vectors(unittest.TestCase):
     def test_kem_admission(self):
         """CTR-UA-0079: every ``admission`` row of pqchat/tree.json, through the check and the record builder."""
         a = json.loads((VEC.parent / "pqchat" / "tree.json").read_text())["admission"]
-        self.assertGreaterEqual((len(a["accepted"]), len(a["refused"])), (5, 15))
+        self.assertGreaterEqual((len(a["accepted"]), len(a["refused"])), (7, 17))
         u = bytes([1]) * 32
         for r in a["accepted"]:
             self.assertIsNone(ua.kem_admission(b(r["kemPk"])), r["name"])

@@ -46,8 +46,8 @@ contract UAKemCheckTest is UARegistryBase {
                 ++checked;
             }
         }
-        assertEq(good.length, 5, "accepted rows");
-        assertEq(checked, 12, "rows the check refuses");
+        assertEq(good.length, 7, "accepted rows");
+        assertEq(checked, 14, "rows the check refuses");
     }
 
     function _key() internal returns (bytes memory k) {

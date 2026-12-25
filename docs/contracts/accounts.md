@@ -586,11 +586,11 @@ ML-KEM part, the canonical and small-order rule on the X25519 part** (owner 2026
 by FIPS 203 §7.2 where a KEM key is registered; the X25519 part, the writes covered beyond `register` and `setKemKey`,
 the refusal's name and the Soroban scope are controller calls, owner: no, the owner may override;
 [decision](../decisions/CTR-UA-0079.md)). Status: **BUILT, UNAUDITED** on the EVM registry (`UAKinds.kemAdmissible`,
-which was `PqGroupTree._admissible`; `test/ua/UAKemCheck.t.sol`; mutants `runs/2026-12-25-contract-last-KEM-mutants.txt`)
-and in the clients (below); **SPECIFIED** on Soroban, whose registry checks the scheme byte and the length only
-([CTR-UA-0032](#CTR-UA-0032)) and takes the rule in its own PR before the freeze. The TreeKEM path holds the same rule,
-BUILT, UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, clientkeys' `admitKemKey` is its
-`kemAdmission`, the node's `tree_set::admissible` is `ua-rs`'s `kem_admission`
+which was `PqGroupTree._admissible`; `test/ua/UAKemCheck.t.sol`; mutants `runs/2026-12-25-contract-last-KEM-mutants.txt`),
+on Soroban's `ua-registry` (`kem_admissible`, refusal `KemCheck`; `test_ua_portable.rs`; mutants
+`runs/2026-12-26-soroban-kem-mutants.txt`) and in the clients (below). The TreeKEM path holds the same rule, BUILT,
+UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, clientkeys' `admitKemKey` is its `kemAdmission`,
+the node's `tree_set::admissible` is `ua-rs`'s `kem_admission`
 ([CTR-CHAT-0027](pqchat.md#CTR-CHAT-0027); [spec](../superpowers/specs/2026-11-23-pqchat-treekem.md) §8, C19, C32).
 
 - **The check.** A scheme-1 `kemPk` (1,601 B) is admitted when every 12-bit coefficient of the first 1,536 B of `ek` is
@@ -651,24 +651,25 @@ BUILT, UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, c
   `encaps` of `pqz-core/ffi/src/opening.rs` checks the scheme, the length and the modulus and refuses an all-zero
   X25519 output, but takes a `pk_X` that is not canonical. It relies on its caller: whoever calls the ffi's seals runs
   the check first, as `ua-rs` does (`kem_pk_check`); the core is not edited for it.
-- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (5 accepted, 15
+- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (7 accepted, 17
   refused, each refused key with one fault and its accepted twin), from their generator; the registry's tests and every
   library read them, with no second set. Among them: the high coefficient of a pair at 3,329 with its twin at 3,328,
   the last pair at 3,329, and an accepted key whose last 32 B of `ek` are all `0xff`. A row maps to `UAKemScheme` (wrong
   scheme byte), `UAKemKeyLength` (wrong length) or `UAKemCheck` (every other).
 - **Other families.** One rule on every chain, and byte arithmetic that a contract runs itself, never a relayer's part
-  ([CTR-UA-0034](#CTR-UA-0034)). Soroban's `ua-registry` stores KEM records and checks the scheme and the length at
-  `register` and `set_kem_key` (`check_kem_pk`); it takes this rule there, refusal `KemCheck`: SPECIFIED, its own PR
-  before the freeze. Until then the node's off-chain check of a relayer-checked record
-  ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)) refuses a key that fails the rule and that the Soroban
-  contract would still store: a relayer's extra refusal, never the rule's guard. No other
+  ([CTR-UA-0034](#CTR-UA-0034)). Soroban's `ua-registry` (BUILT, UNAUDITED) runs it in `check_kem_pk`, refusal `KemCheck`,
+  after the scheme and the length, at `register` with the whole key and at `set_kem_key` (a version ≥ 1, and the version-0
+  fill), a relayer-checked record's write among them; it has no payment KEM record and no scoped record. The node's
+  off-chain check of a relayer-checked record ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)) refuses the same key
+  earlier: a relayer's extra refusal, never the rule's guard. No other
   family's contracts in the tree store a KEM record; a family takes the rule with its first one.
 - **Gas and size.** Measured: about 85,994 regular gas a checked key and no state gas (at `n2304-kmax4096`; 105,132
   before the check's tighter form, which `UARegistryAuxLib` needed to stay under its line). The loop over `ek` has no
   early exit. The build measures both: the gas of each covered write, where the check runs once per key, and the
   bytes of each library that compiles it (`UARegistryRegLib`, `UARegistryAuxLib`, `UARegistryPayLib`), with every pin
   that moves old → new in the commit. A library that would pass its line gives functions to another linked library
-  ([CTR-UA-0078](#CTR-UA-0078)).
+  ([CTR-UA-0078](#CTR-UA-0078)). On Soroban a checked key costs 118,308 instructions and the Wasm grows by 636 B
+  ([NET-SOR-0024](../networks/soroban.md#NET-SOR-0024)).
 
 <a id="CTR-UA-0034"></a>**CTR-UA-0034** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-0031](#CTR-UA-0031)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 

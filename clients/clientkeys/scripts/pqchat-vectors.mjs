@@ -1197,10 +1197,11 @@ const le32 = (v) => {
 const uOf = (pkX) => pkX.reduceRight((a, b) => (a << 8n) | BigInt(b), 0n);
 const withPkX = (pkX) => concatBytes(baseKey.subarray(0, 1569), pkX);
 const nine = withPkX(le32(9n));
-const coeff = (c) => {
+const coeff = (c, pair = 0) => {
   const pk = baseKey.slice();
-  pk[1] = c & 255;
-  pk[2] = (pk[2] & 0xf0) | (c >> 8);
+  const o = 1 + 3 * pair;
+  pk[o] = c & 255;
+  pk[o + 1] = (pk[o + 1] & 0xf0) | (c >> 8);
   return pk;
 };
 const coeffHigh = (pair, c) => {
@@ -1236,6 +1237,9 @@ const admissionRefused = [
     "u = 9",
   ],
   ["the base key with bit 255 set", hi, "pkX bit 255", "base"],
+  // the bound, not one value of it, and every pair, not the ends
+  ["a coefficient at 4,095", coeff(4095), "modulus check", "coefficient 3,328"],
+  ["a middle pair's coefficient at 3,329", coeff(3329, 300), "modulus check", "base"],
 ].map(([name, kemPk, error, twin]) => {
   try {
     tr.admitKemKey(kemPk);
@@ -1251,6 +1255,8 @@ const admissionAccepted = [
   ["coefficient 3,328", coeff(3328)],
   ["high coefficient 3,328", coeffHigh(0, 3328)],
   ["the last 32 B of ek all 0xff", rhoFf],
+  ["pk_X = 2", withPkX(le32(2n))],
+  ["pk_X = p - 2", withPkX(le32(P - 2n))],
 ].map(([name, kemPk]) => (tr.admitKemKey(kemPk), { name, kemPk: hex(kemPk), kemHash: hex(keccak_256(kemPk)) }));
 
 // fable-r3-2, R15: the base key's point shifted by a torsion point of order 4 and of order 8 is admitted, has another kemHash,

@@ -503,7 +503,7 @@ public class VectorTests
     public void KemAdmission()
     {
         var a = Load("../pqchat/tree.json").GetProperty("admission");
-        Assert.True(a.GetProperty("accepted").GetArrayLength() >= 5 && a.GetProperty("refused").GetArrayLength() >= 15);
+        Assert.True(a.GetProperty("accepted").GetArrayLength() >= 7 && a.GetProperty("refused").GetArrayLength() >= 17);
         foreach (var r in a.GetProperty("accepted").EnumerateArray())
         {
             Assert.Null(UA.KemAdmission(B(r.GetProperty("kemPk"))));
