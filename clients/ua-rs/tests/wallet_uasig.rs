@@ -1857,7 +1857,7 @@ fn native_auditor_consent_signs_the_registry_form() {
         );
         // ABS-0006: the consent to a token's list signs in the same form, only under a check that names it
         if kind == "pqz" {
-            let m = serde_json::json!({"token": d["message"]["token"], "auditor": nat["ua"], "chainUid": dom["salt"]});
+            let m = serde_json::json!({"token": d["message"]["token"], "auditor": nat["ua"], "keyVersion": 1, "chainUid": dom["salt"]});
             let list = scaas_typed_data(
                 "AuditorListConsent",
                 dom["name"].as_str(),

@@ -86,7 +86,7 @@ const PLAN = {
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
   AuditorConsent: "0x74198684…7494ca32",
   // ABS-0006: an auditor's consent to a token's list, AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
-  AuditorListConsent: "0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03",
+  AuditorListConsent: "0x30c4858d0ba5000573165e457adb06088ff5df50a1141fea10cb642b2f2fe681",
   // ZAP-0017 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
   ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
   // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, PqzPoolTyped.DEPOSIT_HIDDEN_TYPEHASH (pqz-pool/typed.json)
@@ -862,7 +862,14 @@ test("UASetRoleHolderLevel: the level and the chain word signed; a non-zero unbo
   const d = r.domains.gov_router;
   assert.deepEqual([r.message.mode, r.message.fee, r.message.relayer, r.message.feeRecipient], [0, "0", ZERO, ZERO]);
   const digest = (m) => hex(hashTypedData(builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: m })));
-  assert.equal(digest({ ...r.message, relayer: JUNK, feeRecipient: JUNK }), d.digest, "unbound: signed as 0");
+  // the row as a relayer sends it (`unbound`): both values non-zero in the calldata, the same digest
+  const u = d.unbound;
+  for (const k of ["relayer", "feeRecipient"]) {
+    assert.notEqual(u.message[k], ZERO, `${k} is not 0`);
+    assert.ok(u.calldata.includes(u.message[k].slice(2).toLowerCase()), `${k} is sent`);
+  }
+  assert.notEqual(u.calldata, d.calldata);
+  assert.equal(digest(u.message), d.digest, "unbound: signed as 0");
   for (const [k, v] of [
     ["level", 1],
     ["target", JUNK],

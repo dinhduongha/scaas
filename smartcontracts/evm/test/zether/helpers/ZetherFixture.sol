@@ -304,7 +304,11 @@ abstract contract ZetherFixture is Test {
             t,
             keccak256(
                 abi.encode(
-                    keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"), token, auditor, uid
+                    keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
+                    token,
+                    auditor,
+                    uint64(0), // the UA is the key (ABS-0006)
+                    uid
                 )
             )
         );

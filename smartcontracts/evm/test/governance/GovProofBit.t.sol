@@ -199,6 +199,22 @@ contract GovProofBitTest is PqzOffchainBase {
         assertTrue(IGovernance(address(t)).features() & m != 0);
         assertTrue(IGovernance(address(t)).hasRole(BIT, nId), "init grants it to the issuer");
         assertTrue(IGovernance(address(t)).validBits() & m != 0);
+        _readsLevel(address(t));
+    }
+
+    /// CTR-GOV-0038: `roleHolderLevel()` of every kind answers the three stored fields (bytes 20 to 29 of the governance
+    /// storage's slot 4), each in its place.
+    function _readsLevel(address t) internal {
+        uint64 eta = uint64(block.timestamp) + 1 days;
+        vm.store(
+            t,
+            bytes32(uint256(0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700) + 4),
+            bytes32(uint256(eta) << 176 | uint256(1) << 168 | uint256(2) << 160)
+        );
+        (uint8 level, uint8 pending, uint64 at) = IGovernance(t).roleHolderLevel();
+        assertEq(level, 2, "level");
+        assertEq(pending, 1, "pending");
+        assertEq(at, eta, "eta");
     }
 
     function test_bit24_validKinds_4() public {
@@ -233,6 +249,7 @@ contract GovProofBitTest is PqzOffchainBase {
         ];
         for (uint256 i; i < 8; ++i) {
             assertEq(IGovernance(impls[i]).validBits() & m, 0, vm.toString(i));
+            _readsLevel(impls[i]);
         }
         // the creation path: a PQZ kind's config with the bit, on kind 4's own factory refused nowhere else (the control)
         _tok24(4, 0, true, 0);

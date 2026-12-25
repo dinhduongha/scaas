@@ -518,11 +518,11 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_GROUP_AUDITOR, 0x8738a1d58ea22e015021bb72855810f5e90766279ed174742ab9caeef73dc9ac);
         assertEq(
             AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
-            keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)")
+            keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)")
         );
         assertEq(
             AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH,
-            0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03
+            0x30c4858d0ba5000573165e457adb06088ff5df50a1141fea10cb642b2f2fe681
         );
     }
 

@@ -451,9 +451,10 @@ contract ZetherAuditorTest is ZetherFixture {
         );
         bytes32 st = keccak256(
             abi.encode(
-                keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
+                keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
                 token,
                 vm.parseJsonBytes32(j, string.concat(r, ".auditor")),
+                uint64(vm.parseJsonUint(j, string.concat(r, ".keyVersion"))),
                 word
             )
         );

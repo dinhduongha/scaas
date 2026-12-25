@@ -226,9 +226,10 @@ contract GovRouterAuditorPqzTest is PqzOffchainBase, RouterSig {
             _sepOf(address(tok)),
             keccak256(
                 abi.encode(
-                    keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
+                    keccak256("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)"),
                     address(tok),
                     a1,
+                    uint64(0),
                     uid
                 )
             )

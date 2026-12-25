@@ -435,7 +435,13 @@ ROW.UADisableAuditor = { chainUid: contexts.A.chainUid };
 ROW.UASetUaAuditor = { chainUid: contexts.A.chainUid };
 ROW.UASetUaAuditorGroup = { chainUid: contexts.A.chainUid };
 ROW.UASetGroupAuditor = { chainUid: contexts.A.chainUid };
-ROW.AuditorListConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), chainUid: contexts.A.chainUid };
+// `keyVersion` (ABS-0006): the auditor's key version on PQZ; on Zether 0, the UA being the key (the `zether` domain's own message)
+ROW.AuditorListConsent = {
+  token: CONTRACT.pqz,
+  auditor: hex(nativeUa),
+  keyVersion: 3,
+  chainUid: contexts.A.chainUid,
+};
 // the consent signatures (plan A7): a native and a derived signer, each over the `AuditorConsent` naming its own UA, under
 // `PURPOSE_AUDITOR_CONSENT` (`UASig` for `requireAuthorized`): the native id's ECDSA over the registry's `uaAuthDigest` (context A,
 // generation 1), a secp256k1 UA's over `uaMessage(0x0108, purpose, digest)`
@@ -749,7 +755,8 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
     // the two auditor consents name the token they are for: each domain's message names that domain's own contract (its `message` and
     // `structHash` on the domain; the op's are the last domain's, `pqz`)
     const consent = name === "AuditorConsent" || name === "AuditorListConsent";
-    const own = consent ? { ...message, token: at.contract } : message;
+    const version = name === "AuditorListConsent" && kind === "zether" ? { keyVersion: 0 } : {};
+    const own = consent ? { ...message, token: at.contract, ...version } : message;
     const td = plan ? plan.typedData : OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: own });
     row.message = td.message;
     row.structHash = hex(hashStruct(td.types, op.primary, td.message));
@@ -783,6 +790,11 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
         lane: String(plan.lane),
         routerCalldata: hex(plan.calldata(signature)),
       });
+    // CTR-GOV-0038: the same row as a relayer sends it, a non-zero unbound `relayer` and `feeRecipient` in the envelope: one digest
+    if (name === "UASetRoleHolderLevel") {
+      const sent = { ...td.message, relayer: RELAYER, feeRecipient: FEE_TO };
+      d.unbound = { message: sent, calldata: hex(op.call({ ...td, message: sent }, signature, extra).data) };
+    }
     if (MSIG_ROW[name]?.kind === kind) d.msig = msigRow(MSIG_ROW[name], op, at, message);
     row.domains[kind] = d;
   }
@@ -803,7 +815,7 @@ const out = {
     "(`UA*` rows, ua-mtx-merge CTR-MTX-30: one signed entry per operation; the address rows of merged ops are in " +
     "vectors/typed/legacy/ua-mtx-merge/), `bytes` on the address entries left (the five wraps, `SmartKeyAccount`), " +
     "`AccountSig{0, [], signature}` on the account's own entries. An unbound `relayer` / `feeRecipient` is 0 in the message, " +
-    "as the contract hashes it. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
+    "as the contract hashes it; `UASetRoleHolderLevel`'s `unbound` is its row sent with both non-zero, under the same digest and signature. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
     "proofs or ciphertexts. `extra`: what the entry takes unsigned (`meta`: the `PayMeta` a pay entry takes last, pay-meta-tax T41; " +
     "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
     "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +

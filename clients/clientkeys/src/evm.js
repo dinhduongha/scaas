@@ -1148,7 +1148,7 @@ const OPS = {
   },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
   // ABS-0006: the consent of an auditor to a token's list, likewise
-  AuditorListConsent: { raw: "address token,bytes32 auditor,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
+  AuditorListConsent: { raw: "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
   PqzAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
