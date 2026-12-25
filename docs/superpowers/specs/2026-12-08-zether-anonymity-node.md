@@ -22,7 +22,8 @@ attachment route; a withdraw's `relayer` names who is paid, not who may send.
   read route and the feeds (§2, §4).
 - **Build when:** the pool's contract layer is merged and reviewed clean, and the durable EVM door is built (`/v1/op`
   items as `~gateway` jobs, [gateway.md](../../node/gateway.md#NODE-GW-0003)'s Transitional note: today that door is not
-  journaled). The round runs beside L3 and L4 and ends
+  journaled; owner 2026-12-25: the round builds it itself, first,
+  [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011)). The round runs beside L3 and L4 and ends
   before the L4 build's relay tasks (ZAP-0071).
 
 **Contents.** [0 Rulings](#0-rulings-applied) · [1 Where the rules live](#1-where-the-rules-live) ·
@@ -149,6 +150,14 @@ prices the two withdraws apart (fixed minima 2 and 5): `withdraw` "2" and `withd
 hidden-amount withdraw at 2 refused `POOL_FEE_BELOW_QUOTE` and at 5 queued, a public-amount one at 2 queued; one of the
 two entries no fee token: its key absent, the other announced.
 
+**Change (owner 2026-12-25).** An entry that is no fee token keeps no `fee_min` key, and the absent key no longer says
+that the entry is not taken: the intake takes it at fee 0, as a fee-0 entry under NODE-GW-0001's fee-0 rule, and refuses
+only a fee above 0 in it (`POOL_FEE_NOT_TAKEN`). `fee0_entries` therefore also names a priced entry in that state
+wherever the gateway's fee-0 rule takes it. On a `public` chain a fee-0 entry stays refused until sponsor policies
+exist. The rule and its table are [NODE-JOB-0030 "Payment"](../../node/job-api.md#pool-fee-rule); the door's side is
+[NODE-GW-0003](../../node/gateway.md#pool-door-fee). The other absent key, a rule that charges on a chain whose
+`fee_recipient` is unset, is a different case and takes nothing (ZAP-0093).
+
 <a id="ZAP-0090"></a>**ZAP-0090 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). A
 pool entry is a `call` job, and a `call` job has no node digest
 ([NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013)), so door A's `intent_id` is undefined for it today. Every Zether
@@ -266,6 +275,13 @@ one budget for every chain and both pools the namespace uses. The pool entries r
 Pin: `default` `charge = true`, `fee_recipient` unset, the pool token registered after start: no `fee_min` for the
 entry, the withdraw refused `POOL_FEE_BELOW_QUOTE` before the simulation, zero sends.
 
+**Change (owner 2026-12-25).** The refusal above stays, for this case only: the rule charges and nothing can be paid to this
+node, so every fee is refused `POOL_FEE_BELOW_QUOTE`, a fee of 0 included. An entry whose rule is no fee token
+(`enabled = false`) is the other case with no announced minimum: it is taken at fee 0 and refused with a fee above 0,
+`POOL_FEE_NOT_TAKEN` (ZAP-0089). [NODE-JOB-0030's table](../../node/job-api.md#pool-fee-rule) holds both rows and the pin
+that keeps them apart. Of this rule's settings the pool round builds what is read from `node.toml`, the fee file and the
+SQLite store; the validation "by the admin route" waits for the admin API's own round (§8).
+
 ## 6. Operations and threats
 
 <a id="ZAP-0094"></a>**ZAP-0094 — What an operator sees.** Status: **SPECIFIED**. Metrics, on the node's Prometheus
@@ -345,6 +361,17 @@ Ruled by the owner on 2026-12-08:
 Ruled by the owner on 2026-12-13 (one rule with the PQZ design's PQP-0169): **a signed entry at door A** (ZAP-0120):
 its signature checked before any proof work, replacing controller call 69's "no pre-check"; the door, the fee-0 rule and
 the announce were already this design's.
+
+Ruled by the owner on 2026-12-25 (the two open points both node plans shared):
+- **What the pool round builds of the node parts that are SPECIFIED and not built.** The durable EVM door only
+  ([NODE-GW-0011](../../node/gateway.md#NODE-GW-0011)), inside the round, as its first shared part. The job API (its
+  listener, the pool read route, `GET /v1/info`), `GET /v1/gateway`, the admin API, the PostgreSQL
+  and MySQL backends, sponsor policies and the events feed are each a round of their own. What this spec states on them
+  stays SPECIFIED; the pool round closes without it, and the tests of §7 that need one of them stay open until that
+  part's round: the store migration on PostgreSQL and MySQL, every run "through the job API", the announce's pins, the
+  feed rows and the read route, the admin route's validation, a fee-0 entry taken on a `public` chain.
+- **An entry whose fee rule is no fee token** (ZAP-0089, ZAP-0093): taken at fee 0 under the fee-0 rule; only a fee in
+  that token is refused. On a `public` chain a fee-0 entry stays refused until sponsor policies exist.
 
 Controller calls (2026-12-08), made from the rules in force; not owner rulings:
 - **A door held at `QUOTA`** (ZAP-0095's first row): no stronger guarantee for one gateway; the wallet's next relayer

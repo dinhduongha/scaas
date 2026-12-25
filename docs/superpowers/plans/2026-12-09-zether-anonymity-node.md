@@ -248,13 +248,13 @@ build unless a line below fixes the name; the module `N/pool/` is new, with one 
 | Part | What it is | Node rule | Step tags it carries |
 |---|---|---|---|
 | SH-D | the amendments' text common to both pools, inside each plan's Task 1 | the rules amended | — |
-| SH-1 | the durable EVM door | [gateway.md](../../node/gateway.md#NODE-GW-0003)'s Transitional note, [NODE-GEN-0002](../../node/README.md#NODE-GEN-0002), [NODE-GEN-0004](../../node/README.md#NODE-GEN-0004) | — |
+| SH-1 | the durable EVM door | [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011), [NODE-GEN-0002](../../node/README.md#NODE-GEN-0002), [NODE-GEN-0004](../../node/README.md#NODE-GEN-0004) | — |
 | SH-2 | the store migration: the block bound, the claim, the nonce's hashes, two settings | [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | (backends) |
 | SH-3 | the pool job's core: two bounds, admission, waiting, consumption, work budget, simulation | NODE-JOB-0030, [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031) | — |
 | SH-4 | the settlement of a journaled pool job | [NODE-JOB-0030, settlement](../../node/job-api.md#pool-settlement), [NODE-LANE-0004](../../node/submit-lanes.md#NODE-LANE-0004), [NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009) | (job API) for a cancel |
 | SH-5 | recovery: an unexplained winner, `lane accept-nonce --confirm-winner` | [RB-04](../../node/runbooks.md#rb-04-foreign-nonce), [NODE-RUN-0003](../../node/runbooks.md#NODE-RUN-0003) | — |
-| SH-6 | the price of a pool entry | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037), NODE-JOB-0030 "Payment" | — |
-| SH-7 | the announce's `pool_tokens` | [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | (announce), (job API) for `GET /v1/info` |
+| SH-6 | the price of a pool entry | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037), [NODE-JOB-0030 "Payment"](../../node/job-api.md#pool-fee-rule) | — |
+| SH-7 | the announce's `pool_tokens` | [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | (announce), (job API) for `GET /v1/info`: every step |
 | SH-8 | door A's pool intake and the status's `reason` | NODE-GW-0003, [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001) | (sponsor) |
 | SH-9 | the pool read route and the feed rows | [indexer-feeds.md](../../node/indexer-feeds.md#pqz-pool-rows) | (job API), (feed) |
 | SH-10 | the job API's door for pool jobs | NODE-JOB-0030, [NODE-JOB-0009](../../node/job-api.md#NODE-JOB-0009), [NODE-JOB-0004](../../node/job-api.md#NODE-JOB-0004) | (job API) |
@@ -262,8 +262,10 @@ build unless a line below fixes the name; the module `N/pool/` is new, with one 
 
 **Step tags.** A step tagged **(job API)**, **(announce)**, **(admin API)**, **(backends)**, **(sponsor)** or
 **(feed)** rests on a part of the node that `docs/node/` marks SPECIFIED and the code does not hold on 2026-12-09
-(the table of [open point 1](#open-points-for-the-owner)). Such a step waits for the owner's ruling on that point; every
-other step of its task is built without it.
+(the table of [open point 1](#open-points-for-the-owner)). Owner 2026-12-25 (that point, closed): each such part is a
+round of its own. A tagged step is not built in the pool round: it stays unchecked under its tag, the round closes
+without it, and the test it names stays open until the part's round. Every other step of its task is built now, and
+no test of an untagged step may need a tagged part. The durable EVM door carries no tag: it is SH-1, inside the round.
 
 ### SH-D: the amendments common to both pools
 
@@ -279,10 +281,10 @@ and sentences to the same places. Each line is one amendment with the Change it 
 | `D/job-api.md` NODE-JOB-0022, and each clause that names when `origin.generation` increments at door A | NODE-JOB-0022 is the one rule: for a row `dead`, its first post at the next origin generation holds for every door-A pool entry of both designs, signed or not, beside the proof-carrying PQZ entry, and its "Other kinds keep generation 0" excepts them. Each other clause then names no kind and points to NODE-JOB-0022: NODE-JOB-0004's sentence "`generation` increments on operator requeue, or on door A's re-post of a `dead` PQZ debit" (the idempotency key unchanged); the `origin.generation` row of the field table; `D/gateway.md`'s sentence "For a proof-carrying PQZ entry whose highest-generation row is `dead` …" at the durable EVM door (the family door's copy stands: no pool entry is posted there). An operator requeue's increment is unchanged | PQP-0129, PQP-0169, ZAP-0090 |
 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | a pool row adds `reason` | PQP-0131, ZAP-0091 |
 | `D/store.md` §4 and §6 | `pool_max_valid_for_secs` in the chain's row (default 2,592,000), `pool_work_per_minute` in the namespace's row, `~gateway`'s included (default 6) | PQP-0135, ZAP-0093 |
-| `D/job-api.md` NODE-JOB-0030 "Payment", NODE-JOB-0037's status line | the pool entries resolve as every function does, and that resolution is enforced for them with the pool round; a pool entry that resolves to a charge on a chain whose `fee_recipient` is unset announces no `fee_min` and is refused `POOL_FEE_BELOW_QUOTE` | PQP-0135, ZAP-0093 |
+| `D/job-api.md` NODE-JOB-0030 "Payment", NODE-JOB-0037's status line | the pool entries resolve as every function does, and that resolution is enforced for them with the pool round; a pool entry that resolves to a charge on a chain whose `fee_recipient` is unset announces no `fee_min` and is refused `POOL_FEE_BELOW_QUOTE`; an entry that is no fee token is taken at fee 0 and refused with a fee above 0, `POOL_FEE_NOT_TAKEN` (written 2026-12-25: [the table](../../node/job-api.md#pool-fee-rule), owner 2026-12-25) | PQP-0135, ZAP-0093 |
 | `D/ops.md` §4, §8, §10 | the pool metrics, labelled by chain and token only; the alert on a journaled pool nonce unsettled past the chain's finality time plus `stuck_after_secs`; the alert on a lane not leasing for an unexplained winner; what a log line carries and never carries | PQP-0136, ZAP-0094 |
 | `D/threat-model.md` §2 | the rows both specs hold: junk proofs at an unauthenticated door; a stranger's job blocking a holder's; a lying RPC node; the node as an observer; the node withholding or delaying; a decryption oracle; oversized or deep input | PQP-0137, ZAP-0095 |
-| `D/gateway.md`, the Transitional note of the EVM doors | what the durable EVM door's text still lacks for SH-1's properties, if anything (open point 1, its first row) | the specs' §7 |
+| `D/gateway.md`, the Transitional note of the EVM doors | written 2026-12-25: [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011), what is stored and under which key, the commit before the answer, deduplication, the bound of the queue, the journal, a restart, expiry and cancel, the routes that change (open point 1, its first row) | the specs' §7 |
 
 ### SH-1: the durable EVM door
 
@@ -294,13 +296,20 @@ replaced moves to `scaas-node/legacy/` (backup, not delete); Test in those modul
 the family's lanes take those rows through `OwnQueue` by the same calls as the pull path, and `get_intent` answers
 them. The EVM door becomes that, not a second mechanism.
 
-**Required properties** (the Transitional note; NODE-GW-0005's `/v1/ops` paragraph read for the EVM routes):
-- an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, committed before
-  the `202`; its origin key is its typed digest, which is its `intent_id`;
-- a second post of the same item is answered by [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) (as SH-D amends
-  it; a live row: the existing job, nothing inserted; a `dead` row: that rule's generation decision, SH-8);
+**Required properties** ([NODE-GW-0011](../../node/gateway.md#NODE-GW-0011), the authority: each bullet below is one of
+its paragraphs, and a property it states that is not repeated here is required too):
+- an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, the row the job API
+  holds for the same payload, committed before the `202`; its origin key is its typed digest, which is its
+  `intent_id` (a `PqChat` topic record: its `call_hash`); a store that does not commit answers `503 SUBMIT_BUSY`
+  with nothing queued;
+- a second post of the same item is answered `200` with the stored state, looked up before anything is simulated, a
+  terminal row included; a `dead` row of the kinds [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) names (as SH-D
+  amends it) is that rule's generation decision, SH-8;
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
+- the queue is bounded by `~gateway`'s `max_live_jobs`: at the cap `429 QUOTA`, nothing inserted;
+- a `queued` or `leased` row past `valid_until` is `dead` ("expired before submit"); a `signed` or `broadcast` row is
+  never `dead` by the clock, only at its gap-filler's receipt; no gateway route cancels a row;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
   transitions and recovers its live rows at start; nothing is broadcast without a committed `signed` row holding the
   lane, the outer nonce and the transaction hash (NODE-GEN-0002);
@@ -308,10 +317,13 @@ them. The EVM door becomes that, not a second mechanism.
   unknown id and an expired one are `404`;
 - a pulled job (the legacy pull path) is handled as before.
 
-- [ ] **Step 0:** the entry check above; the ruling of open point 1's first row recorded.
+- [ ] **Step 0:** the entry check above. Open point 1's first row is ruled (owner 2026-12-25): the pool round builds
+  this part, from NODE-GW-0011 as written; nothing else waits.
 - [ ] **Step 1: Write the failing tests:** `evm_door_item_is_a_gateway_row_before_202`;
   `evm_door_item_survives_a_restart_before_broadcast` (today the item is lost: the red);
-  `evm_door_second_post_answers_200_one_row`; `evm_door_digest_live_once_across_door_and_pull`;
+  `evm_door_second_post_answers_200_one_row` with `…_of_a_mined_row_answers_200_zero_simulations`;
+  `evm_door_at_the_live_job_cap_answers_quota_nothing_inserted`; `evm_door_store_failure_answers_503_nothing_queued`;
+  `expired_queued_row_is_dead_a_signed_one_only_at_its_gap_filler`; `evm_door_digest_live_once_across_door_and_pull`;
   `evm_lane_journals_in_the_store_before_send`; `intents_route_answers_an_evm_door_row` beside
   `…_404_for_a_job_of_another_origin`; `pulled_job_unchanged`.
 - [ ] **Steps 2–4:** red; implement; `cd scaas-node && ../scripts/capped cargo test gateway::` then
@@ -319,7 +331,7 @@ them. The EVM door becomes that, not a second mechanism.
 - [ ] **Step 5:** the door's e2e, alone: `../scripts/capped cargo test --test e2e -- --ignored` with the filter of
   the tests that post at `/v1/op` and `/v1/ua-metatx`; each still lands.
 - [ ] **Step 6: Mutants:** `door-202-before-commit`; `door-second-post-new-row`; `lane-send-before-journal`;
-  `intents-serves-foreign-origin`; each killed by its test.
+  `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`; each killed by its test.
 - [ ] **Step 7: Commit** `pool-node SH-1: the durable EVM door`.
 
 ### SH-2: the store migration
@@ -448,23 +460,33 @@ part reads them, it adds no key); Test in `N/pool/`.
 is resolved as every function's is: the function's entry under the token, the token's table, the function's entry
 under `default`, `default`, the built-in rule; the three states give the minimum the intake takes: `0` where no fee
 is charged, the fixed minimum, and for a converted entry the least fee that meets the entry's current quote; an
-entry that is no fee token has no minimum; a pool entry that resolves to a charge on a chain whose `fee_recipient`
-is unset is not taken: refused `POOL_FEE_BELOW_QUOTE` before the simulation, zero sends; the announce and the intake
-read this one source, at the announce and at the intake. Which field of an entry is its fee and who its payee must
-be is the pool's row.
+entry that is no fee token has no minimum and is taken at fee 0 only: a fee above 0 in it is refused
+`POOL_FEE_NOT_TAKEN` (owner 2026-12-25, open point 2 closed); a pool entry that resolves to a charge on a chain whose
+`fee_recipient` is unset is not taken: refused `POOL_FEE_BELOW_QUOTE` before the simulation, a fee of 0 included, zero
+sends; the two refusals are never given one for the other ([the table](../../node/job-api.md#pool-fee-rule) is the
+authority for every state); this one source is what the intake reads now and what the announce will read (SH-7).
+Which field of an entry is its fee and who its payee must be is the pool's row.
 
 - [ ] **Step 1: Write the failing tests:** `pool_entry_resolved_in_the_five_steps`; `three_states_three_minimums`;
-  `no_fee_token_has_no_minimum`; `charge_with_fee_recipient_unset_refused_before_simulation_zero_sends` (the specs'
-  pin: `default` `charge = true`, the pool token registered after start) beside `…_set_taken`;
+  `no_fee_token_has_no_minimum`; `no_fee_token_at_fee_0_taken_above_0_refused_not_taken_zero_sends` (the table's
+  pin) beside `charge_with_fee_recipient_unset_refused_below_quote_at_fee_0_too` (the control that keeps the two
+  cases apart); `charge_with_fee_recipient_unset_refused_before_simulation_zero_sends` (the specs' pin: `default`
+  `charge = true`, the pool token registered after start) beside `…_set_taken`;
   `rate_raised_then_the_same_fee_refused`.
 - [ ] **Steps 2–4:** red; implement; `../scripts/capped cargo test pool::fee` and `config::`; clippy.
 - [ ] **Step 5: Mutants:** `price-from-default-only`; `unset-recipient-charged-entry-taken`;
-  `announce-and-intake-two-sources`.
+  `no-fee-token-refused-at-fee-0`; `no-fee-token-fee-taken`; `not-taken-answered-below-quote`.
+  **(announce)** `announce-and-intake-two-sources`, with SH-7.
 - [ ] **Step 6: Commit** `pool-node SH-6: the price of a pool entry (NODE-JOB-0037)`.
 
 ### SH-7: the announce's `pool_tokens`
 
 **Files:** Modify `N/gateway.rs`; Test there.
+
+**Not built in the pool round** (owner 2026-12-25, open point 1 closed): `GET /v1/gateway` and `GET /v1/info` are
+rounds of their own, so every step below is tagged and stays unchecked. What the round builds of the announce's
+content is its source: SH-6's minimum per entry and SH-8's fee-0 rule, which the intake applies; the announce, when
+its round serves it, reads them and adds no rule.
 
 **Required properties:** **(announce)** `GET /v1/gateway` is served; per chain it carries the chain's
 `fee_recipient` and `pool_tokens`, one object per pool token this gateway serves, with `token`, `design`, `fee_min`
@@ -472,7 +494,7 @@ from SH-6 and `fee0_entries`; the design's other fields are the pool's row; a po
 appears without a restart; the body is what the intake applies at that moment. **(job API)** `GET /v1/info` answers
 the same values from the same source.
 
-- [ ] **Step 0:** the ruling of open point 1's row for `GET /v1/gateway` recorded.
+- [ ] **Step 0:** **(announce)** the route's own round has served `GET /v1/gateway`; until then nothing below starts.
 - [ ] **Step 1: Write the failing tests:** `announce_lists_a_pool_token_with_every_common_field`;
   `announce_follows_the_fee_file`; `token_registered_after_start_is_listed`; `no_fee_min_for_an_entry_not_taken`.
 - [ ] **Steps 2–4:** red; implement; `../scripts/capped cargo test gateway::`; clippy.
@@ -485,8 +507,9 @@ the same values from the same source.
 
 **Required properties** (NODE-GW-0003's "Unsigned pool entries at door A", its checks in its order, as amended):
 the named fields parsed and bounded; the job pays this node (the pool's payee check, SH-6's minimum), a fee-0 entry
-under NODE-GW-0001's fee-0 rule (a `private` chain takes it; a `public` one refuses it, **(sponsor)** unless a
-sponsor policy matches); admission; one unit of `~gateway`'s work budget reserved for the intake simulation, none
+under NODE-GW-0001's fee-0 rule (a `private` chain takes it; a `public` one refuses it `FEE_ZERO_NOT_SPONSORED`,
+**(sponsor)** unless a sponsor policy matches; a priced entry whose rule is no fee token is such a fee-0 entry at fee
+0, owner 2026-12-25); admission; one unit of `~gateway`'s work budget reserved for the intake simulation, none
 left `QUOTA` with nothing simulated; the simulation, a revert refused by name; the queue. The `intent_id` is
 computed by the node from the pool's formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the
 origin key; a post under a stored id answers `200` with that row's state, is never compared with the stored body
@@ -743,6 +766,12 @@ built once by whichever node round comes first.
 
 **Files:** Modify `N/gateway.rs`, the Zether pool's file; Test there.
 
+**In the pool round** (owner 2026-12-25, open point 1 closed): every step that serves or reads `GET /v1/gateway` is
+**(announce)** and waits for that route's own round, with SH-7. Built now, through SH-6 and SH-8 with this pool's
+row: the minimum of each priced entry and the intake's answer to it (the "refused" and "queued" halves of the tests
+below, and the fee-rule table of [NODE-JOB-0030](../../node/job-api.md#pool-fee-rule)); the "announced" and "listed"
+halves stay open.
+
 **Required properties:** the Zether object of `pool_tokens` carries `design` `"zether"`, `relayer` as a `bytes32`
 (the native id of the chain's `fee_recipient`; 32 zero bytes when it is unset), `fee_min` as
 `{withdraw, withdraw_hidden, deposit_hidden}` in decimal strings (controller call 302, the note below), and
@@ -947,7 +976,8 @@ closes the round.
 ## Execution notes
 
 - **Order.** Task 0, then Task 1 and its review. Then SH-1 and SH-2 (in parallel: different files). Task 2 after
-  SH-1. SH-3 → SH-6 → Task 3 → Task 4. SH-4 → SH-5 → Task 5. SH-7 → SH-8 → Tasks 6, 7 → Task 8. SH-9 → Task 9;
+  SH-1. SH-3 → SH-6 → Task 3 → Task 4. SH-4 → SH-5 → Task 5. SH-8 → Task 7 → Task 8 (SH-7 and the announce half of Task 6 wait for the announce's own
+  round, owner 2026-12-25; SH-8 does not wait for them). SH-9 → Task 9;
   SH-10 → Task 10; SH-11 → Task 11. Part G last.
 - **In parallel** (one worktree each, or `git commit --only` in one): {SH-1} beside {SH-2}; {SH-4 → SH-5} beside
   {SH-6 → Task 3} once SH-3 is in; {SH-9, Task 9} and {SH-11, Task 11} beside Part E. Two tasks that edit
@@ -979,8 +1009,13 @@ closes the round.
 
 ## Open points for the owner
 
-1. **The node parts the pool rules rest on that are SPECIFIED and not built** (PQP-0127 and ZAP-0088; each spec's
-   "Build when" and §7). The same table in both node plans:
+1. **Closed (owner 2026-12-25): reading (a), with the durable EVM door inside the round.** Of the parts in the table
+   below the pool round builds the first row only, as SH-1, from [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011).
+   The job API, `GET /v1/gateway`, the admin API, the PostgreSQL and MySQL backends, sponsor policies and the events
+   feed are each a round of their own: the steps tagged with them are not built here, the pool round closes without
+   them, and the specs' tests that need them stay open until then ([§ Step tags](#shared-parts-one-binary)). The
+   point as it stood: **The node parts the pool rules rest on that are SPECIFIED and not built** (PQP-0127 and
+   ZAP-0088; each spec's "Build when" and §7). The same table in both node plans:
 
    | Part of the node | `docs/node/` today | The code on 2026-12-09 | What rests on it here | Tag |
    |---|---|---|---|---|
@@ -998,7 +1033,13 @@ closes the round.
    lacks. For the first row the specs say both: "Build when … the durable EVM door is built" names it a prerequisite,
    and §7 lists it as an item of the round's build order "that is `docs/node/`'s to specify"; this plan has it as
    SH-1.
-2. **A pool entry whose fee rule is no fee token** (PQP-0128 and ZAP-0089: "no minimum: none is announced for it";
+2. **Closed (owner 2026-12-25): reading (b).** The entry is taken at fee 0 under the fee-0 rule, and only a fee in
+   that token is refused (`POOL_FEE_NOT_TAKEN`); on a `public` chain a fee-0 entry stays refused until sponsor
+   policies exist (NODE-GW-0003). The refusal for an unset `fee_recipient` stays `POOL_FEE_BELOW_QUOTE`: a different
+   case, a rule that charges where nothing can be paid, so there a fee of 0 is refused too. The rule is
+   [NODE-JOB-0030's table](../../node/job-api.md#pool-fee-rule); the specs carry it as Changes of PQP-0128, PQP-0135,
+   ZAP-0089 and ZAP-0093; SH-6 builds the intake's answer and SH-8 the fee-0 rule. The point as it stood: **A pool
+   entry whose fee rule is no fee token** (PQP-0128 and ZAP-0089: "no minimum: none is announced for it";
    [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037), whose enforcement of `enabled` is PLANNED). Reading (a): the
    intake does not take the entry as a paying job and refuses it `POOL_FEE_BELOW_QUOTE`, as PQP-0135 and ZAP-0093
    state it for an unset `fee_recipient`. Reading (b): the entry is taken at fee 0 under the fee-0 rule, and only a

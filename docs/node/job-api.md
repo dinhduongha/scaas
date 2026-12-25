@@ -248,7 +248,8 @@ Payload by kind:
 <a id="NODE-JOB-0037"></a>**NODE-JOB-0037** — **Relay-fee settings per token, in a fee file: an operator rate, never a market price**
 (owner rulings 2026-12-04). Status: the file, its shape and every refusal at load **BUILT**; the conversion check **BUILT**
 on the families that compute a quote; the enforcement of `enabled`, `charge`, `min_amount`, `amount` and of the
-per-function entries **PLANNED**. **UNAUDITED.**
+per-function entries **PLANNED**, except for the pool entries, where it is **SPECIFIED** with the pool round
+([NODE-JOB-0030](#pool-fee-rule), owner 2026-12-25). **UNAUDITED.**
 
 - *Where.* `node.toml` names the file once, `fee_file = "node.fee.toml"` (a relative path resolves from `node.toml`'s
   directory; example [`node.fee.example.toml`](../../scaas-node/node.fee.example.toml)). The file holds, per chain key
@@ -261,7 +262,8 @@ per-function entries **PLANNED**. **UNAUDITED.**
 - *Shape, one on every family.* A token's table is keyed by the token's id on its family (an EVM address, a NEAR account,
   an Algorand app id, a Soroban contract, a TON master, a Solana mint, a Move or Cosmos address); `default` is the table of
   every token without its own. Each table, and each `functions."<function>"` entry under it, takes:
-  `enabled` (default true; false = the token, or the function with it, is no fee token), `charge` (default false: no fee
+  `enabled` (default true; false = the token, or the function with it, is no fee token: for a pool entry, taken at fee 0
+  and refused with a fee above 0, [NODE-JOB-0030](#pool-fee-rule)), `charge` (default false: no fee
   is required, any fee is accepted, 0 too), `convert` (default false), `rate` (native base units per token base unit:
   an integer, a decimal string, or `"<units>/<10^k>"` per 10^k base units; the conversion holds when
   `floor(fee × units / 10^k) >= quote`, so round a rate down), `min_amount` (the smallest fee, in base units) and
@@ -851,7 +853,7 @@ simulation.** Status: **SPECIFIED**.
   while the clock passes `valid_until`: the settlement waits, then `dead` with `POOL_REPROVE` once that block is final,
   the same as a node recovering after it; that block reorged out for one stamped after `valid_until`: "expired before
   submit".
-- **Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
+- <a id="pool-payment"></a>**Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
   at or above its quote: `relayer` its lane key and `fee` / `feeL` / `feeB` to its fee recipient (else
   `POOL_FEE_BELOW_QUOTE`, zero sends); on a link token a withdraw and a step A pay nothing until the link lands, so they are
   taken only together with their link ([NODE-JOB-0032](#NODE-JOB-0032)). Step 2 pays no fee: it is taken on this job API,
@@ -863,6 +865,34 @@ simulation.** Status: **SPECIFIED**.
   from a namespace or at the gateway's door under NODE-GW-0001's fee-0 rule (controller call 69). `GET /v1/info` lists per pool token the minimum `fee`,
   `feeB`, `feeL` it takes (one named minimum per priced entry, SPECIFIED: the PQZ node spec's PQP-0128 adds `feeHidden` and `feeA`, the Zether one's ZAP-0089 `withdraw_hidden`; controller call 302) and its `pool_release_margin_blocks` ([NODE-JOB-0032](#NODE-JOB-0032)); lane caps and quotes apply
   [NODE-JOB-0034](#NODE-JOB-0034)'s gas fit.
+  <a id="pool-fee-rule"></a>**The entry's fee rule decides** (Change, owner 2026-12-25; SPECIFIED; enforced for the pool
+  entries with the pool round, [NODE-JOB-0037](#NODE-JOB-0037)). A priced pool entry (a row with a fee field: the PQZ
+  design's `fee`, `feeB`, `feeL`; the Zether design's withdraw `fee` and a hidden deposit's inner fee) resolves through its
+  own function entry by NODE-JOB-0037's resolution, read once at the intake and again at each later check this rule names.
+  The state of that rule is the whole payment check of the entry's fee:
+
+  | The rule's state | `fee_min` announced | A job at fee 0 | A job at a fee above 0 |
+  |---|---|---|---|
+  | no fee (`charge = false`) | `"0"` | taken, as a fee-0 entry | taken |
+  | a fixed minimum, or converted (`charge = true`); the chain's `fee_recipient` set | the minimum; converted: the least fee that meets the quote | `POOL_FEE_BELOW_QUOTE` | at or above the minimum and paid to this node: taken; below it, or paid to another payee: `POOL_FEE_BELOW_QUOTE` |
+  | `charge = true`; the chain's `fee_recipient` unset | none | `POOL_FEE_BELOW_QUOTE` | `POOL_FEE_BELOW_QUOTE` |
+  | no fee token (`enabled = false`) | none | taken, as a fee-0 entry | `POOL_FEE_NOT_TAKEN` |
+
+  Two refusals, two cases, never one for the other. `POOL_FEE_BELOW_QUOTE`: the rule charges and the job does not pay this
+  node its minimum; a fee of 0 is such a job, and so is every job on a chain with no `fee_recipient`, where nothing can be
+  paid to this node. `POOL_FEE_NOT_TAKEN`: the rule is no fee token and the job carries a fee above 0; it is never the answer
+  to a fee of 0 and never the answer under a rule that charges. Both are given before admission, the work budget and the
+  simulation, with zero sends and nothing queued (`422` here; the gateway's contract at its door). The two rows with no
+  announced minimum differ in what they take: under `enabled = false` a fee of 0 is taken, under an unset `fee_recipient`
+  nothing is. A fee-0 entry (a row with no fee field, or a priced row at fee 0 in the first or the last state) is taken on
+  this job API from a namespace under its rate limits and quotas, and at the gateway's door under
+  [NODE-GW-0001](gateway.md#NODE-GW-0001)'s fee-0 rule: a `private` chain takes it, a `public` chain refuses it
+  `FEE_ZERO_NOT_SPONSORED` until sponsor policies are built, then unless one matches
+  ([NODE-GW-0003](gateway.md#NODE-GW-0003)). The PQZ design's `relayer` check (`RELAYER_NOT_OURS`) and a link token's
+  rule above stand beside this table, unchanged. Pins: an entry under `enabled = false` at fee 0 queued on a `private`
+  chain and refused `FEE_ZERO_NOT_SPONSORED` on a `public` one; the same entry at fee 1 refused `POOL_FEE_NOT_TAKEN`
+  before the simulation, zero sends; the same fee under `charge = true` with `fee_recipient` unset refused
+  `POOL_FEE_BELOW_QUOTE`, and at fee 0 refused `POOL_FEE_BELOW_QUOTE` too (the control that keeps the two cases apart).
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`
   ([NODE-STO-0011](store.md#NODE-STO-0011)) is held by one live job, in any lane or namespace, survives restarts and is
   released in the transaction that makes its job terminal (a continuation's also in the one that returns it to
@@ -2273,7 +2303,7 @@ cancels 2 rps (burst 10).
 | 409 | `IDEMPOTENCY_MISMATCH` (also a different attachment while one is usable, [NODE-JOB-0035](#NODE-JOB-0035), and a pool child naming another parent, [NODE-JOB-0032](#NODE-JOB-0032)), `PREVIOUS_GENERATION_LIVE`, `SUPERSEDED` (all with `uid`), `DUPLICATE_DIGEST`, `DUPLICATE_CALL` (with `uid`), `TOO_LATE` (with `state`, `published`), `CHAIN_HALTED`, `BLOCK_NOT_CANONICAL`, `READ_SOURCE_LOST` (the pool read route, [indexer-feeds.md](indexer-feeds.md#pqz-pool-rows)) | [intake](#intake), [cancel](#cancel) |
 | 410 | `CURSOR_EXPIRED` | [indexer-feeds.md#cursors](indexer-feeds.md#cursors) |
 | 413 | `TOO_LARGE` | body > 1 MiB; a `POST /v1/jobs` body > 1,310,720 B ([NODE-GW-0008](gateway.md#NODE-GW-0008)), or > 3,932,160 B carrying one dependent pool group ([NODE-JOB-0032](#NODE-JOB-0032)) |
-| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
+| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE`, `POOL_FEE_NOT_TAKEN` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
 | 429 | `RATE_LIMITED`, `QUOTA`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT` (all three with `policy`), `SUBJECT_THROTTLED` (with `retry_after`) | per key: POST 20 rps (burst 40), GET 10 rps, tombstone-creating cancels 2 rps (burst 10); `Retry-After` |
 | 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 

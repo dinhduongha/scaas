@@ -57,3 +57,5 @@ file; `charge` and the defaults; framework only; the `default` section; the key 
 replacing `min_wei_value`, `min_yocto_value`, `min_microalgo_value` and the TON and Solana price keys, confirmed by the owner);
 supersedes the price keys of
 [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027).
+
+Change (owner: yes, 2026-12-25; status: SPECIFIED in [job-api.md](../node/job-api.md#pool-fee-rule)): for the pool entries the per-function entries and `enabled`, `charge`, `min_amount` and `amount` are enforced with the node's pool round, by [NODE-JOB-0030](NODE-JOB-0030.md)'s table: `enabled = false` on a pool entry means the entry is taken at fee 0 and refused with a fee above 0 (`POOL_FEE_NOT_TAKEN`). Every other job's enforcement stays PLANNED. Source: owner 2026-12-25 (open point 2 of the two pool node plans, reading (b)).
