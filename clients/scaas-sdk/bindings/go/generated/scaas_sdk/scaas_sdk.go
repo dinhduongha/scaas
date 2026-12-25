@@ -34287,6 +34287,10 @@ const (
 	// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
 	// `resend` asks again, `Op::drop_unsent` ends it
 	InFlightVerdictPending InFlight = 11
+	// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+	// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+	// it holds its nonce until a chain fact; `resume` or `resend` asks on
+	InFlightVerdictCommitted InFlight = 12
 )
 
 type FfiConverterInFlight struct{}
@@ -35869,6 +35873,24 @@ var ErrSdkErrorNoFittingPath = fmt.Errorf("SdkErrorNoFittingPath")
 var ErrSdkErrorRecipientUnverified = fmt.Errorf("SdkErrorRecipientUnverified")
 var ErrSdkErrorProofNotValid = fmt.Errorf("SdkErrorProofNotValid")
 var ErrSdkErrorHandoffMismatch = fmt.Errorf("SdkErrorHandoffMismatch")
+var ErrSdkErrorKemKeyNotOwn = fmt.Errorf("SdkErrorKemKeyNotOwn")
+var ErrSdkErrorKemVersionDedicated = fmt.Errorf("SdkErrorKemVersionDedicated")
+var ErrSdkErrorKemDedicationsUnconfirmed = fmt.Errorf("SdkErrorKemDedicationsUnconfirmed")
+var ErrSdkErrorAnonRequestForeign = fmt.Errorf("SdkErrorAnonRequestForeign")
+var ErrSdkErrorAnonRequestNone = fmt.Errorf("SdkErrorAnonRequestNone")
+var ErrSdkErrorAnonRequestUnverified = fmt.Errorf("SdkErrorAnonRequestUnverified")
+var ErrSdkErrorKemHashMismatch = fmt.Errorf("SdkErrorKemHashMismatch")
+var ErrSdkErrorAspListRefused = fmt.Errorf("SdkErrorAspListRefused")
+var ErrSdkErrorOpeningRefused = fmt.Errorf("SdkErrorOpeningRefused")
+var ErrSdkErrorCustodyAttestationRefused = fmt.Errorf("SdkErrorCustodyAttestationRefused")
+var ErrSdkErrorAnonTierRefused = fmt.Errorf("SdkErrorAnonTierRefused")
+var ErrSdkErrorRegistryReleaseUnsupported = fmt.Errorf("SdkErrorRegistryReleaseUnsupported")
+var ErrSdkErrorViewKeyCheckUnconfirmed = fmt.Errorf("SdkErrorViewKeyCheckUnconfirmed")
+var ErrSdkErrorAnonRecipientKeyMismatch = fmt.Errorf("SdkErrorAnonRecipientKeyMismatch")
+var ErrSdkErrorNoFreeRelayer = fmt.Errorf("SdkErrorNoFreeRelayer")
+var ErrSdkErrorPayoutBundleNotCurrent = fmt.Errorf("SdkErrorPayoutBundleNotCurrent")
+var ErrSdkErrorPayoutBundleRequired = fmt.Errorf("SdkErrorPayoutBundleRequired")
+var ErrSdkErrorPayoutBundleMismatch = fmt.Errorf("SdkErrorPayoutBundleMismatch")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
@@ -38569,6 +38591,366 @@ func (self SdkErrorHandoffMismatch) Is(target error) bool {
 	return target == ErrSdkErrorHandoffMismatch
 }
 
+// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+// (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+// `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+// `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+type SdkErrorKemKeyNotOwn struct {
+	message string
+}
+
+// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+// (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+// `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+// `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+func NewSdkErrorKemKeyNotOwn() *SdkError {
+	return &SdkError{err: &SdkErrorKemKeyNotOwn{}}
+}
+
+func (e SdkErrorKemKeyNotOwn) destroy() {
+}
+
+func (err SdkErrorKemKeyNotOwn) Error() string {
+	return fmt.Sprintf("KemKeyNotOwn: %s", err.message)
+}
+
+func (self SdkErrorKemKeyNotOwn) Is(target error) bool {
+	return target == ErrSdkErrorKemKeyNotOwn
+}
+
+type SdkErrorKemVersionDedicated struct {
+	message string
+}
+
+func NewSdkErrorKemVersionDedicated() *SdkError {
+	return &SdkError{err: &SdkErrorKemVersionDedicated{}}
+}
+
+func (e SdkErrorKemVersionDedicated) destroy() {
+}
+
+func (err SdkErrorKemVersionDedicated) Error() string {
+	return fmt.Sprintf("KemVersionDedicated: %s", err.message)
+}
+
+func (self SdkErrorKemVersionDedicated) Is(target error) bool {
+	return target == ErrSdkErrorKemVersionDedicated
+}
+
+type SdkErrorKemDedicationsUnconfirmed struct {
+	message string
+}
+
+func NewSdkErrorKemDedicationsUnconfirmed() *SdkError {
+	return &SdkError{err: &SdkErrorKemDedicationsUnconfirmed{}}
+}
+
+func (e SdkErrorKemDedicationsUnconfirmed) destroy() {
+}
+
+func (err SdkErrorKemDedicationsUnconfirmed) Error() string {
+	return fmt.Sprintf("KemDedicationsUnconfirmed: %s", err.message)
+}
+
+func (self SdkErrorKemDedicationsUnconfirmed) Is(target error) bool {
+	return target == ErrSdkErrorKemDedicationsUnconfirmed
+}
+
+type SdkErrorAnonRequestForeign struct {
+	message string
+}
+
+func NewSdkErrorAnonRequestForeign() *SdkError {
+	return &SdkError{err: &SdkErrorAnonRequestForeign{}}
+}
+
+func (e SdkErrorAnonRequestForeign) destroy() {
+}
+
+func (err SdkErrorAnonRequestForeign) Error() string {
+	return fmt.Sprintf("AnonRequestForeign: %s", err.message)
+}
+
+func (self SdkErrorAnonRequestForeign) Is(target error) bool {
+	return target == ErrSdkErrorAnonRequestForeign
+}
+
+type SdkErrorAnonRequestNone struct {
+	message string
+}
+
+func NewSdkErrorAnonRequestNone() *SdkError {
+	return &SdkError{err: &SdkErrorAnonRequestNone{}}
+}
+
+func (e SdkErrorAnonRequestNone) destroy() {
+}
+
+func (err SdkErrorAnonRequestNone) Error() string {
+	return fmt.Sprintf("AnonRequestNone: %s", err.message)
+}
+
+func (self SdkErrorAnonRequestNone) Is(target error) bool {
+	return target == ErrSdkErrorAnonRequestNone
+}
+
+type SdkErrorAnonRequestUnverified struct {
+	message string
+}
+
+func NewSdkErrorAnonRequestUnverified() *SdkError {
+	return &SdkError{err: &SdkErrorAnonRequestUnverified{}}
+}
+
+func (e SdkErrorAnonRequestUnverified) destroy() {
+}
+
+func (err SdkErrorAnonRequestUnverified) Error() string {
+	return fmt.Sprintf("AnonRequestUnverified: %s", err.message)
+}
+
+func (self SdkErrorAnonRequestUnverified) Is(target error) bool {
+	return target == ErrSdkErrorAnonRequestUnverified
+}
+
+type SdkErrorKemHashMismatch struct {
+	message string
+}
+
+func NewSdkErrorKemHashMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorKemHashMismatch{}}
+}
+
+func (e SdkErrorKemHashMismatch) destroy() {
+}
+
+func (err SdkErrorKemHashMismatch) Error() string {
+	return fmt.Sprintf("KemHashMismatch: %s", err.message)
+}
+
+func (self SdkErrorKemHashMismatch) Is(target error) bool {
+	return target == ErrSdkErrorKemHashMismatch
+}
+
+type SdkErrorAspListRefused struct {
+	message string
+}
+
+func NewSdkErrorAspListRefused() *SdkError {
+	return &SdkError{err: &SdkErrorAspListRefused{}}
+}
+
+func (e SdkErrorAspListRefused) destroy() {
+}
+
+func (err SdkErrorAspListRefused) Error() string {
+	return fmt.Sprintf("AspListRefused: %s", err.message)
+}
+
+func (self SdkErrorAspListRefused) Is(target error) bool {
+	return target == ErrSdkErrorAspListRefused
+}
+
+type SdkErrorOpeningRefused struct {
+	message string
+}
+
+func NewSdkErrorOpeningRefused() *SdkError {
+	return &SdkError{err: &SdkErrorOpeningRefused{}}
+}
+
+func (e SdkErrorOpeningRefused) destroy() {
+}
+
+func (err SdkErrorOpeningRefused) Error() string {
+	return fmt.Sprintf("OpeningRefused: %s", err.message)
+}
+
+func (self SdkErrorOpeningRefused) Is(target error) bool {
+	return target == ErrSdkErrorOpeningRefused
+}
+
+type SdkErrorCustodyAttestationRefused struct {
+	message string
+}
+
+func NewSdkErrorCustodyAttestationRefused() *SdkError {
+	return &SdkError{err: &SdkErrorCustodyAttestationRefused{}}
+}
+
+func (e SdkErrorCustodyAttestationRefused) destroy() {
+}
+
+func (err SdkErrorCustodyAttestationRefused) Error() string {
+	return fmt.Sprintf("CustodyAttestationRefused: %s", err.message)
+}
+
+func (self SdkErrorCustodyAttestationRefused) Is(target error) bool {
+	return target == ErrSdkErrorCustodyAttestationRefused
+}
+
+type SdkErrorAnonTierRefused struct {
+	message string
+}
+
+func NewSdkErrorAnonTierRefused() *SdkError {
+	return &SdkError{err: &SdkErrorAnonTierRefused{}}
+}
+
+func (e SdkErrorAnonTierRefused) destroy() {
+}
+
+func (err SdkErrorAnonTierRefused) Error() string {
+	return fmt.Sprintf("AnonTierRefused: %s", err.message)
+}
+
+func (self SdkErrorAnonTierRefused) Is(target error) bool {
+	return target == ErrSdkErrorAnonTierRefused
+}
+
+type SdkErrorRegistryReleaseUnsupported struct {
+	message string
+}
+
+func NewSdkErrorRegistryReleaseUnsupported() *SdkError {
+	return &SdkError{err: &SdkErrorRegistryReleaseUnsupported{}}
+}
+
+func (e SdkErrorRegistryReleaseUnsupported) destroy() {
+}
+
+func (err SdkErrorRegistryReleaseUnsupported) Error() string {
+	return fmt.Sprintf("RegistryReleaseUnsupported: %s", err.message)
+}
+
+func (self SdkErrorRegistryReleaseUnsupported) Is(target error) bool {
+	return target == ErrSdkErrorRegistryReleaseUnsupported
+}
+
+type SdkErrorViewKeyCheckUnconfirmed struct {
+	message string
+}
+
+func NewSdkErrorViewKeyCheckUnconfirmed() *SdkError {
+	return &SdkError{err: &SdkErrorViewKeyCheckUnconfirmed{}}
+}
+
+func (e SdkErrorViewKeyCheckUnconfirmed) destroy() {
+}
+
+func (err SdkErrorViewKeyCheckUnconfirmed) Error() string {
+	return fmt.Sprintf("ViewKeyCheckUnconfirmed: %s", err.message)
+}
+
+func (self SdkErrorViewKeyCheckUnconfirmed) Is(target error) bool {
+	return target == ErrSdkErrorViewKeyCheckUnconfirmed
+}
+
+type SdkErrorAnonRecipientKeyMismatch struct {
+	message string
+}
+
+func NewSdkErrorAnonRecipientKeyMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorAnonRecipientKeyMismatch{}}
+}
+
+func (e SdkErrorAnonRecipientKeyMismatch) destroy() {
+}
+
+func (err SdkErrorAnonRecipientKeyMismatch) Error() string {
+	return fmt.Sprintf("AnonRecipientKeyMismatch: %s", err.message)
+}
+
+func (self SdkErrorAnonRecipientKeyMismatch) Is(target error) bool {
+	return target == ErrSdkErrorAnonRecipientKeyMismatch
+}
+
+// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+type SdkErrorNoFreeRelayer struct {
+	message string
+}
+
+// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+func NewSdkErrorNoFreeRelayer() *SdkError {
+	return &SdkError{err: &SdkErrorNoFreeRelayer{}}
+}
+
+func (e SdkErrorNoFreeRelayer) destroy() {
+}
+
+func (err SdkErrorNoFreeRelayer) Error() string {
+	return fmt.Sprintf("NoFreeRelayer: %s", err.message)
+}
+
+func (self SdkErrorNoFreeRelayer) Is(target error) bool {
+	return target == ErrSdkErrorNoFreeRelayer
+}
+
+// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+// UA's own current record at the token's scope
+type SdkErrorPayoutBundleNotCurrent struct {
+	message string
+}
+
+// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+// UA's own current record at the token's scope
+func NewSdkErrorPayoutBundleNotCurrent() *SdkError {
+	return &SdkError{err: &SdkErrorPayoutBundleNotCurrent{}}
+}
+
+func (e SdkErrorPayoutBundleNotCurrent) destroy() {
+}
+
+func (err SdkErrorPayoutBundleNotCurrent) Error() string {
+	return fmt.Sprintf("PayoutBundleNotCurrent: %s", err.message)
+}
+
+func (self SdkErrorPayoutBundleNotCurrent) Is(target error) bool {
+	return target == ErrSdkErrorPayoutBundleNotCurrent
+}
+
+// a hidden payout asked on a note-only request
+type SdkErrorPayoutBundleRequired struct {
+	message string
+}
+
+// a hidden payout asked on a note-only request
+func NewSdkErrorPayoutBundleRequired() *SdkError {
+	return &SdkError{err: &SdkErrorPayoutBundleRequired{}}
+}
+
+func (e SdkErrorPayoutBundleRequired) destroy() {
+}
+
+func (err SdkErrorPayoutBundleRequired) Error() string {
+	return fmt.Sprintf("PayoutBundleRequired: %s", err.message)
+}
+
+func (self SdkErrorPayoutBundleRequired) Is(target error) bool {
+	return target == ErrSdkErrorPayoutBundleRequired
+}
+
+// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+type SdkErrorPayoutBundleMismatch struct {
+	message string
+}
+
+// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+func NewSdkErrorPayoutBundleMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorPayoutBundleMismatch{}}
+}
+
+func (e SdkErrorPayoutBundleMismatch) destroy() {
+}
+
+func (err SdkErrorPayoutBundleMismatch) Error() string {
+	return fmt.Sprintf("PayoutBundleMismatch: %s", err.message)
+}
+
+func (self SdkErrorPayoutBundleMismatch) Is(target error) bool {
+	return target == ErrSdkErrorPayoutBundleMismatch
+}
+
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
 type SdkErrorTax struct {
 	message string
@@ -38941,12 +39323,48 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 132:
 		return &SdkError{&SdkErrorHandoffMismatch{message}}
 	case 133:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorKemKeyNotOwn{message}}
 	case 134:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorKemVersionDedicated{message}}
 	case 135:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorKemDedicationsUnconfirmed{message}}
 	case 136:
+		return &SdkError{&SdkErrorAnonRequestForeign{message}}
+	case 137:
+		return &SdkError{&SdkErrorAnonRequestNone{message}}
+	case 138:
+		return &SdkError{&SdkErrorAnonRequestUnverified{message}}
+	case 139:
+		return &SdkError{&SdkErrorKemHashMismatch{message}}
+	case 140:
+		return &SdkError{&SdkErrorAspListRefused{message}}
+	case 141:
+		return &SdkError{&SdkErrorOpeningRefused{message}}
+	case 142:
+		return &SdkError{&SdkErrorCustodyAttestationRefused{message}}
+	case 143:
+		return &SdkError{&SdkErrorAnonTierRefused{message}}
+	case 144:
+		return &SdkError{&SdkErrorRegistryReleaseUnsupported{message}}
+	case 145:
+		return &SdkError{&SdkErrorViewKeyCheckUnconfirmed{message}}
+	case 146:
+		return &SdkError{&SdkErrorAnonRecipientKeyMismatch{message}}
+	case 147:
+		return &SdkError{&SdkErrorNoFreeRelayer{message}}
+	case 148:
+		return &SdkError{&SdkErrorPayoutBundleNotCurrent{message}}
+	case 149:
+		return &SdkError{&SdkErrorPayoutBundleRequired{message}}
+	case 150:
+		return &SdkError{&SdkErrorPayoutBundleMismatch{message}}
+	case 151:
+		return &SdkError{&SdkErrorTax{message}}
+	case 152:
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+	case 153:
+		return &SdkError{&SdkErrorUa{message}}
+	case 154:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -39220,14 +39638,50 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 131)
 	case *SdkErrorHandoffMismatch:
 		writeInt32(writer, 132)
-	case *SdkErrorTax:
+	case *SdkErrorKemKeyNotOwn:
 		writeInt32(writer, 133)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorKemVersionDedicated:
 		writeInt32(writer, 134)
-	case *SdkErrorUa:
+	case *SdkErrorKemDedicationsUnconfirmed:
 		writeInt32(writer, 135)
-	case *SdkErrorRpc:
+	case *SdkErrorAnonRequestForeign:
 		writeInt32(writer, 136)
+	case *SdkErrorAnonRequestNone:
+		writeInt32(writer, 137)
+	case *SdkErrorAnonRequestUnverified:
+		writeInt32(writer, 138)
+	case *SdkErrorKemHashMismatch:
+		writeInt32(writer, 139)
+	case *SdkErrorAspListRefused:
+		writeInt32(writer, 140)
+	case *SdkErrorOpeningRefused:
+		writeInt32(writer, 141)
+	case *SdkErrorCustodyAttestationRefused:
+		writeInt32(writer, 142)
+	case *SdkErrorAnonTierRefused:
+		writeInt32(writer, 143)
+	case *SdkErrorRegistryReleaseUnsupported:
+		writeInt32(writer, 144)
+	case *SdkErrorViewKeyCheckUnconfirmed:
+		writeInt32(writer, 145)
+	case *SdkErrorAnonRecipientKeyMismatch:
+		writeInt32(writer, 146)
+	case *SdkErrorNoFreeRelayer:
+		writeInt32(writer, 147)
+	case *SdkErrorPayoutBundleNotCurrent:
+		writeInt32(writer, 148)
+	case *SdkErrorPayoutBundleRequired:
+		writeInt32(writer, 149)
+	case *SdkErrorPayoutBundleMismatch:
+		writeInt32(writer, 150)
+	case *SdkErrorTax:
+		writeInt32(writer, 151)
+	case *SdkErrorTxExceedsChainLimit:
+		writeInt32(writer, 152)
+	case *SdkErrorUa:
+		writeInt32(writer, 153)
+	case *SdkErrorRpc:
+		writeInt32(writer, 154)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -39501,6 +39955,42 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorProofNotValid:
 		variantValue.destroy()
 	case SdkErrorHandoffMismatch:
+		variantValue.destroy()
+	case SdkErrorKemKeyNotOwn:
+		variantValue.destroy()
+	case SdkErrorKemVersionDedicated:
+		variantValue.destroy()
+	case SdkErrorKemDedicationsUnconfirmed:
+		variantValue.destroy()
+	case SdkErrorAnonRequestForeign:
+		variantValue.destroy()
+	case SdkErrorAnonRequestNone:
+		variantValue.destroy()
+	case SdkErrorAnonRequestUnverified:
+		variantValue.destroy()
+	case SdkErrorKemHashMismatch:
+		variantValue.destroy()
+	case SdkErrorAspListRefused:
+		variantValue.destroy()
+	case SdkErrorOpeningRefused:
+		variantValue.destroy()
+	case SdkErrorCustodyAttestationRefused:
+		variantValue.destroy()
+	case SdkErrorAnonTierRefused:
+		variantValue.destroy()
+	case SdkErrorRegistryReleaseUnsupported:
+		variantValue.destroy()
+	case SdkErrorViewKeyCheckUnconfirmed:
+		variantValue.destroy()
+	case SdkErrorAnonRecipientKeyMismatch:
+		variantValue.destroy()
+	case SdkErrorNoFreeRelayer:
+		variantValue.destroy()
+	case SdkErrorPayoutBundleNotCurrent:
+		variantValue.destroy()
+	case SdkErrorPayoutBundleRequired:
+		variantValue.destroy()
+	case SdkErrorPayoutBundleMismatch:
 		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()

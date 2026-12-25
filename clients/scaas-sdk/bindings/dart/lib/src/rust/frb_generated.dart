@@ -45921,8 +45921,8 @@ class OpImpl extends RustOpaque implements Op {
 
   /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
-  /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
-  /// it).
+  /// row is removed, nothing is sent then or later. `Argument` for any other row, a `VerdictCommitted` one whether or not its
+  /// request had left (its bytes may be public: a chain fact ends it).
   Future<void> dropUnsent({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpDropUnsent(that: this, op: op);
 
@@ -46024,7 +46024,7 @@ class OpImpl extends RustOpaque implements Op {
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
-  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
   /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
   /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
   /// import). `Argument`: no such operation.

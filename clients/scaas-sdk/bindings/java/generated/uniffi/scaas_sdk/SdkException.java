@@ -1033,6 +1033,133 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    public static class KemKeyNotOwn extends SdkException {
+      public KemKeyNotOwn(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemVersionDedicated extends SdkException {
+      public KemVersionDedicated(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemDedicationsUnconfirmed extends SdkException {
+      public KemDedicationsUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestForeign extends SdkException {
+      public AnonRequestForeign(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestNone extends SdkException {
+      public AnonRequestNone(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestUnverified extends SdkException {
+      public AnonRequestUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemHashMismatch extends SdkException {
+      public KemHashMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AspListRefused extends SdkException {
+      public AspListRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class OpeningRefused extends SdkException {
+      public OpeningRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class CustodyAttestationRefused extends SdkException {
+      public CustodyAttestationRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonTierRefused extends SdkException {
+      public AnonTierRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class RegistryReleaseUnsupported extends SdkException {
+      public RegistryReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ViewKeyCheckUnconfirmed extends SdkException {
+      public ViewKeyCheckUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRecipientKeyMismatch extends SdkException {
+      public AnonRecipientKeyMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    public static class NoFreeRelayer extends SdkException {
+      public NoFreeRelayer(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+     * UA's own current record at the token's scope
+     */
+    public static class PayoutBundleNotCurrent extends SdkException {
+      public PayoutBundleNotCurrent(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden payout asked on a note-only request
+     */
+    public static class PayoutBundleRequired extends SdkException {
+      public PayoutBundleRequired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+     */
+    public static class PayoutBundleMismatch extends SdkException {
+      public PayoutBundleMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {

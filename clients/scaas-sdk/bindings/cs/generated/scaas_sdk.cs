@@ -40586,7 +40586,13 @@ internal enum InFlight: int {
     /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
     /// `resend` asks again, `Op::drop_unsent` ends it
     /// </summary>
-    VerdictPending
+    VerdictPending,
+    /// <summary>
+    /// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+    /// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+    /// it holds its nonce until a chain fact; `resume` or `resend` asks on
+    /// </summary>
+    VerdictCommitted
 }
 
 class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
@@ -40606,6 +40612,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case 9: return InFlight.SimRefused;
             case 10: return InFlight.Imported;
             case 11: return InFlight.VerdictPending;
+            case 12: return InFlight.VerdictCommitted;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Read()", value));
         }
     }
@@ -40627,6 +40634,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case InFlight.SimRefused: stream.WriteInt(9); break;
             case InFlight.Imported: stream.WriteInt(10); break;
             case InFlight.VerdictPending: stream.WriteInt(11); break;
+            case InFlight.VerdictCommitted: stream.WriteInt(12); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Write()", value));
         }
     }
@@ -42901,6 +42909,97 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+    /// (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+    /// `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+    /// `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+    /// </summary>
+    public class KemKeyNotOwn: SdkException {
+        public KemKeyNotOwn(string message): base(message) {}
+    }
+    
+    public class KemVersionDedicated: SdkException {
+        public KemVersionDedicated(string message): base(message) {}
+    }
+    
+    public class KemDedicationsUnconfirmed: SdkException {
+        public KemDedicationsUnconfirmed(string message): base(message) {}
+    }
+    
+    public class AnonRequestForeign: SdkException {
+        public AnonRequestForeign(string message): base(message) {}
+    }
+    
+    public class AnonRequestNone: SdkException {
+        public AnonRequestNone(string message): base(message) {}
+    }
+    
+    public class AnonRequestUnverified: SdkException {
+        public AnonRequestUnverified(string message): base(message) {}
+    }
+    
+    public class KemHashMismatch: SdkException {
+        public KemHashMismatch(string message): base(message) {}
+    }
+    
+    public class AspListRefused: SdkException {
+        public AspListRefused(string message): base(message) {}
+    }
+    
+    public class OpeningRefused: SdkException {
+        public OpeningRefused(string message): base(message) {}
+    }
+    
+    public class CustodyAttestationRefused: SdkException {
+        public CustodyAttestationRefused(string message): base(message) {}
+    }
+    
+    public class AnonTierRefused: SdkException {
+        public AnonTierRefused(string message): base(message) {}
+    }
+    
+    public class RegistryReleaseUnsupported: SdkException {
+        public RegistryReleaseUnsupported(string message): base(message) {}
+    }
+    
+    public class ViewKeyCheckUnconfirmed: SdkException {
+        public ViewKeyCheckUnconfirmed(string message): base(message) {}
+    }
+    
+    public class AnonRecipientKeyMismatch: SdkException {
+        public AnonRecipientKeyMismatch(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+    /// </summary>
+    public class NoFreeRelayer: SdkException {
+        public NoFreeRelayer(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+    /// UA's own current record at the token's scope
+    /// </summary>
+    public class PayoutBundleNotCurrent: SdkException {
+        public PayoutBundleNotCurrent(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a hidden payout asked on a note-only request
+    /// </summary>
+    public class PayoutBundleRequired: SdkException {
+        public PayoutBundleRequired(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+    /// </summary>
+    public class PayoutBundleMismatch: SdkException {
+        public PayoutBundleMismatch(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A taxed payment that is not built, by the names of its rule (PTX-0012).
     /// </summary>
     public class Tax: SdkException {
@@ -43069,10 +43168,28 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 130: return new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.Read(stream));
             case 131: return new SdkException.ProofNotValid(FfiConverterString.INSTANCE.Read(stream));
             case 132: return new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.Read(stream));
-            case 133: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 134: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 135: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 136: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 133: return new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.Read(stream));
+            case 134: return new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.Read(stream));
+            case 135: return new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
+            case 136: return new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.Read(stream));
+            case 137: return new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.Read(stream));
+            case 138: return new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.Read(stream));
+            case 139: return new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 140: return new SdkException.AspListRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 141: return new SdkException.OpeningRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 142: return new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 143: return new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 144: return new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
+            case 145: return new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
+            case 146: return new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 147: return new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.Read(stream));
+            case 148: return new SdkException.PayoutBundleNotCurrent(FfiConverterString.INSTANCE.Read(stream));
+            case 149: return new SdkException.PayoutBundleRequired(FfiConverterString.INSTANCE.Read(stream));
+            case 150: return new SdkException.PayoutBundleMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 151: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 152: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 153: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 154: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -43480,17 +43597,71 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.HandoffMismatch:
                 stream.WriteInt(132);
                 break;
-            case SdkException.Tax:
+            case SdkException.KemKeyNotOwn:
                 stream.WriteInt(133);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.KemVersionDedicated:
                 stream.WriteInt(134);
                 break;
-            case SdkException.Ua:
+            case SdkException.KemDedicationsUnconfirmed:
                 stream.WriteInt(135);
                 break;
-            case SdkException.Rpc:
+            case SdkException.AnonRequestForeign:
                 stream.WriteInt(136);
+                break;
+            case SdkException.AnonRequestNone:
+                stream.WriteInt(137);
+                break;
+            case SdkException.AnonRequestUnverified:
+                stream.WriteInt(138);
+                break;
+            case SdkException.KemHashMismatch:
+                stream.WriteInt(139);
+                break;
+            case SdkException.AspListRefused:
+                stream.WriteInt(140);
+                break;
+            case SdkException.OpeningRefused:
+                stream.WriteInt(141);
+                break;
+            case SdkException.CustodyAttestationRefused:
+                stream.WriteInt(142);
+                break;
+            case SdkException.AnonTierRefused:
+                stream.WriteInt(143);
+                break;
+            case SdkException.RegistryReleaseUnsupported:
+                stream.WriteInt(144);
+                break;
+            case SdkException.ViewKeyCheckUnconfirmed:
+                stream.WriteInt(145);
+                break;
+            case SdkException.AnonRecipientKeyMismatch:
+                stream.WriteInt(146);
+                break;
+            case SdkException.NoFreeRelayer:
+                stream.WriteInt(147);
+                break;
+            case SdkException.PayoutBundleNotCurrent:
+                stream.WriteInt(148);
+                break;
+            case SdkException.PayoutBundleRequired:
+                stream.WriteInt(149);
+                break;
+            case SdkException.PayoutBundleMismatch:
+                stream.WriteInt(150);
+                break;
+            case SdkException.Tax:
+                stream.WriteInt(151);
+                break;
+            case SdkException.TxExceedsChainLimit:
+                stream.WriteInt(152);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(153);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(154);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));

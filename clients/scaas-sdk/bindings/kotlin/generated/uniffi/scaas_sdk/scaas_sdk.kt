@@ -36124,7 +36124,13 @@ enum class InFlight {
      * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
      * `resend` asks again, `Op::drop_unsent` ends it
      */
-    VERDICT_PENDING;
+    VERDICT_PENDING,
+    /**
+     * an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+     * ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+     * it holds its nonce until a chain fact; `resume` or `resend` asks on
+     */
+    VERDICT_COMMITTED;
 
     
 
@@ -38410,6 +38416,61 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class HandoffMismatch(message: String) : SdkException(message)
         
     /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+        class KemKeyNotOwn(message: String) : SdkException(message)
+        
+        class KemVersionDedicated(message: String) : SdkException(message)
+        
+        class KemDedicationsUnconfirmed(message: String) : SdkException(message)
+        
+        class AnonRequestForeign(message: String) : SdkException(message)
+        
+        class AnonRequestNone(message: String) : SdkException(message)
+        
+        class AnonRequestUnverified(message: String) : SdkException(message)
+        
+        class KemHashMismatch(message: String) : SdkException(message)
+        
+        class AspListRefused(message: String) : SdkException(message)
+        
+        class OpeningRefused(message: String) : SdkException(message)
+        
+        class CustodyAttestationRefused(message: String) : SdkException(message)
+        
+        class AnonTierRefused(message: String) : SdkException(message)
+        
+        class RegistryReleaseUnsupported(message: String) : SdkException(message)
+        
+        class ViewKeyCheckUnconfirmed(message: String) : SdkException(message)
+        
+        class AnonRecipientKeyMismatch(message: String) : SdkException(message)
+        
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+        class NoFreeRelayer(message: String) : SdkException(message)
+        
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+     * UA's own current record at the token's scope
+     */
+        class PayoutBundleNotCurrent(message: String) : SdkException(message)
+        
+    /**
+     * a hidden payout asked on a note-only request
+     */
+        class PayoutBundleRequired(message: String) : SdkException(message)
+        
+    /**
+     * a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+     */
+        class PayoutBundleMismatch(message: String) : SdkException(message)
+        
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
         class Tax(message: String) : SdkException(message)
@@ -38575,10 +38636,28 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             130 -> SdkException.RecipientUnverified(FfiConverterString.read(buf))
             131 -> SdkException.ProofNotValid(FfiConverterString.read(buf))
             132 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
-            133 -> SdkException.Tax(FfiConverterString.read(buf))
-            134 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            135 -> SdkException.Ua(FfiConverterString.read(buf))
-            136 -> SdkException.Rpc(FfiConverterString.read(buf))
+            133 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
+            134 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
+            135 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
+            136 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
+            137 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
+            138 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
+            139 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
+            140 -> SdkException.AspListRefused(FfiConverterString.read(buf))
+            141 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
+            142 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
+            143 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
+            144 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
+            145 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
+            146 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
+            147 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
+            148 -> SdkException.PayoutBundleNotCurrent(FfiConverterString.read(buf))
+            149 -> SdkException.PayoutBundleRequired(FfiConverterString.read(buf))
+            150 -> SdkException.PayoutBundleMismatch(FfiConverterString.read(buf))
+            151 -> SdkException.Tax(FfiConverterString.read(buf))
+            152 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            153 -> SdkException.Ua(FfiConverterString.read(buf))
+            154 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -39118,20 +39197,92 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(132)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.KemKeyNotOwn -> {
                 buf.putInt(133)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.KemVersionDedicated -> {
                 buf.putInt(134)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.KemDedicationsUnconfirmed -> {
                 buf.putInt(135)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.AnonRequestForeign -> {
                 buf.putInt(136)
+                Unit
+            }
+            is SdkException.AnonRequestNone -> {
+                buf.putInt(137)
+                Unit
+            }
+            is SdkException.AnonRequestUnverified -> {
+                buf.putInt(138)
+                Unit
+            }
+            is SdkException.KemHashMismatch -> {
+                buf.putInt(139)
+                Unit
+            }
+            is SdkException.AspListRefused -> {
+                buf.putInt(140)
+                Unit
+            }
+            is SdkException.OpeningRefused -> {
+                buf.putInt(141)
+                Unit
+            }
+            is SdkException.CustodyAttestationRefused -> {
+                buf.putInt(142)
+                Unit
+            }
+            is SdkException.AnonTierRefused -> {
+                buf.putInt(143)
+                Unit
+            }
+            is SdkException.RegistryReleaseUnsupported -> {
+                buf.putInt(144)
+                Unit
+            }
+            is SdkException.ViewKeyCheckUnconfirmed -> {
+                buf.putInt(145)
+                Unit
+            }
+            is SdkException.AnonRecipientKeyMismatch -> {
+                buf.putInt(146)
+                Unit
+            }
+            is SdkException.NoFreeRelayer -> {
+                buf.putInt(147)
+                Unit
+            }
+            is SdkException.PayoutBundleNotCurrent -> {
+                buf.putInt(148)
+                Unit
+            }
+            is SdkException.PayoutBundleRequired -> {
+                buf.putInt(149)
+                Unit
+            }
+            is SdkException.PayoutBundleMismatch -> {
+                buf.putInt(150)
+                Unit
+            }
+            is SdkException.Tax -> {
+                buf.putInt(151)
+                Unit
+            }
+            is SdkException.TxExceedsChainLimit -> {
+                buf.putInt(152)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(153)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(154)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

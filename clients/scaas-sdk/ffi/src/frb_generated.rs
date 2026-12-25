@@ -27042,6 +27042,7 @@ impl SseDecode for scaas_sdk::events::InFlight {
             8 => scaas_sdk::events::InFlight::SimRefused,
             9 => scaas_sdk::events::InFlight::Imported,
             10 => scaas_sdk::events::InFlight::VerdictPending,
+            11 => scaas_sdk::events::InFlight::VerdictCommitted,
             _ => unreachable!("Invalid variant for InFlight: {}", inner),
         };
     }
@@ -37240,6 +37241,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::InFlight> {
             scaas_sdk::events::InFlight::SimRefused => 8.into_dart(),
             scaas_sdk::events::InFlight::Imported => 9.into_dart(),
             scaas_sdk::events::InFlight::VerdictPending => 10.into_dart(),
+            scaas_sdk::events::InFlight::VerdictCommitted => 11.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -44859,6 +44861,7 @@ impl SseEncode for scaas_sdk::events::InFlight {
                 scaas_sdk::events::InFlight::SimRefused => 8,
                 scaas_sdk::events::InFlight::Imported => 9,
                 scaas_sdk::events::InFlight::VerdictPending => 10,
+                scaas_sdk::events::InFlight::VerdictCommitted => 11,
                 _ => {
                     unimplemented!("");
                 }

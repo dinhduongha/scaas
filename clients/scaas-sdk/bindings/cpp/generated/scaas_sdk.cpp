@@ -21170,6 +21170,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 11:
         return InFlight::kVerdictPending;
         
+    case 12:
+        return InFlight::kVerdictCommitted;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -21220,6 +21223,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kVerdictPending:
         stream << static_cast<int32_t>(11);
+        break;
+        
+    case InFlight::kVerdictCommitted:
+        stream << static_cast<int32_t>(12);
         break;
         
     default:
@@ -23220,15 +23227,69 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::HandoffMismatch>(FfiConverterString::read(stream));
     
     case 133:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::KemKeyNotOwn>(FfiConverterString::read(stream));
     
     case 134:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::KemVersionDedicated>(FfiConverterString::read(stream));
     
     case 135:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::KemDedicationsUnconfirmed>(FfiConverterString::read(stream));
     
     case 136:
+        return std::make_shared<sdk_error::AnonRequestForeign>(FfiConverterString::read(stream));
+    
+    case 137:
+        return std::make_shared<sdk_error::AnonRequestNone>(FfiConverterString::read(stream));
+    
+    case 138:
+        return std::make_shared<sdk_error::AnonRequestUnverified>(FfiConverterString::read(stream));
+    
+    case 139:
+        return std::make_shared<sdk_error::KemHashMismatch>(FfiConverterString::read(stream));
+    
+    case 140:
+        return std::make_shared<sdk_error::AspListRefused>(FfiConverterString::read(stream));
+    
+    case 141:
+        return std::make_shared<sdk_error::OpeningRefused>(FfiConverterString::read(stream));
+    
+    case 142:
+        return std::make_shared<sdk_error::CustodyAttestationRefused>(FfiConverterString::read(stream));
+    
+    case 143:
+        return std::make_shared<sdk_error::AnonTierRefused>(FfiConverterString::read(stream));
+    
+    case 144:
+        return std::make_shared<sdk_error::RegistryReleaseUnsupported>(FfiConverterString::read(stream));
+    
+    case 145:
+        return std::make_shared<sdk_error::ViewKeyCheckUnconfirmed>(FfiConverterString::read(stream));
+    
+    case 146:
+        return std::make_shared<sdk_error::AnonRecipientKeyMismatch>(FfiConverterString::read(stream));
+    
+    case 147:
+        return std::make_shared<sdk_error::NoFreeRelayer>(FfiConverterString::read(stream));
+    
+    case 148:
+        return std::make_shared<sdk_error::PayoutBundleNotCurrent>(FfiConverterString::read(stream));
+    
+    case 149:
+        return std::make_shared<sdk_error::PayoutBundleRequired>(FfiConverterString::read(stream));
+    
+    case 150:
+        return std::make_shared<sdk_error::PayoutBundleMismatch>(FfiConverterString::read(stream));
+    
+    case 151:
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+    
+    case 152:
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+    
+    case 153:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 154:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

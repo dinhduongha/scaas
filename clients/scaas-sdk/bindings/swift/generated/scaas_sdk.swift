@@ -32831,6 +32831,12 @@ public enum InFlight: Equatable, Hashable {
      * `resend` asks again, `Op::drop_unsent` ends it
      */
     case verdictPending
+    /**
+     * an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+     * ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+     * it holds its nonce until a chain fact; `resume` or `resend` asks on
+     */
+    case verdictCommitted
 
 
 
@@ -32873,6 +32879,8 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         case 10: return .imported
         
         case 11: return .verdictPending
+        
+        case 12: return .verdictCommitted
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -32924,6 +32932,10 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         
         case .verdictPending:
             writeInt(&buf, Int32(11))
+        
+        
+        case .verdictCommitted:
+            writeInt(&buf, Int32(12))
         
         }
     }
@@ -35040,6 +35052,61 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case HandoffMismatch(message: String)
     
     /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+     * `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+     * `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    case KemKeyNotOwn(message: String)
+    
+    case KemVersionDedicated(message: String)
+    
+    case KemDedicationsUnconfirmed(message: String)
+    
+    case AnonRequestForeign(message: String)
+    
+    case AnonRequestNone(message: String)
+    
+    case AnonRequestUnverified(message: String)
+    
+    case KemHashMismatch(message: String)
+    
+    case AspListRefused(message: String)
+    
+    case OpeningRefused(message: String)
+    
+    case CustodyAttestationRefused(message: String)
+    
+    case AnonTierRefused(message: String)
+    
+    case RegistryReleaseUnsupported(message: String)
+    
+    case ViewKeyCheckUnconfirmed(message: String)
+    
+    case AnonRecipientKeyMismatch(message: String)
+    
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    case NoFreeRelayer(message: String)
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+     * UA's own current record at the token's scope
+     */
+    case PayoutBundleNotCurrent(message: String)
+    
+    /**
+     * a hidden payout asked on a note-only request
+     */
+    case PayoutBundleRequired(message: String)
+    
+    /**
+     * a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+     */
+    case PayoutBundleMismatch(message: String)
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     case Tax(message: String)
@@ -35617,19 +35684,91 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 133: return .Tax(
+        case 133: return .KemKeyNotOwn(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 134: return .TxExceedsChainLimit(
+        case 134: return .KemVersionDedicated(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 135: return .Ua(
+        case 135: return .KemDedicationsUnconfirmed(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 136: return .Rpc(
+        case 136: return .AnonRequestForeign(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 137: return .AnonRequestNone(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 138: return .AnonRequestUnverified(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 139: return .KemHashMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 140: return .AspListRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 141: return .OpeningRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 142: return .CustodyAttestationRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 143: return .AnonTierRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 144: return .RegistryReleaseUnsupported(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 145: return .ViewKeyCheckUnconfirmed(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 146: return .AnonRecipientKeyMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 147: return .NoFreeRelayer(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 148: return .PayoutBundleNotCurrent(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 149: return .PayoutBundleRequired(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 150: return .PayoutBundleMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 151: return .Tax(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 152: return .TxExceedsChainLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 153: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 154: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -35908,14 +36047,50 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(131))
         case .HandoffMismatch(_ /* message is ignored*/):
             writeInt(&buf, Int32(132))
-        case .Tax(_ /* message is ignored*/):
+        case .KemKeyNotOwn(_ /* message is ignored*/):
             writeInt(&buf, Int32(133))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .KemVersionDedicated(_ /* message is ignored*/):
             writeInt(&buf, Int32(134))
-        case .Ua(_ /* message is ignored*/):
+        case .KemDedicationsUnconfirmed(_ /* message is ignored*/):
             writeInt(&buf, Int32(135))
-        case .Rpc(_ /* message is ignored*/):
+        case .AnonRequestForeign(_ /* message is ignored*/):
             writeInt(&buf, Int32(136))
+        case .AnonRequestNone(_ /* message is ignored*/):
+            writeInt(&buf, Int32(137))
+        case .AnonRequestUnverified(_ /* message is ignored*/):
+            writeInt(&buf, Int32(138))
+        case .KemHashMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(139))
+        case .AspListRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(140))
+        case .OpeningRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(141))
+        case .CustodyAttestationRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(142))
+        case .AnonTierRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(143))
+        case .RegistryReleaseUnsupported(_ /* message is ignored*/):
+            writeInt(&buf, Int32(144))
+        case .ViewKeyCheckUnconfirmed(_ /* message is ignored*/):
+            writeInt(&buf, Int32(145))
+        case .AnonRecipientKeyMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(146))
+        case .NoFreeRelayer(_ /* message is ignored*/):
+            writeInt(&buf, Int32(147))
+        case .PayoutBundleNotCurrent(_ /* message is ignored*/):
+            writeInt(&buf, Int32(148))
+        case .PayoutBundleRequired(_ /* message is ignored*/):
+            writeInt(&buf, Int32(149))
+        case .PayoutBundleMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(150))
+        case .Tax(_ /* message is ignored*/):
+            writeInt(&buf, Int32(151))
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(152))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(153))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(154))
 
         
         }
