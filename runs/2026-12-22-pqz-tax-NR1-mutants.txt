@@ -1,4 +1,4 @@
-# NR1 mutants at commit f4c3383ff (name | outcome | test)
+# NR1 mutants at commit e9c8c3608 (name | outcome | test)
 m1-the-ceiling-ends-with-the-verdict | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
 m1-the-gap-fill-keeps-the-ceiling | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
 m4-the-auth-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
@@ -25,4 +25,18 @@ m13-a-stuck-job-let-go | killed | ../scripts/capped cargo test --lib -- an_expir
 m13-public-wraps-deadline-exclusive | killed | ../scripts/capped cargo test --lib -- an_expired_public_wraps_job_ends_on_a_block_past_its_deadline
 m13-hedera-reads-at-latest | killed | ../scripts/capped cargo test --lib -- a_hedera_job_expires_on_a_block_past_its_deadline
 m12-an-orphans-revert-without-a-read | killed | ../scripts/capped cargo test --lib -- a_refused_tracked_job_is_judged_by_its_nonce
-26 mutants, 26 killed, 0 survived (0 killed elsewhere), 0 not loaded
+expiry-read-at-the-job-deadline | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_waits_for_the_signed_one
+expiry-read-at-the-job-deadline-gap-filled | killed | ../scripts/capped cargo test --lib -- an_expired_stuck_job_waits_for_its_nonce
+send-past-the-job-deadline | killed | ../scripts/capped cargo test --lib -- a_job_past_its_own_deadline_waits_for_the_signed_one
+the-enforced-deadline-narrowed | killed | ../scripts/capped cargo test --lib -- a_job_deadline_never_outlives_the_signed_one
+no-deadline-job-dead-as-expired | killed | ../scripts/capped cargo test --lib -- a_job_without_a_signed_deadline_ends_send_window_closed
+no-deadline-job-ended-with-a-transaction-unsettled | killed | ../scripts/capped cargo test --lib -- an_expired_hedera_job_waits_on_a_relay_without_pinned_reads
+block-number-deadline-judged-on-time | killed | ../scripts/capped cargo test --lib -- a_block_number_deadline_is_judged_on_the_block_number
+the-l1-block-number-not-read | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+a-settlement-ends-with-its-last-leg | killed | ../scripts/capped cargo test --lib -- a_plan_ends_on_the_earliest_deadline_of_its_legs
+a-batch-ends-with-its-first-settlement | killed | ../scripts/capped cargo test --lib -- a_dex_call_ends_with_the_orders_it_carries
+held-job-in-the-poll | killed | ../scripts/capped cargo test --lib -- held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting
+held-jobs-take-the-polls-places | killed | ../scripts/capped cargo test --lib -- held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting
+an-unread-expiry-is-dead | killed | ../scripts/capped cargo test --lib -- an_expired_hedera_job_waits_on_a_relay_without_pinned_reads
+an-unread-expiry-holds-a-used-slot | killed | ../scripts/capped cargo test --lib -- an_expired_hedera_job_waits_on_a_relay_without_pinned_reads
+40 mutants, 40 killed, 0 survived (0 killed elsewhere), 0 not loaded
