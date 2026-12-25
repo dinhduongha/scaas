@@ -59,6 +59,24 @@ listener's powers.
 | T26 | **Admin-listener app files as an attack surface** | served only with `[app] enabled`, static paths only, CSP + Trusted Types, never on gateway/job/mesh listeners ([NODE-ADM-0011](admin-auth.md#NODE-ADM-0011)) |
 | T27 | **Restore re-executes stopped work; denylist misuse** | chains start paused, clients cancel before resume ([NODE-RUN-0002](runbooks.md#NODE-RUN-0002)); deny add/lift `admin`, audited with order hash, address masked in logs ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
 
+<a id="pool-threats"></a>**Pool jobs** (Change 2026-12-25; the pool node specs' PQP-0137 and ZAP-0095; **SPECIFIED**, the
+node's pool round). "Both" is the PQZ and the Zether anonymity pool; the wallet's side of each row is its SDK spec's.
+
+| # | Threat | Mitigation |
+|---|---|---|
+| PL1 | **Junk proofs at an unauthenticated door** (both) | the namespace's work budget (`pool_work_per_minute`), reserved before any proof work; the payee and fee checks first, which cost none ([NODE-GW-0003](gateway.md#NODE-GW-0003)'s order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-address limit and by the wallet's next relayer |
+| PL2 | **A junk signed entry** (both) | its signature checked before any proof work: no unit for a cheap kind, one unit otherwise ([gateway.md](gateway.md#pool-door-signed)) |
+| PL3 | **A stranger's job blocking a holder's** (both) | one live job holds a first spend's (Zether: a nullifier's) claim; door A simulates a job before it inserts it (a PQZ `poolNoteOut` entry without a verdict on an `OFFCHAIN` token: checks its proof, [gateway.md](gateway.md#pool-door-no-verdict)), and the job API takes it from a keyed namespace only; a PQZ continuation claims nothing at intake, so a junk one never blocks a valid one ([NODE-JOB-0030](job-api.md#NODE-JOB-0030)) |
+| PL4 | **The window passing a queued withdraw** (Zether) | a queued withdraw of a lane is ordered before that lane's newer inserts (NODE-JOB-0030); a root that left the window is `POOL_ROOT_STALE`, never `dead` by itself |
+| PL5 | **A lying or slow verifier** (PQZ) | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint ([NODE-JOB-0034](job-api.md#NODE-JOB-0034), [NODE-JOB-0036](job-api.md#NODE-JOB-0036)) |
+| PL6 | **A lying RPC node** (both) | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
+| PL7 | **The node as an observer** (both) | it sees a withdraw's recipient and, on a public withdraw, its amount (Zether: its leg too) before the chain does, and the submitter's network address and timing, which no transaction publishes; of the entry's own fields it learns nothing the transaction will not publish, and it holds no key. A PQZ request row put into a store shows the statement and proof to that store's readers before the transaction exists; the operator chooses the stores |
+| PL8 | **The node withholding or delaying** (both) | it can; it cannot alter or forge: every unsigned entry is bound by its proof, every signed one by its signature. A wallet builds again for another relayer |
+| PL9 | **Another relayer taking the fee** (Zether) | `relayer` binds no sender, so anyone may send a withdraw's bytes, and the fee still goes to the `relayer` the proof binds; the node takes at intake only a job that pays it |
+| PL10 | **A decryption oracle** (both) | none exists: the node decrypts nothing and its answers depend on public state only ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)) |
+| PL11 | **Server-side request forgery through verifier paths** (PQZ) | no URL from the chain, a job or an answer is dialled: signers from the chain, paths and caps from `node.toml` `[pqz_verifier]` |
+| PL12 | **Oversized or deep input** (both) | every pool decode bounded by length and depth before allocation (NODE-JOB-0030); for PQZ also the group cap of [NODE-JOB-0032](job-api.md#NODE-JOB-0032) and the bound on a verifier's result |
+
 ## 3. Payment path
 
 <a id="payment-path"></a>
