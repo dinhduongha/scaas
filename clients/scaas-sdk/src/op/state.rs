@@ -253,8 +253,15 @@ pub(crate) enum End {
 
 impl State {
     /// Drops the terminal rows ended `keep` seconds before `now`. One of a taxed payment goes only once the chain decided it, and
-    /// leaves how it ended.
+    /// leaves how it ended; until then a decided one is kept without what only a resend needs (OPL-0010).
     fn prune(&mut self, now: u64, keep: u64) {
+        for r in self.ops.iter_mut().filter(|r| r.payment.is_some()) {
+            if r.end().is_some() {
+                r.calldata = String::new();
+                (r.raw, r.op_json, r.extra) = (None, Value::Null, Value::Null);
+                words_only(&mut r.message);
+            }
+        }
         let payments = &mut self.payments;
         self.ops.retain(|r| {
             let old = r.ended_at.is_some_and(|e| e.saturating_add(keep) <= now);
@@ -289,6 +296,22 @@ impl State {
             self.tax.remove(&k);
         }
         self.tax.insert(name.to_owned(), v.clone());
+    }
+}
+
+/// Drops every text of `v` longer than a 32-byte word in hex: its proofs, ciphertexts and envelopes.
+fn words_only(v: &mut Value) {
+    let long = |v: &Value| v.as_str().is_some_and(|s| s.len() > 66);
+    match v {
+        Value::Array(a) => {
+            a.retain(|v| !long(v));
+            a.iter_mut().for_each(words_only);
+        }
+        Value::Object(o) => {
+            o.retain(|_, v| !long(v));
+            o.values_mut().for_each(words_only);
+        }
+        _ => {}
     }
 }
 
@@ -550,7 +573,8 @@ pub(crate) fn alone(ops: &[Row], row: &Row, own: &str, beside: &[String]) -> boo
     ops.iter().filter(live).all(open)
 }
 
-/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)).
+/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)), and of a
+/// taxed payment those of the payment on any other, so that one of it is sent.
 /// `beside`: the refused attempts a payment is built again beside. `LaneCommitted`, nothing written: another operation holds its
 /// nonce since, or one of these is no longer refused. `paying`: the taxed payment `row` is a try of, its record written with the
 /// row; `PreparedStale`, nothing written: its past is not what the prepare saw.
@@ -571,7 +595,8 @@ pub(crate) async fn put_new(
                 return None;
             }
         }
-        ops.retain(|r| r.op != row.op && !(r.pending() && r.same_nonce(row)));
+        let same = |r: &Row| r.payment.is_some() && r.payment == row.payment;
+        ops.retain(|r| r.op != row.op && !(r.pending() && (r.same_nonce(row) || same(r))));
         ops.push(row.clone());
         Some(())
     };

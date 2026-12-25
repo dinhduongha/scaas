@@ -378,12 +378,12 @@ impl Tries {
         self.unknown(k).any(Row::may_land)
     }
 
-    /// Where a refusal stands that a new read did not explain: `TaxRefusalStands` once nothing of the payment may land. Until then
-    /// the review (`fresh`) goes on and names what may, and a build of the same values is `LaneCommitted`.
-    pub(super) fn standing(&self, k: &Record, fresh: bool) -> Result<(), SdkError> {
+    /// Of a build of values whose refusal a new read did not explain: `LaneCommitted` while one of the payment may land, then
+    /// `TaxRefusalStands` until a review reads anew ([`refresh`]). The review itself names what may land and goes on.
+    pub(super) fn standing(&self, k: &Record) -> Result<(), SdkError> {
         match (k.stands(), self.live().next()) {
             (true, None) => Err(SdkError::TaxRefusalStands),
-            (true, Some(_)) if !fresh => Err(SdkError::LaneCommitted),
+            (true, Some(_)) => Err(SdkError::LaneCommitted),
             _ => Ok(()),
         }
     }
@@ -750,9 +750,6 @@ async fn plan(
     let (mut slot, held) = Slot::load(Place::State(sdk, &h), name).await?;
     let own = hex(&from);
     let mut tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
-    if slot.foreign {
-        return Err(SdkError::Argument);
-    }
     if let (Some(why), Some(k)) = (reported, &held) {
         k.report(sdk, &tries.rows, why).await?;
         tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
@@ -765,7 +762,9 @@ async fn plan(
         true => refresh(sdk, &mut slot, held, at, &ask, &tries.rows).await?,
         false => Record::held(held, at, &ask, &tries.rows)?,
     };
-    tries.standing(&k, fresh)?;
+    if !fresh {
+        tries.standing(&k)?;
+    }
     if fresh && meta != k.meta {
         k.meta = meta;
         slot.keep(&k).await?;
@@ -801,8 +800,7 @@ impl super::Confidential {
     /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
     /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
     /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
-    /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
-    /// very values, a new read shows no other and nothing sent of the payment may still land; `PaymentLanded`, by either route;
+    /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `PaymentLanded`, by either route;
     /// `LaneCommitted`: what was sent of it from a note may still land, or another reference than that of an operation that may;
     /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
     /// known; `PreparedStale`: another call changed the payment
@@ -837,7 +835,8 @@ impl super::Confidential {
 
     /// Prepares the taxed payment `r` the person confirmed as [`Self::zether_tax_review`] showed it (`confirm`), from the kept
     /// record alone: nothing is asked about the seller. `TaxReadUnconfirmed`: what would be built is not what was shown, or a
-    /// new read is due: review it again, nothing proven. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
+    /// new read is due: review it again, nothing proven. `TaxRefusalStands`: the token refused these very values and nothing sent of
+    /// the payment may still land: review it again, which reads anew. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
     /// balance does not cover the payment and the received, not rolled-over amount does. A payment built before goes on its
     /// own nonce; once that is spent, `PaymentLanded` where an attempt of it landed and `PaymentNonceSpent` where none did (ABS-0007);
     /// [`Self::prepare_zether_transfer`]'s codes of the holder's side.

@@ -726,42 +726,28 @@ pub(crate) struct Slot<'a> {
     place: Place<'a>,
     pub name: String,
     pub was: Option<String>,
-    /// the record is another account's: never read as lost and written over
-    pub foreign: bool,
 }
 
 impl<'a> Slot<'a> {
-    /// The slot of the payment `name` and the record in it; `None`: none, a lost one, which a later write replaces, or a foreign one.
+    /// The slot of the payment `name` and the record in it; `None`: none, or a lost one, which a later write replaces: another
+    /// account's too, whose operations bind the payment by their rows alone.
     pub(crate) async fn load(
         place: Place<'a>,
         name: String,
     ) -> Result<(Slot<'a>, Option<Record>), SdkError> {
-        let (was, record, foreign) = match place {
+        let (was, record) = match place {
             Place::State(sdk, h) => match state::kept_tax(sdk, &name).await? {
-                None => (None, None, false),
-                Some(v) => {
-                    let foreign = Sealed::deserialize(&v).is_ok_and(|s| s.from != hex(&h.ua()));
-                    let record = match foreign {
-                        true => None,
-                        false => Sealed::open(h, &name, &v)?,
-                    };
-                    (Some(v.to_string()), record, foreign)
-                }
+                None => (None, None),
+                Some(v) => (Some(v.to_string()), Sealed::open(h, &name, &v)?),
             },
             #[cfg(feature = "zether-anon")]
             Place::Pool(shelf, h) => {
                 let v = super::pool_store::get(shelf, &record_name(&name)).await?;
                 let r = v.as_deref().and_then(|v| pool_record(h, &name, v));
-                (v, r, false)
+                (v, r)
             }
         };
-        let slot = Slot {
-            place,
-            name,
-            was,
-            foreign,
-        };
-        Ok((slot, record))
+        Ok((Slot { place, name, was }, record))
     }
 
     /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.
@@ -989,17 +975,20 @@ fn holds(row: &state::Row, b: &Built) -> bool {
 }
 
 /// Whether the refusal `why` of `row` shows a value of the record changed. A verifier takes the auditor's key from state, so its
-/// refusal of a proof that holds over the record's own statement does; one that does not hold is no news of the record.
+/// refusal of a proof that holds over the record's own statement does; one that does not hold is no news of the record. A row the
+/// chain decided keeps no proof to look at: its values are read again.
 fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
     why.contains(LIMIT)
         || CHANGED.iter().any(|e| names(why, e))
-        || (names(why, REJECTED) && holds(row, b))
+        || (names(why, REJECTED) && (!row.may_land() || holds(row, b)))
         || (b.note.is_some() && REJECTED_FROM_A_NOTE.iter().any(|e| names(why, e)))
 }
 
 /// The record of `slot`'s payment with everything `ask` needs, kept: `held`, its own, or read now where the refresh rule asks for
 /// it (ZTX-0005). Two requests keyed by the seller are never made for one build. A whole new read that changes nothing answers a
-/// refusal and leaves it standing ([`Record::stands`]): its values are not proven again. `Argument`: the id is another payment's.
+/// refusal and leaves it standing ([`Record::stands`]) while an operation of the payment may land: its values are not proven again
+/// beside that one. With none left that may, the payment is read anew and may be built again. `Argument`: the id is another
+/// payment's.
 pub(crate) async fn refresh(
     sdk: &Sdk,
     slot: &mut Slot<'_>,
@@ -1015,7 +1004,8 @@ pub(crate) async fn refresh(
     };
     r.is_of(chain, token, ask)?;
     let refused = r.refused(rows);
-    if refused.is_some() || !r.read.covers(ask) {
+    let live = rows.iter().any(|x| x.pays(&slot.name) && x.may_land());
+    if refused.is_some() || (r.stands() && !live) || !r.read.covers(ask) {
         // every account the record held is asked again, so a former relayer's stays with it
         let mut fee_payees = r.read.fee_payees.clone();
         fee_payees.extend(&ask.fee_payees);
@@ -1028,9 +1018,10 @@ pub(crate) async fn refresh(
         let now = build_read(sdk, chain, token, &whole).await?;
         let same = r.read.changes(&now).is_empty() && r.read.occupancy() == now.occupancy();
         r.answered = r.built.len();
-        if let (true, Some(Some(why))) = (same, refused) {
-            r.stands = Some(why);
-        }
+        r.stands = match same && live {
+            true => refused.flatten().or(r.stands),
+            false => None,
+        };
         replace(&mut r, now);
         slot.keep(&r).await?;
         return Ok(r);

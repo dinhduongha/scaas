@@ -393,7 +393,9 @@ async fn plan(
         true => refresh(sdk, &mut slot, held, pool, &ask, &tries.rows).await?,
         false => Record::held(held, pool, &ask, &tries.rows)?,
     };
-    tries.standing(&k, fresh)?;
+    if !fresh {
+        tries.standing(&k)?;
+    }
     let signer = KeyRef::Signed {
         signer: hex(&seller),
     };
