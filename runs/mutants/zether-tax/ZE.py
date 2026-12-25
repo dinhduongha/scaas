@@ -14,7 +14,7 @@ def lib(name):
 TASKS["ZE"] = [
     (
         "one-discovered-node-serves",
-        [(READ_, ".read_at_block(block, Purpose::FeedsDecryption, f)", ".read_at_block(block, Purpose::Plain, f)")],
+        [(f"{SDK}/src/confidential/tax_shared.rs", ".read_at_block(block, Purpose::FeedsDecryption, f)", ".read_at_block(block, Purpose::Plain, f)")],
         lib("ztax_recipient_state_read_rule"),
         "FAILED",
     ),
@@ -32,7 +32,7 @@ TASKS["ZE"] = [
     ),
     (
         "any-rejected-proof-is-news",
-        [(READ_, "(names(why, REJECTED) && holds())", "names(why, REJECTED)")],
+        [(READ_, "(names(why, REJECTED) && holds(row, b))", "names(why, REJECTED)")],
         lib("ztax_proof_rejected_reads_once"),
         "FAILED",
     ),
@@ -44,13 +44,13 @@ TASKS["ZE"] = [
     ),
     (
         "a-second-payment-on-a-fresh-nonce",
-        [(TAX, "        x.unspent(nonce)?;\n", "        let _ = x.unspent(nonce);\n")],
+        [(PAY, "        .await?;\n    let same = ", "        .await\n        .ok();\n    let same = ")],
         lib("ztax_one_payment_once"),
         "FAILED",
     ),
     (
         "regular-gas-alone",
-        [(f"{SDK}/src/confidential/zether_tax_fit.rs", " && c.1 <= l.block", "")],
+        [(f"{SDK}/src/tax/fit.rs", " && total <= block", " && total <= u64::MAX.max(block)")],
         lib("ztax_fit_payment_at_the_boundary"),
         "FAILED",
     ),

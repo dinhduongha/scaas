@@ -9,5 +9,5 @@ TASKS["G"] = [
     ("hidden-row-announced", [(_ST, "    if row.hidden.is_none() {\n        let op", "    if true {\n        let op")], _H, "1 events"),
     ("hidden-lock-forgets-its-rows", [(_UN, ".flat_map(|k| crate::op::state::abandon(self, k))", ".flat_map(|_| Vec::<String>::new())")], _H, "left: Some(0)"),
     ("hidden-lock-lists-an-ended-one", [(_ST, "gone.filter(|r| !r.terminal()).map(|r| r.op)", "gone.map(|r| r.op)")], _H, "left: Some(2)"),
-    ("hidden-row-put-after-the-lock", [(_ST, "        if !open.contains_key(set) {", "        if !open.contains_key(set) && set.is_empty() {")], _H, "a write after the lock"),
+    ("hidden-row-put-after-the-lock", [(_ST, "    if !open.contains_key(set) {", "    if !open.contains_key(set) && set.is_empty() {")], _H, "a write after the lock"),
 ]

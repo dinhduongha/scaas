@@ -18,7 +18,7 @@ TASKS["T6"] = [
     ),
     (
         "fresh-nonce-after-spent",
-        [(f"{SDK}/src/op/rebuild.rs", "Greater => Err(SdkError::PaymentLanded),", "Greater => Ok(()),")],
+        [(f"{SDK}/src/op/rebuild.rs", "Greater => Err(ended(sdk, &self.group).await?),", "Greater => Ok(()),")],
         sdk("zether_payment_rebuilt_on_its_nonce_only"),
         "FAILED",
     ),
