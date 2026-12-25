@@ -254,6 +254,17 @@ fn tax_credit_refusals() {
         assert_eq!(check(&p, &x), Err(SigmaError::BadTaxSigma));
         assert_eq!(failures(&p, &DIGEST, &x.0, &x.1, &blind), Ok(vec![]));
     }
+    // one `cA` under two `dA`: `t_1` makes up for the values' difference, so that comparison alone refuses it
+    let t = [f(5), f(5) + (v[0] - v[1]) / f(0x7ec0 + 9), f(6)];
+    let forge = TaxForge {
+        t: Some(t.to_vec()),
+        ..TaxForge::default()
+    };
+    let x = build(&p, &v, w, forge);
+    let [a, b] = [&x.0.legs[0], &x.0.legs[1]];
+    assert!(a.c_a == b.c_a && a.d_a != b.d_a);
+    assert_eq!(check(&p, &x), Err(SigmaError::BadTaxSigma));
+    assert_eq!(failures(&p, &DIGEST, &x.0, &x.1, &blind), Ok(vec![]));
     let off = parties(true, false);
     let good = build(&off, &v, w, TaxForge::default());
     let edits: [fn(&mut (TaxCredit, TaxSigma)); 5] = [
