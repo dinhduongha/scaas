@@ -689,8 +689,9 @@ fn in_time(t: u64, now: u64, max: u64) -> bool {
 /// not this seed's (another deposit or leaf); `ProofNotValid` for a proof that is empty, over its relation's bound (before anything is
 /// hashed) or does not verify (PQP-0104); `Argument` for reads not agreed, a request that does not parse, an entry with a signature of
 /// its own, another token, verifier, epoch or a time outside the caps, records no statement is rebuilt from, a subject that is not
-/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `InternalFault` when the
-/// verifier could not run; the signer's own codes.
+/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzScopedKeyUnsupported`
+/// for a step 2 on an `OFFCHAIN` token whose credit names another key than the one handed; `InternalFault` when the verifier could
+/// not run; the signer's own codes.
 #[allow(clippy::too_many_arguments)]
 pub fn sign_verify_request(
     domain: &PqzPoolDomain,
@@ -810,7 +811,8 @@ pub fn sign_verify_request(
                     credit,
                     valid_until_block: until,
                 };
-                // one name for whatever does not fit: which check of the rebuild failed is not told (ARCH-POS-0013)
+                // one name for every `Argument` of the rebuild: which check failed is not told (ARCH-POS-0013); another key than the
+                // credit's keeps its own, a comparison of public keys
                 let own = o.handle.completed(&a, |_, _, _, _, _| Ok(vec![]));
                 let own = own.map_err(|e| named(e, Error::HandoffMismatch))?;
                 if own.leaf != leaf || own.stmt != p.stmt {

@@ -275,8 +275,8 @@ fn without(q: &Value, op: bool, k: &str) -> Value {
     q
 }
 
-/// VS-0002, VS-0003, VS-0007: the entries the operation's own `pqzAuth` or `poolAuth` authenticates (the debits, step 1, the
-/// ragequit), and an `msig`'s step 2: `requestId` with and without the authentication, and the ABI form.
+/// VS-0002, VS-0003, VS-0007: every entry, those the operation's own `pqzAuth` or `poolAuth` authenticates among them (the debits,
+/// step 1, the ragequit), and an `msig`'s step 2: `requestId` with and without the authentication, and the ABI form.
 #[test]
 fn own_signature_requests_have_an_id_and_an_abi_form() {
     let f = rows();
@@ -305,7 +305,7 @@ fn own_signature_requests_have_an_id_and_an_abi_form() {
             assert_eq!(pqz_request_abi(&x), Err(Error::Argument), "{name}: {what}");
         }
     }
-    assert_eq!(l.len(), 10);
+    assert_eq!(l.len(), 17);
 }
 
 /// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113).
@@ -328,7 +328,7 @@ fn own_signature_requests_name_their_own_fields_and_are_never_signed() {
                 assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{name}: {k}");
             }
         }
-        if name == "mtxPoolDepositComplete" {
+        if r["auth"] == "requestSig" {
             continue;
         }
         let d = domain_of(&f["verifyRequests"][0]["domain"]);
@@ -911,6 +911,27 @@ fn handed_proof_with_one_change_and_recomputed_hash_not_signed() {
         q["proof"] = hx(&b).into();
         unproved(entry, &q, &of, &p.to);
     }
+    let d = disclosures();
+    for kind in [1, 2] {
+        let (mut q, of) = d.ask(kind, kind + 1);
+        let mut b = h(&q["proof"]);
+        let mid = b.len() / 2;
+        b[mid] ^= 1;
+        q["proof"] = hx(&b).into();
+        unproved("a disclosure", &q, &of, d.signer(kind + 1));
+    }
+}
+
+/// The caller's own token of another pool set is its fault, never the request's statement.
+#[test]
+fn request_not_signed_on_a_token_of_another_set() {
+    let (s, p) = (spends(), Party::new());
+    let (q, of) = s.of("mtxPoolWithdraw", ua_of(&p.to));
+    let mut t = s.t;
+    t.pool_psid = [1; 32];
+    let by = Counted::new(&p.to);
+    let got = ask(&t, &q, &of, &VERIFIER, &shown(&q), &by);
+    assert_eq!((got, by.count()), (Err(Error::PqzSetMismatch), 0));
 }
 
 /// Every term shown is the request's, one at a time.
@@ -1130,6 +1151,20 @@ mod faults {
             q["proof"] = hx(&vec![1; max + 1]).into();
             unproved(entry, &q, &of, &p.to);
         }
+        // step 2, the submitter's handoff (op 8)
+        fail(None);
+        let w = wallet(WORDS);
+        let k = w.ua_key(KIND, 0, 0).unwrap();
+        let a = step2(&w, ua_of(&k), 0);
+        fail(Some(F::Verify));
+        let (mut q, of) = (a.request(), a.of(true));
+        let tag = arr(&hx(&h(&q["statement"])[..32]).into());
+        let max = pqz_ffi::pool::max_proof_len(8, &tag, &s.t.pool_psid).unwrap();
+        q["proof"] = hx(&vec![1; max]).into();
+        let e = Error::InternalFault;
+        refused("at the bound", (&q, &of), &VERIFIER, &shown(&q), &k, e);
+        q["proof"] = hx(&vec![1; max + 1]).into();
+        unproved("mtxPoolDepositComplete", &q, &of, &k);
         let d = disclosures();
         let (mut q, of) = d.ask(1, 2);
         q["proof"] = hx(&vec![1; st::MAX_PROOF_PQZL]).into();

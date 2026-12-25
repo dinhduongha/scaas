@@ -5078,6 +5078,18 @@ mod tests {
         assert_eq!(scaas_ua_abi_version(), 9);
     }
 
+    /// PQP-0104's two refusals keep their names and numbers from ua-rs to the status.
+    #[test]
+    fn verifier_request_refusals_have_their_status() {
+        use ua::wallet::Error as E;
+        let of = |e: E| {
+            let name = format!("UA{}", e.code());
+            (Fail::from(e).0, name)
+        };
+        assert_eq!(of(E::HandoffMismatch), (57, "UAHandoffMismatch".into()));
+        assert_eq!(of(E::ProofNotValid), (58, "UAProofNotValid".into()));
+    }
+
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.
     #[test]
     fn features_bits_match_the_build() {

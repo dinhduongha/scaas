@@ -357,10 +357,19 @@ const WIRE = [
   ["mtxUnshieldUnwrap", "pqzAuth"],
   ["mtxPoolDepositHidden", "pqzAuth"],
   ["mtxPoolRagequit", "poolAuth"],
-  ["mtxPoolDepositComplete", "requestSig"],
+  ...[
+    "mtxPoolDepositComplete",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawStepB",
+    "mtxPoolLink",
+    "verifyTransferAmount",
+    "mtxPoolDepositComplete/msig",
+  ].map((x) => [x, "requestSig"]),
 ];
 
-test("requestId and the ABI form of the entries the operation's own signature authenticates", () => {
+test("requestId and the ABI form of every entry", () => {
   const refused = { code: "Argument" };
   for (const set of SETS) {
     const f = read(set, "typed-signer.json");
@@ -384,8 +393,12 @@ test("requestId and the ABI form of the entries the operation's own signature au
         const { [k]: _, ...op } = request.op;
         assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, `${at}: no ${k}`);
       }
-      if (auth !== "requestSig")
-        assert.throws(() => pqzVerifyRequestDigest({}, { requestId, request }), refused, `${at}: nothing to sign`);
+      if (auth !== "requestSig") {
+        const { chainId, token } = request;
+        const domain = { chainId, contract: token, chainUid: `0x${"11".repeat(32)}` };
+        for (const cls of [undefined, "poolNoteIn", "poolNoteOut", "disclose"])
+          assert.throws(() => pqzVerifyRequestDigest(domain, { cls, requestId, request }), refused, `${at} as ${cls}`);
+      }
     }
   }
 });

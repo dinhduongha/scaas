@@ -1876,8 +1876,9 @@ function custodyRows(set) {
 // `PqzVerifyRequest`'s fields, hashStruct, digest and what its subject signs: a native id (a relayer) `UAAuth` under the
 // registry's domain, a UA `uaMessage`; `verifyIds`, the first row's `requestId` after one field was set: unmoved by an
 // authentication field, moved by every bound one; `verifyRefusals`, S6's list: a class and an id beside the ones that hold.
-// `verifyWire`, one row per entry the operation's own `pqzAuth` or `poolAuth` authenticates and a step 2 of an `msig`, the
-// request with its authentication: `requestId` and the length and keccak256 of its ABI form (VS-0007), every field another value.
+// `verifyWire`, one row per entry of VS-0003's map, the request with its authentication: `requestId` and the length and keccak256
+// of its ABI form (VS-0007), every field another value, so the authentication's bytes are its layout alone; the last row,
+// `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074).
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -2018,31 +2019,49 @@ function verifyRows(set) {
     if ((r.twin === undefined) !== (twin === undefined)) throw new Error(`${set}: ${name}: ${r.error ?? "accept"}`);
     return { name, of: base.name, class: cls, requestId, ...r };
   });
-  const wire = Object.entries(PQZ_VERIFY_ENTRIES)
-    .filter(([entry, r]) => r[2] !== "requestSig" || entry === "mtxPoolDepositComplete")
-    .map(([entry, [, args, auth, names]]) => {
-      const next = sampler();
-      const op = { entry, args: Object.fromEntries(args.map((f) => [f.name, next(f.type)])) };
-      const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
-      for (const n of names) op[n] = next(typed[n]);
-      const sig = next("UASig");
-      const request = {
-        ...base.request,
-        op,
-        subject: next("bytes32"),
-        // a single key's beside an `msig`'s, its members' `members` among them
-        [auth]: entry === "mtxUnshield" ? { ...sig, members: [] } : sig,
-      };
-      const abi = pqzVerifyRequestAbi(request);
-      return {
-        name: entry,
-        auth,
-        request,
-        requestId: pqzVerifyRequestId(request),
-        abiBytes: abi.length,
-        abiKeccak256: hex(keccak_256(abi)),
-      };
-    });
+  // an `msig` at version 3: its version tag, no `keyData`, a single key's slot and a member `msig`'s at version 1
+  const versionTag = (v) => hex(new Uint8Array([0, 0, 0, 0, 0, 0, 0, v]));
+  const slotSig = (n) => hex(fill(65, n));
+  const msigSig = {
+    keyData: "0x",
+    signature: versionTag(3),
+    members: [
+      { index: 0, members: [], sig: slotSig(0x71) },
+      {
+        index: 2,
+        members: [
+          { index: 0, sig: slotSig(0x72) },
+          { index: 1, sig: slotSig(0x73) },
+        ],
+        sig: versionTag(1),
+      },
+    ],
+  };
+  const wire = [...Object.keys(PQZ_VERIFY_ENTRIES), "mtxPoolDepositComplete/msig"].map((name) => {
+    const [entry, msig] = name.split("/");
+    const [, args, auth, names] = PQZ_VERIFY_ENTRIES[entry];
+    const next = sampler();
+    const op = { entry, args: Object.fromEntries(args.map((f) => [f.name, next(f.type)])) };
+    const typed = Object.fromEntries(PQZ_WIRE_STRUCTS.Op.map((f) => [f.name, f.type]));
+    for (const n of names) op[n] = next(typed[n]);
+    const sig = next("UASig");
+    const request = {
+      ...base.request,
+      op,
+      subject: next("bytes32"),
+      // a single key's beside one with slots, its members' `members` among them
+      [auth]: msig ? msigSig : entry === "mtxUnshield" ? { ...sig, members: [] } : sig,
+    };
+    const abi = pqzVerifyRequestAbi(request);
+    return {
+      name,
+      auth,
+      request,
+      requestId: pqzVerifyRequestId(request),
+      abiBytes: abi.length,
+      abiKeccak256: hex(keccak_256(abi)),
+    };
+  });
   return {
     verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
       struct,
