@@ -647,18 +647,17 @@ each refused; a mutant that leaves the type out of the associated data killed by
 store.** The caller's index (which stored item holds which name, and the checkpoints;
 [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day) is sealed by `ua-rs` too, on the spend
 handle, in the form of [ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of 2026-12-25 (the Zether
-pool's rule, BUILT on branch `zether-pool-l4-build`, where its text is): one type for every piece of the index
-(its own record, its head, each range of names), two calls of its own that return and take the plaintext, a length
-bound of each sealed piece and never of the count of names, and two item names found without an index. What differs
-here, and nothing else: (i) the seal is this pool's record form above: the spend handle's box key and the associated
-data `"pqz-pool-record"` with an **index type** and the scope (a pool's or the UA's). No record call seals or opens
-that type, the index calls open no record, and its value is the plan's, with the other types'. (ii) A refusal is
-this form's, `Argument`, where ZAP-0074 has `Aead`. (iii) The two names are `HKDF-SHA256(ikm = poolSeed, salt = ∅,
-info = "SCAAS-PQZ-POOL-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, L = 16)`, `poolSeed` PQP-0090's and `of` as there.
-**The labels** (checked 2026-12-26 against every label of the specs and the code): none equals
-`"SCAAS-PQZ-POOL-STORE-NAME-V1"`, none is a prefix of it and it is a prefix of none; under the box key the
-associated data begins `"pqz-pool-box"` or `"pqz-pool-record"`, neither a prefix of the other, and the type is the
-one byte after the label. Tests: ZAP-0074's `store_index_is_its_own_form`, in this pool's terms.
+pool's rule, BUILT): one type for every piece of the index (its own record, its head, each range of names), two calls of
+its own that return and take the plaintext, a length bound of each sealed piece and never of the count of names, and two
+item names found without an index. What differs here, and nothing else: (i) the seal is this pool's record form above:
+the spend handle's box key and the associated data `"pqz-pool-record"` with an **index type** and the scope (a pool's or
+the UA's). No record call seals or opens that type, the index calls open no record, and its value is the plan's, with
+the other types'. (ii) A refusal is this form's, `Argument`, where ZAP-0074 has `Aead`. (iii) The two names are
+`HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-PQZ-POOL-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, L = 16)`,
+`poolSeed` PQP-0090's and `of` as there. **The labels** (checked 2026-12-26 against every label of the specs and the
+code): none equals `"SCAAS-PQZ-POOL-STORE-NAME-V1"`, none is a prefix of it and it is a prefix of none; under the box
+key the associated data begins `"pqz-pool-box"` or `"pqz-pool-record"`, neither a prefix of the other, and the type is
+the one byte after the label. Tests: ZAP-0074's `store_index_is_its_own_form`, in this pool's terms.
 
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
