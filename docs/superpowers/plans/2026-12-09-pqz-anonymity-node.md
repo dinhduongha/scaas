@@ -343,10 +343,11 @@ its paragraphs, and a property it states that is not repeated here is required t
   a row put back goes behind the rows that entered before it; a row whose digest or call key is in flight is skipped
   before the claim, with no write, and the lane reads past it; at lease the consumption read comes first;
 - the expiry step: each round, whatever its breaker and its room in flight, a lane ends the expired `queued` rows it
-  may lease, after the consumption read, taken at a block past the deadline the chain enforces on the row's bytes
-  ([NODE-LANE-0009](../../node/submit-lanes.md#expiry-deadline): the row's `valid_until`, when sooner, only stops
-  its sends; no such block yet, or the read refused, the row is held with the time of its next check and skipped
-  until then; bytes with no signed deadline end at the row's `valid_until`, `dead` `SEND_WINDOW_CLOSED`), and **through
+  may lease, after the consumption read, taken at the latest block
+  ([NODE-LANE-0009](../../node/submit-lanes.md#expiry-deadline): `dead` "expired before submit" when that block is
+  past the deadline the row's bytes sign, else `dead` `SEND_WINDOW_CLOSED` with the signed deadline named, or that
+  the bytes sign none; no row waits for a deadline or for a block past it; the read refused, the row is held under
+  `EXPIRY_UNREAD` with the time of its next check, 60 s ahead, and skipped until then), and **through
   a lease** (`queued → leased → consumed` or `dead`): the store's
   transition table and `tests/api/transitions.json` do not change; rows that stay unreadable do not hold the step (of
   *k* expired rows each is read within ⌈*k* / window⌉ rounds); a row with no consumption read, or whose work cannot be
@@ -363,7 +364,9 @@ its paragraphs, and a property it states that is not repeated here is required t
 - every hash at a door row's outer nonce (the first, each replacement, the gap-filler) is a `pool_nonce_tx` row
   committed before that hash is sent; at start the lane tracks all of them, and a journaled row whose transaction the
   chain does not show is gap-filled and waits for the receipt, never requeued at start; a used nonce with no receipt
-  is read nonce first, then every kept hash's receipt again at the same node;
+  is read nonce first, then every kept hash's receipt again at the same node; still none, a row with a consumption
+  read is `consumed` when spent and `queued` when not, a row with none `consumed` with kind `unknown` and the hashes
+  sent, none dropped unreported;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
   transitions and recovers its live rows at start; nothing is broadcast without a committed `signed` row holding the
   lane, the outer nonce and the transaction hash (NODE-GEN-0002);
@@ -386,12 +389,14 @@ its paragraphs, and a property it states that is not repeated here is required t
   `row_with_its_digest_in_flight_is_skipped_and_read_past`;
   `expired_row_never_leased_ends_dead_or_consumed` (a spent nonce `consumed` through a lease, an unreadable one left
   `queued` with no write; `tests/api/transitions.json` byte-identical);
-  `expired_row_is_read_at_a_block_past_its_deadline` (the node's clock past `valid_until`, the chain's newest block
-  not: no write; a block past it, unspent: `dead`; spent in that block: `consumed`);
-  `row_past_its_own_valid_until_is_held_to_the_signed_deadline` (a named entry whose envelope outlives the row's
-  `valid_until`, a block past the row's: zero sends, the row held and not read again before its time; a block past
-  the envelope's, unspent: `dead`); `row_without_a_signed_deadline_ends_send_window_closed` (never "expired before
-  submit"); `held_rows_beyond_the_window_do_not_hold_a_fresh_row`;
+  `expired_row_is_judged_on_the_latest_block` (the node's clock past `valid_until`, the chain's newest block not
+  past the signed deadline, unspent: `dead` `SEND_WINDOW_CLOSED` naming it, at once and with one read; the newest
+  block past it, unspent: `dead` "expired before submit"; spent in either: `consumed`);
+  `row_past_its_own_valid_until_ends_with_the_signed_deadline_named` (a named entry whose envelope outlives the
+  row's `valid_until`: zero sends, `dead` `SEND_WINDOW_CLOSED` naming the envelope's time, the row not held; a
+  `validUntilBlock` the same, on the block's number); `row_without_a_signed_deadline_ends_send_window_closed` (never
+  "expired before submit"; the reason says the bytes sign none); `held_rows_beyond_the_window_do_not_hold_a_fresh_row`
+  (rows under `EXPIRY_UNREAD`); `used_nonce_without_a_receipt_is_never_dropped` (with and without a consumption read);
   `expiry_step_runs_with_the_breaker_open_and_no_room` (the EVM lane and a family lane);
   `unreadable_expired_rows_do_not_hold_the_expiry_step` (a window of unreadable rows, one readable behind them: it ends
   within two rounds); `expired_row_without_a_consumption_read_or_buildable_work_is_dead`;
@@ -412,8 +417,8 @@ its paragraphs, and a property it states that is not repeated here is required t
   `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`;
   `queue-query-without-the-hint`; `queue-ordered-by-uid`; `expired-row-dead-without-the-consumption-read`;
   `cap-counted-over-all-chains`; `expiry-step-behind-the-breaker`; `row-queued-before-the-gap-filler-receipt`;
-  `replacement-hash-not-kept`; `attempt-counted-at-lease`; `expiry-read-by-the-node-clock`; `expiry-read-at-the-job-deadline`;
-    `no-deadline-row-dead-as-expired`; `held-row-in-the-window`; each killed by its test.
+  `replacement-hash-not-kept`; `attempt-counted-at-lease`; `expiry-read-by-the-node-clock`; `row-held-for-a-deadline`;
+    `no-deadline-row-dead-as-expired`; `held-row-in-the-window`; `used-nonce-row-dropped-unreported`; each killed by its test.
 - [ ] **Step 6a:** the note for clients and operators in `D/ops.md` §14, written by the code's writer with this
   commit: `202` gains `intent_id`; a repeat is `200` with the row's state, a `dead` or `reverted` row included, until
   the row is purged; a wallet whose row ended so signs again; `429 QUOTA` is per chain, on `/v1/ops` too, and the
