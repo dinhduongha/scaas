@@ -1,6 +1,6 @@
-# NR1 mutants at commit 67247edc1 (name | outcome | test)
+# NR1 mutants at commit f4c3383ff (name | outcome | test)
 m1-the-ceiling-ends-with-the-verdict | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
-m1-the-gap-fill-keeps-the-ceiling | killed elsewhere | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
+m1-the-gap-fill-keeps-the-ceiling | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
 m4-the-auth-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
 m4-the-verdict-not-walked | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
 m2-rows-before-a-gap-kept | killed | ../scripts/capped cargo test --lib -- auditor_index_answers_after_changes_and_a_reorg
@@ -14,7 +14,15 @@ m5-another-byte-of-the-slot | killed | ../scripts/capped cargo test --lib -- aud
 m8-the-index-follows-the-feeds-range | killed | ../scripts/capped cargo test --lib -- auditor_index_failure_does_not_stop_the_feed
 m12-back-in-the-queue-at-start | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
 m12-a-nonce-used-by-another-read-as-consumed | killed | ../scripts/capped cargo test --lib -- a_journaled_job_the_chain_does_not_show_waits_for_its_nonce
-15 mutants, 14 killed, 1 survived (1 killed elsewhere), 0 not loaded
-# NR1 mutants at commit 65a64fd2c (name | outcome | test)
-m1-the-gap-fill-keeps-the-ceiling | killed | ../scripts/capped cargo test --lib -- a_renewed_taxed_debit_stays_under_its_fee_ceiling
-1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+m13-the-nonce-read-at-latest | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-nodes-clock | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-header-of-another-node | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-the-deadline-exclusive | killed | ../scripts/capped cargo test --lib -- an_expiry_read_is_one_block_of_one_endpoint
+m13-submit-ends-by-the-clock | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-send-ends-by-the-clock | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-the-contracts-own-expiry-read-at-latest | killed | ../scripts/capped cargo test --lib -- an_expired_job_ends_on_a_block_past_its_deadline
+m13-a-stuck-job-let-go | killed | ../scripts/capped cargo test --lib -- an_expired_stuck_job_waits_for_its_nonce
+m13-public-wraps-deadline-exclusive | killed | ../scripts/capped cargo test --lib -- an_expired_public_wraps_job_ends_on_a_block_past_its_deadline
+m13-hedera-reads-at-latest | killed | ../scripts/capped cargo test --lib -- a_hedera_job_expires_on_a_block_past_its_deadline
+m12-an-orphans-revert-without-a-read | killed | ../scripts/capped cargo test --lib -- a_refused_tracked_job_is_judged_by_its_nonce
+26 mutants, 26 killed, 0 survived (0 killed elsewhere), 0 not loaded
