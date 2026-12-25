@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Group custody (PQZ anonymity L4 Task 17; PQP-0116's group-custody row, PQP-0090, PQP-0112): the building member of an `msig`
+//! attests the record it built, and a cosigner checks that before it approves the group's deposit (role 1), payment KEM version
+//! (2) or published request (3). `scaas-ua` rebuilds every digest from the named fields, signs only what the seed built and
+//! verifies the member. UNAUDITED.
+use super::door::{free, set, Handle, Restricted, Tier, W};
+use crate::text::hex;
+use crate::SdkError;
+use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+use scaas_ua::wallet::Signer;
+use serde_json::{json, Value};
+
+/// The `msig` as the caller read it at a final block: its first structure, the current ones and its members' key data, in the
+/// shape of `scaas-ua`'s `poolCustodyCheck`.
+pub(crate) struct Group {
+    pub msig: W,
+    pub first: String,
+    pub structures: Value,
+    pub members: Value,
+}
+
+/// The record a cosigner is asked to approve, by the named fields the transaction carries, never its digest.
+pub(crate) enum Asked<'a> {
+    /// the deposit in its domain, and the payee this cosigner is shown (none: the group itself)
+    Deposit {
+        domain: &'a Value,
+        record: &'a Value,
+        payee: Option<&'a Value>,
+    },
+    /// the `UAPaymentKemRecord`
+    KemVersion(&'a Value),
+    /// the `UAPaymentRequestRecord`; the `kemPkHash` the registry holds for its version, read under the decryption-read rule; the
+    /// role-2 attestations this cosigner itself kept for that version, never one handed with the request
+    Request {
+        record: &'a Value,
+        registered: W,
+        reads_agreed: bool,
+        kept: &'a [Value],
+    },
+}
+
+/// Who a verified role lets do what.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Custodian {
+    /// the attested member alone, with its own seed
+    Member,
+    /// the payee of the deposit
+    Payee,
+    /// the `msig`, by its threshold
+    Group,
+    /// the record is no deposit
+    Nobody,
+}
+
+/// What a cosigner is shown before it approves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Custody {
+    pub role: u8,
+    /// `None`: the version's member is not verified, and nothing is approved by default
+    pub member: Option<String>,
+    /// of a deposit: the payee the member attested; none: the group itself
+    pub payee: Option<String>,
+    pub spends: Custodian,
+    pub recovers: Custodian,
+    pub ragequits: Custodian,
+}
+
+fn refused(e: SdkError) -> SdkError {
+    match e.code() {
+        "Argument" => SdkError::CustodyAttestationRefused,
+        _ => e,
+    }
+}
+
+/// `pqz_anon_custody_attest`'s display: `record`, one of `deposit`, `kemRecord` and `request`, as this seed rebuilt it, or
+/// `CustodyAttestationRefused` for one it did not build. Nothing is signed.
+pub(crate) fn decode(h: &Handle, tier: Tier, record: &Value) -> Result<Value, SdkError> {
+    tier.may(Restricted::CustodyAttest)?;
+    let out = h.call(
+        "poolCustodyDecode",
+        &json!({"record": record}),
+        &PqzPoolHandles::default(),
+    );
+    let mut out = out.map_err(refused)?;
+    Ok(out.get_mut("record").ok_or(SdkError::Internal)?.take())
+}
+
+/// Who attests, as what.
+#[derive(Clone, Copy)]
+pub(crate) struct Attesting<'a> {
+    pub key: &'a dyn Signer,
+    pub msig: &'a W,
+    pub member: &'a W,
+    pub role: u8,
+    /// role 1's payee as shown; none: the group itself
+    pub payee: Option<&'a Value>,
+}
+
+/// `pqz_anon_custody_attest`: the attestation of `record` once `confirmed` equals the fields [`decode`] showed.
+/// `CustodyAttestationRefused`, nothing signed: a record another seed built, another `confirmed`, a member that is not `key`'s.
+pub(crate) fn attest(
+    h: &Handle,
+    tier: Tier,
+    by: &Attesting<'_>,
+    record: &Value,
+    confirmed: &Value,
+) -> Result<Value, SdkError> {
+    tier.may(Restricted::CustodyAttest)?;
+    let mut shown = json!({"msig": hex(by.msig), "member": hex(by.member), "role": by.role});
+    if let Some(p) = by.payee {
+        set(&mut shown, "payee", p.clone())?;
+    }
+    let signers = [by.key];
+    let keys = PqzPoolHandles {
+        signers: &signers,
+        ..PqzPoolHandles::default()
+    };
+    let body = json!({"record": record, "shown": shown, "confirmed": confirmed});
+    let mut out = h.call("poolCustodyAttest", &body, &keys).map_err(refused)?;
+    Ok(out.get_mut("attestation").ok_or(SdkError::Internal)?.take())
+}
+
+/// `scaas-ua`'s check of `a`: the member, or none when a request's version has no kept maker.
+fn verdict(g: &Group, asked: Value, a: &Value) -> Result<Option<String>, SdkError> {
+    let body = json!({"msig": hex(&g.msig), "first": g.first, "structures": g.structures,
+        "members": g.members, "asked": asked, "attestation": a});
+    let v = free("poolCustodyCheck", &body, &PqzPoolHandles::default()).map_err(refused)?;
+    match v.pointer("/verified/member").and_then(Value::as_str) {
+        Some(m) => Ok(Some(m.to_owned())),
+        None if v == json!("notVerified") => Ok(None),
+        None => Err(SdkError::Internal),
+    }
+}
+
+/// `pqz_anon_custody_check` of a cosigner of `g`: `a` verifies under its member's key, names a member of the `msig` and carries
+/// the record asked (a deposit's with the payee shown), else `CustodyAttestationRefused`, nothing approved. A published request is
+/// held to every role-2 attestation this cosigner kept of its version: one that names another member refuses; with none kept the
+/// member is shown as not verified.
+pub(crate) fn check(g: &Group, asked: &Asked<'_>, a: &Value) -> Result<Custody, SdkError> {
+    let shown = |role, member, payee, spends, ragequits| Custody {
+        role,
+        member,
+        payee,
+        spends,
+        // the opening and the creator memo's key rest with the builder's seed alone, whoever is paid
+        recovers: Custodian::Member,
+        ragequits,
+    };
+    match asked {
+        Asked::Deposit {
+            domain,
+            record,
+            payee,
+        } => {
+            let mut q = json!({"domain": domain, "record": record});
+            let mut to = None;
+            if let Some(p) = payee {
+                set(&mut q, "payee", (*p).clone())?;
+                to = p
+                    .get("recipient")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+            }
+            let member = verdict(g, json!({"deposit": q}), a)?;
+            let spends = match payee {
+                Some(_) => Custodian::Payee,
+                None => Custodian::Member,
+            };
+            Ok(shown(1, member, to, spends, Custodian::Group))
+        }
+        Asked::KemVersion(record) => {
+            let member = verdict(g, json!({"kemRecord": record}), a)?;
+            Ok(shown(2, member, None, Custodian::Member, Custodian::Nobody))
+        }
+        Asked::Request {
+            record,
+            registered,
+            reads_agreed,
+            kept,
+        } => {
+            let ask = |kept: Option<&Value>| {
+                let mut r = json!({"record": record, "registered": hex(registered), "readsAgreed": reads_agreed});
+                if let Some(k) = kept {
+                    set(&mut r, "kept", k.clone())?;
+                }
+                verdict(g, json!({"request": r}), a)
+            };
+            // alone first: the attestation itself, and the answer when none is kept
+            let mut member = ask(None)?;
+            for k in kept.iter() {
+                if let Some(m) = ask(Some(k))? {
+                    member = Some(m);
+                }
+            }
+            Ok(shown(3, member, None, Custodian::Member, Custodian::Nobody))
+        }
+    }
+}
+
+/// The version of the role-2 attestation `a` this cosigner approves and keeps, checked again first; the caller seals `a` under it.
+pub(crate) fn approve_version(g: &Group, record: &Value, a: &Value) -> Result<u64, SdkError> {
+    let c = check(g, &Asked::KemVersion(record), a)?;
+    c.member.ok_or(SdkError::CustodyAttestationRefused)?;
+    let v = record.get("version").ok_or(SdkError::Argument)?;
+    crate::op::dec(v)?
+        .try_into()
+        .map_err(|_| SdkError::Argument)
+}
+
+#[cfg(test)]
+#[path = "custody_tests.rs"]
+mod tests;

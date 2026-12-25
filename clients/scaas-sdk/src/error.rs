@@ -256,6 +256,38 @@ own_codes! {
     TaxReadUnconfirmed,
     /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
     PoolSpendEventUnknown,
+    /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+    /// (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+    /// `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+    /// `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+    KemKeyNotOwn,
+    KemVersionDedicated,
+    KemDedicationsUnconfirmed,
+    AnonRequestForeign,
+    AnonRequestNone,
+    AnonRequestUnverified,
+    KemHashMismatch,
+    HandoffMismatch,
+    AspListRefused,
+    OpeningRefused,
+    CustodyAttestationRefused,
+    AnonTierRefused,
+    RegistryReleaseUnsupported,
+    ViewKeyCheckUnconfirmed,
+    AnonRecipientKeyMismatch,
+    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+    NoFreeRelayer,
+    /// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
+    /// UA's own current record at the token's scope
+    PayoutBundleNotCurrent,
+    /// a hidden payout asked on a note-only request
+    PayoutBundleRequired,
+    /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
+    PayoutBundleMismatch,
+    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+    AnonContinuationUnfit,
+    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    AnonExitUnfit,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -276,6 +308,10 @@ pub const SHARED_CODES: &[&str] = &[
     "FileHashMismatch",
     // an Arweave data item its verifying parser refused (CLI-UAL-0064): `scaas-ua` for an item it built, the SDK for a kept one
     "ArweaveItem",
+    // Zether anonymity L4 Task 1 (ZAP-0077): the payer's checks `scaas-ua` raises and the SDK raises over its own reads
+    "AnonRequestForeign",
+    "AnonRequestUnverified",
+    "KemHashMismatch",
     // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
     "PqzOpeningUnsupported",
 ];
@@ -296,6 +332,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::FileTooLarge => SdkError::FileTooLarge,
             scaas_ua::wallet::Error::FileHashMismatch => SdkError::FileHashMismatch,
             scaas_ua::wallet::Error::ArweaveItem => SdkError::ArweaveItem,
+            scaas_ua::wallet::Error::AnonRequestForeign => SdkError::AnonRequestForeign,
+            scaas_ua::wallet::Error::AnonRequestUnverified => SdkError::AnonRequestUnverified,
+            scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
             e => SdkError::Ua(e),
