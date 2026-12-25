@@ -21494,6 +21494,459 @@
    "misfit": []
   },
   {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5736325,
+   "state": 22885740,
+   "total": 28622065,
+   "old": 28623000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5266987,
+   "state": 22494060,
+   "total": 27761047,
+   "old": 27762000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 1346902,
+   "state": 22341060,
+   "total": 23687962,
+   "old": 23688000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 1394926,
+   "state": 22494060,
+   "total": 23888986,
+   "old": 23889000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 4870341,
+   "state": 22341060,
+   "total": 27211401,
+   "old": 27212000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5252218,
+   "state": 22494060,
+   "total": 27746278,
+   "old": 27747000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 7536938,
+   "state": 685440,
+   "total": 8222378,
+   "old": 8223000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 9530564,
+   "state": 7344000,
+   "total": 16874564,
+   "old": 16875000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 5913605,
+   "state": 685440,
+   "total": 6599045,
+   "old": 6600000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 7536800,
+   "state": 685440,
+   "total": 8222240,
+   "old": 8223000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 8067397,
+   "state": 685440,
+   "total": 8752837,
+   "old": 8753000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 1654614,
+   "state": 1566720,
+   "total": 3221334,
+   "old": 3222000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 2467616,
+   "state": 1566720,
+   "total": 4034336,
+   "old": 4035000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 5979317,
+   "state": 1175040,
+   "total": 7154357,
+   "old": 7155000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 1186631,
+   "state": 1175040,
+   "total": 2361671,
+   "old": 2362000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdraw fresh",
+   "regular": 7104204,
+   "state": 1272960,
+   "total": 8377164,
+   "old": 8378000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdraw fresh",
+   "regular": 11445490,
+   "state": 1566720,
+   "total": 13012210,
+   "old": 13013000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawHidden fresh",
+   "regular": 10204834,
+   "state": 22341060,
+   "total": 32545894,
+   "old": 32546000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawHidden fresh",
+   "regular": 10632517,
+   "state": 22591980,
+   "total": 33224497,
+   "old": 33225000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9358100,
+   "state": 1566720,
+   "total": 10924820,
+   "old": 10925000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9182841,
+   "state": 1762560,
+   "total": 10945401,
+   "old": 10946000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 11145382,
+   "state": 1566720,
+   "total": 12712102,
+   "old": 12713000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 5629605,
+   "state": 1468800,
+   "total": 7098405,
+   "old": 7099000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 5664595,
+   "state": 1566720,
+   "total": 7231315,
+   "old": 7232000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 8575240,
+   "state": 1664640,
+   "total": 10239880,
+   "old": 10240000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 8625378,
+   "state": 1762560,
+   "total": 10387938,
+   "old": 10388000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9466774,
+   "state": 1468800,
+   "total": 10935574,
+   "old": 10936000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9267490,
+   "state": 1664640,
+   "total": 10932130,
+   "old": 10933000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7245230,
+   "state": 21514860,
+   "total": 28760090,
+   "old": 28761000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7246369,
+   "state": 21514860,
+   "total": 28761229,
+   "old": 28762000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 6885871,
+   "state": 21514860,
+   "total": 28400731,
+   "old": 28401000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 1121814,
+   "state": 21361860,
+   "total": 22483674,
+   "old": 22484000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 1288129,
+   "state": 21514860,
+   "total": 22802989,
+   "old": 22803000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7245938,
+   "state": 21514860,
+   "total": 28760798,
+   "old": 28761000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7240880,
+   "state": 21514860,
+   "total": 28755740,
+   "old": 28756000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7235395,
+   "state": 21514860,
+   "total": 28750255,
+   "old": 28751000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7242840,
+   "state": 21514860,
+   "total": 28757700,
+   "old": 28758000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6092897,
+   "state": 20987010,
+   "total": 27079907,
+   "old": 27080000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6089378,
+   "state": 20987010,
+   "total": 27076388,
+   "old": 27077000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6089148,
+   "state": 20987010,
+   "total": 27076158,
+   "old": 27077000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6087313,
+   "state": 20987010,
+   "total": 27074323,
+   "old": 27075000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6670077,
+   "state": 20987010,
+   "total": 27657087,
+   "old": 27658000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 8021915,
+   "state": 21808620,
+   "total": 29830535,
+   "old": 29831000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 3326933,
+   "state": 783360,
+   "total": 4110293,
+   "old": 4111000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 3473112,
+   "state": 783360,
+   "total": 4256472,
+   "old": 4257000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 7767664,
+   "state": 21808620,
+   "total": 29576284,
+   "old": 29577000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolPostAspRoot fresh",
+   "regular": 275784,
+   "state": 293760,
+   "total": 569544,
+   "old": 570000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz poolExclude fresh",
+   "regular": 919052,
+   "state": 0,
+   "total": 919052,
+   "old": 920000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz poolExclude fresh",
+   "regular": 1298855,
+   "state": 0,
+   "total": 1298855,
+   "old": 1299000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
    "row": "reference dex mtxCancelOrders fresh",
    "regular": 11023,
    "state": 112,
