@@ -481,10 +481,6 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    async fn view<C: SolCall>(&self, to: Address, call: C) -> Result<C::Return> {
-        self.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
-    }
-
     /// The subject's next nonce on its lane (R80), by the contract's kind (ua-mtx-merge plan T14): `mtxNonce(bytes32 id, batch)`
     /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-0026: an address envelope's `from` padded),
     /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-0033): `mtxNonceFor(target,
