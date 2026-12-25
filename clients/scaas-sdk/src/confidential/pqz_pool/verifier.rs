@@ -49,7 +49,7 @@ pub(crate) struct Side {
 /// is asked then.
 pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, Line), SdkError> {
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
-    let (profile, ..) = crate::op::evm(sdk, chain)?;
+    let (chain_profile, ..) = crate::op::evm(sdk, chain)?;
     let side = |pool: Arc<scaas_rpc::evm::EvmPool>, at, line: Line| async move {
         let bad = |why| crate::line::malformed(&at, why);
         let ua = word(&pool, &at, t, &slot_of("pqzVerifierUA").0).await?;
@@ -112,7 +112,14 @@ pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, L
             recs,
         })
     };
-    let read = read_line(sdk, chain, final_block(&profile), Purpose::Plain, side).await;
+    let read = read_line(
+        sdk,
+        chain,
+        final_block(&chain_profile),
+        Purpose::Plain,
+        side,
+    )
+    .await;
     read.map_err(|_| SdkError::RecipientUnverified)
 }
 

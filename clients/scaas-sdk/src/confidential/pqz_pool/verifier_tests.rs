@@ -1240,7 +1240,7 @@ async fn on_chain(c: &fake_chain::Fake) -> Arc<Sdk> {
         label: None,
         auth: None,
     };
-    let profile = crate::ChainProfile {
+    let chain_profile = crate::ChainProfile {
         key: "local".into(),
         family: crate::Family::Evm,
         chain_id: Some(fake_chain::CHAIN_ID),
@@ -1269,7 +1269,7 @@ async fn on_chain(c: &fake_chain::Fake) -> Arc<Sdk> {
         family_params: None,
     };
     Sdk::open(crate::SdkConfig {
-        chain_profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: crate::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,
