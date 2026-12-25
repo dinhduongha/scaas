@@ -43,7 +43,7 @@ TASKS["E1"] = [
     (
         "one-payments-record-serves-another",
         [
-            (_PAY, "Slot::load(sdk, &r.payment).await?", 'Slot::load(sdk, "any").await?'),
+            (_PAY, "Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?", 'Slot::load(sdk, (&key.0, ua), "any", &payee).await?'),
         ],
         _read("tax_read_once_per_payment"),
         "tax_read_once_per_payment",

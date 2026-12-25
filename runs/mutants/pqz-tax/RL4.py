@@ -35,7 +35,15 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_warns_a_payment_on_its_way",
-            [(_P, '(r.may_land() && (r.state != "signed" || r.detail != "SimRefused"))', 'r.op.is_empty()')],
+            [(_P, "x.pays(&slot.name) && x.may_land()", 'x.pays(&slot.name) && x.state == "landed"')],
+        ),
+    ),
+    (
+        "T-2-reference-of-another-landed-row-alone",
+        *_rl4(
+            "--test confidential_tax",
+            "tax_warns_paid_pay_id",
+            [(_P, '(r.state == "landed" || r.may_land()) && !r.pays(name)', 'r.state == "landed" && !r.pays(name)')],
         ),
     ),
     (
