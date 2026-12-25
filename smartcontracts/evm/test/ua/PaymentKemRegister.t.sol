@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test, Vm} from "forge-std/Test.sol";
 import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
+import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {BlsMultiBls12381Verifier} from "../../src/ua/verifiers/BlsMultiBls12381Verifier.sol";
 import {UARegistryBase} from "./UARegistryBase.sol";
@@ -334,6 +335,61 @@ contract PaymentKemRegisterTest is UARegistryBase {
         (bytes memory pk, bytes memory s) = _stored(big, ua, 2, 1);
         assertEq(pk, _kemPk(5));
         assertEq(s, abi.encode(ms), "abi.encode(members), an empty tag (version 0)");
+    }
+
+    /// Review E-1 (CTR-UA-0079): the registration with the most payment entries, two (one per family), of the widest structure
+    /// a registration takes, 16 `mldsa65` slots: regular gas with intrinsic and calldata, a verifier that costs nothing (a real
+    /// one adds one verification a signature: the `pop`'s and each entry's). Two entries: 1,208,755 with 1 signer (555,311
+    /// without them), 3,120,024 with 4, 11,230,104 with 16 (from 4 signers on, EIP-7976's calldata floor). `MSIG_REGISTER_GAS` is a
+    /// registration without attributes and without a `pop`; only a PQ-eligible `msig` holds an entry, and there `_hard` takes
+    /// `PQZ_KEY_WRITE_GAS` instead. `_hard` counts one authorization, never the entries' own: a structure near `txGasCap`
+    /// registers without its entries and sets each by `setPaymentKemKey`.
+    function test_gas_mostEntries_msig16() public {
+        UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](1);
+        k[0] = UARegistry.KindConfig(ML, address(new PayAcceptAll()), 400_000, false, 0);
+        UARegistry big = _deploy(REG_BIG, chainUidA, address(0), false, BUDGET, address(0), true, k);
+        Member[] memory m = new Member[](16);
+        for (uint256 i; i < 16; ++i) {
+            bytes memory key = _ml(100 + i);
+            UACall.register(big, ML, key, _none(), hex"01", "");
+            m[i] = Member(ML, UAKinds.uaOf(ML, key), 1);
+        }
+        uint256 snap = vm.snapshotState();
+        for (uint16 t = 1; t <= 16; t *= 4) {
+            uint256[3] memory g;
+            for (uint256 n; n <= 2; ++n) {
+                g[n] = _msigRegisterGas(big, m, t, n);
+                assertTrue(vm.revertToState(snap));
+                string memory what = string.concat(vm.toString(t), " signer(s), ", vm.toString(n), " entries");
+                emit log_named_uint(string.concat("registerMsig regular gas, 16 mldsa65 slots, ", what), g[n]);
+                assertLt(g[n], 1 << 24, "EIP-7825");
+                if (t == 1) assertLt(g[n], UARegistryRegLib.PQZ_KEY_WRITE_GAS, "the row of a PQ-eligible structure");
+            }
+        }
+    }
+
+    function _msigRegisterGas(UARegistry big, Member[] memory m, uint16 t, uint256 n) internal returns (uint256) {
+        bytes memory one = new bytes(3309); // an `mldsa65` signature, no zero byte
+        for (uint256 i; i < one.length; ++i) {
+            one[i] = 0x5a;
+        }
+        IUARegistry.MemberSig[] memory ms = new IUARegistry.MemberSig[](t);
+        for (uint256 i; i < t; ++i) {
+            ms[i] = IUARegistry.MemberSig(uint16(i), new IUARegistry.InnerSig[](0), one);
+        }
+        IUARegistry.UAAttrs memory a;
+        a.paymentKems = new IUARegistry.UAPaymentKemAttr[](n);
+        for (uint256 i; i < n; ++i) {
+            (a.paymentKems[i].family, a.paymentKems[i].version) = (uint8(i + 1), 1);
+            a.paymentKems[i].kem = UACall.kem(_kemPk(5 + i));
+            a.paymentKems[i].sig.members = ms;
+        }
+        bytes32 ua = UACall.register(big, UAKinds.MSIG, _msigKey(t, m), a, abi.encode(ms), "");
+        uint256 g = vm.lastCallGas().gasTotalUsed;
+        for (uint8 f = 1; f <= 2; ++f) {
+            assertEq(big.paymentKemCount(ua, f), f <= n ? 1 : 0);
+        }
+        return g;
     }
 
     // ----- the PoP, a front-run, the views -----

@@ -1,4 +1,5 @@
 {
+  "note": "Recorded once by REG_OF=1 at Task 25-0, on the registry before its split; no generator makes this shape any more. CTR-UA-0079 (2026-12-25): the pqzHolder rows were changed by hand in the two words its KEM key moves, x25519 0xa5 -> 0x25 (kemKeyOf, registrationOf) and the pop over it (registrationOf); the regenerated registration_of_v2.json holds the same two words.",
   "abi": {
     "methods": [
       "MAX_GENERATION()",
