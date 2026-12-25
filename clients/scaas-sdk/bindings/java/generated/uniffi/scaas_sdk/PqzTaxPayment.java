@@ -23,11 +23,13 @@ public class PqzTaxPayment {
     private long validUntilBlock;
     private Envelope envelope;
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+     * read names its reader); no answer about them is kept
      */
     private java.util.List<java.lang.String> readWith;
     /**
-     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+     * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
      */
     private boolean readAgreed;
     /**

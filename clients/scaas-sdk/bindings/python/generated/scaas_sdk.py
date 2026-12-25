@@ -12573,14 +12573,40 @@ class _UniffiFfiConverterTypeInvoiceChoice(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalTypeTaxChoice.write(value.pay, buf)
         _UniffiFfiConverterBoolean.write(value.unsigned_confirmed, buf)
 
+class _UniffiFfiConverterOptionalUInt8(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterUInt8.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterUInt8.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterUInt8.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class TaxClassView:
     """
     A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
 """
-    def __init__(self, *, id:int, retired:bool, rate_min_ppm:int, floor:int, rate_max_ppm:int, cap:int):
+    def __init__(self, *, id:int, retired:bool, mode:typing.Optional[int], rate_min_ppm:int, floor:int, rate_max_ppm:int, cap:int):
         self.id = id
         self.retired = retired
+        self.mode = mode
         self.rate_min_ppm = rate_min_ppm
         self.floor = floor
         self.rate_max_ppm = rate_max_ppm
@@ -12590,11 +12616,13 @@ class TaxClassView:
 
     
     def __str__(self):
-        return "TaxClassView(id={}, retired={}, rate_min_ppm={}, floor={}, rate_max_ppm={}, cap={})".format(self.id, self.retired, self.rate_min_ppm, self.floor, self.rate_max_ppm, self.cap)
+        return "TaxClassView(id={}, retired={}, mode={}, rate_min_ppm={}, floor={}, rate_max_ppm={}, cap={})".format(self.id, self.retired, self.mode, self.rate_min_ppm, self.floor, self.rate_max_ppm, self.cap)
     def __eq__(self, other):
         if self.id != other.id:
             return False
         if self.retired != other.retired:
+            return False
+        if self.mode != other.mode:
             return False
         if self.rate_min_ppm != other.rate_min_ppm:
             return False
@@ -12612,6 +12640,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
         return TaxClassView(
             id=_UniffiFfiConverterUInt8.read(buf),
             retired=_UniffiFfiConverterBoolean.read(buf),
+            mode=_UniffiFfiConverterOptionalUInt8.read(buf),
             rate_min_ppm=_UniffiFfiConverterUInt32.read(buf),
             floor=_UniffiFfiConverterUInt64.read(buf),
             rate_max_ppm=_UniffiFfiConverterUInt32.read(buf),
@@ -12622,6 +12651,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterUInt8.check_lower(value.id)
         _UniffiFfiConverterBoolean.check_lower(value.retired)
+        _UniffiFfiConverterOptionalUInt8.check_lower(value.mode)
         _UniffiFfiConverterUInt32.check_lower(value.rate_min_ppm)
         _UniffiFfiConverterUInt64.check_lower(value.floor)
         _UniffiFfiConverterUInt32.check_lower(value.rate_max_ppm)
@@ -12631,6 +12661,7 @@ class _UniffiFfiConverterTypeTaxClassView(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterUInt8.write(value.id, buf)
         _UniffiFfiConverterBoolean.write(value.retired, buf)
+        _UniffiFfiConverterOptionalUInt8.write(value.mode, buf)
         _UniffiFfiConverterUInt32.write(value.rate_min_ppm, buf)
         _UniffiFfiConverterUInt64.write(value.floor, buf)
         _UniffiFfiConverterUInt32.write(value.rate_max_ppm, buf)
@@ -12715,31 +12746,6 @@ class _UniffiFfiConverterTypeInvoiceOffer(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalString.write(value.price, buf)
         _UniffiFfiConverterBoolean.write(value.price_fixed, buf)
         _UniffiFfiConverterBoolean.write(value.signed, buf)
-
-class _UniffiFfiConverterOptionalUInt8(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterUInt8.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterUInt8.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterUInt8.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
 
 @dataclass
 class InvoicePayment:
@@ -15357,7 +15363,7 @@ class SdkError:  # type: ignore
         """
         a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
         may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-        lane's nonce ends it
+        lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 """
         def __repr__(self):
             return "SdkError.LaneCommitted({})".format(repr(str(self)))

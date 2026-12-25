@@ -22143,9 +22143,11 @@ type PqzTaxPayment struct {
 	Reference       PqzTaxReference
 	ValidUntilBlock uint64
 	Envelope        Envelope
-	// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+	// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+	// read names its reader); no answer about them is kept
 	ReadWith []string
-	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+	// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
 	ReadAgreed bool
 	// the person saw that this reference, or this payment, is already paid and goes on
 	PaidConfirmed bool
@@ -24918,8 +24920,11 @@ func (_ FfiDestroyerSubmitQuote) Destroy(value SubmitQuote) {
 
 // A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
 type TaxClassView struct {
-	Id         uint8
-	Retired    bool
+	Id      uint8
+	Retired bool
+	// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+	// payment, whose call carries the words alone
+	Mode       *uint8
 	RateMinPpm uint32
 	Floor      uint64
 	RateMaxPpm uint32
@@ -24929,6 +24934,7 @@ type TaxClassView struct {
 func (r *TaxClassView) Destroy() {
 	FfiDestroyerUint8{}.Destroy(r.Id)
 	FfiDestroyerBool{}.Destroy(r.Retired)
+	FfiDestroyerOptionalUint8{}.Destroy(r.Mode)
 	FfiDestroyerUint32{}.Destroy(r.RateMinPpm)
 	FfiDestroyerUint64{}.Destroy(r.Floor)
 	FfiDestroyerUint32{}.Destroy(r.RateMaxPpm)
@@ -24947,6 +24953,7 @@ func (c FfiConverterTaxClassView) Read(reader io.Reader) TaxClassView {
 	return TaxClassView{
 		FfiConverterUint8INSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalUint8INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
@@ -24965,6 +24972,7 @@ func (c FfiConverterTaxClassView) LowerExternal(value TaxClassView) ExternalCRus
 func (c FfiConverterTaxClassView) Write(writer io.Writer, value TaxClassView) {
 	FfiConverterUint8INSTANCE.Write(writer, value.Id)
 	FfiConverterBoolINSTANCE.Write(writer, value.Retired)
+	FfiConverterOptionalUint8INSTANCE.Write(writer, value.Mode)
 	FfiConverterUint32INSTANCE.Write(writer, value.RateMinPpm)
 	FfiConverterUint64INSTANCE.Write(writer, value.Floor)
 	FfiConverterUint32INSTANCE.Write(writer, value.RateMaxPpm)
@@ -25261,7 +25269,7 @@ type TaxSellerMatch struct {
 	// the commitment of the invoice's reference
 	InvoicePayId *string
 	Net          *uint64
-	// the invoice's price in shielded units
+	// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
 	InvoiceNet *uint64
 	TaxClass   uint8
 	Terms      *TaxClassView
@@ -38095,14 +38103,14 @@ func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
 
 // a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
 // may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it
+// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 type SdkErrorLaneCommitted struct {
 	message string
 }
 
 // a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
 // may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-// lane's nonce ends it
+// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
 func NewSdkErrorLaneCommitted() *SdkError {
 	return &SdkError{err: &SdkErrorLaneCommitted{}}
 }

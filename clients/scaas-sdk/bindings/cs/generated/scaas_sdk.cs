@@ -28854,10 +28854,12 @@ class FfiConverterTypePqzTaxChange: FfiConverterRustBuffer<PqzTaxChange> {
 /// give the auditor its copy where the token leaves it to the payer
 /// </param>
 /// <param name="ReadWith">
-/// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+/// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+/// read names its reader); no answer about them is kept
 /// </param>
 /// <param name="ReadAgreed">
-/// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+/// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+/// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
 /// </param>
 /// <param name="PaidConfirmed">
 /// the person saw that this reference, or this payment, is already paid and goes on
@@ -28882,11 +28884,13 @@ internal record PqzTaxPayment (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     /// <summary>
-    /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+    /// other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+    /// read names its reader); no answer about them is kept
     /// </summary>
     string[] ReadWith, 
     /// <summary>
-    /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+    /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+    /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
     /// </summary>
     bool ReadAgreed, 
     /// <summary>
@@ -31429,9 +31433,18 @@ class FfiConverterTypeSubmitQuote: FfiConverterRustBuffer<SubmitQuote> {
 /// <summary>
 /// A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
 /// </summary>
+/// <param name="Mode">
+/// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+/// payment, whose call carries the words alone
+/// </param>
 internal record TaxClassView (
     byte Id, 
     bool Retired, 
+    /// <summary>
+    /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+    /// payment, whose call carries the words alone
+    /// </summary>
+    byte? Mode, 
     uint RateMinPpm, 
     ulong Floor, 
     uint RateMaxPpm, 
@@ -31446,6 +31459,7 @@ class FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView> {
         return new TaxClassView(
             Id: FfiConverterUInt8.INSTANCE.Read(stream),
             Retired: FfiConverterBoolean.INSTANCE.Read(stream),
+            Mode: FfiConverterOptionalUInt8.INSTANCE.Read(stream),
             RateMinPpm: FfiConverterUInt32.INSTANCE.Read(stream),
             Floor: FfiConverterUInt64.INSTANCE.Read(stream),
             RateMaxPpm: FfiConverterUInt32.INSTANCE.Read(stream),
@@ -31457,6 +31471,7 @@ class FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView> {
         return 0
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.Id)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Retired)
+            + FfiConverterOptionalUInt8.INSTANCE.AllocationSize(value.Mode)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.RateMinPpm)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Floor)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.RateMaxPpm)
@@ -31466,6 +31481,7 @@ class FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView> {
     public override void Write(TaxClassView value, BigEndianStream stream) {
             FfiConverterUInt8.INSTANCE.Write(value.Id, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Retired, stream);
+            FfiConverterOptionalUInt8.INSTANCE.Write(value.Mode, stream);
             FfiConverterUInt32.INSTANCE.Write(value.RateMinPpm, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Floor, stream);
             FfiConverterUInt32.INSTANCE.Write(value.RateMaxPpm, stream);
@@ -31762,7 +31778,7 @@ class FfiConverterTypeTaxReceived: FfiConverterRustBuffer<TaxReceived> {
 /// the commitment of the invoice's reference
 /// </param>
 /// <param name="InvoiceNet">
-/// the invoice's price in shielded units
+/// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
 /// </param>
 /// <param name="InvoiceTax">
 /// the tax the invoice asks of the net paid: its amount, or its rate of that net
@@ -31780,7 +31796,7 @@ internal record TaxSellerMatch (
     string? InvoicePayId, 
     ulong? Net, 
     /// <summary>
-    /// the invoice's price in shielded units
+    /// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
     /// </summary>
     ulong? InvoiceNet, 
     byte TaxClass, 
@@ -42732,7 +42748,7 @@ internal class SdkException: UniffiException {
     /// <summary>
     /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
     /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it
+    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
     /// </summary>
     public class LaneCommitted: SdkException {
         public LaneCommitted(string message): base(message) {}

@@ -16,7 +16,7 @@ public class TaxSellerMatch {
     private java.lang.String invoicePayId;
     private java.lang.Long net;
     /**
-     * the invoice's price in shielded units
+     * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
      */
     private java.lang.Long invoiceNet;
     private byte taxClass;

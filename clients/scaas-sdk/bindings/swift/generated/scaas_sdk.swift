@@ -17562,11 +17562,13 @@ public struct PqzTaxPayment: Equatable, Hashable {
     public var validUntilBlock: UInt64
     public var envelope: Envelope
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+     * read names its reader); no answer about them is kept
      */
     public var readWith: [String]
     /**
-     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+     * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
      */
     public var readAgreed: Bool
     /**
@@ -17584,10 +17586,12 @@ public struct PqzTaxPayment: Equatable, Hashable {
          * give the auditor its copy where the token leaves it to the payer
          */audited: Bool, reference: PqzTaxReference, validUntilBlock: UInt64, envelope: Envelope, 
         /**
-         * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+         * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+         * read names its reader); no answer about them is kept
          */readWith: [String], 
         /**
-         * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+         * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+         * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
          */readAgreed: Bool, 
         /**
          * the person saw that this reference, or this payment, is already paid and goes on
@@ -21183,6 +21187,11 @@ public func FfiConverterTypeSubmitQuote_lower(_ value: SubmitQuote) -> RustBuffe
 public struct TaxClassView: Equatable, Hashable {
     public var id: UInt8
     public var retired: Bool
+    /**
+     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+     * payment, whose call carries the words alone
+     */
+    public var mode: UInt8?
     public var rateMinPpm: UInt32
     public var floor: UInt64
     public var rateMaxPpm: UInt32
@@ -21190,9 +21199,14 @@ public struct TaxClassView: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: UInt8, retired: Bool, rateMinPpm: UInt32, floor: UInt64, rateMaxPpm: UInt32, cap: UInt64) {
+    public init(id: UInt8, retired: Bool, 
+        /**
+         * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+         * payment, whose call carries the words alone
+         */mode: UInt8?, rateMinPpm: UInt32, floor: UInt64, rateMaxPpm: UInt32, cap: UInt64) {
         self.id = id
         self.retired = retired
+        self.mode = mode
         self.rateMinPpm = rateMinPpm
         self.floor = floor
         self.rateMaxPpm = rateMaxPpm
@@ -21217,6 +21231,7 @@ public struct FfiConverterTypeTaxClassView: FfiConverterRustBuffer {
             try TaxClassView(
                 id: FfiConverterUInt8.read(from: &buf), 
                 retired: FfiConverterBool.read(from: &buf), 
+                mode: FfiConverterOptionUInt8.read(from: &buf), 
                 rateMinPpm: FfiConverterUInt32.read(from: &buf), 
                 floor: FfiConverterUInt64.read(from: &buf), 
                 rateMaxPpm: FfiConverterUInt32.read(from: &buf), 
@@ -21227,6 +21242,7 @@ public struct FfiConverterTypeTaxClassView: FfiConverterRustBuffer {
     public static func write(_ value: TaxClassView, into buf: inout [UInt8]) {
         FfiConverterUInt8.write(value.id, into: &buf)
         FfiConverterBool.write(value.retired, into: &buf)
+        FfiConverterOptionUInt8.write(value.mode, into: &buf)
         FfiConverterUInt32.write(value.rateMinPpm, into: &buf)
         FfiConverterUInt64.write(value.floor, into: &buf)
         FfiConverterUInt32.write(value.rateMaxPpm, into: &buf)
@@ -21639,7 +21655,7 @@ public struct TaxSellerMatch: Equatable, Hashable {
     public var invoicePayId: String?
     public var net: UInt64?
     /**
-     * the invoice's price in shielded units
+     * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
      */
     public var invoiceNet: UInt64?
     public var taxClass: UInt8
@@ -21660,7 +21676,7 @@ public struct TaxSellerMatch: Equatable, Hashable {
          * the commitment of the invoice's reference
          */invoicePayId: String?, net: UInt64?, 
         /**
-         * the invoice's price in shielded units
+         * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
          */invoiceNet: UInt64?, taxClass: UInt8, terms: TaxClassView?, tax: TaxKnown, 
         /**
          * the tax the invoice asks of the net paid: its amount, or its rate of that net
@@ -34915,7 +34931,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     /**
      * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
      * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it
+     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
      */
     case LaneCommitted(message: String)
     

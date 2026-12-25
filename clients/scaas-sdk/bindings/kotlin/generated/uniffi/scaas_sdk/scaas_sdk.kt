@@ -22908,12 +22908,14 @@ data class PqzTaxPayment (
     var `envelope`: Envelope
     , 
     /**
-     * other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+     * other sellers to ask about in the same read: it may reduce what the node learns and guarantees nothing (an envelope's own
+     * read names its reader); no answer about them is kept
      */
     var `readWith`: List<kotlin.String>
     , 
     /**
-     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs.
+     * `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
      */
     var `readAgreed`: kotlin.Boolean
     , 
@@ -25791,6 +25793,12 @@ data class TaxClassView (
     , 
     var `retired`: kotlin.Boolean
     , 
+    /**
+     * the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+     * payment, whose call carries the words alone
+     */
+    var `mode`: kotlin.UByte?
+    , 
     var `rateMinPpm`: kotlin.UInt
     , 
     var `floor`: kotlin.ULong
@@ -25816,6 +25824,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
         return TaxClassView(
             FfiConverterUByte.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalUByte.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
@@ -25826,6 +25835,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
     override fun allocationSize(value: TaxClassView) = (
             FfiConverterUByte.allocationSize(value.`id`) +
             FfiConverterBoolean.allocationSize(value.`retired`) +
+            FfiConverterOptionalUByte.allocationSize(value.`mode`) +
             FfiConverterUInt.allocationSize(value.`rateMinPpm`) +
             FfiConverterULong.allocationSize(value.`floor`) +
             FfiConverterUInt.allocationSize(value.`rateMaxPpm`) +
@@ -25835,6 +25845,7 @@ public object FfiConverterTypeTaxClassView: FfiConverterRustBuffer<TaxClassView>
     override fun write(value: TaxClassView, buf: ByteBuffer) {
             FfiConverterUByte.write(value.`id`, buf)
             FfiConverterBoolean.write(value.`retired`, buf)
+            FfiConverterOptionalUByte.write(value.`mode`, buf)
             FfiConverterUInt.write(value.`rateMinPpm`, buf)
             FfiConverterULong.write(value.`floor`, buf)
             FfiConverterUInt.write(value.`rateMaxPpm`, buf)
@@ -26165,7 +26176,7 @@ data class TaxSellerMatch (
     var `net`: kotlin.ULong?
     , 
     /**
-     * the invoice's price in shielded units
+     * the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
      */
     var `invoiceNet`: kotlin.ULong?
     , 
@@ -38290,7 +38301,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
     /**
      * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
      * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-     * lane's nonce ends it
+     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
      */
         class LaneCommitted(message: String) : SdkException(message)
         
