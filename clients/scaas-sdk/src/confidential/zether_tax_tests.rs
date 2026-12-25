@@ -1,0 +1,1331 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! zether-tax Z20 to Z22: a taxed Zether payment from its build read to its receivers' credits, on fake nodes that hold a token
+//! of kind 10, its registry's keys and payment KEM records. The buyer is account 0 of one seed; the seller, its tax account,
+//! two relayers and the auditors are accounts 1 to 6. Every refusal beside its control. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/common/fake_chain.rs"]
+mod fake_chain;
+
+use super::super::words::{add, be, map_slot, pad};
+use super::super::zether_tax_fit::TaxForm;
+use super::super::{
+    ZetherTaxCreditsRequest, ZetherTaxInvoiceRequest, ZetherTaxMeant, ZetherTaxReceiver,
+};
+use super::*;
+use crate::op::SubmitPath;
+use crate::tax::fit::TaxFitOffer;
+use crate::tax::invoice::{InvoiceReference, InvoiceSignature, TaxChoice};
+use crate::vault::{ImportWords, MemoryStore, Unlock};
+use crate::{
+    ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
+    RuntimeChoice, SdkConfig,
+};
+use alloy::primitives::B256;
+use alloy::sol_types::{SolCall, SolValue};
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
+use scaas_rpc::{Class, Policy};
+use scaas_ua::facade::zether::USE_CONF;
+use scaas_ua::factory::{clone_runtime, ChainEnv};
+use scaas_ua::wallet::{KemVersionShown, SecretBytes, Wallet};
+use zeroize::Zeroizing;
+use zether_prover::state::ROOT;
+
+alloy::sol! {
+    struct TaxTerms { uint8 mode; uint32 taxRateLo; uint64 taxFloor; uint32 taxRateHi; uint64 taxCap; }
+    struct ConfTaxClass { uint8 taxClass; TaxTerms terms; TaxTerms pending; uint64 eta; uint64 retiresAt; }
+    struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+    function confTaxClasses() external view returns (ConfTaxClass[] memory);
+    function confMinAmt() external view returns (uint64, uint64, uint64);
+    function confFeeFloors() external view returns (uint32, uint64, uint32, uint64, uint64);
+    function taxAccountOf(bytes32 seller) external view returns (bytes32);
+    function shieldScale() external view returns (uint256);
+    function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
+    function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
+    function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
+}
+
+const PASS: &str = "river-otter-7";
+const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
+const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
+/// The accounts of the seed by their part.
+const BUYER: u32 = 0;
+const SELLER: u32 = 1;
+const TAX: u32 = 2;
+const RELAYER: u32 = 3;
+const RELAYER2: u32 = 4;
+const AUDITOR: u32 = 5;
+const LISTED: u32 = 6;
+
+fn addr(s: &str) -> [u8; 20] {
+    unhex(s).unwrap().try_into().unwrap()
+}
+
+fn sec(t: &str) -> Arc<SecretBytes> {
+    Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(t.as_bytes().to_vec())).unwrap())
+}
+
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.map_or_else(|e| e.code(), |_| "Ok")
+}
+
+fn wallet() -> Wallet {
+    Wallet::from_mnemonic(REPO, "").unwrap()
+}
+
+/// `(ua, Y)` of account `a`.
+fn who(a: u32) -> (W, Vec<u8>) {
+    let k = wallet().zether_key(60, a, USE_CONF).unwrap();
+    (k.ua(), k.y())
+}
+
+fn ua(a: u32) -> W {
+    who(a).0
+}
+
+fn put(c: &Fake, at: &str, slot: &W, word: &W) {
+    let k = (at.to_owned(), hex(slot));
+    c.lock().unwrap().storage.insert(k, hex(word));
+}
+
+fn get(c: &Fake, at: &str, slot: &W) -> W {
+    let k = (at.to_owned(), hex(slot));
+    let c = c.lock().unwrap();
+    c.storage
+        .get(&k)
+        .map_or([0; 32], |w| unhex(w).unwrap().try_into().unwrap())
+}
+
+fn put_bytes(c: &Fake, slot: &W, b: &[u8]) {
+    put(c, TOKEN, slot, &be(2 * b.len() as u64 + 1));
+    let d = scaas_ua::keccak256(slot);
+    for (i, x) in b.chunks(32).enumerate() {
+        let mut w = [0; 32];
+        w[..x.len()].copy_from_slice(x);
+        put(c, TOKEN, &add(&d, i as u64), &w);
+    }
+}
+
+fn answer<C: SolCall>(c: &Fake, to: &str, call: C, ret: Option<Vec<u8>>) {
+    let data = hex(&call.abi_encode());
+    let mut c = c.lock().unwrap();
+    c.answers.retain(|(t, d, _)| !(t == to && *d == data));
+    let ret = ret.map_or("0x".into(), |r| hex(&r));
+    c.answers.push((to.into(), data, ret));
+}
+
+fn account(a: u32) -> W {
+    map_slot(&ua(a), &add(&ROOT, 8))
+}
+
+/// An encryption of `amount` to account `a`'s key: its two points.
+fn cipher(a: u32, amount: u64) -> [Vec<u8>; 2] {
+    let q = json!({"curve": "bls12381", "Y": hex(&who(a).1), "amount": amount}).to_string();
+    let ct: Value =
+        serde_json::from_str(&zether_prover::api::call("encrypt", &q).unwrap()).unwrap();
+    ["C", "D"].map(|k| unhex(ct[k].as_str().unwrap()).unwrap())
+}
+
+/// The account's balance (`at` 0) or its pending amount (`at` 2), and the counter that says it was written.
+fn fund(c: &Fake, a: u32, at: u64, amount: u64) {
+    let base = account(a);
+    for (i, p) in (at..).zip(cipher(a, amount)) {
+        put_bytes(c, &add(&base, i), &p);
+    }
+    let mut w = get(c, TOKEN, &add(&base, 4));
+    // `accSeq`, or `pendingSeq` above it
+    w[if at == 0 { 31 } else { 23 }] += 1;
+    put(c, TOKEN, &add(&base, 4), &w);
+}
+
+fn register(c: &Fake, a: u32) {
+    let (ua, y) = who(a);
+    let ptr = [0x90 + a as u8; 20];
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&ptr);
+    (r[30], r[31]) = (0x01, 0x41);
+    put(c, REGISTRY, &map_slot(&ua, &be(0)), &r);
+    let code = [&[0u8][..], &y].concat();
+    c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+}
+
+fn terms(lo: u32, floor: u64, hi: u32, cap: u64) -> TaxTerms {
+    TaxTerms {
+        mode: 1,
+        taxRateLo: lo,
+        taxFloor: floor,
+        taxRateHi: hi,
+        taxCap: cap,
+    }
+}
+
+fn set_classes(c: &Fake, classes: &[(u8, TaxTerms, bool)]) {
+    let v: Vec<ConfTaxClass> = classes
+        .iter()
+        .map(|(id, t, retired)| ConfTaxClass {
+            taxClass: *id,
+            terms: t.clone(),
+            pending: terms(0, 0, 0, 0),
+            eta: 0,
+            retiresAt: u64::from(*retired),
+        })
+        .collect();
+    answer(c, TOKEN, confTaxClassesCall {}, Some(v.abi_encode()));
+}
+
+fn set_tax_account(c: &Fake, seller: u32, a: u32) {
+    let seller = B256::from(ua(seller));
+    let r = B256::from(ua(a)).abi_encode();
+    answer(c, TOKEN, taxAccountOfCall { seller }, Some(r));
+}
+
+/// Account `a`'s payment KEM key of `version`, and the record `signer` made of it: one signature, whoever serves it.
+fn kem(a: u32, version: u64, signer: u32) -> (KemKey, Vec<u8>) {
+    type Made = std::collections::HashMap<(u32, u64, u32), (KemKey, Vec<u8>)>;
+    static MADE: std::sync::LazyLock<std::sync::Mutex<Made>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut made = MADE.lock().unwrap();
+    let of = made.entry((a, version, signer));
+    of.or_insert_with(|| signed(a, version, signer)).clone()
+}
+
+fn signed(a: u32, version: u64, signer: u32) -> (KemKey, Vec<u8>) {
+    let w = wallet();
+    let k = w.payment_kem_key(ua(a), 1, version).unwrap();
+    let pk = k.kem_pk();
+    let own = w.payment_kem_key(ua(signer), 1, version).unwrap();
+    let shown = KemVersionShown {
+        family: 1,
+        version,
+        kem_pk_hash: own.kem_pk_hash(),
+        custody_terms: false,
+    };
+    let sig = w.zether_key(60, signer, USE_CONF).unwrap();
+    let sig = sig.sign_payment_kem_record(&own, &shown).unwrap();
+    let key = KemKey {
+        scheme: pk[0],
+        mlkemEk: pk[1..1569].to_vec().into(),
+        x25519: B256::from_slice(&pk[1569..]),
+    };
+    (key, sig)
+}
+
+/// Account `a` published its versions in the order given, each signed by `signer`.
+fn publish(c: &Fake, a: u32, versions: &[u64], signer: u32) {
+    let (id, family) = (B256::from(ua(a)), 1);
+    for v in versions {
+        let (k, sig) = kem(a, *v, signer);
+        let r = (k, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params();
+        let call = paymentKemAtCall {
+            ua: id,
+            family,
+            version: *v,
+        };
+        answer(c, REGISTRY, call, Some(r));
+    }
+    let n = alloy::primitives::U256::from(versions.len()).abi_encode();
+    answer(c, REGISTRY, paymentKemCountCall { ua: id, family }, Some(n));
+    let last = versions.last().unwrap().abi_encode();
+    answer(
+        c,
+        REGISTRY,
+        paymentKemLatestCall { ua: id, family },
+        Some(last),
+    );
+}
+
+/// `auditorMode` and the shared auditor's key; `list`: the token has an auditor list.
+fn set_auditor(c: &Fake, mode: u8, a: u32, list: bool) {
+    let mut w = [0u8; 32];
+    w[31 - 21] = mode;
+    w[31 - 26] = u8::from(list);
+    put(c, TOKEN, &ROOT, &w);
+    put_bytes(c, &add(&ROOT, 5), &who(a).1);
+}
+
+/// Account `a` on the list, and the seller's own auditor.
+fn list_for_seller(c: &Fake, a: u32, enabled: bool) {
+    let e = map_slot(&ua(a), &add(&ROOT, 20));
+    put(c, TOKEN, &e, &be(u64::from(enabled)));
+    put_bytes(c, &add(&e, 1), &who(a).1);
+    put(c, TOKEN, &map_slot(&ua(SELLER), &add(&ROOT, 21)), &ua(a));
+}
+
+/// The whole state on `c`: class 1 exactly 10 %, a hidden fee of 1 % at least, a scale of 1, a shared auditor every payment
+/// names, the buyer holding 1,000.
+fn state_on(c: &Fake) {
+    let mut rec = [0u8; 32];
+    (rec[29], rec[31]) = (10, 1);
+    let slot = add(&map_slot(&pad(&addr(TOKEN)), &be(8)), 1);
+    put(c, FACTORY, &slot, &rec);
+    let env = ChainEnv {
+        chain_uid: w32(&uid()).unwrap(),
+        registry: addr(REGISTRY),
+        gov_router: [0; 20],
+        smart_key_account_impl: [0; 20],
+        hedera: false,
+        deps: vec![],
+        params: vec![],
+    };
+    {
+        let mut c = c.lock().unwrap();
+        c.code
+            .insert(TOKEN.into(), hex(&clone_runtime(&[0xd0; 20], &env)));
+        c.timestamp = now();
+        c.block_gas_limit = 60_000_000;
+        c.domains
+            .insert(TOKEN.into(), ("SCaaS ZetherToken".into(), uid()));
+    }
+    let psid = zether_prover::curve::proof_system_id::<zether_prover::curve::Bls12381>();
+    put(c, TOKEN, &add(&ROOT, 6), &psid);
+    set_auditor(c, 1, AUDITOR, false);
+    fund(c, BUYER, 0, 1_000);
+    set_classes(c, &[(1, terms(100_000, 0, 100_000, 0), false)]);
+    answer(
+        c,
+        TOKEN,
+        confMinAmtCall {},
+        Some((0u64, 0u64, 0u64).abi_encode()),
+    );
+    let floors = (10_000u32, 0u64, 0u32, 0u64, 0u64).abi_encode();
+    answer(c, TOKEN, confFeeFloorsCall {}, Some(floors));
+    let one = alloy::primitives::U256::from(1).abi_encode();
+    answer(c, TOKEN, shieldScaleCall {}, Some(one));
+    set_tax_account(c, SELLER, TAX);
+    for a in [BUYER, SELLER, TAX, RELAYER, RELAYER2] {
+        register(c, a);
+    }
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+fn row(
+    entry: &str,
+    kind: &str,
+    variant: Option<String>,
+    gas: u64,
+    regular: Option<u64>,
+) -> GasBase {
+    GasBase {
+        variant,
+        per_item_also: None,
+        entry: entry.into(),
+        kind: kind.into(),
+        fresh: true,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular,
+    }
+}
+
+fn gas(mut base: Vec<GasBase>) -> GasRows {
+    let tx = row("transaction", "evm", None, 21_000, None);
+    base.push(GasBase {
+        fresh: false,
+        per_byte: Some(GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..tx
+    });
+    GasRows {
+        base,
+        verify: vec![GasVerify {
+            line: Default::default(),
+            signer: ZETHER_KIND,
+            gas: 0,
+            sig_bytes: 0,
+            margin: 0,
+            per_item: None,
+        }],
+    }
+}
+
+struct T {
+    s: Arc<Sdk>,
+    seed: String,
+    nodes: Vec<Fake>,
+    store: Arc<MemoryStore>,
+    profile: ChainProfile,
+}
+
+async fn open(p: ChainProfile, store: Arc<MemoryStore>) -> Arc<Sdk> {
+    Sdk::open(SdkConfig {
+        chain_profiles: vec![p],
+        store,
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: crate::Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap()
+}
+
+impl T {
+    async fn one() -> T {
+        T::over(1, Class::Named, Policy::Failover, vec![]).await
+    }
+
+    async fn over(n: usize, class: Class, policy: Policy, base: Vec<GasBase>) -> T {
+        let end = |url: String, class| EndpointConfig {
+            url,
+            class,
+            label: None,
+            auth: None,
+        };
+        let (mut nodes, mut rpc) = (vec![], vec![]);
+        for _ in 0..n {
+            let c = fake();
+            state_on(&c);
+            rpc.push(end(serve(c.clone()).await, class));
+            nodes.push(c);
+        }
+        let gw = end(serve(nodes[0].clone()).await, Class::Named);
+        let profile = ChainProfile {
+            key: "local".into(),
+            family: Family::Evm,
+            chain_id: Some(CHAIN_ID),
+            chain_uid: uid(),
+            rpc,
+            rpc_policy: policy,
+            gateways: vec![gw],
+            registry: Some(REGISTRY.into()),
+            factory: Some(FACTORY.into()),
+            router: None,
+            finality: Finality::Finalized,
+            tx_gas_cap: Some(1 << 24),
+            gas: gas(base),
+            max_valid_secs: None,
+            verifiers: vec![],
+            verifier_policy: Policy::Failover,
+            gas_opt_in: vec![],
+            dexes: vec![],
+            wrappers: vec![],
+            tokens: vec![],
+            l1_fee: None,
+            pinned_reads: true,
+            #[cfg(feature = "zether-anon")]
+            zether_pool: None,
+            disabled_kinds: vec![],
+            family_params: None,
+        };
+        let store = MemoryStore::new();
+        let s = open(profile.clone(), store.clone()).await;
+        let import = ImportWords {
+            label: "main".into(),
+            words: sec(REPO),
+            vault_passphrase: sec(PASS),
+        };
+        let seed = s.vault().import_words(import).await.unwrap().id;
+        T {
+            s,
+            seed,
+            nodes,
+            store,
+            profile,
+        }
+    }
+
+    fn all(&self, f: impl Fn(&Fake)) {
+        self.nodes.iter().for_each(f);
+    }
+
+    /// 500 net and 50 tax to the seller in class 1.
+    fn pay(&self, id: &str) -> ZetherTaxPayment {
+        ZetherTaxPayment {
+            seed: self.seed.clone(),
+            account: BUYER,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            payment: id.into(),
+            pay: ZetherTaxPay::Amounts {
+                payee: hex(&ua(SELLER)),
+                net: "500".into(),
+                tax: "50".into(),
+                class: 1,
+            },
+            hidden_fee: None,
+            relayers: vec![],
+            auditor: None,
+            auditor_of: None,
+            auditor_check: 0,
+            reference: ZetherTaxReference::default(),
+            valid_until_block: 1_000,
+            envelope: Envelope {
+                valid_until: now() + 3_600,
+                mode: 0,
+                relayer: None,
+                fee: "0".into(),
+                fee_recipient: None,
+            },
+            read_with: vec![],
+            table_bits: Some(18),
+            bound_bits: Some(18),
+        }
+    }
+
+    async fn review(&self, r: &ZetherTaxPayment) -> Result<ZetherTaxReview, SdkError> {
+        let c = self.s.confidential();
+        c.zether_tax_review(r.clone(), None).await
+    }
+
+    async fn prepare(
+        &self,
+        r: &ZetherTaxPayment,
+        confirm: &str,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let c = self.s.confidential();
+        c.prepare_zether_tax_payment(r.clone(), confirm.into())
+            .await
+    }
+
+    /// The payment shown, then prepared as it was shown.
+    async fn both(&self, r: &ZetherTaxPayment) -> Result<Arc<Prepared>, SdkError> {
+        let c = self.review(r).await?.confirm;
+        self.prepare(r, &c).await
+    }
+
+    async fn submit(&self, p: Arc<Prepared>) -> String {
+        let op = self.s.op();
+        let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        let id = op.submit(p, q).await.unwrap();
+        // the send writes the row once more: a test that edits it comes after
+        for _ in 0..600 {
+            if state::row(&self.s, &id).await.unwrap().state == "sent" {
+                return id;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("not sent")
+    }
+
+    /// The token refused the operation `op` with `why`, as a simulation reports it.
+    async fn refused(&self, op: &str, why: &str) {
+        let mut r = state::row(&self.s, op).await.unwrap();
+        r.refusal = Some(why.into());
+        state::put(&self.s, &r).await.unwrap();
+    }
+
+    /// How many requests of the nodes name account `a`'s UA, or what the token assigns or offers.
+    fn about(&self, a: u32) -> usize {
+        let id = hex(&ua(a))[2..].to_owned();
+        let slots: Vec<String> = [
+            map_slot(&ua(a), &be(0)),
+            account(a),
+            map_slot(&ua(a), &add(&ROOT, 21)),
+        ]
+        .iter()
+        .map(|w| hex(w))
+        .collect();
+        self.requests(|r| r.contains(&id) || slots.iter().any(|s| r.contains(s.as_str())))
+    }
+
+    fn asked<C: SolCall>(&self) -> usize {
+        let sel = hex(&C::SELECTOR);
+        self.requests(|r| r.contains(&sel))
+    }
+
+    fn requests(&self, f: impl Fn(&str) -> bool) -> usize {
+        let one = |c: &Fake| c.lock().unwrap().requests.iter().filter(|r| f(r)).count();
+        self.nodes.iter().map(one).sum()
+    }
+
+    fn forget(&self) {
+        self.all(|c| c.lock().unwrap().requests.clear());
+    }
+}
+
+fn of(r: &ZetherTaxReview, k: &str) -> Option<String> {
+    let f = r.fields.iter().find(|f| f.name == k)?;
+    Some(f.value.clone())
+}
+
+fn arg(p: &Prepared, k: &str) -> String {
+    let r = p.review();
+    r.iter()
+        .find(|f| f.name == k)
+        .map(|f| f.value.clone())
+        .unwrap_or_else(|| panic!("no {k}"))
+}
+
+fn fee(a: u32, amount: &str) -> Option<ZetherHiddenFee> {
+    Some(ZetherHiddenFee {
+        payee: hex(&ua(a)),
+        amount: amount.into(),
+    })
+}
+
+fn sealed(seal: ZetherTaxSeal) -> ZetherTaxReference {
+    ZetherTaxReference {
+        seal,
+        ..Default::default()
+    }
+}
+
+const UNVERIFIED: &str = "TAX_READ_UNVERIFIED";
+const CHANGED: &str = "TaxReadUnconfirmed";
+
+/// Part 1's §6.5: everything is shown before anything is proven, and only what was shown is; the build asks nothing about the
+/// seller; the entry names the auditor and carries the terms.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_shown_then_built() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.hidden_fee = fee(RELAYER, "5");
+    assert_eq!(code(t.prepare(&r, "").await), CHANGED, "never reviewed");
+    let v = t.review(&r).await.unwrap();
+    for (k, want) in [
+        ("payment.payee", hex(&ua(SELLER))),
+        ("payment.net", "500".into()),
+        ("payment.tax", "50".into()),
+        ("payment.taxAccount", hex(&ua(TAX))),
+        ("payment.taxClass", "1".into()),
+        ("payment.taxRateLo", "100000".into()),
+        ("payment.hiddenFee", "5".into()),
+        ("payment.hiddenFeePayee", hex(&ua(RELAYER))),
+        ("auditor", "include".into()),
+        ("auditor.ua", hex(&ua(AUDITOR))),
+        ("auditor.chosen", "sender:shared".into()),
+    ] {
+        assert_eq!(of(&v, k), Some(want), "{k}");
+    }
+    assert!(v.changes.is_empty() && of(&v, "warning.paid").is_none());
+    // another amount than the one shown, and a word of nothing
+    let mut other = r.clone();
+    other.hidden_fee = fee(RELAYER, "6");
+    t.forget();
+    assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
+    assert_eq!(code(t.prepare(&r, &hex(&[1; 32])).await), CHANGED);
+    assert_eq!(t.requests(|_| true), 0, "nothing asked, nothing proven");
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    for a in [SELLER, TAX, RELAYER, AUDITOR] {
+        assert_eq!(t.about(a), 0, "account {a}");
+    }
+    assert_eq!(t.asked::<confTaxClassesCall>(), 0);
+    assert_eq!(p.entry(), "mtxConfidentialPayWithTax");
+    assert_eq!(arg(&p, "auditorUA"), hex(&ua(AUDITOR)));
+    assert_eq!(arg(&p, "args.feeRateLo"), "10000");
+    assert_eq!(arg(&p, "args.payId"), {
+        let m = [
+            of(&v, "reference.salt").unwrap(),
+            of(&v, "reference.payNo").unwrap(),
+        ]
+        .map(|x| w32(&x).unwrap());
+        hex(&meta_pay_id_v3(&meta_of((m[0], m[1]))).unwrap())
+    });
+    // the fit's length of the unsigned calldata is the entry's own
+    let form = form();
+    assert_eq!(form.calldata(), unsigned_len(&p));
+    assert_eq!(p.t.gas_variants.get().unwrap(), &[form.variant()]);
+}
+
+/// Class 1's form with a hidden fee above a rate, the copies and no envelope.
+fn form() -> TaxForm {
+    TaxForm {
+        entry: ENTRY,
+        bounds: [2, 0],
+        fee_leg: true,
+        fee_rate: true,
+        audited: true,
+        envelopes: 0,
+        route: String::new(),
+        signer: Some(ZETHER_KIND),
+        paid_relayer: false,
+        credits: vec![],
+        calldata: CALLDATA,
+    }
+}
+
+fn unsigned_len(p: &Prepared) -> usize {
+    crate::op::submit::unsigned(p).unwrap().calldata.len()
+}
+
+/// ZTX-0005's serving rule: a node alone where the user or the wallet named it, three discovered
+/// ones where two agree; what a lying one substitutes is outvoted.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_recipient_state_read_rule() {
+    type Lie = fn(&Fake);
+    let lies: [Lie; 3] = [
+        |c| set_tax_account(c, SELLER, RELAYER2),
+        |c| set_auditor(c, 1, LISTED, false),
+        |c| publish(c, SELLER, &[1], SELLER),
+    ];
+    for (i, lie) in lies.into_iter().enumerate() {
+        for (n, class, policy, want) in [
+            (1, Class::Discovered, Policy::Failover, UNVERIFIED),
+            (2, Class::Discovered, Policy::Failover, UNVERIFIED),
+            (3, Class::Discovered, Policy::Failover, UNVERIFIED),
+            (3, Class::Discovered, Policy::StrictMajority, "Ok"),
+        ] {
+            let t = T::over(n, class, policy, vec![]).await;
+            t.all(|c| publish(c, SELLER, &[1, 2], SELLER));
+            lie(&t.nodes[0]);
+            let mut r = t.pay("a");
+            r.reference = sealed(ZetherTaxSeal::Payee);
+            let v = t.review(&r).await;
+            if want == "Ok" {
+                let v = v.unwrap();
+                assert_eq!(of(&v, "payment.taxAccount"), Some(hex(&ua(TAX))));
+                assert_eq!(of(&v, "auditor.ua"), Some(hex(&ua(AUDITOR))));
+                assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("2".into()));
+            } else {
+                assert_eq!(code(v), want, "lie {i}, {n} nodes");
+                let kept = Record::load(&t.s, "a").await.unwrap();
+                assert!(kept.is_none(), "nothing kept");
+            }
+        }
+    }
+}
+
+/// A missing item refuses the whole read and no second node completes it; a batch is whole or nothing, and keeps nothing of the
+/// accounts it only asked about.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_read_is_whole() {
+    let seller = B256::from(ua(SELLER));
+    let gone = |t: &T, i: usize| {
+        let c = &t.nodes[0];
+        match i {
+            0 => answer(c, TOKEN, confTaxClassesCall {}, None),
+            1 => answer(c, TOKEN, confFeeFloorsCall {}, None),
+            2 => answer(c, TOKEN, taxAccountOfCall { seller }, None),
+            _ => put(c, REGISTRY, &map_slot(&ua(RELAYER2), &be(0)), &[0; 32]),
+        }
+    };
+    for i in 0..4 {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
+        gone(&t, i);
+        assert_eq!(code(t.review(&r).await), UNVERIFIED, "item {i}");
+        assert!(Record::load(&t.s, "a").await.unwrap().is_none());
+    }
+    let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
+    gone(&t, 0);
+    let c = &t.nodes[1];
+    answer(c, TOKEN, confFeeFloorsCall {}, None);
+    assert_eq!(code(t.review(&t.pay("a")).await), UNVERIFIED);
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
+    t.review(&r).await.unwrap();
+    assert!(t.about(RELAYER2) > 0);
+    let k = Record::load(&t.s, "a").await.unwrap().unwrap();
+    let k = serde_json::to_string(&k.read).unwrap();
+    let id = |a: u32| serde_json::to_string(&ua(a)).unwrap();
+    assert!(k.contains(&id(SELLER)) && !k.contains(&id(RELAYER)));
+}
+
+/// The refresh rule (ZTX-0005): one read for every build of a payment, the next payment its own; after a refusal that shows a
+/// value changed the whole is read again, what changed shown, and nothing proven before the person takes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_pending_record_reused() {
+    let t = T::one().await;
+    t.all(|c| publish(c, SELLER, &[1], SELLER));
+    let mut r = t.pay("a");
+    r.reference = sealed(ZetherTaxSeal::Payee);
+    r.relayers = vec![hex(&ua(RELAYER))];
+    let v = t.review(&r).await.unwrap();
+    let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+    t.forget();
+    // a newer KEM version, another tax account: the retry asks nothing and keeps to the record; so does one through a
+    // relayer the first read covered
+    t.all(|c| {
+        publish(c, SELLER, &[1, 2], SELLER);
+        set_tax_account(c, SELLER, RELAYER2);
+    });
+    let mut retry = r.clone();
+    retry.hidden_fee = fee(RELAYER, "5");
+    for r in [&r, &retry] {
+        let v = t.review(r).await.unwrap();
+        assert!(v.changes.is_empty());
+        assert_eq!(of(&v, "payment.taxAccount"), Some(hex(&ua(TAX))));
+        assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("1".into()));
+    }
+    for a in [SELLER, TAX, RELAYER] {
+        assert_eq!(t.about(a), 0, "account {a}");
+    }
+    // the refusal says the tax account changed
+    t.refused(&op, "execution reverted: TaxAccountMismatch(0x…, 0x…)")
+        .await;
+    assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED);
+    let again = t.review(&r).await.unwrap();
+    assert_eq!(t.asked::<confTaxClassesCall>(), 1, "the whole read, once");
+    let items: Vec<&str> = again.changes.iter().map(|c| c.item.as_str()).collect();
+    assert!(items.contains(&"tax_account"), "{items:?}");
+    assert_eq!(
+        of(&again, "envelope.payee.kemVersion"),
+        Some("2".into()),
+        "all of it anew"
+    );
+    assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED, "declined");
+    let p = t.prepare(&r, &again.confirm).await.unwrap();
+    assert_eq!(arg(&p, "args.kemVersionPayee"), "2");
+    assert!(t.review(&r).await.unwrap().changes.is_empty(), "confirmed");
+    // another payment reads for itself; its record is not the first one's
+    t.review(&t.pay("b")).await.unwrap();
+    assert_eq!(t.asked::<confTaxClassesCall>(), 2);
+    let mut other = t.pay("a");
+    other.pay = ZetherTaxPay::Amounts {
+        payee: hex(&ua(RELAYER)),
+        net: "500".into(),
+        tax: "50".into(),
+        class: 1,
+    };
+    assert_eq!(
+        code(t.review(&other).await),
+        "Argument",
+        "one id, one payment"
+    );
+}
+
+/// A fee payee the record does not hold: its key alone is asked for, shown and confirmed; one whose key cannot be read builds
+/// nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_new_fee_payee_alone() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.hidden_fee = fee(RELAYER, "5");
+    let v = t.review(&r).await.unwrap();
+    t.all(|c| set_tax_account(c, SELLER, RELAYER));
+    t.forget();
+    r.hidden_fee = fee(RELAYER2, "5");
+    assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED);
+    let n = t.review(&r).await.unwrap();
+    let items: Vec<&str> = n.changes.iter().map(|c| c.item.as_str()).collect();
+    assert_eq!(items, [format!("key {}", hex(&ua(RELAYER2)))]);
+    assert_eq!((t.about(SELLER), t.about(TAX)), (0, 0));
+    assert_eq!(t.asked::<confTaxClassesCall>(), 0);
+    assert_eq!(of(&n, "payment.taxAccount"), Some(hex(&ua(TAX))));
+    let k = Record::load(&t.s, "a").await.unwrap().unwrap();
+    assert_eq!(k.read.occupied(&ua(RELAYER2)), None, "the dearest row");
+    let p = t.prepare(&r, &n.confirm).await.unwrap();
+    let y = who(RELAYER2).1;
+    assert_eq!(arg(&p, "args.relayFee.yTo.x0"), hex(&y[..32]));
+    let c = &t.nodes[0];
+    put(c, REGISTRY, &map_slot(&ua(LISTED), &be(0)), &[0; 32]);
+    r.hidden_fee = fee(LISTED, "5");
+    assert_eq!(code(t.review(&r).await), UNVERIFIED);
+}
+
+/// The verifier takes the auditor's key from state: a proof it refuses and that holds over the record means the key was replaced,
+/// one that does not hold is no news; a read that shows no change ends the retries.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_proof_rejected_reads_once() {
+    for (honest, moved) in [(true, true), (true, false), (false, true)] {
+        let t = T::one().await;
+        let r = t.pay("a");
+        let v = t.review(&r).await.unwrap();
+        let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+        if !honest {
+            let mut x = state::row(&t.s, &op).await.unwrap();
+            let p = x.message["proof"].as_str().unwrap().to_owned();
+            let flip = if p.ends_with('0') { "1" } else { "0" };
+            x.message["proof"] = json!(format!("{}{flip}", &p[..p.len() - 1]));
+            state::put(&t.s, &x).await.unwrap();
+        }
+        let sel = hex(&scaas_ua::keccak256(b"ProofRejected()")[..4]);
+        t.refused(&op, &sel).await;
+        if moved {
+            t.all(|c| set_auditor(c, 1, LISTED, false));
+        }
+        t.forget();
+        let again = t.review(&r).await;
+        let reads = t.asked::<confTaxClassesCall>();
+        match (honest, moved) {
+            (true, true) => {
+                let again = again.unwrap();
+                assert_eq!(reads, 1);
+                assert_eq!(again.changes[0].item, "auditor");
+                assert_eq!(of(&again, "auditor.ua"), Some(hex(&ua(LISTED))));
+                assert_eq!(code(t.prepare(&r, &again.confirm).await), "Ok");
+            }
+            (true, false) => {
+                assert_eq!((code(again), reads), ("TaxRefusalStands", 1));
+                assert_eq!(code(t.review(&r).await), "TaxRefusalStands");
+                assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
+                assert_eq!(t.asked::<confTaxClassesCall>(), 1, "not again");
+            }
+            _ => assert_eq!((code(again), reads), ("Ok", 0)),
+        }
+    }
+}
+
+/// ABS-0002, ABS-0007, ABS-0015: the seller's side of the check is the payee's own auditor; one that left the list is read again
+/// and the change shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_auditor_of_the_payee() {
+    let t = T::one().await;
+    let on = |enabled| {
+        t.all(|c| {
+            set_auditor(c, 1, AUDITOR, true);
+            list_for_seller(c, LISTED, enabled);
+        });
+    };
+    on(true);
+    let mut r = t.pay("a");
+    r.auditor_check = 2;
+    assert_eq!(code(t.review(&r).await), "AuditorNotAssigned");
+    r.auditor_of = Some(ZetherAuditorOf::Recipient);
+    let v = t.review(&r).await.unwrap();
+    assert_eq!(of(&v, "auditor.ua"), Some(hex(&ua(LISTED))));
+    assert_eq!(of(&v, "auditor.chosen"), Some("recipient:own".into()));
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    assert_eq!(arg(&p, "auditorCheck"), "2");
+    let op = t.submit(p).await;
+    on(false);
+    t.refused(&op, "AuditorNotListed").await;
+    let v = t.review(&r).await.unwrap();
+    assert_eq!(v.changes[0].item, "auditor");
+    assert_eq!(of(&v, "auditor.chosen"), Some("recipient:shared".into()));
+}
+
+/// ABS-0007: a payment that may have landed is built again on its own nonce, `PaymentLanded` once that is spent, after a restart
+/// too; one already in flight beside it, refused for its counters, is proven anew from the record it has.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_one_payment_once() {
+    let t = T::one().await;
+    let (a, mut b) = (t.pay("a"), t.pay("b"));
+    b.batch = "1".into();
+    let (va, vb) = (t.review(&a).await.unwrap(), t.review(&b).await.unwrap());
+    t.submit(t.prepare(&a, &va.confirm).await.unwrap()).await;
+    let second = t.submit(t.prepare(&b, &vb.confirm).await.unwrap()).await;
+    t.refused(&second, "StaleSendCounter(3, 2)").await;
+    t.forget();
+    assert_eq!(code(t.both(&b).await), "Ok");
+    assert_eq!(t.asked::<confTaxClassesCall>(), 0, "no refusal of the rule");
+    // the lane moved on
+    let mut other = a.clone();
+    other.batch = "7".into();
+    assert_eq!(code(t.both(&other).await), "Argument", "another lane");
+    t.all(|c| {
+        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    });
+    let s = open(t.profile.clone(), t.store.clone()).await;
+    let pass = Unlock::Passphrase(sec(PASS));
+    s.vault().unlock(t.seed.clone(), pass).await.unwrap();
+    let t = T { s, ..t };
+    assert_eq!(code(t.both(&a).await), "PaymentLanded");
+}
+
+/// Review focus 3: the received, not rolled-over amount covers what the balance does not: the rollover is what is missing. Where
+/// both together do not, the balance is short.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_balance_in_pending_names_rollover() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.pay = ZetherTaxPay::Amounts {
+        payee: hex(&ua(SELLER)),
+        net: "2000".into(),
+        tax: "200".into(),
+        class: 1,
+    };
+    assert_eq!(code(t.both(&r).await), "BALANCE_BELOW_TOTAL");
+    t.all(|c| fund(c, BUYER, 2, 1_200));
+    assert_eq!(code(t.both(&r).await), "RollOverNeeded");
+    assert!(state::rows(&t.s).await.unwrap().is_empty());
+}
+
+/// ZTX-0003, §6.5: a reference already paid and a tax account that is not the seller's last are shown, inside the word the person
+/// confirms.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_warns_paid_pay_id_and_changed_account() {
+    let t = T::one().await;
+    let mut a = t.pay("a");
+    let reference = InvoiceReference {
+        salt: hex(&[7; 32]),
+        pay_no: hex(&[9; 32]),
+    };
+    let invoice = TaxInvoice {
+        chain_uid: uid(),
+        token: TOKEN.into(),
+        to: hex(&ua(SELLER)),
+        payer: None,
+        amount: Some("500".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        reference: Some(reference),
+        valid_until: None,
+        signature: InvoiceSignature::Valid,
+    };
+    let choice = InvoiceChoice::default();
+    a.pay = ZetherTaxPay::Invoice { invoice, choice };
+    let v = t.review(&a).await.unwrap();
+    assert_eq!(of(&v, "invoice"), Some("signed".into()));
+    assert_eq!(of(&v, "payment.tax"), Some("50".into()));
+    t.submit(t.prepare(&a, &v.confirm).await.unwrap()).await;
+    let b = ZetherTaxPayment {
+        payment: "b".into(),
+        batch: "1".into(),
+        ..a.clone()
+    };
+    t.all(|c| set_tax_account(c, SELLER, RELAYER2));
+    let v = t.review(&b).await.unwrap();
+    assert!(of(&v, "warning.paid").is_some());
+    assert_eq!(of(&v, "warning.taxAccount"), Some(hex(&ua(TAX))));
+    // its own row is no warning of its own
+    assert!(of(&t.review(&a).await.unwrap(), "warning.paid").is_none());
+    // another reference
+    let v = t.review(&t.pay("c")).await.unwrap();
+    assert!(of(&v, "warning.paid").is_none());
+}
+
+/// ZTX-0003: an invoice made and signed by the seller's Zether key is checked before anything is asked; a wrong signature builds
+/// nothing, an unsigned one only on the person's word, and both give the payment the same terms.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_invoice_signature_wallet_only() {
+    let t = T::one().await;
+    let api = t.s.confidential();
+    let q = ZetherTaxInvoiceRequest {
+        seed: t.seed.clone(),
+        account: SELLER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        amount: Some("500".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        pay_no: Some(hex(&[9; 32])),
+        payer: None,
+        valid_until: Some(now() + 60),
+        sign: true,
+    };
+    let i = api.zether_tax_invoice(q.clone()).await.unwrap();
+    assert_eq!(i.invoice.to, hex(&ua(SELLER)));
+    t.forget();
+    let check = |i| api.zether_tax_invoice_check("local".into(), i);
+    let good = check(i.clone()).await.unwrap();
+    assert_eq!(good.signature, InvoiceSignature::Valid);
+    let mut bad = i.clone();
+    bad.invoice.amount = Some("499".into());
+    assert_eq!(code(check(bad).await), "QrSignatureInvalid");
+    let mut bad = i.clone();
+    bad.key = Some(hex(&who(TAX).1));
+    assert_eq!(code(check(bad).await), "QrSignatureInvalid");
+    let mut bad = i.clone();
+    bad.signature = None;
+    assert_eq!(code(check(bad).await), "QrSignatureInvalid");
+    // the sender's own word is none
+    let mut said = i.clone();
+    (said.key, said.signature) = (None, None);
+    let unsigned = check(said).await.unwrap();
+    assert_eq!(unsigned.signature, InvoiceSignature::Unsigned);
+    let pay = |invoice: &TaxInvoice, ok: bool, id: &str| {
+        let mut r = t.pay(id);
+        r.pay = ZetherTaxPay::Invoice {
+            invoice: invoice.clone(),
+            choice: InvoiceChoice {
+                unsigned_confirmed: ok,
+                ..Default::default()
+            },
+        };
+        r
+    };
+    let wrong = TaxInvoice {
+        signature: InvoiceSignature::Invalid,
+        ..unsigned.clone()
+    };
+    let r = t.review(&pay(&wrong, true, "x")).await;
+    assert_eq!(code(r), "QrSignatureInvalid");
+    assert_eq!(t.requests(|_| true), 0, "nothing read");
+    let r = t.review(&pay(&unsigned, false, "x")).await;
+    assert_eq!(code(r), "InvoiceUnsigned");
+    let (a, b) = (
+        t.review(&pay(&good, false, "a")).await.unwrap(),
+        t.review(&pay(&unsigned, true, "b")).await.unwrap(),
+    );
+    assert_eq!(of(&b, "invoice"), Some("NOT SIGNED".into()));
+    let terms = |v: &ZetherTaxReview| {
+        let f = v.fields.iter().filter(|f| f.name != "invoice");
+        f.cloned().collect::<Vec<_>>()
+    };
+    assert_eq!(terms(&a), terms(&b));
+    // a rate no class has, and two classes with one the person must name
+    let mut odd = good.clone();
+    odd.tax_rate_ppm = Some(90_000);
+    let r = t.review(&pay(&odd, true, "y")).await;
+    assert_eq!(code(r), "TAX_NO_MATCHING_CLASS");
+    t.all(|c| {
+        let w = || terms_of(100_000);
+        set_classes(c, &[(1, w(), false), (2, w(), false)]);
+    });
+    let mut r = pay(&good, true, "z");
+    assert_eq!(code(t.review(&r).await), "TAX_CLASS_REQUIRED");
+    if let ZetherTaxPay::Invoice { choice, .. } = &mut r.pay {
+        choice.pay = Some(TaxChoice::Class { id: 2 });
+    }
+    let v = t.review(&r).await.unwrap();
+    assert_eq!(of(&v, "payment.taxClass"), Some("2".into()));
+}
+
+fn terms_of(rate: u32) -> TaxTerms {
+    terms(rate, 0, rate, 0)
+}
+
+/// Writes what `ZetherTaxLib` writes for `p`, the buyer's payment of send counter `n`, and each receiver's credit at its next
+/// `pendingSeq`.
+fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
+    let m = &p.t.message;
+    let a = &m["args"];
+    let x = |v: &Value| unhex(v.as_str().unwrap()).unwrap();
+    let point = |v: &Value| ["x0", "x1", "y0", "y1"].map(|k| x(&v[k])).concat();
+    let n = dec(&a["sendCounter"]).unwrap().to::<u64>();
+    let mut record = x(&a["salt"]);
+    for (leg, _) in ["net", "tax", "relayFee"].iter().zip(receivers) {
+        let l = &a[leg];
+        for p in [&l["yTo"], &l["cOut"], &a["dOut"], &l["cAud"], &l["dAud"]] {
+            record.extend(point(p));
+        }
+    }
+    let (uid, token, from) = (w32(&uid()).unwrap(), addr(TOKEN), ua(BUYER));
+    let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &token, &from, n);
+    let mut w = [0u8; 32];
+    w[2..10].copy_from_slice(&n.to_be_bytes());
+    w[10] = 2 | u8::from(receivers.len() == 3);
+    w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
+    let mut data = vec![0u8];
+    for (i, (e, v)) in [
+        ("envelopePayee", "kemVersionPayee"),
+        ("envelopeTax", "kemVersionTax"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let e = x(&a[e]);
+        if !e.is_empty() {
+            w[10] |= 4 << i;
+            data.extend(e);
+            data.extend(dec(&a[v]).unwrap().to::<u64>().to_be_bytes());
+        }
+    }
+    let mut c_ = c.lock().unwrap();
+    if data.len() > 1 {
+        w[12..].copy_from_slice(&[0xe2; 20]);
+        c_.code.insert(hex(&[0xe2; 20]), hex(&data));
+    }
+    let code = [&[0u8][..], &record].concat();
+    c_.code.insert(hex(&[0xe1; 20]), hex(&code));
+    drop(c_);
+    let at = map_slot(&r, &add(&ROOT, 18));
+    put(c, TOKEN, &at, &w);
+    put(c, TOKEN, &add(&at, 1), &from);
+    put(
+        c,
+        TOKEN,
+        &add(&at, 2),
+        &w32(a["payId"].as_str().unwrap()).unwrap(),
+    );
+    let ptr = map_slot(&r, &add(&ROOT, 10));
+    put(c, TOKEN, &ptr, &pad(&[0xe1; 20]));
+    let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
+    put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
+    for who in receivers {
+        let counters = add(&account(*who), 4);
+        let mut w = get(c, TOKEN, &counters);
+        w[23] += 1;
+        put(c, TOKEN, &counters, &w);
+        let of = map_slot(&ua(*who), &add(&ROOT, 19));
+        put(c, TOKEN, &map_slot(&be(u64::from(w[23])), &of), &r);
+    }
+    r
+}
+
+/// ZTX-0023, ZTX-0003: each receiver finds its own leg by its own counter, untaxed credits passed over; the seller compares the
+/// net, the class and the reference with what its invoice meant; one bad record hides no other.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_receivers_credits() {
+    let t = T::one().await;
+    t.all(|c| {
+        publish(c, SELLER, &[1], SELLER);
+        publish(c, TAX, &[1], TAX);
+        fund(c, SELLER, 2, 3);
+    });
+    let mut r = t.pay("a");
+    r.hidden_fee = fee(RELAYER, "5");
+    r.reference = ZetherTaxReference {
+        pay_no: Some(hex(&[9; 32])),
+        seal: ZetherTaxSeal::PayeeAndTaxAccount,
+        without: false,
+    };
+    let v = t.review(&r).await.unwrap();
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    let form = TaxForm {
+        bounds: [2, 0],
+        envelopes: 2,
+        ..form()
+    };
+    assert_eq!(form.calldata(), unsigned_len(&p), "with both envelopes");
+    let c = &t.nodes[0];
+    let entry_ref = land(c, &p, &[SELLER, TAX, RELAYER]);
+    let api = t.s.confidential();
+    let q = |account, handled| ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let reference = InvoiceReference {
+        salt: of(&v, "reference.salt").unwrap(),
+        pay_no: hex(&[9; 32]),
+    };
+    for (a, receiver, amount, seq, read) in [
+        (SELLER, ZetherTaxReceiver::Payee, "500", 2, true),
+        (TAX, ZetherTaxReceiver::TaxAccount, "50", 1, true),
+        (RELAYER, ZetherTaxReceiver::FeePayee, "5", 1, false),
+    ] {
+        let got = api.zether_tax_credits(q(a, 0)).await.unwrap();
+        assert!(got.complete && got.refused.is_empty());
+        assert_eq!((got.handled, got.credits.len()), (seq, 1), "{receiver:?}");
+        let x = &got.credits[0];
+        assert_eq!((x.receiver, x.amount.as_str()), (receiver, amount));
+        assert_eq!(x.pending_seq, seq);
+        assert_eq!(x.entry_ref, hex(&entry_ref));
+        assert_eq!(x.reference, read.then(|| reference.clone()));
+        let none = api.zether_tax_credits(q(a, seq)).await.unwrap();
+        assert!(none.credits.is_empty() && none.complete);
+        assert_eq!(
+            code(api.zether_tax_credits(q(a, seq + 1)).await),
+            "Argument"
+        );
+        let meant = |net: &str, class, salt: &str| ZetherTaxMeant {
+            net: net.into(),
+            class,
+            reference: InvoiceReference {
+                salt: salt.into(),
+                pay_no: hex(&[9; 32]),
+            },
+        };
+        let s = reference.salt.as_str();
+        for (m, want) in [
+            (meant("500", 1, s), [true, true, true]),
+            (meant("499", 1, s), [false, true, true]),
+            (meant("500", 2, s), [true, false, true]),
+            (meant("500", 1, &hex(&[1; 32])), [true, true, false]),
+        ] {
+            let got = api.zether_tax_match(x.clone(), m).await;
+            if a != SELLER {
+                assert_eq!(code(got), "Argument");
+                continue;
+            }
+            let got = got.unwrap();
+            assert_eq!([got.net, got.class, got.reference], want);
+            assert_eq!(got.paid, want == [true; 3]);
+        }
+    }
+    // the requests say nothing of what the words hold
+    t.forget();
+    api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    let sent = |c: &Fake| c.lock().unwrap().requests.len();
+    let good = sent(c);
+    let at = add(&map_slot(&entry_ref, &add(&ROOT, 18)), 1);
+    put(c, TOKEN, &at, &ua(TAX));
+    t.forget();
+    let got = api.zether_tax_credits(q(SELLER, 0)).await.unwrap();
+    assert_eq!((got.refused, got.credits.len()), (vec![2], 0));
+    assert_eq!(sent(c), good);
+}
+
+/// ZTX-0030: the payment and not its form alone, against the chain's own two limits, before anything is proven; the record's
+/// occupancy at a retry, a fee payee added there at the dearest row; what fits is named and the payment never changed.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_fit_payment_at_the_boundary() {
+    let form = |legs: u8, wide: u8, env: u8| {
+        Some(format!(
+            "legs-{legs}.bounds-2-{wide}.audited.envelopes-{env}"
+        ))
+    };
+    let rows = || {
+        vec![
+            row(ENTRY, "zether", form(2, 0, 0), 10_000_000, Some(4_000_000)),
+            row(ENTRY, "zether", form(3, 1, 0), 14_000_000, Some(6_000_000)),
+            row(ENTRY, "zether", form(2, 0, 1), 13_000_000, Some(4_100_000)),
+            row(ENTRY, "zether.point-held", None, 500_000, Some(10_000)),
+        ]
+    };
+    let t = T::over(1, Class::Named, Policy::Failover, rows()).await;
+    let block = |t: &T, n| t.all(|c| c.lock().unwrap().block_gas_limit = n);
+    let limits = |e: SdkError| match e {
+        SdkError::TxExceedsChainLimit(f) => *f,
+        e => panic!("{e:?}"),
+    };
+    // both receivers' points written: two million less
+    t.all(|c| {
+        fund(c, SELLER, 2, 3);
+        fund(c, TAX, 2, 3);
+    });
+    block(&t, 9_300_000);
+    let r = t.pay("held");
+    let v = t.review(&r).await.unwrap();
+    let new = T::over(1, Class::Named, Policy::Failover, rows()).await;
+    block(&new, 9_300_000);
+    let f = limits(new.review(&new.pay("new")).await.unwrap_err());
+    assert_eq!(
+        (f.block_gas_limit, f.regular_cap),
+        (9_300_000, Some(1 << 24))
+    );
+    assert!(f.total_gas > 10_000_000 && f.fits.is_empty(), "{f:?}");
+    // rolled over: the points deleted, the counter as it was; a retry is decided from the record and asks nothing of them
+    let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+    t.all(|c| {
+        for a in [SELLER, TAX] {
+            for i in [2, 3] {
+                put(c, TOKEN, &add(&account(a), i), &[0; 32]);
+            }
+        }
+    });
+    t.forget();
+    let v = t.review(&r).await.unwrap();
+    t.prepare(&r, &v.confirm).await.unwrap();
+    assert_eq!(t.about(SELLER), 0);
+    // the node's own refusal: read again, and refused before a proof
+    t.refused(&op, "TX_EXCEEDS_CHAIN_LIMIT").await;
+    let f = limits(t.review(&r).await.unwrap_err());
+    assert!(f.total_gas > f.block_gas_limit);
+    // the regular cap, apart from the block's limit
+    let mut p = t.profile.clone();
+    p.tx_gas_cap = Some(5_500_000);
+    let s = open(p, MemoryStore::new()).await;
+    let import = ImportWords {
+        label: "main".into(),
+        words: sec(REPO),
+        vault_passphrase: sec(PASS),
+    };
+    let seed = s.vault().import_words(import).await.unwrap().id;
+    let t = T { s, seed, ..t };
+    block(&t, 60_000_000);
+    let mut r = t.pay("cap");
+    assert_eq!(code(t.review(&r).await), "Ok");
+    r.hidden_fee = fee(RELAYER, "5");
+    let f = limits(t.review(&r).await.unwrap_err());
+    assert_eq!(f.fits, [TaxFitOffer::WithoutHiddenFee]);
+    assert!(f.regular_gas > 5_500_000 && f.total_gas < 60_000_000);
+    // an envelope over the block's limit
+    t.all(|c| publish(c, SELLER, &[1], SELLER));
+    let mut r = t.pay("env");
+    r.reference = sealed(ZetherTaxSeal::Payee);
+    block(&t, 11_500_000);
+    let f = limits(t.review(&r).await.unwrap_err());
+    assert_eq!(f.fits, [TaxFitOffer::WithoutEnvelope]);
+}

@@ -137,6 +137,10 @@ struct State {
     /// not said), and not written again
     #[serde(default, rename = "pops", skip_serializing)]
     _pops: std::collections::BTreeMap<String, String>,
+    /// a taxed payment's kept build read by the caller's id of the payment (PTX-0043): public data; one that is lost is read
+    /// again. Dropped from an import: what a payment is encrypted to comes from this SDK's own reads alone
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    tax: std::collections::BTreeMap<String, Value>,
 }
 
 /// A registration's parts that outlive the process that signed them (ZAP-0054 as ruled; merged-tree review M1): never a
@@ -165,6 +169,10 @@ pub(crate) struct KeptProof {
     pub keys: String,
     pub proof: String,
 }
+
+/// The kept build reads past which those give way whose payment has no operation that may still land.
+#[cfg(feature = "zether")]
+const TAX_MAX: usize = 64;
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
 /// what no operation call could load.
@@ -291,6 +299,47 @@ pub(crate) async fn keep_registration(
         if r != KeptRegistration::default() {
             st.registrations.insert(key.to_owned(), r);
         }
+    })
+    .await
+}
+
+/// The kept build read of the taxed payment `payment`, if any.
+#[cfg(feature = "zether")]
+pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, SdkError> {
+    Ok(load(sdk).await?.1.tax.get(payment).cloned())
+}
+
+/// Every kept build read, by its payment.
+#[cfg(feature = "zether")]
+pub(crate) async fn kept_taxes(
+    sdk: &Sdk,
+) -> Result<std::collections::BTreeMap<String, Value>, SdkError> {
+    Ok(load(sdk).await?.1.tax)
+}
+
+/// Keeps `read` for the taxed payment `payment`. Past [`TAX_MAX`] the payments with no live operation give way first; one that
+/// may still land is never forgotten, or its next build would be a second payment.
+#[cfg(feature = "zether")]
+pub(crate) async fn keep_tax(sdk: &Sdk, payment: &str, read: &Value) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        let salt = |r: &Row| Some(r.message.get("args")?.get("salt")?.to_string());
+        let live: Vec<String> = st
+            .ops
+            .iter()
+            .filter(|r| !r.terminal())
+            .filter_map(salt)
+            .collect();
+        while st.tax.len() >= TAX_MAX && !st.tax.contains_key(payment) {
+            let ended = st.tax.iter().find(|(_, v)| {
+                let v = v.to_string();
+                !live.iter().any(|s| v.contains(s.as_str()))
+            });
+            let Some(k) = ended.map(|(k, _)| k.clone()) else {
+                break;
+            };
+            st.tax.remove(&k);
+        }
+        st.tax.insert(payment.to_owned(), read.clone());
     })
     .await
 }

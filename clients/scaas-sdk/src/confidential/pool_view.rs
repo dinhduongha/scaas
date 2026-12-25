@@ -13,7 +13,7 @@ use super::pool_notes::{
 };
 use super::pool_receive::{facts, index, issue};
 use super::pool_store::{Scope, Shelf};
-use super::words::{be, code_within, held_at, map_slot, word, PURPOSE, W};
+use super::words::{add, be, code_within, held_at, map_slot, word, PURPOSE, W};
 use crate::op::{evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -67,6 +67,9 @@ pub struct ZetherAnonViewExport {
     pub issues: bool,
     /// what each registered version is for, a shared or a full key's (none for one version's)
     pub versions: Vec<(u64, ZetherAnonVersionUse)>,
+    /// one version's export while it is the last published (ZTX-0004): the key also opens the envelopes of taxed payments to
+    /// this UA on every other token, until another version is published after it
+    pub taxed_envelopes: bool,
 }
 
 /// What the user is shown of an import.
@@ -147,16 +150,21 @@ fn named(sdk: &Sdk, s: &ZetherAnonViewScope) -> Result<(W, W, [u8; 20]), SdkErro
     Ok((w(&s.ua)?, w(&profile.chain_uid)?, token))
 }
 
-/// The registry's `kemPkHash` of the UA's `version` at the final block: the one word a per-version export needs, no list
-/// read.
-async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<W, SdkError> {
+/// The registry's `kemPkHash` of the UA's `version` at the final block, and whether it is the last published: what a
+/// per-version export needs, no list read.
+async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<(W, bool), SdkError> {
     let (profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
     let read = pool.read_at_block(final_block(&profile), PURPOSE, |at| async move {
         let (held, _) = held_at(p, &at, reg, &ua).await?;
-        let of = map_slot(&be(1), &map_slot(&ua, &be(28)));
-        word(p, &at, held, &map_slot(&be(version), &of)).await
+        let of = |slot| map_slot(&be(1), &map_slot(&ua, &be(slot)));
+        let hash = word(p, &at, held, &map_slot(&be(version), &of(28))).await?;
+        // the version list's length, then its last element, a word each
+        let n = alloy::primitives::U256::from_be_bytes(word(p, &at, held, &of(29)).await?);
+        let last = u64::try_from(n).unwrap_or(0).saturating_sub(1);
+        let last = add(&scaas_ua::keccak256(&of(29)), last);
+        Ok((hash, word(p, &at, held, &last).await? == be(version)))
     });
     Ok(read.await?.value)
 }
@@ -187,6 +195,8 @@ async fn zether_y(sdk: &Sdk, chain: &str, ua: W) -> Result<Option<Vec<u8>>, SdkE
 struct Export {
     body: Value,
     versions: Vec<(u64, ZetherAnonVersionUse)>,
+    /// the one version exported is the last published
+    taxed: bool,
 }
 
 /// ZAP-0087's checks before an export, and its body: a version of `h`'s seed registered (`KemKeyNotOwn`), every listed
@@ -200,12 +210,14 @@ async fn export_body<H: Door>(
 ) -> Result<Export, SdkError> {
     let (ua, chain_uid, token) = named(sdk, s)?;
     let own = |v: u64, hash: &W| h.kem_pk_hash(v).is_ok_and(|k| k == *hash);
-    let mut versions = vec![];
+    let (mut versions, mut taxed) = (vec![], false);
     match s.version {
         Some(v) => {
-            if !own(v, &version_hash(sdk, &s.chain, ua, v).await?) {
+            let (hash, last) = version_hash(sdk, &s.chain, ua, v).await?;
+            if !own(v, &hash) {
                 return Err(SdkError::KemKeyNotOwn);
             }
+            taxed = last;
         }
         None => {
             let f = facts(sdk, &s.chain, ua, token).await?;
@@ -231,7 +243,11 @@ async fn export_body<H: Door>(
     if let Some(k) = known.filter(|_| s.version.is_none()) {
         out.insert("knownVersions".into(), json!(k));
     }
-    Ok(Export { body, versions })
+    Ok(Export {
+        body,
+        versions,
+        taxed,
+    })
 }
 
 /// The terms of the export `e` on the door `h`, and its bytes for the `check` confirmed.
@@ -250,6 +266,7 @@ fn finish(
         check: check.ok_or(SdkError::Internal)?.to_owned(),
         issues: issues.ok_or(SdkError::Internal)?,
         versions: e.versions,
+        taxed_envelopes: e.taxed,
     };
     let bytes = match confirmed {
         Some(c) => {
@@ -408,7 +425,7 @@ async fn request(
             if version != own || !v.carries(own) {
                 return Err(SdkError::KemVersionDedicated);
             }
-            version_hash(sdk, &v.scope.chain, v.ua, version).await?
+            version_hash(sdk, &v.scope.chain, v.ua, version).await?.0
         }
         None => {
             let f = facts(sdk, &v.scope.chain, v.ua, v.token).await?;

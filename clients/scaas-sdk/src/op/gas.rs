@@ -880,6 +880,36 @@ pub(crate) fn quoted(
     Ok(Some(with_calldata(g, r, len, &tx, from)))
 }
 
+/// The measured `(regular, regular + state)` gas of a key whose unsigned calldata is `len` bytes: the parts of [`quoted`]'s figure
+/// without its margin, for a decision that is no gas limit. `None`: a part without a row; `GasCountUnknown` as [`lookup_by`].
+#[cfg(feature = "zether")]
+pub(crate) fn measured(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    key: (&str, &str, u16, bool),
+    len: usize,
+    op: &OpGas,
+) -> Result<Option<(u64, u64)>, SdkError> {
+    let part = |regular| {
+        let g = lookup_in(chain, opt_in, tables, None, key, op, regular)?;
+        Ok::<_, SdkError>(g.map(|(g, _)| g))
+    };
+    let (Some(regular), Some(total), Some(tx)) =
+        (part(true)?, part(false)?, tx_gas(chain, opt_in, tables))
+    else {
+        return Ok(None);
+    };
+    let bytes = u64::try_from(len).unwrap_or(u64::MAX);
+    let own = bytes
+        .saturating_mul(tx.per_byte)
+        .saturating_add(tx.intrinsic);
+    Ok(Some((
+        regular.min(total).saturating_add(own),
+        total.saturating_add(own),
+    )))
+}
+
 /// [`quoted`] of a key whose rows are told apart by variant (ZAP-0078 "The row's key"): the figure of the one of `variants`,
 /// the dearest where several may run (each part by its own largest). The first writes the most: without its row nothing
 /// bounds a state the quote does not read, and only the app's figure stands. None: a key without a variant.

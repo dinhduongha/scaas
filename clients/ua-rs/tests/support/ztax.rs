@@ -172,6 +172,7 @@ impl World {
         let mut v = self.location(&self.alice);
         v["account"] = a["account"].clone();
         v["accountData"] = a["accountData"].clone();
+        (v["tableBits"], v["boundBits"]) = (json!(18), json!(20));
         v
     }
     pub fn token(&self) -> [u8; 20] {

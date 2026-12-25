@@ -119,6 +119,55 @@ pub(crate) async fn code_within(
     Ok(c.to_vec())
 }
 
+#[cfg(feature = "zether")]
+/// A `bytes` value's `(slot, word)`s in zether-prover `state`'s form: its length slot, then its data slots.
+pub(crate) type Words = Vec<(W, W)>;
+
+/// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
+/// before any of its data slots is read.
+#[cfg(feature = "zether")]
+pub(crate) const BYTES_MAX: u64 = 1 << 14;
+
+#[cfg(feature = "zether")]
+/// The words of the `bytes` at `slot` of `who`.
+pub(crate) async fn bytes_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    who: Address,
+    slot: W,
+) -> Result<Words, ReadError> {
+    let len = word(pool, at, who, &slot).await?;
+    let mut out = vec![(slot, len)];
+    if len[31] & 1 == 1 {
+        let n = u64::try_from(alloy::primitives::U256::from_be_bytes(len))
+            .map(|x| x / 2)
+            .ok()
+            .filter(|n| *n <= BYTES_MAX)
+            .ok_or_else(|| crate::line::malformed(at, "a bytes value past the read's bound"))?;
+        let data = scaas_ua::keccak256(&slot);
+        for i in 0..n.div_ceil(32) {
+            let s = add(&data, i);
+            out.push((s, word(pool, at, who, &s).await?));
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(feature = "zether")]
+/// The code at the pointer in the low 20 bytes of `w` (none: a zero pointer).
+pub(crate) async fn pointed(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    w: &W,
+) -> Result<Option<Vec<u8>>, ReadError> {
+    let a = Address::from_slice(&w[12..]);
+    Ok(if a.is_zero() {
+        None
+    } else {
+        Some(code_within(pool, at, a, BYTES_MAX as usize + 1).await?)
+    })
+}
+
 /// Where kind `kind`'s list lives on `reg`'s line (`kindHome(kind)`, CTR-UA-0029: a kind's list is in its home), else `reg`
 /// (no home, or a registry without the view). Only the Zether reading layer reads it.
 #[cfg(feature = "zether")]

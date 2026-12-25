@@ -108,6 +108,31 @@ async fn view_handle_call_table() {
     assert!(t.sent(0).await.is_empty());
 }
 
+/// ZTX-0004: a version dedicated to a token and published last also opens the envelopes of taxed payments on every other token:
+/// the seller is told so where it dedicates it and where it exports its key; a version published after it ends that.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_dedicated_version_notice() {
+    let t = R::new().await;
+    let api = t.api();
+    let notice = |v| {
+        let api = api.clone();
+        let s = scope(&t, IN, Some(v));
+        async move {
+            let r = api.zether_anon_view_key_terms(s, None).await;
+            r.unwrap().taxed_envelopes
+        }
+    };
+    t.lists(&t.c, &[1, 7]);
+    let req = || t.req(1);
+    let v = api.zether_anon_dedications_confirm(req(), vec![t.entry(7)]);
+    assert_eq!(v.await.unwrap().taxed_envelopes, Some(7));
+    assert_eq!((notice(7).await, notice(1).await), (true, false));
+    t.lists(&t.c, &[1, 7, 9]);
+    let v = api.zether_anon_dedications_confirm(req(), vec![]);
+    assert_eq!(v.await.unwrap().taxed_envelopes, None, "9 is shared");
+    assert_eq!((notice(7).await, notice(9).await), (false, true));
+}
+
 /// ZAP-0087 (verdict Z-1): without the comparison of `check` a handle scans, and neither issues nor exports; another
 /// value confirms nothing. The nodes' notice comes before the first read.
 #[tokio::test(flavor = "multi_thread")]

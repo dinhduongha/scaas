@@ -33,6 +33,8 @@ use crate::dex::*;
 #[cfg(feature = "evm")]
 use crate::op::*;
 use crate::platform::*;
+#[cfg(feature = "zether")]
+use crate::tax::invoice::*;
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;

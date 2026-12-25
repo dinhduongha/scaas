@@ -980,6 +980,14 @@ The wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and
 
 ## Group ZE — L4: the SDK, and the node
 
+**Built (2026-12-25, branch `zether-l4-side`):** Tasks Z20 to Z22 and Z24's gas rows, in `src/confidential/zether_tax*.rs`, their tests
+in `zether_tax_tests.rs` under the names below where a case is the same. Two choices of form. The confirmation is a word over
+the review (`zether_tax_review`), so a changed value, a paid reference or another tax account needs no flag of its own. The
+modules `tax/{mod,invoice,terms,fit}.rs` are the PQZ round's, taken from `pqz-pool-l4-build` before it is in `dev`; the second
+of the two branches to merge keeps the PQZ round's fuller files and this one's `zether` gates. **Waits:** Task Z23, for the fee
+decision of the PQZ plan (the node round, owner 2026-12-24); the six setters of Task Z21; the rows of a credit to an account
+written before (a forge run beside `test_sdkGas_payWithTax`).
+
 A task of this group or of Group PE that adds an `SdkError` name regenerates `SDK/bindings/*/generated/` in its
 commit, for each language of `SDK/bindings/langs`.
 

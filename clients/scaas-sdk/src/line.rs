@@ -240,7 +240,7 @@ pub(crate) async fn call_at(
 }
 
 /// One view call `c` on `to` at the read's block; an answer that does not decode is the endpoint's failure.
-async fn view_at<C: SolCall>(
+pub(crate) async fn view_at<C: SolCall>(
     pool: &EvmPool,
     at: &At,
     to: Address,

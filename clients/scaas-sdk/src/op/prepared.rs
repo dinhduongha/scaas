@@ -326,18 +326,18 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
-    // zether-tax Z13 (ZTX-0020), pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet
-    // (`surface::PLANNED`)
-    ("mtxConfidentialPayWithTax", &["zether"]),
+    // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["pqz"]),
     // zether-pool-tax P10 (ZPX-0010): the taxed payment from the pool, no SDK entry point yet
     ("mtxPoolPayWithTax", &["zether"]),
 ];
 
-/// The Zether pool's entries whose reference rows are keyed by variant (ZAP-0078 "The row's key"), each a fresh lane's alone: a
-/// pool's nonce is no envelope lane. `confidential::pool_gas` picks the variant.
+/// The entries whose reference rows are keyed by variant (ZAP-0078 "The row's key"), each a fresh lane's alone: the Zether
+/// pool's, whose nonce is no envelope lane (`confidential::pool_gas` picks the variant), and the taxed payment from a
+/// Zether balance (`confidential::zether_tax_fit`).
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
+    ("mtxConfidentialPayWithTax", &["zether"]),
     ("mtxPoolDepositPublic", &["zether"]),
     ("mtxPoolDepositHidden", &["zether"]),
     ("mtxPoolRagequit", &["zether"]),
@@ -630,6 +630,17 @@ impl Reads {
     pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
         self.door = Some(door);
         self
+    }
+
+    /// The chain's limits as [`Self::with_quote`] read them.
+    #[cfg(feature = "zether")]
+    pub(crate) fn limits(
+        &self,
+        sdk: &Sdk,
+        chain_profile: &crate::ChainProfile,
+    ) -> Result<super::quote::Limits, SdkError> {
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        Ok(q.limits(sdk, chain_profile))
     }
 
     /// The lane's next nonce read (`None`: no lane was asked).

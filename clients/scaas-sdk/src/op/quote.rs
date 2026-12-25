@@ -585,7 +585,26 @@ pub(crate) async fn quote_inputs(
     })
 }
 
+/// A chain's own limits on one transaction (EIP-8037, EIP-7825), as one read gave them, and the verifiers it runs.
+#[cfg(feature = "zether")]
+pub(crate) struct Limits {
+    /// on regular gas; `None`: the chain and the SDK's own `Limits` name none
+    pub regular: Option<u64>,
+    /// on regular and state gas together
+    pub block: u64,
+    pub precompiled: Vec<u16>,
+}
+
 impl QuoteInputs {
+    #[cfg(feature = "zether")]
+    pub(crate) fn limits(&self, sdk: &Sdk, chain_profile: &crate::ChainProfile) -> Limits {
+        Limits {
+            regular: regular_cap(&sdk.limits, chain_profile),
+            block: self.block_limit,
+            precompiled: self.precompiled.clone(),
+        }
+    }
+
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
     /// (rounded up) above it; 0 without probes.
     fn l1_of(&self, n: usize) -> U256 {

@@ -25,8 +25,8 @@
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
 use super::words::{
-    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
-    PURPOSE, W,
+    add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
+    CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
@@ -126,9 +126,6 @@ const RECORDS: u64 = 0;
 const GROUP_KINDS: [u16; 6] = [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121];
 const PAY_KEM_HASH: u64 = 28;
 const PAY_KEM_LIST: u64 = 29;
-/// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
-/// before any of its data slots is read.
-const BYTES_MAX: u64 = 1 << 14;
 /// A delivery record's code (ZAP-0011, ZAP-0055): SSTORE2's STOP, the scheme byte, `kemCt` and `sealedNote`; under `CREATOR`
 /// the creator memo after them. Any other length is no record the contract wrote.
 const DELIVERY_LEN: usize = 2 + 1_600 + 93;
@@ -190,9 +187,6 @@ pub(super) fn zslot(label: &str, key: Option<&W>) -> Result<W, SdkError> {
     Ok(key.map_or(base, |k| add(&map_slot(k, &base), r.2)))
 }
 
-/// A `bytes` value's `(slot, word)`s in zether-prover `state`'s form: its length slot, then its data slots.
-pub(crate) type Words = Vec<(W, W)>;
-
 /// A hidden deposit's transfer at its `entryRef` (ZAP-0053 (1), CTR-ZTH-0095): `entries[ref]`, `entryPtrs[ref]`,
 /// the two words of its auditor (`entryAuditorMeta[ref]`, `entryAuditorUA[ref]`, ABS-0008), that auditor's key, and on a pointer
 /// its code and `memos[ref]`.
@@ -238,40 +232,6 @@ impl CreditWords {
             }
         }
     }
-}
-
-/// The words of the `bytes` at `slot` of `who`.
-async fn bytes_at(
-    pool: &EvmPool,
-    at: &ReadAt<B256>,
-    who: Address,
-    slot: W,
-) -> Result<Words, ReadError> {
-    let len = word(pool, at, who, &slot).await?;
-    let mut out = vec![(slot, len)];
-    if len[31] & 1 == 1 {
-        let n = u64::try_from(alloy::primitives::U256::from_be_bytes(len))
-            .map(|x| x / 2)
-            .ok()
-            .filter(|n| *n <= BYTES_MAX)
-            .ok_or_else(|| malformed(at, "a bytes value past the read's bound"))?;
-        let data = scaas_ua::keccak256(&slot);
-        for i in 0..n.div_ceil(32) {
-            let s = add(&data, i);
-            out.push((s, word(pool, at, who, &s).await?));
-        }
-    }
-    Ok(out)
-}
-
-/// The code at the pointer in the low 20 bytes of `w` (none: a zero pointer).
-async fn pointed(pool: &EvmPool, at: &ReadAt<B256>, w: &W) -> Result<Option<Vec<u8>>, ReadError> {
-    let a = Address::from_slice(&w[12..]);
-    Ok(if a.is_zero() {
-        None
-    } else {
-        Some(code_within(pool, at, a, BYTES_MAX as usize + 1).await?)
-    })
 }
 
 /// The token's auditor key of `epoch` (CTR-ZTH-0095): its own at its epoch, else the one kept for that epoch.

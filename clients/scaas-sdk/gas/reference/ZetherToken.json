@@ -1215,6 +1215,48 @@
       }
     },
     {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 10283000,
+      "measured": 10282614,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t1,zether_mtxConfidentialPayWithTax_fresh_t1_listed",
+      "regular": {
+        "gas": 4296000,
+        "measured": 4295724,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t1_regular,zether_mtxConfidentialPayWithTax_fresh_t1_listed_regular"
+      },
+      "variant": "legs-2.bounds-2-0.audited.envelopes-0"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 12730000,
+      "measured": 12729430,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t1_c",
+      "regular": {
+        "gas": 4883000,
+        "measured": 4882060,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t1_c_regular"
+      },
+      "variant": "legs-3.bounds-2-0.audited.envelopes-0"
+    },
+    {
+      "entry": "mtxConfidentialPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 20434000,
+      "measured": 20433357,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env2",
+      "regular": {
+        "gas": 7138000,
+        "measured": 7137657,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxConfidentialPayWithTax_fresh_t2_bounds_d_env2_regular"
+      },
+      "variant": "legs-3.bounds-0-3.audited.envelopes-2"
+    },
+    {
       "entry": "mtxPoolDepositHidden",
       "kind": "zether",
       "fresh": true,

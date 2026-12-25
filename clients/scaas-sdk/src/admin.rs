@@ -559,10 +559,12 @@ impl Admin {
                 }
                 let (chain_id, uid) = ids(&sdk, &req.chain)?;
                 let from = from_of(&sdk, &req.signer, "UASetAuditorUA").await?;
-                let m = json!({"token": hex(&token), "auditor": from, "epoch": req.epoch, "chainUid": hex(&uid)});
+                #[cfg(not(feature = "pqz"))]
+                let _ = from;
                 match kind {
                     #[cfg(feature = "pqz")]
                     "pqz" => {
+                        let m = json!({"token": hex(&token), "auditor": from, "epoch": req.epoch, "chainUid": hex(&uid)});
                         let td = scaas_ua::wallet::scaas_typed_data(
                             "AuditorConsent",
                             Some(crate::op::domain_name(kind)?),

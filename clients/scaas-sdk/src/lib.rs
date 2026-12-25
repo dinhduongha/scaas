@@ -104,6 +104,7 @@ pub mod surface;
 #[cfg(feature = "sync-api")]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod sync_cpp;
+pub mod tax;
 pub(crate) mod text;
 #[cfg(feature = "user-profile")]
 pub mod user_profile;

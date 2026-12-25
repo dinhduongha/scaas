@@ -297,7 +297,8 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
     let debit = |l: &[&str]| has(LOC) || has(ACCT) || has(DEBIT) || has(BSGS) || has(l);
     match cmd {
         "balance" | "pendingBalance" => has(LOC) || has(ACCT) || has(BSGS),
-        "checkBalance" => has(LOC) || has(ACCT) || field == "cacheBox",
+        // the bounds are a debit's ([`debit`]): the box alone answers the command itself
+        "checkBalance" => has(LOC) || has(ACCT) || has(BSGS) || field == "cacheBox",
         "proveTransfer" => debit(&["yTo", "amount"]) || has(NAMED),
         "proveTransferMulti" => {
             debit(&[
@@ -1686,7 +1687,7 @@ fn balance_of(p: &Prepared, a: &Account, k: &ZetherKey<B>) -> R<u64> {
 
 /// zether-pool L3 Task 16: the debited account and its balance for a builder outside this module (the pool deposit's
 /// transfer, whose two steps `ua-rs`'s facade runs around the statement digest): `p` prepared as `checkBalance` (the
-/// location, the account words, the cache box), the balance as a debit's ([`run`]'s). Never returned to a caller of a
+/// location, the account words, the cache box, the BSGS bounds), the balance as a debit's ([`run`]'s). Never returned to a caller of a
 /// command.
 pub fn debit(p: &Prepared, k: &ZetherKey<B>) -> R<(Account, u64)> {
     let a = match (&p.account, p.cmd) {

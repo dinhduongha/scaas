@@ -460,6 +460,36 @@ A token without a list resolves to its shared auditor.
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
 
+**The Zether payment with a hidden tax** (BUILT, UNAUDITED; [CTR-ZTH-0054](../decisions/CTR-ZTH-0054.md), rules ZTX-0003 to
+ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md); plan Tasks Z20 to Z22;
+`src/confidential/zether_tax*.rs`, `src/tax/`), from the balance of a token of kind 10 or 11.
+
+- **Two calls make a payment.** `zether_tax_review` answers everything the person is to see (the net, the tax, the class with
+  its bounds, the hidden fee, the tax account, the auditor, each envelope's reader and key version, `warning.paid`,
+  `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
+  that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
+- **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
+  `TAX_READ_UNVERIFIED`. It is made once for a payment, under the caller's id `payment`, and kept with it in `sdk.state` (an
+  import drops it). It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
+  relayer), and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers' accounts in the
+  first read. What changed is in `changes` until it is confirmed. A refusal that a whole new read does not explain ends the
+  payment, `TaxRefusalStands`. A verifier's refusal counts where the proof holds over the record's own statement.
+- **One payment, once:** a later build takes the nonce of the first, `PaymentLanded` once it is spent. `RollOverNeeded`: the
+  received, not rolled-over amount covers what the balance does not.
+- **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
+  `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
+  measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
+  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; the two saving rows are not
+  measured yet, so every credit counts as a first one.
+- **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked;
+  `zether_tax_invoice_check` gives the buyer the signature's verdict before anything is read (`QrSignatureInvalid`).
+  `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
+  `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
+  one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
+  (ZTX-0004).
+- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); the same payment from the
+  pool; a landing against a real chain (CI's anvil job).
+
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
 code and `psid` first, a token of another set `PqzSetMismatch` with no account word read; then the account's slots, `sendCounter`,

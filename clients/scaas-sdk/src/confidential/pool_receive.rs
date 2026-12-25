@@ -974,6 +974,9 @@ pub(super) async fn listed_of(
 pub struct ZetherAnonVersions {
     pub versions: Vec<(u64, ZetherAnonVersionUse)>,
     pub notice: ZetherAnonPaymentNotice,
+    /// the last published version where it is a token's own (ZTX-0004): until a shared one is published after it, whoever is
+    /// given its key also reads `payNo` in the envelopes of taxed payments on every other token
+    pub taxed_envelopes: Option<u64>,
 }
 
 async fn versions(me: &Me<'_>) -> Result<ZetherAnonVersions, SdkError> {
@@ -989,8 +992,18 @@ async fn versions(me: &Me<'_>) -> Result<ZetherAnonVersions, SdkError> {
         versions: f.order,
         points: BTreeMap::new(),
     };
+    let versions = dedications::held(&me.ua_at, &me.h).await?.uses(&uid, &l);
+    let own = |(_, u): &&(u64, ZetherAnonVersionUse)| {
+        matches!(
+            u,
+            ZetherAnonVersionUse::Dedicated { .. } | ZetherAnonVersionUse::DedicatedElsewhere
+        )
+    };
+    let last = l.versions.last();
+    let last = versions.iter().find(|(v, _)| Some(v) == last);
     Ok(ZetherAnonVersions {
-        versions: dedications::held(&me.ua_at, &me.h).await?.uses(&uid, &l),
+        taxed_envelopes: last.filter(own).map(|(v, _)| *v),
+        versions,
         notice: dedications::payment_notice(f.count, f.latest, &pending),
     })
 }

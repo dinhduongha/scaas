@@ -71,6 +71,14 @@ mod verdict;
 pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;
+#[cfg(feature = "zether")]
+mod zether_tax;
+#[cfg(feature = "zether")]
+mod zether_tax_fit;
+#[cfg(feature = "zether")]
+mod zether_tax_read;
+#[cfg(feature = "zether")]
+mod zether_tax_seller;
 
 #[cfg(feature = "pqz")]
 pub use pqz::*;
@@ -84,6 +92,12 @@ pub(crate) use verdict::request as verdict_of;
 pub use verdict::PqzVerdictRequest;
 #[cfg(feature = "zether")]
 pub use zether::*;
+#[cfg(feature = "zether")]
+pub use zether_tax::*;
+#[cfg(feature = "zether")]
+pub use zether_tax_read::ZetherTaxChange;
+#[cfg(feature = "zether")]
+pub use zether_tax_seller::*;
 
 #[cfg(feature = "zether")]
 use crate::vault::OpenSeed;
@@ -272,7 +286,7 @@ impl Confidential {
 /// verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 7] = [
+    const SOURCES: [(&str, &str); 10] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
@@ -280,6 +294,9 @@ mod order {
         ("verdict.rs", include_str!("verdict.rs")),
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),
+        ("zether_tax.rs", include_str!("zether_tax.rs")),
+        ("zether_tax_read.rs", include_str!("zether_tax_read.rs")),
+        ("zether_tax_seller.rs", include_str!("zether_tax_seller.rs")),
     ];
     const FACADE: [&str; 6] = [
         "call(&sdk, key",

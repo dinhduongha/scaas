@@ -103,7 +103,7 @@ pub struct ZetherBuildRead<'a> {
 /// The sender's side of a payment beside [`TaxPayment`].
 #[derive(Clone, Copy)]
 pub struct ZetherTaxDebit<'a> {
-    /// The account's raw words, as `checkBalance` takes them (the balance box may be left out).
+    /// The account's raw words, as `checkBalance` takes them (the balance box may be left out, then the BSGS bounds count).
     pub account: &'a [u8],
     /// The public fee and who is paid it.
     pub fee: u64,
@@ -654,4 +654,10 @@ impl ZetherKey {
         let p = self.prepared("taxedSent", words)?;
         self.with_key(|k| state::taxed_sent(&p, k, &mut OsRng).map_err(|_| Error::Argument))
     }
+}
+
+/// Whether `proof` holds over `statement`, both a taxed payment's own bytes: the reference verifier's answer, public data only. A
+/// token that refuses such a proof took another value from its state than the statement has.
+pub fn tax_proof_holds(statement: &[u8], proof: &[u8]) -> bool {
+    tax_proof::verify_tax(&Gens::<Bls12381>::wide(), statement, proof).is_ok()
 }

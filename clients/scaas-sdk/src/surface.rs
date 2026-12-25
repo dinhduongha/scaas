@@ -25,8 +25,8 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
 /// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED). The router's six
-/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payments (PTX-0030, ZTX-0020) wait for the SDK
-/// part of their rounds. The router's six ops of the auditor list and its Zether consent (ABS-0003 to ABS-0006) are calls of
+/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the PQZ taxed payment (PTX-0030) wait for the SDK
+/// part of their round. The router's six ops of the auditor list and its Zether consent (ABS-0003 to ABS-0006) are calls of
 /// [`crate::admin`]; their command and binding rows are PLANNED.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
@@ -46,7 +46,6 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetConfTaxAccount", "gov_router"),
     ("UASetConfTaxClass", "gov_router"),
     ("UASetTaxAccountOf", "gov_router"),
-    ("UAZetherPayWithTax", "zether"),
 ];
 
 /// Every typed entry point.
@@ -277,6 +276,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "confidential",
         feature: "zether",
         pairs: &[("UAZetherTransferCompact", "zether")],
+    },
+    EntryPoint {
+        function: "prepare_zether_tax_payment",
+        module: "confidential",
+        feature: "zether",
+        pairs: &[("UAZetherPayWithTax", "zether")],
     },
     EntryPoint {
         function: "prepare_zether_unshield",

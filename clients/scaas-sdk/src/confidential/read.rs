@@ -33,7 +33,7 @@ use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
 use serde_json::{json, Value};
-use zether_prover::state::{LAYOUT, ROOT};
+use zether_prover::state::{LAYOUT, ROOT, TAX_LAYOUT};
 
 /// The Zether kinds (`IOpenFactory.TokenKind`: NORMAL_ZETHER, WRAPPED_ZETHER, NORMAL_ZETHER_REGULATED,
 /// WRAPPED_ZETHER_REGULATED) of the factory record (R5).
@@ -91,7 +91,7 @@ pub(crate) struct Asked {
 
 /// The token's auditor list at the read's block, for what was [`Asked`]; empty on a token created without the list (bit 32).
 #[derive(Debug, Clone, PartialEq, Default)]
-struct RawList {
+pub(super) struct RawList {
     /// the block's timestamp: an entry counts from its `eta` on
     now: u64,
     /// each party, its own auditor, its group's; 0 for none
@@ -109,14 +109,14 @@ pub(crate) enum Level {
 }
 
 /// An auditor on the token's list: its UA and its key.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Auditor {
     pub ua: W,
     pub y: Vec<u8>,
 }
 
 /// The auditors on the token's list at one block, for what was [`Asked`] (ABS-0002, ABS-0003); public data.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Auditors {
     shared: Option<Auditor>,
     /// the entries on the list now
@@ -126,7 +126,7 @@ pub(crate) struct Auditors {
 
 impl Auditors {
     /// `LegKeyMismatch`: an entry on the list whose key is not its UA's.
-    fn new(y_aud: Option<&[u8]>, l: RawList) -> Result<Self, SdkError> {
+    pub(super) fn new(y_aud: Option<&[u8]>, l: RawList) -> Result<Self, SdkError> {
         let ua_of = |y: &[u8]| scaas_ua::derive_ua(ZETHER_UA_KIND, y, false).ok();
         let shared = match y_aud {
             Some(y) => Some(Auditor {
@@ -152,6 +152,20 @@ impl Auditors {
             enabled,
             parties: l.parties,
         })
+    }
+
+    /// The shared auditor's key.
+    pub(super) fn key(&self) -> Option<&[u8]> {
+        self.shared.as_ref().map(|a| a.y.as_slice())
+    }
+
+    /// The auditors by their UAs, the shared one first.
+    pub(super) fn shown(&self) -> String {
+        let one = |a: &Auditor| hex(&a.ua);
+        let shared = self.shared.as_ref().map_or("-".into(), one);
+        let mut list: Vec<String> = self.enabled.iter().map(one).collect();
+        list.sort();
+        format!("{shared} {}", list.join(" ")).trim_end().to_owned()
     }
 
     /// The auditor `ua` when it is on the list now: the shared one, or an entry.
@@ -187,18 +201,19 @@ impl Auditors {
 fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
     LAYOUT
         .iter()
+        .chain(TAX_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or(SdkError::Internal)
 }
 
 /// The namespace slot of `label` (`ROOT + slot`).
-fn ns(label: &str) -> Result<W, SdkError> {
+pub(super) fn ns(label: &str) -> Result<W, SdkError> {
     Ok(add(&ROOT, lay(label)?.0))
 }
 
 /// The byte field `label` of word `w` (its `width` bytes at `byte` from the low end).
-fn field(w: &W, label: &str) -> Result<u64, SdkError> {
+pub(super) fn field(w: &W, label: &str) -> Result<u64, SdkError> {
     let (_, _, byte, width) = lay(label)?;
     let b = w
         .get(32 - byte - width..32 - byte)
@@ -221,7 +236,7 @@ struct Plan {
 }
 
 /// The slots of the token's auditor list (ABS-0003, ABS-0004): the bases of its four mappings.
-struct ListSlots {
+pub(super) struct ListSlots {
     entries: W,
     own: W,
     group: W,
@@ -229,7 +244,7 @@ struct ListSlots {
 }
 
 impl ListSlots {
-    fn new() -> Result<Self, SdkError> {
+    pub(super) fn new() -> Result<Self, SdkError> {
         lay("auditorList")?;
         Ok(ListSlots {
             entries: ns("listedAuditors[V].enabled")?,
@@ -241,7 +256,7 @@ impl ListSlots {
 }
 
 /// A stored point's length word at `slot` and its four data words, read whether it is empty or not.
-async fn point_words(
+pub(super) async fn point_words(
     pool: &EvmPool,
     at: &ReadAt<alloy::primitives::B256>,
     who: Address,
@@ -257,7 +272,7 @@ async fn point_words(
 
 /// The words of ABS-0002's lines for `parties` and of the entries they name, `listed`'s too, at the read's block: public words,
 /// each slot chosen by public ones. Empty on a token without the list.
-async fn auditor_list(
+pub(super) async fn auditor_list(
     pool: &EvmPool,
     at: &ReadAt<alloy::primitives::B256>,
     token: Address,
@@ -354,7 +369,7 @@ async fn fetch(
 }
 
 /// The token's auditor key from `auditorKey`'s length word and its four data words (`None`: empty); `Argument`: another length.
-fn auditor_key(words: &[W]) -> Result<Option<Vec<u8>>, SdkError> {
+pub(super) fn auditor_key(words: &[W]) -> Result<Option<Vec<u8>>, SdkError> {
     match words.split_first() {
         Some((len, _)) if *len == [0; 32] => Ok(None),
         Some((len, d)) if *len == be(POINT_LEN_WORD) && d.len() == POINT_WORDS as usize => {

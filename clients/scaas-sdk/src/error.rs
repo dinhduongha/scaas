@@ -12,6 +12,11 @@ macro_rules! own_codes {
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
         pub enum SdkError {
             $($(#[$m])* $v,)*
+            /// A taxed payment that is not built, by the names of its rule (PTX-0012).
+            Tax(scaas_ua::tax::TaxRefusal),
+            /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+            /// figures, the limits and what fits instead (PTX-0041).
+            TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -27,6 +32,8 @@ macro_rules! own_codes {
             pub fn code(&self) -> &'static str {
                 match self {
                     $(SdkError::$v => stringify!($v),)*
+                    SdkError::Tax(e) => e.name(),
+                    SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                 }
@@ -248,6 +255,32 @@ own_codes! {
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
     NoFreeRelayer,
+    // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
+    /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+    /// expiry or reference salt
+    QrMalformed,
+    /// a payment request whose signature is wrong, or by another than its payee: nothing is built
+    QrSignatureInvalid,
+    /// a payment request past its expiry
+    QrExpired,
+    /// a payment request that names another payer
+    QrPayerMismatch,
+    /// a payment request that names another token or chain than the payment's
+    QrTokenNotAllowed,
+    /// a tax field or a reference on a token that has no live tax class
+    QrFieldUnknown,
+    /// another price than the one a request with a tax amount fixes
+    QrAmountNotAllowed,
+    /// a price that is no whole number of the token's shielded units
+    QrAmountNotScaled,
+    /// a payment request without a signature this wallet could check: built only once the person has confirmed it
+    InvoiceUnsigned,
+    /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+    TaxReadUnconfirmed,
+    /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+    TaxRefusalStands,
+    /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+    RollOverNeeded,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -299,6 +332,12 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
             e => SdkError::Ua(e),
         }
+    }
+}
+
+impl From<scaas_ua::tax::TaxRefusal> for SdkError {
+    fn from(e: scaas_ua::tax::TaxRefusal) -> Self {
+        SdkError::Tax(e)
     }
 }
 

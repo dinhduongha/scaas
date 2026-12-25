@@ -209,7 +209,7 @@ impl R {
         s
     }
 
-    fn req(&self, version: u64) -> ZetherAnonReceiveRequest {
+    pub(crate) fn req(&self, version: u64) -> ZetherAnonReceiveRequest {
         ZetherAnonReceiveRequest {
             seed: self.seed.clone(),
             key: KeyRef::Ua {

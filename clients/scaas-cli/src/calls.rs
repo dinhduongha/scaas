@@ -115,6 +115,14 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "the path-less form's rule over a state the caller holds; no chain read",
     ),
     (
+        "invoice::invoice_offer",
+        "the rule behind a taxed payment's invoice, over a build read; no chain read",
+    ),
+    (
+        "invoice::invoice_payment",
+        "the rule behind `confidential zether-tax-review` with an invoice; no chain read",
+    ),
+    (
         "pqchat_tree::adds_cap",
         "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
@@ -791,6 +799,12 @@ calls! { cx;
     // ---- confidential
     "confidential zether-key" "Confidential::zether_key" {seed: String, account: u32} => js(sdk(cx)?.confidential().zether_key(seed, account).await?);
     "confidential zether-balance" "Confidential::zether_balance" (r: ZetherBalanceRequest) => js(sdk(cx)?.confidential().zether_balance(r).await?);
+    "confidential zether-tax-review" "Confidential::zether_tax_review" {payment: ZetherTaxPayment, reported: Option<String>} => js(sdk(cx)?.confidential().zether_tax_review(payment, reported).await?);
+    "confidential prepare-zether-tax-payment" "Confidential::prepare_zether_tax_payment" {payment: ZetherTaxPayment, confirm: String} @op => sdk(cx)?.confidential().prepare_zether_tax_payment(payment, confirm).await?;
+    "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
+    "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
+    "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) => js(sdk(cx)?.confidential().zether_tax_invoice(r).await?);
+    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: ZetherTaxInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
