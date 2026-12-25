@@ -274,8 +274,10 @@ second mechanism, and the in-memory queue leaves the build.
     `consumed`; an unreadable one puts the row back, no verdict), the deadline, the guard, the simulation.
   - *A row never leased still ends.* Each round a lane takes the chain's `queued` `~gateway` rows whose `valid_until`
     passed and that it may lease (not held, the hint empty or its own label), oldest first, and ends each **through
-    a lease**, after the consumption read: spent, `queued → leased → consumed`; not spent, `queued → leased → dead`
-    "expired before submit"; unreadable, no write, and the row is left for a later round. The store has no step from
+    a lease**, after the consumption read, taken at a block whose own timestamp is past the row's `valid_until`
+    ([NODE-LANE-0009](submit-lanes.md#expiry-read): unspent there, the bytes cannot land): spent, `queued → leased →
+    consumed`; not spent, `queued → leased → dead` "expired before submit"; unreadable, or no such block yet, no
+    write, and the row is left for a later round. The store has no step from
     `queued` to `consumed` for these rows and gets none: the transitions the clients share
     ([job-api.md](job-api.md#states)) stay as they are, and the `queued → leased` compare-and-set makes two lanes
     end one row once. The step sends nothing, so it runs whatever the lane's breaker and its room in flight, apart
@@ -323,7 +325,8 @@ second mechanism, and the in-memory queue leaves the build.
 - **Expiry and cancel.** No gateway route cancels a door row, and none is specified: the door knows no caller to cancel for.
   The subject's cancel is the contract's (`cancelMetaNonce`, [job-api.md](job-api.md#cancel)), and the lane's consumption
   check then ends the row ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)). A `queued` or `leased` row whose `valid_until`
-  passed is `dead`, "expired before submit", after the consumption read (a spent nonce is `consumed`, [the lease](#door-lease)):
+  passed is `dead`, "expired before submit", after the consumption read at a block past that deadline
+  ([NODE-LANE-0009](submit-lanes.md#expiry-read); a spent nonce is `consumed`, [the lease](#door-lease)):
   no transaction of this node can land for it, since it was never journaled or a receipt took its outer nonce
   ([in flight](#door-in-flight)). A
   `signed` or `broadcast` row is never `dead` by the clock: its nonce is gap-filled and the row stays `broadcast`; it is
@@ -351,7 +354,8 @@ door row and `404` for a row of another origin; a pulled job is unchanged; a row
 row put back is offered behind the rows that entered `queued` before it; an expired row that was never leased ends, `consumed`
 when its nonce is spent, through a lease, the shared transitions unchanged; one chain at its cap leaves another chain's
 door open; a row whose re-fill is refused stays `broadcast` and is `mined` when its first transaction lands; a replaced
-row whose first hash landed before a restart is settled by that hash.
+row whose first hash landed before a restart is settled by that hash; an expired row is not ended while the chain's
+newest block is not past its deadline.
 
 <a id="NODE-GW-0009"></a>**NODE-GW-0009** — **Door A takes the six signed `PqChat` topic records** (owner 2026-11-27,
 [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3: a topic write is relayed by default, fee 0 allowed; BUILT, UNAUDITED). `POST /v1/op`

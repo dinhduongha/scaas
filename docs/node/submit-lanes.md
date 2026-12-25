@@ -595,7 +595,13 @@ bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on E
 gap-filler ([NODE-LANE-0004](#NODE-LANE-0004)). A pool job's read is its wire row's, chosen by that row before any bump
 decision whatever `meta` holds, and the job changes state only at its nonce's settlement
 ([NODE-JOB-0030](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
-round. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
+round. <a id="expiry-read"></a>**An expired job's end is read past its deadline** (controller call 2026-12-26; **SPECIFIED**: built with
+row M-13 of the node round's part-1 review, and for door rows with [NODE-GW-0011](gateway.md#door-lease); until then a lane
+compares the deadline with its own clock and reads at the latest block): a job is ended `dead` for expiry only after a
+consumption read answered at a block whose own timestamp is past the job's `validUntil`. The contract refuses the bytes
+in every later block, so a nonce unspent at that block cannot be spent by them: `dead` is then true, and a nonce spent
+there is `consumed`. While the chain has no such block the job waits a round, whatever the node's clock says. A
+reorganisation past that block is the chain's finality rule, not this one. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
 intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per reverted receipt. An unsigned pool job has no
