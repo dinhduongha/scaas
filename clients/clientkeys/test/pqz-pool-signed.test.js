@@ -307,6 +307,49 @@ test("requestId covers every bound field and no authentication field; the refusa
   assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...op, entry: "mtxPoolRagequit" } }), refused);
 });
 
+/// VS-0007: an authentication with nothing in it is refused whatever its spelling, as ua-rs refuses it on the encoded tuple.
+test("an empty authentication is refused in any key order", () => {
+  for (const { name, auth, request } of read(SETS[1], "typed-signer.json").verifyWire)
+    for (const none of [
+      { keyData: "0x", signature: "0x", members: [] },
+      { members: [], signature: "0x", keyData: "0x" },
+    ])
+      assert.throws(() => pqzVerifyRequestAbi({ ...request, [auth]: none }), { code: "Argument" }, name);
+});
+
+/// VS-0005: 16 slots at each level; VS-0007: every integer within its declared type.
+test("a request over a slot bound or an integer's type is refused", () => {
+  const refused = { code: "Argument" };
+  const by = Object.fromEntries(read(SETS[1], "typed-signer.json").verifyWire.map((r) => [r.name, r]));
+  const { auth, request } = by.mtxPoolDepositComplete;
+  const inner = { index: 1, sig: "0x01" };
+  const slot = { index: 1, members: [], sig: "0x01" };
+  const signed = (members) => ({ ...request, [auth]: { ...request[auth], members } });
+  for (const [n, call] of [
+    [16, assert.doesNotThrow],
+    [17, (f, what) => assert.throws(f, refused, what)],
+  ]) {
+    call(() => pqzVerifyRequestAbi(signed(Array(n).fill(slot))), `${n} slots`);
+    call(() => pqzVerifyRequestAbi(signed([{ ...slot, members: Array(n).fill(inner) }])), `${n} inner slots`);
+  }
+  const exit = by.mtxPoolRagequit.request;
+  const payout = (v) => ({
+    ...exit,
+    op: { ...exit.op, args: { ...exit.op.args, r: { ...exit.op.args.r, payout: v } } },
+  });
+  for (const [bits, at] of [
+    [8, payout],
+    [32, (v) => ({ ...exit, pqzVerifierEpoch: v })],
+    [64, (v) => ({ ...exit, expiresAt: v })],
+    [256, (v) => ({ ...exit, chainId: v })],
+  ]) {
+    const top = 2n ** BigInt(bits);
+    assert.doesNotThrow(() => pqzVerifyRequestId(at((top - 1n).toString())), `uint${bits}: its largest`);
+    for (const v of [top.toString(), "-1", "", " 1"])
+      assert.throws(() => pqzVerifyRequestId(at(v)), refused, `uint${bits}: ${v}`);
+  }
+});
+
 const WIRE = [
   ...["Single", "SingleCompact", "", "Compact"].map((x) => [`mtxConfidentialTransfer${x}`, "pqzAuth"]),
   ["mtxConfidentialPayWithTax", "pqzAuth"],

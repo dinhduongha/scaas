@@ -8,7 +8,7 @@
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
-import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
+import { utf8ToBytes, hex, fromHex, abiEncode, intOf } from "./bytes.js";
 import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE, STRUCTS } from "./evm.js";
 import { portableDomainSeparator } from "./ua.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
@@ -1077,13 +1077,26 @@ const wireType = (types, t) => {
   if (t.endsWith("[]")) return `${wireType(types, t.slice(0, -2))}[]`;
   return types[t] ? `(${types[t].map((f) => wireType(types, f.type)).join(",")})` : t;
 };
-/// the ABI values of `value` as type `t`, a struct's every named field present and no other (`Argument`)
+/// an integer within its declared type `uint<bits>`
+const wireUint = (bits, value) => {
+  let n;
+  try {
+    n = intOf(value, `uint${bits}`);
+  } catch (e) {
+    refuse(e.message);
+  }
+  if (n < 0n || n >> BigInt(bits)) refuse(`uint${bits}: ${n}`);
+  return n;
+};
+/// the ABI values of `value` as type `t`, a struct's every named field present and no other, an integer within its type, at most
+/// 16 slots at a level of a `UASig` (VS-0005; `Argument`)
 function wireValue(types, t, value) {
   if (t.endsWith("[]")) {
-    if (!Array.isArray(value)) refuse(`a list: ${t}`);
+    const slots = t === "MemberSig[]" || t === "InnerSig[]";
+    if (!Array.isArray(value) || (slots && value.length > 16)) refuse(`a list: ${t}`);
     return value.map((v) => wireValue(types, t.slice(0, -2), v));
   }
-  if (!types[t]) return value;
+  if (!types[t]) return t.startsWith("uint") ? wireUint(Number(t.slice(4)), value) : value;
   const names = types[t].map((f) => f.name);
   if (Object.keys(value ?? {}).length !== names.length || !names.every((n) => Object.hasOwn(value, n)))
     refuse(`fields: ${names}`);
@@ -1111,7 +1124,8 @@ export function pqzVerifyRequestAbi(request) {
   const auth = PQZ_VERIFY_ENTRIES[request.op.entry]?.[2];
   const sig = request[auth];
   if (!sig || VERIFY_AUTH.some((k) => k !== auth && Object.hasOwn(request, k))) refuse(`authentication: ${auth}`);
-  if (JSON.stringify(sig) === JSON.stringify(NO_SIG)) refuse("no signature");
+  const tuple = (v) => hex(abiEncode([wireType(PQZ_WIRE_STRUCTS, "UASig")], [wireValue(PQZ_WIRE_STRUCTS, "UASig", v)]));
+  if (tuple(sig) === tuple(NO_SIG)) refuse("no signature");
   return verifyWire(request, { [auth]: sig });
 }
 
