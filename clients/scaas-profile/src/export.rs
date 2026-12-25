@@ -446,8 +446,9 @@ fn field<'a>(v: &'a mut Ordered, key: &str) -> Option<&'a mut Ordered> {
 }
 
 /// `sdk.state` as an export holds it (OPL-0009): without a Pending row, an operation `signed` whose verdict request has no
-/// verdict `attached` (nothing of it left the SDK, and on another device its state would be false). Bytes of another form, or
-/// without such a row, as they are.
+/// verdict `attached` (nothing of it left the SDK, and on another device its state would be false). One whose request is
+/// `at-request` is Committed, not Pending (OPL-0005 (b)): what lands it may have left, so it is exported. Bytes of another form,
+/// or without such a row, as they are.
 fn exported(bytes: Zeroizing<Vec<u8>>) -> Result<Zeroizing<Vec<u8>>, Error> {
     use serde_json::Value;
     let Ok(mut v) = serde_json::from_slice::<Ordered>(&bytes) else {
@@ -461,7 +462,12 @@ fn exported(bytes: Zeroizing<Vec<u8>>) -> Result<Zeroizing<Vec<u8>>, Error> {
         let signed =
             matches!(field(r, "state"), Some(Ordered::Leaf(Value::String(s))) if s == "signed");
         let asked = match field(r, "verdict") {
-            Some(v @ Ordered::Object(_)) => field(v, "attached").is_none(),
+            Some(v @ Ordered::Object(_)) => {
+                let c = field(v, "request").and_then(|r| field(r, "commitment"));
+                let committed =
+                    matches!(c, Some(Ordered::Leaf(Value::String(c))) if c == "at-request");
+                !committed && field(v, "attached").is_none()
+            }
             _ => false,
         };
         !(signed && asked)
