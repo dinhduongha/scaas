@@ -6,6 +6,8 @@ import {IZetherToken} from "../zether/IZetherToken.sol";
 import {NormalZetherTokenCore} from "../zether/NormalZetherTokenCore.sol";
 import {ZetherLayer} from "../zether/ZetherLayer.sol";
 import {ZetherLib} from "../zether/ZetherLib.sol";
+import {ZetherTaxLib} from "../zether/ZetherTaxLib.sol";
+import {IZetherTaxToken} from "../zether/IZetherTaxToken.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
 import {NormalTokenCore} from "../metatx/NormalTokenCore.sol";
 import {MetaTokenBase} from "../metatx/MetaTokenBase.sol";
@@ -36,13 +38,14 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         RegulatedBase(implArgs)
     {}
 
-    /// @dev The base kind's env checks, restated for the second base.
+    /// @dev A taxed release's env (ZTX-0025): six dependencies without the pool, seven with it; the base kind's checks run
+    ///      inside on its own positions.
     function _validateEnv(IFactoryToken.ChainEnv calldata env)
         internal
         view
         override(MetaTokenBase, NormalZetherTokenCore)
     {
-        NormalZetherTokenCore._validateEnv(env);
+        ZetherTaxLib.validateEnv(env.deps, env.hedera, env.registry);
     }
 
     function kind() public pure override(MetaTokenBase, NormalZetherTokenCore) returns (uint8) {
@@ -50,11 +53,26 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
     }
 
     function _validBits() internal pure override(GovernanceBaseCore, NormalZetherTokenCore) returns (uint256) {
-        return GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS;
+        return
+            GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS
+                | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _roleBits() internal pure override(MetaTokenBase, NormalZetherTokenCore) returns (uint256) {
-        return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS;
+        return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS
+            | GovernanceBits.CONF_TAX_BITS;
+    }
+
+    /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
+    function _confMaxShielded() internal view override returns (uint256) {
+        return ZetherLib.$().maxShielded;
+    }
+
+    /// @dev PTX-0008, ZTX-0002: a registered Zether UA, and not the UA of the token's auditor key in force.
+    function _confTaxAccountOk(bytes32 a) internal view override returns (bool) {
+        bytes memory k = ZetherLib.$().auditorKey;
+        return ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(a))
+            && (k.length == 0 || a != ZetherTypes.UA.unwrap(ZetherTypes.toUA(k)));
     }
 
     function _initRaw(bytes calldata initArgs) internal override(NormalZetherTokenCore, RegulatedBase) {
@@ -102,7 +120,12 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         super._regFeeTo(feeTo, fee);
     }
 
-    function _regMove(bytes32 from, bytes32 to, uint256 value) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regMove(bytes32 from, bytes32 to, uint256 value)
+        internal
+        view
+        virtual
+        override(ERC20MetaTx, RegulatedBase)
+    {
         super._regMove(from, to, value);
     }
 
@@ -110,7 +133,7 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         super._regPayer();
     }
 
-    function _regSender(bytes32 a) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regSender(bytes32 a) internal view virtual override(ERC20MetaTx, RegulatedBase) {
         super._regSender(a);
     }
 
@@ -128,7 +151,8 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         override(MetaTxBaseCore, NormalZetherTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        return super._mtxSelectorsBody();
+        (s, c, a) = super._mtxSelectorsBody();
+        return ZetherTaxLib.withPay(s, c, a);
     }
 
     function _mtxRule(bytes4 sel)
@@ -137,11 +161,19 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         override(MetaTxBaseCore, NormalZetherTokenCore)
         returns (MtxRule memory)
     {
+        if (sel == IZetherTaxToken.mtxConfidentialPayWithTax.selector) {
+            return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0);
+        }
         return super._mtxRule(sel);
     }
 
     function _uaAllowed(bytes4 sel) internal view override(NormalZetherTokenCore, UAMetaTxBaseCore) returns (bool) {
-        return super._uaAllowed(sel);
+        return sel == IZetherTaxToken.mtxConfidentialPayWithTax.selector || super._uaAllowed(sel);
+    }
+
+    /// @dev ZTX-0020: one taxed payment is a transaction of its own.
+    function _batchable(bytes4 sel) internal view override returns (bool) {
+        return sel != IZetherTaxToken.mtxConfidentialPayWithTax.selector && super._batchable(sel);
     }
 
     function _domainName() internal pure override(ERC20MetaTx, NormalZetherTokenCore) returns (string memory) {

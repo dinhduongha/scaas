@@ -32,7 +32,9 @@ ROWS = [
     ("entryAuditorMeta", ["bytes32 entryRef"], "bool shared, uint8 auditorCheck, uint32 epoch"),
 ]
 # the statement views name the three before their binding, the payments before the proof
-PAY = re.compile(r"mtxConfidentialTransfer(Single)?(Compact)?|mtxConfidentialPayWithTax|transfer(Single)?Statement|taxStatement")
+PAY = re.compile(
+    r"mtxConfidentialTransfer(Single)?(Compact)?|mtxConfidentialPayWithTax|transfer(Single)?Statement|taxStatement"
+)
 FIELDS = [UA, "uint64 auditorKeyVersion", "uint8 auditorCheck"]
 B32 = lambda n: {"internalType": "bytes32", "name": n, "type": "bytes32"}  # noqa: E731
 U32 = lambda n: {"internalType": "uint32", "name": n, "type": "uint32"}  # noqa: E731

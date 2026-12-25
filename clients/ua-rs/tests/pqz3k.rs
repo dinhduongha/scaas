@@ -196,6 +196,102 @@ fn open_kem_seeds_and_leg_seeds_equal_pqz_ffi() {
     }
 }
 
+/// MOK-0002: a held key's opening KEM seeds and keys equal pqz-ffi's rows at every set's file: both labels, two chains, two
+/// tokens, versions 0 and 1, pairwise distinct, and distinct from the single-key derivation of the same inputs.
+#[test]
+#[cfg(feature = "vectors")]
+fn held_open_kem_seeds_equal_pqz_ffi() {
+    for set in [
+        "",
+        "n2304-kmax4096/",
+        "n2560-kmax16384/",
+        "n2816-kmax65536/",
+    ] {
+        let o = load(&format!("pqz/{set}opening.json"));
+        let seed32: [u8; 32] = a(&o["held_seed32"]);
+        let twice: [u8; 64] = [seed32, seed32].concat().try_into().unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for r in o["heldKemSeeds"].as_array().unwrap() {
+            let tok = b(&r["token"]);
+            let t: Option<[u8; 20]> = (!tok.is_empty()).then(|| tok.try_into().unwrap());
+            let (ua, cu, v) = (a(&r["ua"]), a(&r["chainUid"]), n(&r["version"]));
+            let got = pqz3k::held_open_kem_seed(&seed32, &ua, &cu, t.as_ref(), v);
+            assert_eq!(got.to_vec(), b(&r["openKemSeed"]), "{set}: {r}");
+            #[cfg(feature = "pqz")]
+            assert_eq!(
+                keccak256(&pqz_ffi::opening::open_kem_pk(&got)),
+                a::<32>(&r["kemPk_keccak"])
+            );
+            let single = pqz3k::open_kem_seed(&twice, &ua, &cu, t.as_ref(), v);
+            assert_ne!(*got, *single, "the single-key label");
+            seen.insert(got.to_vec());
+        }
+        assert_eq!(seen.len(), 12, "{set}: pairwise distinct");
+    }
+}
+
+/// The crate's sources under `src/<of>`.
+fn sources(of: &str) -> String {
+    fn read(d: &std::path::Path, all: &mut String) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                read(&p, all);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                *all += &std::fs::read_to_string(p).unwrap();
+            }
+        }
+    }
+    let mut all = String::new();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    read(&src.join(of), &mut all);
+    all
+}
+
+/// The no-oracle table of the `msig` spec: a credit's bytes reach a key handle in the wallet's own read structure (`Credit`,
+/// `TaxCredit`, each with its `Reads`) only, these three entries alone give an outcome, and no container's purpose asks for one.
+#[test]
+fn no_entry_takes_foreign_credit_bytes() {
+    let all = sources("pqz3k") + include_str!("../src/pqz3k.rs");
+    let mut checks: Vec<_> = all
+        .split("pub fn ")
+        .skip(1)
+        .map(|f| f.split('{').next().unwrap())
+        .filter(|f| f.contains("Credit") || f.rsplit("->").next().unwrap().contains("Checked"))
+        .map(|f| f.split(['(', '<']).next().unwrap())
+        .collect();
+    checks.sort_unstable();
+    assert_eq!(checks, ["check", "check_entry", "check_tax"]);
+    for read in ["pub struct Credit<'a> {", "pub struct TaxCredit<'a> {"] {
+        let fields = all.split(read).nth(1).unwrap().split("\n}").next();
+        assert!(fields.unwrap().contains("pub reads: Reads,"), "{read}");
+    }
+    let mut purposes: Vec<_> = all
+        .split("\npub const PURPOSE_")
+        .skip(1)
+        .map(|p| p.split('"').nth(1).unwrap())
+        .collect();
+    purposes.sort_unstable();
+    let known = [
+        "scaas/pqz-debit/v1",
+        "scaas/pqz-record/v1",
+        "scaas/pqz-roll-over/v1",
+    ];
+    assert_eq!(purposes, known);
+}
+
+/// MOK-0002: each held label is written once in the crate's sources, in its one derivation.
+#[test]
+fn held_labels_used_once() {
+    let all = sources("");
+    for label in [
+        "scaas.kem.pqz-opening-held.1",
+        "scaas.kem.pqz-opening-held-token.1",
+    ] {
+        assert_eq!(all.matches(label).count(), 1, "{label}");
+    }
+}
+
 #[test]
 fn roll_over_struct_hash_equals_typed_ops() {
     let r = &load("typed/typed_ops.json")["ops"]["PqzRollOver"];
@@ -256,6 +352,19 @@ mod deny {
 
 #[cfg(feature = "pqz")]
 mod handle {
+    /// The backup of that key.
+    mod backup;
+    /// The handle's debits, their signature and the rollover's.
+    mod debit;
+    /// The key held for an `msig`'s record with the opening.
+    mod held;
+    /// A group's debits: the proposal and the cosigner's checks.
+    mod propose_debit;
+    /// A group's key record: its proposal, the rotation, the warnings about backups.
+    mod propose_record;
+    /// A group's rollover and its marks.
+    mod roll;
+
     use super::{a, b, bip39_seed, load, n};
     use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};
     use pqz_ffi::pqzl;
@@ -313,6 +422,7 @@ mod handle {
             account: 0,
             index: 0,
             ua,
+            kind: 0x0130,
             chain_uid: cu,
             token,
             version,
@@ -569,6 +679,87 @@ mod handle {
         controls();
     }
 
+    /// PPX-0062 requirement 2: a credit the op 1 check cannot parse is "not checked", never a skip a mark could be signed from. Each
+    /// guard alone, on a credit that is good but for it; a check that ran and failed is the skip beside them. No blob of a taxed
+    /// payment, by either route, has an op 1 blob's length at any set.
+    #[test]
+    fn pool_tax_unknown_blob_never_skips() {
+        // `(op 1, taxed by a balance, taxed from the pool)` for the packed lengths `U`, `V` of a set
+        let lengths = |l: pqz3k::Layout| {
+            let (u, v, o) = (l.pkp, l.vp, op::OPENING);
+            let op1 = [1, 2].map(|n| 16 + 2 * u + (n + 1) * v + 32 + n * o + 33 + 8 * n);
+            let (mut main, mut pool) = (vec![], vec![]);
+            for (a, s) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let fee = 33 + u + (1 + a) * v + 8 * (1 + a) + s * o * (1 + a);
+                main.push(fee);
+                pool.push(fee);
+                // two envelopes with their versions, or the sealed reference
+                let e = if s == 0 { [0, 1688, 3376] } else { [0, 80, 80] };
+                for e in e {
+                    let n = 2 + a;
+                    let r = 16 + u + 2 * ((1 + a) * v + 32) + 32 + e;
+                    main.push(r + s * u + v + s * n * o + 33 + 8 * n);
+                    for f in [0, 1] {
+                        let n = n + f;
+                        let r = r + 44 + f * (32 + (1 + a) * v);
+                        pool.push(r + s * (2 + a) * o + 33 + 8 * n);
+                    }
+                }
+            }
+            (op1, main, pool)
+        };
+        let nearest = |(op1, taxed): (&[usize; 2], &[usize])| {
+            let gaps = op1
+                .iter()
+                .flat_map(|x| taxed.iter().map(move |t| x.abs_diff(*t)));
+            gaps.min().unwrap()
+        };
+        let mut pool_gap = usize::MAX;
+        for (n, bits) in [(2048, 42), (2304, 46), (2560, 50), (2816, 54)] {
+            let (op1, main, pool) = lengths(pqz3k::Layout::of(n, bits));
+            assert!(nearest((&op1, &main)) > 0, "n{n}: by a balance");
+            pool_gap = pool_gap.min(nearest((&op1, &pool)));
+        }
+        assert_eq!(pool_gap, 6876, "the spec's nearest pair (PPX-0062)");
+
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
+        assert_eq!(good.len(), 1 + lengths(LAYOUT).0[0]);
+        accepted(h.check(&credit(t1, 0, &good)), 0x1234);
+        let not_checked = |slot, code: &[u8], why: &str| {
+            let c = Credit {
+                slot,
+                reads: READF,
+                ..credit(t1, 0, code)
+            };
+            let x = h.check(&c);
+            assert!(matches!(x, Err(Refused::Input(_))), "{why}: {x:?}");
+        };
+        // the offsets: a fee blob's, a taxed payment's second leg
+        not_checked(slot_at(0, LAYOUT.pkp), &good, "u at 0");
+        let second = 16 + LAYOUT.pkp + LAYOUT.vp + 32;
+        not_checked(slot_at(16, second), &good, "v of another leg");
+        // the length: one more opening before the tail, the last byte still 1
+        let tail = good.len() - 41;
+        let mut long = good.clone();
+        long.splice(tail..tail, [0; op::OPENING]);
+        not_checked(SLOT, &long, "one opening more");
+        let mut n3 = good.clone();
+        *n3.last_mut().unwrap() = 3;
+        not_checked(SLOT, &n3, "three key versions");
+        for len in [0, 1, 2, 17, second, tail, good.len() - 1] {
+            not_checked(SLOT, &good[..len], "short");
+        }
+        let bad = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Junk, 1);
+        let c = credit(t1, 0, &bad);
+        assert!(matches!(h.check(&c), Ok(Checked::Skip(_))), "it ran");
+    }
+
     /// F-CPZ-1 (core-l0 T5d, the class control): a credit whose `v_t` and opening are made for a neighbour key `pk' = pk + δ`
     /// (one coefficient moved by 1) is a skip: the handle checks against its own seed's `pk`, never one a caller gives. Control:
     /// the same credit made for the handle's own `pk` is accepted.
@@ -608,6 +799,7 @@ mod handle {
                 account: n(&r["account"]) as u32,
                 index: n(&r["index"]) as u32,
                 ua: [0x11; 32],
+                kind: 0x0130,
                 chain_uid: a(&r["chainUid"]),
                 token: r.get("token").map(a::<20>),
                 version: n(&r["version"]),
@@ -649,6 +841,7 @@ mod handle {
                     pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 })
             };
             let ok = h.open_debit(&deb(token, last, own(&puf[..]), &[]));
@@ -765,6 +958,7 @@ mod handle {
                 pu: &puf,
                 pvf: &pvf,
                 own_tag: tag,
+                by_proof: None,
             });
             let w0 = win(SLOT);
             assert_eq!(
@@ -774,15 +968,16 @@ mod handle {
             );
             assert_eq!(h.secret_loads(), 0, "the secret was never loaded");
             // a skip read from one node at an unfinalized block is no reason to mark (Fable P2-1)
-            assert_eq!(PqzKeyHandle::marks(&skips), Err(Refused::Unconfirmed));
-            let again: Vec<_> = skips
-                .iter()
-                .map(|s| pqz3k::Skip {
-                    reads: READF,
-                    ..s.clone()
-                })
-                .collect();
-            assert_eq!(PqzKeyHandle::marks(&again), Ok(vec![1]));
+            assert_eq!(h.marks(&skips), Err(Refused::Unconfirmed));
+            let c = Credit {
+                reads: READF,
+                ..credit(t1, 1, bad)
+            };
+            let Ok(Checked::Skip(s)) = h.check(&c) else {
+                panic!("a skip at a finalized block")
+            };
+            assert_eq!(h.marks(&[s.clone(), s.clone()]), Ok(vec![1]));
+            assert_eq!(other.marks(&[s]), Err(Refused::NotThisHandle));
             let wm = win(marked(SLOT));
             // the KAT's own part passes its tag but is no ciphertext of this key: that it opened is the seed's use (counted)
             let opens = |d: &Debit| {
@@ -925,6 +1120,7 @@ mod handle {
             let short = Own {
                 pu: &puf[1..],
                 pvf: &pvf,
+                by_proof: None,
                 own_tag: tag,
             };
             assert!(
@@ -1181,34 +1377,44 @@ mod handle {
     }
 
     /// T21 L82 for the handle: runs `op` on its own thread, paused (the `vectors` hook) where it holds its copy of the store's
-    /// secret, before it uses the copy; `lock()` from a second thread meanwhile must not return (a bounded wait, no loop) until
-    /// `op` ended. `op`'s result.
+    /// secret, before it uses the copy; `lock()` from a second thread meanwhile finds the lease and waits (its own hook: events,
+    /// no clock) until `op` ended. `op`'s result.
     #[cfg(feature = "vectors")]
     fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
+        lock_while(w, |paused, go| {
+            scaas_ua::wallet::vectors_pause_after_copy(move || {
+                paused.send(()).unwrap();
+                go.recv().unwrap();
+            });
+            op()
+        })
+    }
+
+    /// `op` on its own thread, which reports at a point of its leased use and goes on when told; `w` is locked meanwhile.
+    #[cfg(feature = "vectors")]
+    fn lock_while<R: Send>(
+        w: &Wallet,
+        op: impl FnOnce(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>) -> R + Send,
+    ) -> R {
         use std::sync::mpsc;
         let (in_tx, in_rx) = mpsc::channel();
         let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
+        let (lock_tx, lock_rx) = mpsc::channel();
         std::thread::scope(|s| {
-            let a = s.spawn(move || {
-                scaas_ua::wallet::vectors_pause_after_copy(move || {
-                    in_tx.send(()).unwrap();
-                    go_rx.recv().unwrap();
-                });
-                op()
-            });
-            in_rx.recv().expect("the operation reached no leased copy");
+            let a = s.spawn(move || op(in_tx, go_rx));
+            in_rx.recv().expect("the operation reached no such point");
             let locker = s.spawn(move || {
+                let waits = lock_tx.clone();
+                scaas_ua::wallet::vectors_before_lock_waits(move || waits.send("waits").unwrap());
                 w.lock();
-                locked_tx.send(()).unwrap();
+                lock_tx.send("returned").unwrap();
             });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
+            // read, not asserted here: a failed assert inside the scope would leave `op` waiting for `go` forever
+            let first = lock_rx.recv().unwrap();
             go_tx.send(()).unwrap();
             let r = a.join().unwrap();
             locker.join().unwrap();
-            assert!(!early, "lock() returned while the operation used its copy");
+            assert_eq!(first, "waits", "lock() returned during the use");
             r
         })
     }
@@ -1219,7 +1425,6 @@ mod handle {
     #[cfg(feature = "vectors")]
     #[test]
     fn lock_waits_for_a_leased_check_and_debit() {
-        use std::sync::mpsc;
         let (k, w, ua, cu) = kat();
         let vault = w.seal_vault(PASS, None).unwrap();
         let t1 = a::<20>(&k["ownTagOpening"][0]["token"]);
@@ -1235,32 +1440,13 @@ mod handle {
         let win = [we(t1, 0, SLOT, Some(&good), Some(&acc2))];
         let d = deb(t1, 0, None, &win);
         let want = h2.seed_commitment().unwrap();
-        let (in_tx, in_rx) = mpsc::channel();
-        let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
-        let (early, r) = std::thread::scope(|s| {
-            let (h2, d) = (&h2, &d);
-            let op = s.spawn(move || {
-                h2.with_secret_debit(d, |seed, _t| {
-                    in_tx.send(()).unwrap(); // inside the closure: the seed in use
-                    go_rx.recv().unwrap();
-                    keccak256(seed)
-                })
-            });
-            in_rx.recv().expect("the closure ran");
-            let locker = s.spawn(|| {
-                w.lock();
-                locked_tx.send(()).unwrap();
-            });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
-            go_tx.send(()).unwrap();
-            let r = op.join().unwrap();
-            locker.join().unwrap();
-            (early, r)
+        let r = lock_while(&w, |paused, go| {
+            h2.with_secret_debit(&d, |seed, _t| {
+                paused.send(()).unwrap(); // inside the closure: the seed in use
+                go.recv().unwrap();
+                keccak256(seed)
+            })
         });
-        assert!(!early, "lock() returned while the closure used the seed");
         assert_eq!(r, Ok(want));
         assert_eq!(h2.open_debit(&d).err(), Some(Refused::KeyRevoked));
     }
@@ -1307,6 +1493,7 @@ mod handle {
                     pu: &pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 }),
                 &win,
             )
@@ -1321,7 +1508,8 @@ mod handle {
                 own: Some(Own {
                     pu: &pu,
                     pvf: &pvf,
-                    own_tag: bad
+                    own_tag: bad,
+                    by_proof: None,
                 }),
                 ..d
             })
@@ -1736,6 +1924,7 @@ mod handle {
                     account: 0,
                     index: 0,
                     ua: x.to_ua,
+                    kind: 0x0130,
                     chain_uid: cu,
                     token: None,
                     version: v,

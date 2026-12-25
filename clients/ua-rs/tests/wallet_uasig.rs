@@ -19,6 +19,10 @@ use scaas_ua::wallet::{
     membership_sig, membership_sig_current, msig_sig, msig_sig_current, msig_update_typed_data,
     ua_sig, Error, KeyRef, Network, SignRequest, Signer, Slot, TypedData, UaKey, Wallet,
 };
+#[cfg(feature = "pqz")]
+use scaas_ua::wallet::{
+    msig_combine, scaas_typed_data, sign_scaas_member, AllowAnyTypedData, Expect,
+};
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_auth_digest, ua_message, Domain, UAError};
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1882,4 +1886,384 @@ fn native_auditor_consent_signs_the_registry_form() {
         checked += 1;
     }
     assert_eq!(checked, 2, "the PQZ and Zether domains");
+}
+
+/// The `msig` row of typed_ops.json's struct `op`, its typed data and the first structures it names.
+#[cfg(feature = "pqz")]
+struct MemberRow {
+    row: Value,
+    contract: [u8; 20],
+    chain_id: u64,
+    uid: [u8; 32],
+    records: Vec<Record>,
+}
+#[cfg(feature = "pqz")]
+impl MemberRow {
+    fn new(op: &str, kind: &str) -> Self {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/typed/typed_ops.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let t: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let d = &t["ops"][op]["domains"][kind];
+        let row = d["msig"].clone();
+        let records = [&row]
+            .into_iter()
+            .chain(arr(&row, "inner"))
+            .map(|r| (0x0120, bytes(&r["keyData"])))
+            .collect();
+        MemberRow {
+            contract: bytes(&d["domain"]["verifyingContract"]).try_into().unwrap(),
+            chain_id: d["domain"]["chainId"].as_str().unwrap().parse().unwrap(),
+            uid: b32(&d["domain"]["salt"]),
+            row,
+            records,
+        }
+    }
+    fn typed(&self, op: &str, message: &Value) -> TypedData {
+        let name = (op == "UACancelNonce").then_some("SCaaS MetaToken");
+        scaas_typed_data(op, name, &self.contract, self.chain_id, &self.uid, message).unwrap()
+    }
+    fn first(&self) -> &[u8] {
+        &self.records[0].1
+    }
+    fn ua(&self) -> [u8; 32] {
+        b32(&self.row["ua"])
+    }
+    /// Whether the registry's rule takes `sigs` for `digest` under the row's purpose.
+    fn authorized(&self, keys: &Keys, digest: &[u8; 32], sigs: &[MemberSig]) -> bool {
+        let got = msig_combine(self.first(), &|_, _| None, sigs).unwrap();
+        check_authorization(
+            self.first(),
+            &self.ua(),
+            &b32(&self.row["purposeTag"]),
+            digest,
+            &got.signature,
+            &got.members,
+            &context_a(),
+            &keys.members(&self.records),
+            Some(&all_accepted),
+        )
+        .is_ok()
+    }
+    /// Every deterministic leaf (the native one) of `sigs` byte for byte the row's; how many.
+    fn native_leaves_equal(&self, sigs: &[MemberSig]) -> usize {
+        let want = sigs_of(&self.row["uaSig"]["members"]);
+        let native = |s: &[MemberSig]| -> Vec<Vec<u8>> {
+            s.iter()
+                .flat_map(|m| m.members.iter().map(|x| x.sig.clone()))
+                .filter(|x| x.len() == 65)
+                .collect()
+        };
+        assert_eq!(native(sigs), native(&want));
+        native(sigs).len()
+    }
+}
+
+/// CLI-SGN-0088: the checked member call builds each level's message from the struct shown: two slots signed apart, one of them an
+/// `msig`, combine to a `UASig` the registry's rule takes for that struct and for no other; the native leaf's bytes are the ones
+/// forge authorizes (`test_nestedVectors_typedOps`). A struct its `Expect` does not rebuild, no check, a pool's struct, a taxed
+/// payment and a debit of a token with the opening are refused, the keys asked for nothing.
+#[test]
+#[cfg(feature = "pqz")]
+fn a_member_signs_the_struct_it_is_shown() {
+    let w = wallet();
+    let keys = Keys::new(&w);
+    let r = MemberRow::new("UACancelNonce", "token");
+    let td = r.typed("UACancelNonce", &r.row["message"]);
+    assert_eq!(td.digest().unwrap(), b32(&r.row["digest"]));
+    let expect = |op: &str, message: &Value| Expect::Op {
+        op: op.into(),
+        contract: r.contract,
+        chain_id: r.chain_id,
+        chain_uid: r.uid,
+        message: message.clone(),
+        max_fee: "1000000000000000000000".into(),
+        fee_recipient: None,
+        relayer: None,
+        now: 1,
+        max_window: u64::MAX / 2,
+    };
+    let want = sigs_of(&r.row["uaSig"]["members"]);
+    let inner = inner_of(&r.records);
+    let shape = shape_of(&want);
+    let signers = resolve(&keys, r.first(), &inner, &shape).unwrap();
+    let slots = slots(&shape, &signers);
+    let shown = expect("UACancelNonce", &r.row["message"]);
+    let sign = |s: &Slot, td: &TypedData, e: &Expect| {
+        sign_scaas_member(
+            r.first(),
+            &|_, _| None,
+            &inner,
+            Some(&context_a()),
+            s,
+            td,
+            e,
+            None,
+        )
+    };
+    let got: Vec<MemberSig> = slots
+        .iter()
+        .map(|s| sign(s, &td, &shown).unwrap())
+        .collect();
+    assert_eq!(shape_of(&got), shape);
+    assert_eq!(r.native_leaves_equal(&got), 1);
+    let digest = td.digest().unwrap();
+    assert!(r.authorized(&keys, &digest, &got));
+    let mut other = r.row["message"].clone();
+    other["lane"] = "8".into();
+    let td2 = r.typed("UACancelNonce", &other);
+    assert!(!r.authorized(&keys, &td2.digest().unwrap(), &got));
+
+    // the refusals: a counting key in the signing slot
+    let (i, k) = slots
+        .iter()
+        .find_map(|s| match s {
+            Slot::Member { index, key } => Some((*index, *key)),
+            _ => None,
+        })
+        .unwrap();
+    let key = Count(k, AtomicUsize::new(0));
+    let slot = Slot::Member {
+        index: i,
+        key: &key,
+    };
+    let refused = |td: &TypedData, e: &Expect, want: Error| {
+        assert_eq!(
+            sign(&slot, td, e).unwrap_err(),
+            want,
+            "{}",
+            td.primary_type()
+        );
+        assert_eq!(key.1.load(Ordering::SeqCst), 0, "nothing signed");
+    };
+    refused(&td2, &shown, Error::PolicyRefused);
+    refused(&td, &expect("UACancelNonce", &other), Error::PolicyRefused);
+    refused(&td, &Expect::Any(AllowAnyTypedData), Error::Argument);
+    // a debit of a token with the opening; the control: the same struct of one without it
+    let tax = MemberRow::new("PqzTaxAuth", "pqz");
+    let of = |psid: &[u8; 32]| {
+        let mut m = tax.row["message"].clone();
+        for k in PQZ_TAX_ONLY {
+            m.as_object_mut().unwrap().remove(k);
+        }
+        m["psid"] = format!("0x{}", hex::encode(psid)).into();
+        let mut e = expect("PqzAuth", &m);
+        if let Expect::Op { contract, .. } = &mut e {
+            *contract = tax.contract;
+        }
+        (tax.typed("PqzAuth", &m), e)
+    };
+    let (td3, e3) = of(&scaas_ua::facade::pqz::PQZL_SPLIT_ID);
+    refused(&td3, &e3, Error::Argument);
+    // a signed rollover, which only a token with the opening takes
+    let ops = include_str!("../../../smartcontracts/vectors/typed/typed_ops.json");
+    let ops: Value = serde_json::from_str(ops).unwrap();
+    let m = &ops["ops"]["PqzRollOver"]["message"];
+    let mut e = expect("PqzRollOver", m);
+    if let Expect::Op { contract, .. } = &mut e {
+        *contract = tax.contract;
+    }
+    refused(&tax.typed("PqzRollOver", m), &e, Error::Argument);
+    let td4 = tax.typed("PqzTaxAuth", &tax.row["message"]);
+    refused(&td4, &tax_shown(&tax), Error::Argument);
+    let (td5, e5) = of(&pqz_ffi::PQZL_ID);
+    sign(&slot, &td5, &e5).unwrap();
+    assert_eq!(key.1.load(Ordering::SeqCst), 1, "the control signs");
+}
+
+/// The fields `PqzTaxAuth` adds to `PqzAuth`'s (PTX-0032).
+#[cfg(feature = "pqz")]
+const PQZ_TAX_ONLY: [&str; 13] = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+    "taxClass",
+];
+
+/// The terms of the row's payment as a wallet shows them.
+#[cfg(feature = "pqz")]
+fn tax_shown(r: &MemberRow) -> Expect {
+    let m = &r.row["message"];
+    let int = |k: &str| {
+        m[k].as_u64()
+            .or_else(|| m[k].as_str().and_then(|s| s.parse().ok()))
+            .unwrap()
+    };
+    Expect::PqzTaxPayment {
+        token: r.contract,
+        chain_id: r.chain_id,
+        chain_uid: r.uid,
+        from: b32(&m["from"]),
+        payee: b32(&m["payee"]),
+        tax_account: b32(&m["taxAccount"]),
+        fee_payee: b32(&m["feePayee"]),
+        fee: int("fee"),
+        beneficiary: b32(&m["beneficiary"]),
+        shield_in: int("shieldIn"),
+        tax_class: int("taxClass") as u8,
+        tax_rate_lo: int("taxRateLo") as u32,
+        tax_floor: int("taxFloor"),
+        tax_rate_hi: int("taxRateHi") as u32,
+        tax_cap: int("taxCap"),
+        min_amt: int("minAmt"),
+        fee_rate_lo: int("feeRateLo") as u32,
+        fee_floor: int("feeFloor"),
+        pay_id: b32(&m["payId"]),
+        auditor_on: m["auditorOn"].as_bool().unwrap(),
+        valid_until_block: int("validUntilBlock"),
+    }
+}
+
+/// PTX-0042: a buyer of two `msig` slots signs a taxed payment by its members' checked calls alone (the struct, the terms shown, the
+/// body, the proof, the slot): the parts combine to what the registry's rule takes under the tax purpose for that struct and no
+/// other, the native leaves' bytes the ones forge authorizes. Every shown field, `bodyHash` and `proofHash` differing one at a time
+/// is refused; so are the opening's form and another set's id; the member is told the amounts are not opened.
+#[test]
+#[cfg(feature = "pqz")]
+fn tax_member_checked_call() {
+    use pqz_ffi::stmt::tax::{PQZL_TAX_ID, PQZL_TAX_SPLIT_ID};
+    use scaas_ua::facade::pqz::{TaxAmounts, TaxTerms};
+    let w = wallet();
+    let keys = Keys::new(&w);
+    let r = MemberRow::new("PqzTaxAuth", "pqz");
+    // the row names the default set's id: another set's build signs the same struct under its own
+    let rows_set = b32(&r.row["message"]["psid"]) == PQZL_TAX_ID;
+    let with = |k: &str, v: Value| {
+        let mut m = r.row["message"].clone();
+        m["psid"] = format!("0x{}", hex::encode(PQZL_TAX_ID)).into();
+        m[k] = v;
+        r.typed("PqzTaxAuth", &m)
+    };
+    let td = with("op", 16.into());
+    let shown = tax_shown(&r);
+    let (body, proof) = (bytes(&r.row["body"]), bytes(&r.row["proof"]));
+    let terms = TaxTerms::member(&td, &shown, &body, &proof).unwrap();
+    assert_eq!(terms.amounts(), TaxAmounts::NotOpened);
+    assert_eq!(*terms.auth(), td.to_value()["message"]);
+
+    let want = sigs_of(&r.row["uaSig"]["members"]);
+    let inner = inner_of(&r.records);
+    let shape = shape_of(&want);
+    let signers = resolve(&keys, r.first(), &inner, &shape).unwrap();
+    let slots = slots(&shape, &signers);
+    let got: Vec<MemberSig> = slots
+        .iter()
+        .map(|s| {
+            terms
+                .sign_member(r.first(), &|_, _| None, &inner, Some(&context_a()), s)
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(shape_of(&got), shape);
+    let digest = td.digest().unwrap();
+    if rows_set {
+        assert_eq!(digest, b32(&r.row["digest"]));
+        assert_eq!(r.native_leaves_equal(&got), 2);
+    }
+    assert!(r.authorized(&keys, &digest, &got));
+    // one cosigner was shown another class: its part does not combine
+    let class = with("taxClass", 2.into());
+    let mut shown2 = shown.clone();
+    if let Expect::PqzTaxPayment { tax_class, .. } = &mut shown2 {
+        *tax_class = 2;
+    }
+    let one = TaxTerms::member(&class, &shown2, &body, &proof)
+        .unwrap()
+        .sign_member(
+            r.first(),
+            &|_, _| None,
+            &inner,
+            Some(&context_a()),
+            &slots[1],
+        )
+        .unwrap();
+    assert!(!r.authorized(&keys, &digest, &[got[0].clone(), one]));
+    // a payment of another UA than the structure's: nothing signed
+    let foreign = &r.records[1].1;
+    assert_eq!(
+        terms
+            .sign_member(foreign, &|_, _| None, &inner, Some(&context_a()), &slots[0])
+            .unwrap_err(),
+        Error::Argument
+    );
+
+    let refusal = |td: &TypedData, e: &Expect, b: &[u8], p: &[u8]| {
+        TaxTerms::member(td, e, b, p).expect_err("refused")
+    };
+    let word = |x: u8| Value::from(format!("0x{}", hex::encode([x; 32])));
+    for (k, v) in [
+        ("op", 1.into()),
+        ("opTag", word(1)),
+        ("chainId", 1.into()),
+        ("token", format!("0x{}", hex::encode([1; 20])).into()),
+        ("from", word(1)),
+        ("to", word(1)),
+        ("beneficiary", word(1)),
+        ("fee", 1.into()),
+        ("amount", 1.into()),
+        ("recipient", word(1)),
+        ("validUntilBlock", 1.into()),
+        (
+            "auditorOn",
+            (!terms.auth()["auditorOn"].as_bool().unwrap()).into(),
+        ),
+        ("shieldIn", 1.into()),
+        ("chainUid", word(1)),
+        ("payee", word(1)),
+        ("taxAccount", word(1)),
+        ("feePayee", word(1)),
+        ("taxRateLo", 1.into()),
+        ("taxFloor", 1.into()),
+        ("taxRateHi", 1.into()),
+        ("taxCap", 1.into()),
+        ("minAmt", 1.into()),
+        ("feeRateLo", 1.into()),
+        ("feeFloor", 1.into()),
+        ("payId", word(1)),
+        ("taxClass", 2.into()),
+        ("bodyHash", word(1)),
+        ("proofHash", word(1)),
+    ] {
+        let mut m = terms.auth().clone();
+        m[k] = v;
+        let bad =
+            scaas_typed_data("PqzTaxAuth", None, &r.contract, r.chain_id, &r.uid, &m).unwrap();
+        assert_eq!(
+            refusal(&bad, &shown, &body, &proof),
+            Error::PolicyRefused,
+            "{k}"
+        );
+    }
+    assert_eq!(
+        refusal(&td, &shown, &proof, &proof),
+        Error::PolicyRefused,
+        "body"
+    );
+    assert_eq!(
+        refusal(&td, &shown, &body, &body),
+        Error::PolicyRefused,
+        "proof"
+    );
+    assert_eq!(refusal(&td, &shown, &body, &[]), Error::Argument);
+    let any = Expect::Any(AllowAnyTypedData);
+    assert_eq!(refusal(&td, &any, &body, &proof), Error::Argument);
+    let id = |x: [u8; 32]| with("psid", format!("0x{}", hex::encode(x)).into());
+    assert_eq!(
+        refusal(&id(PQZL_TAX_SPLIT_ID), &shown, &body, &proof),
+        Error::PqzOpeningUnsupported
+    );
+    assert_eq!(
+        refusal(&id([1; 32]), &shown, &body, &proof),
+        Error::PqzSetMismatch
+    );
 }

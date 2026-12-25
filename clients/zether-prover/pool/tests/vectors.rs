@@ -229,3 +229,64 @@ fn wrong_length_rows_cover_every_circuit() {
         );
     }
 }
+
+/// The taxed withdraw's files (Task P4) hold every form: each (tax mode, fee mode, auditor choice), both ragequit modes'
+/// circuits, a refused row per equation, equal-key pair, wrapped leg and word, each with its positive. The bytes are
+/// `zether-pool-vectors tax --check`'s (CI).
+#[test]
+fn tax_files_cover_every_form() {
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(dir().join(name)).unwrap()).unwrap()
+    };
+    let proofs = read("tax_proofs.json");
+    let rows = proofs["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 4 * 3 * 2);
+    let mut forms = std::collections::BTreeSet::new();
+    for r in rows {
+        let circuit = r["circuitId"].as_u64().unwrap();
+        assert!([9, 12].contains(&circuit) && r["auditorLink"].is_object() == (circuit == 9));
+        forms.insert((
+            circuit,
+            r["keys"].as_array().unwrap().len(),
+            r["creditCopies"].as_bool(),
+        ));
+    }
+    assert_eq!(forms.len(), 8, "each circuit with each form");
+    let negative = read("tax_negative.json");
+    let rows = negative["rows"].as_array().unwrap();
+    let id = |r: &serde_json::Value| r["id"].as_str().unwrap().to_string();
+    let good: Vec<_> = rows
+        .iter()
+        .filter(|r| r["refused"].is_null())
+        .map(id)
+        .collect();
+    let bad: Vec<_> = rows.iter().filter(|r| !r["refused"].is_null()).collect();
+    assert_eq!((good.len(), bad.len()), (4, 31));
+    for r in &bad {
+        assert!(good.contains(&r["of"].as_str().unwrap().to_string()));
+    }
+    for (what, n) in [("L", 7), ("equal keys", 3)] {
+        let hits = bad.iter().filter(|r| id(r).starts_with(what)).count();
+        assert_eq!(hits, n, "{what}");
+    }
+    let wrapped = bad.iter().filter(|r| id(r).ends_with("is r - 5"));
+    assert_eq!(wrapped.count(), 3);
+    let transcripts = read("tax_pool_transcript.json");
+    assert_eq!(transcripts["rows"].as_array().unwrap().len(), 4);
+}
+
+/// `tax_pool_transcript.json` made again here: every state, `e` and the fold weight.
+#[test]
+fn tax_fold_weight_is_the_rows() {
+    let p = dir().join("tax_pool_transcript.json");
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    let made = zether_pool::tax_kat::transcripts().unwrap();
+    for (a, b) in made["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(file["rows"].as_array().unwrap())
+    {
+        assert_eq!(a, b);
+    }
+}

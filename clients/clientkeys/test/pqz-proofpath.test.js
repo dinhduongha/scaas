@@ -175,6 +175,31 @@ test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ u8(n)
   }
 });
 
+test("tail_reader_refuses_fee_blob: only the record's part tells a taxed payment's fee blob from an op blob", () => {
+  const [U, V, O] = [160, 16, 1648];
+  const fill = (n, b) => new Uint8Array(n).fill(b);
+  const kv = (...v) => Uint8Array.from([...v.flatMap((x) => [0, 0, 0, 0, 0, 0, 0, x]), v.length]);
+  for (const opening of [false, true]) {
+    // salt, u_pay, two legs with the auditor's copies and their UA, payId, [u_f], v_f, [openings], ownTag, the versions
+    const main = concatBytes(
+      fill(1, 0),
+      fill(16 + U + 4 * V + 96, 1),
+      fill(opening ? U : 0, 2),
+      fill(V, 3),
+      fill(opening ? 3 * O : 0, 4),
+      fill(32, 0xaa),
+      kv(1, 2, 3),
+    );
+    const fee = concatBytes(fill(1, 0), fill(U + 2 * V + 32 + (opening ? 2 * O : 0), 5), kv(4, 3));
+    const t = pqzBlobTailOf(main, { opening, part: 1 });
+    assert.deepEqual([t.ownTag, t.kv, t.n], ["0x" + "aa".repeat(32), [1n, 2n, 3n], 3]);
+    assert.equal(1 + t.vfEnd, main.length - t.tailLen - (opening ? 3 * O : 0));
+    assert.equal(pqzBlobTailOf(fee, { opening }).n, 2, "without the record it reads as a tail");
+    for (const part of [2, 2n]) assert.throws(() => pqzBlobTailOf(fee, { opening, part }), /TAX_FEE_BLOB/);
+    assert.throws(() => pqzBlobTailOf(main, { opening, part: 3 }), /part is 0, 1 or 2/);
+  }
+});
+
 test("state.json (four sets, T-41): the logged P, PqzDebitProof(blob, ua, sendCounter, header, proof), decodes from its log", () => {
   for (const st of STATES) {
     assert.ok(st.proofLogs.length > 0, st.set);

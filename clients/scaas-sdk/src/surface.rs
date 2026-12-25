@@ -13,20 +13,34 @@ pub struct EntryPoint {
     pub pairs: &'static [(&'static str, &'static str)],
 }
 
-/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry).
-/// `PqzTaxAuth` (PTX-0032) likewise, of the taxed payment.
-pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz"), ("PqzTaxAuth", "pqz")];
+/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry),
+/// `PqzTaxAuth` (PTX-0032) likewise, of the taxed payment; `ZetherPoolPayWithTaxCtx` is the context the pool's taxed withdraw is
+/// proven over (ZPX-0003), which nobody signs.
+pub const EXCLUDED: &[(&str, &str)] = &[
+    ("PqzAuth", "pqz"),
+    ("PqzTaxAuth", "pqz"),
+    ("ZetherPoolPayWithTaxCtx", "zether"),
+];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
 /// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
 /// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
 /// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). The router's six
-/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payment (PTX-0030) wait for the SDK part of that round.
-/// The router's role-holder level (CTR-GOV-0038) waits for its SDK entry point (plan 2026-12-24-role-holder-level, RH5), its six
-/// ops of the auditor list and the listed auditor's consent (ABS-0003 to ABS-0006) for theirs (plan 2026-12-24-auditor-by-sender).
+/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payments (PTX-0030, ZTX-0020) wait for the SDK
+/// part of their rounds; so do its role-holder level (CTR-GOV-0038; plan 2026-12-24-role-holder-level, RH5), its seven ops of the
+/// auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan 2026-12-24-auditor-by-sender).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
+    ("AuditorListConsent", "pqz"),
+    ("AuditorListConsent", "zether"),
+    ("UAEnrolAuditorUA", "gov_router"),
+    ("UAEnrolAuditorKey", "gov_router"),
+    ("UAEnableAuditor", "gov_router"),
+    ("UADisableAuditor", "gov_router"),
+    ("UASetUaAuditor", "gov_router"),
+    ("UASetUaAuditorGroup", "gov_router"),
+    ("UASetGroupAuditor", "gov_router"),
     ("UAPqzPayWithTax", "pqz"),
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
@@ -37,18 +51,12 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetConfTaxClass", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
     ("UASetTaxAccountOf", "gov_router"),
+    ("UAZetherPayWithTax", "zether"),
     ("UAZetherPoolExclude", "gov_router"),
     ("ZetherPoolDepositPublic", "zether"),
     ("ZetherPoolDepositHidden", "zether"),
     ("ZetherPoolRagequit", "zether"),
     ("ZetherPoolAspRoot", "zether"),
-    ("AuditorListConsent", "pqz"),
-    ("UADisableAuditor", "gov_router"),
-    ("UAEnableAuditor", "gov_router"),
-    ("UAEnrolAuditorUA", "gov_router"),
-    ("UASetGroupAuditor", "gov_router"),
-    ("UASetUaAuditor", "gov_router"),
-    ("UASetUaAuditorGroup", "gov_router"),
 ];
 
 /// Every typed entry point.

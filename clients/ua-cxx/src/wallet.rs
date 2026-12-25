@@ -18,8 +18,8 @@ use ua::wallet as uw;
 use zeroize::Zeroize;
 
 /// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
-/// ICP T1).
-pub const ABI_VERSION: u32 = 8;
+/// ICP T1; 9, MOK-0014).
+pub const ABI_VERSION: u32 = 9;
 /// The PQZ facade's largest output (`SCAAS_UA_PQZ_OUT_MAX`): a proof is sized by this bound, never by a size query.
 pub const PQZ_OUT_MAX: usize = 1_052_672;
 const _: () = assert!(PQZ_OUT_MAX >= fpqz::OUT_MAX);
@@ -80,6 +80,18 @@ mod ffi {
         view: Box<PoolView>,
         json: String,
     }
+    /// `pqz_pool_view_import`: the PQZ pool's twin.
+    struct PqzPoolViewImported {
+        view: Box<PqzPoolView>,
+        json: String,
+    }
+    /// The handles a PQZ pool command may use, each NULL for none (the signers a key list beside it).
+    struct PqzPoolRefs {
+        ua_key: *const Key,
+        pqz_key: *const PqzKey,
+        auditor_key: *const PqzScopedKey,
+        payment_kem_key: *const PaymentKemKey,
+    }
 
     extern "Rust" {
         type Wallet;
@@ -94,6 +106,9 @@ mod ffi {
         type PoolSpend;
         type PoolView;
         type PaymentKemKey;
+        type PqzPoolSpend;
+        type PqzPoolView;
+        type PqzScopedKey;
 
         fn abi_version() -> u32;
         fn features() -> u64;
@@ -429,6 +444,50 @@ mod ffi {
             zether_key: *const ZetherKey,
             payment_kem_key: *const PaymentKemKey,
         ) -> Result<String>;
+
+        // the PQZ pool (pqz-pool L3 Task 23, PQP-0115): ua-rs's PQZ pool command doors, apart from the Zether pool's
+        fn pqz_pool_commands() -> String;
+        fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> Result<Box<PqzPoolSpend>>;
+        // `token` empty: the scope the chain's tokens share
+        #[allow(clippy::too_many_arguments)]
+        fn wallet_pqz_scoped_key(
+            w: &Wallet,
+            account: u32,
+            index: u32,
+            ua: &[u8],
+            kind: u16,
+            chain_uid: &[u8],
+            token: &[u8],
+            version: u64,
+        ) -> Result<Box<PqzScopedKey>>;
+        fn pqz_scoped_pk(k: &PqzScopedKey) -> Vec<u8>;
+        unsafe fn pqz_pool_call(
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            h: &PqzPoolRefs,
+        ) -> Result<String>;
+        unsafe fn pqz_pool_spend_call(
+            s: &PqzPoolSpend,
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            h: &PqzPoolRefs,
+        ) -> Result<String>;
+        unsafe fn pqz_pool_view_call(
+            v: &PqzPoolView,
+            cmd: &str,
+            request_json: &str,
+            signers: &KeyList,
+            h: &PqzPoolRefs,
+        ) -> Result<String>;
+        fn wallet_pqz_pool_view_import(
+            w: &Wallet,
+            key: &mut [u8],
+            request_json: &str,
+        ) -> Result<PqzPoolViewImported>;
+        fn pqz_pool_spend_view_key_export(s: &PqzPoolSpend, request_json: &str) -> Result<Vec<u8>>;
+        fn pqz_pool_view_view_key_export(v: &PqzPoolView, request_json: &str) -> Result<Vec<u8>>;
     }
 }
 
@@ -466,6 +525,10 @@ pub struct PqzKey(fpqz::PqzKey, Live);
 pub struct PoolSpend(uw::ZetherPoolSpend, Live);
 pub struct PoolView(uw::ZetherPoolViewHandle, Live);
 pub struct PaymentKemKey(uw::PaymentKemKey, Live);
+pub struct PqzPoolSpend(qpool::PqzPoolSpend, Live);
+pub struct PqzPoolView(qpool::PqzPoolViewHandle, Live);
+/// A PQZ key of an OFFCHAIN scope: the auditor's, `poolLinkRead`'s.
+pub struct PqzScopedKey(ua::pqz3k::PqzKeyHandle, Live);
 
 impl Key {
     /// Another handle of the same key (a key list, the id registry).
@@ -1583,6 +1646,143 @@ unsafe fn pool_view_call(
         with_pool_handles(signers, ua_key, zether_key, payment_kem_key, |h| {
             Ok(v.0.pool_call(cmd, request_json.as_bytes(), h)?)
         })
+    })
+}
+
+// --- the PQZ pool (pqz-pool L3 Task 23, PQP-0115): ua-rs's PQZ pool command doors, custody and the ABI only ----------------
+
+use ua::facade::pqz_pool as qpool;
+
+/// The handles behind `h`, and `f` on them.
+/// Safety: each non-NULL pointer is a live handle of this bridge (the C++ side passes `&handle.ffi()` or `nullptr`).
+unsafe fn with_pqz_pool_handles<T>(
+    signers: &KeyList,
+    h: &ffi::PqzPoolRefs,
+    f: impl FnOnce(&qpool::PqzPoolHandles<'_>) -> R<T>,
+) -> R<T> {
+    let s: Vec<&dyn uw::Signer> = signers.0.iter().map(|k| signer(k)).collect();
+    f(&qpool::PqzPoolHandles {
+        signers: &s,
+        ua: unsafe { h.ua_key.as_ref() }.map(self::ua_key).transpose()?,
+        pqz: unsafe { h.pqz_key.as_ref() }.map(|k| &k.0),
+        auditor: unsafe { h.auditor_key.as_ref() }.map(|k| &k.0),
+        payment_kem: unsafe { h.payment_kem_key.as_ref() }.map(|k| &k.0),
+    })
+}
+/// The PQZ pool's commands (JSON `[{name, doors, keys, fields}]`): the list a wrapper's surface test reads.
+pub fn pqz_pool_commands() -> String {
+    qpool::pqz_pool_commands_json()
+}
+fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> R<Box<PqzPoolSpend>> {
+    guard(|| {
+        Ok(Box::new(PqzPoolSpend(
+            w.0.pqz_pool_spend(a(ua)?)?,
+            Live::new(),
+        )))
+    })
+}
+#[allow(clippy::too_many_arguments)]
+fn wallet_pqz_scoped_key(
+    w: &Wallet,
+    account: u32,
+    index: u32,
+    ua: &[u8],
+    kind: u16,
+    chain_uid: &[u8],
+    token: &[u8],
+    version: u64,
+) -> R<Box<PqzScopedKey>> {
+    guard(|| {
+        let token = if token.is_empty() {
+            None
+        } else {
+            Some(a(token)?)
+        };
+        let scope = ua::pqz3k::Scope {
+            account,
+            index,
+            ua: a(ua)?,
+            kind,
+            chain_uid: a(chain_uid)?,
+            token,
+            version,
+        };
+        Ok(Box::new(PqzScopedKey(
+            w.0.pqz_scoped_key(&scope)?,
+            Live::new(),
+        )))
+    })
+}
+fn pqz_scoped_pk(k: &PqzScopedKey) -> Vec<u8> {
+    k.0.pk()
+}
+unsafe fn pqz_pool_call(
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    h: &ffi::PqzPoolRefs,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pqz_pool_handles(signers, h, |h| {
+            Ok(qpool::pqz_pool_call(cmd, request_json.as_bytes(), h)?)
+        })
+    })
+}
+unsafe fn pqz_pool_spend_call(
+    s: &PqzPoolSpend,
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    h: &ffi::PqzPoolRefs,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pqz_pool_handles(signers, h, |h| {
+            Ok(s.0.pool_call(cmd, request_json.as_bytes(), h)?)
+        })
+    })
+}
+unsafe fn pqz_pool_view_call(
+    v: &PqzPoolView,
+    cmd: &str,
+    request_json: &str,
+    signers: &KeyList,
+    h: &ffi::PqzPoolRefs,
+) -> R<String> {
+    guard(|| unsafe {
+        with_pqz_pool_handles(signers, h, |h| {
+            Ok(v.0.pool_call(cmd, request_json.as_bytes(), h)?)
+        })
+    })
+}
+/// The view key's bytes are a secret input, wiped here whatever the outcome; never in the JSON.
+fn wallet_pqz_pool_view_import(
+    w: &Wallet,
+    key: &mut [u8],
+    request_json: &str,
+) -> R<ffi::PqzPoolViewImported> {
+    let r = guard(|| {
+        let (v, json) = qpool::pqz_pool_view_import(&w.0, key, request_json.as_bytes())?;
+        Ok(ffi::PqzPoolViewImported {
+            view: Box::new(PqzPoolView(v, Live::new())),
+            json,
+        })
+    });
+    wipe(&mut [key]);
+    r
+}
+/// `poolViewKeyExport`'s bytes, a secret output (the C++ `Secret` wipes it); never in a JSON answer.
+fn pqz_pool_spend_view_key_export(s: &PqzPoolSpend, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *s.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
+    })
+}
+fn pqz_pool_view_view_key_export(v: &PqzPoolView, request_json: &str) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(std::mem::take(
+            &mut *v.0.pool_view_key_export(request_json.as_bytes())?,
+        ))
     })
 }
 

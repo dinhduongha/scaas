@@ -387,4 +387,148 @@ contract GovRouterAuditorZetherTest is ZetherFixture, RouterSig {
         assertTrue(ok, "applied");
         assertEq(tok.auditorKey(), y);
     }
+
+    // ------------------------------------------------------------------ the auditor list (ABS-0005, ABS-0006)
+
+    /// `sel` relayed for nothing with `args`, over a signature of the struct `th` and its `words` after `target`; `two`: an op of
+    /// two words before the chain word.
+    function _list(bytes32 th, bytes memory words, bytes4 sel, bytes memory args, bool two)
+        internal
+        returns (bool ok, bytes memory ret)
+    {
+        MetaTxLib.UAEnvelope memory u = MetaTxLib.UAEnvelope(
+            nId, LANE, router.mtxNonce(nId, LANE), block.timestamp + 300, 0, address(0xBEEF), 0, address(0xFEE)
+        );
+        bytes memory cd = _listCall(sel, u, args, _signed(th, u, words), two);
+        vm.prank(address(0x4E1A));
+        (ok, ret) = address(router).call(cd);
+    }
+
+    function _signed(bytes32 th, MetaTxLib.UAEnvelope memory u, bytes memory words)
+        internal
+        view
+        returns (IUARegistry.UASig memory auth)
+    {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(NKEY, _digest(router, th, u, address(tok), words));
+        auth.signature = abi.encodePacked(r, s, v);
+    }
+
+    function _listCall(
+        bytes4 sel,
+        MetaTxLib.UAEnvelope memory u,
+        bytes memory args,
+        IUARegistry.UASig memory auth,
+        bool two
+    ) internal view returns (bytes memory) {
+        if (sel == GovernanceRouter.mtxEnrolAuditorKey.selector) {
+            (bytes memory key, bytes memory pop, bytes32 word) = abi.decode(args, (bytes, bytes, bytes32));
+            return abi.encodeWithSelector(sel, u, address(tok), key, pop, word, auth);
+        }
+        if (two) {
+            (bytes32 x, bytes32 y, bytes32 word) = abi.decode(args, (bytes32, bytes32, bytes32));
+            return abi.encodeWithSelector(sel, u, address(tok), x, y, word, auth);
+        }
+        (bytes32 a, bytes32 w) = abi.decode(args, (bytes32, bytes32));
+        return abi.encodeWithSelector(sel, u, address(tok), a, w, auth);
+    }
+
+    /// Signed words and sent words are the same.
+    function _run(bytes32 th, bytes4 sel, bytes memory args, bool two) internal {
+        (bool ok, bytes memory ret) = _list(th, args, sel, args, two);
+        assertTrue(ok, string(ret));
+    }
+
+    /// The six ops relayed by anyone for nothing: enrolled, assigned to a UA and a group, disabled, enabled again.
+    function test_router_auditorList() public {
+        bytes32 uid = EnvKit.codeUidOf(address(tok));
+        bytes32 g = bytes32(uint256(7));
+        bytes32 x = _uaOfKey(XB);
+        bytes32 bobId = _uaOfKey(0xB0B);
+        bytes memory y = ZetherKeys.pub(XB, bls);
+        bytes memory sent = abi.encode(y, _listPop(tok, XB), uid);
+        (bool ok, bytes memory ret) = _list(
+            GovernanceRouterTypes.UA_ENROL_AUDITOR_KEY,
+            abi.encode(keccak256(y), uid),
+            GovernanceRouter.mtxEnrolAuditorKey.selector,
+            sent,
+            false
+        );
+        assertTrue(ok, string(ret));
+        _run(
+            GovernanceRouterTypes.UA_SET_GROUP_AUDITOR,
+            GovernanceRouter.mtxSetGroupAuditor.selector,
+            abi.encode(g, x, uid),
+            true
+        );
+        _run(
+            GovernanceRouterTypes.UA_SET_UA_AUDITOR_GROUP,
+            GovernanceRouter.mtxSetUaAuditorGroup.selector,
+            abi.encode(bobId, g, uid),
+            true
+        );
+        (uint8 level, bytes32 a) = tok.auditorOf(bobId);
+        assertEq(level, 1);
+        assertEq(a, x);
+        _run(
+            GovernanceRouterTypes.UA_SET_UA_AUDITOR,
+            GovernanceRouter.mtxSetUaAuditor.selector,
+            abi.encode(bobId, x, uid),
+            true
+        );
+        (level,) = tok.auditorOf(bobId);
+        assertEq(level, 2);
+        _run(
+            GovernanceRouterTypes.UA_DISABLE_AUDITOR,
+            GovernanceRouter.mtxDisableAuditor.selector,
+            abi.encode(x, uid),
+            false
+        );
+        (bool listed,) = tok.auditorListed(x);
+        assertFalse(listed);
+        _run(
+            GovernanceRouterTypes.UA_ENABLE_AUDITOR,
+            GovernanceRouter.mtxEnableAuditor.selector,
+            abi.encode(x, uid),
+            false
+        );
+        (listed,) = tok.auditorListed(x);
+        assertTrue(listed);
+    }
+
+    /// A relayer that changes a named field sends another struct than the signed one; each refusal leaves the lane unspent.
+    function test_router_auditorList_refusals() public {
+        bytes32 uid = EnvKit.codeUidOf(address(tok));
+        bytes32 x = _uaOfKey(XB);
+        bytes32 g = bytes32(uint256(7));
+        bytes memory y = ZetherKeys.pub(XB, bls);
+        bytes32 th = GovernanceRouterTypes.UA_ENROL_AUDITOR_KEY;
+        bytes4 sel = GovernanceRouter.mtxEnrolAuditorKey.selector;
+        bytes memory sent = abi.encode(y, _listPop(tok, XB), uid);
+        _no(th, abi.encode(keccak256("another key"), uid), sel, sent, false);
+        _no(th, abi.encode(keccak256(y), uid ^ g), sel, sent, false);
+        (bool ok, bytes memory ret) =
+            _list(th, abi.encode(keccak256(y), uid), sel, abi.encode(y, _auditorPop(tok, XB, 1), uid), false);
+        assertFalse(ok);
+        assertEq(ret, abi.encodeWithSelector(IZetherToken.AuditorConsentInvalid.selector), "the consent as given");
+        (ok,) = _list(th, abi.encode(keccak256(y), uid), sel, sent, false);
+        assertTrue(ok, "the control");
+        th = GovernanceRouterTypes.UA_SET_UA_AUDITOR;
+        sel = GovernanceRouter.mtxSetUaAuditor.selector;
+        _no(th, abi.encode(g, x, uid), sel, abi.encode(uid, x, uid), true); // another UA
+        _no(th, abi.encode(g, x, uid), sel, abi.encode(g, bytes32(0), uid), true); // another auditor
+        _no(th, abi.encode(g, x, uid), sel, abi.encode(g, x, uid ^ g), true); // another chain word
+        _no(GovernanceRouterTypes.UA_SET_GROUP_AUDITOR, abi.encode(g, x, uid), sel, abi.encode(g, x, uid), true); // another op
+        _run(th, sel, abi.encode(g, x, uid), true);
+        th = GovernanceRouterTypes.UA_DISABLE_AUDITOR;
+        sel = GovernanceRouter.mtxDisableAuditor.selector;
+        _no(th, abi.encode(x, uid), sel, abi.encode(g, uid), false);
+        _run(th, sel, abi.encode(x, uid), false);
+    }
+
+    function _no(bytes32 th, bytes memory words, bytes4 sel, bytes memory args, bool two) internal {
+        uint256 n = router.mtxNonce(nId, LANE);
+        (bool ok,) = _list(th, words, sel, args, two);
+        assertFalse(ok, "refused");
+        assertEq(router.mtxNonce(nId, LANE), n, "the lane");
+    }
 }

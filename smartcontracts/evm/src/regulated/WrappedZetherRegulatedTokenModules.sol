@@ -19,9 +19,12 @@ import "./WrappedZetherRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/ITransferDisclosure.sol";
+import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
+import "../zether/ZetherAuditorLib.sol";
 import "../zether/ZetherTypes.sol";
+import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherRegulatedTokenP: the body module P of WrappedZetherRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -933,21 +936,8 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
         return _auditorKeyBody();
     }
 
-    function auditorKeyOf(bytes32 entryRef) external view onlyDelegated returns (bytes memory _p0) {
-        return _auditorKeyOfBody(entryRef);
-    }
-
     function auditorMode() external view onlyDelegated returns (ZetherTypes.AuditorMode _p0) {
         return _auditorModeBody();
-    }
-
-    function auditorState()
-        external
-        view
-        onlyDelegated
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        return _auditorStateBody();
     }
 
     function burnVerifier() external view onlyDelegated returns (IZetherBurnVerifier _p0) {
@@ -989,52 +979,61 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferBody(e, t, proof, auth);
+        return _mtxConfidentialTransferBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferBody(t, proof);
+    function mtxConfidentialTransfer(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferCompactBody(e, t, proof, auth);
+        return _mtxConfidentialTransferCompactBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferCompactBody(t, proof);
+    function mtxConfidentialTransferCompact(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferCompactBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleBody(e, t, proof, auth);
+        return _mtxConfidentialTransferSingleBody(e, t, auditorUA, auditorCheck, proof, auth);
     }
 
-    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata t, bytes calldata proof)
-        external
-        onlyDelegated
-        returns (bytes32 _p0)
-    {
-        return _mtxConfidentialTransferSingleBody(t, proof);
+    function mtxConfidentialTransferSingle(
+        IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSingleBody(t, auditorUA, auditorCheck, proof);
     }
 
     function mtxRollOver(MetaTxLib.UAEnvelope calldata e, bytes32 ua, uint256 n, IUARegistry.UASig calldata auth)
@@ -1171,13 +1170,6 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
         return _sendCounterBody(ua);
     }
 
-    function setAuditorKey(bytes calldata newKey, uint32 epoch, bytes calldata pop, bytes32 chainUid_)
-        external
-        onlyDelegated
-    {
-        _setAuditorKeyBody(newKey, epoch, pop, chainUid_);
-    }
-
     function shieldScale() external view onlyDelegated returns (uint256 _p0) {
         return _shieldScaleBody();
     }
@@ -1196,6 +1188,56 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
 
     function verifier() external view onlyDelegated returns (IZetherVerifier _p0) {
         return _verifierBody();
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(e, t, auditorUA, auditorCheck, proof, auth);
+    }
+
+    function mtxConfidentialPayWithTax(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(t, auditorUA, auditorCheck, proof);
+    }
+
+    function taxedEntry(bytes32 entryRef) external view onlyDelegated returns (IZetherTaxToken.TaxedEntry memory _p0) {
+        return _taxedEntryBody(entryRef);
+    }
+
+    function payEnvelope(bytes32 entryRef, uint8 role)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory envelope, uint64 kemVersion)
+    {
+        return _payEnvelopeBody(entryRef, role);
+    }
+
+    function taxedCreditAt(bytes32 ua, uint64 pendingSeq) external view onlyDelegated returns (bytes32 _p0) {
+        return _taxedCreditAtBody(ua, pendingSeq);
+    }
+
+    function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
+        return _proofSystemIdTaxBody();
+    }
+
+    function taxStatement(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes32 envelopeBinding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _taxStatementBody(t, auditorUA, auditorCheck, envelopeBinding);
     }
 }
 
@@ -1291,6 +1333,76 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
 
     function unpause(bytes32 ref, bytes32 chainUid_) external onlyDelegated {
         _unpauseBody(ref, chainUid_);
+    }
+
+    function setConfTaxClass(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) external onlyDelegated {
+        _setConfTaxClassBody(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid_);
+    }
+
+    function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external onlyDelegated {
+        _retireConfTaxClassBody(taxClass, chainUid_);
+    }
+
+    function confTaxClasses() external view onlyDelegated returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        return _confTaxClassesBody();
+    }
+
+    function confTaxClass(uint8 taxClass)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.ConfTaxClass memory _p0)
+    {
+        return _confTaxClassBody(taxClass);
+    }
+
+    function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
+        return _liveTaxClassCountBody();
+    }
+
+    function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external onlyDelegated {
+        _setConfMinAmtBody(minAmt, chainUid_);
+    }
+
+    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+        return _confMinAmtBody();
+    }
+
+    function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
+        _setConfFeeFloorsBody(feeRatePpm, feeFloor, chainUid_);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        return _confFeeFloorsBody();
+    }
+
+    function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setConfTaxAccountBody(account, chainUid_);
+    }
+
+    function confTaxAccount() external view onlyDelegated returns (bytes32 _p0) {
+        return _confTaxAccountBody();
+    }
+
+    function setTaxAccountOf(bytes32 seller, bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setTaxAccountOfBody(seller, account, chainUid_);
+    }
+
+    function taxAccountOf(bytes32 seller) external view onlyDelegated returns (bytes32 _p0) {
+        return _taxAccountOfBody(seller);
     }
 }
 
@@ -1488,5 +1600,40 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
     {
         return _poolSpendsBody(from, n);
+    }
+
+    function mtxPoolPayWithTax(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma,
+        bytes calldata rangeProofs,
+        bytes memory envelopePayee,
+        bytes memory envelopeTax,
+        bytes memory splitMemo,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxBody(
+            p, credit, sigma, rangeProofs, envelopePayee, envelopeTax, splitMemo, delivery, link, proof
+        );
+    }
+
+    function poolTaxedSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1)
+    {
+        return _poolTaxedSpendsBody(from, n);
+    }
+
+    function poolTaxed(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0)
+    {
+        return _poolTaxedBody(nf);
     }
 }

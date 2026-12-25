@@ -241,6 +241,7 @@ fn owner_statements_sign_under_their_contract_purpose() {
         ("PqzAuth", "pqz", "zether-auth"),
         ("AuditorConsent", "pqz", "auditor-consent"),
         ("AuditorListConsent", "pqz", "auditor-consent"),
+        ("AuditorListConsent", "zether", "auditor-consent"),
     ] {
         let r = row(name, kind);
         let dn = ops()["ops"][name]["domains"][kind]["domain"]["name"]

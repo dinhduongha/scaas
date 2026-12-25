@@ -2394,3 +2394,101 @@ fn auditor_reads_by_the_entry_epoch() {
         Error::Argument,
     );
 }
+
+/// pqz-pool L3 Task 19 (PQP-0112, PQP-0009): the hidden payout of `entries.json`'s `RAGEQUIT-HID` row, its op blob laid out as the
+/// contract writes it, rebuilt from the pool location alone (the spend's nullifier key and record word): the recipient's and the
+/// auditor's ciphertexts are the landed statement's byte for byte.
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+#[test]
+fn pool_payout_state_row() {
+    use pqz_ffi::stmt::pool::{decode_pool, Body, Payout};
+    let read = |f: &str| -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/pqz-pool/{}/{f}",
+            env!("CARGO_MANIFEST_DIR"),
+            st::SET
+        );
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{p}")))
+            .unwrap()
+    };
+    const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U1";
+    let doc = read("entries.json");
+    let token = doc["tokens"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["variant"] == VARIANT)
+        .unwrap();
+    let row = token["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["relation"] == "RAGEQUIT-HID")
+        .unwrap();
+    let stmt = h(&read(&format!("entries/{VARIANT}-{}.json", row["k"]))["stmt"]);
+    let s = decode_pool(12, &stmt).unwrap();
+    let Body::Ragequit(r) = s.body else {
+        panic!("a ragequit")
+    };
+    let Payout::Hidden {
+        pk_d: pk_r,
+        pk_a: Some(pk_a),
+        u,
+        v_d: v_r,
+        v_a: Some(v_a),
+    } = r.payout
+    else {
+        panic!("a hidden payout with the auditor's copy")
+    };
+    let be = |x: &[u64]| x.iter().flat_map(|c| c.to_be_bytes()).collect::<Vec<u8>>();
+    let a = &row["args"];
+    let mut c = Chain::new();
+    c.register(r.depositor, &be(&pk_r));
+    c.register(AUD, &be(&pk_a));
+    c.auditor = Some(AUD);
+    let (u, v_r, v_a) = (be(&u), be(&v_r), be(&v_a));
+    let ptr = c.put_payout(&r.depositor, &h(&a["salt"]), &u, &[&v_r, &v_a], &[0, 0]);
+    let key = scaas_ua::keccak256(&be(&r.nf));
+    assert_eq!(
+        be(&r.nf),
+        [h(&a["nullifier"]["w0"]), h(&a["nullifier"]["w1"])].concat()
+    );
+    let ct = |cmd: &str, v: &Value| {
+        let x = PqzCmd::from_json(cmd, v.to_string().as_bytes())
+            .unwrap()
+            .vectors_rebuilt();
+        (h(&x["ct"]), h(&x["key"]))
+    };
+    let au = merge(
+        merge(c.payout_entry(ptr, &key, 0, &AUD), c.payout_auditor(0, 0)),
+        json!({"ua": hx(&AUD), "leg": 0}),
+    );
+    assert_eq!(
+        ct("auditRead", &au),
+        ([&u[..], &v_a].concat(), be(&pk_a)),
+        "the auditor's copy"
+    );
+    let rx = merge(
+        c.payout_entry(ptr, &key, 0, &r.depositor),
+        json!({"ua": hx(&r.depositor), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG),
+            "entryRef": hx(&scaas_ua::facade::pqz_path::pool_entry_ref(&UID, &TOKEN, &r.nf))}),
+    );
+    assert_eq!(
+        ct("proveDisclose", &rx),
+        ([&u[..], &v_r].concat(), be(&pk_r)),
+        "the recipient's"
+    );
+}
+
+/// PQP-0027's `entryRef` of a pool payout: the known answer of `cast abi-encode` with `(string, bytes32, address, (bytes32, bytes32))`
+/// over the tag, the chain, the token and `nf` = the lanes 1 to 8.
+#[test]
+fn pool_entry_ref_row() {
+    let nf = [1, 2, 3, 4, 5, 6, 7, 8];
+    assert_eq!(
+        hx(&scaas_ua::facade::pqz_path::pool_entry_ref(
+            &UID, &TOKEN, &nf
+        )),
+        "0x38bca631a2c22c60c0ba0c6b3f9e4dabe8096e4a5f118c0c165ec6701a040263"
+    );
+}

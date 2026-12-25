@@ -37,7 +37,9 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// Row 0's whole call (`gasTotalUsed`, the token's first deposit, bundle mode), measured. §10's estimate beside it:
     /// ≈ 7.52 M regular (transfer 3.98, Schnorr 0.15, verify 0.49, Σ 0.08, PoK 0.06, insert 2.69, ...) + ≈ 2.6 M state
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_752; // pqz-tax: 6,058,774 -> 6,058,752
+    // Task 18b: 6,059,419 -> 6,058,774 (the record's word); 6,058,774 -> 6,058,752 (the registry's dispatch with CTR-UA-0078's views)
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 6,058,752 -> 6,059,234.
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_059_234;
     uint64 constant SANCTIONED = 1 << 16;
     /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
     uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
@@ -101,6 +103,18 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertTrue(_contains(z.transferEntry(r.entryRef), _hPool(r.t)), "R holds Y_t1 = H_pool");
         assertEq(z.totalShielded(), shielded, "no fee: nothing leaves the shielded set");
         assertEq(IZetherPool(r.t).poolDeliveryCount(), 0, "a self-deposit stores no delivery");
+    }
+
+    /// ABS-0009: the deposit's transfer leg, on the paths of a named payment, reads no word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        Row memory r = _row(0);
+        bytes32[] memory uas = new bytes32[](1);
+        uas[0] = ZetherTypes.UA.unwrap(r.c.from.ua);
+        _assignAll(r.t, uas);
+        vm.record();
+        _send(r);
+        _noListRead(r.t, uas);
+        assertEq(NormalZetherToken(r.t).entryAuditorUA(r.entryRef), 0, "the shared auditor's entry");
     }
 
     /// A counter as debits of any kind leave it: above 2^32, its eight bytes all different, not the number of the sender's
@@ -348,10 +362,10 @@ contract PoolDepositHiddenTest is PoolEntryBase {
             bytes memory err =
                 abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, ZetherTypes.toUA(_hPool(r.t)));
             vm.expectRevert(err);
-            NormalZetherToken(r.t).mtxConfidentialTransfer(r.m, r.transferProof);
+            NormalZetherToken(r.t).mtxConfidentialTransfer(r.m, _namedAud(r.m), 0, r.transferProof);
             if (i == 0) {
                 vm.expectRevert(err);
-                NormalZetherToken(r.t).mtxConfidentialTransferCompact(r.m, r.transferProof);
+                NormalZetherToken(r.t).mtxConfidentialTransferCompact(r.m, _namedAud(r.m), 0, r.transferProof);
             }
             _send(r);
         }

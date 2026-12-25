@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Groups `pqzkeys` and `pqzwallet` of mldsa_on.py (README-mldsa-on.md): PqzKeys.s.sol's `PqzKeysSetup.setup()` (without
+"""Groups `pqzkeys`, `pqzwallet` and `pqzspend` of mldsa_on.py (README-mldsa-on.md): PqzKeys.s.sol's `PqzKeysSetup.setup()` (without
 `_pqOn`, the `tokens` group's) and `PqzKeysRoll.roll()`, PqzWallet.s.sol's `setup()` and `roll()`, as real transactions on
 the set's registry and factory. Owner D2: the PQZ tokens on the set's factory in OFFCHAIN mode (the verifier EOA from test
 key 1, as forge's `_vInit`). Every scoped record and the registry key record of pqzkeys carry a REAL PQZ key and a real
 R_REG proof (pqz_prove) over the message the registry checks (its own views); pqzwallet's keys are the wallet tool's (D3:
 on a registry with a PqzKeyVerifier its records stay unproven, recorded as a gap). Ciphertexts and op proofs are forge's
-filler bytes (an OFFCHAIN token checks the verifier's signed verdict, e2e's `verdict`). mldsa_on.py loads this module and
+filler bytes (an OFFCHAIN token checks the verifier's signed verdict, e2e's `verdict`), but `pqzspend`'s: there the wallet's
+release entries build every debit and the verifier signs only a proof it checked. mldsa_on.py loads this module and
 sets `M` to itself; its helpers are read as `M.<name>` at call time. Test keys and seeds only. UNAUDITED."""
 
+import hmac
 import json
 import os
 import subprocess
@@ -106,8 +108,8 @@ def opening(seed):
     return [blob(seed, MLKEM_CT), E.kc(E.encs(["b", "w"], [b"eph", seed])), blob(seed + 1, SEALED_SEED)]
 
 
-def acct(t, ua):
-    return dict(zip(ACCT, (int.from_bytes(w, "big") for w in E.words(view(t, sigs().account, ua, 0), len(ACCT)))))
+def acct(t, ua, v=0):
+    return dict(zip(ACCT, (int.from_bytes(w, "big") for w in E.words(view(t, sigs().account, ua, v), len(ACCT)))))
 
 
 def cfg_word(t, i):
@@ -1257,7 +1259,7 @@ def tool(q):
     return json.loads(out.stdout)
 
 
-def rec(entropy, h, scope):
+def rec(entropy, h, scope, version=0):
     """The tool's key record: the BIP-39 entropy of `h`'s test wallet (32 bytes; the tool restores the mnemonic with the release
     scaas-ua, as PqzWallet.s.sol `_rec`), its UA, the chain word, the scope."""
     return {
@@ -1265,7 +1267,7 @@ def rec(entropy, h, scope):
         "ua": "0x" + h.ua.hex(),
         "chainUid": "0x" + E.CTX[1].hex(),
         "scope": None if int(scope, 16) == 0 else scope,
-        "version": 0,
+        "version": version,
     }
 
 
@@ -1282,36 +1284,56 @@ def kem_at(h, scope):
     return kem_pk([sch, r[o + eo + 32 : o + eo + 32 + n], x])
 
 
+def hx(b):
+    return "0x" + b.hex()
+
+
 def scope_of(t):
     return t if own(t) else E.ZERO
 
 
-def real(pq, sd, h, entropy, scope, gaps):
+def real(pq, sd, h, entropy, scope, gaps, version=0, kem=True, prove=False):
     """forge `_real`: `h`'s record of `scope` with its real key and opening KEM key from the wallet (`keys`), signed by its
     ML-DSA key. D3: no R_REG prover in the wallet; on a registry that checks R_REG the record stays unproven (no
-    `storePqzScopedPop`), recorded as a gap row."""
+    `storePqzScopedPop`), recorded as a gap row. `kem` off: the scope's token has no opening. `prove`: the
+    record's own R_REG proof by the wallet (`prove_reg`), stored on every registry. The record as sent, for a sender's wallet
+    (`reader` of the tool)."""
     reg = E.REG[0]
-    o = tool({"cmd": "keys", **rec(entropy, h, scope)})
-    key, kp = E.hb(o["pqzKey"]), E.hb(o["openKem"])
-    k = [kp[0], kp[1:1569], kp[1569:1601]]
-    pop = E.kc(E.encs(["w", "w", "w", "b"], [E.kc(P.RUN), h.ua, scope, b"wallet"]))
+    o = tool({"cmd": "keys", "prove": prove, **rec(entropy, h, scope, version)})
+    key, kp = E.hb(o["pqzKey"]), E.hb(o["openKem"]) if kem else b""
+    k = [kp[0], kp[1:1569], kp[1569:1601]] if kem else [0, b"", E.ZERO32]
+    pop = E.hb(o["regProof"]) if prove else E.kc(E.encs(["w", "w", "w", "b"], [E.kc(P.RUN), h.ua, scope, b"wallet"]))
     vb = vub()
-    d, _ = rec_digest(h, scope, 0, key, E.kc(pop), k, vb, E.CTX[1])
-    nm = f"{h.name} scope {scope[:10]}…"
+    d, _ = rec_digest(h, scope, version, key, E.kc(pop), k, vb, E.CTX[1])
+    nm = f"{h.name} scope {scope[:10]}… v{version}"
+    sig = E.ml_sig(pq, h, P.P_SCOPED, d)
     sd.send(
         reg,
-        M.cdx(sigs().set_scoped, h.ua, scope, 0, key, E.kc(pop), k, vb, E.ml_sig(pq, h, P.P_SCOPED, d)),
+        M.cdx(sigs().set_scoped, h.ua, scope, version, key, E.kc(pop), k, vb, sig),
         f"setPqzScopedKey {nm} (wallet key)",
     )
-    if d3_skip(gaps):
+    if not prove and d3_skip(gaps):
         E.log(f"      {nm}: record unproven (D3: no R_REG prover in the wallet; storePqzScopedPop not sent)")
         M.REC.append(gap_row(h.ua, scope, reg))
     else:
-        sd.send(reg, M.cdx(sigs().store_scoped, h.ua, scope, 0, pop), f"storePqzScopedPop {nm} (filler, unchecked)")
+        sd.send(
+            reg,
+            M.cdx(sigs().store_scoped, h.ua, scope, version, pop),
+            f"storePqzScopedPop {nm} ({'R_REG' if prove else 'filler, unchecked'})",
+        )
+    return {
+        **{k_: v for k_, v in rec(entropy, h, scope, version).items() if k_ != "entropy"},
+        "keyData": hx(h.pk),
+        "pqzKey": hx(key),
+        "popHash": hx(E.kc(pop)),
+        "openKem": hx(kp),
+        "validUntilBlock": vb,
+        "sig": hx(sig[1]),
+    }
 
 
-def wtoken(sd, own_, what):
-    """forge `_tok`: kind 4 with the opening, auditor erin (OPTIONAL), class 3 (`own_`) or 2."""
+def wtoken(sd, own_, what, open_=1):
+    """forge `_tok`: kind 4 with the opening (`open_`), auditor erin (OPTIONAL), class 3 (`own_`) or 2."""
     t = create(
         sd,
         4,
@@ -1319,7 +1341,7 @@ def wtoken(sd, own_, what):
         "oPQW",
         1 << PAYABLE | 1 << PQZ_PROOF,
         f"pqzwallet-{what}",
-        conf(own_, 1, auditor=S["erin"].ua, amode=2),
+        conf(own_, open_, auditor=S["erin"].ua, amode=2),
         supply=10**15,
     )
     S["label"][t] = what
@@ -1361,11 +1383,10 @@ def credits(pq, sd, sr, t, every):
         credit(pq, sr, t, v, True, 3)
 
 
-def credit(pq, sr, t, variant, aud, amount):
-    """forge `_credit`: the wallet's sender side builds the ciphertexts and openings (honest or planted), bob sends op 1."""
-    bob, dave, erin = S["bob"], S["dave"], S["erin"]
+def credit(pq, sr, t, variant, aud, amount, to="dave"):
+    """forge `_credit`: the tool builds the ciphertexts and openings (planted, or their honest baseline), bob sends op 1."""
+    bob, dave, erin = S["bob"], S[to], S["erin"]
     sc = scope_of(t)
-    hx = lambda b: "0x" + b.hex()  # noqa: E731
     q = {
         "cmd": "credit",
         "chainUid": hx(E.CTX[1]),
@@ -1404,17 +1425,18 @@ def credit(pq, sr, t, variant, aud, amount):
         op("openingTo"),
         op("openingAuditor") if aud else E.NO_OPENING,
     ]
-    send1(pq, sr, t, bob, a, False, f"bob → dave {variant}{' (auditor)' if aud else ''}")
-    E.log(f"      credit {variant} to dave at index {acct(t, dave.ua)['pendingCount'] - 1}")
+    send1(pq, sr, t, bob, a, False, f"bob → {to} {variant}{' (auditor)' if aud else ''}")
+    E.log(f"      credit {variant} to {to} at index {acct(t, dave.ua)['pendingCount'] - 1}")
 
 
-def w_entries(t):
+def w_entries(t, h=None, v=0, lo=0):
+    """`h`'s entries `[lo, pendingCount)` at key version `v` as the tool takes them (dave's by default)."""
     sc = scope_of(t)
-    erin, dave = S["erin"], S["dave"]
+    erin, dave = S["erin"], h or S["dave"]
     aud = {"ua": "0x" + erin.ua.hex(), "pk": "0x" + key_of(erin, sc).hex(), "kemPk": "0x" + kem_at(erin, sc).hex()}
     out = []
-    for i in range(acct(t, dave.ua)["pendingCount"]):
-        w = u(view(t, sigs().pending, dave.ua, 0, i))
+    for i in range(lo, acct(t, dave.ua, v)["pendingCount"]):
+        w = u(view(t, sigs().pending, dave.ua, v, i))
         code = (
             E.rpc("eth_getCode", ["0x" + (w >> 96).to_bytes(20, "big").hex(), "latest"]) if (w >> 64) & 0xFFFF else "0x"
         )
@@ -1558,3 +1580,258 @@ def modified(pq, sr, t):
         ["no auditor leg", "no auditor leg", "read", "unreadable, taken"],
         f"{lab(t)} auditor after a modified wallet",
     )
+
+
+# ------------------------------------------------------------------ group pqzspend: the holder's debits by the release entries
+
+PQZ_ROOT = int("da865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500", 16)  # ERC-7201 "scaas.pqz"
+READS = {"finalized": True, "strictMajority": True}  # one node of one, instant finality (PqzWallet.s.sol)
+
+
+def ua_seed(seed):
+    """The FIPS 204 seed of the wallet's ML-DSA-65 UA key at account 0, index 0 (ua-rs `hkdf_pq`, one HKDF-SHA-256 block)."""
+    prk = hmac.digest(b"scaas.ua.pq.v1", seed, "sha256")
+    return hmac.digest(prk, b"scaas.ua.mldsa65.v1" + bytes(8) + b"\x01", "sha256")
+
+
+def g_pqzspend(pq, sd, sr, s3):
+    """CTR-PQZ-0037, CTR-PQZ-0038, CTR-PQZ-0040, CTR-PQZ-0041 end to end on OFFCHAIN kind-4 tokens, every debit built and signed by
+    ua-rs's release entries (the tool's `debit`, `roll`, `plain`) and every proof verified before the verdict: `s2`
+    offchain-shared and `s3o` offchain-token with the opening: frank receives (a shield, bob's junk credit), checks, marks and
+    rolls over, sends to grace with the auditor's copy, receives grace's send, migrates to his key version 1 and burns from it;
+    `s3n` offchain-token without the opening: the same without the check and the marks, under the token's key."""
+    _bind()
+    kinds_ok((4,))
+    init(sd)
+    none = types.SimpleNamespace(ua=E.ZERO32)
+    for n in ("frank", "grace"):  # the wallet's own ML-DSA-65 key signs its debits
+        S[n + "Ent"] = E.kc(PRE, P.RUN, b"spend", n)
+        o = tool({"cmd": "keys", **rec(S[n + "Ent"], none, E.ZERO)})
+        S[n] = M.ml_ua(pq, sd, n, E.MLDSA65, ua_seed(E.hb(o["bip39Seed"])))
+    S["accWords"] = o["accWords"]
+    for n in ("erin", "bob"):
+        S[n + "Ent"] = E.kc(PRE, P.RUN, b"spend", n)
+        S[n] = M.ml_ua(pq, sd, n, E.MLDSA65, E.kc(PRE, P.RUN, b"spend ml-dsa", n))
+    every = ("frank", "grace", "erin", "bob")
+    recs = {E.ZERO: {n: real(pq, sd, S[n], S[n + "Ent"], E.ZERO, False, prove=True) for n in every}}
+    ts = [wtoken(sd, 0, "s2"), wtoken(sd, 1, "s3o"), wtoken(sd, 1, "s3n", open_=0)]
+    for t in ts:
+        if own(t):
+            recs[t] = {n: real(pq, sd, S[n], S[n + "Ent"], t, False, kem=opens(t), prove=True) for n in every}
+        shield(sd, t, S["frank"], 100)
+        if opens(t):
+            shield(sd, t, S["bob"], 200)
+            credit(pq, sr, t, "junk", False, 5, to="frank")
+    save()
+    b0 = head()
+    h = wait_roll(b0)
+    M.say(f"roll wait over: block {h} ≥ {b0} + {E.ROLL_AGE + 1}")
+    for t in ts:
+        spend(pq, sd, sr, t, recs[scope_of(t)])
+
+
+def spend(pq, sd, sr, t, recs):
+    frank, grace, sc = S["frank"], S["grace"], scope_of(t)
+    prepare(sd, t, frank)
+    if opens(t):
+        got = signed_roll(sr, t, frank)
+        E.check(got == [1] and skipped(t, frank, 1), f"{lab(t)}: the junk credit marked and nothing else ({got})")
+    else:
+        sr.send(t, M.cdx(sigs().roll, frank.ua, 0, 1), f"{lab(t)} mtxRollOver(frank, 1)")
+    a = acct(t, frank.ua)
+    E.check(a["rolled"] == a["pendingCount"], f"{lab(t)}: frank rolled to {a['rolled']}")
+    compact = opens(t) and not own(t)  # one commit-reveal send, the others store no memo
+    transfer(
+        pq, sr, t, frank, 0, recs["grace"], 40, recs["erin"] if opens(t) else None, compact, [] if opens(t) else None
+    )
+    transfer(pq, sr, t, grace, 0, recs["frank"], 15, None, False, [40] if opens(t) else None)
+    v1 = real(pq, sd, frank, S["frankEnt"], sc, False, version=1, kem=opens(t), prove=True)
+    transfer(pq, sr, t, frank, 0, v1, 100 - 40 + 15, None, False, [15] if opens(t) else None)
+    burn(pq, sr, t, frank, 1, 20, [75] if opens(t) else None)
+
+
+def signed_roll(sr, t, h):
+    """Every entry of `h` past `rolled`, checked, rolled and each skip marked, by the wallet's `sign_roll_over`."""
+    a, vb = acct(t, h.ua), vub()
+    o = tool(
+        {
+            "cmd": "roll",
+            **rec(S[h.name + "Ent"], h, scope_of(t)),
+            "token": t,
+            "slot0": slot(t, PQZ_ROOT),
+            "chainId": E.CTX[0],
+            "rollSeq": a["rollSeq"],
+            "rolled": a["rolled"],
+            "entries": w_entries(t, h, 0, a["rolled"]),
+            "validUntilBlock": vb,
+            "reads": {"block": head(), **READS},
+        }
+    )
+    sig = [b"", E.hb(o["signature"]), []]
+    sr.send(t, roll_cd(h, o["n"], o["skip"], vb, sig), f"{lab(t)} mtxRollOverSigned({h.name}, {o['n']}, {o['skip']})")
+    return o["skip"]
+
+
+def slot(c, i):
+    return E.rpc("eth_getStorageAt", [c, "0x%064x" % i, "latest"])
+
+
+def at(key, base):
+    """The slot of `mapping[key]` at `base`."""
+    return int.from_bytes(E.kc(W(key), W(base)), "big")
+
+
+def debit(pq, t, h, v, op, own_, amount):
+    """The wallet's debit of `h`'s account at key version `v`: the tool's answer with its proof and signature, and the
+    block bound."""
+    a, vb = acct(t, h.ua, v), vub()
+    if not opens(t):
+        return plain(pq, t, h, v, op, own_, amount, vb), vb
+    last = a["lastDebit"]
+    p_last = u(view(t, "pqzDebitRecord(bytes32,uint64)", h.ua, last - 1), 1) if last else 0
+    o = tool(
+        {
+            "cmd": "debit",
+            **rec(S[h.name + "Ent"], h, scope_of(t), v),
+            "op": op,
+            "token": t,
+            "entries": w_entries(t, h, v, p_last),
+            "reads": {"block": head(), **READS},
+            "ownCode": code(a["accBlob"]) if last else "0x",
+            "p": a["pendingCount"],
+            "terms": {
+                "chainId": E.CTX[0],
+                "registry": E.REG[0],
+                "sendCounter": a["sendCounter"],
+                "pLast": p_last,
+                "lastDebit": last,
+                "confidentialFee": 0,
+                "verifierFee": 0,
+                "validUntilBlock": vb,
+            },
+            "amount": amount,
+            **own_,
+        }
+    )
+    return o, vb
+
+
+def code(ptr):
+    return E.rpc("eth_getCode", ["0x%040x" % ptr, "latest"])
+
+
+def plain(pq, t, h, v, op, own_, amount, vb):
+    """The facade's words of a token without the opening, read at the head (`STATE_LAYOUT`; `UAStore.Layout` slots 20, 24)."""
+    n, reg = head(), E.REG[0]
+    base = at(v, at(h.ua, PQZ_ROOT + 8))
+    acc = [slot(t, base + i) for i in range(4)]
+    a = acct(t, h.ua, v)
+    key = slot(reg, at(v, at(t, at(h.ua, 20))))
+    pend = [(i, slot(t, at(i, base + 4))) for i in range(a["rolled"], a["pendingCount"])]
+    ptrs = [int(key, 16) & (2**160 - 1)] + [int(w, 16) >> 96 for _, w in pend if (int(w, 16) >> 64) & 0xFFFF]
+    mat = a["flags"] & 1
+    if a["accBlob"] and not mat:
+        ptrs.append(a["accBlob"])
+    q = {
+        "chainUid": hx(E.CTX[1]),
+        "token": t,
+        "block": n,
+        "psid": slot(t, PQZ_ROOT + 2),
+        "pqzVerifyMode": 1,
+        "blobs": [{"address": "0x%040x" % x, "code": code(x)} for x in ptrs],
+        "keyRecord": key,
+        "ua": hx(h.ua),
+        "account": acc,
+        "pending": [{"index": i, "word": w} for i, w in pend],
+        "accWords": [slot(t, base + 5 + i) for i in range(S["accWords"])] if mat else [],
+        "sendCounterWord": slot(t, at(h.ua, PQZ_ROOT + 12)),
+        "keyVersion": v,
+        "keyVersions": slot(reg, at(t, at(h.ua, 24))),
+        "chainId": E.CTX[0],
+        "registry": reg,
+        "fee": 0,
+        "validUntilBlock": vb,
+        "shieldIn": 0,
+        "envelopeBinding": hx(E.ZERO32),
+        "amount": amount,
+    }
+    if op == "transfer":
+        q |= {"toUA": own_["to"]["ua"], "pkT": own_["to"]["pqzKey"], "mode": "BUNDLE"}
+    else:
+        q |= {"recipient": own_["recipient"]}
+    o = tool(
+        {
+            "cmd": "plain",
+            **rec(S[h.name + "Ent"], h, t, v),
+            "slot0": slot(t, PQZ_ROOT),
+            "slot2": slot(t, PQZ_ROOT + 2),
+            "command": "proveTransfer" if op == "transfer" else "proveBurn",
+            "request": q,
+        }
+    )
+    d = K.auth_digest(1 if op == "transfer" else 2, E.hb(o["stmt"]), E.hb(o["proof"]))
+    return o | {"signature": hx(E.ml_sig(pq, h, E.P_ZAUTH, d)[1]), "openings": [], "sealedMemo": "0x"}
+
+
+def landed(sr, t, op, o, st, call_, what):
+    """The token's statement is the wallet's, the verifier's own check of the proof over it passes, then the debit is sent."""
+    mine = E.hb(o["stmt"])
+    diff = [i for i in range(20) if st[32 * i : 32 * i + 32] != mine[32 * i : 32 * i + 32]]  # the header words
+    E.check(st == mine, f"{lab(t)} {what}: the token's statement = the wallet's (header words that differ: {diff})")
+    check = lambda x: tool({"cmd": "verify", "op": op, "stmt": hx(st), "proof": hx(x)})["ok"]  # noqa: E731
+    proof = E.hb(o["proof"])
+    ok = st == mine and check(proof) and not check(proof[:-1] + bytes([proof[-1] ^ 1]))
+    if not E.check(ok, f"{lab(t)} {what}: the proof verifies, with one bit changed it does not"):
+        raise M.Stop(f"PROOF_REFUSED: {lab(t)} {what}: no verdict, nothing sent")
+    sr.send(t, call_(proof, [b"", E.hb(o["signature"]), []], E.verdict(t, st, proof)), f"{lab(t)} {what}")
+
+
+def transfer(pq, sr, t, h, v, to, amount, auditor, compact, accepted):
+    """Op 1 of `amount` from `h`'s version `v` to the holder of the record `to`; `accepted`: the credits its wallet accepted."""
+    own_ = {"to": to, "auditor": auditor, "compact": compact}
+    o, vb = debit(pq, t, h, v, "transfer", own_, amount)
+    x = {k: E.hb(b) if isinstance(b, str) else b for k, b in o["parts"].items()}
+    ops = [[E.hb(y["mlkemCt"]), E.hb(y["x25519Eph"]), E.hb(y["sealedSeed"])] for y in o["openings"]]
+    args = [x["p"], vb, 0, h.ua, v, E.hb(to["ua"]), E.ZERO32, x["salt"] + bytes(16), E.hb(o["ownTag"])]
+    args += [x["u"], x["vTo"], x["vFrom"], x["vAuditor"], x["uFrom"], E.hb(o["sealedMemo"])]
+    args += (ops + [E.NO_OPENING, E.NO_OPENING])[:2]
+    what = f"op 1 {h.name} v{v} → {to['ua'][:10]}… v{to['version']} ({amount})"
+    if accepted is not None:
+        E.check(o["accepted"] == accepted, f"{lab(t)} {what}: accepted credits {o['accepted']}")
+    sg = sigs().single_c if compact else E.API["transferSingle"]
+    n = acct(t, E.hb(to["ua"]), to["version"])["pendingCount"]
+    landed(
+        sr,
+        t,
+        1,
+        o,
+        stmt(t, 1, args),
+        lambda proof, sig, sv: E.cd(sg, [E.TRANSFER_T] + E.AUTH_T + [E.SV_T], args, proof, sig, b"", sv),
+        what,
+    )
+    E.check(acct(t, E.hb(to["ua"]), to["version"])["pendingCount"] == n + 1, f"{lab(t)} {what}: credited")
+
+
+def burn(pq, sr, t, h, v, amount, accepted):
+    """A burn of `amount` from `h`'s version `v` to an address with no balance; the public balance is the check."""
+    to = E.kc(P.RUN, t.encode(), b"burned to")[12:]
+    rcp = bytes(12) + to
+    o, vb = debit(pq, t, h, v, "burn", {"recipient": hx(rcp)}, amount)
+    x = o["parts"]
+    args = [x["p"], vb, 0, h.ua, v, E.ZERO32, E.hb(o["ownTag"]), E.hb(x["u"]), E.hb(x["vFrom"])]
+    what = f"burn {h.name} v{v} ({amount})"
+    if accepted is not None:
+        E.check(o["accepted"] == accepted, f"{lab(t)} {what}: accepted credits {o['accepted']}")
+    landed(
+        sr,
+        t,
+        2,
+        o,
+        stmt(t, 2, [args, amount, rcp]),
+        lambda proof, sig, sv: E.cd(
+            E.API["unshield"], [E.BURN_T, "w", "w"] + E.AUTH_T + [E.SV_T], args, amount, rcp, proof, sig, b"", sv
+        ),
+        what,
+    )
+    got = u(E.call(t, E.cd("balanceOf(address)", ["w"], hx(to))))
+    E.check(got == amount * 10_000, f"{lab(t)} {what}: public balance {got}")

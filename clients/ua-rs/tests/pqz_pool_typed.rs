@@ -7,16 +7,19 @@
 //! custody record signs nothing. UNAUDITED.
 use pqz_ffi::pool::hash::PoolSet;
 use scaas_ua::facade::pqz_pool::{
-    sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
+    custody_typed_data, sign_asp_root, sign_exclude, sign_ragequit, PqzPoolCustodyRecord,
+    PqzPoolCustodyShown, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
 };
 use scaas_ua::ua_portable::{
     app_purpose, pop_v2_tag, purpose_payment_kem, MsigMember, MsigStructure, PaymentRequestRecord,
 };
 use scaas_ua::wallet::{
     msig_sig, msig_sig_app, msig_sig_current, msig_slot_sig_current, pqz_pool_typed_data,
-    registration_typed_data, scaas_typed_data, sign_scaas, sign_scaas_bls_multi, sign_typed_by,
-    ua_sig, ua_sig_app, webauthn_challenge, Error, Expect, KeyRef, NativeKey, Network,
-    PqzPoolRagequitPayout, SignRequest, Signer, Slot, TypedData, UaKey, UaSigRequest, Wallet,
+    registration_typed_data, scaas_typed_data, sign_group_kem_record, sign_group_request,
+    sign_scaas, sign_scaas_bls_multi, sign_typed_by, ua_sig, ua_sig_app, webauthn_challenge,
+    DepositSignature, Error, Expect, KemVersionShown, KeyRef, NativeKey, Network, PaymentKemRecord,
+    PqzPoolRagequitPayout, RecordSigner, RequestShown, SignRequest, Signer, Slot, TypedData, UaKey,
+    UaSigRequest, Wallet,
 };
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message, Domain, UAError};
 use serde_json::{json, Value};
@@ -165,21 +168,11 @@ fn ctx_struct(relation: &str) -> &'static str {
         "WITHDRAW-HIDDEN" => "PqzPoolWithdrawHidden",
         "WITHDRAW-COMMIT" => "PqzPoolWithdrawStepA",
         "NOTE-OUT" => "PqzPoolWithdrawStepB",
+        "NOTE-OUT-TAX" | "NOTE-OUT-TAX-FEE" | "NOTE-OUT-TAX-FEE2" => "PqzPoolPayWithTax",
         "RAGEQUIT-HID" | "RAGEQUIT-PUB" => "PqzPoolRagequit",
         "LINK" => "PqzPoolLinkOpen",
         r => panic!("relation {r}"),
     }
-}
-
-/// The taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041), which this crate has no builder of until that plan's
-/// Task PD1: its rows are clientkeys', and the builder refuses the name.
-const PAY_WITH_TAX: &str = "PqzPoolPayWithTax";
-fn no_builder_yet(value: &Value) {
-    assert_eq!(
-        pqz_pool_typed_data(PAY_WITH_TAX, &[0x11; 20], 1, &[7; 32], value).err(),
-        Some(Error::Argument),
-        "built now: read its rows as every other struct's"
-    );
 }
 
 /// Each struct's `encodeType` and typehash (`typed.json`), from the crate's own table; then the token's side
@@ -200,10 +193,6 @@ fn typehash_rows() {
     for h in hashes {
         let name = h["name"].as_str().unwrap();
         let (_, value) = samples.iter().find(|(n, _)| *n == name).unwrap();
-        if name == PAY_WITH_TAX {
-            no_builder_yet(value);
-            continue;
-        }
         let td = built(name, [0x11; 20], 1, [7; 32], value);
         let ty = td.encode_type();
         assert_eq!(ty, h["typeString"], "{name}");
@@ -232,10 +221,6 @@ fn typehash_rows() {
             if r["ctxSource"] != "call" || !r["args"].is_object() {
                 continue;
             }
-            if r["entry"] == "mtxPoolPayWithTax" {
-                no_builder_yet(&r["args"]);
-                continue;
-            }
             let name = ctx_struct(r["relation"].as_str().unwrap());
             let td = pqz_pool_typed_data(name, &arr(&tk["address"]), chain, &uid, &r["args"]);
             let ctx = td.unwrap().struct_hash().unwrap();
@@ -250,9 +235,11 @@ fn typehash_rows() {
             *seen.entry(name).or_insert(0) += 1;
         }
     }
-    // every `ctx` struct; `n2560-kmax16384`'s script has no hidden withdraw
-    let hidden = pqz_ffi::stmt::SET != "n2560-kmax16384";
-    assert_eq!(seen.len(), 6 + usize::from(hidden), "{seen:?}");
+    // every `ctx` struct; `n2560-kmax16384`'s script has no hidden withdraw, `n2304-kmax4096`'s alone pays with the tax
+    let set = pqz_ffi::stmt::SET;
+    let (hidden, tax) = (set != "n2560-kmax16384", set == "n2304-kmax4096");
+    let want = 6 + usize::from(hidden) + usize::from(tax);
+    assert_eq!(seen.len(), want, "{seen:?}");
 }
 
 /// `ctx = hashStruct` of every row of `typed.json`.
@@ -261,10 +248,6 @@ fn ctx_rows() {
     let Some(t) = rows("typed.json") else { return };
     let mut seen = std::collections::BTreeSet::new();
     for r in list(&t, "ctx") {
-        if r["struct"] == PAY_WITH_TAX {
-            no_builder_yet(&r["value"]);
-            continue;
-        }
         let name = ctx_struct(r["relation"].as_str().unwrap());
         assert_eq!(name, r["struct"]);
         let td = built(name, [0x11; 20], 1, [7; 32], &r["value"]);
@@ -287,7 +270,7 @@ fn ctx_rows() {
             );
         }
     }
-    assert_eq!(seen.len(), 7, "{seen:?}");
+    assert_eq!(seen.len(), 8, "{seen:?}");
 }
 
 /// Every signed digest of `typed.json`; then `typed-signer.json`, every value of each row recomputed: its domain and named
@@ -970,6 +953,22 @@ fn generic_routes_refuse_the_pool_structs() {
     for (what, td) in &unapproved {
         all_refuse(what, td, &asp_shown());
     }
+}
+
+/// The struct of the taxed payout (op 17) is a statement word and signed by nobody: every generic route refuses it, as each row
+/// of `typed.json` gives it.
+#[test]
+fn pool_tax_no_generic_signing() {
+    let Some(t) = rows("typed.json") else { return };
+    let mut n = 0;
+    for r in list(&t, "ctx") {
+        if r["struct"] == "PqzPoolPayWithTax" {
+            let td = built("PqzPoolPayWithTax", [0x11; 20], CHAIN, [7; 32], &r["value"]);
+            all_refuse("PqzPoolPayWithTax", &td, &asp_shown());
+            n += 1;
+        }
+    }
+    assert!(n > 0);
 }
 
 /// Every place of a PQZ struct the token refuses `POOL_SINK` in (`PoolSinkReserved`), or takes it in step 1 alone.
@@ -1706,6 +1705,301 @@ fn record_routes_refuse_an_unchecked_custody_record() {
         &|_, ua, member| custody_records(ua, member),
         &[("pop v2", pop_v2_tag())],
     );
+}
+
+/// A published family-2 request's record and terms, those of [`payment_records`]' second record.
+fn request_of(w: &Wallet, ua: [u8; 32]) -> (PaymentRequestRecord, RequestShown) {
+    let r = PaymentRequestRecord {
+        ua,
+        family: 2,
+        chain_uid: [7; 32],
+        token: [0x33; 20],
+        seq: 1,
+        kem_version: 1,
+        kem_pk_hash: w.payment_kem_key(ua, 2, 1).unwrap().kem_pk_hash(),
+        k: 1,
+        a_k: [0, 0, 0, 0, 0, 0, 0, 9].repeat(8),
+    };
+    let shown = RequestShown {
+        chain_uid: r.chain_uid,
+        token: r.token,
+        version: 1,
+        k: 1,
+        kem_pk_hash: r.kem_pk_hash,
+        zero_limit: false,
+        not_own_seed: None,
+    };
+    (r, shown)
+}
+/// The family-2 KEM record of `ua` at version 1 and its terms.
+fn kem_of(w: &Wallet, ua: [u8; 32]) -> (PaymentKemRecord, KemVersionShown) {
+    let k = w.payment_kem_key(ua, 2, 1).unwrap();
+    let r = PaymentKemRecord {
+        ua,
+        family: 2,
+        version: 1,
+        kem_pk: k.kem_pk(),
+        kem_pk_hash: k.kem_pk_hash(),
+    };
+    let shown = KemVersionShown {
+        family: 2,
+        version: 1,
+        kem_pk_hash: r.kem_pk_hash,
+        custody_terms: true,
+    };
+    (r, shown)
+}
+
+/// Runs `f` with the signer of the UA member `a` of the `msig` of `a` and `b`, its UA, and the key's count.
+fn with_slot(f: impl Fn(&Wallet, &UaKey, [u8; 32], &RecordSigner, &Counted)) {
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, false);
+    let c = Counted::new(&a);
+    let slot = Slot::Member {
+        index: index_of(&kd, &ua_of(&a)),
+        key: &c,
+    };
+    let by = RecordSigner::Msig {
+        first: &kd,
+        current: &|_, _| None,
+        inner: &no_inner,
+        slot: &slot,
+    };
+    f(&w, &a, derive_ua(0x0120, &kd, false).unwrap(), &by, &c);
+}
+/// Whether `s` is `a`'s slot over `digest` for the group `ua` under `PURPOSE_PAYMENT_KEM`.
+fn slot_over(a: &UaKey, ua: &[u8; 32], s: DepositSignature, digest: &[u8; 32]) -> bool {
+    let DepositSignature::Member(m) = s else {
+        panic!("a slot's MemberSig")
+    };
+    let group = ua_message(0x0120, &purpose_payment_kem(), digest).unwrap();
+    let md = scaas_ua::member_digest(ua, &group);
+    let msg = ua_message(0x0108, &purpose_tag("member").unwrap(), &md).unwrap();
+    scaas_ua::verify::verify(0x0108, &a.key_data(), &msg, &m.sig, false, false)
+}
+
+/// PQP-0114's group row: no participant signs the group's family-2 KEM version before PQP-0090's custody terms were shown.
+#[test]
+fn group_kem_version_needs_custody_terms() {
+    with_slot(|w, a, ua, by, c| {
+        let (r, shown) = kem_of(w, ua);
+        let bare = KemVersionShown {
+            custody_terms: false,
+            ..shown
+        };
+        let e = sign_group_kem_record(&r, &bare, by).err();
+        assert_eq!(
+            (e, c.count()),
+            (Some(Error::Argument), 0),
+            "the custody terms not shown"
+        );
+        let digest = payment_records(w, ua)[0].1.digest().unwrap();
+        let s = sign_group_kem_record(&r, &shown, by).unwrap();
+        assert!(slot_over(a, &ua, s, &digest), "control");
+    });
+}
+
+/// X5-6, R3-5: the records [`refused_by_record_routes`] refuses are signed by their checked calls, over the same digests, once
+/// their terms are shown; one shown term changed: refused, nothing signed.
+#[test]
+fn checked_calls_sign_the_records_the_routes_refused() {
+    with_slot(|w, a, ua, by, c| {
+        let [(_, kem), (_, req)] = payment_records(w, ua);
+        let ((r, terms), (q, shown)) = (kem_of(w, ua), request_of(w, ua));
+        let refused = Some(Error::Argument);
+        let other = KemVersionShown {
+            version: 2,
+            ..terms
+        };
+        assert_eq!(sign_group_kem_record(&r, &other, by).err(), refused);
+        let more = RequestShown { k: 2, ..shown };
+        let e = sign_group_request(&q, &q.kem_pk_hash, &more, by).err();
+        assert_eq!((e, c.count()), (refused, 0), "a changed term");
+        let s = sign_group_kem_record(&r, &terms, by).unwrap();
+        assert!(slot_over(a, &ua, s, &kem.digest().unwrap()), "KEM record");
+        let s = sign_group_request(&q, &q.kem_pk_hash, &shown, by).unwrap();
+        assert!(slot_over(a, &ua, s, &req.digest().unwrap()), "request");
+
+        // the custody attestation of that KEM record, as the member itself (feature-independent of a pool set)
+        if PoolSet::from_name(pqz_ffi::stmt::SET).is_none() {
+            return;
+        }
+        let h = w.pqz_pool_spend(ua).unwrap();
+        let record = PqzPoolCustodyRecord::KemRecord(&r);
+        let shown = |role| PqzPoolCustodyShown {
+            msig: ua,
+            member: ua_of(a),
+            role,
+            payee: None,
+        };
+        let fields = h.custody_decode(&record).unwrap();
+        let n = c.count();
+        let e = h.custody_attest(c, &record, &shown(3), &fields).err();
+        assert_eq!((e, c.count()), (refused, n), "another role shown");
+        let s = h.custody_attest(c, &record, &shown(2), &fields).unwrap();
+        let td = custody_typed_data(&ua, &ua_of(a), 2, &kem.digest().unwrap()).unwrap();
+        let m = ua_message(0x0108, &pool_tag(), &td.digest().unwrap()).unwrap();
+        let sig = &s.attestation.signature;
+        assert!(
+            scaas_ua::verify::verify(0x0108, &a.key_data(), &m, sig, false, false),
+            "attestation"
+        );
+    });
+}
+
+// ------------------------------------------------------------------ the relayed structs' rows (Task 20)
+
+/// `typed_ops.json`'s row of `op`: its message, domain and digest.
+fn op_row(op: &str, domain: &str) -> (Value, [u8; 20], u64, [u8; 32], [u8; 32]) {
+    let o = load("typed/typed_ops.json")["ops"][op].clone();
+    let d = &o["domains"][domain];
+    let c = &d["domain"];
+    (
+        o["message"].clone(),
+        arr(&c["verifyingContract"]),
+        c["chainId"].as_str().unwrap().parse().unwrap(),
+        arr(&c["salt"]),
+        arr(&d["digest"]),
+    )
+}
+
+/// CTR-GOV-0034, PQP-0109: each relayed struct's digest is its row's, and that of a copy with a non-zero unbound `relayer` and
+/// `feeRecipient` the same one.
+#[test]
+fn envelope_row() {
+    for (op, domain) in [
+        ("UAPqzPoolDepositHidden", "pqz"),
+        ("UAPqzPoolExclude", "gov_router"),
+    ] {
+        let (mut m, contract, chain, uid, digest) = op_row(op, domain);
+        let of = |m: &Value| {
+            let td = scaas_typed_data(op, None, &contract, chain, &uid, m).unwrap();
+            td.digest().unwrap()
+        };
+        assert_eq!(of(&m), digest, "{op}");
+        m["mode"] = json!(0);
+        m["fee"] = json!("0");
+        m["relayer"] = json!(hx(&[0; 20]));
+        m["feeRecipient"] = json!(hx(&[0; 20]));
+        let zero = of(&m);
+        m["relayer"] = json!(hx(&[0xaa; 20]));
+        m["feeRecipient"] = json!(hx(&[0xbb; 20]));
+        assert_eq!(of(&m), zero, "{op}: unbound ids");
+    }
+}
+
+const NOW: u64 = 1_800_000_000;
+/// The row's exclusion `from` the id given, valid at [`NOW`], and the whole of it as shown.
+fn exclusion(from: [u8; 32]) -> (Value, [u8; 20], u64, [u8; 32]) {
+    let (mut m, router, chain, uid, _) = op_row("UAPqzPoolExclude", "gov_router");
+    for (k, v) in [
+        ("from", json!(hx(&from))),
+        ("chainUid", json!(hx(&uid))),
+        ("validUntil", json!((NOW + 60).to_string())),
+        ("mode", json!(0)),
+        ("fee", json!("0")),
+        ("relayer", json!(hx(&[0; 20]))),
+        ("feeRecipient", json!(hx(&[0; 20]))),
+    ] {
+        m[k] = v;
+    }
+    (m, router, chain, uid)
+}
+fn exclusion_shown(op: &str, m: &Value, router: [u8; 20], chain: u64, uid: [u8; 32]) -> Expect {
+    Expect::Op {
+        op: op.into(),
+        contract: router,
+        chain_id: chain,
+        chain_uid: uid,
+        message: m.clone(),
+        max_fee: "0".into(),
+        fee_recipient: None,
+        relayer: None,
+        now: NOW,
+        max_window: 3600,
+    }
+}
+
+/// PQP-0114's exclusion row, signed under the router's domain: by a UA key under `PURPOSE_METATX`, by a native id over the digest
+/// itself, each as itself.
+#[test]
+fn exclude_row() {
+    let w = wallet();
+    let k = w.ua_key(0x0108, 0, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    for (key, id) in [(&k as &dyn Signer, ua_of(&k)), (&nat, native_id(&nat))] {
+        let (m, router, chain, uid) = exclusion(id);
+        let shown = exclusion_shown("UAPqzPoolExclude", &m, router, chain, uid);
+        let s = sign_exclude(key, &router, chain, &uid, &m, &shown).unwrap();
+        let td = scaas_typed_data("UAPqzPoolExclude", None, &router, chain, &uid, &m).unwrap();
+        let d = td.digest().unwrap();
+        if id == ua_of(&k) {
+            let msg = ua_message(0x0108, &metatx(), &d).unwrap();
+            assert!(scaas_ua::verify::verify(
+                0x0108,
+                &k.key_data(),
+                &msg,
+                &s.signature,
+                false,
+                false
+            ));
+        } else {
+            let a: [u8; 20] = id[12..].try_into().unwrap();
+            assert!(scaas_ua::verify::native_ecdsa(&a, &d, &s.signature));
+            assert!(s.key_data.is_empty() && s.members.is_empty());
+        }
+    }
+}
+
+/// Each shown term changed alone (the deposit number, `ref`, the chain word, the target, the path, the envelope's), an unbound
+/// relayer; a zero `ref`, a fee, a chain word that is not the router's chain's and another id's exclusion: nothing signed.
+#[test]
+fn exclude_refused_on_changed_term() {
+    let w = wallet();
+    let k = w.ua_key(0x0108, 0, 0).unwrap();
+    let c = Counted::new(&k);
+    let (m, router, chain, uid) = exclusion(ua_of(&k));
+    let sign = |m: &Value, shown: &Value| {
+        let e = exclusion_shown("UAPqzPoolExclude", shown, router, chain, uid);
+        sign_exclude(&c, &router, chain, &uid, m, &e).err()
+    };
+    let with = |k: &str, v: Value| {
+        let mut x = m.clone();
+        assert_ne!(x[k], v, "{k}");
+        x[k] = v;
+        x
+    };
+    for (what, v) in [
+        ("depositNo", json!("8")),
+        ("ref", json!(hx(&[1; 32]))),
+        ("chainUid", json!(hx(&[1; 32]))),
+        ("target", json!(hx(&[1; 20]))),
+        ("path", json!([])),
+        ("validUntil", json!((NOW + 61).to_string())),
+    ] {
+        let e = sign(&m, &with(what, v));
+        assert_eq!(e, Some(Error::PolicyRefused), "shown changed: {what}");
+    }
+    let relayer = with("relayer", json!(hx(&[0xaa; 20])));
+    let e = sign(&relayer, &relayer);
+    assert_eq!(e, Some(Error::PolicyRefused), "an unbound relayer");
+    for (what, v) in [
+        ("ref", json!(hx(&[0; 32]))),
+        ("fee", json!("1")),
+        ("chainUid", json!(hx(&[1; 32]))),
+        ("from", json!(hx(&[1; 32]))),
+    ] {
+        let x = with(what, v);
+        assert_eq!(sign(&x, &x), Some(Error::Argument), "signed: {what}");
+    }
+    let zether = exclusion_shown("UAZetherPoolExclude", &m, router, chain, uid);
+    let e = sign_exclude(&c, &router, chain, &uid, &m, &zether).err();
+    assert_eq!(e, Some(Error::PolicyRefused), "shown as the other family's");
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(sign(&m, &m), None, "control");
 }
 
 /// Class (b′): a route whose purpose is fixed inside it signs under that purpose, by the input it really takes, and under

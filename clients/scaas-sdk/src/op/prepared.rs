@@ -287,6 +287,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetTaxAccountOf", &["gov_router"]),
     // CTR-GOV-0038: the router's role-holder level, no SDK entry point yet (`surface::PLANNED`)
     ("mtxSetRoleHolderLevel", &["gov_router"]),
+    // the auditor list (ABS-0003 to ABS-0006), measured on a Zether token, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxDisableAuditor", &["gov_router"]),
+    ("mtxEnableAuditor", &["gov_router"]),
+    ("mtxEnrolAuditorKey", &["gov_router"]),
+    ("mtxSetGroupAuditor", &["gov_router"]),
+    ("mtxSetUaAuditor", &["gov_router"]),
+    ("mtxSetUaAuditorGroup", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -311,16 +318,12 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolSetAspRoot", &["zether"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
-    // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
+    // zether-tax Z13 (ZTX-0020), pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet
+    // (`surface::PLANNED`)
+    ("mtxConfidentialPayWithTax", &["zether"]),
     ("mtxConfidentialPayWithTax", &["pqz"]),
-    // ABS-0003 to ABS-0006: the router's six ops of the auditor list, no SDK entry point
-    // yet (`surface::PLANNED`), their rows with it
-    ("mtxDisableAuditor", &["gov_router"]),
-    ("mtxEnableAuditor", &["gov_router"]),
+    // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
-    ("mtxSetGroupAuditor", &["gov_router"]),
-    ("mtxSetUaAuditor", &["gov_router"]),
-    ("mtxSetUaAuditorGroup", &["gov_router"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -351,6 +354,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxCancelOrders",
     "mtxCancelRate",
     "mtxCancelRecovery",
+    "mtxConfidentialPayWithTax",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
     "mtxConfidentialTransferSingle",
@@ -367,6 +371,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxDisableWrap",
     "mtxEnableAuditor",
     "mtxEnableFeature",
+    "mtxEnrolAuditorKey",
     "mtxEnrolAuditorUA",
     "mtxExecute",
     "mtxExecuteRate",

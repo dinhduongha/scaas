@@ -87,7 +87,7 @@ contract GovBitsVectorTest is Test {
         if (bit == B.BURNER) return '"kinds": [0, 2, 4, 8, 10, 12], '; // round 3zb: the Normal kinds
         if (bit == B.AUDITOR) return '"kinds": [2, 3, 4, 5, 10, 11, 12, 13], '; // CTR-GOV-0031: the confidential kinds
         // the taxed confidential payment (CTR-GOV-0035, CTR-GOV-0036)
-        if (bit == B.RELAY_FEE_MIN || bit == B.TAX_ACCOUNT) return '"kinds": [12, 13], ';
+        if (bit == B.RELAY_FEE_MIN || bit == B.TAX_ACCOUNT) return '"kinds": [10, 11, 12, 13], ';
         if (REG & m == 0) return "";
         return REG_CONFIDENTIAL & m != 0 ? '"kinds": [8, 9, 10, 11, 12, 13], ' : '"kinds": [8, 9], ';
     }
@@ -341,7 +341,7 @@ contract GovBitsVectorTest is Test {
                     ", ",
                     _one(
                         "confidential",
-                        "On kinds 12 and 13 a holder also sets the terms of the taxed confidential payment: its tax classes, the default tax account and minAmt, the least net amount of such a payment. A tightening of a class, its retirement and a raise of minAmt wait the factory's notice period; every other change is immediate; a payment in flight whose terms changed is refused."
+                        "On kinds 10 to 13 a holder also sets the terms of the taxed confidential payment: its tax classes, the default tax account and minAmt, the least net amount of such a payment. A tightening of a class, its retirement and a raise of minAmt wait the factory's notice period; every other change is immediate; a payment in flight whose terms changed is refused."
                     )
                 )
             )

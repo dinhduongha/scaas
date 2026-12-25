@@ -877,4 +877,5 @@ pub mod pqz3k;
 pub mod pqzfee;
 /// ua-mtx-merge T34: the regulated kinds' router ops, `recordId`, the relaxation `commit`, `R` (regulated-kinds spec §3, §5).
 pub mod regulated;
+pub mod tax;
 pub mod wraplimit;

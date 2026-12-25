@@ -7,6 +7,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
+import {ZetherKeys} from "../helpers/ZetherKeys.sol";
 import {PoolLinkBase} from "./harness/PoolLinkFixture.t.sol";
 
 /// @notice zether-pool L2 Task 21 (anonymity contract spec ZAP-0013's link record, ZAP-0020 (6) and (8)): the auditor link
@@ -18,7 +19,9 @@ import {PoolLinkBase} from "./harness/PoolLinkFixture.t.sol";
 contract PoolAuditorLinkTest is PoolLinkBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// Row 0's whole call (`gasTotalUsed`; `PUBLIC`, a relayer fee, the link on), measured.
-    uint256 constant GAS_LINKED = 3_629_741; // role-holder level (dispatch): 3,629,653 -> 3,629,741
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 3,629,653 -> 3,629,675.
+    /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 3,629,675 -> 3,629,653.
+    uint256 constant GAS_LINKED = 3_629_653;
 
     string lrows;
 
@@ -122,6 +125,40 @@ contract PoolAuditorLinkTest is PoolLinkBase {
         ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory none = IZetherPool(ltok).poolAuditorLink(bytes32(uint256(1)));
         assertEq(none.keyEpoch, 0, "no record for an unspent nf");
         _eq(none.cA, IZetherToken.G1(0, 0, 0, 0), "no record for an unspent nf");
+    }
+
+    /// ABS-0009: a pool operation uses the shared auditor alone. With an auditor listed and assigned to the recipient, and
+    /// the shared auditor assigned nowhere, the same linked withdraw lands under the shared key's epoch and reads no word of
+    /// the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        NormalZetherToken t = NormalZetherToken(ltok);
+        LRow memory r = _lrow(0);
+        bytes32 uid = r.w.chainUid;
+        t.enrolAuditorKey(ZetherKeys.pub(0xB0D1E5, bls), _listPop(t, 0xB0D1E5), uid);
+        bytes32 auditor = _uaOfKey(0xB0D1E5);
+        t.setUaAuditor(r.w.recipient, auditor, uid);
+        t.setUaAuditorGroup(r.w.recipient, 7, uid);
+        t.setGroupAuditor(7, auditor, uid);
+        vm.record();
+        _send(r);
+        (bytes32[] memory reads,) = vm.accesses(ltok);
+        uint256 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
+        bytes32[5] memory s = [
+            keccak256(abi.encode(auditor, ns + 20)),
+            keccak256(abi.encode(_uaOfKey(K1), ns + 20)),
+            keccak256(abi.encode(r.w.recipient, ns + 21)),
+            keccak256(abi.encode(r.w.recipient, ns + 22)),
+            keccak256(abi.encode(uint256(7), ns + 23))
+        ];
+        for (uint256 i; i < reads.length; ++i) {
+            for (uint256 j; j < 5; ++j) {
+                assertTrue(reads[i] != s[j], "a list or assignment word read");
+            }
+        }
+        (uint32 epoch,,,,) = t.auditorState();
+        assertEq(IZetherPool(ltok).poolAuditorLink(r.w.nullifier).keyEpoch, epoch, "the shared auditor's epoch");
+        (uint8 level, bytes32 a) = t.auditorOf(r.w.recipient);
+        assertTrue(level == 2 && a == auditor, "the control: the assignment stands");
     }
 
     /// Row 0's whole call, measured (new pin).

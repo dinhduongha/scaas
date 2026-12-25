@@ -115,14 +115,21 @@ abstract contract ZetherModesSuite is ZetherFixture {
         bytes memory single = _payload(tok, alice, bob, 5, 7, tok.accountState(alice.ua));
         (audForce, audOut) = (false, false);
         vm.expectRevert(err);
-        tok.mtxConfidentialTransferCompact(_zMulti(multi, _none()), "");
+        tok.mtxConfidentialTransferCompact(_zMulti(multi, _none()), _namedAud(_zMulti(multi, _none())), 0, "");
         vm.expectRevert(err);
-        stm.transferStatement(address(tok), _zMulti(multi, _none()), ZetherTypes.TransferMode.HASH, 0);
+        stm.transferStatement(
+            address(tok),
+            _zMulti(multi, _none()),
+            ZetherTypes.TransferMode.HASH,
+            _namedAud(_zMulti(multi, _none())),
+            0,
+            0
+        );
         if (d == COMPACT) return;
         vm.expectRevert(err);
-        tok.mtxConfidentialTransferSingle(_zSingle(single, _none()), "");
+        tok.mtxConfidentialTransferSingle(_zSingle(single, _none()), _namedAud(_zSingle(single, _none())), 0, "");
         vm.expectRevert(err);
-        stm.transferStatementSingle(address(tok), _zSingle(single, _none()), 0);
+        stm.transferStatementSingle(address(tok), _zSingle(single, _none()), _namedAud(_zSingle(single, _none())), 0, 0);
     }
 
     /// @dev `BUNDLE`: `mtxConfidentialTransfer` stores `R` inline, `mtxConfidentialTransferCompact` stores it by SSTORE2, the
@@ -150,11 +157,13 @@ abstract contract ZetherModesSuite is ZetherFixture {
         bytes memory pl = _multiPayload(tok, alice, _two(), _vs(11), 7, tok.accountState(alice.ua));
         bytes memory single = _payload(tok, alice, bob, 5, 7, tok.accountState(alice.ua));
         vm.expectRevert(dis_);
-        stm.transferStatement(address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.BUNDLE, 0);
+        stm.transferStatement(
+            address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.BUNDLE, _namedAud(_zMulti(pl, _none())), 0, 0
+        );
         vm.expectRevert(dis_);
-        tok.mtxConfidentialTransferSingle(_zSingle(single, _none()), "");
+        tok.mtxConfidentialTransferSingle(_zSingle(single, _none()), _namedAud(_zSingle(single, _none())), 0, "");
         vm.expectRevert(dis_);
-        stm.transferStatementSingle(address(tok), _zSingle(single, _none()), 0);
+        stm.transferStatementSingle(address(tok), _zSingle(single, _none()), _namedAud(_zSingle(single, _none())), 0, 0);
         _hashForm(audIn, IZetherToken.mtxConfidentialTransfer.selector);
         _hashForm(audIn, IZetherToken.mtxConfidentialTransferCompact.selector);
     }
@@ -184,20 +193,22 @@ abstract contract ZetherModesSuite is ZetherFixture {
         bytes memory memo1 = bytes.concat(t.payload);
         memo1[memo1.length - 1] ^= 0x01;
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferCompact(_zMulti(memo1, _none()), t.proof);
+        tok.mtxConfidentialTransferCompact(_zMulti(memo1, _none()), _namedAud(_zMulti(memo1, _none())), 0, t.proof);
         bytes memory salt1 = bytes.concat(t.payload);
         salt1[102] ^= 0x01;
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferCompact(_zMulti(salt1, _none()), t.proof);
+        tok.mtxConfidentialTransferCompact(_zMulti(salt1, _none()), _namedAud(_zMulti(salt1, _none())), 0, t.proof);
         bytes memory short = new bytes(t.payload.length - 1);
         for (uint256 i; i < short.length; ++i) {
             short[i] = t.payload[i];
         }
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.BadPayload.selector, 80));
-        tok.mtxConfidentialTransferCompact(_zMulti(short, _none()), t.proof);
+        tok.mtxConfidentialTransferCompact(_zMulti(short, _none()), _namedAud(_zMulti(short, _none())), 0, t.proof);
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.BadPayload.selector, 81));
-        tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), t.proof); // a memo on the BUNDLE form
-        tok.mtxConfidentialTransferCompact(_zMulti(t.payload, _none()), t.proof);
+        tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof); // a memo on the BUNDLE form
+        tok.mtxConfidentialTransferCompact(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
         assertTrue(_holds(tok, bob, 9, false));
     }
 
@@ -217,9 +228,11 @@ abstract contract ZetherModesSuite is ZetherFixture {
             pl[176 + 5 * p + i] = 0; // leg 1: C_aud = O, leg 2 ≠ O
         }
         vm.expectRevert(IZetherToken.AuditorRequired.selector);
-        tok.mtxConfidentialTransferCompact(_zMulti(pl, _none()), "");
+        tok.mtxConfidentialTransferCompact(_zMulti(pl, _none()), _namedAud(_zMulti(pl, _none())), 0, "");
         vm.expectRevert(IZetherToken.AuditorRequired.selector);
-        stm.transferStatement(address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.HASH, 0);
+        stm.transferStatement(
+            address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.HASH, _namedAud(_zMulti(pl, _none())), 0, 0
+        );
         (dMode, aMode) = (BUNDLE, NONE);
         tok = _newToken(false, "mixNone", 0);
         _fund(tok, alice, 500);
@@ -231,13 +244,18 @@ abstract contract ZetherModesSuite is ZetherFixture {
             pl[176 + 5 * p + i] = 0;
         }
         vm.expectRevert(IZetherToken.AuditorForbidden.selector);
-        tok.mtxConfidentialTransfer(_zMulti(pl, _none()), "");
+        tok.mtxConfidentialTransfer(_zMulti(pl, _none()), _namedAud(_zMulti(pl, _none())), 0, "");
         vm.expectRevert(IZetherToken.AuditorForbidden.selector);
-        stm.transferStatement(address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.BUNDLE, 0);
+        stm.transferStatement(
+            address(tok), _zMulti(pl, _none()), ZetherTypes.TransferMode.BUNDLE, _namedAud(_zMulti(pl, _none())), 0, 0
+        );
         uint256 pk = 0x9A7E5;
         MetaTxLib.MetaTransaction memory m = MetaTxLib.MetaTransaction({
             from: vm.addr(pk),
-            data: abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(pl, _none()), bytes(""))),
+            data: abi.encodeCall(
+                IZetherToken.mtxConfidentialTransfer,
+                (_zMulti(pl, _none()), _namedAud(_zMulti(pl, _none())), 0, bytes(""))
+            ),
             batch: 3,
             nonce: 0,
             validUntil: block.timestamp + 300,
@@ -326,7 +344,12 @@ abstract contract ZetherModesSuite is ZetherFixture {
     /// @dev A transfer proved for the stored form `mode`, sent through the entry `sel`.
     function _multi(ZetherTypes.TransferMode mode, bytes4 sel, uint256 v) internal returns (bytes32 ref, Tx memory t) {
         t = _proveMulti(tok, alice, _two(), _vs(v), bal, _none(), mode);
-        (bool ok, bytes memory r) = address(tok).call(abi.encodeWithSelector(sel, _zMulti(t.payload, _none()), t.proof));
+        (bool ok, bytes memory r) = address(tok)
+            .call(
+                abi.encodeWithSelector(
+                    sel, _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+                )
+            );
         if (!ok) {
             assembly ("memory-safe") { revert(add(r, 32), mload(r)) }
         }

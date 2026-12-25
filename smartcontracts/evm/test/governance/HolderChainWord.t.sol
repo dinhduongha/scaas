@@ -15,7 +15,7 @@ import {nid} from "../helpers/Ids.sol";
 
 /// Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.9, §3.10, §6 "O6"; CTR-GOV-0028 Change, owner 2026-11-13: option (2),
 /// merged into round 3zb + 3zc): every direct entry of a role holder carries the chain word, the 24 of §3.9 on every kind that has
-/// them and the DEX, and the setters of the taxed confidential payment (PTX-0005 to PTX-0008) on kinds 12 and 13. On a bare clone of each release (the test plays the factory; features and holders written into the
+/// them and the DEX, and the setters of the taxed confidential payment (PTX-0005 to PTX-0008) on kinds 10 to 13. On a bare clone of each release (the test plays the factory; features and holders written into the
 /// governance namespace, as `AdminChainWord.t.sol`), per entry:
 /// - a stranger is refused exactly as before, whatever word it passes (the caller's check is first; the word changes no
 ///   existing refusal);
@@ -288,10 +288,10 @@ contract HolderChainWordTest is Test {
     }
 
     /// Whether kind `k` has entry `i` (§3.9's table): 0-1 every kind, 2-6 wrapped, 7-18 regulated, 19 PQZ, 20-23 the DEX
-    /// (`k == 255`), 24 on the setters of the taxed confidential payment's configuration (12, 13).
+    /// (`k == 255`), 24 on the setters of the taxed confidential payment's configuration (10 to 13).
     function _has(uint8 k, uint256 i) internal pure returns (bool) {
         if (k == 255) return i >= 20 && i < 24;
-        if (i >= 24) return k == 12 || k == 13; // the taxed confidential payment's configuration (PTX-0005 to PTX-0008)
+        if (i >= 24) return k >= 10; // the taxed confidential payment's configuration (PTX-0005 to PTX-0008)
         if (i <= 1) return true;
         bool wrapped = k % 2 == 1;
         if (i <= 6) return wrapped;
@@ -308,7 +308,7 @@ contract HolderChainWordTest is Test {
         if (k % 2 == 1) c += 5;
         if (k >= 8) c += 12;
         if (k == 4 || k == 5 || k == 12 || k == 13) c += 1;
-        if (k == 12 || k == 13) c += 6; // `IConfidentialTax`'s setters
+        if (k >= 10) c += 6; // `IConfidentialTax`'s setters
     }
 
     function _token(string memory name, uint8 kind) internal {

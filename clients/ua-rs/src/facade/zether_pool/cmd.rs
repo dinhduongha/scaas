@@ -23,23 +23,26 @@ use super::tree::{
 };
 use super::typed::{self, PayeeTerms, PoolDomain, PoolTyped};
 use super::wire::{self, PaymentRequest};
+use crate::facade::pool_door::{
+    arrv, at_of, attestation, attestation_json, custody_member, deposit_sig_json, hexv, hx,
+    kem_record, kem_shown, listv, msig, of, registry_domain, request_record, request_shown, signer,
+    structures, u64v, with_record_signer, F, MEMBERS_MAX,
+};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
-use crate::json::{members_json, sig_json};
+use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
-    bounded, custody_check, from_hex, pool_custody, sign_asp_root, sign_exclude,
-    sign_group_kem_record, sign_group_request, sign_ragequit, to_hex, zether_pool_view_import,
-    AspRootShown, CustodyAsked, CustodyAttestation, CustodyMember, CustodyRecord, CustodyShown,
-    CustodyVerdict, Dedication, DeliveryRecord, DepositShown, DepositSignature, DepositSigner,
-    Error, ExcludeShown, KemRecordPair, KemVersionShown, KeptRead, LabelRecord, LineEnd, LineRoot,
-    NotOwnSeed, NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord,
-    PoolPages, PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner,
-    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot,
-    TransferShown, UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed,
-    WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView,
-    ZetherPoolViewHandle, POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
+    bounded, custody_check, pool_custody, sign_asp_root, sign_exclude, sign_group_kem_record,
+    sign_group_request, sign_ragequit, zether_pool_view_import, AspRootShown, CustodyAsked,
+    CustodyAttestation, CustodyRecord, CustodyShown, CustodyVerdict, Dedication, DeliveryRecord,
+    DepositShown, DepositSigner, Error, ExcludeShown, KemRecordPair, KeptRead, LabelRecord,
+    LineEnd, LineRoot, NoteOpening, PaymentKemKey, PoolAmount, PoolDepositRecord, PoolPages,
+    PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecoverInput, RecoverOut,
+    RequestShown, ResendFrom, Result, ScanNote, Signer, TransferShown, UaKey, ViewFull,
+    ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs, WithdrawAuditor,
+    WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle, POOL_KEPT_MAX,
+    POOL_KNOWN_VERSIONS_MAX,
 };
-use crate::Domain;
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
 use zeroize::Zeroizing;
@@ -61,8 +64,6 @@ pub const POOL_RUN_PAGES: usize = 1;
 pub const POOL_RUN_RECORDS: usize = POOL_RUN_PAGES * PAGE_MAX;
 /// A recovery's own transfers and credits, each a words request (zether-prover `state`).
 pub const POOL_RUN_WORDS: usize = 16;
-/// The members of an `msig` a custody command names, and the structures and inner members a slot names.
-const MEMBERS_MAX: usize = 256;
 
 /// One command: its name, its doors and its top-level allow-list.
 #[derive(Clone, Copy, Debug)]
@@ -341,7 +342,6 @@ fn keys() -> Result<&'static PoolKeys> {
 
 thread_local! {
     static DISPATCHED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
-    static COUNT_REFUSED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 /// Test-only (feature `vectors`): how many commands on this thread passed the reader and their allow-list (an unknown
@@ -355,7 +355,7 @@ pub fn vectors_pool_dispatched() -> usize {
 /// entry list, any bounded list), before any element was read; the wallet's own bounds behind it are not counted.
 #[cfg(feature = "vectors")]
 pub fn vectors_pool_count_refusals() -> usize {
-    COUNT_REFUSED.with(|n| n.get())
+    crate::facade::pool_door::count_refusals()
 }
 
 /// The bounded read and the command's allow-list, on `door`.
@@ -376,101 +376,6 @@ fn read(cmd: &str, json: &[u8], door: u8) -> Result<(&'static str, Map<String, V
 
 // --- the field reader: named fields, `0x` hex, counts before elements ---
 
-struct F<'a>(&'a Map<String, Value>);
-
-fn of<'a>(v: &'a Value, list: &[&str]) -> Result<F<'a>> {
-    let o = v.as_object().ok_or(Error::Argument)?;
-    if !o.keys().all(|k| list.contains(&k.as_str())) {
-        return Err(Error::Argument);
-    }
-    Ok(F(o))
-}
-
-fn hexv(v: &Value) -> Result<Vec<u8>> {
-    from_hex(v.as_str().ok_or(Error::Argument)?).ok_or(Error::Argument)
-}
-fn arrv<const N: usize>(v: &Value) -> Result<[u8; N]> {
-    hexv(v)?.try_into().map_err(|_| Error::Argument)
-}
-/// A `u64`: a JSON number, or its decimal digits as a string (the rows' form, exact past 2^53).
-fn u64v(v: &Value) -> Result<u64> {
-    match v {
-        Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
-            s.parse().map_err(|_| Error::Argument)
-        }
-        _ => v.as_u64().ok_or(Error::Argument),
-    }
-}
-fn listv(v: &Value, max: usize) -> Result<&Vec<Value>> {
-    let a = v.as_array().ok_or(Error::Argument)?;
-    if a.len() > max {
-        COUNT_REFUSED.with(|n| n.set(n.get() + 1));
-        return Err(Error::Argument);
-    }
-    Ok(a)
-}
-
-impl<'a> F<'a> {
-    fn v(&self, k: &str) -> Result<&'a Value> {
-        self.0.get(k).ok_or(Error::Argument)
-    }
-    /// `None` for an absent field or `null`.
-    fn opt(&self, k: &str) -> Option<&'a Value> {
-        self.0.get(k).filter(|v| !v.is_null())
-    }
-    fn hex(&self, k: &str) -> Result<Vec<u8>> {
-        hexv(self.v(k)?)
-    }
-    fn arr<const N: usize>(&self, k: &str) -> Result<[u8; N]> {
-        arrv(self.v(k)?)
-    }
-    fn word(&self, k: &str) -> Result<Word> {
-        self.arr::<32>(k)
-    }
-    fn u64(&self, k: &str) -> Result<u64> {
-        u64v(self.v(k)?)
-    }
-    fn u32(&self, k: &str) -> Result<u32> {
-        u32::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn u16(&self, k: &str) -> Result<u16> {
-        u16::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn u8(&self, k: &str) -> Result<u8> {
-        u8::try_from(self.u64(k)?).map_err(|_| Error::Argument)
-    }
-    fn bool(&self, k: &str) -> Result<bool> {
-        self.v(k)?.as_bool().ok_or(Error::Argument)
-    }
-    /// `false` for an absent field or `null`.
-    fn opt_bool(&self, k: &str) -> Result<bool> {
-        self.opt(k)
-            .map_or(Ok(false), |v| v.as_bool().ok_or(Error::Argument))
-    }
-    fn list(&self, k: &str, max: usize) -> Result<&'a Vec<Value>> {
-        listv(self.v(k)?, max)
-    }
-    fn obj(&self, k: &str, list: &[&str]) -> Result<F<'a>> {
-        of(self.v(k)?, list)
-    }
-    fn words(&self, k: &str, max: usize) -> Result<Vec<Word>> {
-        self.list(k, max)?.iter().map(arrv::<32>).collect()
-    }
-    fn u64s(&self, k: &str, max: usize) -> Result<Vec<u64>> {
-        self.list(k, max)?.iter().map(u64v).collect()
-    }
-    fn strings(&self, k: &str, max: usize) -> Result<Vec<String>> {
-        self.list(k, max)?
-            .iter()
-            .map(|v| v.as_str().map(str::to_string).ok_or(Error::Argument))
-            .collect()
-    }
-}
-
-fn hx(b: &[u8]) -> Value {
-    to_hex(b).into()
-}
-
 // --- the named inputs ---
 
 fn pool_domain(v: &Value) -> Result<PoolDomain> {
@@ -478,16 +383,6 @@ fn pool_domain(v: &Value) -> Result<PoolDomain> {
     Ok(PoolDomain {
         contract: f.arr("contract")?,
         chain_id: f.u64("chainId")?,
-        chain_uid: f.word("chainUid")?,
-    })
-}
-
-fn registry_domain(v: &Value) -> Result<Domain> {
-    let f = of(v, &["generation", "chainId", "registry", "chainUid"])?;
-    Ok(Domain {
-        generation: f.u32("generation")?,
-        chain_id: f.u64("chainId")?,
-        registry: f.arr("registry")?,
         chain_uid: f.word("chainUid")?,
     })
 }
@@ -688,214 +583,6 @@ fn ragequit_shown(v: &Value) -> Result<RagequitShown> {
     })
 }
 
-fn kem_record(v: &Value) -> Result<PaymentKemRecord> {
-    let f = of(v, &["ua", "family", "version", "kemPk", "kemPkHash"])?;
-    Ok(PaymentKemRecord {
-        ua: f.word("ua")?,
-        family: f.u8("family")?,
-        version: f.u64("version")?,
-        kem_pk: f.hex("kemPk")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-    })
-}
-
-fn request_record(v: &Value) -> Result<PaymentRequestRecord> {
-    let f = of(
-        v,
-        &[
-            "ua",
-            "family",
-            "chainUid",
-            "token",
-            "seq",
-            "kemVersion",
-            "kemPkHash",
-            "k",
-            "aK",
-        ],
-    )?;
-    Ok(PaymentRequestRecord {
-        ua: f.word("ua")?,
-        family: f.u8("family")?,
-        chain_uid: f.word("chainUid")?,
-        token: f.arr("token")?,
-        seq: f.u32("seq")?,
-        kem_version: f.u64("kemVersion")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        k: f.u32("k")?,
-        a_k: f.hex("aK")?,
-    })
-}
-
-fn request_shown(v: &Value) -> Result<RequestShown> {
-    let f = of(
-        v,
-        &[
-            "chainUid",
-            "token",
-            "version",
-            "k",
-            "kemPkHash",
-            "zeroLimit",
-            "notOwnSeed",
-        ],
-    )?;
-    // absent: the address is the signing wallet's own; "differs" / "noSeed": the statement shown (owner ruling 2026-12-23)
-    let not_own_seed = match f.opt("notOwnSeed").map(|v| v.as_str()) {
-        None => None,
-        Some(Some("differs")) => Some(NotOwnSeed::Differs),
-        Some(Some("noSeed")) => Some(NotOwnSeed::NoSeed),
-        _ => return Err(Error::Argument),
-    };
-    Ok(RequestShown {
-        chain_uid: f.word("chainUid")?,
-        token: f.arr("token")?,
-        version: f.u64("version")?,
-        k: f.u32("k")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        zero_limit: f.bool("zeroLimit")?,
-        not_own_seed,
-    })
-}
-
-fn kem_shown(v: &Value) -> Result<KemVersionShown> {
-    let f = of(v, &["family", "version", "kemPkHash", "custodyTerms"])?;
-    Ok(KemVersionShown {
-        family: f.u8("family")?,
-        version: f.u64("version")?,
-        kem_pk_hash: f.word("kemPkHash")?,
-        custody_terms: f.bool("custodyTerms")?,
-    })
-}
-
-fn custody_member(v: &Value) -> Result<CustodyMember> {
-    let f = of(v, &["kind", "id", "keyData"])?;
-    Ok(CustodyMember {
-        kind: f.u16("kind")?,
-        id: f.word("id")?,
-        key_data: f.hex("keyData")?,
-    })
-}
-
-fn attestation(v: &Value) -> Result<CustodyAttestation> {
-    let f = of(v, &["msig", "member", "role", "recordDigest", "signature"])?;
-    Ok(CustodyAttestation {
-        msig: f.word("msig")?,
-        member: f.word("member")?,
-        role: f.u8("role")?,
-        record_digest: f.word("recordDigest")?,
-        signature: f.hex("signature")?,
-    })
-}
-
-fn attestation_json(a: &CustodyAttestation) -> Value {
-    json!({"msig": hx(&a.msig), "member": hx(&a.member), "role": a.role,
-        "recordDigest": hx(&a.record_digest), "signature": hx(&a.signature)})
-}
-
-fn signer<'a>(h: &PoolHandles<'a>, v: &Value) -> Result<&'a dyn Signer> {
-    let i = usize::try_from(u64v(v)?).map_err(|_| Error::Argument)?;
-    h.signers.get(i).copied().ok_or(Error::Argument)
-}
-
-/// An `msig`'s public structures as `msig_slot_sig_current` reads them: `structures` ([`structures`]), `inner` `[{id, keyData}]`, the slot `{index, signer}` or `{index, members: [{index,
-/// signer}]}` (the signers by position in [`PoolHandles::signers`]).
-/// One structure: the id, its version (`None`: the current one), key data, `enabled` word, version tag.
-type Structure = (Word, Option<u64>, Vec<u8>, Word, u64);
-
-struct Msig<'a> {
-    first: Vec<u8>,
-    structures: Vec<Structure>,
-    inner: Vec<(Word, Vec<u8>)>,
-    slot: Slot<'a>,
-}
-
-/// `structures` `[{id, version, keyData, enabled, tag}]`, [`MsigAt`]'s answers (CTR-UA-0074): `version` null is the
-/// `msig`'s current structure, `tag` its version (0 or none listed: never updated, the first with every slot); a number
-/// is that version's. Re-review RR1-4: an `msig` with a numbered structure and no current one, or two structures of one
-/// `(id, version)`, is `Argument` (never read as "not updated").
-fn structures(f: &F<'_>) -> Result<Vec<Structure>> {
-    let ss: Vec<Structure> = f
-        .list("structures", MEMBERS_MAX)?
-        .iter()
-        .map(|s| {
-            let s = of(s, &["id", "version", "keyData", "enabled", "tag"])?;
-            Ok((
-                s.word("id")?,
-                s.opt("version").map(u64v).transpose()?,
-                s.hex("keyData")?,
-                s.word("enabled")?,
-                s.u64("tag")?,
-            ))
-        })
-        .collect::<Result<_>>()?;
-    // ponytail: O(n²) over at most MEMBERS_MAX entries
-    for (i, s) in ss.iter().enumerate() {
-        if ss.iter().take(i).any(|t| (t.0, t.1) == (s.0, s.1))
-            || (s.1.is_some() && !ss.iter().any(|t| t.0 == s.0 && t.1.is_none()))
-        {
-            return Err(Error::Argument);
-        }
-    }
-    Ok(ss)
-}
-
-/// The [`MsigAt`] read of `structures`: the structure of `(id, version)`, its `enabled` word and version tag.
-fn at_of(
-    structures: &[Structure],
-) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
-    |id, v| {
-        structures
-            .iter()
-            .find(|s| s.0 == id && s.1 == v)
-            .map(|s| (s.2.clone(), s.3, s.4))
-    }
-}
-
-fn msig<'a>(h: &PoolHandles<'a>, f: &F<'_>) -> Result<Msig<'a>> {
-    let structures = structures(f)?;
-    let inner = f
-        .list("inner", MEMBERS_MAX)?
-        .iter()
-        .map(|s| {
-            let s = of(s, &["id", "keyData"])?;
-            Ok((s.word("id")?, s.hex("keyData")?))
-        })
-        .collect::<Result<_>>()?;
-    let s = f.obj("slot", &["index", "signer", "members"])?;
-    let slot = match s.opt("members") {
-        None => Slot::Member {
-            index: s.u16("index")?,
-            key: signer(h, s.v("signer")?)?,
-        },
-        Some(m) => Slot::Msig {
-            index: s.u16("index")?,
-            members: listv(m, MEMBERS_MAX)?
-                .iter()
-                .map(|x| {
-                    let x = of(x, &["index", "signer"])?;
-                    Ok((x.u16("index")?, signer(h, x.v("signer")?)?))
-                })
-                .collect::<Result<_>>()?,
-        },
-    };
-    Ok(Msig {
-        first: f.hex("first")?,
-        structures,
-        inner,
-        slot,
-    })
-}
-
-impl Msig<'_> {
-    fn at(&self) -> impl Fn(Word, Option<u64>) -> Option<(Vec<u8>, Word, u64)> + '_ {
-        at_of(&self.structures)
-    }
-    fn inner(&self) -> impl Fn(Word) -> Option<Vec<u8>> + '_ {
-        |id| self.inner.iter().find(|s| s.0 == id).map(|s| s.1.clone())
-    }
-}
-
 const MSIG_BY: &[&str] = &[
     "first",
     "structures",
@@ -919,13 +606,13 @@ fn with_deposit_signer<T>(
         return Err(Error::Argument);
     }
     if let Some(s) = b.opt("ua") {
-        return f(&DepositSigner::Ua(signer(h, s)?));
+        return f(&DepositSigner::Ua(signer(h.signers, s)?));
     }
     if let Some(n) = b.opt("native") {
         let n = of(n, &["signer", "registry"])?;
         let registry = registry_domain(n.v("registry")?)?;
         return f(&DepositSigner::Native {
-            key: signer(h, n.v("signer")?)?,
+            key: signer(h.signers, n.v("signer")?)?,
             registry: &registry,
         });
     }
@@ -933,12 +620,12 @@ fn with_deposit_signer<T>(
         let g = of(g, &["signer", "keyData"])?;
         let key_data = g.hex("keyData")?;
         return f(&DepositSigner::Group {
-            key: signer(h, g.v("signer")?)?,
+            key: signer(h.signers, g.v("signer")?)?,
             key_data: &key_data,
         });
     }
     let m = b.obj("msig", MSIG_BY)?;
-    let ms = msig(h, &m)?;
+    let ms = msig(h.signers, &m)?;
     let registry = m.opt("registry").map(registry_domain).transpose()?;
     // re-review FR1-3: a ragequit or an ASP root has no custody record, so `attestation` and `members` may be absent;
     // absent, a cosigned deposit's custody check refuses (no attestation of the msig verifies)
@@ -972,35 +659,6 @@ fn with_deposit_signer<T>(
     })
 }
 
-/// `by` of a payment record: `{group: {signer, keyData}}` or `{msig: {first, structures, inner, slot}}`.
-fn with_record_signer<T>(
-    h: &PoolHandles<'_>,
-    v: &Value,
-    f: impl FnOnce(&RecordSigner<'_>) -> Result<T>,
-) -> Result<T> {
-    let b = of(v, &["group", "msig"])?;
-    if b.0.len() != 1 {
-        return Err(Error::Argument);
-    }
-    if let Some(g) = b.opt("group") {
-        let g = of(g, &["signer", "keyData"])?;
-        let key_data = g.hex("keyData")?;
-        return f(&RecordSigner::Group {
-            key: signer(h, g.v("signer")?)?,
-            key_data: &key_data,
-        });
-    }
-    let m = b.obj("msig", &["first", "structures", "inner", "slot"])?;
-    let ms = msig(h, &m)?;
-    let (at, inner) = (ms.at(), ms.inner());
-    f(&RecordSigner::Msig {
-        first: &ms.first,
-        current: &at as &MsigAt,
-        inner: &inner as &Inner,
-        slot: &ms.slot,
-    })
-}
-
 // --- the named outputs ---
 
 fn typed_json(t: &PoolTyped) -> Result<Value> {
@@ -1018,16 +676,6 @@ fn typed_json(t: &PoolTyped) -> Result<Value> {
         "signedDigest": digest(&t.signed)?,
         "purpose": t.purpose.map(|p| hx(&p)),
     }))
-}
-
-fn deposit_sig_json(s: &DepositSignature) -> Value {
-    match s {
-        DepositSignature::Ua(u) => json!({"ua": sig_json(u)}),
-        DepositSignature::Partial(p) => json!({"partial": hx(p)}),
-        DepositSignature::Member(m) => {
-            json!({"member": members_json(core::slice::from_ref(m)).get(0).cloned()})
-        }
-    }
 }
 
 fn state_json(s: &TreeState) -> Value {
@@ -1425,7 +1073,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
         "poolSignGroupKemRecord" => {
             let record = kem_record(f.v("record")?)?;
             let shown = kem_shown(f.v("shown")?)?;
-            deposit_sig_json(&with_record_signer(h, f.v("by")?, |by| {
+            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
                 sign_group_kem_record(&record, &shown, by)
             })?)
         }
@@ -1433,7 +1081,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
             let record = request_record(f.v("record")?)?;
             let shown = request_shown(f.v("shown")?)?;
             let registered = f.word("registered")?;
-            deposit_sig_json(&with_record_signer(h, f.v("by")?, |by| {
+            deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
                 sign_group_request(&record, &registered, &shown, by)
             })?)
         }

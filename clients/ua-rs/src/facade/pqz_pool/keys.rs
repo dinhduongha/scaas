@@ -353,11 +353,11 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 /// ```
 /// The spend handle has all three, and the full handle `poolRecover` (the positive control):
 /// ```no_run
-/// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend, v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {
+/// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend) {
 ///     let _ = h.prove();
 ///     let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::seal_and_sign_public_deposit;
-///     let _ = h.pool_recover();
-///     let _ = v.pool_recover();
+///     let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::pool_recover;
+///     let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::pool_recover;
 /// }
 /// ```
 #[cfg_attr(
@@ -419,11 +419,6 @@ impl PqzPoolSpend {
         count_prove();
         Err(Error::KindUnavailable)
     }
-
-    /// `poolRecover`: a placeholder that refuses with `KindUnavailable` until Task 17 builds it.
-    pub fn pool_recover(&self) -> Result<()> {
-        Err(Error::KindUnavailable)
-    }
 }
 
 /// The elements a view slot holds per hash instance.
@@ -446,11 +441,6 @@ impl PqzPoolFull {
     /// [`PqzPoolSpend::address`] from `fvkSeed` and `ak`.
     pub fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
         self.0.leased(|l| l.address(set, m, version, k))
-    }
-
-    /// `poolRecover`: a placeholder that refuses with `KindUnavailable` until Task 17 builds it.
-    pub fn pool_recover(&self) -> Result<()> {
-        Err(Error::KindUnavailable)
     }
 }
 

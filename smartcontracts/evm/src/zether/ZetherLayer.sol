@@ -12,14 +12,23 @@ import {IZetherVerifier, IZetherBurnVerifier} from "./IZetherVerifier.sol";
 import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
+import {ZetherTaxLib} from "./ZetherTaxLib.sol";
+import {IZetherTaxToken} from "./IZetherTaxToken.sol";
+import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "./pool/ZetherPoolSpendLib.sol";
+import {ZetherPoolTaxLib} from "./pool/ZetherPoolTaxLib.sol";
 import {IZetherPool} from "./pool/IZetherPool.sol";
 import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
-import {ENV_ZETHER_TRANSFER, ENV_ZETHER_BURN, ENV_ZETHER_DISCLOSURE} from "../factory/IFactoryToken.sol";
+import {
+    ENV_ZETHER_TRANSFER,
+    ENV_ZETHER_BURN,
+    ENV_ZETHER_DISCLOSURE,
+    ENV_ZETHER_TAX
+} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
@@ -197,6 +206,19 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolSpends(from, n);
     }
 
+    /// ZPX-0012: the taxed records at the spends' positions; one nullifier's.
+    function _poolTaxedSpendsBody(uint32 from, uint32 n)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory, uint64)
+    {
+        return ZetherPoolTaxLib.poolTaxedSpends(from, n);
+    }
+
+    function _poolTaxedBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
+        return ZetherPoolTaxLib.poolTaxed(nf);
+    }
+
     function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
         return ZetherPoolLib.poolAspRoots();
     }
@@ -360,6 +382,38 @@ abstract contract ZetherLayer is MetaTokenBase {
         _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
     }
 
+    /// @notice ZPX-0010 to ZPX-0012: the taxed payment from the pool, unsigned (any sender), in ZPX-0011's order: (1) the pool's
+    ///         common checks, `PAUSE`, then feature 23 and a live class; (2), (3) the terms, the parties and the relayer rules
+    ///         (`_relayerPayee`); (4), (5) the spend, the credit and the payload, all in `ZetherPoolTaxLib`; (6) `_regFeeTo` on the
+    ///         relayer's fee, the fee-leg seat of the tax account and of a hidden fee's payee (the payee takes a shielded credit
+    ///         and is not read, CTR-GOV-0017); (7) the proofs, then the effects; then `fee` to the relayer from `SHIELD_POOL`.
+    function _mtxPoolPayWithTaxBody(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata,
+        bytes calldata,
+        bytes memory,
+        bytes memory,
+        bytes memory,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) internal {
+        address lib = address(ZetherPoolTaxLib);
+        ZetherPoolSpendLib.withdrawOpen(p.chainUid, p.validUntilBlock);
+        _regPoolPause();
+        _lib(lib, ZetherPoolTaxLib.payTerms.selector, "");
+        _relayerPayee(p.relayer, p.fee);
+        bytes memory digest =
+            _lib(lib, ZetherPoolTaxLib.payChecks.selector, abi.encode(_separator(ChainEnvCode.chainUid())));
+        _regFeeTo(p.relayer, p.fee);
+        _regName(p.taxAccount);
+        _regName(p.feePayee);
+        _lib(lib, ZetherPoolTaxLib.payVerify.selector, digest);
+        _lib(lib, ZetherPoolTaxLib.payEffects.selector, "");
+        _fromPool(ZetherTypes.UA.wrap(p.relayer), p.fee);
+    }
+
     /// ZAP-0020 (2), in order: `leg` 1 or 2 (`PoolLeg`); `recipient` neither zero nor a pool id (`PoolPayee`); a
     /// `PUBLIC` recipient under `mtxUnshield`'s rule (CTR-ZTH-0051, `_requireRecipient`), a `ZETHER` one a registered
     /// Zether UA (`AccountNotRegistered`); neither the token (`PoolPayee`); `fee` only with a relayer
@@ -465,29 +519,6 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherLib.$().auditorMode;
     }
 
-    /// @notice CTR-ZTH-0095: the key of `entryRef`'s epoch (the current one, or the history's).
-    function _auditorKeyOfBody(bytes32 entryRef) internal view returns (bytes memory) {
-        ZetherLib.ZetherStorage storage s = ZetherLib.$();
-        uint32 e = s.entryAuditorEpoch[entryRef];
-        return e == s.auditorEpoch ? s.auditorKey : s.auditorKeys[e];
-    }
-
-    /// @notice Set-auditor spec §8: the epoch and the stored proposal (`pending` the proposed key's `keccak256`).
-    function _auditorStateBody() internal view returns (uint32, bytes32, uint64, bytes32, uint8) {
-        ZetherLib.ZetherStorage storage s = ZetherLib.$();
-        return AuditorRules.state(
-            s.auditorEpoch, s.pendingAuditorKeyHash, s.auditorEta, s.auditorProposer, s.auditorProposerRoleEpoch
-        );
-    }
-
-    /// @notice Bit 32 `AUDITOR` (CTR-ZTH-0095, CTR-GOV-0031): the caller's bit (`MissingRole` first), its chain word
-    ///         (CTR-GOV-0028), one use of its grant, then `ZetherLib.setAuditorKey` with the caller and the delay.
-    function _setAuditorKeyBody(bytes calldata, uint32, bytes calldata, bytes32 chainUid_) internal {
-        bytes32 c = _holderOnChain(GovernanceBits.AUDITOR, chainUid_);
-        GovernanceUse.use(GovernanceBits.AUDITOR, c, 0);
-        _lib(address(ZetherLib), ZetherLib.setAuditorKey.selector, abi.encode(c, _auditorDelay(), _env()));
-    }
-
     function _disclosureModeBody() internal view returns (ZetherTypes.DisclosureMode) {
         return ZetherLib.$().disclosureMode;
     }
@@ -575,33 +606,39 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     /// @notice The token's default: the record stored (`BUNDLE` token) or commit-reveal (`COMPACT` token). The body is
     ///         `ZetherLib`'s, which reads `t` and `proof` from this call's own arguments (CTR-ZTH-0094).
-    function _mtxConfidentialTransferBody(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        internal
-        returns (bytes32)
-    {
-        proof;
+    function _mtxConfidentialTransferBody(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) internal returns (bytes32) {
+        (auditorUA, auditorCheck, proof);
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
         _requireBeneficiary(t.beneficiaryUA);
         return _multi(t.beneficiaryUA, ZetherLib.defaultMode());
     }
 
-    function _mtxConfidentialTransferCompactBody(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
-        internal
-        returns (bytes32)
-    {
-        proof;
+    function _mtxConfidentialTransferCompactBody(
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) internal returns (bytes32) {
+        (auditorUA, auditorCheck, proof);
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
         _requireBeneficiary(t.beneficiaryUA);
         return _multi(t.beneficiaryUA, ZetherTypes.TransferMode.HASH);
     }
 
-    function _mtxConfidentialTransferSingleBody(IZetherToken.ZetherSingle calldata t, bytes calldata proof)
-        internal
-        returns (bytes32)
-    {
-        proof;
+    function _mtxConfidentialTransferSingleBody(
+        IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) internal returns (bytes32) {
+        (auditorUA, auditorCheck, proof);
         _regZetherSender(t.yFrom);
         _regName(t.beneficiaryUA);
         _requireBeneficiary(t.beneficiaryUA);
@@ -617,31 +654,107 @@ abstract contract ZetherLayer is MetaTokenBase {
     function _mtxConfidentialTransferBody(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) internal returns (bytes32) {
-        (t, proof);
+        (t, auditorUA, auditorCheck, proof);
         return _ref(_namedZUA(ZetherLib.uaMultiCall.selector, false, e, auth));
     }
 
     function _mtxConfidentialTransferCompactBody(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) internal returns (bytes32) {
-        (t, proof);
+        (t, auditorUA, auditorCheck, proof);
         return _ref(_namedZUA(ZetherLib.uaMultiCall.selector, true, e, auth));
     }
 
     function _mtxConfidentialTransferSingleBody(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) internal returns (bytes32) {
-        (t, proof);
+        (t, auditorUA, auditorCheck, proof);
         return _ref(_namedZUA(ZetherLib.uaSingleCall.selector, false, e, auth));
+    }
+
+    // ------------------------------------------------------------------ the taxed payment (ZTX-0020; the faces of kinds 10 / 11
+    // only, over `ZetherTaxLib`)
+
+    function _proofSystemIdTaxBody() internal view returns (bytes32) {
+        return IZetherTaxVerifier(ChainEnvCode.dep(ENV_ZETHER_TAX)).proofSystemIdTax();
+    }
+
+    /// @notice The entry (ZTX-0020, ZTX-0022): the library's first checks, then the hooks of a confidential transfer for the
+    ///         sender and the beneficiary and the fee-leg seat of the tax account and of a hidden fee's payee (the payee of the
+    ///         net is not read, CTR-GOV-0017), then the rest in the library; the public fee from `SHIELD_POOL`.
+    function _mtxConfidentialPayWithTaxBody(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) internal returns (bytes32 entryRef) {
+        (auditorUA, auditorCheck, proof);
+        (bytes32 taxAccount, bytes32 feePayee) =
+            abi.decode(_lib(address(ZetherTaxLib), ZetherTaxLib.payOpen.selector, ""), (bytes32, bytes32));
+        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        _regName(taxAccount);
+        _regName(feePayee);
+        uint256 fee;
+        (entryRef, fee) = abi.decode(
+            _lib(address(ZetherTaxLib), ZetherTaxLib.payWithTax.selector, abi.encode(_env())), (bytes32, uint256)
+        );
+        _fromPool(ZetherTypes.UA.wrap(t.beneficiaryUA), fee);
+    }
+
+    /// @notice The signed form (`UAZetherPayWithTax`): the envelope's signer authorizes the outer fee, the proof the payment.
+    function _mtxConfidentialPayWithTaxBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32) {
+        (t, auditorUA, auditorCheck, proof);
+        (bytes32 th, bytes memory words, bytes memory data) =
+            _built(address(ZetherTaxLib), ZetherTaxLib.uaTaxCall.selector, false);
+        return _ref(_namedCallUA(th, e, words, data, auth));
+    }
+
+    function _taxedEntryBody(bytes32 entryRef) internal view returns (IZetherTaxToken.TaxedEntry memory) {
+        return ZetherTaxLib.taxedEntry(entryRef);
+    }
+
+    function _payEnvelopeBody(bytes32 entryRef, uint8 role) internal view returns (bytes memory, uint64) {
+        return ZetherTaxLib.payEnvelope(entryRef, role);
+    }
+
+    function _taxedCreditAtBody(bytes32 ua, uint64 pendingSeq) internal view returns (bytes32) {
+        return ZetherLib.$().taxedCredits[ZetherTypes.UA.wrap(ua)][pendingSeq];
+    }
+
+    /// @notice The statement view (ZTX-0011): `ZetherTaxLib`'s builder on this call's own arguments.
+    function _taxStatementBody(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes32 envelopeBinding
+    ) internal view returns (bytes memory) {
+        (t, auditorUA, auditorCheck, envelopeBinding);
+        return
+            abi.decode(_libView(address(ZetherTaxLib), ZetherTaxLib.taxStatement.selector, abi.encode(_env())), (bytes));
     }
 
     // ------------------------------------------------------------------ unshield
@@ -809,6 +922,14 @@ abstract contract ZetherLayer is MetaTokenBase {
             mstore(0x40, add(add(r, 32), and(add(returndatasize(), 31), not(31))))
             if iszero(ok) { revert(add(r, 32), returndatasize()) }
         }
+    }
+
+    /// @dev `_lib` for a view function of `lib` (a DELEGATECALL into code that writes nothing).
+    function _libView(address lib, bytes4 sel, bytes memory tail) private view returns (bytes memory) {
+        function(address, bytes4, bytes memory) internal returns (bytes memory) f = _lib;
+        function(address, bytes4, bytes memory) internal view returns (bytes memory) g;
+        assembly ("memory-safe") { g := f }
+        return g(lib, sel, tail);
     }
 
     /// @dev What a signed entry signs and runs, built by `lib` (`sel`) from this call's own arguments (`_lib`, `compact` the

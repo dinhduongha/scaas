@@ -2048,17 +2048,17 @@ contract HookSeatsZetherTest is ZetherFixture, SeatExpect {
         IZetherToken.ZetherSingle memory u;
         (u.yFrom, u.beneficiaryUA) = (_y(21), ben);
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(21)), bytes32(uint256(22)), 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         // unshield: sender, beneficiary, the recipient when the amount is not 0
         IZetherToken.ZetherBurn memory b;
         (b.yFrom, b.beneficiaryUA) = (_y(31), ben);

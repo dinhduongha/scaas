@@ -1439,8 +1439,8 @@ contract RouterG1Test is RegistryLineFixture {
         // CTR-GOV-0038 (the same two causes: -12 of dispatch, `GovernanceRouterLib.preAt` on the keyed row): 94,333 -> 102,373,
         // 92,424 -> 92,412, 75,585 -> 75,573, 88,923 -> 88,911
         // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list): `mtxCancelNonce` 88,911 -> 88,933, the
-        // keyed rows unchanged
-        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_933];
+        // keyed rows unchanged; with the Zether enrolment beside the PQZ one (seven ops): `mtxCancelNonce` 88,933 -> 88,955
+        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_955];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

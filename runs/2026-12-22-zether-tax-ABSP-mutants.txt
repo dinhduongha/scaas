@@ -1,0 +1,13 @@
+# ABSP mutants at commit 56c43d67b (name | outcome | test)
+direct-binding-left-0 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test auditor_named -- a_direct_payment_binds_its_auditor_and_flag
+another-keys-ua-accepted | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test auditor_named -- an_auditor_the_token_would_refuse_is_refused_first
+direct-gas-column | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test auditor_named -- a_named_auditor_takes_the_relayed_gas_column
+nobody-or-two-named | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test state -- a_listed_auditor_reads_the_entries_recorded_to_it
+listed-key-not-the-recorded-ua | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test state -- a_listed_auditor_reads_the_entries_recorded_to_it
+words-payment-without-a-name | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test state -- a_debit_with_the_copy_names_its_auditor
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# ABSP mutants at commit 3535971d0 (name | outcome | test)
+another-keys-ua-accepted | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test auditor_named -- an_auditor_the_token_would_refuse_is_refused_first
+words-payment-without-a-name | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test state -- a_debit_with_the_copy_names_its_auditor
+nameless-copy-accepted | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test auditor_named -- an_auditor_the_token_would_refuse_is_refused_first
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

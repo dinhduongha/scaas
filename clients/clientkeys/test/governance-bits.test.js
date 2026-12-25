@@ -54,8 +54,8 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
     30: [[0, 2, 4, 8, 10, 12], "any"],
     31: [[1, 3, 5, 9, 11, 13], undefined],
     32: [[2, 3, 4, 5, 10, 11, 12, 13], "any"],
-    33: [[12, 13], "any"],
-    34: [[12, 13], "any"],
+    33: [[10, 11, 12, 13], "any"],
+    34: [[10, 11, 12, 13], "any"],
   };
   for (const row of v.bits) {
     const w = want[row.bit];
@@ -69,10 +69,10 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder), its four
   // sentences and the rule that selects them (`sentencesWhen`)
   // CTR-GOV-0035, CTR-GOV-0036: bits 33 `RELAY_FEE_MIN` and 34 `TAX_ACCOUNT`, kinds
-  // 12 and 13, the last rows; bit 23's sentence of those kinds names its confidential powers
+  // 10 to 13, the last rows; bit 23's sentence of those kinds names its confidential powers
   assert.equal(v.bits.at(-1).bit, 34, "bit 34 TAX_ACCOUNT is the last row (CTR-GOV-0036)");
   assert.deepEqual(Object.keys(v.bits[23].sentences), ["all", "confidential"]);
-  for (const k of ["kinds 12 and 13", "tax classes", "default tax account", "minAmt"])
+  for (const k of ["kinds 10 to 13", "tax classes", "default tax account", "minAmt"])
     assert.ok(v.bits[23].sentences.confidential.includes(k), k);
   // CTR-GOV-0038: the three levels, read at a grant only; an msig is recommended, never required
   for (const k of ["roleHolderLevel()", "0 any holder", "1 a threshold (msig) UA or a contract", "2 a contract only"])

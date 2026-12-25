@@ -2,7 +2,7 @@
 //! scripts/bench: classical Zether (not the pool; BLS12-381) through the crate's public API, a release build without a test
 //! feature: `zether_bench [proves, default 21] [verifies, default 21]`. One JSON line per operation: the prove and the verify
 //! (the Rust mirror of the contract's verifier), each with its heap peak; the proof's and the statement's bytes. Funding a
-//! shielded balance has no proof: the contract encrypts it. No taxed transfer: the crate has no prover for it yet. UNAUDITED.
+//! shielded balance has no proof: the contract encrypts it. No taxed transfer: not benched yet. UNAUDITED.
 #[path = "../../../scripts/bench/meter.rs"]
 mod meter;
 

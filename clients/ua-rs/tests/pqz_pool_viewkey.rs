@@ -4,6 +4,8 @@
 //! `knownVersions` carried byte for byte, against `smartcontracts/vectors/pqz-pool/viewkeys.json` (clientkeys stage
 //! `forms`): one file, read as the same bytes by every pool build (F-4), and the fields against each pool set's
 //! `seeds.json`. Product calls in every cell; the parse and handle counters under feature `vectors`. UNAUDITED.
+//! `n2816-kmax65536` has no pool: its view-key commands answer `PqzSetMismatch`, held in `pqz_pool_surface.rs`.
+#![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 use pqz_ffi::pool::hash::{constants, PoolMatrix, PoolSet};
 use scaas_ua::facade::pqz_pool::{
     Dedication, PqzPoolFull, PqzPoolIncoming, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolSpend,
@@ -17,12 +19,18 @@ const CHAIN: [u8; 32] = [7; 32];
 const HEAD: usize = 450;
 const TAG: &[u8] = b"SCAAS-PQZ-POOL-VIEWKEY-V2";
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
         env!("CARGO_MANIFEST_DIR")
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn num(v: &Value) -> u64 {
     match v {
@@ -261,8 +269,8 @@ fn q(set: PoolSet) -> u64 {
 
 /// `viewKeys`: every row exported by the spend handle from its inputs, byte for byte, its `check` the row's and shown in
 /// full; each imports (the registry's records), its tier, scope, version, entries and `knownVersions` returned as carried.
-#[test]
-fn viewkey_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn viewkey_rows() {
     let w = wallet("pq_kat");
     let s = w.pqz_pool_spend(ua()).unwrap();
     let keys = file()["viewKeys"].as_array().unwrap().clone();
@@ -287,8 +295,8 @@ fn viewkey_rows() {
 
 /// `viewKeyMalformed` (RFP-0004): every row run, the count equal to the list's; each row's outcome exactly (`error` the
 /// code, `accept` an import); a refusal makes nothing (no handle, under `vectors` the handle count unchanged).
-#[test]
-fn viewkey_refusals() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn viewkey_refusals() {
     let w = wallet("pq_kat");
     let all = file()["viewKeyMalformed"].as_array().unwrap().clone();
     let mut ran = 0;
@@ -862,8 +870,7 @@ fn import_returns_the_check() {
 }
 
 /// A full key of a UA for which the seed made no family-2 version: the export's terms name the step that makes it
-/// importable (a per-version key's none); the import is refused while the registry lists none, and imports once version
-/// 1 is published.
+/// importable; the import is refused while the registry lists none, and imports once version 1 is published.
 #[test]
 fn full_export_of_ua_without_family2_version() {
     let w = wallet("pq_kat");
@@ -871,14 +878,6 @@ fn full_export_of_ua_without_family2_version() {
     let k = [1u64];
     let (t, b) = H::S(&s).confirmed(2, None, &[], Some(&k)).unwrap();
     assert_eq!(t.publish_step, Some("pqz_anon_publish_kem"));
-    let (ts, _) = H::S(&s).confirmed(1, None, &[], Some(&k)).unwrap();
-    assert_eq!(
-        ts.publish_step,
-        Some("pqz_anon_publish_kem"),
-        "the shared form"
-    );
-    let (tv, _) = H::S(&s).confirmed(1, Some(1), &[], None).unwrap();
-    assert_eq!(tv.publish_step, None);
     assert_eq!(
         code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))),
         "Argument"
@@ -891,6 +890,55 @@ fn full_export_of_ua_without_family2_version() {
         .pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&published))
         .unwrap();
     assert_eq!((i.tier, i.rebuilt), (2, vec![1]));
+}
+
+/// PQP-0126's Change of 2026-12-22: the terms of each of the three exportable forms name the step that makes the bytes
+/// importable, and no byte moves (each form's are its row's).
+#[test]
+fn export_terms_name_the_publish_step_for_every_form() {
+    let w = wallet("pq_kat");
+    let s = w.pqz_pool_spend(ua()).unwrap();
+    for n in ["full/default", "shared/default", "version/1"] {
+        let r = row("viewKeys", n);
+        let (k, d) = (known(&r), deds(&r["dedications"]));
+        let tier = r["tier"].as_u64().unwrap() as u8;
+        let (t, b) = H::S(&s)
+            .confirmed(tier, version(&r), &d, k.as_deref())
+            .unwrap();
+        assert_eq!(t.publish_step, Some("pqz_anon_publish_kem"), "{n}");
+        assert_eq!(hx(&b), r["bytes"].as_str().unwrap(), "{n}");
+    }
+}
+
+/// The step is a term the caller confirms: a per-version export confirmed on terms without it, or naming another, gives no
+/// bytes; the same terms with it do (the control).
+#[test]
+fn export_refused_when_the_confirmed_step_differs() {
+    let w = wallet("pq_kat");
+    let s = w.pqz_pool_spend(ua()).unwrap();
+    let ask = ViewKeyAsk {
+        tier: 1,
+        version: Some(1),
+        dedications: &[],
+        known_versions: None,
+        confirmed: None,
+    };
+    let t = s.view_key_export(&ask).unwrap().terms;
+    let of = |step| {
+        let c = PqzPoolViewTerms {
+            publish_step: step,
+            ..t.clone()
+        };
+        s.view_key_export(&ViewKeyAsk {
+            confirmed: Some(&c),
+            ..ask
+        })
+    };
+    for step in [None, Some("pqz_anon_request")] {
+        assert_eq!(code(of(step)), "PolicyRefused", "step {step:?}");
+    }
+    let step = t.publish_step;
+    assert!(of(step).unwrap().bytes.is_some(), "control");
 }
 
 /// One export in every pool build (F-4): each row's inputs exported by this build's spend handle give the shared row's

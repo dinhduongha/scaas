@@ -9,6 +9,7 @@ import { shake256 } from "@noble/hashes/sha3.js";
 import { concatBytes, fromHex, hex, word, intOf, keccak_256, sha256, utf8ToBytes, wipe } from "./bytes.js";
 import { metaPayId } from "./evm.js";
 import { kemEncapsVector } from "./kem.js";
+import { OPENING } from "./pqzopen.js";
 
 const PPM = 1_000_000n; // 100 %
 const W64 = 1n << 64n;
@@ -247,6 +248,61 @@ export function poolTaxPaySeed({ fvkSeed, chainUid, token, nullifier, salt, legs
     ...key(a),
   );
   return hkdf(sha256, sized(fvkSeed, 32, "fvkSeed"), EMPTY, info, 32);
+}
+
+// ------------------------------------------------------------------ a pool payout's blobs, by their record (PPX-0043, PPX-0044)
+
+/** The objects of a taxed pool payout's blob `data` (no STOP byte) by its record `taxedBlob(blob)`, never by its length. `record`:
+ *  the view's fields by name; `n`, `qBits`: the token's PQZ set, which gives the packed lengths. The main blob (`part` 1):
+ *  `{salt, uPay, net, tax, fee, payId, terms, envelopes, sealedRef, openings, ownTag, keyVersions}`, each leg `{v, vAuditor, ua}`
+ *  and `fee` null unless it is `feeShared`; the fee blob (`part` 2): `{uFee, fee, openings, keyVersions}`. `openings` and
+ *  `keyVersions` are in leg order, the auditor's last. Throws for bytes that are not what the record says. */
+export function poolTaxBlob(data, record, { n, qBits }) {
+  const r = record;
+  const d = sized(data, data.length, "blob");
+  const no = (why) => {
+    throw new Error(`taxed pool blob: ${why}`);
+  };
+  if (!r.pool || (r.part !== 1 && r.part !== 2)) no("the record is of another blob");
+  if (r.feeShared && (r.part === 2 || !r.feeLeg || r.opening)) no("a shared fee leg this form cannot have");
+  if (r.opening ? r.envelope0 || r.envelope1 : r.sealedRef) no("the reference of another form");
+  let at = 0;
+  const take = (len) => {
+    if (at + len > d.length) no("short");
+    return d.slice(at, (at += len));
+  };
+  const uint = (len) => BigInt(hex(take(len)));
+  const [pu, pv] = [(n * qBits) / 8, (16 * qBits) / 8];
+  const leg = () => ({ v: take(pv), vAuditor: r.auditorOn ? take(pv) : null, ua: take(32) });
+  const tail = (legs) => {
+    const count = legs + (r.auditorOn ? 1 : 0);
+    const openings = Array.from({ length: r.opening ? count : 0 }, () => take(OPENING));
+    const ownTag = r.part === 1 ? take(32) : undefined;
+    const keyVersions = Array.from({ length: count + (r.part === 1 && r.feeShared ? 1 : 0) }, () => uint(8));
+    if (d.length !== at + 1 || d[at] !== keyVersions.length) no("its tail");
+    return { openings, ...(ownTag && { ownTag }), keyVersions };
+  };
+  if (r.part === 2) return { uFee: take(pu), fee: leg(), ...tail(1) };
+  const o = {
+    salt: take(16),
+    uPay: take(pu),
+    net: leg(),
+    tax: leg(),
+    fee: r.feeShared ? leg() : null,
+    payId: take(32),
+  };
+  o.terms = {
+    taxRateLo: uint(4),
+    taxFloor: uint(8),
+    taxRateHi: uint(4),
+    taxCap: uint(8),
+    minAmt: uint(8),
+    feeRateLo: uint(4),
+    feeFloor: uint(8),
+  };
+  o.envelopes = [r.envelope0, r.envelope1].map((on) => (on ? { envelope: take(ENVELOPE), kemVersion: uint(8) } : null));
+  o.sealedRef = r.sealedRef ? take(SEALED_REF) : null;
+  return { ...o, ...tail(2) };
 }
 
 // ------------------------------------------------------------------ an opening token's sealed reference (PTX-0016)

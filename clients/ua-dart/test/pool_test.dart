@@ -625,17 +625,33 @@ void main() {
   test('dart_holds_no_secret', () {
     final lib = _own('lib/scaas_ua.dart');
     final files = {
-      for (final f in ['keydata', 'table', 'ua', 'keccak', 'pool']) 'src/$f.dart': _own('lib/src/$f.dart'),
+      for (final f in ['keydata', 'table', 'ua', 'keccak']) 'src/$f.dart': _own('lib/src/$f.dart'),
+      // pool.dart with its part, the PQZ pool's builders (pqz-pool L3 Task 23b)
+      'src/pool.dart': _own('lib/src/pool.dart') + _own('lib/src/pqz_pool.dart'),
     };
     final found = noSecretFindings(lib, files, _own('pubspec.yaml'));
     expect(found, isEmpty);
-    expect(exportedNames(lib, files), containsAll(['poolTypedDepositHidden', 'poolShown', 'poolPaymentRequestRecord']));
+    expect(
+      exportedNames(lib, files),
+      containsAll([
+        'poolTypedDepositHidden',
+        'poolShown',
+        'poolPaymentRequestRecord',
+        'pqzPoolTypedStep1',
+        'pqzPoolShown',
+      ]),
+    );
     // positive controls: one such call exported, one such package depended on
     final scratch = {
       ...files,
       'src/pool.dart': '${files['src/pool.dart']}\nUint8List signPoolStruct(Uint8List key) => key;\n',
     };
     expect(noSecretFindings(lib, scratch, _own('pubspec.yaml')), isNotEmpty);
+    final verb = {
+      ...files,
+      'src/pool.dart': '${files['src/pool.dart']}\nUint8List pqzPoolSignDeposit(Map m) => _k([]);\n',
+    };
+    expect(noSecretFindings(lib, verb, _own('pubspec.yaml')), ['name pqzPoolSignDeposit']);
     final seeded = {
       ...files,
       'src/pool.dart': '${files['src/pool.dart']}\nUint8List poolBox(Uint8List seed) => seed;\n',
@@ -684,7 +700,8 @@ Map<String, String> _topLevel(String src) {
 }
 
 final _verb = RegExp(
-  r'^(sign|seal|open|prove|decrypt|encrypt|decaps|encaps|recover|scan|import|export|unlock|withdraw|ragequit|deposit)',
+  r'^(?:(?:pqz)?pool)?(sign|seal|open|prove|decrypt|encrypt|decaps|encaps|recover|scan|import|export|unlock|withdraw|ragequit|deposit)',
+  caseSensitive: false,
 );
 final _secretWord = RegExp(
   r'seed|secret|private|mnemonic|passphrase|password|nsec|spendkey|viewkey|kemsk',

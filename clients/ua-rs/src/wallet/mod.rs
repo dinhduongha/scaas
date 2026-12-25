@@ -65,6 +65,10 @@ mod policy;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/issue.rs"]
 pub(crate) mod issue;
+// a group UA's payment records, one for both pool families (pqz-pool L3 controller call 6, Task 20)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/group_record.rs"]
+pub(crate) mod group_record;
 // the custody attestation's rule, one for both pool families (pqz-pool L3 controller call 6, Task 9)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/custody_rule.rs"]
@@ -87,6 +91,8 @@ pub mod pqsign;
 mod pqsign;
 #[cfg(feature = "app-core")]
 pub mod pqvault;
+#[cfg(feature = "pqz")]
+mod pqz_group;
 #[cfg(feature = "key-handles")]
 mod profile;
 // the published-request check, one for both pool families (pqz-pool L3 controller call 6, Task 7)
@@ -143,6 +149,8 @@ pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
 #[cfg(feature = "pqz")]
+pub(crate) use eip712::pqz_verify_request_typed_data;
+#[cfg(feature = "pqz")]
 pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
@@ -158,11 +166,13 @@ pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
+pub use group_record::{sign_group_kem_record, sign_group_request, DepositSignature, RecordSigner};
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
 pub use kem::{
-    is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
-    RegistrationFields, RegistrationOptions, RegistrationSignatures,
+    is_kem_holder, kem_encaps, KemKeyPair, KemRecord, KemVersionShown, PaymentKemKey,
+    PaymentKemRecord, RegistrationFields, RegistrationOptions, RegistrationSignatures,
 };
 #[cfg(feature = "pqz")]
 pub(crate) use kem::{
@@ -172,8 +182,8 @@ pub(crate) use kem::{
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
 pub use manifest::{
-    AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, Manifest, ManifestEntry, NativeEntry,
-    PqzHeldEntry,
+    AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, KeptPqzShare, Manifest, ManifestEntry,
+    NativeEntry, PqzBackupName, PqzBackupRecord, PqzHeldEntry, PqzHeldOpening, RegistryId,
 };
 #[cfg(feature = "wallet")]
 pub use mldsa_signer::MlDsaSigner;
@@ -184,8 +194,8 @@ pub use pairing::{FrostSession, Musig2Session};
 #[cfg(feature = "wallet")]
 pub use policy::{
     fee_due, scaas_bls_multi_message, scaas_purpose, sign_auditor_consent_native, sign_scaas,
-    sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
-    Invalidate, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
+    sign_scaas_bls_multi, sign_scaas_member, sign_typed_by, AllowAnyTypedData, AllowRow,
+    DecodedCall, Expect, Invalidate, OwnShield, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_deposit_hidden_row;
@@ -193,19 +203,16 @@ pub use pool::vectors_deposit_hidden_row;
 pub use pool::vectors_ragequit_row;
 #[cfg(feature = "zether")]
 pub use pool::{
-    cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
-    KeptRead, Opened, OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery,
-    ZetherPoolSpend, POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX,
-    POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
-    POOL_MARK_REOPENABLE, POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
+    cosign_deposit_public, Delivery, DepositShown, DepositSigner, KeptNote, KeptRead, Opened,
+    OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery, ZetherPoolSpend,
+    POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD,
+    POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
+    POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
 #[cfg(feature = "zether")]
 pub use pool::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
 #[cfg(feature = "zether")]
-pub use pool::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
-    ExcludeShown, RecordSigner,
-};
+pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
@@ -236,6 +243,11 @@ pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 pub use pool::{
     KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
     RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_group::{
+    BackupWarning, ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup,
+    EACH_SHARE_IS_THE_KEY, REBUILT_KEY_ROTATE,
 };
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
@@ -290,12 +302,19 @@ pub use vectors::{vectors_before_lock_waits, vectors_chunks_released, vectors_pa
 pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTION};
 #[cfg(feature = "wallet")]
 pub use zeroize::ZeroizeOnDrop;
+#[cfg(feature = "pqz")]
+pub(crate) use {
+    pqz_group::{cosigner, listed, quorum},
+    seal::open_from,
+};
 
 use crate::UAError;
 #[cfg(feature = "pqz")]
 pub(crate) use kem::kem_pk_check;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) use policy::metatx_sig;
 #[cfg(feature = "pqz")]
-pub(crate) use policy::{confirmed, pool_digest};
+pub(crate) use policy::{confirmed, pool_digest, pool_struct};
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -309,7 +328,10 @@ pub use store::{protect, MemoryProtection};
 #[cfg(feature = "wallet")]
 pub(crate) use store::{Handle, SecretStore};
 #[cfg(feature = "pqz")]
-pub(crate) use uasig::{msig_holds_pqz, msig_slot_sig_pool, ua_sig_pool};
+pub(crate) use uasig::{
+    msig_holds_pqz, msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked,
+    ua_sig_pool,
+};
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;
 #[cfg(feature = "wallet")]
@@ -374,7 +396,8 @@ pub enum Error {
     /// A PQZ call whose `proofSystemId` or deployed parameter set is not this build's (spec §10.2: one set per build).
     PqzSetMismatch,
     /// A pool deposit on a PQZ token with openings (`PQZL_SPLIT_ID`): this build has no op 1 prover for the split relation, so
-    /// nothing is proved or signed. The token is not at fault, and another set does not help.
+    /// nothing is proved or signed. The token is not at fault, and another set does not help. Also a member's part of a taxed
+    /// payment on such a token, until the member call checks the openings (MOK-0011).
     PqzOpeningUnsupported,
     /// A pool deposit from an `OFFCHAIN` token's account whose key is not the registry-class key given: a scoped one (`pqz3k`),
     /// for which this build has no op 1 prover, or another version's registry-class key; the call cannot tell the two apart
@@ -449,6 +472,26 @@ pub enum Error {
     /// The process's PQZ opening sealer takes no more seeds (its cap of 4,096) or was left broken by a panic: restart the
     /// process. Nothing sealed.
     PqzSealerUnusable,
+    /// A read of a group's structure or key record that no strict majority of nodes gave (ARCH-POS-0015): nothing sealed, kept or
+    /// installed (MOK-0005).
+    ReadNotAgreed,
+    /// A UA that is not an enabled and accepted direct member of the group in force.
+    NotListedMember,
+    /// A member's KEM key that its registry record does not authenticate (PTX-0043): nothing sealed to it.
+    MemberKemRecord,
+    /// A backup of the same key was made in the same second: a backup is named by that time. Nothing sealed; try again.
+    PqzBackupTime,
+    /// The wallet's own entries with one more backup record pass half of what a backup payload holds: nothing sealed. Drop the
+    /// records of a version that is emptied.
+    PqzBackupRecordsFull,
+    /// A share not kept: the kept ones would pass half of what a backup payload holds, or it is past the eighth of one signer and
+    /// group without its person's confirmation. Tell the sender.
+    PqzSharesFull,
+    /// The group used no key of the share's `pqzKeyHash` on the registry the share came with: not resealed.
+    PqzKeyNotUsed,
+    /// A proving call on a PQZ token with openings over a received note, without its line's deposit record or, of a hidden deposit, its
+    /// step-1 credit (PQP-0112): hand them, as the reads' `needs` asks. Nothing proved.
+    PqzSinkCreditNeeded,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -514,6 +557,14 @@ impl Error {
             Error::AnonRequestUnverified => "AnonRequestUnverified",
             Error::PqzSeedReused => "PqzSeedReused",
             Error::PqzSealerUnusable => "PqzSealerUnusable",
+            Error::ReadNotAgreed => "ReadNotAgreed",
+            Error::NotListedMember => "NotListedMember",
+            Error::MemberKemRecord => "MemberKemRecord",
+            Error::PqzBackupTime => "PqzBackupTime",
+            Error::PqzBackupRecordsFull => "PQZ_BACKUP_RECORDS_FULL",
+            Error::PqzSharesFull => "PQZ_SHARES_FULL",
+            Error::PqzKeyNotUsed => "PqzKeyNotUsed",
+            Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
@@ -762,10 +813,18 @@ pub(crate) enum KeyId {
     /// A PQZ `seed32` rebuilt from an `msig`'s k-of-n backup, by its key hash (T16a, feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzHeld([u8; 32]),
+    /// A held key of an `msig`'s opening record, `seed32 ‖ openKemSeed`, by its key hash (MOK-0001, feature `pqz`): apart from
+    /// [`Self::PqzHeld`], so the registry-class facade and the proof path never find it.
+    #[cfg(feature = "pqz")]
+    PqzHeldOpening([u8; 32]),
     /// A three-key PQZ handle's slot `seed32 ‖ openKemSeed` of `account` / `index` / UA / chainUid / token (`None`:
     /// `offchain-shared`) / key version (T21 O5 (b), feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzScoped(u32, u32, [u8; 32], [u8; 32], Option<[u8; 20]>, u64),
+    /// The `offchain-token` seed of a token without the opening: account / index / chainUid / token / key version (CTR-PQZ-0037,
+    /// feature `pqz`).
+    #[cfg(feature = "pqz")]
+    PqzToken(u32, u32, [u8; 32], [u8; 20], u64),
     /// The PQZ pool's spend tier of a UA: its `poolSeed` (PQP-0126, pqz-pool L3 Task 2; feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzPoolSpend([u8; 32]),
@@ -1419,12 +1478,37 @@ impl Wallet {
     /// The three-key handle of a PQZ key with the opening (T21 O5 (b), owner 2026-11-16; CLI-SGN-0051):
     /// `offchain-shared` (`scope.token` `None`) or `offchain-token` of a token with the opening, at `scope.version`. Its PQZ seed
     /// (K3-0002) and its opening KEM seed (K3-0006b) are derived from this wallet's seed into its arena (`lock()` revokes the handle);
-    /// `pk` and the opening KEM key come out. `WalletLocked` while locked.
+    /// `pk` and the opening KEM key come out. `Argument` for an `msig`'s UA (MOK-0014): its record is built and its credits are
+    /// checked from a held key only ([`Wallet::draw_pqz_opening_key`]). `WalletLocked` while locked.
     pub fn pqz_scoped_key(
         &self,
         scope: &crate::pqz3k::Scope,
     ) -> Result<crate::pqz3k::PqzKeyHandle> {
         crate::pqz3k::derive(&self.store, scope)
+    }
+
+    /// The PQZ key of `account` / `index` at key version `version` for one `OFFCHAIN` token that has its own key and **no
+    /// opening** (class `offchain-token`, CTR-PQZ-0037; owner 2026-11-13). Its acceptance is the caller's explicit marker,
+    /// taken per token: the token's verifier can recover the holder's key OF THIS TOKEN, and then every chain observer reads
+    /// the holder's amounts in it; nothing else is exposed. The handle proves debits of that token only, and only when the
+    /// token's raw words say so ([`crate::facade::pqz::PqzTokenKey::call`]). `WalletLocked` while locked.
+    pub fn pqz_token_key_without_opening(
+        &self,
+        account: u32,
+        index: u32,
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        version: u64,
+        _: crate::facade::pqz::AcceptTokenKeyExposure,
+    ) -> Result<crate::facade::pqz::PqzTokenKey> {
+        crate::facade::pqz::token_key::derive(
+            &self.store,
+            account,
+            index,
+            chain_uid,
+            token,
+            version,
+        )
     }
 
     /// The PQZ key of an `msig` rebuilt from its k-of-n backup (T16a, owner 2026-11-06; [`crate::facade::pqz_backup`]): the
@@ -1450,11 +1534,17 @@ impl Wallet {
         members: &crate::ua_portable::Members,
         current: &crate::ua_portable::Current,
         accepted: Option<&crate::ua_portable::Accepted>,
-        msig_ua: &[u8; 32],
-        version: u64,
-        pqz_key_hash: &[u8; 32],
+        record: &crate::pqz3k::GroupRecord,
     ) -> Result<crate::facade::pqz::PqzKey> {
         crate::facade::release_or_unlocked()?;
+        record.agreed()?;
+        if (record.kind, record.key_class) != (0x0120, 1) {
+            return Err(Error::Argument);
+        }
+        let (msig_ua, version) = (&record.ua, record.version);
+        let pqz_key_hash = &record.pqz_key_hash;
+        // a seed listed for an opening record never becomes the facade's key (MOK-0003)
+        self.store.manifest().one_use(pqz_key_hash, None)?;
         let k = crate::facade::pqz_backup::reconstruct(
             &self.store,
             kk,
@@ -1472,9 +1562,63 @@ impl Wallet {
                 ua: *msig_ua,
                 version,
                 pqz_key_hash: *pqz_key_hash,
+                opening: None,
             })
         });
         Ok(k)
+    }
+
+    /// Draws the PQZ key of an `msig`'s opening record (MOK-0001): the group `ua`, the key `version`, the scope `opening`. `seed32`
+    /// comes from the OS generator inside the store, is held and is listed in the manifest with its record before this returns; no
+    /// call returns it. The key is in its registration state: its public keys and its `R_REG` proof, nothing that reads or spends,
+    /// until the group's record admits it ([`crate::pqz3k::HeldOpeningKey::admit`]). Seal its `pqz-held:` vault
+    /// ([`Wallet::seal_label_vault`]) before the record is sent: a seed lost after that is a version nobody can use.
+    /// `Argument` if this wallet holds a key drawn for that record, or for the zero token; `Rng` if the generator failed, nothing
+    /// held; `WalletLocked` while locked.
+    #[cfg(feature = "pqz")]
+    pub fn draw_pqz_opening_key(
+        &self,
+        ua: &[u8; 32],
+        version: u64,
+        opening: &PqzHeldOpening,
+    ) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::draw_held(&self.store, ua, version, opening, |b| {
+            OsRng.try_fill_bytes(b).map_err(|_| Error::Rng)
+        })
+    }
+
+    /// Test-only: [`Wallet::draw_pqz_opening_key`] from the generator `rng`.
+    #[cfg(all(feature = "pqz", feature = "vectors"))]
+    pub fn vectors_draw_pqz_opening_key(
+        &self,
+        ua: &[u8; 32],
+        version: u64,
+        opening: &PqzHeldOpening,
+        rng: impl FnOnce(&mut [u8]) -> Result<()>,
+    ) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::draw_held(&self.store, ua, version, opening, rng)
+    }
+
+    /// The key this wallet drew for an opening record, or reopened from its `pqz-held:` vault, a backup or a link, by its key
+    /// hash, in its registration state. `Argument` unless the manifest lists it for an opening record and the store holds it;
+    /// `WalletLocked` while locked.
+    #[cfg(feature = "pqz")]
+    pub fn pqz_opening_key(&self, pqz_key_hash: &[u8; 32]) -> Result<crate::pqz3k::HeldOpeningKey> {
+        crate::pqz3k::held(&self.store, pqz_key_hash)
+    }
+
+    /// Whether this wallet may propose, for the group of `current`, a write that puts the group's own value under a key version
+    /// (MOK-0003): `current` is an agreed read of the group's record at its current version. Refused: a version whose seed this
+    /// wallet does not hold (`Wallet(Argument)`), whatever [`crate::pqz3k::HeldOpeningKey::admit`] refuses, a record that is not
+    /// the current one (`NotCurrent`), one whose proof is not stored (`ProofNotStored`), and for a shield a later record already
+    /// registered (`LaterRecord`), since a shield lands under the version current when it lands.
+    #[cfg(feature = "pqz")]
+    pub fn may_credit_group(
+        &self,
+        current: &crate::pqz3k::GroupRecord,
+        write: crate::pqz3k::GroupWrite,
+    ) -> core::result::Result<(), crate::pqz3k::Refused> {
+        crate::pqz3k::may_credit(&self.store, current, write)
     }
 
     /// The PQZ key this wallet rebuilt ([`Wallet::reconstruct_pqz_seed`]) or reopened from its `pqz-held:` vault (T16b), by

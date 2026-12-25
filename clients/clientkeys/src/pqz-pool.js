@@ -278,6 +278,11 @@ export const POOL_CUSTODY_TYPES = Object.freeze({
   PqzPoolCustodyDeposit:
     "PqzPoolCustodyDeposit(bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)",
 });
+/// what the party VS-0003 names signs of a verifier request, in the token's domain (PQP-0113)
+export const PQZ_VERIFY_TYPES = Object.freeze({
+  PqzVerifyRequest:
+    "PqzVerifyRequest(bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt)",
+});
 /// role 1's payee terms of a self-deposit
 export const POOL_SELF_TERMS = Object.freeze({
   recipient: "0x" + "00".repeat(32),
@@ -290,7 +295,7 @@ export const POOL_SELF_TERMS = Object.freeze({
 /// the EIP-712 `types` of every struct the strings define (each `Name(type name,…)` of each string)
 const TYPES = (() => {
   const t = {};
-  for (const str of [...Object.values(POOL_TYPES), ...Object.values(POOL_CUSTODY_TYPES)])
+  for (const str of [POOL_TYPES, POOL_CUSTODY_TYPES, PQZ_VERIFY_TYPES].flatMap(Object.values))
     for (const [, name, body] of str.matchAll(/(\w+)\(([^)]*)\)/g))
       t[name] = body.split(",").map((f) => {
         const [type, n] = f.split(" ");
@@ -1007,4 +1012,97 @@ export function poolAspTree(hash, pi, list) {
     hash,
     list.map((e) => [e.position, poolAssocLeaf(hash, pi, e.label)]),
   );
+}
+
+// ------------------------------------------------------------------ the verifier request (pqz-pool L3 Task 21, PQP-0113)
+
+/// VS-0003's entries authenticated by `requestSig`: each one's class and its statement view's parameters (VS-0007's `<Args>`)
+export const PQZ_VERIFY_ENTRIES = Object.freeze({
+  mtxPoolDepositComplete: ["poolNoteIn", "PqzPoolNoteIn n"],
+  mtxPoolWithdraw: ["poolNoteOut", "PqzPoolWithdraw w"],
+  mtxPoolWithdrawStepA: ["poolNoteOut", "PqzPoolWithdrawStepA w"],
+  mtxPoolWithdrawHidden: ["poolNoteOut", "PqzPoolWithdrawHidden w,PqzPoolOutput out"],
+  mtxPoolWithdrawStepB: ["poolNoteOut", "PqzPoolWithdrawStepB b,PqzPoolOutput out"],
+  mtxPoolLink: ["poolNoteOut", "PqzPoolLinkOpen l,PqzPoolLink link"],
+  verifyTransferAmount: [
+    "disclose",
+    "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter",
+  ],
+});
+const fieldList = (s) =>
+  s.split(",").map((f) => {
+    const [type, name] = f.split(" ");
+    return { type, name };
+  });
+const VERIFY_AUTH = ["pqzAuth", "poolAuth", "requestSig"];
+const VERIFY_FIELDS =
+  "uint8 v,uint256 chainId,address token,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig";
+const WIRE_TYPES = {
+  ...TYPES,
+  // the ABI-only structs (no struct is hashed over them): PQP-0027's packed ciphertexts, and VS-0007's
+  PqzPoolOutput: fieldList("bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
+  PqzPoolLink: fieldList("bytes u,bytes v"),
+  Unwrap: fieldList("address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+  // its `members` empty here: the authentication field is zeroed in `requestId`
+  UASig: fieldList("bytes keyData,bytes signature,bytes[] members"),
+};
+const ZERO_WORD = "0x" + "00".repeat(32);
+const WIRE_ZERO = {
+  binding: ZERO_WORD,
+  amount: 0,
+  recipient: ZERO_WORD,
+  unwrap: { underlying: ZERO_ADDRESS, recipient: ZERO_WORD, amount: 0, minOut: 0 },
+};
+const NO_SIG = { keyData: "0x", signature: "0x", members: [] };
+
+/// the ABI tuple type and values of `value` by the named fields `fields`, every one present and no other (`Argument`)
+function wireTuple(types, fields, value) {
+  const names = fields.map((f) => f.name);
+  if (Object.keys(value ?? {}).length !== names.length || !names.every((n) => Object.hasOwn(value, n)))
+    refuse(`fields: ${names}`);
+  const parts = fields.map(({ type, name }) =>
+    types[type] ? wireTuple(types, types[type], value[name]) : [type, value[name]],
+  );
+  return [`(${parts.map((p) => p[0]).join(",")})`, parts.map((p) => p[1])];
+}
+
+/// VS-0002: `keccak256(abi.encode(PqzVerifyRequestWire))` of a request's named fields, its authentication field zeroed
+export function pqzVerifyRequestId(request) {
+  const { entry, args, ...rest } = request.op;
+  const row = Object.hasOwn(PQZ_VERIFY_ENTRIES, entry) ? PQZ_VERIFY_ENTRIES[entry] : refuse(`op.entry ${entry}`);
+  // no entry of these names `binding`, `amount`, `recipient` or `unwrap`
+  if (Object.keys(rest).length || request.v !== 1) refuse("op, v");
+  const op = [
+    { type: "string", name: "entry" },
+    { type: "Args", name: "args" },
+    ...fieldList("bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap"),
+  ];
+  const body = Object.fromEntries(Object.entries(request).filter(([k]) => !VERIFY_AUTH.includes(k)));
+  const value = {
+    ...body,
+    op: { entry, args, ...WIRE_ZERO },
+    ...Object.fromEntries(VERIFY_AUTH.map((k) => [k, NO_SIG])),
+  };
+  const [type, values] = wireTuple({ ...WIRE_TYPES, Args: fieldList(row[1]), Op: op }, fieldList(VERIFY_FIELDS), value);
+  return hex(keccak_256(abiEncode([type], [values])));
+}
+
+/// the `PqzVerifyRequest` of `request` sent as class `cls` under `requestId`: `{ message, digest }` in the token's domain.
+/// `Argument`: a class that is not its entry's, an id its content does not recompute, another chain or token
+export function pqzVerifyRequestDigest(domain, { cls, requestId, request }) {
+  const id = pqzVerifyRequestId(request);
+  if (PQZ_VERIFY_ENTRIES[request.op.entry][0] !== cls) refuse(`class ${cls}`);
+  if (id !== requestId) refuse("requestId does not recompute");
+  if (BigInt(request.chainId) !== big(domain.chainId) || request.token !== domain.contract) refuse("domain");
+  const { verifier, subject, pqzVerifierEpoch, verdictValidUntil, expiresAt } = request;
+  return poolTypedDigest("PqzVerifyRequest", domain, {
+    requestId: id,
+    statementHash: hex(keccak_256(fromHex(request.statement))),
+    proofHash: hex(keccak_256(fromHex(request.proof))),
+    verifier,
+    subject,
+    pqzVerifierEpoch,
+    verdictValidUntil,
+    expiresAt,
+  });
 }

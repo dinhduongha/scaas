@@ -75,8 +75,20 @@ import {
   poolSparseTree,
   poolAssocLeaves,
   poolAspTree,
+  pqzVerifyRequestId,
+  pqzVerifyRequestDigest,
+  PQZ_VERIFY_ENTRIES,
+  PQZ_VERIFY_TYPES,
 } from "../src/pqz-pool.js";
-import { pqzKeyHashOf, uaMessage, deriveUA, encodeMsig, portableDomainSeparator, PORTABLE_DOMAIN } from "../src/ua.js";
+import {
+  pqzKeyHashOf,
+  uaMessage,
+  uaAuthDigest,
+  deriveUA,
+  encodeMsig,
+  portableDomainSeparator,
+  PORTABLE_DOMAIN,
+} from "../src/ua.js";
 import { OP_BUILDERS, encodeType, hashStruct, hashTypedData } from "../src/evm.js";
 import { paymentKemRecordHash, paymentRequestHash } from "../src/payment-request.js";
 import { seedFromWords } from "../src/seed.js";
@@ -1860,6 +1872,150 @@ function custodyRows(set) {
   };
 }
 
+// The verifier request (pqz-pool L3 Task 21; PQP-0113, VS-0002, VS-0003): `verifyType`, the signed struct's type string;
+// `verifyRequests`, one row per entry `requestSig` authenticates and per subject: the request's named fields (VS-0001's
+// JSON; its statement, proof and ciphertexts fixed bytes, not a proof's), its class, `requestId`, and the
+// `PqzVerifyRequest`'s fields, hashStruct, digest and what its subject signs: a native id (a relayer) `UAAuth` under the
+// registry's domain, a UA `uaMessage`; `verifyIds`, the first row's `requestId` after one field was set: unmoved by an
+// authentication field, moved by every bound one; `verifyRefusals`, S6's list: a class and an id beside the ones that hold.
+const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
+const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
+
+/// `value` in VS-0007's JSON spelling: integers of 64 bits and more decimal strings
+const wireJson = (name, value) =>
+  Object.fromEntries(
+    [...typeString(name).matchAll(/(\w+)\(([^)]*)\)/g)][0][2].split(",").map((f) => {
+      const [type, n] = f.split(" ");
+      const v = value[n];
+      if (typeof v === "object") return [n, wireJson(type, v)];
+      return [n, /^uint(64|256)$/.test(type) ? BigInt(v).toString() : v];
+    }),
+  );
+
+function verifyRows(set) {
+  const ctx = JSON.parse(readFileSync(`${DIR}/${set}/typed.json`, "utf8")).ctx;
+  const struct = (name) => {
+    const r = ctx.find((x) => x.struct === name && x.matrix === "mds");
+    return wireJson(name, r.value);
+  };
+  const { chainUid, token } = T;
+  const domain = { contract: token, chainId: 1, chainUid };
+  const registry = { generation: 1, chainId: 1, registry: hex(fill(20, 0x12)), chainUid };
+  const none = { mlkemCt: "0x", x25519Eph: hex(fill(32, 0)), sealedSeed: "0x" };
+  const out = {
+    u: hex(fill(65, 0xc1)),
+    vRecipient: hex(fill(33, 0xc2)),
+    vAuditor: hex(fill(31, 0xc3)),
+    openingTo: none,
+    openingAuditor: none,
+  };
+  const disclosed = (kind, subjectRole) => ({
+    entryRef: hex(fill(32, 0xe7)),
+    leg: "0",
+    amount: "4300000000000",
+    kind,
+    keyVersion: "3",
+    subjectRole,
+    senderCounter: "0",
+  });
+  const ua = hex(ctag("verify.subject"));
+  const native = (a) => "0x" + "00".repeat(12) + a.slice(2);
+  const [noteIn, w, a, h, b, l] = [
+    "PqzPoolNoteIn",
+    "PqzPoolWithdraw",
+    "PqzPoolWithdrawStepA",
+    "PqzPoolWithdrawHidden",
+    "PqzPoolWithdrawStepB",
+    "PqzPoolLinkOpen",
+  ].map(struct);
+  const rows = [
+    ["complete/depositor", "mtxPoolDepositComplete", { n: noteIn }, ua],
+    ["withdraw/relayer", "mtxPoolWithdraw", { w }, native(w.relayer)],
+    ["withdraw/recipient", "mtxPoolWithdraw", { w }, w.recipient],
+    ["stepA/recipient", "mtxPoolWithdrawStepA", { w: a }, a.recipient],
+    ["hidden/recipient", "mtxPoolWithdrawHidden", { w: h, out }, h.recipient],
+    ["stepB/relayer", "mtxPoolWithdrawStepB", { b, out }, native(b.relayer)],
+    ["link/recipient", "mtxPoolLink", { l, link: { u: out.u, v: out.vRecipient } }, w.recipient],
+    ["disclose/receiver", "verifyTransferAmount", disclosed(1, 2), ua],
+    ["disclose/auditor", "verifyTransferAmount", disclosed(2, 3), ua],
+  ].map(([name, entry, args, subject]) => {
+    const request = {
+      v: 1,
+      chainId: 1,
+      token,
+      verifier: hex(ctag("verify.verifier")),
+      pqzVerifierEpoch: 2,
+      op: { entry, args },
+      statement: hex(fill(101, 0x5a)),
+      proof: hex(fill(67, 0xb9)),
+      ...VERIFY_TIMES,
+      subject,
+    };
+    const cls = PQZ_VERIFY_ENTRIES[entry][0];
+    const requestId = pqzVerifyRequestId(request);
+    const { message } = pqzVerifyRequestDigest(domain, { cls, requestId, request });
+    const isNative = subject.startsWith(native("0x"));
+    const row = signerRow("PqzVerifyRequest", domain, message, PURPOSE_VERIFY, isNative ? [] : [0x0131, 0x0120]);
+    if (isNative) {
+      const message = uaAuthDigest(
+        { ...registry, registry: fromHex(registry.registry), chainUid: fromHex(chainUid) },
+        fromHex(subject),
+        fromHex(row.purposeTag),
+        fromHex(row.digest),
+      );
+      row.signs = [{ form: "uaAuth", kind: 0x0001, registry, message: hex(message) }];
+    }
+    return { name, class: cls, request, requestId, ...row };
+  });
+  const base = rows[0];
+  const other = (h) => h.slice(0, -1) + (h.endsWith("0") ? "1" : "0");
+  const sig = { keyData: "0x", signature: hex(fill(64, 0x77)), members: [] };
+  const ids = [
+    ["requestSig", sig],
+    ["chainId", 2],
+    ["token", other(token)],
+    ["verifier", other(base.request.verifier)],
+    ["pqzVerifierEpoch", 3],
+    ["op", { entry: base.request.op.entry, args: { n: { ...noteIn, depositNo: "18" } } }],
+    ["statement", other(base.request.statement)],
+    ["proof", other(base.request.proof)],
+    ["verdictValidUntil", "1800000480"],
+    ["expiresAt", "1800000300"],
+    ["subject", other(base.request.subject)],
+  ].map(([field, value]) => ({
+    of: base.name,
+    field,
+    value,
+    requestId: pqzVerifyRequestId({ ...base.request, [field]: value }),
+  }));
+  const refusals = [
+    ["request/exact", base.class, base.requestId],
+    ["requestId/other", base.class, other(base.requestId), "request/exact"],
+    ["class/other", "poolNoteOut", base.requestId, "request/exact"],
+  ].map(([name, cls, requestId, twin]) => {
+    let r;
+    try {
+      r = { accept: true, digest: pqzVerifyRequestDigest(domain, { cls, requestId, request: base.request }).digest };
+    } catch (x) {
+      if (x.code === undefined) throw x;
+      r = { error: x.code, twin };
+    }
+    // a guard on this table, not the outcome's source (RFP-0003)
+    if ((r.twin === undefined) !== (twin === undefined)) throw new Error(`${set}: ${name}: ${r.error ?? "accept"}`);
+    return { name, of: base.name, class: cls, requestId, ...r };
+  });
+  return {
+    verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
+      struct,
+      typeString: typeString(struct),
+      typehash: typehash(struct),
+    })),
+    verifyRequests: rows,
+    verifyIds: ids,
+    verifyRefusals: refusals,
+  };
+}
+
 const signedInputs = ["typed.json", "auth.json", "hash-mds.json", "derive.json", "requests.json", "../../ua/keys.json"];
 
 function signedRows(set) {
@@ -1879,6 +2035,7 @@ function signedRows(set) {
     set,
     poolSigned,
     ...custodyRows(set),
+    ...verifyRows(set),
   });
 }
 

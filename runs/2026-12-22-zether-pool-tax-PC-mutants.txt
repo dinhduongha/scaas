@@ -1,0 +1,7 @@
+# PC mutants at commit f65a1e4ec (name | outcome | test)
+fee-payee-seat | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_creditSeats\('
+auditor-key-only-with-copies | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_auditorKeyAsParty_withoutCopies\('
+kind-3-written | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_noteSide_asHiddenWithdraw\('
+opening-proof-of-the-sum-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_openingPok_fromPlainWithdraw_refused\('
+envelopes-checked-and-not-hashed | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawTax.t.sol' --match-test '^test_envelope_changedAfterProving\('
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

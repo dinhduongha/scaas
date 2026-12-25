@@ -11,13 +11,13 @@
 //!                  [step B: ‖ auditor's UA ‖ keccak256(openKem_R) ‖ keccak256(openKem_a)])   zero UA, empty keys where none
 //! seed_leg  = leg_seed(seed_out, recipient, pk_R)
 //! (u, v_R, v_a; r, e1, e2) = Enc([pk_R, (pk_a)], [w, (w)], seed_leg)
-//! openings  = Sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
+//! openings  = pqz_sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
 //! ```
 //!
 //! **Reuse.** One `seed_out` encrypts one amount: two amounts under one `(r, e1, e2)` publish their difference. A fresh
-//! salt makes the seed new. A step B has no fresh salt: its keys and versions are in the seed, its amount is not, so the
-//! amount must be the one its step-A record fixes (checked against `cw`; Task 14's, the caller of [`PayoutOp::StepB`]).
-//! On an opening token the process's one [`Sealer`] also refuses a second credit of a seed (`PqzSeedReused`, nothing
+//! salt makes the seed new. A step B has no fresh salt: its keys and versions are in the seed, its amount is not, so it takes
+//! a [`CheckedStepA`], the salt and the amount one record's `cw` fixes, and nothing else makes one (Task 14).
+//! On an opening token the process's one sealer ([`seal_leg`]) also refuses a second credit of a seed (`PqzSeedReused`, nothing
 //! returned) and answers an identical retry with the same openings; a token without openings has no such guard. The guard's
 //! credit holds both readers' opening keys, so every key is checked before the first seal: a refused key leaves no entry.
 //! A well-formed key that is not the reader's receives the leg seed, so the amount: **the caller authenticates both opening
@@ -37,22 +37,22 @@ use super::derive::{Derived, Elem, Line, Spent, StepBKeys};
 use super::request::{instance, PqzPoolToken};
 use super::slot::{Leased, PqzPoolUse};
 use super::wire::{arr, field, lengths, pool_set, KEM_PK};
+use super::withdraw::CheckedStepA;
+use crate::facade::pqz::sender_amount;
+use crate::facade::pqz_pack::unpack;
+use crate::facade::pqz_sealer::seal_leg;
 use crate::wallet::{kem_pk_check, Error, Result};
-use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};
+use pqz_ffi::opening::{leg_seed, Credit, Party, Role};
 use pqz_ffi::pqzl::{try_enc_win, Enc, PK_BYTES};
 use pqz_ffi::selftest::digits;
 use pqz_ffi::ProveError;
 use rand_core::{OsRng, RngCore};
 use serde_json::Value;
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 /// A caller's `salt` is a field of a build under feature `vectors` only (CLI-UAL-0025); elsewhere it is an unknown field.
 const CALLER_SALT: bool = cfg!(feature = "vectors");
-
-/// The process's one sealer (its caller rule: kept for the process's life, used for every opening built here). At its
-/// cap it refuses for good; it never forgets a seed.
-static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
 
 /// The target's one randomness source: the OS generator (wasm32: the host's, through `getrandom`).
 fn source(b: &mut [u8]) -> core::result::Result<(), ()> {
@@ -137,6 +137,46 @@ pub struct PqzPoolPayoutKeys {
 }
 
 impl PqzPoolPayoutKeys {
+    /// The recipient `ua` alone, at `version` of its key; `Argument` for a key of another length.
+    pub(super) fn one(
+        ua: [u8; 32],
+        version: u64,
+        key: &[u8],
+        open_kem: Option<&[u8]>,
+    ) -> Result<Self> {
+        let to = Reader {
+            ua,
+            version,
+            key: key.to_vec(),
+            open_kem: open_kem.map(<[u8]>::to_vec),
+        };
+        to.pk()?;
+        Ok(PqzPoolPayoutKeys {
+            to,
+            auditor: None,
+            salt: None,
+        })
+    }
+
+    /// These with the reader of `a` as the auditor; `Argument` for the recipient as its own auditor.
+    pub(super) fn with_auditor(mut self, a: Option<Self>) -> Result<Self> {
+        self.auditor = a.map(|a| a.to);
+        if self.auditor.as_ref().is_some_and(|a| a.ua == self.to.ua) {
+            return Err(Error::Argument);
+        }
+        Ok(self)
+    }
+
+    pub(super) fn recipient(&self) -> [u8; 32] {
+        self.to.ua
+    }
+
+    /// `(the recipient's key version, its key, the auditor's)`, as a statement and its struct hold them.
+    pub(super) fn stated(&self) -> (u64, &[u8], Option<&[u8]>) {
+        let a = self.auditor.as_ref().map(|a| &a.key[..]);
+        (self.to.version, &self.to.key, a)
+    }
+
     /// `{recipient, keyVersion, pqzKey, openKem?, auditor?, auditorKeyVersion?, auditorKey?, auditorOpenKem?}`, each `0x`
     /// hex of its fixed length (PQP-0115's form). `Argument` for any other field (`salt` among them outside feature
     /// `vectors`), for an auditor with a field missing, and for openings given for one of the two readers only.
@@ -186,15 +226,35 @@ impl PqzPoolPayoutKeys {
     }
 }
 
-/// The build a hidden payout belongs to: it fixes `seed_out`'s label and where the salt comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PayoutOp {
-    /// the merged hidden withdraw (op 10): a fresh salt
-    Withdraw,
-    /// step B (op 11): the salt of its step-A record; the amount must be that record's (module doc)
-    StepB { record_salt: [u8; 16] },
-    /// a ragequit's hidden payout (op 12): a fresh salt, its own label
-    Ragequit,
+/// The build a hidden payout belongs to: `seed_out`'s label, its salt and its amount together.
+pub(super) enum PayoutOp {
+    /// the merged hidden withdraw (op 10): the build's fresh `salt`, which its nullifier's other lines take too
+    Withdraw { salt: [u8; 16], amount: u64 },
+    /// step B (op 11): the salt and the amount its step-A record fixes, checked together
+    StepB(CheckedStepA),
+    /// a ragequit's hidden payout (op 12): the build's fresh `salt`, its own label
+    Ragequit { salt: [u8; 16], amount: u64 },
+}
+
+impl PayoutOp {
+    fn salt_amount(&self) -> ([u8; 16], u64) {
+        match self {
+            PayoutOp::StepB(r) => (r.salt(), r.amount()),
+            PayoutOp::Withdraw { salt, amount } | PayoutOp::Ragequit { salt, amount } => {
+                (*salt, *amount)
+            }
+        }
+    }
+}
+
+thread_local! {
+    static PAYOUTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many encryptions (payouts and links) this thread made.
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_pool_payouts() -> usize {
+    PAYOUTS.with(core::cell::Cell::get)
 }
 
 /// A hidden payout: `salt`, `enc.u` and `enc.vs` (the recipient's, then the auditor's) and the openings are public;
@@ -213,11 +273,11 @@ impl Leased<'_> {
     pub(super) fn payout_seeds(
         &self,
         t: &PqzPoolToken,
-        op: PayoutOp,
+        op: &PayoutOp,
         nf: &Elem,
-        salt: [u8; 16],
         keys: &PqzPoolPayoutKeys,
     ) -> Result<(Seed, Seed)> {
+        let (salt, _) = op.salt_amount();
         let (set, _) = instance(t)?;
         self.of_chain(&t.chain_uid)?;
         let spent = Spent {
@@ -230,13 +290,13 @@ impl Leased<'_> {
         let open_hash = |r: Option<&Reader>| {
             crate::keccak256(r.and_then(|r| r.open_kem.as_deref()).unwrap_or_default())
         };
-        let step_b = matches!(op, PayoutOp::StepB { .. }).then(|| StepBKeys {
+        let step_b = matches!(op, PayoutOp::StepB(_)).then(|| StepBKeys {
             auditor: keys.auditor.as_ref().map_or([0; 32], |a| a.ua),
             open_r_hash: open_hash(Some(&keys.to)),
             open_a_hash: open_hash(keys.auditor.as_ref()),
         });
         let line = Line::seed_out(
-            op == PayoutOp::Ragequit,
+            matches!(op, PayoutOp::Ragequit { .. }),
             spent,
             keys.to.ua,
             (&keys.to.key, keys.to.version),
@@ -262,29 +322,18 @@ impl Leased<'_> {
     pub(super) fn payout(
         &self,
         t: &PqzPoolToken,
-        op: PayoutOp,
+        op: &PayoutOp,
         nf: &Elem,
         keys: &PqzPoolPayoutKeys,
-        amount: u64,
     ) -> Result<Payout> {
-        let salt = match op {
-            // the zero word is a record that is not there: no build writes it (`draw`)
-            PayoutOp::StepB { record_salt } if record_salt == [0; 16] => {
-                return Err(Error::Argument)
-            }
-            PayoutOp::StepB { record_salt } => record_salt,
-            PayoutOp::Withdraw | PayoutOp::Ragequit => fresh_salt(keys.salt)?,
-        };
+        let (salt, amount) = op.salt_amount();
         let readers = || std::iter::once(&keys.to).chain(&keys.auditor);
         for k in readers().filter_map(|r| r.open_kem.as_deref()) {
             kem_pk_check(k)?;
         }
-        let (seed_out, leg) = self.payout_seeds(t, op, nf, salt, keys)?;
+        let (seed_out, leg) = self.payout_seeds(t, op, nf, keys)?;
         let pks = readers().map(Reader::pk).collect::<Result<Vec<_>>>()?;
-        let msgs = Zeroizing::new(vec![digits(amount); pks.len()]);
-        let enc = try_enc_win(&pks, None, &msgs, &leg)
-            .map_err(|_| Error::InternalFault)?
-            .ok_or(Error::Argument)?;
+        let enc = encrypt(&pks, amount, &leg)?;
         self.at(PqzPoolUse::Payout);
         let (mut opening_to, mut opening_auditor) = (None, None);
         if keys.to.open_kem.is_some() {
@@ -299,12 +348,7 @@ impl Leased<'_> {
                 to: *parties.first().ok_or(Error::Argument)?,
                 auditor: parties.get(1).copied(),
             };
-            let mut sealer = sealer(&SEALER)?;
-            let mut open = |role| {
-                sealer
-                    .seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128])
-                    .map_err(seal_error)
-            };
+            let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);
             opening_to = Some(open(Role::Recipient)?);
             opening_auditor = c.auditor.map(|_| open(Role::Auditor)).transpose()?;
         }
@@ -316,6 +360,28 @@ impl Leased<'_> {
         })
     }
 
+    /// The amount of this seed's own merged hidden payout (`u`, `v_r` in the stored form) to `keys` as they were at its
+    /// versions, by re-encryption (PQP-0091; nothing decrypted); `None` when it is not that encryption byte for byte.
+    pub(super) fn payout_amount(
+        &self,
+        t: &PqzPoolToken,
+        (nf, salt): (&Elem, [u8; 16]),
+        keys: &PqzPoolPayoutKeys,
+        (u, v_r): (&[u8], &[u8]),
+    ) -> Result<Option<u64>> {
+        let (Some(u), Some(v_r)) = (unpack(u), unpack(v_r)) else {
+            return Ok(None);
+        };
+        // the seed takes no amount
+        let (_, leg) = self.payout_seeds(t, &PayoutOp::Withdraw { salt, amount: 0 }, nf, keys)?;
+        let pks = std::iter::once(&keys.to)
+            .chain(&keys.auditor)
+            .map(Reader::pk);
+        let zero = encrypt(&pks.collect::<Result<Vec<_>>>()?, 0, &leg)?;
+        let (amount, same) = sender_amount(&v_r, zero.vs.first().ok_or(Error::InternalFault)?);
+        Ok(bool::from(zero.u[..].ct_eq(&u[..]) & same).then_some(amount))
+    }
+
     /// [`prove`], the witness this lease's.
     #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
     pub(super) fn prove(&self, op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
@@ -324,20 +390,14 @@ impl Leased<'_> {
     }
 }
 
-/// The sealer, for one payout; `PqzSealerUnusable` when a panic left it locked (what it had recorded is not known).
-fn sealer(m: &Mutex<Sealer>) -> Result<MutexGuard<'_, Sealer>> {
-    m.lock().map_err(|_| Error::PqzSealerUnusable)
-}
-
-/// The sealer's refusal, once every reader's opening key passed [`kem_pk_check`].
-fn seal_error(e: SealError) -> Error {
-    match e {
-        SealError::SeedReused => Error::PqzSeedReused,
-        SealError::Full => Error::PqzSealerUnusable,
-        // the core did not run (its worker); and the refusal no input can cause here: the keys are good, the auditor is there
-        // and the seed gives this `u`
-        SealError::NodeFault | SealError::Refused => Error::InternalFault,
-    }
+/// `amount` encrypted to each key of `pks` from `seed` (`Argument` for keys the encryption refuses): every payout's and link's,
+/// counted under feature `vectors`. Its `r`, `e1`, `e2` are a witness.
+pub(super) fn encrypt(pks: &[&[u8; PK_BYTES]], amount: u64, seed: &[u8; 32]) -> Result<Enc> {
+    PAYOUTS.with(|n| n.set(n.get() + 1));
+    let msgs = Zeroizing::new(vec![digits(amount); pks.len()]);
+    try_enc_win(pks, None, &msgs, seed)
+        .map_err(|_| Error::InternalFault)?
+        .ok_or(Error::Argument)
 }
 
 /// L0's prover's refusal: `Argument` for the inputs' (the statement, the witness), `Rng` for its native draw, which has a
@@ -383,6 +443,15 @@ fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
 pub(super) mod vectors {
     use super::super::{PqzPoolFull, PqzPoolSpend};
     use super::*;
+
+    /// A payout's build, as Task 12's tests name it: the product's [`PayoutOp`] with a salt drawn here (or the caller's); a step
+    /// B's with no record checked.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PqzPoolPayoutOp {
+        Withdraw,
+        StepB { record_salt: [u8; 16] },
+        Ragequit,
+    }
 
     /// What this thread's randomness source does.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -433,12 +502,25 @@ pub(super) mod vectors {
         pub fn vectors_payout(
             &self,
             t: &PqzPoolToken,
-            op: PayoutOp,
+            op: PqzPoolPayoutOp,
             nf: &Elem,
             keys: &PqzPoolPayoutKeys,
             amount: u64,
         ) -> Result<Payout> {
-            self.0.leased(|l| l.payout(t, op, nf, keys, amount))
+            let op = match op {
+                PqzPoolPayoutOp::Withdraw => PayoutOp::Withdraw {
+                    salt: fresh_salt(keys.salt)?,
+                    amount,
+                },
+                PqzPoolPayoutOp::StepB { record_salt } => {
+                    PayoutOp::StepB(CheckedStepA::of(record_salt, amount)?)
+                }
+                PqzPoolPayoutOp::Ragequit => PayoutOp::Ragequit {
+                    salt: fresh_salt(keys.salt)?,
+                    amount,
+                },
+            };
+            self.0.leased(|l| l.payout(t, &op, nf, keys))
         }
     }
 
@@ -455,8 +537,13 @@ pub(super) mod vectors {
                     keys: &PqzPoolPayoutKeys,
                 ) -> Result<[u8; 32]> {
                     // a merged withdraw's or a ragequit's: a step B's `w` comes from `wMemo`
-                    let op = if ragequit { PayoutOp::Ragequit } else { PayoutOp::Withdraw };
-                    self.0.leased(|l| Ok(*l.payout_seeds(t, op, nf, salt, keys)?.1))
+                    let amount = 0;
+                    let op = if ragequit {
+                        PayoutOp::Ragequit { salt, amount }
+                    } else {
+                        PayoutOp::Withdraw { salt, amount }
+                    };
+                    self.0.leased(|l| Ok(*l.payout_seeds(t, &op, nf, keys)?.1))
                 }
             }
         )*};
@@ -480,19 +567,6 @@ mod tests {
         assert_eq!(fresh_salt(Some([7; 16])), want, "a given salt");
     }
 
-    /// The sealer's three refusals are three errors; its fault is a fault of this process.
-    #[test]
-    fn sealer_refusals_are_told_apart() {
-        for (e, want) in [
-            (SealError::SeedReused, "PqzSeedReused"),
-            (SealError::Full, "PqzSealerUnusable"),
-            (SealError::Refused, "InternalFault"),
-            (SealError::NodeFault, "InternalFault"),
-        ] {
-            assert_eq!(seal_error(e).code(), want, "{e:?}");
-        }
-    }
-
     /// L0's prover: the inputs' refusals, its draw's and the faults of this process.
     #[test]
     fn prover_errors_are_told_apart() {
@@ -506,20 +580,5 @@ mod tests {
         ] {
             assert_eq!(prove_error(e.clone()).code(), want, "{e:?}");
         }
-    }
-
-    /// A sealer left locked by a panic is its own error.
-    #[test]
-    fn a_poisoned_sealer_is_unusable() {
-        let m = Mutex::new(Sealer::new());
-        assert!(sealer(&m).is_ok(), "control");
-        let _ = std::thread::scope(|s| {
-            s.spawn(|| {
-                let _g = m.lock();
-                panic!("a panic under the lock");
-            })
-            .join()
-        });
-        assert_eq!(sealer(&m).err(), Some(Error::PqzSealerUnusable));
     }
 }

@@ -465,7 +465,7 @@ contract GovRouterTypehashTest is Test {
         );
     }
 
-    /// The auditor list (ABS-0003 to ABS-0006): the six bit-32 ops and the list's consent, each by its type string and its value.
+    /// The auditor list (ABS-0003 to ABS-0006): the seven bit-32 ops and the list's consent, each by its type string and its value.
     function test_auditorListTypehashesArePinned() public pure {
         assertEq(
             T.UA_ENROL_AUDITOR_UA,
@@ -474,6 +474,13 @@ contract GovRouterTypehashTest is Test {
             )
         );
         assertEq(T.UA_ENROL_AUDITOR_UA, 0xe21517bbfb656e7e72989d2df947d7961da8349f5f77666e9c1ab4697b3711b4);
+        assertEq(
+            T.UA_ENROL_AUDITOR_KEY,
+            keccak256(
+                "UAEnrolAuditorKey(bytes32 from,address target,bytes key,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_ENROL_AUDITOR_KEY, 0x683a6e3260a6c41f791d98352d54b364aa48e593eeab0714aa2a51eb4a3ca161);
         assertEq(
             T.UA_ENABLE_AUDITOR,
             keccak256(

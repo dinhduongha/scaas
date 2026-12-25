@@ -3081,8 +3081,8 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
   `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
   drawn and which path may release it, then a test that the other path refuses it.
-  **Answer, SPECIFIED, nothing built (owner 2026-12-23: an `msig` holder of an opening token is supported before the
-  freeze; until it is built a wallet refuses a send to an `msig` on such a token):**
+  **Answer, SPECIFIED (owner 2026-12-23: an `msig` holder of an opening token is supported before the freeze); built in `ua-rs`,
+  UNAUDITED ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)), the SDK's part and the bindings not:**
   [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
   the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
   ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
@@ -3198,11 +3198,13 @@ transfers move for every class.
   salt bytes (about 2^-128 with a working RNG). No deterministic per-credit `seed_enc` (owner 2026-11-15): it is already
   per credit and randomized; without the salt a re-proof at one counter with another amount would reuse `r`, and the
   amount in `info` would make the sender remember amounts. Openings are byte-identical to `seal`'s, which the holder
-  check keeps using. **Library API only: no wallet builder uses it yet** (clientkeys `sealOpening`, ua-rs: the
-  clients' round).
+  check keeps using. **In `ua-rs`** (BUILT, UNAUDITED) the process has one `Sealer`
+  (`src/facade/pqz_sealer.rs`; `tests/pqz_sealer.rs` holds the crate to it), used by the send of [CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)
+  and by the PQZ pool's payouts; `clientkeys` `sealOpening` has no guard.
 
 <a id="CTR-PQZ-0041"></a>**CTR-PQZ-0041** — **On an opening token only the holder rolls, and the holder marks bad credits** (owner
-2026-11-13; spec K3-0008). BUILT (`PqzThreeKeys.t.sol` roll rows, `test/pqz/invariant/PqzMarkInvariants.t.sol`).
+2026-11-13; spec K3-0008). BUILT (`PqzThreeKeys.t.sol` roll rows, `test/pqz/invariant/PqzMarkInvariants.t.sol`); the wallet that signs it:
+`ua-rs`, for a single key and for an `msig` ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits), BUILT, UNAUDITED).
 - `mtxRollOver(ua, keyVersion, n)` on an opening token reverts `RollOverSignedOnly()`; `mtxPrepareAcc` stays permissionless.
   Tokens without the opening: unchanged, and the signed form reverts there.
 - Entry point (direct, and relayed on both paths `mtxExecute` / `uaExecute`, fee 0 allowed, in `mtxSelectors` and `_uaAllowed`):

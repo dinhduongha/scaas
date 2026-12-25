@@ -136,9 +136,9 @@ public class WalletTests : IDisposable
     }
 
     [Fact]
-    public void AbiVersionIs8AndFeatures()
+    public void AbiVersionIs9AndFeatures()
     {
-        Assert.Equal(8u, UaLib.AbiVersion());
+        Assert.Equal(9u, UaLib.AbiVersion());
         var f = UaLib.Features();
         Assert.True((f & UaLib.FeatureWallet) != 0 && (f & UaLib.FeaturePq) != 0 && (f & UaLib.FeatureExternal) == 0 && (f & UaLib.FeatureVectors) == 0);
         Assert.Equal("UAKindUnavailable", Code(() => UaLib.ExternalKeyNew("{\"kind\":257,\"keyData\":\"0x\"}")));

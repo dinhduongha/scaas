@@ -64,7 +64,12 @@ if(BUILD_TESTING)
   foreach(t binding_refuses_the_test_only_library commands_are_the_facade_list refusals_at_the_door keys_through_the_abi
                  derivation_rows view_key_rows derivation_secret_rows asp_rows delivery_rows delivery_secret_rows typed_rows custody_rows
                  custody_attest_rows registration_calldata_rows class_b_routes_refuse_the_pool_purpose payment_rows entry_rows
-                 state_read release_proofs proving_end_to_end)
+                 state_read release_proofs proving_end_to_end
+                 # pqz-pool L3 Task 23 (tests/pqz_pool_rows.hpp)
+                 pqz_surface_is_full pqz_door_refusals pqz_pool_purposes_refused_on_the_digest_door pqz_typed_rows
+                 pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows
+                 pqz_published_request_rows pqz_asp_rows pqz_delivery_rows pqz_proves_and_reads
+                 pqz_key_handles_in_their_slots)
     add_test(NAME pool_${t} COMMAND pool_test ${t})
   endforeach()
 endif()

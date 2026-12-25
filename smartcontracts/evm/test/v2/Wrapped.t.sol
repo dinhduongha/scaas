@@ -276,6 +276,18 @@ contract WrappedTest is V2Fixture {
             _requireErrorsIn("RoleHolderLevelLib", kinds[k]);
         }
         _requireErrorsIn("RoleHolderLevelLib", "SCaaSDex");
+    }
+
+    /// The same for the ledger bodies, the auditor list and the router's checks, moved to linked libraries (owner 2026-12-24):
+    /// a frame of its own, for the artifacts of one test fill the memory gas.
+    function test_movedLibraryErrorsAreInTheFaceAbi() public view {
+        _requireErrorsIn("FaceLedgerLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("FaceLedgerLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("FaceLedgerLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherRegulatedToken");
         _requireErrorsIn("GovernanceRouterLib", "GovernanceRouter");
     }
 

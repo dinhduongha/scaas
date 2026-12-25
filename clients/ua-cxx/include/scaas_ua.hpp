@@ -236,11 +236,14 @@ struct PqzKey;
 struct PoolSpend;
 struct PoolView;
 struct PaymentKemKey;
+struct PqzPoolSpend;
+struct PqzPoolView;
+struct PqzScopedKey;
 } // namespace ffi
 
-// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 8) and the build features it needs
+// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 9) and the build features it needs
 // (the bits of scaas_ua_features()).
-constexpr uint32_t kAbiVersion = 8;
+constexpr uint32_t kAbiVersion = 9;
 namespace feature {
 constexpr uint64_t kWallet = 1u << 0, kPq = 1u << 1, kFalcon = 1u << 2, kZether = 1u << 3, kPqz = 1u << 4,
                    kPqzSetN2048Kmax1024 = 1u << 5, kPqzSetN2304Kmax4096 = 1u << 6, kPqzSetN2560Kmax16384 = 1u << 7,
@@ -275,6 +278,9 @@ void drop(ffi::PqzKey *) noexcept;
 void drop(ffi::PoolSpend *) noexcept;
 void drop(ffi::PoolView *) noexcept;
 void drop(ffi::PaymentKemKey *) noexcept;
+void drop(ffi::PqzPoolSpend *) noexcept;
+void drop(ffi::PqzPoolView *) noexcept;
+void drop(ffi::PqzScopedKey *) noexcept;
 } // namespace detail
 
 // Bytes the binding wipes: at destruction, on wipe(), and (as an input) inside the call it is passed to.
@@ -343,6 +349,9 @@ class SeedBackup;
 class ZetherKey;
 class PqzKey;
 class PoolSpend;
+class PqzPoolSpend;
+class PqzPoolView;
+class PqzScopedKey;
 class PaymentKemKey;
 
 struct MemoryProtection {
@@ -428,6 +437,14 @@ class Wallet : public Handle<ffi::Wallet> {
     // KEM key of ua32, family (1 or 2) and version; each secret stays in the wallet's store. UAWalletLocked while locked.
     PoolSpend poolSpend(const Bytes &ua32, const Bytes &chainUid32, const Bytes &token20) const;
     PaymentKemKey paymentKemKey(const Bytes &ua32, uint8_t family, uint64_t version) const;
+    // The PQZ pool (pqz-pool L3 Task 23, PQP-0115): the spend handle of ua32, one for every chain and token; the PQZ key of an
+    // OFFCHAIN scope (`kind` the kind of ua32, an msig's refused; token20 empty: the scope the chain's tokens share), the auditor's key poolLinkRead takes; and
+    // poolViewKeyImport: `key` the view key's bytes (a Secret the call zeroizes; never in the JSON) and `requestJson`
+    // {ua, chainUid, records, readsAgreed}, giving the viewing handle and the import's JSON answer.
+    PqzPoolSpend pqzPoolSpend(const Bytes &ua32) const;
+    PqzScopedKey pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, uint16_t kind,
+                              const Bytes &chainUid32, const Bytes &token20, uint64_t version) const;
+    std::pair<PqzPoolView, std::string> pqzPoolViewImport(Secret &key, const std::string &requestJson) const;
 };
 
 class SeedBackup : public Handle<ffi::SeedBackup> {
@@ -591,6 +608,45 @@ class PaymentKemKey : public Handle<ffi::PaymentKemKey> {
     using Handle::Handle;
     Bytes kemPk() const;     // 1,601 bytes
     Bytes kemPkHash() const; // keccak256(kemPk), the registered word
+};
+
+// --- the PQZ pool (pqz-pool L3 Task 23, PQP-0115), apart from the Zether pool: ua-rs's PQZ pool command doors, one JSON
+// command per call (named fields, 0x hex, at most 4 MiB, depth 8; an unknown field UAArgument). Keys, signers and view-key
+// bytes are never command fields. No cryptography in this binding.
+
+// The handles a PQZ pool command may use (each null / empty when the command takes none).
+struct PqzPoolHandles {
+    std::vector<const Key *> signers;
+    const Key *uaKey = nullptr;
+    const PqzKey *pqzKey = nullptr;
+    const PqzScopedKey *auditorKey = nullptr;
+    const PaymentKemKey *paymentKemKey = nullptr;
+};
+// The commands, JSON [{name, doors, keys, fields}] (doors: 1 free, 2 spend, 4 and 8 a viewing handle).
+std::string pqzPoolCommands();
+// A free command (door 1).
+std::string pqzPoolCall(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {});
+
+class PqzPoolSpend : public Handle<ffi::PqzPoolSpend> {
+  public:
+    using Handle::Handle;
+    // A spend command (door 2).
+    std::string call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {}) const;
+    // poolViewKeyExport's bytes (its fields, `confirmed` the terms call() showed): a Secret, never in a JSON answer.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+// A viewing handle (the full or the incoming tier of an imported view key): no proving and no signing call.
+class PqzPoolView : public Handle<ffi::PqzPoolView> {
+  public:
+    using Handle::Handle;
+    std::string call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {}) const;
+    // A view key below this handle's tier, as PqzPoolSpend::viewKeyExport.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+class PqzScopedKey : public Handle<ffi::PqzScopedKey> {
+  public:
+    using Handle::Handle;
+    Bytes pk() const;
 };
 
 } // namespace scaas::ua

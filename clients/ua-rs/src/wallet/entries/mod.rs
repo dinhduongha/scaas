@@ -57,6 +57,8 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
     ("PqzTransferArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor"),
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
@@ -108,6 +110,8 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
     ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     // ZAP-0022, ZAP-0084: the ragequit's signed statement
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
     ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
     // ZAP-0019, ZAP-0061 (zether-pool L3 Task 4; the node's rows): the withdraws' fields, the auditor link and the credit, whose
     // hashes the pool facade builds from the bytes
@@ -193,8 +197,34 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
+/// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
+/// `eip712`'s).
+#[cfg(feature = "pqz")]
+const POOL_ABI: [(&str, &str); 10] = [
+    (
+        "PqzPoolOutput",
+        "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
+    ),
+    ("PqzPoolLink", "bytes u,bytes v"),
+    // VS-0007: a verifier request's `Unwrap`, and each entry's `<Args>`
+    ("PqzVerifyUnwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
+    ("PqzVerifyNoteIn", "PqzPoolNoteIn n"),
+    ("PqzVerifyWithdraw", "PqzPoolWithdraw w"),
+    ("PqzVerifyStepA", "PqzPoolWithdrawStepA w"),
+    ("PqzVerifyHidden", "PqzPoolWithdrawHidden w,PqzPoolOutput out"),
+    ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
+    ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
+    ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
+];
+
 fn nested(ty: &str) -> Option<&'static str> {
-    NESTED.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f)
+    let of = |l: &[(&str, &'static str)]| l.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f);
+    let row = of(NESTED);
+    #[cfg(feature = "pqz")]
+    let row = row
+        .or_else(|| of(&POOL_ABI))
+        .or_else(|| super::eip712::pqz_pool_fields(ty));
+    row
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

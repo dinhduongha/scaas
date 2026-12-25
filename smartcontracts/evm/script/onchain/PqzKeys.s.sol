@@ -1515,7 +1515,7 @@ contract PqzKeysSetup is PqzKeysKit {
         (c.name, c.symbol, c.decimals, c.admin) = ("Onchain PQZ regulated", "oPQR", 6, _pad(a1));
         c.features = 1 << GovernanceBits.PAYABLE | 1 << GovernanceBits.FREEZE | 1 << GovernanceBits.FORCE | 1
             << GovernanceBits.PAUSE | 1 << GovernanceBits.RECORD | 1 << GovernanceBits.OPERATOR_TRANSFER;
-        (c.roles.issuer, c.roles.compliance) = (_pad(address(fA)), _pad(address(fB))); // contracts (RoleNotContract)
+        (c.roles.issuer, c.roles.compliance) = (_pad(address(fA)), _pad(address(fB))); // contracts (any holder at level 0, CTR-GOV-0038)
         c.reg.termsHash = keccak256("onchain pqzkeys terms");
         c.conf = _conf(true, false);
         if (kind == 12) {

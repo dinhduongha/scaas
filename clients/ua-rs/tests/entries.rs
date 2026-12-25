@@ -331,11 +331,15 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` and `AuditorListConsent`
-        // (set-auditor, the auditor list: relayed beside the op)
+        // no entry of their own: `PqzAuth`, `PqzTaxAuth` (attached by the PQZ facade), `AuditorConsent` and `AuditorListConsent`
+        // (set-auditor, the auditor list: relayed beside the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
         if matches!(
             name.as_str(),
-            "PqzAuth" | "PqzTaxAuth" | "AuditorConsent" | "AuditorListConsent"
+            "PqzAuth"
+                | "PqzTaxAuth"
+                | "AuditorConsent"
+                | "AuditorListConsent"
+                | "ZetherPoolPayWithTaxCtx"
         ) {
             assert!(
                 d.get("calldata").is_none(),
@@ -677,8 +681,9 @@ fn entries_zether() {
     assert_eq!(
         vector_pairs("zether"),
         // zether-pool L2 Task 17 (ZAP-0084): 28 -> 29, `ZetherPoolDepositPublic`; Task 18: 29 -> 30, `ZetherPoolDepositHidden`;
-        // Task 20: 30 -> 31, `ZetherPoolRagequit`; Task 23: 31 -> 32, `ZetherPoolAspRoot`
-        32,
+        // Task 20: 30 -> 31, `ZetherPoolRagequit`; Task 23: 31 -> 32, `ZetherPoolAspRoot`; zether-tax Z13: 32 -> 33,
+        // `UAZetherPayWithTax`
+        33,
         "every zether pair of typed_ops.json"
     );
     canon_unbound("zether");
@@ -901,8 +906,8 @@ fn entries_router() {
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
         // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
-        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 72 -> 78, the six ops of the auditor list
-        78,
+        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 72 -> 79, the seven ops of the auditor list
+        79,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");

@@ -50,14 +50,14 @@ const NOT_ZETHER: [&str; 105] = [
     "UACancelGrant",
     "UADisableFeature",
     "UASetRoleHolderLevel",
-    // the auditor list (ABS-0003 to ABS-0006): the router's ops, and a PQZ auditor's consent
+    // the auditor list (ABS-0003 to ABS-0006): the router's ops
     "UAEnrolAuditorUA",
+    "UAEnrolAuditorKey",
     "UAEnableAuditor",
     "UADisableAuditor",
     "UASetUaAuditor",
     "UASetUaAuditorGroup",
     "UASetGroupAuditor",
-    "AuditorListConsent",
     "UATransferAdmin",
     "UAAcceptAdmin",
     "UARenounceAdmin",
@@ -84,7 +84,7 @@ const NOT_ZETHER: [&str; 105] = [
     // pay-meta-tax T39 / T41: bit 23's two router ops
     "UASetTaxRate",
     "UASetTaxRecipient",
-    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
     "UASetConfTaxClass",
     "UARetireConfTaxClass",
     "UASetConfMinAmt",
@@ -187,7 +187,7 @@ fn every_zether_row_digest_equals_the_vector() {
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
     }
-    assert_eq!(zether, 33, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot");
+    assert_eq!(zether, 36, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot; zether-pool-tax P3: 33 -> 34, + ZetherPoolPayWithTaxCtx; zether-tax Z13: 34 -> 35, + UAZetherPayWithTax; ABS-0006: 35 -> 36, + AuditorListConsent");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();
     want.sort_unstable();
@@ -381,7 +381,7 @@ fn named_req(v: &Value, op: &str, sig: Value) -> Value {
         json!({"op": op, "env": env, "payload": format!("0x{}", hex::encode(payload(op, &m["args"]))),
         "proof": m["proof"], "beneficiary": m["args"]["beneficiaryUA"], "sig": sig}),
     );
-    for k in ["recipient", "amount", "unwrap"] {
+    for k in ["auditorUA", "auditorCheck", "recipient", "amount", "unwrap"] {
         if m.get(k).is_some() {
             r[k] = m[k].clone();
         }
@@ -426,6 +426,62 @@ fn named_call_equals_the_vector_calldata() {
     for op in ["UABurn", "ZetherTransferSingle"] {
         let r = json!({"op": op, "env": {}, "payload": "0x", "proof": "0x", "beneficiary": "0x"});
         assert!(call("namedCall", &r.to_string()).is_err(), "{op}");
+    }
+}
+
+/// ABS-0001, ABS-0011: a payment's `namedCall` takes the auditor's two fields, required, and signs them; the digest is the
+/// same whatever unbound `relayer` and `feeRecipient` the envelope holds (`MetaTxLib.canon`), and moves with a bound one.
+/// An unshield has no auditor and refuses the fields.
+#[test]
+fn named_call_signs_the_auditor_of_a_payment() {
+    let v = vector();
+    let other = json!(format!("0x{}", "ab".repeat(20)));
+    for op in &NAMED[..3] {
+        let good = named_req(&v, op, Value::Null);
+        let digest = |f: &dyn Fn(&mut Value)| {
+            let mut r = good.clone();
+            f(&mut r);
+            named(&r)["digest"].clone()
+        };
+        let d = digest(&|_| ());
+        assert_eq!(d, v["ops"][op]["domains"]["zether"]["digest"], "{op}");
+        assert_ne!(d, digest(&|r| r["auditorCheck"] = json!(2)), "{op}");
+        assert_ne!(
+            d,
+            digest(&|r| r["auditorUA"] = json!(format!("0x{}", "7a".repeat(32)))),
+            "{op}"
+        );
+        // mode 16 (a fee, nothing bound) hashes both as 0; mode 19 binds both
+        let env = |mode: u64, a: &Value| {
+            digest(&|r| {
+                r["env"]["mode"] = json!(mode);
+                r["env"]["relayer"] = a.clone();
+                r["env"]["feeRecipient"] = a.clone();
+            })
+        };
+        let zero = json!(format!("0x{}", "00".repeat(20)));
+        assert_eq!(env(16, &other), env(16, &zero), "{op} unbound");
+        assert_ne!(env(19, &other), env(19, &zero), "{op} bound");
+        for (f, x, want) in [
+            ("auditorUA", Value::Null, "auditorUA"),
+            ("auditorCheck", Value::Null, "auditorCheck"),
+            ("auditorCheck", json!(3), "BadAuditorCheck"),
+        ] {
+            let mut r = good.clone();
+            r[f] = x;
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains(want), "{op} {f}: {e}");
+        }
+    }
+    for op in &NAMED[3..] {
+        let good = named_req(&v, op, Value::Null);
+        named(&good);
+        for f in ["auditorUA", "auditorCheck"] {
+            let mut r = good.clone();
+            r[f] = json!(0);
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains("for a payment only"), "{op} {f}: {e}");
+        }
     }
 }
 

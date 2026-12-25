@@ -92,13 +92,22 @@ contract ZetherRelayTest is ZetherFixture {
     {
         m = _mt("", batch, RR | FIX, fee);
         t = _proveTransfer(tok, alice, bob, 100, 500, carol.ua, _addrBinding(tok, m));
-        m.data = abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, carol.ua), t.proof));
+        m.data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferSingle,
+            (_zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, t.proof)
+        );
     }
 
     function test_relayedTransferSingle_outerFeeFromPublicBalance_innerFeeToBeneficiary() public {
         (MetaTxLib.MetaTransaction memory m, Tx memory t) = _relayedSingle(uint256(keccak256("lane-1")), 25);
         // the statement of a relayed proof: tag ZTX_V1_RELAYED (word 5), the envelope binding (word 6)
-        bytes memory st = stm.transferStatementSingle(address(tok), _zSingle(t.payload, carol.ua), _addrBinding(tok, m));
+        bytes memory st = stm.transferStatementSingle(
+            address(tok),
+            _zSingle(t.payload, carol.ua),
+            _namedAud(_zSingle(t.payload, carol.ua)),
+            0,
+            _addrBinding(tok, m)
+        );
         (bytes32 tag, bytes32 binding) = abi.decode(_slice(st, 160, 64), (bytes32, bytes32));
         assertEq(tag, keccak256("ZTX_V1_RELAYED"));
         assertEq(binding, _addrBinding(tok, m));
@@ -129,7 +138,10 @@ contract ZetherRelayTest is ZetherFixture {
         uint256[] memory vs = new uint256[](2);
         (vs[0], vs[1]) = (40, 0);
         Tx memory t = _proveMulti(tok, alice, to, vs, 500, _none(), ZetherTypes.TransferMode.HASH, _addrBinding(tok, m));
-        m.data = abi.encodeCall(IZetherToken.mtxConfidentialTransferCompact, (_zMulti(t.payload, _none()), t.proof));
+        m.data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferCompact,
+            (_zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof)
+        );
         _exec(m, _sign(PAYER_PK, m));
         assertTrue(_holds(tok, bob, 40, false));
         assertTrue(_holds(tok, alice, 460, true));
@@ -175,7 +187,10 @@ contract ZetherRelayTest is ZetherFixture {
         vs[0] = 40;
         MetaTxLib.MetaTransaction memory m = _mt("", 1, RR | FIX, 3);
         Tx memory t = _proveMulti(tok, alice, to, vs, 500, _none(), ZetherTypes.TransferMode.HASH, _addrBinding(tok, m));
-        m.data = abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(t.payload, _none()), t.proof));
+        m.data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransfer,
+            (_zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof)
+        );
         _exec(m, _sign(PAYER_PK, m));
         assertTrue(_holds(tok, bob, 40, false));
         bytes memory entry = tok.transferEntry(_ref(tok, alice, 0));
@@ -184,7 +199,15 @@ contract ZetherRelayTest is ZetherFixture {
         audOut = true;
         bytes memory pl = bytes.concat(_multiPayload(tok, alice, to, vs, 7, tok.accountState(alice.ua)), _memo(2));
         audOut = false;
-        m = _mt(abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(pl, _none()), bytes(""))), 2, RR, 0);
+        m = _mt(
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransfer,
+                (_zMulti(pl, _none()), _namedAud(_zMulti(pl, _none())), 0, bytes(""))
+            ),
+            2,
+            RR,
+            0
+        );
         bytes memory sig = _sign(PAYER_PK, m);
         vm.prank(relayer);
         vm.expectRevert(IZetherToken.AuditorRequired.selector);
@@ -195,7 +218,9 @@ contract ZetherRelayTest is ZetherFixture {
     function test_proofLiftedOutOfEnvelopeRejected() public {
         (, Tx memory t) = _relayedSingle(7, 25);
         vm.expectRevert(IZetherToken.ProofRejected.selector); // statement DIRECT ≠ RELAYED
-        tok.mtxConfidentialTransferSingle(_zSingle(t.payload, carol.ua), t.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, t.proof
+        );
     }
 
     function test_proofMovedToAnotherEnvelopeRejected() public {
@@ -260,7 +285,10 @@ contract ZetherRelayTest is ZetherFixture {
     function test_directProofInsideAnEnvelopeRejected() public {
         Tx memory t = _proveTransfer(tok, alice, bob, 100, 500, carol.ua, 0);
         MetaTxLib.MetaTransaction memory m = _mt(
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, carol.ua), t.proof)),
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferSingle,
+                (_zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, t.proof)
+            ),
             9,
             RR,
             0
@@ -305,7 +333,10 @@ contract ZetherRelayTest is ZetherFixture {
         m.feeRecipient = address(tok);
         // the binding covers the bound fee recipient: re-prove for this envelope
         Tx memory t = _proveTransfer(tok, alice, bob, 100, 500, carol.ua, _addrBinding(tok, m));
-        m.data = abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, carol.ua), t.proof));
+        m.data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferSingle,
+            (_zSingle(t.payload, carol.ua), _namedAud(_zSingle(t.payload, carol.ua)), 0, t.proof)
+        );
         bytes memory sig = _sign(PAYER_PK, m);
         vm.prank(relayer);
         vm.expectRevert(IERC20MetaTx.TransferToSelf.selector);
@@ -354,11 +385,11 @@ contract ZetherRelayTest is ZetherFixture {
             ")[],bytes)"
         );
         assertEq(
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, ",bytes)")))),
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransfer(", multi, ",bytes32,uint8,bytes)")))),
             IZetherToken.mtxConfidentialTransfer.selector
         );
         assertEq(
-            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, ",bytes)")))),
+            bytes4(keccak256(bytes(string.concat("mtxConfidentialTransferCompact(", multi, ",bytes32,uint8,bytes)")))),
             IZetherToken.mtxConfidentialTransferCompact.selector
         );
         assertEq(
@@ -388,7 +419,10 @@ contract ZetherRelayTest is ZetherFixture {
         ms[1] = _ua(_mt("", 4, RR | FIX, 2));
         ms[1].nonce = 1;
         Tx memory t = _proveTransfer(tok, alice, bob, 100, 500, _none(), tok.envelopeBinding(ms[1]));
-        ms[1].data = abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, _none()), t.proof));
+        ms[1].data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferSingle,
+            (_zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, t.proof)
+        );
         IUARegistry.UASig[] memory sigs = new IUARegistry.UASig[](2);
         (sigs[0], sigs[1]) = (_uaSign(PAYER_PK, ms[0]), _uaSign(PAYER_PK, ms[1]));
         vm.prank(relayer);

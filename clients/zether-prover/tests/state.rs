@@ -83,10 +83,17 @@ fn entry_req(rows: &Value, k: &K, e: &Value) -> Value {
     v
 }
 
-/// The words of an entry's auditor key (CTR-ZTH-0095): the token's `modes`, the entry's `entryAuditorEpoch` word, and the key
-/// words of that epoch (here the current key: every entry of the main token is of epoch 0, its only epoch).
+/// The words of an entry's auditor key (CTR-ZTH-0095, ABS-0008): the token's `modes`, the entry's two words, and the key words
+/// of its auditor (here the current key: every entry of the main token is of epoch 0, its only epoch).
 fn aud_words(rows: &Value, e: &Value) -> Value {
-    json!({"modes": rows["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
+    json!({"modes": rows["modes"], "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"],
+        "auditorKeyWords": rows["auditorKeyWords"]})
+}
+
+/// `yAud` with the auditor it names, flag 0.
+fn named(y: &Value) -> Value {
+    let ua = zether_prover::curve::ua_of::<Bls12381>(&pt(y));
+    json!({"yAud": y, "auditorUA": format!("0x{}", hex::encode(ua)), "auditorCheck": 0})
 }
 
 fn rng() -> ChaCha20Rng {
@@ -349,7 +356,7 @@ fn debits_over_rebuilt_words_verify() {
     let y = |k: &K| format!("0x{}", hex::encode(encode_point::<Bls12381>(&k.y)));
     let v = with(
         acct_req(&rows, &alice, a),
-        &json!({"validUntilBlock": 1000, "yAud": rows["auditorY"]}),
+        &with(json!({"validUntilBlock": 1000}), &named(&rows["auditorY"])),
     );
     let seq = a["view"]["accSeq"].as_u64().unwrap();
     let bx = |b: u64, s: u64| json!(cache_box::entry(&alice, &rows["token"], b, s));
@@ -418,7 +425,9 @@ fn debits_over_rebuilt_words_verify() {
     .unwrap();
     assert!(verify("verifyTransferMulti", &m));
     let mut b = v.clone();
-    b.as_object_mut().unwrap().remove("yAud");
+    for f in ["yAud", "auditorUA", "auditorCheck"] {
+        b.as_object_mut().unwrap().remove(f);
+    }
     let u = call(
         "proveBurn",
         &with(
@@ -759,8 +768,11 @@ fn the_sender_recovers_its_own_entries_from_words() {
     let (alice, bob, carol) = (key("alice"), key("bob"), key("carol"));
     let y = |k: &K| hw(&encode_point::<Bls12381>(&k.y));
     let v = with(
-        acct_req(&rows, &alice, &rows["accounts"][0]),
-        &json!({"validUntilBlock": 1000, "yAud": rows["auditorY"],
+        with(
+            acct_req(&rows, &alice, &rows["accounts"][0]),
+            &named(&rows["auditorY"]),
+        ),
+        &json!({"validUntilBlock": 1000,
         "cacheBox": cache_box::entry(&alice, &rows["token"], 843, rows["accounts"][0]["view"]["accSeq"].as_u64().unwrap()),
         "recipients": [{"yTo": y(&bob), "amount": 7}, {"yTo": y(&carol), "amount": 0}]}),
     );
@@ -798,7 +810,8 @@ fn the_sender_recovers_its_own_entries_from_words() {
         }
         req["auditorKeyWords"] = rows["auditorKeyWords"].clone();
         req["modes"] = rows["modes"].clone();
-        req["entryAuditorEpoch"] = json!(hw(&[0; 32]));
+        req["entryAuditorMeta"] = json!(hw(&[0; 32]));
+        req["entryAuditorUA"] = json!(hw(&[0; 32]));
         let rec = call("recoverTransfer", &req, &alice).unwrap();
         assert_eq!(rec["entryRef"], out["entryRef"], "{mode}");
         assert_eq!(rec["bundles"], out["bundles"], "{mode}");
@@ -834,13 +847,16 @@ fn auditor_epochs_bind_the_entry_key() {
             ep["auditorKeyWords"].clone()
         }
     };
-    let words = |e: &Value, epoch: u64| json!({"modes": ep["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": keys(epoch)});
+    let words = |e: &Value, epoch: u64| {
+        json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"],
+        "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": keys(epoch)})
+    };
     let mut seen = [0usize; 2];
     for (i, e) in ep["entries"].as_array().unwrap().iter().enumerate() {
         let epoch = ep["entryEpochs"][i].as_u64().unwrap();
         assert_eq!(
-            u64::from_str_radix(&e["entryAuditorEpoch"].as_str().unwrap()[2..], 16).unwrap(),
-            epoch,
+            u64::from_str_radix(&e["entryAuditorMeta"].as_str().unwrap()[2..], 16).unwrap(),
+            1 << 40 | epoch, // the shared auditor's
             "{}",
             e["name"]
         );
@@ -881,7 +897,8 @@ fn auditor_epochs_bind_the_entry_key() {
     let e = &ep["entries"][1];
     let past = with(
         at(&alice, e),
-        &json!({"modes": ep["modes"], "entryAuditorEpoch": format!("0x{:064x}", 2), "auditorKeyWords": keys(1)}),
+        &json!({"modes": ep["modes"], "entryAuditorMeta": format!("0x{:064x}", 1u64 << 40 | 2),
+            "entryAuditorUA": hw(&[0; 32]), "auditorKeyWords": keys(1)}),
     );
     refused(
         "an entry epoch past the token's",
@@ -901,8 +918,11 @@ fn the_sender_recovers_with_the_entry_epoch_key() {
     let (alice, bob, dave) = (key("alice"), key("bob"), key("dave"));
     let y = |k: &K| hw(&encode_point::<Bls12381>(&k.y));
     let v = with(
-        acct_req(&rows, &alice, &rows["accounts"][0]),
-        &json!({"validUntilBlock": 1000, "yAud": y(&dave),
+        with(
+            acct_req(&rows, &alice, &rows["accounts"][0]),
+            &named(&json!(y(&dave))),
+        ),
+        &json!({"validUntilBlock": 1000,
         "recipients": [{"yTo": y(&bob), "amount": 6}]}),
     );
     let ns = |n: u64| add(&h(&rows["layout"]["root"]).try_into().unwrap(), n);
@@ -920,18 +940,30 @@ fn the_sender_recovers_with_the_entry_epoch_key() {
         &json!({"fromUA": rows["accounts"][0]["ua"], "sendCounter": sc,
         "entryWords": bytes_words(&map(&entry_ref, 9), &r), "entryPtr": hw(&[0; 32]), "modes": ep["modes"]}),
     );
-    let mut one = [0u8; 32];
-    one[31] = 1;
+    let shared = |epoch: u8| {
+        let mut w = [0u8; 32];
+        (w[26], w[31]) = (1, epoch);
+        hw(&w)
+    };
     let good = with(
         req.clone(),
-        &json!({"entryAuditorEpoch": hw(&one), "auditorKeyWords": ep["auditorKeyWords"]}),
+        &json!({"entryAuditorMeta": shared(1), "entryAuditorUA": hw(&[0; 32]), "auditorKeyWords": ep["auditorKeyWords"]}),
     );
     let rec = call("recoverTransfer", &good, &alice).unwrap();
     assert_eq!(rec["entryRef"], out["entryRef"]);
     assert_eq!(rec["legs"][0]["amount"], json!("6"));
+    // ABS-0008: the same entry recorded to dave as a listed auditor, his key in the list entry's slots
+    let key_slot = add(&map(&dave.ua(), 20), 1);
+    let listed = with(
+        req.clone(),
+        &json!({"entryAuditorMeta": hw(&[0; 32]), "entryAuditorUA": hw(&dave.ua()),
+            "auditorKeyWords": bytes_words(&key_slot, &encode_point::<Bls12381>(&dave.y))}),
+    );
+    let rec = call("recoverTransfer", &listed, &alice).unwrap();
+    assert_eq!(rec["entryRef"], out["entryRef"], "a listed auditor");
     let lie = with(
         req,
-        &json!({"entryAuditorEpoch": hw(&[0; 32]), "auditorKeyWords": ep["auditorKeyWords0"]}),
+        &json!({"entryAuditorMeta": shared(0), "entryAuditorUA": hw(&[0; 32]), "auditorKeyWords": ep["auditorKeyWords0"]}),
     );
     assert!(
         state::prepare("recoverTransfer", &lie, &alice.y).is_ok(),
@@ -941,4 +973,148 @@ fn the_sender_recovers_with_the_entry_epoch_key() {
         call("recoverTransfer", &lie, &alice).is_err(),
         "the recovery under the epoch-0 key fails"
     );
+}
+
+/// ABS-0008 (ABS-0014 items 12, 13): the `listed` rows, two entries of a listed auditor (the key `m/12381/60/0/8`, disabled
+/// since) on the token created with bit 32 whose shared auditor is another. The recorded auditor reads its legs; every record that does not name this reader, or names nobody or two, is
+/// refused by `prepare`, before the key.
+#[test]
+fn a_listed_auditor_reads_the_entries_recorded_to_it() {
+    let rows = rows();
+    let ep = &rows["epochs"];
+    let (listed, shared, alice) = (key("auditor"), key("dave"), key("alice"));
+    let zero = json!(hw(&[0; 32]));
+    let words = |e: &Value| {
+        json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"],
+        "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": ep["auditorKeyWordsListed"]})
+    };
+    let at = |k: &K, e: &Value| {
+        with(
+            with(entry_req(&rows, k, e), &words(e)),
+            &json!({"token": ep["token"]}),
+        )
+    };
+    let mut legs = 0;
+    for e in ep["listed"].as_array().unwrap() {
+        let name = &e["name"];
+        assert_eq!(e["entryAuditorUA"], json!(hw(&listed.ua())), "{name}");
+        for j in 0..e["to"].as_array().unwrap().len() {
+            let open = |k: &K| with(at(k, e), &json!({"kind": "auditor", "index": j}));
+            let out = call("openDisclosure", &open(&listed), &listed).unwrap();
+            assert_eq!(out["amount"], e["amounts"][j].as_u64().unwrap().to_string());
+            refused(
+                "the shared auditor",
+                "openDisclosure",
+                &open(&shared),
+                &shared,
+            );
+            legs += 1;
+            for (what, x) in [
+                ("no meta word", json!({"entryAuditorMeta": null})),
+                ("no UA word", json!({"entryAuditorUA": null})),
+                ("no modes word", json!({"modes": null})),
+                (
+                    "both words absent",
+                    json!({"entryAuditorMeta": zero, "entryAuditorUA": zero}),
+                ),
+                (
+                    "both absent, the shared key of epoch 0 (the same key)",
+                    json!({"entryAuditorMeta": zero, "entryAuditorUA": zero, "auditorKeyWords": ep["auditorKeyWords0"]}),
+                ),
+                (
+                    "the UA word absent, shared = 0",
+                    json!({"entryAuditorMeta": format!("0x{:064x}", 1u64 << 32), "entryAuditorUA": zero,
+                        "auditorKeyWords": ep["auditorKeyWords0"]}),
+                ),
+                (
+                    "the UA word and shared = 1",
+                    json!({"entryAuditorMeta": format!("0x{:064x}", 1u64 << 40)}),
+                ),
+                (
+                    "a listed auditor's epoch",
+                    json!({"entryAuditorMeta": format!("0x{:064x}", 1)}),
+                ),
+                (
+                    "a byte outside the meta word's fields",
+                    json!({"entryAuditorMeta": format!("0x{:064x}", 1u64 << 48)}),
+                ),
+                (
+                    "another recorded auditor",
+                    json!({"entryAuditorUA": hw(&shared.ua())}),
+                ),
+                (
+                    "the shared auditor's key slot",
+                    json!({"auditorKeyWords": ep["auditorKeyWords0"]}),
+                ),
+                ("a token without a list", json!({"modes": rows["modes"]})),
+            ] {
+                refused(what, "openDisclosure", &with(open(&listed), &x), &listed);
+            }
+            // the slot of this auditor's entry with another key in it: `toUA` of the key is not the recorded auditor
+            let slot = |w: &Value| -> [u8; 32] { h(&w[0]["slot"]).try_into().unwrap() };
+            let other = bytes_words(
+                &slot(&ep["auditorKeyWordsListed"]),
+                &encode_point::<Bls12381>(&shared.y),
+            );
+            refused(
+                "another key in the list entry",
+                "openDisclosure",
+                &with(open(&shared), &json!({"auditorKeyWords": other})),
+                &shared,
+            );
+        }
+        assert!(
+            state::prepare("recoverTransfer", &at(&alice, e), &alice.y).is_ok(),
+            "{name}: the sender's own entry"
+        );
+    }
+    assert_eq!(legs, 3);
+    // a token without a list: a UA word or the bit names somebody the token cannot
+    let e = &rows["entries"][0];
+    let aud = key("auditor");
+    let good = with(
+        with(entry_req(&rows, &aud, e), &aud_words(&rows, e)),
+        &json!({"kind": "auditor", "index": 0}),
+    );
+    assert!(call("openDisclosure", &good, &aud).is_ok(), "the control");
+    let flag = json!({"entryAuditorMeta": format!("0x{:064x}", 2u64 << 32)});
+    assert!(
+        call("openDisclosure", &with(good.clone(), &flag), &aud).is_ok(),
+        "a flag alone"
+    );
+    for x in [
+        json!({"entryAuditorUA": hw(&aud.ua())}),
+        json!({"entryAuditorMeta": format!("0x{:064x}", 1u64 << 40)}),
+        json!({"entryAuditorUA": null}),
+        json!({"entryAuditorMeta": null}),
+    ] {
+        refused("no list", "openDisclosure", &with(good.clone(), &x), &aud);
+    }
+    // an entry without the copy records nothing
+    let e = &rows["entries"][2];
+    let own = with(entry_req(&rows, &alice, e), &aud_words(&rows, e));
+    assert!(
+        state::prepare("recoverTransfer", &own, &alice.y).is_ok(),
+        "the control"
+    );
+    let some = json!({"entryAuditorMeta": format!("0x{:064x}", 1u64 << 32)});
+    refused("no copy", "recoverTransfer", &with(own, &some), &alice);
+}
+
+/// ABS-0001: a payment over words names the auditor of its copy; the statement binds it (ABS-0011).
+#[test]
+fn a_debit_with_the_copy_names_its_auditor() {
+    let rows = rows();
+    let (alice, bob) = (key("alice"), key("bob"));
+    let v = with(
+        acct_req(&rows, &alice, &rows["accounts"][0]),
+        &json!({"validUntilBlock": 1000, "yTo": hw(&encode_point::<Bls12381>(&bob.y)), "amount": 1}),
+    );
+    let good = with(v.clone(), &named(&rows["auditorY"]));
+    call("proveTransfer", &good, &alice).unwrap();
+    call("proveTransfer", &v, &alice).unwrap();
+    let bare = with(v, &json!({"yAud": rows["auditorY"]}));
+    refused("no auditor named", "proveTransfer", &bare, &alice);
+    let zero = with(good, &json!({"auditorUA": hw(&[0; 32])}));
+    refused("the UA 0 named", "proveTransfer", &zero, &alice);
 }

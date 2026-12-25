@@ -35,21 +35,21 @@ pub(super) const ROWS: &[Def] = &[
         "UAZetherTransferSingle",
         "mtxConfidentialTransferSingle",
         Z,
-        "bytes32 from,ZetherSingle args,bytes proof,E",
+        "bytes32 from,ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
         "UAZetherTransfer",
         "mtxConfidentialTransfer",
         Z,
-        "bytes32 from,ZetherMulti args,bytes proof,E",
+        "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
         "UAZetherTransferCompact",
         "mtxConfidentialTransferCompact",
         Z,
-        "bytes32 from,ZetherMulti args,bytes proof,E",
+        "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
@@ -64,6 +64,13 @@ pub(super) const ROWS: &[Def] = &[
         "mtxUnshieldUnwrap",
         Z,
         "bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,E",
+        "",
+    ),
+    (
+        "UAZetherPayWithTax",
+        "mtxConfidentialPayWithTax",
+        Z,
+        "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
@@ -137,6 +144,14 @@ pub(super) const ROWS: &[Def] = &[
         "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
         "root seq validUntilBlock @ua",
     ),
+    // ZPX-0003: the context the taxed pool withdraw is proven over, no entry of its own
+    (
+        "ZetherPoolPayWithTaxCtx",
+        "",
+        Z,
+        "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash",
+        "",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (
@@ -144,6 +159,14 @@ pub(super) const ROWS: &[Def] = &[
         "",
         ZP,
         "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid",
+        "",
+    ),
+    // ABS-0006: an auditor's consent to a token's list, likewise
+    (
+        "AuditorListConsent",
+        "",
+        ZP,
+        "address token,bytes32 auditor,bytes32 chainUid",
         "",
     ),
 ];

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceRouterBase, GovernanceRouterTypes as T} from "./GovernanceRouterBase.sol";
+import {WrapLimitsHashLib} from "./WrapLimitsHashLib.sol";
 import {IWrappedToken} from "../metatx/IWrappedToken.sol";
 import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
@@ -587,6 +588,26 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
+    /// @notice A holder's `enrolAuditorKey` on a Zether token: `key` hashed into the struct as EIP-712 hashes `bytes`; `pop`, the
+    ///         auditor's own proof over its `AuditorListConsent`, rides beside it. Fee mode `NONE`, relayable at fee 0.
+    function mtxEnrolAuditorKey(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes calldata key,
+        bytes calldata pop,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ENROL_AUDITOR_KEY,
+            e,
+            target,
+            abi.encode(keccak256(key), chainUid),
+            abi.encodeCall(IZetherToken.enrolAuditorKey, (key, pop, chainUid)),
+            auth
+        );
+    }
+
     /// @notice A disabled entry back on the list after the grant delay. Fee mode `NONE`, on every confidential family.
     function mtxEnableAuditor(
         MetaTxLib.UAEnvelope calldata e,
@@ -679,7 +700,7 @@ contract GovernanceRouter is GovernanceRouterBase {
             T.UA_SET_WRAP_LIMITS,
             e,
             target,
-            abi.encode(_legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
+            abi.encode(WrapLimitsHashLib.legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
             abi.encodeCall(IWrappedToken.setWrapLimits, (legs, netUnwrap, wrapList, unwrapList, chainUid)),
             auth
         );
@@ -734,31 +755,6 @@ contract GovernanceRouter is GovernanceRouterBase {
             abi.encode(account, canWrap, canUnwrap, chainUid),
             auth
         );
-    }
-
-    /// @dev EIP-712 `WrapLegLimits[]`: `keccak256` of the concatenated struct hashes.
-    function _legsHash(IWrappedToken.WrapLegLimits[] calldata legs) private pure returns (bytes32) {
-        bytes32[] memory h = new bytes32[](legs.length);
-        for (uint256 i; i < legs.length; ++i) {
-            IWrappedToken.WrapLegLimits calldata l = legs[i];
-            h[i] = keccak256(
-                abi.encode(
-                    T.WRAP_LEG_LIMITS,
-                    l.underlying,
-                    l.unitExp,
-                    l.decayDays,
-                    _limitHash(l.wrapShort),
-                    _limitHash(l.wrapLong),
-                    _limitHash(l.unwrapShort),
-                    _limitHash(l.unwrapLong)
-                )
-            );
-        }
-        return keccak256(abi.encodePacked(h));
-    }
-
-    function _limitHash(IWrappedToken.WrapLimit calldata x) private pure returns (bytes32) {
-        return keccak256(abi.encode(T.WRAP_LIMIT, x.perUser, x.tokenWide, x.period));
     }
 
     // ------------------------------------------------------------------ the powers on the DEX

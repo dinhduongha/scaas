@@ -2,6 +2,8 @@
 //! The facades (spec §10): `ua-rs` holds the key and gives the ABI; every proof, transcript, statement and encryption stays in
 //! the prover crates. Zether and PQZ are separate modules, handles and features; neither calls the other. UNAUDITED.
 pub mod decoys;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+mod pool_door;
 #[cfg(feature = "pqz")]
 pub mod pqz;
 #[cfg(feature = "pqz")]
@@ -12,10 +14,14 @@ pub mod pqz_pack;
 pub mod pqz_path;
 #[cfg(feature = "pqz")]
 pub mod pqz_pool;
+#[cfg(feature = "pqz")]
+pub(crate) mod pqz_sealer;
 #[cfg(feature = "zether")]
 pub mod zether;
 #[cfg(feature = "zether")]
 pub mod zether_pool;
+#[cfg(all(feature = "pqz", feature = "vectors"))]
+pub use pqz_sealer::vectors::{vectors_seal_leg, vectors_seals};
 
 /// Test-only (feature `vectors`; spec no-decryption-oracle §4.8, Codex C1): the marker that lets a `vectors` build make key
 /// handles. Cargo unifies features, so a dependency that turns on `scaas-ua/vectors` would hand a release build the raw

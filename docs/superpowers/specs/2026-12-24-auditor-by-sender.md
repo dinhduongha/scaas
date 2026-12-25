@@ -39,7 +39,8 @@ taxed confidential payment, with the auditor copy present, the sender passes and
 - `uint8 auditorCheck`, the check flag (ABS-0015).
 
 **They are under the sender's signature on a direct call as on a relayed one** (§5, §6), so nobody who copies a
-pending call, a relayer or another submitter, can change one of them.
+pending call, a relayer or another submitter, can change one of them (on a relayed Zether payment the signature is
+the envelope signer's, ABS-0011).
 
 **At the landing**, before any state change and before the proof is checked, in this order:
 
@@ -201,7 +202,8 @@ and the token checks them against current state (ABS-0001), so:
 | the named auditor rotated its key (PQZ) | `AuditorKeyMoved(…)` |
 | a UA's own auditor, a group's auditor or a UA's group changed, or an assigned auditor was disabled or enabled | flag 0: the payment lands, its auditor is still listed and is the one the sender signed. Flag 1 or 2: `AuditorNotAssigned(…)` when the checked side now resolves to another auditor, else it lands |
 
-A payment is never landed under an auditor, a key or a flag the sender did not sign. **Which refusal is final:**
+A payment is never landed under an auditor, a key or a flag the sender did not sign (relayed on Zether, the flag is
+the envelope signer's, ABS-0011). **Which refusal is final:**
 only `AuditorKeyMoved`, because a key version only grows. `AuditorNotListed` and `AuditorNotAssigned` are
 reverts that spend neither the nonce nor `sendCounter`, so the same signed bytes may land later if state flips
 back (the auditor enabled again, the assignment set back) while they are still valid: until their `validUntil`,
@@ -280,8 +282,12 @@ paid through a pool is read by the shared auditor there.
 
 <a id="ABS-0011"></a>**ABS-0011 — Zether kinds 2, 3, 10, 11.**
 
-- **The signature.** Relayed: `auditorUA` and `auditorCheck` are words of the typed envelope the sender signs,
-  which the statement's `envelopeBinding` covers. Direct (`ZTX_V1_DIRECT`, where the binding word is 0 today):
+- **The signature.** Relayed: `auditorUA` and `auditorCheck` are words of the typed envelope, bound by its
+  signature. The statement binds the auditor through its key `Y_a`; the flag is not in the statement, and
+  `envelopeBinding` holds the envelope's own fields, never the call's. So no relayer can change either word, but when
+  the holder proves for the envelope of another account, that account can sign the same proof with another flag. It
+  is the holder's own choice, the limit
+  [CTR-ZTH-0034](../../contracts/zether.md#CTR-ZTH-0034) states for `u` and `minOut`. Direct (`ZTX_V1_DIRECT`, where the binding word is 0 today):
   on these operations `envelopeBinding = keccak256(abi.encode(keccak256("SCAAS-ZETHER-AUDITOR-V1"), auditorUA,
   auditorCheck))`, so the proof itself binds the fields and a copied direct call with another flag or auditor
   has no valid proof. There is no key version on Zether, so the digest holds the two fields. With the auditor
@@ -441,7 +447,9 @@ readers use the recorded auditor; pools use the shared auditor only, which is th
 listed auditors none rebuilds a whole balance, accepted.
 
 **Controller calls, the owner may override:** the names and widths of the fields, entries and errors; the fields
-in `PqzAuth` and, on a Zether direct call, in a tagged `envelopeBinding`; no key version field on Zether; the
+in `PqzAuth` and, on a Zether direct call, in a tagged `envelopeBinding`; on a relayed Zether payment the flag
+bound by the envelope's signature alone, with no change of the binding's format (ABS-0011, 2026-12-25); no key
+version field on Zether; the
 delay `D` on enrolment and on enabling again, none on an assignment; the consent at enrolment only; `KeyReused`
 by a word per auditor key that is never cleared (PQZ); the record of ABS-0008 (today's word on a token without bit 32; with it a `shared` bit
 for the shared auditor and the UA word for a list auditor) and its three required reader inputs; a replaced

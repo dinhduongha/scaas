@@ -52,7 +52,16 @@ contract ZetherDecoyFeeTest is ZetherFixture {
         decoyFee = 3;
         Tx memory t = _proveMulti(tok, alice, _to(4), _vs4(), 1000, carol.ua, ZetherTypes.TransferMode.BUNDLE);
         assertEq(
-            _fee(stm.transferStatement(address(tok), _zMulti(t.payload, carol.ua), ZetherTypes.TransferMode.BUNDLE, 0)),
+            _fee(
+                stm.transferStatement(
+                    address(tok),
+                    _zMulti(t.payload, carol.ua),
+                    ZetherTypes.TransferMode.BUNDLE,
+                    _namedAud(_zMulti(t.payload, carol.ua)),
+                    0,
+                    0
+                )
+            ),
             FEE + 4 * 3,
             "statement fee = txFee + M * decoyFee"
         );
@@ -71,7 +80,7 @@ contract ZetherDecoyFeeTest is ZetherFixture {
             uint8(ZetherTypes.TransferMode.BUNDLE),
             address(0)
         );
-        tok.mtxConfidentialTransfer(_zMulti(t.payload, carol.ua), t.proof);
+        tok.mtxConfidentialTransfer(_zMulti(t.payload, carol.ua), _namedAud(_zMulti(t.payload, carol.ua)), 0, t.proof);
         assertTrue(_holds(tok, alice, 1000 - 350 - FEE - 12, true), "sender: sum + txFee + M * decoyFee");
         for (uint256 j; j < 4; ++j) {
             assertEq(tok.balanceOfUA(ZetherTypes.UA.unwrap(rs[j].ua)), 3 * SCALE, "every leg, decoys included");
@@ -90,10 +99,21 @@ contract ZetherDecoyFeeTest is ZetherFixture {
         vs[1] = 40;
         Tx memory t = _proveMulti(tok, alice, _to(2), vs, 1000, _none(), ZetherTypes.TransferMode.HASH);
         assertEq(
-            _fee(stm.transferStatement(address(tok), _zMulti(t.payload, _none()), ZetherTypes.TransferMode.HASH, 0)),
+            _fee(
+                stm.transferStatement(
+                    address(tok),
+                    _zMulti(t.payload, _none()),
+                    ZetherTypes.TransferMode.HASH,
+                    _namedAud(_zMulti(t.payload, _none())),
+                    0,
+                    0
+                )
+            ),
             2 * MIN
         );
-        tok.mtxConfidentialTransferCompact(_zMulti(t.payload, _none()), t.proof);
+        tok.mtxConfidentialTransferCompact(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
         assertEq(tok.balanceOfUA(ZetherTypes.UA.unwrap(rs[0].ua)), MIN * SCALE);
         assertEq(tok.balanceOfUA(ZetherTypes.UA.unwrap(rs[1].ua)), MIN * SCALE);
         assertTrue(_holds(tok, alice, 1000 - 40 - 2 * MIN, true));
@@ -111,13 +131,27 @@ contract ZetherDecoyFeeTest is ZetherFixture {
         for (uint256 i; i < 2; ++i) {
             bytes memory pl = _withD(t.payload, bad[i]);
             vm.expectRevert(abi.encodeWithSelector(IZetherToken.DecoyFeeOutOfRange.selector, bad[i], MIN));
-            tok.mtxConfidentialTransfer(_zMulti(pl, ZetherTypes.UA.wrap(ben)), t.proof);
+            tok.mtxConfidentialTransfer(
+                _zMulti(pl, ZetherTypes.UA.wrap(ben)), _namedAud(_zMulti(pl, ZetherTypes.UA.wrap(ben))), 0, t.proof
+            );
             vm.expectRevert(abi.encodeWithSelector(IZetherToken.DecoyFeeOutOfRange.selector, bad[i], MIN));
-            stm.transferStatement(address(tok), _zMulti(pl, carol.ua), ZetherTypes.TransferMode.BUNDLE, 0);
+            stm.transferStatement(
+                address(tok),
+                _zMulti(pl, carol.ua),
+                ZetherTypes.TransferMode.BUNDLE,
+                _namedAud(_zMulti(pl, carol.ua)),
+                0,
+                0
+            );
         }
         uint256 d = uint256(1) << 63; // FEE + 2 · 2^63 ≥ 2^64
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.AmountOutOfRange.selector, FEE + 2 * d, uint256(1) << 64));
-        tok.mtxConfidentialTransfer(_zMulti(_withD(t.payload, d), ZetherTypes.UA.wrap(ben)), t.proof);
+        tok.mtxConfidentialTransfer(
+            _zMulti(_withD(t.payload, d), ZetherTypes.UA.wrap(ben)),
+            _namedAud(_zMulti(_withD(t.payload, d), ZetherTypes.UA.wrap(ben))),
+            0,
+            t.proof
+        );
     }
 
     /// A payload whose `decoyFee` is not the one proven (the fee word differs) fails the proof; the proven one settles.
@@ -128,9 +162,19 @@ contract ZetherDecoyFeeTest is ZetherFixture {
         uint256[2] memory other = [uint256(MIN), 4];
         for (uint256 i; i < 2; ++i) {
             vm.expectRevert(IZetherToken.ProofRejected.selector);
-            tok.mtxConfidentialTransfer(_zMulti(_withD(t.payload, other[i]), ZetherTypes.UA.wrap(ben)), t.proof);
+            tok.mtxConfidentialTransfer(
+                _zMulti(_withD(t.payload, other[i]), ZetherTypes.UA.wrap(ben)),
+                _namedAud(_zMulti(_withD(t.payload, other[i]), ZetherTypes.UA.wrap(ben))),
+                0,
+                t.proof
+            );
         }
-        tok.mtxConfidentialTransfer(_zMulti(t.payload, ZetherTypes.UA.wrap(ben)), t.proof);
+        tok.mtxConfidentialTransfer(
+            _zMulti(t.payload, ZetherTypes.UA.wrap(ben)),
+            _namedAud(_zMulti(t.payload, ZetherTypes.UA.wrap(ben))),
+            0,
+            t.proof
+        );
         assertEq(tok.balanceOfUA(ZetherTypes.UA.unwrap(rs[0].ua)), 3 * SCALE);
     }
 
@@ -185,7 +229,10 @@ contract ZetherDecoyFeeGasTest is ZetherFixture {
         vs[1] = 100;
         decoyFee = d;
         Tx memory t = _proveMulti(tok, alice, to, vs, 1000, carol.ua, ZetherTypes.TransferMode.BUNDLE);
-        bytes memory cd = abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(t.payload, carol.ua), t.proof));
+        bytes memory cd = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransfer,
+            (_zMulti(t.payload, carol.ua), _namedAud(_zMulti(t.payload, carol.ua)), 0, t.proof)
+        );
         uint256 g0 = gasleft();
         (bool ok,) = address(tok).call(cd);
         g = g0 - gasleft();

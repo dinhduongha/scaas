@@ -18,6 +18,8 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {GovernanceRouterLib} from "../../src/governance/GovernanceRouterLib.sol";
+import {WrapLimitsHashLib} from "../../src/governance/WrapLimitsHashLib.sol";
 import {GovernanceRouterBase} from "../../src/governance/GovernanceRouterBase.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
@@ -313,7 +315,7 @@ abstract contract WrapLimitsKit is OnchainBase {
         return keccak256(abi.encode(keccak256(bytes(LIMIT_T)), x.perUser, x.tokenWide, x.period));
     }
 
-    /// @dev EIP-712 `WrapLegLimits[]`, as `GovernanceRouter._legsHash`.
+    /// @dev EIP-712 `WrapLegLimits[]`, as `WrapLimitsHashLib.legsHash`.
     function _legsHash(IWrappedToken.WrapLegLimits[] memory legs) internal pure returns (bytes32) {
         bytes32[] memory h = new bytes32[](legs.length);
         for (uint256 i; i < legs.length; ++i) {
@@ -518,6 +520,9 @@ contract WrapLimitsSetup is WrapLimitsKit {
         // (RouterFactoryMismatch), so this group's factory takes a GovernanceRouter of its own, naming it, on the deploy
         // router's registry and Hedera flag; every router op below goes through it
         (address r0, address ska, bool h0) = (gr.registry(), _dep("smart_key_account_implementation"), gr.IS_HEDERA());
+        // GovernanceRouter links GovernanceRouterLib and WrapLimitsHashLib: referenced here for the same reason as OpenFactoryLib
+        require(address(GovernanceRouterLib).code.length != 0, "GovernanceRouterLib");
+        require(address(WrapLimitsHashLib).code.length != 0, "WrapLimitsHashLib");
         init = abi.encodePacked(
             vm.getCode("GovernanceRouter.sol:GovernanceRouter"),
             abi.encode(vm.parseJsonBytes32(dj, ".chain_uid"), r0, ska, h0, address(fw))

@@ -18,6 +18,7 @@ import {ZetherStatements} from "../../../src/zether/ZetherStatements.sol";
 import {ITransferDisclosure} from "../../../src/zether/ITransferDisclosure.sol";
 import {ZetherTranscript} from "../../../src/zether/ZetherTranscript.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
+import {IZetherTaxToken} from "../../../src/zether/IZetherTaxToken.sol";
 import {IZetherVerifier, IZetherBurnVerifier} from "../../../src/zether/IZetherVerifier.sol";
 import {ZetherVerifiers} from "./ZetherVerifiers.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
@@ -87,6 +88,12 @@ abstract contract ZetherFixture is Test {
     /// @dev Independent of `MetaTxLib.SHIELD_POOL` on purpose (D19).
     address internal constant SHIELD_POOL_ = address(uint160(uint256(keccak256("scaas.shield.pool.v1"))));
     uint256 internal constant X_AUD = 0xA0D17;
+    /// @dev ABS-0001: the auditor a payment with a copy names, the shared one unless a test names another; kept as a word, so a
+    ///      call built after `vm.expectRevert` or `vm.prank` reads nothing.
+    bytes32 internal audUA;
+    /// @dev The flag a payment carries (ABS-0015), and the key its copy is under when it is not the shared auditor's.
+    uint8 internal audCheck;
+    bytes internal audKey;
 
     User internal alice;
     User internal bob;
@@ -106,6 +113,7 @@ abstract contract ZetherFixture is Test {
         stm = new ZetherStatements();
         reg = _uaRegistry();
         prover = new ZetherProver();
+        audUA = _uaOfKey(X_AUD);
         normalImpl = NormalZetherToken(
             Catalogue.release(
                 factory, IOpenFactory.TokenKind.NORMAL_ZETHER, 1, _zenv(), type(NormalZetherToken).creationCode
@@ -279,13 +287,43 @@ abstract contract ZetherFixture is Test {
                 )
             )
         );
+        return _popOver(x, d);
+    }
+
+    /// @dev ABS-0006: the same proof over `t`'s typed `AuditorListConsent` of `[x]G`'s UA.
+    function _listPop(NormalZetherToken t, uint256 x) internal view returns (bytes memory) {
+        return _popOver(x, _listDigest(t, _uaOfKey(x), address(t), EnvKit.codeUidOf(address(t))));
+    }
+
+    function _listDigest(NormalZetherToken t, bytes32 auditor, address token, bytes32 uid)
+        internal
+        view
+        returns (bytes32)
+    {
+        return _typed(
+            t,
+            keccak256(
+                abi.encode(
+                    keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"), token, auditor, uid
+                )
+            )
+        );
+    }
+
+    function _popOver(uint256 x, bytes32 d) internal view returns (bytes memory) {
         uint256 n = ver.groupOrder();
         uint256 k = uint256(keccak256(abi.encode("pop-k", x, d))) % n;
         bytes memory r = ver.g1MulBase(k);
         uint256 c = ZetherTranscript.hashToScalar(
-            keccak256(abi.encodePacked("SCAAS-ZETHER-AUDITOR-POP-V1", d, ver.g1MulBase(1), y, r)), n
+            keccak256(abi.encodePacked("SCAAS-ZETHER-AUDITOR-POP-V1", d, ver.g1MulBase(1), ZetherKeys.pub(x, bls), r)),
+            n
         );
         return bytes.concat(r, bytes32(addmod(k, mulmod(c, x, n), n)));
+    }
+
+    /// @dev The next payments name `[x]G`'s auditor, their copy under its key, with the flag `check`.
+    function _nameAuditor(uint256 x, uint8 check) internal {
+        (audKey, audUA, audCheck) = (ZetherKeys.pub(x, bls), _uaOfKey(x), check);
     }
 
     function _typed(NormalZetherToken t, bytes32 structHash) internal view returns (bytes32) {
@@ -350,7 +388,12 @@ abstract contract ZetherFixture is Test {
         r.payload = _payload(t, from, to, v, r.s, st);
         ZetherProver.TransferWitness memory w =
             _witness(from.x, v, r.s, b - v - (ZetherTypes.UA.unwrap(ben) == 0 ? 0 : t.confidentialFee()));
-        r.proof = _proveT(stm.transferStatementSingle(address(t), _zSingle(r.payload, ben), binding), w);
+        r.proof = _proveT(
+            stm.transferStatementSingle(
+                address(t), _zSingle(r.payload, ben), _namedAud(_zSingle(r.payload, ben)), audCheck, binding
+            ),
+            w
+        );
     }
 
     function _witness(uint256 x, uint256 v, uint256 s, uint256 bPrime)
@@ -406,7 +449,7 @@ abstract contract ZetherFixture is Test {
 
     /// @dev The `Y_a` the sender encrypts to: the token's key, `O` without one or when left out, the test key if forced.
     function _aud(NormalZetherToken t) internal view returns (bytes memory aud) {
-        aud = audForce ? ZetherKeys.pub(X_AUD, bls) : t.auditorKey();
+        aud = audForce ? ZetherKeys.pub(X_AUD, bls) : audKey.length != 0 ? audKey : t.auditorKey();
         if (aud.length == 0 || audOut) aud = ver.identity();
     }
 
@@ -441,7 +484,9 @@ abstract contract ZetherFixture is Test {
         b -= to.length * decoyFee;
         r.proof = prover.proveTransferMulti(
             ver,
-            stm.transferStatement(address(t), _zMulti(r.payload, ben), mode, binding),
+            stm.transferStatement(
+                address(t), _zMulti(r.payload, ben), mode, _namedAud(_zMulti(r.payload, ben)), audCheck, binding
+            ),
             _multiWitness(from.x, r.s, vs, b)
         );
     }
@@ -561,7 +606,10 @@ abstract contract ZetherFixture is Test {
         }
         if (sel == IZetherToken.mtxConfidentialTransferSingle.selector) {
             Tx memory t = _proveTransfer(tok, alice, bob, 10, bal, _none(), b);
-            return abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, _none()), t.proof));
+            return abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferSingle,
+                (_zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), audCheck, t.proof)
+            );
         }
         ZetherTypes.TransferMode mode = sel == IZetherToken.mtxConfidentialTransferCompact.selector
             ? ZetherTypes.TransferMode.HASH
@@ -591,11 +639,48 @@ abstract contract ZetherFixture is Test {
         uint256[] memory vs = new uint256[](1);
         vs[0] = 10;
         Tx memory u = _proveMulti(tok, alice, to, vs, bal, _none(), mode, b);
-        return abi.encodeWithSelector(sel, _zMulti(u.payload, _none()), u.proof);
+        return abi.encodeWithSelector(
+            sel, _zMulti(u.payload, _none()), _namedAud(_zMulti(u.payload, _none())), audCheck, u.proof
+        );
     }
 
     function _direct(NormalZetherToken t, Tx memory r, ZetherTypes.UA ben) internal returns (bytes32) {
-        return t.mtxConfidentialTransferSingle(_zSingle(r.payload, ben), r.proof);
+        return t.mtxConfidentialTransferSingle(
+            _zSingle(r.payload, ben), _namedAud(_zSingle(r.payload, ben)), audCheck, r.proof
+        );
+    }
+
+    // ------------------------------------------------------------------ the auditor a payment names (ABS-0001)
+
+    function _uaOfKey(uint256 x) internal view returns (bytes32) {
+        return ZetherTypes.UA.unwrap(ZetherTypes.toUA(ZetherKeys.pub(x, bls)));
+    }
+
+    /// @dev `audUA` when the payment has the auditor's copy, 0 when it leaves it out.
+    function _namedAud(IZetherToken.G1 memory cAud) private view returns (bytes32) {
+        return cAud.x0 | cAud.x1 | cAud.y0 | cAud.y1 == 0 ? bytes32(0) : audUA;
+    }
+
+    function _namedAud(IZetherToken.ZetherSingle memory t) internal view returns (bytes32) {
+        return _namedAud(t.cAud);
+    }
+
+    function _namedAud(IZetherToken.ZetherMulti memory t) internal view returns (bytes32) {
+        return t.legs.length == 0 ? bytes32(0) : _namedAud(t.legs[0].cAud);
+    }
+
+    function _namedAud(IZetherTaxToken.ZetherTaxPay memory t) internal view returns (bytes32) {
+        return _namedAud(t.net.cAud);
+    }
+
+    /// @dev The statement this ABI builds for a prover's row made before the auditor list: a direct payment naming `auditorUA`
+    ///      under flag 0 has ABS-0011's tagged binding at header word 6, where such a row has 0; no other byte moves.
+    function _taggedRow(bytes memory row, bytes32 auditorUA) internal pure returns (bytes memory st) {
+        st = bytes.concat(row);
+        if (auditorUA == 0 || _zWord(st, 5 * 32) != keccak256("ZTX_V1_DIRECT")) return st;
+        assertEq(_zWord(st, 6 * 32), bytes32(0), "a direct row's binding word");
+        bytes32 b = keccak256(abi.encode(keccak256("SCAAS-ZETHER-AUDITOR-V1"), auditorUA, uint8(0)));
+        assembly ("memory-safe") { mstore(add(st, 224), b) }
     }
 
     // ------------------------------------------------------------------ the explicit parameters of a packed payload (TS-D17)

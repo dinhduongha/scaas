@@ -13,7 +13,7 @@
 //! [`Wallet::pqz_scoped_key`]: crate::wallet::Wallet::pqz_scoped_key
 use super::{
     entry_hash, open_kem_seed, opening_blob, own_tag, scoped_key_seed, slot_marked, slot_trivial,
-    Layout,
+    Layout, OpeningBlob,
 };
 use crate::facade::pqz_pack::{unpack, B};
 use crate::keccak;
@@ -25,6 +25,38 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
+
+mod debit;
+mod held;
+mod kept;
+mod propose;
+mod propose_debit;
+mod propose_record;
+mod roll;
+mod shield;
+mod sign;
+mod tax;
+pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
+pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit, with_seed32};
+pub use held::{GroupRecord, GroupWrite, HeldOpeningKey};
+pub use kept::{
+    drop_followed_debits, drop_stored_record, AccountRead, DebitProof, KeptProposal, OwnByProof,
+};
+pub use propose::{
+    RollAsked, RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT,
+    OUTCOMES_NOT_CHECKED_HERE, PURPOSE_ROLL_OVER,
+};
+pub use propose_debit::{
+    DebitAsked, DebitProposal, DebitProposalShown, DebitRead, MIGRATION_EMPTIES_ON_WORD,
+    NEW_KEY_ON_WORD, PURPOSE_DEBIT,
+};
+pub use propose_record::{
+    RecordProposal, RecordRead, RecordShown, RotationRisk, PURPOSE_RECORD, RECORD_KEYS_ON_WORD,
+};
+pub use roll::{RollEntry, RollOver, RollShown};
+pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
+pub(crate) use sign::single_key_of;
+pub use tax::{LandingAuditor, LegKeys, TaxAudited, TaxChecked, TaxCredit};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -42,19 +74,21 @@ pub enum KeyClass {
     OffchainToken,
 }
 
-/// The scope of a handle, by name: the derivation `account` / `index`, the holder's UA, the chain, the token (`None`:
+/// The scope of a handle, by name: the derivation `account` / `index`, the holder's UA and its kind, the chain, the token (`None`:
 /// `offchain-shared`; `Some`: `offchain-token` of a token with the opening) and the key version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scope {
     pub account: u32,
     pub index: u32,
     pub ua: [u8; 32],
+    /// The UA's kind. An `msig`'s is refused: its opening record has a held key (MOK-0014).
+    pub kind: u16,
     pub chain_uid: [u8; 32],
     pub token: Option<[u8; 20]>,
     pub version: u64,
 }
 
-/// Why the handle refused, before the PQZ seed was used.
+/// Why the handle refused: before the PQZ seed was used, but for [`Self::OwnTag`], [`Self::OwnPartUnproven`], [`Self::Balance`] and [`Self::Wallet`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// A credit, debit or blob of another token (class 3), recipient or key version than the handle's.
@@ -68,13 +102,48 @@ pub enum Refused {
     Window,
     /// The `ownTag` of the holder's own ciphertext does not verify under this handle's key.
     OwnTag,
+    /// `PQZ_OWN_PART_UNPROVEN` (MOK-0017): the `ownTag` of a group's own part does not verify under this handle's key, and no proof of the
+    /// debit that wrote it was verified. Nothing decrypted, no debit built; the group's credits are still checked.
+    OwnPartUnproven,
     /// `lastDebit > 0` and no own part: the debit's `T` holds the last debit's own ciphertext, which only its tag admits (T21 L43).
     OwnRequired,
     /// No own part, no window entry and no `shieldIn`: the debit names nothing (owner 2026-11-16: a first debit of
     /// `Trivial(shieldIn)` alone passes with `shield_in > 0`).
     EmptyDebit,
-    /// A skip that is not reproduced at a finalized block with strict-majority reads (Fable P2-1): no mark.
+    /// A skip that is not reproduced at a finalized block with strict-majority reads (Fable P2-1): no mark. An `msig` reader's
+    /// record without strict-majority reads: no keys of it.
     Unconfirmed,
+    /// A credited party of a taxed payment is an `msig`: no wallet can open what is sealed to it there yet (owner 2026-12-23).
+    MsigRecipient,
+    /// The amount with its fees is above the balance of the debit's `T`. Nothing drawn, nothing sealed.
+    Balance,
+    /// What the wallet showed its user is not what would be signed. Nothing signed.
+    NotShown,
+    /// An `msig`'s key asked to sign: a single key signs here. A group's debit, rollover and record are proposed by its operator and
+    /// signed slot by slot by its cosigners (`propose_debit`, `propose_roll_over`, `propose_record`).
+    MsigSigner,
+    /// The signing key is not a single key of the handle's own UA.
+    NotThisUa,
+    /// The token has no sealed opening: it takes no signed rollover (CTR-PQZ-0041).
+    NoOpening,
+    /// The proposed debit is not what this wallet rebuilds from its own reads, its proof does not verify, or its leg seed is missing or
+    /// not the leg's: one refusal for all (MOK-0010). Nothing signed.
+    Proposal,
+    /// The record is not the next version of its scope: 0 in an empty one, else the one after the last registered.
+    NotNextVersion,
+    /// What the group's current version holds could not move to the new one, for this cause, and the person did not confirm it
+    /// (MOK-0013). Nothing proposed, nothing signed.
+    Rotation(RotationRisk),
+    /// The group's record read is not its current one: no value of the group goes under it.
+    NotCurrent,
+    /// The registration proof of the group's current version is not stored: no value of the group goes under it.
+    ProofNotStored,
+    /// A later record of the group is registered: a shield could land under it.
+    LaterRecord,
+    /// The index has no outcome of this handle's check that lets it be rolled, or marked.
+    Unaccounted(u64),
+    /// The wallet's own refusal, by its name.
+    Wallet(Error),
     /// The wallet was locked (or freed) after the handle was made (spec §8.2); every entry answers it first.
     KeyRevoked,
 }
@@ -97,6 +166,20 @@ pub struct AuditorKeys<'a> {
     pub ua: [u8; 32],
     pub pk: &'a [u8],
     pub kem_pk: &'a [u8],
+}
+
+/// What the wallet read to name the auditor of a pending credit's entry (MOK-0006), at the credit's block.
+#[derive(Clone, Copy, Debug)]
+pub struct EntryAuditor<'a> {
+    /// The token's auditor epoch.
+    pub epoch: u64,
+    /// The token's current auditor: every entry's while the epoch is 0.
+    pub current: [u8; 32],
+    /// `pqzEntryBlob(ref)` and `auditorUAOf(ref)` of the reference in the credit's `Credited` event; `None`: no event found.
+    pub entry: Option<(&'a [u8], [u8; 32])>,
+    /// The version and the keys of that auditor's record.
+    pub version: u64,
+    pub keys: AuditorKeys<'a>,
 }
 
 /// A pending credit as the wallet read it: the token, its index, the slot word and the blob's code (`STOP ‖ data`).
@@ -132,12 +215,33 @@ impl Accepted {
     }
 }
 
-/// A credit the check refused: the one outcome, with how its inputs were read.
+/// A credit the check refused: the one outcome, with how its inputs were read. Made by [`PqzKeyHandle::check`] only and bound
+/// as [`Accepted`] is: a mark is permanent, so no caller makes a skip.
+/// ```
+/// let _ = |s: &scaas_ua::pqz3k::Skip| (s.index(), s.entry_hash(), s.reads());
+/// ```
+/// ```compile_fail,E0616
+/// let _ = |s: &mut scaas_ua::pqz3k::Skip, r| s.reads = r;
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skip {
-    pub index: u64,
-    pub entry_hash: [u8; 32],
-    pub reads: Reads,
+    handle: [u8; 32],
+    token: [u8; 20],
+    index: u64,
+    content: [u8; 32],
+    reads: Reads,
+}
+impl Skip {
+    pub fn index(&self) -> u64 {
+        self.index
+    }
+    /// `h(i)` of the refused bytes.
+    pub fn entry_hash(&self) -> [u8; 32] {
+        self.content
+    }
+    pub fn reads(&self) -> Reads {
+        self.reads
+    }
 }
 
 /// The check's outcome: accepted with its amount (`Σ dᵢ·16ⁱ`), or skip.
@@ -164,6 +268,8 @@ pub struct Own<'a> {
     pub pu: &'a [u8],
     pub pvf: &'a [u8],
     pub own_tag: [u8; 32],
+    /// A group's own part whose tag fails, taken by its debit's proof ([`PqzKeyHandle::own_by_proof`]); `None`: the tag decides.
+    pub by_proof: Option<&'a OwnByProof>,
 }
 
 /// A debit's parts (CTR-PQZ-0033: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`): the token, the account's
@@ -210,17 +316,17 @@ pub struct Registration {
     doc = r#"
 A release build names no raw-seed entry point and no closure that takes the seed (T21 O5; positive control first):
 ```
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = (s, scaas_ua::pqz3k::LAYOUT);
 let _ = scaas_ua::pqz3k::PqzKeyHandle::open_debit;
 let _ = scaas_ua::pqz3k::PqzKeyHandle::prove_reg;
 ```
 ```compile_fail,E0599
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = scaas_ua::pqz3k::PqzKeyHandle::vectors_from_seed(&[0; 64], &s);
 ```
 ```compile_fail,E0599
-let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], chain_uid: [0; 32], token: None, version: 0 };
+let s = scaas_ua::pqz3k::Scope { account: 0, index: 0, ua: [0; 32], kind: 0x0130, chain_uid: [0; 32], token: None, version: 0 };
 let _ = scaas_ua::pqz3k::PqzKeyHandle::vectors_from_secrets(&[0; 32], &[0; 96], &s);
 ```
 ```compile_fail,E0599
@@ -233,6 +339,9 @@ let _ = scaas_ua::pqz3k::PqzKeyHandle::with_secret_keygen::<()>;
 let _ = scaas_ua::pqz3k::open_kem_seed(&[0; 64], &[0; 32], &[0; 32], None, 0);
 ```
 ```compile_fail,E0603
+let _ = scaas_ua::pqz3k::held_open_kem_seed(&[0; 32], &[0; 32], &[0; 32], None, 0);
+```
+```compile_fail,E0603
 let _ = scaas_ua::pqz3k::pqz_token_key_seed_without_opening(&[0; 64], 0, 0, &[0; 32], &[0; 20], 0);
 ```
 "#
@@ -241,6 +350,8 @@ pub struct PqzKeyHandle {
     class: KeyClass,
     scope: [u8; 20],
     ua: [u8; 32],
+    /// The holder is an `msig`: this handle proposes, the group's threshold signs.
+    group: bool,
     chain_uid: [u8; 32],
     version: u64,
     id: [u8; 32],
@@ -278,6 +389,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
 /// [`crate::wallet::Wallet::pqz_scoped_key`].
 pub(crate) fn derive(store: &Arc<SecretStore>, s: &Scope) -> wallet::Result<PqzKeyHandle> {
     crate::facade::release_or_unlocked()?;
+    if s.kind == sign::MSIG {
+        return Err(Error::Argument);
+    }
     let id = KeyId::PqzScoped(s.account, s.index, s.ua, s.chain_uid, s.token, s.version);
     let (secret, public) = store.key(id, |seed| {
         let sec = secrets(seed, s);
@@ -294,11 +408,43 @@ fn amount(d: &[u8; 16]) -> u64 {
         .sum()
 }
 
+/// The amount `t` encrypts to the key of `seed`; the noise wiped. A local fault is [`NOT_CHECKED`], never a claim about `t`.
+fn decrypted(seed: &[u8; 32], t: &[u8]) -> Result<u64, Refused> {
+    let none = Refused::Input("T does not decrypt to an amount");
+    let key = pqzl::try_keygen(seed)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(Refused::Input("the key"))?;
+    let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
+    let (m, mut noise) = pqzl::try_dec_win(&key.s, ct, 0)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(none)?;
+    noise.zeroize();
+    m.iter()
+        .rev()
+        .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
+        .and_then(|v| u64::try_from(v).ok())
+        .ok_or(none)
+}
+
 /// The 64-bit lanes of a stored part, exactly `L` bytes of them.
-fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
+pub(crate) fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
     unpack(p)
         .and_then(|v| v.into_boxed_slice().try_into().ok())
         .ok_or(Refused::Input(what))
+}
+
+/// The op 1 blob of a hidden deposit's sink credit (PQP-0020): `word` the slot `sinkCredit[n]` as read, `code` the blob's code.
+/// `Input` for words that are none; whom it pays is the caller's to check.
+pub(crate) fn sink_blob<'a>(word: &[u8; 32], code: &'a [u8]) -> Result<OpeningBlob<'a>, Refused> {
+    // `PqzPoolStore.SinkCredit`, lowest first: blob(160) ‖ uOff(16) ‖ vOff(16) ‖ consumed(8)
+    let off = |at: usize| usize::from(u16::from_be_bytes([word[at], word[at + 1]]));
+    if (off(10), off(8)) != (U_OFF, V_OFF) {
+        return Err(Refused::Input("the slot is not a sink credit's"));
+    }
+    let Some((&0, data)) = code.split_first() else {
+        return Err(Refused::Input("the blob's code starts with STOP"));
+    };
+    opening_blob(data, LAYOUT).ok_or(Refused::Input("not an opening op 1 blob of this set"))
 }
 
 /// `(uOff, vOff)` of a pending slot word `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`.
@@ -351,6 +497,7 @@ impl PqzKeyHandle {
             class,
             scope,
             ua: s.ua,
+            group: s.kind == sign::MSIG,
             chain_uid: s.chain_uid,
             version: s.version,
             id,
@@ -429,7 +576,43 @@ impl PqzKeyHandle {
     /// keys as given. Every failure of the check is one outcome, skip; an acceptance is bound to the handle, the token, the index
     /// and `h(i)`. A check that did not run (a fault of this process, pqz-ffi's `NodeFault`) is `Refused::Input` with
     /// [`NOT_CHECKED`], never a skip (early audit 2026-12-02, PQH-1).
+    ///
+    /// A group's handle takes no auditor from its caller: an audited credit is [`Self::check_entry`]'s.
     pub fn check(&self, c: &Credit) -> Result<Checked, Refused> {
+        if self.group && c.auditor.is_some() {
+            return Err(Refused::Input("a group's audited credit: check_entry"));
+        }
+        self.check_with(c)
+    }
+
+    /// [`Self::check`] of the pending credit `c` with the auditor in force for its entry, from this wallet's own reads (MOK-0006):
+    /// `c.auditor` is not read. An audited credit needs `a`, `c.reads` of a finalized block by a strict majority, and the
+    /// auditor established: at epoch 0 the token's current one, else that of the entry whose blob is the credit's own bytes; its
+    /// record at the version the blob's tail names. Else [`NOT_CHECKED`]: neither accepted nor skipped.
+    pub fn check_entry(&self, c: &Credit, a: Option<&EntryAuditor>) -> Result<Checked, Refused> {
+        let data = c.code.get(1..).unwrap_or_default();
+        let audited = opening_blob(data, LAYOUT).filter(|b| b.o_a.is_some());
+        let auditor = match audited {
+            None => None,
+            Some(b) => {
+                let a = a
+                    .filter(|_| c.reads.finalized && c.reads.strict_majority)
+                    .ok_or(Refused::Input(NOT_CHECKED))?;
+                let ua = match a.entry {
+                    _ if a.epoch == 0 => Some(a.current),
+                    Some((blob, ua)) if blob == data => Some(ua),
+                    _ => None,
+                };
+                if ua != Some(a.keys.ua) || b.kv.get(1) != Some(&a.version) {
+                    return Err(Refused::Input(NOT_CHECKED));
+                }
+                Some(a.keys)
+            }
+        };
+        self.check_with(&Credit { auditor, ..*c })
+    }
+
+    fn check_with(&self, c: &Credit) -> Result<Checked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
             return Err(Refused::Input("a TRIVIAL entry: accepted without a check"));
@@ -502,27 +685,49 @@ impl PqzKeyHandle {
             )
             .map_err(|_| Refused::Input(NOT_CHECKED))
         })?;
-        Ok(match digits {
+        Ok(self.outcome(c.token, c.index, content, c.reads, digits))
+    }
+
+    /// The one outcome of a check that ran: accepted with its amount, or skip.
+    fn outcome(
+        &self,
+        token: [u8; 20],
+        index: u64,
+        content: [u8; 32],
+        reads: Reads,
+        digits: Option<[u8; 16]>,
+    ) -> Checked {
+        match digits {
             Some(d) => Checked::Accepted(
                 Accepted {
                     handle: self.id,
-                    token: c.token,
-                    index: c.index,
+                    token,
+                    index,
                     content,
                 },
                 amount(&d),
             ),
             None => Checked::Skip(Skip {
-                index: c.index,
-                entry_hash: content,
-                reads: c.reads,
+                handle: self.id,
+                token,
+                index,
+                content,
+                reads,
             }),
-        })
+        }
     }
 
     /// The skip marks a wallet may sign (Fable P2-1): every skip reproduced with reads at a finalized block from the node list in
-    /// strict-majority mode, ascending; else `Unconfirmed` and no mark.
-    pub fn marks(skips: &[Skip]) -> Result<Vec<u64>, Refused> {
+    /// strict-majority mode, ascending; else `Unconfirmed` and no mark. `NotThisHandle`: a skip of another handle, or skips of
+    /// two tokens.
+    pub fn marks(&self, skips: &[Skip]) -> Result<Vec<u64>, Refused> {
+        if skips
+            .iter()
+            .zip(skips.iter().skip(1).chain(skips.last()))
+            .any(|(s, next)| s.handle != self.id || s.token != next.token)
+        {
+            return Err(Refused::NotThisHandle);
+        }
         if skips
             .iter()
             .any(|s| !(s.reads.finalized && s.reads.strict_majority))
@@ -588,7 +793,7 @@ impl PqzKeyHandle {
 
     /// `T` of a gated debit: the own part, each window entry (a mark adds zero, a TRIVIAL entry its amount, an accepted credit its
     /// `(u, v_t)` at the offsets `check` bound), `Trivial(shieldIn)`; 64-bit lanes mod q.
-    fn total(d: &Debit) -> Result<Vec<u8>, Refused> {
+    pub(crate) fn total(d: &Debit) -> Result<Vec<u8>, Refused> {
         let mut c = vec![0u64; CT_BYTES / 8];
         if let Some(o) = &d.own {
             add(
@@ -613,11 +818,13 @@ impl PqzKeyHandle {
             }
             let data = e.code.and_then(|c| c.get(1..)).ok_or(Refused::Window)?;
             let part = |at: usize, n: usize| data.get(at..at + n).ok_or(Refused::Window);
+            // the offsets the check of the accepted entry bound: an op 1 credit's, or its own leg's of a taxed payment
+            let (u, v) = offsets(&e.slot);
             add(
                 &mut c,
                 &[
-                    &lanes::<PK_BYTES>(part(U_OFF, LAYOUT.pkp)?, "P(u)")?[..],
-                    &lanes::<128>(part(V_OFF, LAYOUT.vp)?, "P(v_t)")?[..],
+                    &lanes::<PK_BYTES>(part(u, LAYOUT.pkp)?, "P(u)")?[..],
+                    &lanes::<128>(part(v, LAYOUT.vp)?, "P(v_t)")?[..],
                 ]
                 .concat(),
             );
@@ -646,8 +853,13 @@ impl PqzKeyHandle {
                     own.pu,
                     own.pvf,
                 );
-                if !bool::from(want.ct_eq(&own.own_tag)) {
-                    return Err(Refused::OwnTag);
+                let tagged = bool::from(want.ct_eq(&own.own_tag));
+                if !tagged && !self.proven_own(&d.token, d.last_debit, own) {
+                    return Err(if self.group {
+                        Refused::OwnPartUnproven
+                    } else {
+                        Refused::OwnTag
+                    });
                 }
             }
             self.loads.fetch_add(1, Ordering::SeqCst);
@@ -660,26 +872,103 @@ impl PqzKeyHandle {
     /// PQZ seed inside the lease. No caller code sees the seed or chooses the ciphertext. `Input` if `T` does not decrypt to an
     /// amount (not reachable from gated parts within `K_MAX` units).
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused> {
-        self.debit(d, |seed, t| {
-            let key = pqzl::try_keygen(seed)
-                .map_err(|_| Refused::Input(NOT_CHECKED))?
-                .ok_or(Refused::Input("the key"))?;
-            let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-            let (m, mut noise) = pqzl::try_dec_win(&key.s, ct, 0)
-                .map_err(|_| Refused::Input(NOT_CHECKED))?
-                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
-            noise.zeroize();
-            let balance = m
-                .iter()
-                .rev()
-                .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
-                .and_then(|v| u64::try_from(v).ok())
-                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
+        self.sender(d, |s| {
             Ok(OpenedDebit {
-                t: t.to_vec(),
-                balance,
+                t: s.t().to_vec(),
+                balance: s.balance(),
             })
         })
+    }
+
+    /// The number an auditor link's ciphertext encrypts to this key (PQP-0036). **Only for a ciphertext whose op-14 proof under
+    /// this handle's `pk` was verified by this process** (`facade::pqz_pool`'s `link`, its one caller). Counted in
+    /// [`Self::secret_loads`].
+    pub(crate) fn proven_link(&self, ct: &[u8]) -> Result<u64, Refused> {
+        self.leased(SEED, |s| {
+            let seed: &[u8; 32] = s.try_into().map_err(|_| Refused::KeyRevoked)?;
+            self.loads.fetch_add(1, Ordering::SeqCst);
+            decrypted(seed, ct)
+        })
+    }
+
+    /// Whether this is the auditor key of `ua` at `version` for `token` of the chain (public words).
+    pub(crate) fn is_of(
+        &self,
+        ua: &[u8; 32],
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        version: u64,
+    ) -> bool {
+        (&self.ua, &self.chain_uid, self.version) == (ua, chain_uid, version)
+            && self.token_ok(token)
+    }
+
+    /// The auditor's read of a hidden deposit's sink credit on an opening token (PQP-0020, PQP-0112): `word` the slot
+    /// `sinkCredit[n]` as read (consumed or not), `code` the op blob's code. This handle is the auditor's, at the key version the
+    /// blob records. The amount, or `None`, **unreadable**: one answer for `O_a` that does not open or is not the leg's, a `v_t`
+    /// or `v_a` that is not the leg's re-encryption under `pk_pool` or this key, a recipient slot that holds bytes, and every
+    /// credit whose recipient is not the sink (its own opening is the holder's to check, CLI-SGN-0051). `O_a` alone is opened,
+    /// the ciphertexts compared and never decrypted, the PQZ key unused (ARCH-POS-0013). No verdict: `NotThisHandle` for another
+    /// token or key version, `Input` for words that are not a sink credit's with an auditor copy, and [`NOT_CHECKED`].
+    ///
+    /// **The caller holds the auditor's epoch**: it asks only for a credit whose entry was recorded under the epoch this key is
+    /// the auditor's of. Two epochs' auditors can hold equal versions and no word given here tells them apart: another epoch's
+    /// good credit answers `None`, which is no verdict on it.
+    pub fn read_sink_credit(
+        &self,
+        token: &[u8; 20],
+        word: &[u8; 32],
+        code: &[u8],
+    ) -> Result<Option<u64>, Refused> {
+        self.live()?;
+        let blob = sink_blob(word, code)?;
+        let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
+            return Err(Refused::Input("a credit without an auditor copy"));
+        };
+        if !self.token_ok(token) || version != self.version {
+            return Err(Refused::NotThisHandle);
+        }
+        let sink = crate::pqz_pool_sink();
+        if blob.to_ua != sink {
+            return Ok(None);
+        }
+        let pk_pool: Box<[u8; PK_BYTES]> =
+            crate::facade::pqz_pool::tree::sink_key_of(&self.chain_uid)
+                .ok()
+                .and_then(|k| k.into_boxed_slice().try_into().ok())
+                .ok_or(Refused::Input("no pool of this build's set"))?;
+        let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
+        let (v_t, v_a) = (
+            lanes::<128>(blob.pvt, "P(v_t)")?,
+            lanes::<128>(pva, "P(v_a)")?,
+        );
+        self.leased(OPEN_KEM, |ok| {
+            let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
+            let c = op::Credit {
+                chain_uid: &self.chain_uid,
+                token,
+                u: &u,
+                to: Party {
+                    ua: &sink,
+                    key_version: blob.kv[0],
+                    pk: &pk_pool,
+                    kem_pk: &[], // the sink has no opening key
+                    v: &v_t,
+                    opening: blob.o_t,
+                },
+                auditor: Some(Party {
+                    ua: &self.ua,
+                    key_version: version,
+                    pk: &self.pk,
+                    kem_pk: &self.kem_pk,
+                    v: &v_a,
+                    opening: o_a,
+                }),
+            };
+            // a check that did not run is a refusal, never unreadable: an issuer may exclude an unreadable credit's deposit
+            op::check_auditor_sink(ok, &c).map_err(|_| Refused::Input(NOT_CHECKED))
+        })
+        .map(|d| d.map(|d| amount(&d)))
     }
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the
@@ -710,17 +999,15 @@ impl PqzKeyHandle {
         } else {
             2
         };
-        let digest = super::scoped_key_digest(
+        let message = super::scoped_reg_message(
             &self.ua,
             class,
             &self.chain_uid,
             &self.scope,
             self.version,
             &pqz_key_hash,
-        );
-        let message =
-            crate::ua_message(crate::PQZ_SCHEME, &super::purpose_pqz_scoped_key(), &digest)
-                .map_err(|_| Refused::Input("the message"))?;
+        )
+        .map_err(|_| Refused::Input("the message"))?;
         self.leased(SEED, |s| {
             let (stmt, proof) = crate::facade::pqz::register_proof(s, id, &message, rnd)
                 .map_err(|_| Refused::Input("a proof system of another build"))?;

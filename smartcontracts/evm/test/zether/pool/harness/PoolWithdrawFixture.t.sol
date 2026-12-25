@@ -107,6 +107,11 @@ abstract contract PoolWithdrawBase is PoolFixture {
             c.reg.termsHash = keccak256("terms");
             if (k == 11) c.features = (1 << GovernanceBits.PAYABLE) | (c.features & ~uint256(0x1F));
         }
+        t = _made(k, c);
+    }
+
+    /// A token of kind `k` from `c`; the depositor holds `100 V` units.
+    function _made(uint8 k, IFactoryToken.TokenConfig memory c) internal returns (address t) {
         t = factory.createToken(IOpenFactory.TokenKind(k), _release(k, SET_OK), abi.encode(c), bytes32(++saltN));
         if (k == 2 || k == 10) {
             NormalZetherToken(t).mint(dAddr, 100 * V * SCALE, EnvKit.codeUidOf(t));

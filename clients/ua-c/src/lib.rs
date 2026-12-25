@@ -5,9 +5,8 @@
 //! inside `guard` (the one `catch_unwind`; `profile.release` keeps `panic = "unwind"`): a panic never unwinds into C, it is
 //! `SCAAS_UA_ERR_INTERNAL` (frost-core's OS-RNG panics included, though no FROST call is exported). Status-returning exports go
 //! through `run`, which also sets the thread-local `scaas_ua_last_error` detail; no detail carries an argument (a wallet error is
-//! its status name). The pool deposit's two refusals by name, `PqzOpeningUnsupported` and `PqzScopedKeyUnsupported`
-//! (pqz-pool L3 A9), map to `SCAAS_UA_ERR_INTERNAL` until the pool surface reaches this ABI with its own statuses: no export
-//! here returns either today. UNAUDITED.
+//! its status name). A handle's class is told before anything is read through its pointer (pqz-pool L3 Task 22, [`LIVE`]):
+//! a handle of another class, a freed one or a pointer that is none is `SCAAS_UA_ERR_ARGUMENT`. UNAUDITED.
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -15,17 +14,20 @@
     clippy::indexing_slicing
 )]
 use scaas_ua as ua;
+use std::any::TypeId;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
 use std::{ptr, slice};
 use ua::wallet as uw;
 
 /// Bumped on any breaking signature or layout change; compare with `scaas_ua_abi_version()`. 5 -> 6: ua-rs-sign T12. 6 -> 7:
 /// T26 A2-1, `current_json` after `accepted_json` in the container openers. 7 -> 8: ICP T1, `ScaasUaKind.lengths` holds
-/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two.
-pub const SCAAS_UA_ABI_VERSION: u32 = 8;
+/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two. 8 -> 9: `scaas_ua_wallet_pqz_scoped_key` takes
+/// the holder's `kind` after `ua32` (MOK-0014).
+pub const SCAAS_UA_ABI_VERSION: u32 = 9;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
 // The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
@@ -158,6 +160,12 @@ pub const SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED: ScaasUaStatus = 51;
 pub const SCAAS_UA_ERR_PQZ_SEED_REUSED: ScaasUaStatus = 52;
 /// "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE: ScaasUaStatus = 53;
+/// "UAPqzOpeningUnsupported": a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED: ScaasUaStatus = 54;
+/// "UAPqzScopedKeyUnsupported": a PQZ pool deposit from an OFFCHAIN scope's key, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED: ScaasUaStatus = 55;
+/// "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -272,11 +280,19 @@ impl From<uw::Error> for Fail {
             E::AnonRequestUnverified => SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED,
             E::PqzSeedReused => SCAAS_UA_ERR_PQZ_SEED_REUSED,
             E::PqzSealerUnusable => SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE,
+            E::PqzOpeningUnsupported => SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED,
+            E::PqzScopedKeyUnsupported => SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED,
+            E::PqzSinkCreditNeeded => SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED,
             E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
         fail(status)
     }
+}
+/// The two backup calls that take no read of the registry (MOK-0005).
+fn backup_needs_reads() -> Fail {
+    let detail = "UAKindUnavailable: PQZ_BACKUP_NEEDS_READS";
+    Fail(SCAAS_UA_ERR_KIND_UNAVAILABLE, detail.into())
 }
 /// A failure whose detail is the status name.
 fn fail(status: ScaasUaStatus) -> Fail {
@@ -476,6 +492,9 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED => c"UAAnonRequestUnverified",
         SCAAS_UA_ERR_PQZ_SEED_REUSED => c"UAPqzSeedReused",
         SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE => c"UAPqzSealerUnusable",
+        SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED => c"UAPqzOpeningUnsupported",
+        SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED => c"UAPqzScopedKeyUnsupported",
+        SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED => c"UAPqzSinkCreditNeeded",
         _ => c"UAStatusUnknown",
     }
 }
@@ -1730,23 +1749,50 @@ pub struct ScaasUaExternalSigner {
     pub release: Option<unsafe extern "C" fn(ctx: *mut std::ffi::c_void)>,
 }
 
-fn handle<'a, T>(p: *const T) -> R<&'a T> {
+/// Every live handle this library gave, by its address, with its class: read before a pointer is (pqz-pool L3 Task 22). It
+/// holds no secret and no reference; a race of a free with a call on the same handle stays the caller's (the header's rule).
+static LIVE: RwLock<Option<HashMap<usize, TypeId>>> = RwLock::new(None);
+
+/// Whether `p` is a live handle of the class `T`; nothing is read through `p`.
+fn is_live<T: 'static>(p: *const T) -> bool {
+    let live = LIVE.read().unwrap_or_else(PoisonError::into_inner);
+    live.as_ref().and_then(|l| l.get(&(p as usize))) == Some(&TypeId::of::<T>())
+}
+
+fn handle<'a, T: 'static>(p: *const T) -> R<&'a T> {
     if p.is_null() {
         return Err(argument("NULL"));
+    }
+    if !is_live(p) {
+        return Err(argument("handle"));
     }
     Ok(unsafe { &*p })
 }
 /// `*out = a new handle of v`; `out` checked first, so nothing is allocated for a NULL `out`.
-fn give<T>(out: *mut *mut T, v: T) -> R<()> {
+fn give<T: 'static>(out: *mut *mut T, v: T) -> R<()> {
     if out.is_null() {
         return Err(argument("NULL"));
     }
-    unsafe { out.write(Box::into_raw(Box::new(v))) };
+    let p = Box::into_raw(Box::new(v));
+    let mut live = LIVE.write().unwrap_or_else(PoisonError::into_inner);
+    live.get_or_insert_default()
+        .insert(p as usize, TypeId::of::<T>());
+    unsafe { out.write(p) };
     Ok(())
 }
-fn free<T>(p: *mut T) {
+/// A handle of another class, or one already freed, is left alone.
+fn free<T: 'static>(p: *mut T) {
     safe((), || {
-        if !p.is_null() {
+        let own = {
+            let mut live = LIVE.write().unwrap_or_else(PoisonError::into_inner);
+            let live = live.get_or_insert_default();
+            let own = live.get(&(p as usize)) == Some(&TypeId::of::<T>());
+            if own {
+                live.remove(&(p as usize));
+            }
+            own
+        };
+        if own {
             drop(unsafe { Box::from_raw(p) });
         }
     })
@@ -2221,7 +2267,7 @@ pub extern "C" fn scaas_ua_wallet_imported_ua_key(
 }
 
 /// A vault of label `manifest` (the manifest JSON), `native-import:<network>:<n>` (that imported key) or
-/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a PQZ key rebuilt by `scaas_ua_wallet_pqz_reconstruct`, its seed32) under
+/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a rebuilt PQZ key, its seed32) under
 /// `vault_passphrase` (the new-passphrase policy), as `scaas_ua_wallet_seal_vault`; SCAAS_UA_ERR_ARGUMENT for another label or a
 /// key the wallet does not hold. Each call makes a new vault (a size query too).
 #[no_mangle]
@@ -3593,7 +3639,7 @@ type PoolViewInner = ();
 
 /// A payment KEM key (`scaas_ua_wallet_payment_kem_key`, ZAP-0054): the secret stays in the wallet's store. Free it with
 /// `scaas_ua_payment_kem_key_free`.
-#[cfg_attr(not(feature = "zether"), allow(dead_code))] // read by the pool commands only
+#[cfg_attr(not(any(feature = "zether", feature = "pqz")), allow(dead_code))] // read by the pool commands only
 pub struct ScaasUaPaymentKemKey(uw::PaymentKemKey);
 
 /// The handles a pool command may use (each NULL when the command takes none): `signers[0..n_signers]` the keys a command's
@@ -3891,15 +3937,16 @@ pub extern "C" fn scaas_ua_pool_view_import(
     })
 }
 
-/// The bytes of an export of `x` into `out`, its capacity checked first: at least SCAAS_UA_POOL_VIEW_KEY_MAX (smaller:
-/// SCAAS_UA_ERR_BUFFER, `*out_len` set to it, nothing exported); `*out_len` the bytes written.
-#[cfg(feature = "zether")]
+/// The bytes of an export into `out`, its capacity checked first: at least `max` (smaller: SCAAS_UA_ERR_BUFFER, `*out_len`
+/// set to it, nothing exported); `*out_len` the bytes written.
+#[cfg(any(feature = "zether", feature = "pqz"))]
 fn view_key_out<B: std::ops::Deref<Target = Vec<u8>>>(
     out: *mut u8,
     out_len: *mut usize,
+    max: usize,
     export: impl FnOnce() -> R<B>,
 ) -> R<()> {
-    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;
+    need(out_len, max)?;
     if out.is_null() {
         return Err(argument("NULL"));
     }
@@ -3925,7 +3972,7 @@ pub extern "C" fn scaas_ua_pool_spend_view_key_export(
 ) -> ScaasUaStatus {
     run(|| {
         #[cfg(feature = "zether")]
-        return view_key_out(out, out_len, || {
+        return view_key_out(out, out_len, SCAAS_UA_POOL_VIEW_KEY_MAX, || {
             Ok(handle(s)?.0.pool_view_key_export(cstr(request_json)?)?)
         });
         #[cfg(not(feature = "zether"))]
@@ -3946,7 +3993,7 @@ pub extern "C" fn scaas_ua_pool_view_view_key_export(
 ) -> ScaasUaStatus {
     run(|| {
         #[cfg(feature = "zether")]
-        return view_key_out(out, out_len, || {
+        return view_key_out(out, out_len, SCAAS_UA_POOL_VIEW_KEY_MAX, || {
             Ok(handle(v)?.0.pool_view_key_export(cstr(request_json)?)?)
         });
         #[cfg(not(feature = "zether"))]
@@ -3984,6 +4031,404 @@ pub extern "C" fn scaas_ua_pool_view_call(
 #[no_mangle]
 pub extern "C" fn scaas_ua_pool_view_free(v: *mut ScaasUaPoolView) {
     free(v)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The PQZ pool (pqz-pool L3 Task 22, PQP-0115; feature `pqz`): ua-rs's PQZ pool command door through the ABI. One JSON
+// command per pool call (`scaas_ua_pqz_pool_commands` lists them with their doors, key handles and fields), each read by
+// ua-rs's bounded reader against its own allow-list (named fields, `0x` hex, at most 4 MiB, depth 8; an unknown field:
+// SCAAS_UA_ERR_ARGUMENT). Keys and signers are handles, never command fields. A set without a pool (`n2816-kmax65536`):
+// SCAAS_UA_ERR_PQZ_SET_MISMATCH. No cryptography here. Zether and PQZ stay apart. Without the feature every call is
+// SCAAS_UA_ERR_KIND_UNAVAILABLE.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+/// The PQZ pool's spend handle of a UA (`scaas_ua_wallet_pqz_pool_spend`): `poolSeed` stays in the wallet's store (lock and
+/// free revoke it: SCAAS_UA_ERR_KEY_REVOKED). Free it with `scaas_ua_pqz_pool_spend_free`.
+pub struct ScaasUaPqzPoolSpend(PqzPoolSpendInner);
+#[cfg(feature = "pqz")]
+type PqzPoolSpendInner = ua::facade::pqz_pool::PqzPoolSpend;
+#[cfg(not(feature = "pqz"))]
+type PqzPoolSpendInner = ();
+
+/// A viewing handle of the PQZ pool (`scaas_ua_pqz_pool_view_import`: the full or the incoming tier of a view key, as
+/// exported). Free it with `scaas_ua_pqz_pool_view_free`.
+pub struct ScaasUaPqzPoolView(PqzPoolViewInner);
+#[cfg(feature = "pqz")]
+type PqzPoolViewInner = ua::facade::pqz_pool::PqzPoolViewHandle;
+#[cfg(not(feature = "pqz"))]
+type PqzPoolViewInner = ();
+
+/// A PQZ key of an OFFCHAIN scope (`scaas_ua_wallet_pqz_scoped_key`): the auditor's key `poolLinkRead` takes. The secret stays
+/// in the wallet's store. Free it with `scaas_ua_pqz_scoped_key_free`.
+pub struct ScaasUaPqzScopedKey(PqzScopedInner);
+#[cfg(feature = "pqz")]
+type PqzScopedInner = ua::pqz3k::PqzKeyHandle;
+#[cfg(not(feature = "pqz"))]
+type PqzScopedInner = ();
+
+/// The key handles a PQZ pool command may take beside its door's own (each NULL when it takes none; one given that the command
+/// does not take: SCAAS_UA_ERR_ARGUMENT): `signers[0..n_signers]` the keys a command's `by` names by position, `ua_key` a UA
+/// key, `pqz_key` a PQZ key, `auditor_key` an OFFCHAIN scope's, `payment_kem_key` a payment KEM key.
+#[repr(C)]
+pub struct ScaasUaPqzPoolHandles {
+    pub signers: *const *const ScaasUaKey,
+    pub n_signers: usize,
+    pub ua_key: *const ScaasUaKey,
+    pub pqz_key: *const ScaasUaPqzKey,
+    pub auditor_key: *const ScaasUaPqzScopedKey,
+    pub payment_kem_key: *const ScaasUaPaymentKemKey,
+}
+
+/// The handles behind `h` (NULL: none), each of its own class, and the call `f` on them.
+#[cfg(feature = "pqz")]
+fn with_pqz_pool_handles<T>(
+    h: *const ScaasUaPqzPoolHandles,
+    f: impl FnOnce(&ua::facade::pqz_pool::PqzPoolHandles<'_>) -> R<T>,
+) -> R<T> {
+    use ua::facade::pqz_pool::PqzPoolHandles;
+    fn opt<'a, T: 'static>(p: *const T) -> R<Option<&'a T>> {
+        if p.is_null() {
+            return Ok(None);
+        }
+        handle(p).map(Some)
+    }
+    if h.is_null() {
+        return f(&PqzPoolHandles::default());
+    }
+    let h = unsafe { &*h };
+    let signers = bytes(h.signers, h.n_signers)?
+        .iter()
+        .map(|k| handle(*k).map(signer))
+        .collect::<R<Vec<_>>>()?;
+    f(&PqzPoolHandles {
+        signers: &signers,
+        ua: opt(h.ua_key)?.map(ua_key).transpose()?,
+        pqz: opt(h.pqz_key)?.map(|k| &k.0),
+        auditor: opt(h.auditor_key)?.map(|k| &k.0),
+        payment_kem: opt(h.payment_kem_key)?.map(|k| &k.0),
+    })
+}
+
+/// The PQZ pool's commands (JSON `[{name, doors, keys, fields}]`; `doors` the bits 1 free (`scaas_ua_pqz_pool_call`), 2 spend
+/// (`scaas_ua_pqz_pool_spend_call`), 4 and 8 a full and an incoming viewing handle (`scaas_ua_pqz_pool_view_call`); `keys` the
+/// bits 1 signers, 2 UA key, 4 PQZ key, 8 auditor key, 16 payment KEM key): the list a wrapper's surface test reads.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_commands(
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return write_str(
+            out_json,
+            out_len,
+            &ua::facade::pqz_pool::pqz_pool_commands_json(),
+        );
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The spend handle of `ua32` (the UA the notes are keyed by), from the wallet's seed; one handle for every chain and token.
+/// SCAAS_UA_ERR_WALLET_LOCKED while locked.
+#[no_mangle]
+pub extern "C" fn scaas_ua_wallet_pqz_pool_spend(
+    w: *const ScaasUaWallet,
+    ua32: *const u8,
+    out: *mut *mut ScaasUaPqzPoolSpend,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        #[cfg(feature = "pqz")]
+        return give(
+            out,
+            ScaasUaPqzPoolSpend(handle(w)?.0.pqz_pool_spend(*arr(ua32)?)?),
+        );
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (w, ua32);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_spend_free(s: *mut ScaasUaPqzPoolSpend) {
+    free(s)
+}
+
+/// The PQZ key of an OFFCHAIN scope (pqz-three-key): `account`, `index`, the holder `ua32` and
+/// its kind `kind` (an `msig`'s is refused: its key is held, not derived, MOK-0014), the chain `chain_uid32`,
+/// `token20` (NULL: the scope every token of the chain shares) and the key `version`, from the wallet's seed.
+/// SCAAS_UA_ERR_WALLET_LOCKED while locked.
+#[no_mangle]
+pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
+    w: *const ScaasUaWallet,
+    account: u32,
+    index: u32,
+    ua32: *const u8,
+    kind: u16,
+    chain_uid32: *const u8,
+    token20: *const u8,
+    version: u64,
+    out: *mut *mut ScaasUaPqzScopedKey,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        #[cfg(feature = "pqz")]
+        return {
+            let token = if token20.is_null() {
+                None
+            } else {
+                Some(*arr(token20)?)
+            };
+            let scope = ua::pqz3k::Scope {
+                account,
+                index,
+                ua: *arr(ua32)?,
+                kind,
+                chain_uid: *arr(chain_uid32)?,
+                token,
+                version,
+            };
+            give(
+                out,
+                ScaasUaPqzScopedKey(handle(w)?.0.pqz_scoped_key(&scope)?),
+            )
+        };
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (w, account, index, ua32, kind, chain_uid32, token20, version);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The scoped key's `pk` (the set's `pkLen` bytes, `scaas_ua_pqz_set`); public.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_scoped_key_public(
+    k: *const ScaasUaPqzScopedKey,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return write_var(out, out_len, &handle(k)?.0.pk());
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (k, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_scoped_key_free(k: *mut ScaasUaPqzScopedKey) {
+    free(k)
+}
+
+/// A free PQZ pool command (door 1: builders and digests, the tree calls, the wire forms' and the payer's checks, the custody
+/// check, the signing calls on key handles, the verdict assembly, the auditor's link read) on `request_json`: its JSON answer
+/// into `out_json`. A size query runs the command again: size `out_json` by SCAAS_UA_PQZ_OUT_MAX.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_call(
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPqzPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return with_pqz_pool_handles(h, |h| {
+            let r = ua::facade::pqz_pool::pqz_pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// A spend command (door 2: the address, the proving and signing calls with the delivery's seal, the reading calls, the view-key
+/// export's terms) on the spend handle `s`. A size query runs the command again (a proof is made again, with another length):
+/// size `out_json` by SCAAS_UA_PQZ_OUT_MAX.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_spend_call(
+    s: *const ScaasUaPqzPoolSpend,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPqzPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return with_pqz_pool_handles(h, |h| {
+            let r = handle(s)?.0.pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (s, cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// A viewing command (doors 4 and 8, as the handle's tier allows) on the viewing handle `v`: no proving and no signing call.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_view_call(
+    v: *const ScaasUaPqzPoolView,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    h: *const ScaasUaPqzPoolHandles,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return with_pqz_pool_handles(h, |h| {
+            let r = handle(v)?.0.pool_call(text(cmd)?, cstr(request_json)?, h)?;
+            write_str(out_json, out_len, &r)
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (v, cmd, request_json, h, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// The buffer a PQZ pool view key's export needs (PQP-0126's longest key).
+pub const SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX: usize = 78_342;
+#[cfg(feature = "pqz")]
+const _: () = assert!(SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX == ua::facade::pqz_pool::POOL_VIEW_KEY_MAX);
+
+/// A PQZ pool view key's import by the wallet `w` that holds it: `key` (`key_len` bytes, a secret the caller zeroizes) and
+/// `request_json`, `poolViewKeyImport`'s fields `{ua, chainUid, records, readsAgreed}` (the bytes never in JSON); the viewing
+/// handle into `*out` and the import's JSON answer into `out_json` (its `check` is compared with the exporting device's); the
+/// handle is given only with the answer (a size query gives none).
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_view_import(
+    w: *const ScaasUaWallet,
+    key: *const u8,
+    key_len: usize,
+    request_json: *const c_char,
+    out: *mut *mut ScaasUaPqzPoolView,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        if out.is_null() {
+            return Err(argument("NULL"));
+        }
+        #[cfg(feature = "pqz")]
+        return ua::facade::pqz_pool::pqz_pool_view_import(
+            &handle(w)?.0,
+            bytes(key, key_len)?,
+            cstr(request_json)?,
+        )
+        .map_err(Fail::from)
+        .and_then(|(v, r)| {
+            write_str(out_json, out_len, &r)?;
+            give(out, ScaasUaPqzPoolView(v))
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (w, key, key_len, request_json, out_json, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// `poolViewKeyExport`'s bytes on the spend handle `p` (`request_json` the command's fields, `confirmed` the `terms` the user
+/// confirmed after `scaas_ua_pqz_pool_spend_call` answered them): the view key into `out`, a secret the caller zeroizes,
+/// `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+/// SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+/// SCAAS_UA_ERR_ARGUMENT; other terms: SCAAS_UA_ERR_POLICY_REFUSED.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_spend_view_key_export(
+    p: *const ScaasUaPqzPoolSpend,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return view_key_out(out, out_len, SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX, || {
+            Ok(handle(p)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (p, request_json, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+/// `poolViewKeyExport`'s bytes on the viewing handle `p` (a key below its tier), as scaas_ua_pqz_pool_spend_view_key_export.
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_view_view_key_export(
+    p: *const ScaasUaPqzPoolView,
+    request_json: *const c_char,
+    out: *mut u8,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        #[cfg(feature = "pqz")]
+        return view_key_out(out, out_len, SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX, || {
+            Ok(handle(p)?.0.pool_view_key_export(cstr(request_json)?)?)
+        });
+        #[cfg(not(feature = "pqz"))]
+        {
+            let _ = (p, request_json, out, out_len);
+            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn scaas_ua_pqz_pool_view_free(v: *mut ScaasUaPqzPoolView) {
+    free(v)
+}
+
+/// Test-only (feature `vectors`, pqz-pool L3 Task 22; never in a shipped build, not in the header): ua-rs's test door of the
+/// PQZ pool rows that need a secret or fixed randomness, and its key-use counters, on the wallet `w` and spend handle `s` (each
+/// NULL when the command reads none).
+#[cfg(all(feature = "vectors", feature = "pqz"))]
+#[no_mangle]
+pub extern "C" fn scaas_ua_vectors_pqz_pool_call(
+    w: *const ScaasUaWallet,
+    s: *const ScaasUaPqzPoolSpend,
+    cmd: *const c_char,
+    request_json: *const c_char,
+    out_json: *mut c_char,
+    out_len: *mut usize,
+) -> ScaasUaStatus {
+    run(|| {
+        let w = if w.is_null() {
+            None
+        } else {
+            Some(&handle(w)?.0)
+        };
+        let s = if s.is_null() {
+            None
+        } else {
+            Some(&handle(s)?.0)
+        };
+        let r = ua::facade::pqz_pool::vectors_pqz_pool_call(w, s, text(cmd)?, cstr(request_json)?)?;
+        write_str(out_json, out_len, &r)
+    })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -4358,9 +4803,6 @@ pub extern "C" fn scaas_ua_pqz_open_leaf(
 // warning (`scaas_ua_pqz_seed_backup_warning`), never a refusal: `register` / `setPqzKey` build either way.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-/// The containers JSON of `scaas_ua_wallet_pqz_reconstruct`: at most 1 MiB, an array of at most 16 share containers.
-#[cfg(feature = "pqz")]
-const PQZ_SHARES_JSON: usize = 1 << 20;
 /// The backups JSON of `scaas_ua_pqz_seed_backup_warning`: at most 4 MiB, an array of backup records.
 #[cfg(feature = "pqz")]
 const PQZ_BACKUPS_JSON: usize = 4 << 20;
@@ -4441,10 +4883,9 @@ pub extern "C" fn scaas_ua_pqz_seed_backup(
     })
 }
 
-/// A member's share container (`container_json`, opened by `kk` against `expect_json` with purpose "scaas/pqz-share/v1",
-/// `members_json`, `accepted_json` and `current_json` as `scaas_ua_wallet_restore_backup`) sealed again, the same share and
-/// header, to `to` (the member who rebuilds the key) and signed by `sender`: its container JSON into `out_json`. The share never
-/// leaves the library in the clear. SCAAS_UA_ERR_ARGUMENT for another purpose or a malformed share.
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing sealed: a share is sealed again only to a member that an agreed read of
+/// the group in force lists, with its KEM record checked, on a person's confirmation that names it (MOK-0005), and this call
+/// takes none of them. The entry that does is ua-rs's `Wallet::reseal_pqz_share`. The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_pqz_share_reseal(
@@ -4459,49 +4900,26 @@ pub extern "C" fn scaas_ua_pqz_share_reseal(
     out_json: *mut c_char,
     out_len: *mut usize,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out_len.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (kk, c, to, sender) = (
-                handle(kk)?,
-                container(container_json)?,
-                recipient(handle(to)?)?,
-                ua_key(handle(sender)?)?,
-            );
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let r = o.with(|e, m, x, a| kk.0.reseal_pqz_share(&c, e, m, x, a, &to, sender))?;
-            write_str(out_json, out_len, &r.to_json())
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                kk,
-                container_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                to,
-                sender,
-                out_json,
-                out_len,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        kk,
+        container_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        to,
+        sender,
+        out_json,
+        out_len,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key of an `msig` rebuilt from its k-of-n backup into `w`'s store: `containers_json` (a JSON array of at most 16
-/// share containers, 1 MiB) each opened by `kk` as `expect_json` says; every header must be (`msig_ua32`, `version`,
-/// `pqz_key_hash32` = the registered key's hash) with one k and n, the indices distinct, at least k of them, and the rebuilt
-/// seed32 must give a key of that hash; else SCAAS_UA_ERR_ARGUMENT and nothing is installed. The new key handle in `*out`
-/// (account and index u32::MAX; lock and free of `w` revoke it): its holder is the new operator. The key persists as an imported
-/// key does (owner 2026-11-06): listed in the manifest's `pqzHeld`, in `w`'s backup and link payloads, and in the vault of label
-/// `pqz-held:<msig ua>:<version>:<pqzKeyHash>` (`scaas_ua_wallet_seal_label_vault`); after unlock, open that vault and take it
-/// with `scaas_ua_wallet_pqz_held_key`. The new operator should rotate to a new key version soon (spec 3g).
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing installed: a key is rebuilt only for the record that an agreed read of
+/// the registry shows (MOK-0005), and this call takes the group, version and hash from its caller's word. The entries that do are
+/// ua-rs's `Wallet::reconstruct_pqz_seed` (the registry's own key) and `Wallet::rebuild_pqz_opening_key`. A key they rebuilt
+/// reaches this library in a backup, a link or its vault of label `pqz-held:<msig ua>:<version>:<pqzKeyHash>`
+/// (`scaas_ua_wallet_open_label_vault`, then `scaas_ua_wallet_pqz_held_key`). The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
@@ -4517,47 +4935,23 @@ pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
     pqz_key_hash32: *const u8,
     out: *mut *mut ScaasUaPqzKey,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (w, kk) = (handle(w)?, handle(kk)?);
-            let (ua, kh) = (arr(msig_ua32)?, arr(pqz_key_hash32)?);
-            let cs = json_list(
-                containers_json,
-                PQZ_SHARES_JSON,
-                8,
-                uw::SealedContainer::from_json,
-            )?;
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let key = o.with(|e, m, x, a| {
-                w.0.reconstruct_pqz_seed(&kk.0, &cs, e, m, x, a, ua, version, kh)
-            })?;
-            give(out, ScaasUaPqzKey(key))
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                w,
-                kk,
-                containers_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                msig_ua32,
-                version,
-                pqz_key_hash32,
-                out,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        w,
+        kk,
+        containers_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        msig_ua32,
+        version,
+        pqz_key_hash32,
+        out,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key `w` rebuilt (`scaas_ua_wallet_pqz_reconstruct`) or reopened from its `pqz-held:` vault, by its key hash
+/// The PQZ key `w` reopened from its `pqz-held:` vault, a backup or a link, by its key hash
 /// `pqz_key_hash32`: SCAAS_UA_ERR_ARGUMENT unless the manifest lists it and the wallet holds it (after unlock, open its vault
 /// first); SCAAS_UA_ERR_WALLET_LOCKED while locked. Account and index u32::MAX.
 #[no_mangle]
@@ -4672,8 +5066,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_version_is_8() {
-        assert_eq!(scaas_ua_abi_version(), 8);
+    fn abi_version_is_9() {
+        assert_eq!(scaas_ua_abi_version(), 9);
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.
@@ -4744,6 +5138,136 @@ mod tests {
         wipes::<ZetherInner>();
         #[cfg(feature = "pqz")]
         wipes::<PqzInner>();
+    }
+
+    /// pqz-pool L3 Task 22 (R2-4): each class of handle where another is expected, and a pointer that is no handle at all (its
+    /// page is not mapped, so a read through it would end the process): refused by the class, nothing read; the handle's own
+    /// class answers, before and after; a free by another class frees nothing, a second free is no free.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn handle_class_told_before_typed_access() {
+        fn made<T>(f: impl FnOnce(*mut *mut T) -> ScaasUaStatus) -> *mut T {
+            let mut p = ptr::null_mut();
+            assert_eq!(f(&mut p), SCAAS_UA_OK, "{}", last_error_str());
+            p
+        }
+        let words = c"legal winner thank year wave sausage worth useful legal winner thank yellow";
+        let w = made(|o| scaas_ua_wallet_from_mnemonic(words.as_ptr(), ptr::null(), o));
+        let ua = [7u8; 32];
+        let key = made(|o| scaas_ua_wallet_ua_key(w, 0x0108, 0, 0, o));
+        let pqz = made(|o| scaas_ua_wallet_pqz_key(w, 0, 0, o));
+        let spend = made(|o| scaas_ua_wallet_pqz_pool_spend(w, ua.as_ptr(), o));
+        let scoped = made(|o| {
+            let u = ua.as_ptr();
+            scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0130, u, ptr::null(), 1, o)
+        });
+        // MOK-0014: an `msig`'s key is held, never derived
+        let (u, mut o) = (ua.as_ptr(), ptr::null_mut());
+        let msig = scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0120, u, ptr::null(), 1, &mut o);
+        assert_eq!((msig, o.is_null()), (SCAAS_UA_ERR_ARGUMENT, true));
+        let kem = made(|o| scaas_ua_wallet_payment_kem_key(w, ua.as_ptr(), 2, 1, o));
+        let none: *mut u8 = ptr::without_provenance_mut(0x10);
+        let all: [*mut u8; 7] = [
+            w.cast(),
+            key.cast(),
+            pqz.cast(),
+            spend.cast(),
+            scoped.cast(),
+            kem.cast(),
+            none,
+        ];
+        let (cmd, body) = (c"poolAddress", c"{}");
+        let mut buf = vec![0 as c_char; SCAAS_UA_PQZ_OUT_MAX];
+        for p in all {
+            let mut n = buf.len();
+            let (o, b) = (buf.as_mut_ptr(), body.as_ptr());
+            // each door of a pool, a PQZ and a scoped key with every class: "handle" is the class check's word
+            let is = |own: *mut u8, got: ScaasUaStatus| {
+                let class =
+                    got == SCAAS_UA_ERR_ARGUMENT && last_error_str() == "UAArgument: handle";
+                assert_eq!(class, !std::ptr::eq(own, p), "{}", last_error_str());
+            };
+            is(
+                spend.cast(),
+                scaas_ua_pqz_pool_spend_call(p.cast(), cmd.as_ptr(), b, ptr::null(), o, &mut n),
+            );
+            is(
+                pqz.cast(),
+                scaas_ua_pqz_call(p.cast(), c"enc".as_ptr(), b, o, &mut n),
+            );
+            is(pqz.cast(), scaas_ua_pqz_public(p.cast(), o.cast(), &mut n));
+            is(
+                scoped.cast(),
+                scaas_ua_pqz_scoped_key_public(p.cast(), o.cast(), &mut n),
+            );
+            is(
+                ptr::null_mut(),
+                scaas_ua_pqz_pool_view_call(p.cast(), cmd.as_ptr(), b, ptr::null(), o, &mut n),
+            );
+            // the key handles beside a command: each of its own class, before the command is read
+            let mut h = ScaasUaPqzPoolHandles {
+                signers: ptr::null(),
+                n_signers: 0,
+                ua_key: ptr::null(),
+                pqz_key: ptr::null(),
+                auditor_key: ptr::null(),
+                payment_kem_key: ptr::null(),
+            };
+            let mut call = |h: &ScaasUaPqzPoolHandles| {
+                scaas_ua_pqz_pool_call(c"poolLinkRead".as_ptr(), b, h, o, &mut n)
+            };
+            h.auditor_key = p.cast();
+            is(scoped.cast(), call(&h));
+            h.auditor_key = ptr::null();
+            h.pqz_key = p.cast();
+            is(pqz.cast(), call(&h));
+            h.pqz_key = ptr::null();
+            h.payment_kem_key = p.cast();
+            is(kem.cast(), call(&h));
+            h.payment_kem_key = ptr::null();
+            h.ua_key = p.cast();
+            is(key.cast(), call(&h));
+        }
+        // a free of another class, then of no handle: nothing freed, the handle answers; then its own, twice
+        scaas_ua_pqz_key_free(spend.cast());
+        scaas_ua_pqz_pool_spend_free(none.cast());
+        assert!(is_live(spend));
+        scaas_ua_pqz_pool_spend_free(spend);
+        assert!(!is_live(spend));
+        scaas_ua_pqz_pool_spend_free(spend);
+        scaas_ua_pqz_key_free(pqz);
+        scaas_ua_pqz_scoped_key_free(scoped);
+        scaas_ua_payment_kem_key_free(kem);
+        scaas_ua_key_free(key);
+        scaas_ua_wallet_free(w);
+    }
+
+    /// Controller call 3: a pool command is none of the PQZ door's, a PQZ command none of the pool's, each with its own handle.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn pool_handle_on_the_pqz_door_and_pqz_key_on_the_pool_door_refused() {
+        let w = uw::Wallet::from_mnemonic(
+            "legal winner thank year wave sausage worth useful legal winner thank yellow",
+            "",
+        )
+        .unwrap();
+        let (key, spend) = (w.pqz_key(0, 0).unwrap(), w.pqz_pool_spend([7; 32]).unwrap());
+        let none = ua::facade::pqz_pool::PqzPoolHandles::default();
+        for c in ua::facade::pqz_pool::PQZ_POOL_COMMANDS {
+            assert_eq!(
+                key.call(c.name, b"{}").err(),
+                Some(uw::Error::Argument),
+                "{}",
+                c.name
+            );
+        }
+        let mut n = 0;
+        for c in ua::facade::pqz::COMMANDS {
+            let r = spend.pool_call(c, b"{}", &none);
+            assert_eq!(r.err(), Some(uw::Error::Argument), "{c}");
+            n += 1;
+        }
+        assert!(n > 10, "{n}");
     }
 
     #[test]

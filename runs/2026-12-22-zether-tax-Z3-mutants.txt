@@ -1,0 +1,14 @@
+# Z3 mutants at commit b574cd391 (name | outcome | test)
+bound-blinding-drawn | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_roundtrip
+witness-check-after-the-salt | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_refused_before_the_salt
+one-key-pair-uncompared | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_equal_keys
+statement-after-the-commitments | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_transcript_order
+V_Y-with-the-upper-rate | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_roundtrip
+transfer-gas-cap-applied | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_build_ignores_gas_table
+weight-not-advanced | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_every_part_bound
+rho-without-the-proof | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_fold_rho
+auditor-uncompared | killed elsewhere | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_equal_keys
+9 mutants, 8 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# Z3 mutants at commit eab412f9e (name | outcome | test)
+auditor-uncompared | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_equal_keys
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -12,6 +12,9 @@ ignore = [
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of ark-ff 0.5, build-time only, not in the runtime; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
   { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
   { id = "RUSTSEC-2025-0055", reason = "tracing-subscriber 0.2.25 via ark-relations 0.5: nothing here installs a subscriber or logs input; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
+  # zether-prover's X25519 (the taxed withdraw's envelope), held at curve25519-dalek 4 (ARCH-POS-0030 exception in its
+  # Cargo.toml), as clients/ua-rs/deny.toml
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via zether-prover (held at ^4 with schnorrkel 0.11.5; the fix is 5.1.0 only): 4.x selects the AVX-512 backend only on a nightly compiler, and every build here is stable (rust-toolchain.toml); remove when off 4.x; review by 2027-02-28" },
 ]
 
 [licenses]
@@ -41,6 +44,8 @@ ignore = true
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# the in-repo path crates (zether-prover, scaas-ct; publish = false), as clients/ua-rs/deny.toml
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

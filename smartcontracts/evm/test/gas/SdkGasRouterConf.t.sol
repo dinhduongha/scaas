@@ -11,6 +11,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {ZetherFixture, ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
@@ -199,8 +200,59 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
         return sgSka;
     }
 
+    /// `mtxEnrolAuditorKey(E, target, key, pop, chainUid, auth)`: the struct signs `keccak256(key)`.
+    function _enrolKey(address c, uint256 nonce) internal view returns (bytes memory) {
+        (bytes memory y, bytes32 u) = (ZetherKeys.pub(XB, bls), EnvKit.codeUidOf(address(tok)));
+        bytes32 d = MtxDigest.typed(
+            c,
+            keccak256(
+                bytes.concat(
+                    abi.encode(T.UA_ENROL_AUDITOR_KEY, _sgFrom(), address(tok)),
+                    abi.encode(keccak256(y), u),
+                    abi.encode(SG_LANE, nonce, block.timestamp + 600, uint32(0), address(0), uint256(0), address(0))
+                )
+            )
+        );
+        return abi.encodeCall(
+            GovernanceRouter.mtxEnrolAuditorKey, (_sgE(nonce), address(tok), y, _listPop(tok, XB), u, _sgUaSig(d))
+        );
+    }
+
     function test_sdkGas_routerZether() public {
         _both("gov_router", "mtxSetAuditorKey", "zether", address(gcRouter), _sgFrom(), _auditorKey);
+    }
+
+    /// The six ops of the auditor list (ABS-0003 to ABS-0006) on the same token, every assignment a first write: an enrolment
+    /// with its proof of possession; with that entry enabled, the three assignments and its disabling; then its enabling.
+    function test_sdkGas_routerZetherAuditorList() public {
+        (address t, address s, bytes32 a) = (address(tok), vm.addr(sgPk), _uaOfKey(XB));
+        (bytes32 u, GovernanceRouter r) = (EnvKit.codeUidOf(t), gcRouter);
+        _both("gov_router", "mtxEnrolAuditorKey", "zether", address(r), _sgFrom(), _enrolKey);
+        (bytes memory key, bytes memory pop) = (ZetherKeys.pub(XB, bls), _listPop(tok, XB));
+        vm.prank(s);
+        tok.enrolAuditorKey(key, pop, u);
+        bytes32 ua = ZetherTypes.UA.unwrap(alice.ua);
+        _gcRow("mtxSetUaAuditor", "zether", T.UA_SET_UA_AUDITOR, r.mtxSetUaAuditor.selector, t, abi.encode(ua, a, u));
+        _gcRow(
+            "mtxSetUaAuditorGroup",
+            "zether",
+            T.UA_SET_UA_AUDITOR_GROUP,
+            r.mtxSetUaAuditorGroup.selector,
+            t,
+            abi.encode(ua, uint32(7), u)
+        );
+        _gcRow(
+            "mtxSetGroupAuditor",
+            "zether",
+            T.UA_SET_GROUP_AUDITOR,
+            r.mtxSetGroupAuditor.selector,
+            t,
+            abi.encode(uint32(7), a, u)
+        );
+        _gcRow("mtxDisableAuditor", "zether", T.UA_DISABLE_AUDITOR, r.mtxDisableAuditor.selector, t, abi.encode(a, u));
+        vm.prank(s);
+        tok.disableAuditor(a, u);
+        _gcRow("mtxEnableAuditor", "zether", T.UA_ENABLE_AUDITOR, r.mtxEnableAuditor.selector, t, abi.encode(a, u));
     }
 }
 

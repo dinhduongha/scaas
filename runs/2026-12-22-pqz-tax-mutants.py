@@ -73,6 +73,10 @@ ORDER = [
     "PA7",
 ]
 ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
+ORDER += ["D1", "D2", "D8"]  # Part D; D1.py holds D7's list too, D2.py that of D2 to D5, D8.py that of D9
+ORDER += ["M4", "M5", "M6", "M8"]  # the msig plan: M2 to M4, M5, M6, M7 and M8
+ORDER += ["PD0", "PD1"]  # Part PD
+ORDER += ["RV"]  # the fixes of the pre-merge review of pqz-opening-debits
 ORDER += ["PC6", "PC6b", "PC6c"]  # Tasks PC1 to PC6
 ORDER += ["RH1"]  # the role-holder level (plan 2026-12-24-role-holder-level)
 ORDER += ["ABS1"]  # the auditor the sender names, PQZ (plan 2026-12-24-auditor-by-sender Task 1)

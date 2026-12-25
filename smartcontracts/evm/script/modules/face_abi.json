@@ -12465,6 +12465,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
@@ -12488,6 +12499,11 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
      "type": "error"
     },
     {
@@ -12518,6 +12534,33 @@
     {
      "inputs": [
       {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "eta",
        "type": "uint64"
@@ -12539,6 +12582,17 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -14272,6 +14326,57 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "uint32",
        "name": "epoch",
        "type": "uint32",
@@ -14660,6 +14765,25 @@
       }
      ],
      "name": "GrantUsed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
      "type": "event"
     },
     {
@@ -15785,6 +15909,44 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "ref",
        "type": "bytes32"
       }
@@ -15908,6 +16070,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
@@ -15931,6 +16104,11 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
      "type": "error"
     },
     {
@@ -15961,6 +16139,33 @@
     {
      "inputs": [
       {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "eta",
        "type": "uint64"
@@ -15982,6 +16187,17 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -17404,6 +17620,57 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "uint32",
        "name": "epoch",
        "type": "uint32",
@@ -17761,6 +18028,25 @@
       }
      ],
      "name": "GrantUsed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
      "type": "event"
     },
     {
@@ -18679,6 +18965,44 @@
       }
      ],
      "name": "UATradeFilled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {
@@ -33908,6 +34232,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
@@ -33931,6 +34266,11 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
      "type": "error"
     },
     {
@@ -33961,6 +34301,33 @@
     {
      "inputs": [
       {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "eta",
        "type": "uint64"
@@ -33982,6 +34349,17 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -36097,6 +36475,57 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "uint32",
        "name": "epoch",
        "type": "uint32",
@@ -36485,6 +36914,25 @@
       }
      ],
      "name": "GrantUsed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
      "type": "event"
     },
     {
@@ -37759,6 +38207,44 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "ref",
        "type": "bytes32"
       }
@@ -38023,6 +38509,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
@@ -38046,6 +38543,11 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
      "type": "error"
     },
     {
@@ -38076,6 +38578,33 @@
     {
      "inputs": [
       {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "uint64",
        "name": "eta",
        "type": "uint64"
@@ -38097,6 +38626,17 @@
     {
      "inputs": [],
      "name": "AuditorSame",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -39928,6 +40468,57 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "uint32",
        "name": "epoch",
        "type": "uint32",
@@ -40285,6 +40876,25 @@
       }
      ],
      "name": "GrantUsed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
      "type": "event"
     },
     {
@@ -41352,6 +41962,44 @@
       }
      ],
      "name": "UAWrapped",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {

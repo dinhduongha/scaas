@@ -7,6 +7,7 @@ import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
+import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherTranscript} from "../../src/zether/ZetherTranscript.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
@@ -25,12 +26,12 @@ contract PopEquationHarness {
         view
         returns (bool)
     {
-        return ZetherLib.popEquation(v, g, y, r, z, c);
+        return ZetherAuditorLib.popEquation(v, g, y, r, z, c);
     }
 
     /// `ZetherLib._auditorChecks`' proof part: the exact length `P + 32`, then `popHolds(Y, R, z, d)`.
     function holds(IZetherVerifier v, bytes calldata y, bytes calldata pop, bytes32 d) external view returns (bool) {
-        return pop.length == 160 && ZetherLib.popHolds(v, y, pop[:128], uint256(bytes32(pop[128:])), d);
+        return pop.length == 160 && ZetherAuditorLib.popHolds(v, y, pop[:128], uint256(bytes32(pop[128:])), d);
     }
 }
 
@@ -112,6 +113,7 @@ contract ZetherAuditorTest is ZetherFixture {
         (bytes memory key, bytes memory pop, bytes32 uid) = (ZetherKeys.pub(x, bls), _popOf(x, epoch), _uid());
         vm.prank(who);
         tok.setAuditorKey(key, epoch, pop, uid);
+        audUA = ZetherTypes.UA.unwrap(ZetherTypes.toUA(tok.auditorKey())); // the shared auditor the next payment names
     }
 
     function _call(address who, bytes memory key, uint32 epoch, bytes memory pop) internal {
@@ -430,6 +432,34 @@ contract ZetherAuditorTest is ZetherFixture {
         assertFalse(h.equation(ver, g, yB, ver.g1MulBase(k), addmod(k, mulmod(c + 1, X_B, n), n), c), "wrong z");
     }
 
+    /// The typed `AuditorListConsent` of the row `r`, under the domain of the row's token (ABS-0006).
+    function _listVectorDigest(string memory j, string memory r) private view returns (bytes32) {
+        address token = vm.parseJsonAddress(j, string.concat(r, ".token"));
+        bytes32 word = vm.parseJsonBytes32(j, string.concat(r, ".chainUid"));
+        (, string memory name, string memory version,,,,) = tok.eip712Domain();
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
+                ),
+                keccak256(bytes(name)),
+                keccak256(bytes(version)),
+                vm.parseJsonUint(j, string.concat(r, ".chainId")),
+                token,
+                word
+            )
+        );
+        bytes32 st = keccak256(
+            abi.encode(
+                keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
+                token,
+                vm.parseJsonBytes32(j, string.concat(r, ".auditor")),
+                word
+            )
+        );
+        return keccak256(abi.encodePacked(hex"1901", domain, st));
+    }
+
     /// The known answers of `smartcontracts/vectors/zether/auditor_pop.json` (zether-prover `zether-cli auditor-pop`, plan A3):
     /// every row's proof holds, every refused row's does not.
     function test_pop_vectors() public {
@@ -449,6 +479,27 @@ contract ZetherAuditorTest is ZetherFixture {
                 r
             );
             ++rows;
+        }
+        // ABS-0006: a list enrolment's proof, over the typed digest of the row's own fields
+        for (uint256 i; i < 2; ++i) {
+            string memory r = string.concat(".listConsent[", vm.toString(i), "]");
+            bytes memory y = vm.parseJsonBytes(j, string.concat(r, ".y"));
+            assertEq(ZetherTypes.UA.unwrap(ZetherTypes.toUA(y)), vm.parseJsonBytes32(j, string.concat(r, ".auditor")));
+            bytes32 d = vm.parseJsonBytes32(j, string.concat(r, ".d"));
+            assertEq(_listVectorDigest(j, r), d, "the typed AuditorListConsent");
+            assertTrue(h.holds(ver, y, vm.parseJsonBytes(j, string.concat(r, ".pop")), d), r);
+        }
+        // ABS-0011: the binding word of a direct payment, as the token's own builder makes it
+        for (uint256 i; i < 6; ++i) {
+            string memory r = string.concat(".directBinding[", vm.toString(i), "]");
+            assertEq(
+                ZetherLib.auditorBinding(
+                    vm.parseJsonBytes32(j, string.concat(r, ".auditorUA")),
+                    uint8(vm.parseJsonUint(j, string.concat(r, ".auditorCheck")))
+                ),
+                vm.parseJsonBytes32(j, string.concat(r, ".word")),
+                r
+            );
         }
         uint256 refused;
         for (uint256 i; vm.keyExistsJson(j, string.concat(".refused[", vm.toString(i), "]")); ++i) {
@@ -507,7 +558,10 @@ contract ZetherAuditorTest is ZetherFixture {
 
     // ------------------------------------------------------------------ epochs per entry (spec §7)
 
-    /// `entryAuditorEpoch[ref]`'s slot (ZetherStorage slot 17).
+    /// ABS-0008: `shared` at byte 5 of the word, above the epoch: this token was created with bit 32.
+    uint256 internal constant SHARED = 1 << 40;
+
+    /// `entryAuditorMeta[ref]`'s slot (ZetherStorage slot 17).
     function _epochSlot(bytes32 ref) internal pure returns (bytes32) {
         return
             keccak256(abi.encode(ref, uint256(0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00) + 17));
@@ -522,23 +576,22 @@ contract ZetherAuditorTest is ZetherFixture {
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
     }
 
-    /// No `SSTORE` to `entryAuditorEpoch[ref]` during the recorded calls (a write of 0 would leave the word 0 too).
+    /// No `SSTORE` to `entryAuditorMeta[ref]` during the recorded calls (a write of 0 would leave the word 0 too).
     function _notWritten(bytes32 ref) internal {
         (, bytes32[] memory writes) = vm.accesses(address(tok));
         for (uint256 i; i < writes.length; ++i) {
-            assertTrue(writes[i] != _epochSlot(ref), "entryAuditorEpoch written");
+            assertTrue(writes[i] != _epochSlot(ref), "entryAuditorMeta written");
         }
     }
 
-    /// Epoch 0: an audited transfer writes no row (no `SSTORE` at all to it) and its key is the current one.
-    function test_epoch0_auditedTransfer_writesNothing() public {
+    /// Epoch 0 on a token with bit 32: an audited transfer records the shared auditor (ABS-0008; before the list it wrote
+    /// nothing, as a token without the bit still does: `ZetherAuditorList.t.sol`); its key is the current one.
+    function test_epoch0_auditedTransfer_recordsShared() public {
         _go(0, 0);
         _funded();
         bytes32 ref = _ref(tok, alice, 0);
-        vm.record();
         assertEq(_single(alice, bob, 10, 1000), ref);
-        _notWritten(ref);
-        assertEq(vm.load(address(tok), _epochSlot(ref)), 0);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(ref))), SHARED);
         assertEq(tok.auditorKeyOf(ref), yA);
     }
 
@@ -549,7 +602,7 @@ contract ZetherAuditorTest is ZetherFixture {
         bytes32 r0 = _single(alice, bob, 10, 1000);
         _set(holder, X_B, 1);
         bytes32 r1 = _single(alice, bob, 10, 990);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), 1);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), SHARED | 1);
         assertEq(tok.auditorKeyOf(r1), yB);
         assertEq(tok.auditorKeyOf(r0), yA, "an epoch-0 entry keeps its key");
         audOut = true;
@@ -570,11 +623,15 @@ contract ZetherAuditorTest is ZetherFixture {
         uint256[] memory vs = new uint256[](2);
         (vs[0], vs[1]) = (5, 7);
         Tx memory t = _proveMulti(tok, alice, to, vs, 1000, _none(), ZetherTypes.TransferMode.BUNDLE);
-        bytes32 r1 = tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), t.proof);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), 1);
+        bytes32 r1 = tok.mtxConfidentialTransfer(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r1))), SHARED | 1);
         t = _proveMulti(tok, alice, to, vs, 988, _none(), ZetherTypes.TransferMode.HASH);
-        bytes32 r2 = tok.mtxConfidentialTransferCompact(_zMulti(t.payload, _none()), t.proof);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), 1);
+        bytes32 r2 = tok.mtxConfidentialTransferCompact(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), SHARED | 1);
         assertEq(tok.auditorKeyOf(r2), yB);
     }
 
@@ -589,7 +646,7 @@ contract ZetherAuditorTest is ZetherFixture {
         emit IZetherToken.AuditorKeySet(2, yB, yA);
         _set(holder, X_AUD, 2);
         bytes32 r2 = _single(alice, bob, 10, 980);
-        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), 2);
+        assertEq(uint256(vm.load(address(tok), _epochSlot(r2))), SHARED | 2);
         assertEq(tok.auditorKeyOf(r0), yA);
         assertEq(tok.auditorKeyOf(r1), yB);
         assertEq(tok.auditorKeyOf(r2), yA);
@@ -664,10 +721,14 @@ contract ZetherAuditorTest is ZetherFixture {
         uint256[] memory vs = new uint256[](2);
         (vs[0], vs[1]) = (5, 7);
         Tx memory t = _proveMulti(tok, alice, to, vs, 1000, _none(), ZetherTypes.TransferMode.BUNDLE);
-        bytes32 r0 = tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), t.proof);
+        bytes32 r0 = tok.mtxConfidentialTransfer(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
         _set(holder, X_B, 1);
         t = _proveMulti(tok, alice, to, vs, 988, _none(), ZetherTypes.TransferMode.HASH);
-        bytes32 r1 = tok.mtxConfidentialTransferCompact(_zMulti(t.payload, _none()), t.proof);
+        bytes32 r1 = tok.mtxConfidentialTransferCompact(
+            _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+        );
         for (uint256 j; j < 2; ++j) {
             assertTrue(_audOpens(r0, j, vs[j], X_AUD), "epoch 0 entry, old key");
             assertFalse(_audOpens(r0, j, vs[j], X_B), "epoch 0 entry, new key");

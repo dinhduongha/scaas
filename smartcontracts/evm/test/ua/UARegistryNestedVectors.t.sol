@@ -319,6 +319,25 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         assertEq(valid, 1);
     }
 
+    /// CLI-SGN-0088, PTX-0042: the structs of typed_ops.json signed by an `msig` with `msig` members, every level's message
+    /// built from the struct, are authorized under their purpose, and under no other purpose or digest.
+    function test_nestedVectors_typedOps() public {
+        _registerUpTo("");
+        j = vm.readFile("../vectors/typed/typed_ops.json");
+        string[2] memory rows = [".ops.UACancelNonce.domains.token.msig", ".ops.PqzTaxAuth.domains.pqz.msig"];
+        bytes32[2] memory purposes = [UAKinds.PURPOSE_METATX, keccak256("scaas.ua.purpose.pqz-tax-auth.v1")];
+        for (uint256 i; i < 2; ++i) {
+            bytes32 ua = vm.parseJsonBytes32(j, string.concat(rows[i], ".ua"));
+            bytes32 digest = vm.parseJsonBytes32(j, string.concat(rows[i], ".digest"));
+            IUARegistry.UASig memory s = _sigOf(string.concat(rows[i], ".uaSig"));
+            r.requireAuthorized(ua, purposes[i], digest, s);
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.requireAuthorized(ua, purposes[1 - i], digest, s);
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.requireAuthorized(ua, purposes[i], ~digest, s);
+        }
+    }
+
     /// Each row names a record whose members are registered and which is not itself: the first nested row and every row after it, or
     /// afterAcceptance's, whose own pop is refused here because no memberships row has run (inner-slot-not-accepted).
     function test_nestedVectors_negatives() public {

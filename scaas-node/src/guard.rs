@@ -3122,10 +3122,11 @@ pub(crate) mod tests {
         assert_eq!(
             (sent, relayed, refused),
             // pqz-tax C7: -> (151, 3, 151), the router's six ops of the confidential tax configuration
-            // pqz-tax C10 (PTX-0030): -> (152, 3, 152), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
-            // CTR-GOV-0038: -> (153, 3, 153), the router's `UASetRoleHolderLevel`
-            // ABS-0003 to ABS-0006: -> (159, 3, 159), the router's six ops of the auditor list
-            (159, 3, 159),
+            // zether-tax Z13: -> (152, 3, 152), `UAZetherPayWithTax`
+            // pqz-tax C10 (PTX-0030): -> (153, 3, 153), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
+            // CTR-GOV-0038: -> (154, 3, 154), the router's `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: -> (161, 3, 161), the router's seven ops of the auditor list
+            (161, 3, 161),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3157,12 +3158,13 @@ pub(crate) mod tests {
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
-            // pqz-tax C10 (PTX-0030): 191 -> 192, `UAPqzPayWithTax`
-            // pqz-tax PC3 (PPX-0040): 192 -> 193, the plain `mtxPoolPayWithTax`
-            // CTR-GOV-0038: 193 -> 194, `UASetRoleHolderLevel`
-            // ABS-0003 to ABS-0006: 194 -> 200, the six ops of the auditor list
-            200,
-            "table rows: 133 typed with an entry, 67 plain"
+            // zether-tax Z13: 191 -> 192, `UAZetherPayWithTax`; zether-pool-tax P6: 192 -> 193, the plain `mtxPoolPayWithTax`
+            // pqz-tax C10 (PTX-0030): 193 -> 194, `UAPqzPayWithTax`
+            // pqz-tax PC3 (PPX-0040): 194 -> 195, the PQZ kinds' plain `mtxPoolPayWithTax`
+            // CTR-GOV-0038: 195 -> 196, `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: 196 -> 203, the router's seven ops of the auditor list
+            203,
+            "table rows: 135 typed with an entry, 68 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4300,7 +4302,8 @@ pub(crate) mod tests {
         // (CTR-GOV-0031): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-0033 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-0034:
         // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
         // pqz-tax C7: -> 67, the router's six ops of the confidential tax configuration
-        assert_eq!(router.len(), 74, "the six ops of the auditor list (ABS-0003 to ABS-0006), the role-holder level (CTR-GOV-0038), the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
+        // CTR-GOV-0038: -> 68, `mtxSetRoleHolderLevel`; ABS-0003 to ABS-0006: -> 75, the router's seven ops of the auditor list
+        assert_eq!(router.len(), 75, "the seven ops of the auditor list (ABS-0003 to ABS-0006), the role-holder level (CTR-GOV-0038), the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -4317,7 +4320,7 @@ pub(crate) mod tests {
     /// - the contract (split tree, T66b): `<Kind>Core is <Base>Core, RegulatedBase`; its `_mtxSelectorsBody`, `_mtxRule` and
     ///   `_uaAllowed` are `return super.<f>(…)` over `<Base>Core`; the module's `mtxSelectors()` returns `_mtxSelectorsBody()`;
     ///   and neither `RegulatedBase`, `RegulatedLib`, the face nor the modules define any of them, so the meta-tx allow-lists
-    ///   are the base kind's;
+    ///   are the base kind's; kinds 10 and 11 add the taxed payment (ZTX-0020) to each of the three, and nothing else;
     /// - `selector_audit/`: its `SIGNED` entries are the base kind's, each way; every other entry it adds is one of the eight
     ///   `BIT` controls (5, 6, 7, 10, 22), none a row of any node kind (relayed through the router only);
     /// - the node: the rows of the base's node kind on its `SIGNED` entries are the same set on the regulated kind, and the guard
@@ -4353,17 +4356,32 @@ pub(crate) mod tests {
         let stmts = |body: &str| -> Vec<String> {
             body[body.find('{').unwrap() + 1..]
                 .split(';')
-                .map(str::trim)
+                .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
                 .filter(|s| !s.is_empty())
-                .map(String::from)
                 .collect()
         };
+        let taxed = kind.contains("Zether");
+        const PAY: &str = "IZetherTaxToken.mtxConfidentialPayWithTax.selector";
         for (f, args) in [
             ("_mtxSelectorsBody", "()"),
             ("_mtxRule", "(sel)"),
             ("_uaAllowed", "(sel)"),
         ] {
             let body = body_of(&src, f);
+            let mut want = vec![format!("return super.{f}{args}")];
+            if taxed {
+                want = match f {
+                    "_mtxSelectorsBody" => vec![
+                        "(s, c, a) = super._mtxSelectorsBody()".into(),
+                        "return ZetherTaxLib.withPay(s, c, a)".into(),
+                    ],
+                    "_mtxRule" => vec![
+                        format!("if (sel == {PAY}) {{ return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0)"),
+                        "} return super._mtxRule(sel)".into(),
+                    ],
+                    _ => vec![format!("return sel == {PAY} || super._uaAllowed(sel)")],
+                };
+            }
             let o = body
                 .find("override(")
                 .unwrap_or_else(|| panic!("{kind}Core.{f}: no override"))
@@ -4377,18 +4395,16 @@ pub(crate) mod tests {
                 "{kind}Core.{f} overrides {base}Core's: {over:?}"
             );
             // pqz-tax C10: the regulated PQZ kinds append `mtxConfidentialPayWithTax` to the base kind's list
-            let want = if node_kind == "pqz" && f == "_mtxSelectorsBody" {
-                vec![
+            if node_kind == "pqz" && f == "_mtxSelectorsBody" {
+                want = vec![
                     format!("(s, c, a) = super.{f}{args}"),
                     "return _withPayWithTax(s, c, a)".to_string(),
-                ]
-            } else {
-                vec![format!("return super.{f}{args}")]
-            };
+                ];
+            }
             assert_eq!(
                 stmts(&body),
                 want,
-                "{kind}Core.{f}: the base kind's, unchanged (kinds 12 and 13: with the taxed payment)"
+                "{kind}Core.{f}: the base kind's, and the taxed payment on kinds 10 to 13"
             );
         }
         let modules = read(&format!("src/regulated/{kind}Modules.sol"));
@@ -4443,6 +4459,29 @@ pub(crate) mod tests {
 address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,bytes32,bool,uint16,bytes))";
         let mut want = signed(&b);
         want.insert(PAY_WITH_TAX.to_string());
+        // ZTX-0020: the taxed payment from the confidential balance, direct and signed
+        let g1 = "(bytes32,bytes32,bytes32,bytes32)";
+        let leg = format!("({g1},{g1},{g1},{g1})");
+        let pay = format!(
+            "(uint64,uint64,uint256,bytes16,bytes32,{g1},{g1},{g1},bytes,{leg},{leg},{leg},\
+uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64)"
+        );
+        let conf_pay = [
+            format!("mtxConfidentialPayWithTax({pay},bytes32,uint8,bytes)"),
+            format!("mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),{pay},bytes32,uint8,bytes,{UASIG_ABI})"),
+        ];
+        let conf_pay: &[String] = if taxed { &conf_pay } else { &[] };
+        want.extend(conf_pay.iter().cloned());
+        // ZPX-0010, ZPX-0013: the taxed payment from a pool note
+        let sigma_leg = format!("({g1},{g1},{g1},{g1},uint256,uint256,uint256)");
+        let pok = format!("({g1},uint256,uint256,uint256)");
+        let pool_pay = [format!(
+            "mtxPoolPayWithTax((bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,uint64,uint64,bytes32,bytes32,bytes32,\
+uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({g1},{g1},{leg},{leg},{leg}),\
+({g1},{g1},{sigma_leg},{sigma_leg},{sigma_leg},uint256,uint256,uint256,{pok}),bytes,bytes,bytes,bytes,(uint8,bytes,bytes,bytes),\
+({g1},{g1},{g1},{g1},{g1},{g1},uint256,uint256,uint256,uint256,{pok}),bytes)"
+        )];
+        let pool_pay: &[String] = if taxed { &pool_pay } else { &[] };
         // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13
         if node_kind == "pqz" {
             let taxed: Vec<String> = signed(&k)
@@ -4463,10 +4502,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let added: std::collections::BTreeMap<&String, &String> = k
             .iter()
             .filter(|(s, _)| {
-                // the taxed confidential payment's two forms: SIGNED, checked above; the pool's taxed step B: a row
+                // the taxed confidential payment's two forms: SIGNED, checked above; the PQZ pool's taxed step B: a row (the
+                // Zether pool's: `pool_pay`)
                 !b.contains_key(*s)
                     && !s.starts_with("mtxConfidentialPayWithTax(")
-                    && !s.starts_with("mtxPoolPayWithTax(")
+                    && !(node_kind == "pqz" && s.starts_with("mtxPoolPayWithTax("))
             })
             .collect();
         // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every control takes the token's chain word last
@@ -4497,7 +4537,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)"
         }];
         let pool_kind = kind.contains("Zether") || kind.contains("PqzRegulated");
-        // the taxed confidential payment's configuration (PTX-0005 to PTX-0008), kinds 12, 13: the router relays each setter
+        // the taxed confidential payment's configuration (PTX-0005 to PTX-0008), kinds 10 to 13: the router relays each setter
         let conf_tax = [
             "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
             "retireConfTaxClass(uint8,bytes32)",
@@ -4514,15 +4554,20 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             controls
                 .into_iter()
                 .chain(pool_exclude.into_iter().filter(|_| pool_kind))
-                .chain(
-                    conf_tax
-                        .into_iter()
-                        .filter(|_| kind.contains("PqzRegulated"))
-                )
+                .chain(conf_tax.into_iter().filter(|_| pool_kind))
+                .chain(pool_pay.iter().map(String::as_str))
                 .collect(),
             "{kind}"
         );
-        for (s, c) in added.iter().filter(|(s, _)| s.as_str() != PAY_WITH_TAX) {
+        // unsigned and open, a plain `call` row of the Zether kinds
+        for s in pool_pay {
+            assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
+            assert!(row(sel(s), "zether").is_some(), "{kind}: {s}");
+        }
+        for (s, c) in added
+            .iter()
+            .filter(|(s, _)| s.as_str() != PAY_WITH_TAX && !pool_pay.contains(s))
+        {
             assert!(
                 c.starts_with("BIT(")
                     || (c.as_str() == "OWN_BALANCE" && s.starts_with("payWithTax("))
@@ -4555,6 +4600,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let (rk, mut rb) = (rows_on(&k), rows_on(&b));
         assert!(!rk.is_empty(), "{kind}: no {node_kind} row");
         rb.insert("UAPayWithTax");
+        if taxed {
+            rb.insert("UAZetherPayWithTax");
+        }
         if node_kind == "pqz" {
             rb.insert("UAPqzPayWithTax");
         }
@@ -5327,20 +5375,24 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // public wraps A7 (PWR-0014): 379 -> 380, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
     // `open_factory`)
     // pqz-tax C7: ROWED 380 -> 386, the router's six ops of the confidential tax configuration
-    // pqz-tax C10 (PTX-0030): ROWED 386 -> 388, EXEMPT 210 -> 212, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
+    // zether-tax Z13: ROWED 386 -> 388, EXEMPT 210 -> 212, `mtxConfidentialPayWithTax` on the kinds 10 and 11, signed and direct
+    // zether-pool-tax P6 (ZPX-0013): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 10 and 11 (PERMISSIONLESS)
+    // pqz-tax C10 (PTX-0030): ROWED 390 -> 392, EXEMPT 212 -> 214, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
     // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
-    // pqz-tax PC3 (PPX-0040): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
-    // CTR-GOV-0038: ROWED 390 -> 391, the router's `mtxSetRoleHolderLevel`
-    // ABS-0003 to ABS-0006: ROWED 391 -> 397, the router's six ops of the auditor list
-    const ROWED: usize = 397;
+    // pqz-tax PC3 (PPX-0040): ROWED 392 -> 394, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
+    // CTR-GOV-0038: ROWED 394 -> 395, the router's `mtxSetRoleHolderLevel`
+    // ABS-0003 to ABS-0006: ROWED 395 -> 402, the router's seven ops of the auditor list (SIGNED)
+    const ROWED: usize = 402;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
-    const EXEMPT: usize = 212;
+    const EXEMPT: usize = 214;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)
-    // CTR-GOV-0038: GOVERNED 333 -> 346, `setRoleHolderLevel` on the twelve kinds and the DEX (no node row: their router op)
-    // ABS-0003 to ABS-0006: GOVERNED 346 -> 370, the list's six entries on the four PQZ kinds (no node row: their router ops)
-    const GOVERNED: usize = 370;
+    // zether-tax Z10: GOVERNED 333 -> 345, the same six setters on the kinds 10 and 11
+    // CTR-GOV-0038: GOVERNED 345 -> 358, `setRoleHolderLevel` on the twelve kinds and the DEX (no node row: their router op)
+    // ABS-0003 to ABS-0006: GOVERNED 358 -> 406, the list's six entries BIT(32) on the four PQZ and the four Zether kinds (no node row:
+    // their router ops)
+    const GOVERNED: usize = 406;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

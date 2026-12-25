@@ -29,7 +29,9 @@ contract PoolRagequitTest is PoolRagequitBase {
     /// Row 0's whole call (`gasTotalUsed`; public source, kind 2, a native depositor's ECDSA signature), measured. §10's
     /// estimate beside it: verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 M regular + ≈ 0.2 M state, ≈ 0.9 M with a
     /// Schnorr signature (≈ 0.7 M regular with it).
-    uint256 constant GAS_RAGEQUIT = 673_579; // pqz-tax: 673,601 -> 673,579
+    /// 673,601 -> 673,579 (the registry's dispatch with CTR-UA-0078's views)
+    /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 673,579 -> 673,557.
+    uint256 constant GAS_RAGEQUIT = 673_557;
     uint256 constant R = ZetherPoolTypes.R;
     /// `ZetherPoolStore.Layout`'s word of the four counters and the `deposits` mapping
     uint256 constant COUNTERS = 5;
@@ -213,6 +215,25 @@ contract PoolRagequitTest is PoolRagequitBase {
         assertEq(_shielded(h.t), s0, "hidden: totalShielded unchanged");
         assertEq(_bal(h.t, MetaTxLib.SHIELD_POOL), p0, "no public unit moves");
         _record(h.t, h.nullifier, V);
+    }
+
+    /// ABS-0009: the ragequit of either source reads no word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        bytes32[] memory uas = new bytes32[](2);
+        (uas[0], uas[1]) = (ZetherTypes.UA.unwrap(alice.ua), MetaTxLib.pad(dAddr));
+        Rq memory r = _row(0);
+        _assignAll(r.t, uas);
+        vm.record();
+        _send(r);
+        _noListRead(r.t, uas);
+        Rq memory h = _row(2);
+        vm.store(h.t, _depositSlot(h.label, 0), uas[0]);
+        bytes32 w2 = vm.load(h.t, _depositSlot(h.label, 2));
+        vm.store(h.t, _depositSlot(h.label, 2), bytes32((uint256(w2) & ~(uint256(0xff) << 64)) | (uint256(1) << 64)));
+        _signAlice(h);
+        vm.record();
+        _send(h);
+        _noListRead(h.t, uas);
     }
 
     /// Row 1: the change note of withdraw row 0, at its spend's `changeIndex` (4), not the record's `leafIndex` (0).

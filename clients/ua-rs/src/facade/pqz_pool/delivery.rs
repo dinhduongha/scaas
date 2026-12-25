@@ -456,6 +456,21 @@ mod vectors {
             self.0.leased(|l| l.seal(req, t, note.note(), anchor, id))
         }
 
+        /// The product's `seal` for a request of another `k`, 0 included (which no request read here names).
+        #[allow(clippy::too_many_arguments)]
+        pub fn vectors_seal_k(
+            &self,
+            req: &PqzPoolRequest,
+            t: &PqzPoolToken,
+            note: &PqzPoolNote,
+            k: u32,
+            anchor: &Elem,
+            id: &MemoId,
+        ) -> Result<PqzPoolDelivery> {
+            let req = PqzPoolRequest { k, ..req.clone() };
+            self.0.leased(|l| l.seal(&req, t, note.note(), anchor, id))
+        }
+
         /// The product's `seal` at the given `m`, `e`.
         #[allow(clippy::too_many_arguments)]
         pub fn vectors_seal(

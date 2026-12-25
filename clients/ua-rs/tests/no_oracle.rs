@@ -21,6 +21,9 @@
 //! The same negatives run in one binding through the C ABI (`clients/ua-py`, `Pqz.test_no_oracle`,
 //! `Pqz.test_no_oracle_proof_path`). UNAUDITED.
 #![allow(non_snake_case)]
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#[path = "support/pool_link.rs"]
+mod pool_link;
 mod pqz_chain;
 use pqz_chain::*;
 use pqz_ffi::stmt::{DELTA, K_MAX, PK_BYTES, Q};
@@ -294,7 +297,26 @@ fn a_crafted_query_beside_real_words_is_refused() {
             );
         }
     }
+    // the taxed payment takes the refresh's words under the refresh's allow-list
+    let (read, pay) = taxed(
+        scaas_ua::facade::pqz::TokenKeyClass::Registry,
+        UID,
+        REG,
+        TOKEN,
+    );
+    let cache = &mut scaas_ua::facade::pqz::KeyCache::default();
+    let mode = scaas_ua::facade::pqz::Mode::Bundle;
+    let mut payment = |r: &Value| {
+        k.prove_tax_payment(r.to_string().as_bytes(), &read, &pay, mode, cache)
+            .map(|_| ())
+    };
+    for s in shapes(&u, &v, 0) {
+        let e = payment(&merge(reqs[1].1.clone(), s));
+        let argument = scaas_ua::pqz3k::Refused::Wallet(Error::Argument);
+        assert_eq!(e, Err(scaas_ua::facade::pqz::TaxError::Sender(argument)));
+    }
     assert_eq!(key_uses(), before, "the key unused");
+    assert!(payment(&reqs[1].1).is_ok(), "the words alone");
 }
 
 /// Residual control (spec §4.12): the queries as consistent fabricated raw words (a pending credit whose blob holds the crafted
@@ -774,17 +796,248 @@ fn unpack_lanes(stored: &[u8]) -> Vec<u64> {
         .collect()
 }
 
+/// A recipient's keys out of its verified scoped record on chain `cu`: `w`'s own second account.
+fn reader(w: &Wallet, cu: [u8; 32]) -> scaas_ua::pqz3k::ReaderKeys {
+    use scaas_ua::pqz3k::{self, ReaderKeys, ReaderRecord, Reads, Scope};
+    let key = w.ua_key(0x0131, 1, 0).unwrap();
+    let ua = scaas_ua::derive_ua(0x0131, &key.key_data(), false).unwrap();
+    let h = w
+        .pqz_scoped_key(&Scope {
+            account: 1,
+            index: 0,
+            ua,
+            kind: 0x0130,
+            chain_uid: cu,
+            token: None,
+            version: 0,
+        })
+        .unwrap();
+    let (pk, kem) = (h.pk(), h.open_kem_pk());
+    let record = scaas_ua::ua_portable::ScopedKeyRecord {
+        scope: [0; 20],
+        chain_uid: cu,
+        version: 0,
+        pqz_key: &pk,
+        pqz_pop_hash: [7; 32],
+        open_kem: &kem,
+        valid_until_block: 1,
+    };
+    let digest = pqz3k::scoped_key_record_digest(
+        &ua,
+        2,
+        &cu,
+        &[0; 20],
+        0,
+        &scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap(),
+        &[7; 32],
+        &scaas_ua::keccak256(&kem),
+        1,
+    );
+    let purpose = pqz3k::purpose_pqz_scoped_key();
+    let sig = scaas_ua::wallet::ua_sig(&key, None, &purpose, &digest).unwrap();
+    ReaderKeys::verified(&ReaderRecord {
+        ua,
+        kind: 0x0131,
+        key_data: &key.key_data(),
+        record: &record,
+        sig: &sig.signature,
+        members: &|_| None,
+        at: &|_, _| None,
+        accepted: None,
+        reads: Reads {
+            block: 1,
+            finalized: false,
+            strict_majority: false,
+        },
+    })
+    .unwrap()
+}
+
+/// The query as a taxed payment's main blob (PTX-0034), whole: the payee's and the tax account's credit is a skip, the sender's
+/// read of it is refused by its `ownTag`, on a token with the opening and on one without; no PQZ secret is used.
+fn taxed_blob_query(
+    h: &scaas_ua::pqz3k::PqzKeyHandle,
+    raw: &PqzKey,
+    cu: [u8; 32],
+    token: [u8; 20],
+    pu: &[u8],
+    pv: &[u8],
+    reads: scaas_ua::pqz3k::Reads,
+) {
+    use scaas_ua::facade::pqz::{ReferenceKeys, SentAt, TaxedBlob};
+    use scaas_ua::pqz3k::{Checked, LegKeys, Refused, TaxCredit};
+    const OTHER: [u8; 32] = [0x72; 32];
+    let rec = TaxedBlob {
+        part: 1,
+        pool: false,
+        fee_shared: false,
+        opening: true,
+        auditor_on: false,
+        fee_leg: false,
+        envelope0: false,
+        envelope1: false,
+        sealed_ref: false,
+        tax_class: 1,
+        auditor_epoch: 0,
+        auditor_ua: [0; 32],
+        other: [0; 20],
+    };
+    let code = |opening: bool, payee: [u8; 32], tax: [u8; 32]| {
+        let on = |b: &[u8]| if opening { b.to_vec() } else { vec![] };
+        [
+            &[0u8][..],
+            &[0x5a; 16],
+            pu,
+            pv,
+            &payee,
+            pv,
+            &tax,
+            &[0; 32],
+            &on(pu),
+            pv,
+            &on(&[0x33; 2 * scaas_ua::pqz3k::OPENING]),
+            &[0; 32 + 16],
+            &[2],
+        ]
+        .concat()
+    };
+    let (pk, kem_pk) = (h.pk(), h.open_kem_pk());
+    let loads = h.secret_loads();
+    for (payee, tax, v_off) in [(A, OTHER, 16 + PKP), (OTHER, A, 48 + PKP + VP)] {
+        let mut slot = [0u8; 32];
+        slot[21] = 16;
+        slot[22..24].copy_from_slice(&(v_off as u16).to_be_bytes());
+        let c = TaxCredit {
+            token,
+            index: 0,
+            slot,
+            code: &code(true, payee, tax),
+            record: &rec,
+            other: Some(LegKeys {
+                pk: &pk,
+                kem_pk: &kem_pk,
+            }),
+            auditor: None,
+            reads,
+        };
+        let c = h.check_tax(&c).unwrap();
+        assert!(matches!(c.outcome, Checked::Skip(_)));
+        assert!(c.other.is_none() && c.reference.is_none());
+    }
+    let sent = |code, record| SentAt {
+        chain_uid: cu,
+        token,
+        from_ua: A,
+        send_counter: 0,
+        code,
+        record,
+        fee_payee: None,
+        sealed_memo: Some(&[0; 82]),
+        reference: ReferenceKeys::Group {
+            pk_payee: &pk,
+            pk_tax: &pk,
+        },
+    };
+    let main = code(true, A, OTHER);
+    assert_eq!(
+        h.read_sent_tax(&sent(&main, &rec)),
+        Err(Refused::Wallet(Error::Argument))
+    );
+    assert_eq!(h.secret_loads(), loads);
+    let plain = TaxedBlob {
+        opening: false,
+        ..rec
+    };
+    let (short, uses) = (code(false, A, OTHER), key_uses());
+    assert_eq!(
+        raw.read_sent_tax(&sent(&short, &plain)),
+        Err(Error::Argument)
+    );
+    assert_eq!(key_uses(), uses);
+}
+
+/// A build read of `class` on `(chain_uid, registry, token)` that a taxed payment of 0 and 0 passes: what is refused beside it is
+/// the debit's.
+fn taxed(
+    class: scaas_ua::facade::pqz::TokenKeyClass,
+    chain_uid: [u8; 32],
+    registry: [u8; 20],
+    token: [u8; 20],
+) -> (
+    scaas_ua::facade::pqz::BuildRead<'static>,
+    scaas_ua::facade::pqz::TaxPayment,
+) {
+    use scaas_ua::facade::pqz::{
+        AuditorRead, BuildRead, KeyRecord, PartyRead, PayReference, Served, TaxPayment, TermsRead,
+    };
+    use scaas_ua::tax::{StatedTax, TaxClass, TaxWords};
+    let party = |b: u8| PartyRead {
+        ua: [b; 32],
+        record: Some(KeyRecord {
+            kind: 0x0131,
+            version: 0,
+            ptr: [b; 20],
+            pop_hash: [0; 32],
+            proven: true,
+        }),
+        key: Some(pqz_ffi::pqzl::keygen(&[b; 32]).unwrap().pk.to_vec()),
+        proof: None,
+        open_kem: Some(pqz_ffi::opening::open_kem_pk(&[b; 96]).to_vec()),
+    };
+    let words = TaxWords {
+        rate_lo: 0,
+        floor: 0,
+        rate_hi: 1_000_000,
+        cap: 0,
+    };
+    let read = BuildRead {
+        served: Served::NamedOrDefault,
+        chain_uid,
+        registry,
+        token,
+        class,
+        tax_account: Some([0x72; 32]),
+        auditor: Some(AuditorRead::Off),
+        terms: Some(TermsRead {
+            classes: vec![TaxClass {
+                id: 1,
+                retired: false,
+                words,
+            }],
+            min_amt: 0,
+            fee_rate_lo: 0,
+            fee_floor: 0,
+        }),
+        parties: vec![party(0x71), party(0x72)],
+        payment_kem: vec![],
+    };
+    let pay = TaxPayment {
+        payee: [0x71; 32],
+        net: 0,
+        tax: 0,
+        stated: StatedTax::Nothing,
+        class: Some(1),
+        hidden_fee: None,
+        audited: false,
+        reference: PayReference::None,
+    };
+    (read, pay)
+}
+
 /// T21 O5 (b) (ARCH-POS-0013 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
 /// `pqz3k::PqzKeyHandle` (a class-2 handle of the holder's wallet): as the debit's own part with a tag that is not the holder's,
 /// as an unaccepted window entry, and as a credit through `check` (an opening op 1 blob holding the query as `u ‖ v_t` at the op 1
-/// offsets, a junk opening). Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has
+/// offsets, a junk opening), to every call of the handle that decrypts a `T`. Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has
 /// no entry that hands the seed to caller code (owner decision (a)): the debit opens inside the handle, on the gated parts only.
 /// Positive control (`vectors`: the tag needs the seed): an honest own ciphertext under its true tag opens to its amount, and
 /// the crafted query under the holder's tag of another counter is still `OwnTag`.
 #[test]
 fn three_key_handle_refuses_the_crafted_query() {
+    use scaas_ua::facade::pqz::Mode;
     use scaas_ua::facade::pqz_pack::{pack, PKP};
-    use scaas_ua::pqz3k::{Checked, Credit, Debit, Own, Reads, Refused, Scope, WindowEntry};
+    use scaas_ua::pqz3k::{
+        Checked, Credit, Debit, DebitTerms, Own, Reads, Refused, Scope, WindowEntry,
+    };
     unlock();
     let w = Wallet::from_mnemonic(WORDS, "").unwrap();
     let (cu, token) = ([0xC1u8; 32], [0x70u8; 20]);
@@ -793,11 +1046,49 @@ fn three_key_handle_refuses_the_crafted_query() {
             account: 0,
             index: 0,
             ua: A,
+            kind: 0x0130,
             chain_uid: cu,
             token: None,
             version: 0,
         })
         .unwrap();
+    let to = reader(&w, cu);
+    let raw = w.pqz_key(0, 0).unwrap();
+    let terms = DebitTerms {
+        chain_id: 1,
+        registry: [0x4e; 20],
+        send_counter: 1,
+        p_last: 0,
+        beneficiary_ua: [0; 32],
+        confidential_fee: 0,
+        verifier_fee: 0,
+        valid_until_block: 1,
+        envelope_binding: [0; 32],
+    };
+    let (read, pay) = taxed(
+        scaas_ua::facade::pqz::TokenKeyClass::OffchainShared,
+        cu,
+        terms.registry,
+        token,
+    );
+    let tax_payment = |d: &Debit| {
+        let cache = &mut scaas_ua::facade::pqz::KeyCache::default();
+        match h.prove_tax_payment(d, &terms, &read, &pay, Mode::Bundle, cache) {
+            Err(scaas_ua::facade::pqz::TaxError::Sender(e)) => Some(e),
+            Err(e) => panic!("the payment itself passes: {e:?}"),
+            Ok(_) => None,
+        }
+    };
+    let every = |d: &Debit| {
+        [
+            tax_payment(d),
+            h.open_debit(d).err(),
+            h.prove_transfer(d, &terms, &to, None, 0, Mode::Bundle)
+                .err(),
+            h.prove_burn(d, &terms, 0, A, None).err(),
+            h.prove_refresh(d, &terms).err(),
+        ]
+    };
     let mut slot = [0u8; 32]; // a credit at the op 1 offsets (16, 16 + P(u)), unmarked
     slot[21] = 16;
     slot[22..24].copy_from_slice(&((16 + PKP) as u16).to_be_bytes());
@@ -818,13 +1109,14 @@ fn three_key_handle_refuses_the_crafted_query() {
                     pu: &pu,
                     pvf: &pv,
                     own_tag,
+                    by_proof: None,
                 }),
                 window: &[],
                 shield_in: 0,
             };
             assert_eq!(
-                h.open_debit(&own([0; 32])).err(),
-                Some(Refused::OwnTag),
+                every(&own([0; 32])),
+                [Some(Refused::OwnTag); 5],
                 "a zero tag"
             );
             let code = [
@@ -856,8 +1148,8 @@ fn three_key_handle_refuses_the_crafted_query() {
                 shield_in: 0,
             };
             assert_eq!(
-                h.open_debit(&d).err(),
-                Some(Refused::Window),
+                every(&d),
+                [Some(Refused::Window); 5],
                 "an unaccepted window entry"
             );
             let c = Credit {
@@ -872,6 +1164,7 @@ fn three_key_handle_refuses_the_crafted_query() {
                 matches!(h.check(&c), Ok(Checked::Skip(_))),
                 "a credit holding the query is a skip, never a decryption"
             );
+            taxed_blob_query(&h, &raw, cu, token, &pu, &pv, reads);
             n += 1;
         }
     }
@@ -905,13 +1198,14 @@ fn three_key_handle_refuses_the_crafted_query() {
                 pu: &pu,
                 pvf: &pv,
                 own_tag: tag(&pu, &pv, 1),
+                by_proof: None,
             }),
             window: &[],
             shield_in: 0,
         };
         assert_eq!(
-            h.open_debit(&d).err(),
-            Some(Refused::OwnTag),
+            every(&d),
+            [Some(Refused::OwnTag); 5],
             "the holder's tag of another counter"
         );
         let pk: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();
@@ -926,6 +1220,7 @@ fn three_key_handle_refuses_the_crafted_query() {
                 pu: &pu,
                 pvf: &pv,
                 own_tag: tag(&pu, &pv, 0),
+                by_proof: None,
             }),
             window: &[],
             shield_in: 0,
@@ -1264,4 +1559,381 @@ fn a_cosigners_amount_answers_no_crafted_query() {
     }
     assert_eq!(key_uses() - keys, 2 * polys, "each reached the comparison");
     assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
+}
+
+/// pqz-pool L3 Task 16 (PQP-0112, ARCH-POS-0013): `poolScan` takes crafted words; each shape it can see is `Argument` before the
+/// payment KEM key; a well-shaped record that is not this UA's uses the key and gives no note, the same as any other.
+#[cfg(feature = "vectors")]
+#[test]
+fn scan_refusal_before_key() {
+    use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+    use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryWords, PqzPoolPages, PqzPoolToken};
+    let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
+        return; // no pool in this build
+    };
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let t = PqzPoolToken {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        set,
+        matrix: PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    };
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let rec = PqzPoolDeliveryWords {
+        leaf_index: 0,
+        deposit_no: u64::MAX,
+        kem_scheme: 1,
+        kem_ct: ct,
+        sealed_note: vec![0; 133],
+        creator_memo: vec![],
+    };
+    let versions = [(
+        1,
+        scaas_ua::keccak256(&h.payment_kem_key(1).unwrap().kem_pk()),
+    )];
+    let leaves = [(0u32, [2u64; 8])];
+    let pages = |r: &[PqzPoolDeliveryWords]| -> Result<usize, Error> {
+        let p = PqzPoolPages {
+            token: &t,
+            creator: false,
+            opening: false,
+            reads_agreed: true,
+            next_index: Some(1),
+            deposit_count: Some(1),
+            delivery_count: r.len() as u64,
+            first_delivery: 0,
+            deliveries: r,
+            leaves: &leaves,
+            deposits: &[],
+            sinks: &[],
+            versions: &versions,
+            kept: &[],
+        };
+        h.pool_scan(&p).map(|s| s.notes.len())
+    };
+    let with = |f: &dyn Fn(&mut PqzPoolDeliveryWords)| {
+        let mut r = rec.clone();
+        f(&mut r);
+        vec![r]
+    };
+    let before = pqz_pool_kem_uses();
+    for (name, r) in [
+        ("kemCt short", with(&|r| r.kem_ct.truncate(1599))),
+        ("sealedNote long", with(&|r| r.sealed_note.push(0))),
+        (
+            "creatorMemo of another length",
+            with(&|r| r.creator_memo = vec![0; 80]),
+        ),
+        ("scheme 2", with(&|r| r.kem_scheme = 2)),
+        ("scheme 0 with fields", with(&|r| r.kem_scheme = 0)),
+    ] {
+        assert_eq!(pages(&r).unwrap_err(), Error::Argument, "{name}");
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    assert_eq!(
+        pages(core::slice::from_ref(&rec)),
+        Ok(0),
+        "control: not this UA's, no note"
+    );
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}
+
+/// PQP-0092's import (pqz-pool L3 Task 18): a resend of another pool or of another length, one beside a delivery record, and one
+/// whose anchor word is not given are refused before the payment KEM key; a well-shaped one that is not this UA's uses it once.
+#[cfg(feature = "vectors")]
+#[test]
+fn import_refusal_before_key() {
+    use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+    use scaas_ua::facade::pqz_pool::{
+        PqzPoolDeliveryWords, PqzPoolPages, PqzPoolResend, PqzPoolToken,
+    };
+    let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
+        return; // no pool in this build
+    };
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let t = PqzPoolToken {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        set,
+        matrix: PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    };
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let good = json!({"chainUid": hx(&t.chain_uid), "token": hx(&t.token), "depositNo": hx(&[0xff; 8]),
+        "leafIndex": hx(&[0; 4]), "kemVersion": hx(&1u64.to_be_bytes()), "kemCt": hx(&ct),
+        "sealedNote": hx(&[0; 133])});
+    let with = |k: &str, b: &[u8]| {
+        let mut r = good.clone();
+        r[k] = json!(hx(b));
+        r
+    };
+    let rec = [PqzPoolDeliveryWords {
+        leaf_index: 0,
+        deposit_no: u64::MAX,
+        kem_scheme: 0,
+        kem_ct: vec![],
+        sealed_note: vec![],
+        creator_memo: vec![],
+    }];
+    let leaf = [(0u32, [2u64; 8])];
+    let run =
+        |r: &serde_json::Value, records: &[PqzPoolDeliveryWords], leaves: &[(u32, [u64; 8])]| {
+            let p = PqzPoolPages {
+                token: &t,
+                creator: false,
+                opening: false,
+                reads_agreed: true,
+                next_index: Some(1),
+                deposit_count: Some(1),
+                delivery_count: records.len() as u64,
+                first_delivery: 0,
+                deliveries: records,
+                leaves,
+                deposits: &[],
+                sinks: &[],
+                versions: &[],
+                kept: &[],
+            };
+            PqzPoolResend::read(r)
+                .and_then(|r| h.pool_import(&r, &p))
+                .err()
+        };
+    let before = pqz_pool_kem_uses();
+    for (name, r, records, leaves) in [
+        ("kemCt short", with("kemCt", &ct[1..]), &[][..], &leaf[..]),
+        ("sealedNote long", with("sealedNote", &[0; 134]), &[], &leaf),
+        ("another chain", with("chainUid", &[0x25; 32]), &[], &leaf),
+        ("another token", with("token", &[0x60; 20]), &[], &leaf),
+        ("a record beside it", good.clone(), &rec, &leaf),
+        ("no leaf word", good.clone(), &[], &[]),
+        ("no deposit record", with("depositNo", &[0; 8]), &[], &leaf),
+    ] {
+        assert_eq!(run(&r, records, leaves), Some(Error::Argument), "{name}");
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    assert_eq!(
+        run(&good, &[], &leaf),
+        Some(Error::Argument),
+        "not this UA's"
+    );
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}
+
+// pqz-pool L3 Task 19 (PQP-0036, PQP-0112): `poolLinkRead` on an `OFFCHAIN` token uses the auditor's key only on a ciphertext whose
+// op-14 proof this process verified over the statement rebuilt from the record's words; on a `PRECOMPILE` token it reads the words.
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+mod pool_link_read {
+    use super::pool_link::{auditor, key_record, Page, Spender, AUD, DOMAIN, NO, VERSION};
+    use super::*;
+    use scaas_ua::pqz3k::PqzKeyHandle;
+
+    fn read(
+        k: &PqzKeyHandle,
+        s: &Spender,
+        p: &Page,
+        op: &Value,
+        proof: &[u8],
+    ) -> Result<u32, Error> {
+        k.pool_link_read(&AUD, &p.view(&s.t), &DOMAIN, op, proof)
+    }
+
+    /// The oracle's own queries in the record's place: no proof, and the landed link's proof beside them.
+    #[test]
+    fn link_crafted_uv_no_proof_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        for off in [0, -1] {
+            let (u, v) = query(1, off);
+            let bad = page.with_ct(&u, &v);
+            for proof in [&[][..], &b.proof] {
+                assert_eq!(
+                    read(&k, &s, &bad, &b.op, proof),
+                    Err(Error::Argument),
+                    "a crafted (u, v), proof of {} bytes",
+                    proof.len()
+                );
+                // a decrypted crafted pair may answer the same error: the key's use tells
+                assert_eq!(k.secret_loads(), 0, "a crafted (u, v) reached the key");
+            }
+        }
+        assert_eq!(
+            read(&k, &s, &page, &b.op, &[]),
+            Err(Error::Argument),
+            "the landed pair without a proof"
+        );
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO), "control");
+        assert_eq!(k.secret_loads(), 1, "the control used the key");
+    }
+
+    #[test]
+    fn link_proof_of_another_link_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let (a, b) = (s.withdraw(), s.withdraw());
+        let (la, lb) = (s.link(&a, &k.pk(), 0xAB), s.link(&b, &k.pk(), 0xAB));
+        let page = Page::of(&a, &la, true);
+        for op in [&la.op, &lb.op] {
+            assert_eq!(
+                read(&k, &s, &page, op, &lb.proof),
+                Err(Error::Argument),
+                "another link's proof"
+            );
+        }
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(
+            read(&k, &s, &Page::of(&b, &lb, true), &lb.op, &lb.proof),
+            Ok(NO),
+            "control: that proof with its own link"
+        );
+    }
+
+    /// A link proved to another auditor's key (the replaced one, at an equal version): valid, and not this handle's.
+    #[test]
+    fn link_valid_proof_under_other_auditor_key_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let w = Wallet::from_mnemonic(
+            "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+            "",
+        )
+        .unwrap();
+        let other = auditor(&w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &other.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        assert_eq!(
+            read(&k, &s, &page, &b.op, &b.proof),
+            Err(Error::Argument),
+            "another auditor key"
+        );
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(
+            read(&other, &s, &page, &b.op, &b.proof),
+            Ok(NO),
+            "control: that key's own handle"
+        );
+    }
+
+    #[test]
+    fn link_landed_pair_read() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO));
+        assert_eq!(k.secret_loads(), 1);
+    }
+
+    /// PQP-0036: any proof that verifies against the state's words shows the stored ciphertext well formed, with any `ctx`.
+    #[test]
+    fn link_valid_proof_other_ctx_than_landed() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let (landed, again) = (s.link(&rec, &k.pk(), 0xAB), s.link(&rec, &k.pk(), 0xAC));
+        assert_eq!((&landed.u, &landed.v), (&again.u, &again.v));
+        assert_ne!(landed.op["relayer"], again.op["relayer"]);
+        let page = Page::of(&rec, &landed, true);
+        assert_eq!(read(&k, &s, &page, &again.op, &again.proof), Ok(NO));
+        assert_eq!(
+            read(&k, &s, &page, &landed.op, &again.proof),
+            Err(Error::Argument),
+            "a proof beside the other ctx"
+        );
+    }
+
+    #[test]
+    fn link_precompile_token_reads_words() {
+        let s = Spender::new();
+        let k = s.w.pqz_key(4, 0).unwrap();
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, false);
+        let key = key_record(&k.pk(), VERSION);
+        let before = key_uses();
+        let no = |what: &str, p: &Page, r: scaas_ua::facade::pqz_pool::PqzPoolKeyRecord| {
+            assert_eq!(
+                k.pool_link_read(&AUD, &p.view(&s.t), &r),
+                Err(Error::Argument),
+                "{what}"
+            );
+        };
+        no(
+            "an OFFCHAIN token's words without a proof",
+            &Page::of(&rec, &b, true),
+            key,
+        );
+        no(
+            "another key version",
+            &page,
+            key_record(&k.pk(), VERSION + 1),
+        );
+        let foreign = s.w.pqz_key(5, 0).unwrap();
+        no(
+            "another key's record",
+            &page,
+            key_record(&foreign.pk(), VERSION),
+        );
+        let mut wide = page.clone();
+        wide.code[1..17].fill(0xff);
+        no("a coefficient of q or more", &wide, key);
+        assert_eq!(key_uses(), before, "the key unused");
+        assert_eq!(
+            k.pool_link_read(&AUD, &page.view(&s.t), &key),
+            Ok(NO),
+            "control"
+        );
+        #[cfg(feature = "vectors")]
+        assert_eq!(key_uses(), before + 1, "the control used the key");
+    }
+
+    /// The facade's own seam (feature `vectors`): what this thread's verifier fails at is the fault, never `Argument`.
+    #[cfg(feature = "vectors")]
+    fn faulted(f: scaas_ua::facade::pqz_pool::PqzPoolVerifierFault) {
+        use scaas_ua::facade::pqz_pool::vectors_pqz_pool_verifier;
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        vectors_pqz_pool_verifier(Some(f));
+        for proof in [&b.proof[..], &[]] {
+            assert_eq!(
+                read(&k, &s, &page, &b.op, proof),
+                Err(Error::InternalFault),
+                "{f:?}: no verdict"
+            );
+        }
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        vectors_pqz_pool_verifier(None);
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO), "control");
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_local_verifier_fault_is_not_a_refusal() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::Verify);
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_before_the_verifier_is_ready_is_a_fault() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::NotReady);
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_after_a_failed_selftest_is_a_fault() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::SelfTest);
+    }
 }

@@ -1,0 +1,7 @@
+# D2 mutants at commit c40dd08c7 (name | outcome | test)
+registration-proof-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_registration_checked
+cache-without-the-proof-hash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_key_cache
+cached-bytes-not-rehashed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_key_cache
+opening-keys-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_equal_opening_keys
+kem-record-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_envelope_kem_record_checked
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

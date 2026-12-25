@@ -252,6 +252,11 @@
       "test_sdkGas_routerZether"
     ],
     [
+      "test/gas/SdkGasRouterConf.t.sol",
+      "SdkGasRouterZetherTest",
+      "test_sdkGas_routerZetherAuditorList"
+    ],
+    [
       "test/gas/SdkGasConfZether.t.sol",
       "SdkGasConfZetherTest",
       "test_sdkGas_zetherConf"
@@ -397,6 +402,11 @@
       "test_sdkGas_integrated"
     ],
     [
+      "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+      "PoolWithdrawTaxGasTest",
+      "test_sdkGas_payWithTax"
+    ],
+    [
       "test/zether/pool/PoolRagequit.t.sol",
       "PoolRagequitTest",
       "test_sdkGas_ragequit"
@@ -516,9 +526,12 @@
         "mtxDeprecateDex",
         "mtxDeprecateRelease",
         "mtxDeprecateToken",
+        "mtxDisableAuditor",
         "mtxDisableFeature",
         "mtxDisableWrap",
+        "mtxEnableAuditor",
         "mtxEnableFeature",
+        "mtxEnrolAuditorKey",
         "mtxExecuteRate",
         "mtxForceTransfer",
         "mtxFreeze",
@@ -556,6 +569,7 @@
         "mtxSetExchangeTarget",
         "mtxSetFeeSplit",
         "mtxSetGrant",
+        "mtxSetGroupAuditor",
         "mtxSetKycProvider",
         "mtxSetListedOnly",
         "mtxSetMarket",
@@ -567,6 +581,8 @@
         "mtxSetTaxRate",
         "mtxSetTaxRecipient",
         "mtxSetTokenKindEnabled",
+        "mtxSetUaAuditor",
+        "mtxSetUaAuditorGroup",
         "mtxSetVerifierFee",
         "mtxSetWrapLimits",
         "mtxSetWrapMember",

@@ -73,11 +73,15 @@ pub enum SigmaError {
     /// The credit's auditor copy is not the one the statement asks for (`credit_copy`; review Z-9; on chain the
     /// token's `auditorMode` decides, `PoolAuditorCopy`, ZAP-0062 (7)).
     AuditorCopy,
+    /// The taxed withdraw's builder names (PTX-0012, ZPX-0004): the message is the name alone.
+    Tax(&'static str),
+    /// The taxed credit's link or its range proofs (ZPX-0004, ZPX-0005).
+    BadTaxSigma,
 }
 
 /// A point the call encrypts to or links with: on the curve, in the subgroup, not `O` (review Z-3: with an identity
 /// key the amount or the label is left under `G` alone).
-fn key_ok(p: &G1Affine, name: &'static str) -> Result<(), SigmaError> {
+pub(crate) fn key_ok(p: &G1Affine, name: &'static str) -> Result<(), SigmaError> {
     (!p.is_zero() && p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve())
         .then_some(())
         .ok_or(SigmaError::Input(name))
@@ -105,36 +109,36 @@ fn recipient_ok(st: &WithdrawStmt) -> Result<(), SigmaError> {
 }
 
 /// The key `id` names was made for `circuitId` `want` (review Z-1).
-fn key_is(id: Option<u8>, want: u8) -> Result<(), SigmaError> {
+pub(crate) fn key_is(id: Option<u8>, want: u8) -> Result<(), SigmaError> {
     (id == Some(want))
         .then_some(())
         .ok_or(SigmaError::KeyMismatch)
 }
 
-fn keccak(b: &[u8]) -> [u8; 32] {
+pub(crate) fn keccak(b: &[u8]) -> [u8; 32] {
     Keccak256::digest(b).into()
 }
 
-fn u256(x: u64) -> [u8; 32] {
+pub(crate) fn u256(x: u64) -> [u8; 32] {
     let mut w = [0u8; 32];
     w[24..].copy_from_slice(&x.to_be_bytes());
     w
 }
 
-fn gen() -> G1Affine {
+pub(crate) fn gen() -> G1Affine {
     G1Affine::generator()
 }
 
-fn lc(p: &[G1Affine], s: &[Fr]) -> G1Projective {
+pub(crate) fn lc(p: &[G1Affine], s: &[Fr]) -> G1Projective {
     G1Projective::msm(p, s).expect("equal lengths")
 }
 
-fn lca(p: &[G1Affine], s: &[Fr]) -> G1Affine {
+pub(crate) fn lca(p: &[G1Affine], s: &[Fr]) -> G1Affine {
     lc(p, s).into_affine()
 }
 
 /// `a + e·x`, the right side of every Σ equation.
-fn rhs(a: G1Affine, e: Fr, x: G1Affine) -> G1Projective {
+pub(crate) fn rhs(a: G1Affine, e: Fr, x: G1Affine) -> G1Projective {
     a.into_group() + x * e
 }
 
@@ -145,7 +149,7 @@ fn holds(eqs: &[bool], skip: Option<u8>) -> bool {
         .all(|(i, ok)| *ok || skip == Some(i as u8 + 1))
 }
 
-fn pt(p: &G1Affine) -> Vec<u8> {
+pub(crate) fn pt(p: &G1Affine) -> Vec<u8> {
     g1_bytes(p).to_vec()
 }
 
@@ -174,7 +178,7 @@ impl Domain {
         )
     }
 
-    fn typed(&self, struct_hash: [u8; 32]) -> [u8; 32] {
+    pub(crate) fn typed(&self, struct_hash: [u8; 32]) -> [u8; 32] {
         keccak(&[&[0x19u8, 0x01][..], &self.separator(), &struct_hash].concat())
     }
 }
@@ -285,7 +289,9 @@ mod hooks {
 #[cfg(feature = "test-hooks")]
 pub use hooks::{Draw, Forge, Link, Record, Skip, Trace};
 #[cfg(not(feature = "test-hooks"))]
-use hooks::{Forge, Link, Record, Skip, Trace};
+use hooks::{Forge, Link, Skip};
+#[cfg(not(feature = "test-hooks"))]
+pub(crate) use hooks::{Record, Trace};
 
 struct Transcript {
     st: [u8; 32],
@@ -350,10 +356,10 @@ pub fn challenge_nonzero(e: Fr) -> Result<Fr, SigmaError> {
     nonzero(e)
 }
 
-type Items = Vec<(&'static str, Vec<u8>)>;
+pub(crate) type Items = Vec<(&'static str, Vec<u8>)>;
 
 /// A transcript over `init`: the chain words, the statement digest's unreduced 32 bytes, `items`, then `e`.
-fn run(
+pub(crate) fn run(
     init: &'static str,
     d: &Domain,
     stmt: &[u8; 32],
@@ -380,7 +386,7 @@ pub fn header_states(d: &Domain, stmt: &[u8; 32]) -> [[u8; 32]; 4] {
 
 /// Fresh seed bytes from the operating system's generator.
 /// Fresh seed bytes from the operating system's generator, in storage wiped on drop (review CX3 C-2).
-fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
+pub(crate) fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
     let mut s = zeroize::Zeroizing::new([0u8; 32]);
     getrandom::getrandom(&mut s[..])
         .map_err(|_| SigmaError::Input("the operating system's generator"))?;
@@ -389,7 +395,7 @@ fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
 
 /// One seed per call (P6): the PLONK blinding's generator, and from its first 32 bytes the generator of every other
 /// draw.
-fn rngs(seed: &mut [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
+pub(crate) fn rngs(seed: &mut [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
     let mut plonk_rng = ChaCha20Rng::from_seed(*seed);
     zeroize::Zeroize::zeroize(seed);
     let mut s = [0u8; 32];
@@ -400,7 +406,7 @@ fn rngs(seed: &mut [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
 }
 
 /// The committing proof with the call's blinders; the prover's commitments must be the call's.
-fn prove_cp(
+pub(crate) fn prove_cp(
     rng: &mut ChaCha20Rng,
     pk: &ProvingKey,
     mut c: jf_relation::PlonkCircuit<Fr>,
@@ -470,7 +476,7 @@ fn pok_items(role: u8, proof: &[u8], b: &Bases, ccp: &G1Affine, a: &G1Affine) ->
 
 /// The PoK of `(u, r_0, r_1)` under the nonces `k = (k_u, k_0, k_1)`, which the caller draws fresh (never the link's).
 #[allow(clippy::too_many_arguments)]
-fn pok_prove(
+pub(crate) fn pok_prove(
     d: &Domain,
     stmt: &[u8; 32],
     role: u8,
@@ -1077,6 +1083,13 @@ pub fn publics(
     })
 }
 
+/// `auditorLinkHash = keccak256(abi.encode(cA, dA, cCp))`, zero when off (ZAP-0061).
+pub(crate) fn auditor_link_hash(link: Option<[&G1Affine; 3]>) -> [u8; 32] {
+    link.map_or([0; 32], |l| {
+        keccak(&l.iter().flat_map(|x| g1_bytes(x)).collect::<Vec<_>>())
+    })
+}
+
 /// ZAP-0019's `ZetherPoolWithdrawCtx` or ZAP-0061's `ZetherPoolWithdrawHiddenCtx` under the token's domain.
 fn digest_parts(
     var: Variant,
@@ -1090,10 +1103,7 @@ fn digest_parts(
     } else {
         [0; 32]
     };
-    // auditorLinkHash = keccak256(abi.encode(cA, dA, cCp)), zero when off
-    let link_hash = link.map_or([0; 32], |l| {
-        keccak(&l.iter().flat_map(|x| g1_bytes(x)).collect::<Vec<_>>())
-    });
+    let link_hash = auditor_link_hash(link);
     let ctx = if var.hidden {
         let credit_hash = credit.map_or([0; 32], |c| {
             keccak(
@@ -1228,6 +1238,65 @@ fn credit_items(
         ("a4", pt(&a[3])),
         ("a5", pt(&a[4])),
     ]
+}
+
+/// The auditor link's Σ (ZAP-0040) over `points = (cA, dA, cCp)` and the PoK of its `cCp` (role 3), each with its own fresh
+/// nonces; `(t, label, linked)`: the copy's randomness, the committed label and the Σ's (the label but in a condition-4 fixture).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn audit_prove(
+    st: &WithdrawStmt,
+    b: &Bases,
+    digest: &[u8; 32],
+    proof: &[u8],
+    (c_a, d_a, ccp): (G1Affine, G1Affine, G1Affine),
+    (r0, r1): (Fr, Fr),
+    (t, label, linked): (Fr, Fr, Fr),
+    rng: &mut ChaCha20Rng,
+    tr: &mut Trace,
+) -> Result<AuditorLink, SigmaError> {
+    let ya = st.y_a.ok_or(SigmaError::Input("no auditor key"))?;
+    let (kl, kt, k0, k1) = (Fr::rand(rng), Fr::rand(rng), Fr::rand(rng), Fr::rand(rng));
+    tr.log(
+        "auditor Σ",
+        3,
+        &["k_l", "k_t", "k_0", "k_1"],
+        &[kl, kt, k0, k1],
+    );
+    let (a1, a2, a3) = (
+        lca(&[gen()], &[kt]),
+        lca(&[gen(), ya], &[kl, kt]),
+        lca(&[b.0, b.1, b.2], &[kl, k0, k1]),
+    );
+    let items = audit_items(st, &ya, b, &c_a, &d_a, &ccp, [&a1, &a2, &a3]);
+    let (e, rec) = run(INIT_AUDIT, &st.domain, digest, items);
+    tr.transcripts.push(rec);
+    let e = e?;
+    let ku_l = Fr::rand(rng);
+    let (q0, q1) = (Fr::rand(rng), Fr::rand(rng));
+    let pok = pok_prove(
+        &st.domain,
+        digest,
+        3,
+        proof,
+        b,
+        &ccp,
+        (label, r0, r1),
+        [ku_l, q0, q1],
+        tr,
+    )?;
+    Ok(AuditorLink {
+        c_a,
+        d_a,
+        ccp,
+        a1,
+        a2,
+        a3,
+        z_l: kl + e * linked,
+        z_t: kt + e * t,
+        z_r0: k0 + e * r0,
+        z_r1: k1 + e * r1,
+        pok,
+    })
 }
 
 fn withdraw_call(
@@ -1405,63 +1474,18 @@ fn withdraw_call(
         None => None,
     };
 
-    // the auditor link's Σ (ZAP-0040) and the PoK of its cCp (role 3)
     let link = match link_pts {
-        Some((c_a, d_a, ccp)) => {
-            let b = pk.vk.cp_bases[nb - 1];
-            let (r0, r1) = blinders[nb - 1];
-            let (kl, kt, k0, k1) = (
-                Fr::rand(&mut rng),
-                Fr::rand(&mut rng),
-                Fr::rand(&mut rng),
-                Fr::rand(&mut rng),
-            );
-            tr.log(
-                "auditor Σ",
-                3,
-                &["k_l", "k_t", "k_0", "k_1"],
-                &[kl, kt, k0, k1],
-            );
-            let (a1, a2, a3) = (
-                lca(&[g], &[kt]),
-                lca(&[g, ya], &[kl, kt]),
-                lca(&[b.0, b.1, b.2], &[kl, k0, k1]),
-            );
-            let (e, rec) = run(
-                INIT_AUDIT,
-                &st.domain,
-                &digest,
-                audit_items(st, &ya, &b, &c_a, &d_a, &ccp, [&a1, &a2, &a3]),
-            );
-            tr.transcripts.push(rec);
-            let e = e?;
-            let ku_l = Fr::rand(&mut rng);
-            let (q0, q1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
-            let pok = pok_prove(
-                &st.domain,
-                &digest,
-                3,
-                &pb,
-                &b,
-                &ccp,
-                (wit.label, r0, r1),
-                [ku_l, q0, q1],
-                &mut tr,
-            )?;
-            Some(AuditorLink {
-                c_a,
-                d_a,
-                ccp,
-                a1,
-                a2,
-                a3,
-                z_l: kl + e * ll,
-                z_t: kt + e * t,
-                z_r0: k0 + e * r0,
-                z_r1: k1 + e * r1,
-                pok,
-            })
-        }
+        Some(points) => Some(audit_prove(
+            st,
+            &pk.vk.cp_bases[nb - 1],
+            &digest,
+            &pb,
+            points,
+            blinders[nb - 1],
+            (t, wit.label, ll),
+            &mut rng,
+            &mut tr,
+        )?),
         None => None,
     };
     let out = WithdrawProof {
@@ -1506,7 +1530,7 @@ pub fn prove_withdraw_traced(
     withdraw_call(pk, var, st, wit, &mut seed, forge)
 }
 
-fn audit_ok(
+pub(crate) fn audit_ok(
     st: &WithdrawStmt,
     b: &Bases,
     digest: &[u8; 32],

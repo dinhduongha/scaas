@@ -14,14 +14,9 @@ import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {IAdmin} from "../governance/IAdmin.sol";
 import {IGovernanceRouter} from "../governance/IGovernanceRouter.sol";
 import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
-import {AuditorRules} from "../confidential/AuditorRules.sol";
+import {AuditorRules, IFactoryOf} from "../confidential/AuditorRules.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {PqzCore} from "./PqzCore.sol";
-
-/// @dev The token's own factory, which its implementation holds as an immutable.
-interface IFactoryOf {
-    function factory() external view returns (address);
-}
 
 /// @title The auditors of a PQZ token: the shared auditor's replacement (bit 32, CTR-PQZ-0043), the token's auditor list with its
 ///        assignments, and the checks of a payment's named auditor (spec 2026-12-24-auditor-by-sender.md, CTR-GOV-0037).

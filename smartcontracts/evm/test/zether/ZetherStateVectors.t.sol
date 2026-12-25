@@ -56,6 +56,8 @@ contract ZetherStateVectorsTest is ZetherFixture {
     NormalZetherToken internal tok2;
     Ent[] internal eents;
     uint32[] internal eepochs;
+    /// @dev ABS-0008: `tok2`'s entries of a listed auditor.
+    Ent[] internal lents;
 
     function setUp() public {
         _stack();
@@ -65,6 +67,7 @@ contract ZetherStateVectorsTest is ZetherFixture {
         dave = _user(XD, address(0xD4));
         IFactoryToken.TokenConfig memory c = _cfg(true, uint256(1) << 40);
         c.conf.auditorKey = ZetherKeys.pub(XAUD, bls);
+        audUA = _uaOfKey(XAUD);
         tok = NormalZetherToken(
             factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zether-state")
         );
@@ -99,8 +102,12 @@ contract ZetherStateVectorsTest is ZetherFixture {
         uint64 c = uint64(tok.sendCounter(alice.ua));
         Tx memory t = _proveMulti(tok, alice, to, vs, aliceBal, _none(), mode);
         bytes32 ref = mode == ZetherTypes.TransferMode.HASH
-            ? tok.mtxConfidentialTransferCompact(_zMulti(t.payload, _none()), t.proof)
-            : tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), t.proof);
+            ? tok.mtxConfidentialTransferCompact(
+                _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+            )
+            : tok.mtxConfidentialTransfer(
+                _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+            );
         aliceBal -= vs[0] + vs[1];
         _push(name, ref, c, to, vs);
     }
@@ -140,6 +147,7 @@ contract ZetherStateVectorsTest is ZetherFixture {
     /// viewing key (`m/12381/60/1/8`, delay 0), then an audited single and an audited multi-recipient BUNDLE entry at epoch 1.
     function _buildEpochs() internal {
         NormalZetherToken t0 = tok;
+        bytes32 audUA0 = audUA;
         tok = tok2;
         _fund(tok, alice, 1000);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
@@ -160,6 +168,7 @@ contract ZetherStateVectorsTest is ZetherFixture {
         bytes32 uid = EnvKit.codeUidOf(address(tok));
         IGovernance(address(tok)).grantRole(GovernanceBits.AUDITOR, nid(address(this)), uid);
         tok.setAuditorKey(ZetherKeys.pub(XD, bls), 1, _auditorPop(tok, XD, 1), uid);
+        audUA = _uaOfKey(XD);
         v1[0] = 9;
         _pushE(
             "epoch 1: single alice->bob 9 audited (key m/12381/60/1/8)",
@@ -174,24 +183,70 @@ contract ZetherStateVectorsTest is ZetherFixture {
             _proveMulti(tok, alice, _two(bob, carol), _vs(3, 4), bal, _none(), ZetherTypes.TransferMode.BUNDLE);
         _pushE(
             "epoch 1: multi BUNDLE alice->[bob 3, carol 4] audited",
-            tok.mtxConfidentialTransfer(_zMulti(t.payload, _none()), t.proof),
+            tok.mtxConfidentialTransfer(
+                _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof
+            ),
             2,
             _two(bob, carol),
             _vs(3, 4),
             1
         );
+        _buildListed(uid, bal - 7);
         tok = t0;
+        audUA = audUA0;
+    }
+
+    /// ABS-0008 on `tok2`, whose shared auditor is now dave's key: the key of epoch 0 (`m/12381/60/0/8`) enrolled on the list
+    /// and alice's own auditor; a single entry with flag 0 (the UA word alone) and a multi-recipient BUNDLE one with flag 1
+    /// (both words). The auditor is then disabled: its entries still name it.
+    function _buildListed(bytes32 uid, uint256 bal) internal {
+        tok.enrolAuditorKey(ZetherKeys.pub(XAUD, bls), _listPop(tok, XAUD), uid);
+        tok.setUaAuditor(ZetherTypes.UA.unwrap(alice.ua), _uaOfKey(XAUD), uid);
+        _nameAuditor(XAUD, 0);
+        User[] memory one = new User[](1);
+        one[0] = bob;
+        uint256[] memory v1 = new uint256[](1);
+        v1[0] = 11;
+        _pushTo(
+            lents.push(),
+            "listed: single alice->bob 11 audited (key m/12381/60/0/8, flag 0)",
+            _direct(tok, _proveTransfer(tok, alice, bob, 11, bal, _none(), bytes32(0)), _none()),
+            3,
+            one,
+            v1
+        );
+        audCheck = 1;
+        Tx memory t =
+            _proveMulti(tok, alice, _two(bob, carol), _vs(5, 6), bal - 11, _none(), ZetherTypes.TransferMode.BUNDLE);
+        _pushTo(
+            lents.push(),
+            "listed: multi BUNDLE alice->[bob 5, carol 6] audited (flag 1)",
+            tok.mtxConfidentialTransfer(
+                _zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 1, t.proof
+            ),
+            4,
+            _two(bob, carol),
+            _vs(5, 6)
+        );
+        tok.disableAuditor(_uaOfKey(XAUD), uid);
+        (audKey, audCheck) = ("", 0);
     }
 
     function _pushE(string memory name, bytes32 ref, uint64 c, User[] memory to, uint256[] memory vs, uint32 epoch)
         internal
     {
-        Ent storage e = eents.push();
-        (e.name, e.ref, e.from, e.counter, e.amounts) = (name, ref, alice, c, vs);
+        _pushTo(eents.push(), name, ref, c, to, vs);
+        eepochs.push(epoch);
+    }
+
+    function _pushTo(Ent storage e, string memory name, bytes32 ref, uint64 c, User[] memory to, uint256[] memory vs)
+        internal
+    {
+        (e.name, e.ref, e.from) = (name, ref, alice);
+        (e.counter, e.amounts) = (c, vs);
         for (uint256 j; j < to.length; ++j) {
             e.to.push(ZetherTypes.UA.unwrap(to[j].ua));
         }
-        eepochs.push(epoch);
     }
 
     // ------------------------------------------------------------------ the rows
@@ -320,8 +375,10 @@ contract ZetherStateVectorsTest is ZetherFixture {
                 _bytesWords(es, true),
                 "], \"entryPtr\": ",
                 _hx32(ptrWord),
-                ", \"entryAuditorEpoch\": ",
+                ", \"entryAuditorMeta\": ",
                 _hx32(_load(uint256(keccak256(abi.encode(x.ref, ROOT + 17))))),
+                ", \"entryAuditorUA\": ",
+                _hx32(_load(uint256(keccak256(abi.encode(x.ref, ROOT + 24))))),
                 ","
             )
         );
@@ -398,8 +455,10 @@ contract ZetherStateVectorsTest is ZetherFixture {
         );
     }
 
-    /// The `epochs` section (set-auditor A3): `tok2`'s words (`modes` with `auditorEpoch` 1 at byte 22, the current key's words
-    /// at slot 5, epoch 0's key at `auditorKeys[0]`, slot 16) and its entries, each with its `entryAuditorEpoch` word.
+    /// The `epochs` section (set-auditor A3, ABS-0008): `tok2`'s words (`modes` with `auditorEpoch` 1 at byte 22 and
+    /// `auditorList` at byte 26, the current key's words at slot 5, epoch 0's key at `auditorKeys[0]`, slot 16, the listed
+    /// auditor's at `listedAuditors[UA].key`, slot 20) and its entries, the shared auditor's (`entries`) and the listed one's
+    /// (`listed`), each with its two auditor words.
     function _epochRows() internal {
         NormalZetherToken t0 = tok;
         tok = tok2;
@@ -413,6 +472,8 @@ contract ZetherStateVectorsTest is ZetherFixture {
                 _bytesWords(ROOT + 5, true),
                 "], \"auditorKeyWords0\": [",
                 _bytesWords(uint256(keccak256(abi.encode(uint256(0), ROOT + 16))), true),
+                "], \"auditorKeyWordsListed\": [",
+                _bytesWords(uint256(keccak256(abi.encode(_uaOfKey(XAUD), ROOT + 20))) + 1, true),
                 "],"
             )
         );
@@ -435,6 +496,10 @@ contract ZetherStateVectorsTest is ZetherFixture {
         for (uint256 i; i < eents.length; ++i) {
             _entry(eents[i], i + 1 == eents.length);
         }
+        _w("], \"listed\": [");
+        for (uint256 i; i < lents.length; ++i) {
+            _entry(lents[i], i + 1 == lents.length);
+        }
         _w("]}");
         tok = t0;
     }
@@ -445,10 +510,17 @@ contract ZetherStateVectorsTest is ZetherFixture {
         _buildEpochs();
         assertEq(
             uint256(vm.load(address(tok2), bytes32(uint256(keccak256(abi.encode(eents[1].ref, ROOT + 17)))))),
-            1,
-            "epoch row"
+            (1 << 40) | 1,
+            "the meta word: epoch 1, the shared auditor"
         );
         assertEq(tok2.auditorKeyOf(eents[0].ref), ZetherKeys.pub(XAUD, bls), "epoch 0's key");
+        for (uint256 i; i < 2; ++i) {
+            bytes32 r = lents[i].ref;
+            assertEq(vm.load(address(tok2), keccak256(abi.encode(r, ROOT + 24))), _uaOfKey(XAUD), "the UA word: listed");
+            assertEq(
+                uint256(vm.load(address(tok2), keccak256(abi.encode(r, ROOT + 17)))), i << 32, "the flag, not shared"
+            );
+        }
         assertEq(
             bytes32(ROOT),
             vm.parseJsonBytes32(
