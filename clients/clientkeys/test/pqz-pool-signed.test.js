@@ -17,6 +17,7 @@ import {
   POOL_SINK,
   pqzVerifyRequestId,
   pqzVerifyRequestAbi,
+  pqzRequestRowAbi,
   pqzVerifyRequestDigest,
 } from "../src/pqz-pool.js";
 import {
@@ -401,5 +402,36 @@ test("requestId and the ABI form of every entry", () => {
           assert.throws(() => pqzVerifyRequestDigest(domain, { cls, requestId, request }), refused, `${at} as ${cls}`);
       }
     }
+  }
+});
+
+/// VS-0032: a store's row in ABI, with a signed form and without; nothing in it but the request's own copies and an own signature.
+test("a store's row in ABI is the kept bytes, and a row that is not canonical is refused", () => {
+  const refused = { code: "Argument" };
+  for (const set of SETS) {
+    const rows = read(set, "typed-signer.json").verifyStoreRows;
+    assert.deepEqual(
+      rows.map((r) => [r.name, "signedForm" in r.row]),
+      [
+        ["mtxPoolDepositHidden", true],
+        ["mtxPoolDepositComplete", false],
+      ],
+    );
+    for (const { name, row, abiBytes, abiKeccak256 } of rows) {
+      const abi = pqzRequestRowAbi(row);
+      assert.deepEqual([abi.length, hex(keccak_256(abi))], [abiBytes, abiKeccak256], `${set} ${name}`);
+    }
+    const [{ row }, { row: other }] = rows;
+    const empty = { keyData: "0x", signature: "0x", members: [] };
+    for (const x of [
+      { ...row, v: 2 },
+      { ...row, verifier: `0x${"77".repeat(32)}` },
+      { ...row, expiresAt: "1" },
+      { ...row, more: 1 },
+      { ...row, signedForm: { ...row.signedForm, auth: empty } },
+      { ...row, signedForm: { envelope: row.signedForm.envelope } },
+      { ...other, signedForm: row.signedForm },
+    ])
+      assert.throws(() => pqzRequestRowAbi(x), refused);
   }
 });

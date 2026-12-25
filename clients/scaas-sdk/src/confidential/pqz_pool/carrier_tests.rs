@@ -55,7 +55,7 @@ fn row(q: &Quorum, e: &'static str, m: Option<&Value>) -> (Value, Life) {
     let f = sig_field(e).unwrap();
     let mut l = Life::with_auth(&a, &q.side, T, (f, auth), &q.admission(&[0])).unwrap();
     l.signed_form = m.map(|m| signed_form(e, m, &sig()).unwrap());
-    (serde_json::from_slice(&l.row()).unwrap(), l)
+    (serde_json::from_slice(&l.row(super::Encoding::Json).unwrap().0).unwrap(), l)
 }
 
 fn sig() -> Value {

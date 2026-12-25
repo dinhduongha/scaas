@@ -77,6 +77,7 @@ import {
   poolAspTree,
   pqzVerifyRequestId,
   pqzVerifyRequestAbi,
+  pqzRequestRowAbi,
   pqzVerifyRequestDigest,
   PQZ_VERIFY_ENTRIES,
   PQZ_WIRE_STRUCTS,
@@ -1882,7 +1883,8 @@ function custodyRows(set) {
 // authentication field, moved by every bound one; `verifyRefusals`, S6's list: a class and an id beside the ones that hold.
 // `verifyWire`, one row per entry of VS-0003's map, the request with its authentication: `requestId` and the length and keccak256
 // of its ABI form (VS-0007), every field another value, so the authentication's bytes are its layout alone; the last row,
-// `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074).
+// `mtxPoolDepositComplete/msig`, a step 2 with an authentication in an `msig`'s own form (CTR-UA-0074). `verifyStoreRows`: a store's
+// row in ABI (VS-0032), with its `signedForm` and without.
 const PURPOSE_VERIFY = "scaas.ua.purpose.pqz-verify-request.v1";
 const VERIFY_TIMES = { verdictValidUntil: "1800000420", expiresAt: "1800000240" };
 
@@ -2066,6 +2068,16 @@ function verifyRows(set) {
       abiKeccak256: hex(keccak_256(abi)),
     };
   });
+  // a store's row (VS-0032) of an operation in the signed form, and of a step 2, which has none
+  const store = ["mtxPoolDepositHidden", "mtxPoolDepositComplete"].map((name) => {
+    const { auth, request } = wire.find((r) => r.name === name);
+    const next = sampler();
+    const { v, verifier, expiresAt } = request;
+    const row = { v, verifier, expiresAt, request };
+    if (auth === "pqzAuth") row.signedForm = next("SignedForm");
+    const abi = pqzRequestRowAbi(row);
+    return { name, row, abiBytes: abi.length, abiKeccak256: hex(keccak_256(abi)) };
+  });
   return {
     verifyType: Object.keys(PQZ_VERIFY_TYPES).map((struct) => ({
       struct,
@@ -2076,6 +2088,7 @@ function verifyRows(set) {
     verifyIds: ids,
     verifyRefusals: refusals,
     verifyWire: wire,
+    verifyStoreRows: store,
   };
 }
 

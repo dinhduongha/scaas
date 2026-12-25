@@ -18,7 +18,7 @@ use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAns
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::{
-    assemble_verdict, pqz_request_abi, pqz_request_id, PqzPoolDomain,
+    assemble_verdict, pqz_request_abi, pqz_request_id, pqz_request_row_abi, PqzPoolDomain,
 };
 use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
@@ -262,7 +262,7 @@ pub(crate) fn times(
 pub(crate) struct AskedOf {
     pub ua: W,
     pub index: u16,
-    /// what it is asked in: ABI where its result fits no JSON answer (PQP-0098), at an endpoint alone, no store row
+    /// what it is asked in: ABI where its result fits no JSON answer (PQP-0098), at an endpoint or in a store row
     pub encoding: Encoding,
     /// the endpoint in turn
     endpoint: usize,
@@ -579,7 +579,8 @@ impl Life {
         true
     }
 
-    fn row(&self) -> Vec<u8> {
+    /// Its store row, in the encoding its signer answers in.
+    fn row(&self, e: Encoding) -> Result<(Vec<u8>, verify::Encoding), SdkError> {
         // VS-0032: the verifier and the expiry copied beside the request, so that a store can list and expire it
         let r = &self.request;
         let mut row =
@@ -587,7 +588,10 @@ impl Life {
         if let (Some(f), Some(o)) = (&self.signed_form, row.as_object_mut()) {
             o.insert("signedForm".into(), f.clone());
         }
-        row.to_string().into_bytes()
+        Ok(match e {
+            Encoding::Json => (row.to_string().into_bytes(), verify::Encoding::Json),
+            Encoding::Abi => (pqz_request_row_abi(&row)?, verify::Encoding::Abi),
+        })
     }
 
     /// Reads on as a carrier does: the request is on its way already, so nothing is put or posted before a signer says that it does not
@@ -631,14 +635,13 @@ impl Life {
             }
             let open = head < self.expires_at;
             let stores = paths.stores.get(&a.ua).map_or(&[][..], Vec::as_slice);
-            // no JSON row for a signer asked in ABI: its result would fit no JSON row either
-            let json = a.encoding == Encoding::Json;
-            if json && a.put_at.is_none() && open && a.state != State::Ended {
-                let row = self.row();
+            if a.put_at.is_none() && open && a.state != State::Ended {
                 let mut put = false;
-                for s in stores {
-                    let e = verify::Encoding::Json;
-                    put |= verify::put(s.as_ref(), &self.entry, &row, e).await.is_ok();
+                // a request the encoder refuses is refused below, at the endpoint
+                if let Ok((row, e)) = self.row(a.encoding) {
+                    for s in stores {
+                        put |= verify::put(s.as_ref(), &self.entry, &row, e).await.is_ok();
+                    }
                 }
                 if put {
                     self.set(i, |a| a.put_at = Some(head));
@@ -1089,8 +1092,6 @@ pub(crate) fn reach(
         Reach {
             ua: s.ua,
             path: store || paths.endpoints.contains_key(&s.ua),
-            // `scaas-ua` encodes a request, not a store's row of one
-            abi: paths.endpoints.contains_key(&s.ua),
             sig_max,
             request_max_secs,
             valid_max_secs,

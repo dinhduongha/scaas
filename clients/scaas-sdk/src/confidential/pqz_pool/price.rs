@@ -135,9 +135,6 @@ pub(crate) struct Reach {
     pub ua: [u8; 32],
     /// an endpoint or a store of it is configured
     pub path: bool,
-    /// it takes a request in ABI (VS-0007): an endpoint does; without it a signer whose result fits no JSON answer is not counted,
-    /// before anything is sent
-    pub abi: bool,
     pub sig_max: usize,
     pub request_max_secs: u64,
     pub valid_max_secs: u64,
@@ -202,8 +199,7 @@ pub(crate) fn counted(s: &Signer, member: bool, reach: &[Reach], a: &Asked) -> O
     if a.auth.iter().any(|n| *n > r.sig_max) || !timed {
         return None;
     }
-    let e = [Encoding::Json, Encoding::Abi].into_iter().find(fits)?;
-    (r.abi || e == Encoding::Json).then_some(e)
+    [Encoding::Json, Encoding::Abi].into_iter().find(fits)
 }
 
 /// The chain's figures a transaction is priced by, and its two limits.

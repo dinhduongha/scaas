@@ -16,7 +16,7 @@ use pqz_ffi::pqzl::{enc, keygen, Key};
 use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_key_hash, pqz_request_abi, pqz_request_id, sign_verify_request,
+    deposit_lines, pqz_key_hash, pqz_request_abi, pqz_request_id, pqz_request_row_abi, sign_verify_request,
     verify_request_typed_data, Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain,
     PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput,
     PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords,
@@ -306,6 +306,35 @@ fn own_signature_requests_have_an_id_and_an_abi_form() {
         }
     }
     assert_eq!(l.len(), 18);
+}
+
+/// VS-0032: a store's row in ABI, with a signed form and without; nothing in it but the request's own copies and an own signature.
+#[test]
+fn a_store_row_has_an_abi_form() {
+    let f = rows();
+    let l = list(&f, "verifyStoreRows");
+    for r in l {
+        let abi = pqz_request_row_abi(&r["row"]).unwrap();
+        assert_eq!(Some(abi.len() as u64), r["abiBytes"].as_u64(), "{}", r["name"]);
+        assert_eq!(keccak256(&abi), arr(&r["abiKeccak256"]), "{}", r["name"]);
+    }
+    assert_eq!(l.len(), 2);
+    let (row, other) = (&l[0]["row"], &l[1]["row"]);
+    let form = &row["signedForm"];
+    let none = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let with = |v: Value| merge(row.clone(), v);
+    for (what, x) in [
+        ("another version", with(json!({"v": 2}))),
+        ("another verifier", with(json!({"verifier": hx(&[0x77; 32])}))),
+        ("another expiry", with(json!({"expiresAt": "1"}))),
+        ("a field beside", with(json!({"more": 1}))),
+        ("no signature", with(json!({"signedForm": merge(form.clone(), json!({"auth": none}))}))),
+        ("no auth", with(json!({"signedForm": {"envelope": form["envelope"]}}))),
+        ("a field in the form", with(json!({"signedForm": merge(form.clone(), json!({"accHint": "0x"}))}))),
+        ("a step 2's", merge(other.clone(), json!({"signedForm": form}))),
+    ] {
+        assert_eq!(pqz_request_row_abi(&x), Err(Error::Argument), "{what}");
+    }
 }
 
 /// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113);

@@ -292,6 +292,59 @@ pub fn pqz_request_id(request: &Value) -> Result<[u8; 32]> {
 /// its named fields. It encodes; it checks no signature. `Argument` as [`pqz_request_id`], and for that authentication missing, empty
 /// or beside another, or of more than 16 slots at a level.
 pub fn pqz_request_abi(request: &Value) -> Result<Vec<u8>> {
+    Ok(whole(request)?.1)
+}
+
+/// VS-0032's row of a request in ABI (VS-0007's `RequestRowWire`), what a store takes as `application/x-scaas-pqzv-abi`: the JSON
+/// row's named fields, `{v, verifier, expiresAt, request}` and, of an operation in the signed form alone, `signedForm`. `Argument` as
+/// [`pqz_request_abi`], and for a copied field that is not the request's, a field beside these, a `signedForm` on an entry no
+/// `pqzAuth` authenticates or with an empty signature.
+pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
+    let o = row.as_object().ok_or(Error::Argument)?;
+    let of = |k: &str| o.get(k).ok_or(Error::Argument);
+    let r = of("request")?;
+    let (p, request) = whole(r)?;
+    let form = o.get("signedForm");
+    let word = |k: &str, ty: &str| {
+        let w = encode_atom(ty, Some(of(k)?))?;
+        (w == encode_atom(ty, r.get(k))?)
+            .then_some(w)
+            .ok_or(Error::Argument)
+    };
+    let head = [
+        word("v", "uint8")?,
+        word("verifier", "bytes32")?,
+        word("expiresAt", "uint64")?,
+    ];
+    if o.len() != 4 + usize::from(form.is_some()) {
+        return Err(Error::Argument);
+    }
+    let form = match form {
+        Some(f) if p.of.auth.field() == "pqzAuth" => {
+            let sig = abi_encode(&["UASig"], &[f.get("auth").ok_or(Error::Argument)?])?;
+            if sig.get(32..) == Some(&empty_sig()[..]) {
+                return Err(Error::Argument);
+            }
+            abi_encode(&["PqzRowSignedForm"], &[f])?
+        }
+        Some(_) => return Err(Error::Argument),
+        // every word 0 but the offset of the empty signature
+        None => [u64_word(32).to_vec(), vec![0; 8 * 32], u64_word(9 * 32).to_vec(), empty_sig()].concat(),
+    };
+    // both tuples without the offset of a lone dynamic value
+    let tuple = |b: &'_ [u8]| b.get(32..).map(<[u8]>::to_vec).ok_or(Error::InternalFault);
+    let (request, form) = (tuple(&request)?, tuple(&form)?);
+    let mut out = u64_word(32).to_vec();
+    out.extend(head.concat());
+    out.extend(u64_word(5 * 32));
+    out.extend(u64_word((5 * 32 + request.len()) as u64));
+    out.extend(request);
+    out.extend(form);
+    Ok(out)
+}
+
+/// A whole request's parts and its ABI form.
+fn whole(request: &Value) -> Result<(Parts<'_>, Vec<u8>)> {
     let p = Parts::of(request)?;
     let own = p.of.auth.field();
     if AUTH.iter().any(|n| *n != own && request.get(*n).is_some()) {
@@ -303,7 +356,8 @@ pub fn pqz_request_abi(request: &Value) -> Result<Vec<u8>> {
     if sig == empty_sig() {
         return Err(Error::Argument);
     }
-    p.wire(Some(sig))
+    let abi = p.wire(Some(sig))?;
+    Ok((p, abi))
 }
 
 /// The `PqzVerifyRequest` of `request` sent as class `class` under `request_id`, for a reader of one (never signed from here).

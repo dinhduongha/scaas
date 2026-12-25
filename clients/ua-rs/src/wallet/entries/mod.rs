@@ -208,7 +208,7 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
 /// `eip712`'s).
 #[cfg(feature = "pqz")]
-const POOL_ABI: [(&str, &str); 14] = [
+const POOL_ABI: [(&str, &str); 16] = [
     (
         "PqzPoolOutput",
         "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor",
@@ -226,6 +226,9 @@ const POOL_ABI: [(&str, &str); 14] = [
     ("PqzVerifyStepB", "PqzPoolWithdrawStepB b,PqzPoolOutput out"),
     ("PqzVerifyLink", "PqzPoolLinkOpen l,PqzPoolLink link"),
     ("PqzVerifyPayWithTax", "PqzPoolPayWithTax b,PqzPoolTaxOutput out"),
+    // VS-0032: a request row's `signedForm`, `MetaTxLib.UAEnvelope` in it
+    ("PqzRowEnvelope", "bytes32 from,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient"),
+    ("PqzRowSignedForm", "PqzRowEnvelope envelope,UASig auth"),
     ("PqzVerifyDisclose", "bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter"),
 ];
 

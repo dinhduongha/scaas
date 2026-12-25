@@ -1416,8 +1416,8 @@ async fn an_msig_verifier_is_read_by_its_accepted_slots() {
     assert_eq!(slots, [all[0].clone(), all[2].clone()]);
 }
 
-/// PQP-0098, VS-0007: a `webauthn-p256` signer, whose longest result fits no JSON answer, is counted where an endpoint takes its request in
-/// ABI, never by a store alone; it is then asked in ABI, and no store gets a row of it.
+/// PQP-0098, VS-0007: a `webauthn-p256` signer, whose longest result fits no JSON answer, is counted by an endpoint or by a store
+/// alone, and asked in ABI at each: the request's form at the endpoint, its row's in the store.
 #[tokio::test]
 async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
     let mut q = Quorum::new(1, &[1], 0, 1);
@@ -1443,7 +1443,7 @@ async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
         let r = reach(&q.side, p, |_| (7_856, 600, 600));
         super::super::price::counted(&q.side.verifier.signers()[0], true, &r, &asked)
     };
-    assert_eq!(count(&store), None);
+    assert_eq!(count(&store), Some(Encoding::Abi));
     assert_eq!(count(&both), Some(Encoding::Abi));
     let sig = json!({"keyData": "0x", "signature": hex(&[0x77; 65]), "members": []});
     let admitted = Admission {
@@ -1453,11 +1453,18 @@ async fn a_webauthn_signer_is_counted_and_asked_in_abi() {
     let times = t(at(12, 2, 0), at(12, 10, 0));
     let mut l = Life::with_auth(&about(), &q.side, times, ("requestSig", sig), &admitted).unwrap();
     q.round(&mut l, &both, NOON).await;
+    let r = &l.request;
+    let row = json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r});
+    let row = scaas_ua::facade::pqz_pool::pqz_request_row_abi(&row).unwrap();
+    assert_eq!(*shelf.put.lock().unwrap(), [row]);
+    // the store has it: its signer's endpoint after a minute alone
+    assert!(seen.lock().unwrap().is_empty());
+    q.round(&mut l, &both, NOON + 60).await;
     let abi = pqz_request_abi(&l.request).unwrap();
     let sent = seen.lock().unwrap()[0].clone();
     assert_eq!(sent.0, "POST /v1/pqz-verify");
     assert_eq!(sent.1, String::from_utf8_lossy(&abi));
-    assert!(shelf.put.lock().unwrap().is_empty());
+    assert_eq!(shelf.put.lock().unwrap().len(), 1);
 }
 
 #[path = "carrier_tests.rs"]
