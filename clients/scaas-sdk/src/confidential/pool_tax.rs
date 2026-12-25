@@ -273,7 +273,7 @@ impl ZetherAnonTaxPay {
 }
 
 /// The attempts of the payment so far: every one of its rows as the chain has it now, and the group a further one joins while an
-/// earlier may still land, its record `k` lost or not. `PaymentLanded`; `Argument`: a gateway read a job of it `dead`.
+/// earlier may still land, its record `k` lost or not. `PaymentLanded`.
 async fn earlier(
     sdk: &Arc<Sdk>,
     k: Option<&Record>,
@@ -296,21 +296,47 @@ async fn earlier(
     if let (Some(why), Some(k)) = (reported.map(str::to_owned).or(said), k) {
         k.report(sdk, &tries.rows, &why).await?;
     }
-    if g.live().next().is_none() {
-        return Ok(None);
-    }
-    g.open()?;
-    Ok(Some(g))
+    let live = g.live().next().is_some();
+    Ok(live.then_some(g))
+}
+
+/// The review of a payment that cannot be built now while attempts of it may land: which, and the last block of each. Its word
+/// confirms no build.
+fn waiting(g: &Group) -> Result<ZetherTaxReview, SdkError> {
+    let of = g.live().map(|(x, ..)| {
+        let until = x.pool.as_ref().map_or(0, |p| p.until);
+        format!("{} until block {until}", x.op)
+    });
+    let v = format!("still able to land: {}", of.collect::<Vec<_>>().join(", "));
+    let mut fields = vec![own("warning.live", v)];
+    fields.extend(attempts(g)?);
+    Ok(ZetherTaxReview {
+        confirm: shown(&fields, &[])?,
+        fields,
+        changes: vec![],
+    })
+}
+
+/// A line of each attempt of `g` that may still land: its relayer and its fee.
+fn attempts(g: &Group) -> Result<Vec<ReviewField>, SdkError> {
+    let of = |x: &state::Row| {
+        let paid = x.pool.as_ref().and_then(|p| p.paid.as_ref());
+        let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
+        let v = format!("still able to land: relayer {relayer}, fee {fee}");
+        Ok(own(&format!("live.{}", attempt(x).map_or(0, |a| a.n)), v))
+    };
+    g.live().map(|(x, ..)| of(x)).collect()
 }
 
 /// The payment as `r` asks for it. `fresh`: the refresh rule may ask a node about the seller; otherwise only what the kept
-/// record already holds is used, and `TaxReadUnconfirmed` says it does not hold it.
+/// record already holds is used, and `TaxReadUnconfirmed` says it does not hold it. `Ok(Err(…))`: of a review alone, what is shown
+/// of a payment that cannot be built now and may still land.
 async fn plan(
     at: &At<'_>,
     r: &ZetherAnonTaxPay,
     fresh: bool,
     reported: Option<&str>,
-) -> Result<Plan, SdkError> {
+) -> Result<Result<Plan, ZetherTaxReview>, SdkError> {
     super::pool_srs::ready()?;
     let sdk = at.sdk;
     if r.payment.is_empty()
@@ -341,7 +367,10 @@ async fn plan(
         final_block(&chain_profile),
     )
     .await?;
-    let doors = tax_doors(sdk, at.chain, &at.token).await?;
+    let doors = match tax_doors(sdk, at.chain, &at.token).await {
+        Err(SdkError::SubmitPathNone) => vec![],
+        doors => doors?,
+    };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let name = pay_name(&set, &r.payment)?;
     let (mut slot, held) = Slot::load(place, name).await?;
@@ -350,6 +379,12 @@ async fn plan(
     let group = earlier(sdk, held.as_ref(), &tries, reported).await?;
     // as that look at the chain left them
     let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
+    if doors.is_empty() {
+        return match &group {
+            Some(g) if fresh => Ok(Err(waiting(g)?)),
+            _ => Err(SdkError::SubmitPathNone),
+        };
+    }
     let known = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;
     tries.keeps(held.as_ref(), known)?;
     let ask = r.ask(seller, &doors, held.as_ref())?;
@@ -389,7 +424,19 @@ async fn plan(
         return Err(SdkError::LaneCommitted);
     }
     let free = |source: &str| group.as_ref().is_none_or(|g| g.free(source, &head));
-    let (door, counted, leg) = door(doors, r, &k.read, leg, free)?;
+    let door = match &group {
+        // a gateway read a job of it dead: no further attempt joins these
+        Some(g) if g.open().is_err() => Err(SdkError::LaneCommitted),
+        _ => door(doors, r, &k.read, leg, free),
+    };
+    let (door, counted, leg) = match (door, &group) {
+        (Ok(d), _) => d,
+        (
+            Err(SdkError::LaneCommitted | SdkError::NoFreeRelayer | SdkError::SubmitPathNone),
+            Some(g),
+        ) if fresh => return Ok(Err(waiting(g)?)),
+        (Err(e), _) => return Err(e),
+    };
     let mut own_notes = live.openings.into_iter();
     let mut own_notes = own_notes.by_ref().filter(|(o, _)| o.get("kept").is_some());
     let ((opening, v), None) = (
@@ -516,18 +563,11 @@ async fn plan(
             ),
         ));
     }
-    for (x, ..) in group.iter().flat_map(Group::live) {
-        let (n, paid) = (attempt(x).map_or(0, |a| a.n), x.pool.as_ref());
-        let (relayer, fee) = paid
-            .and_then(|p| p.paid.clone())
-            .ok_or(SdkError::Internal)?;
-        fields.push(own(
-            &format!("live.{n}"),
-            format!("still able to land: relayer {relayer}, fee {fee}"),
-        ));
+    if let Some(g) = &group {
+        fields.extend(attempts(g)?);
     }
     let confirm = shown(&fields, &k.changes())?;
-    Ok(Plan {
+    Ok(Ok(Plan {
         payment: of.payment(reference),
         h: h2,
         ua,
@@ -551,7 +591,7 @@ async fn plan(
         slot: (slot.name, slot.was),
         past: tries.past,
         hidden: hidden.is_some(),
-    })
+    }))
 }
 
 /// The pool's columns of the form: which of the hidden circuits, the change's delivery and how the token discloses.
@@ -619,7 +659,8 @@ impl super::Confidential {
     /// and keeps it sealed; a later one asks nothing about the seller but where that rule asks for a new read. `reported`: a
     /// refusal a gateway gave that its job does not say. A `warning.deposits` line: the wallet waits for the person before it
     /// goes on. That call's refusals; the withdraw's ([`Self::zether_anon_withdraw`]); `SubmitPathNone`: no gateway takes the
-    /// entry, or none names the account a hidden fee would be paid to; `NoFreeRelayer`: each holds an attempt of it;
+    /// entry, or none names the account a hidden fee would be paid to; one whose attempts may still land and that no gateway can
+    /// be given now is shown by these alone (`warning.live`, each with its last block), under a word no build takes;
     /// `LaneCommitted` for another note or another reference than those of an attempt that may still land, and where one from a
     /// balance may.
     pub async fn zether_anon_tax_review(
@@ -632,7 +673,10 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let at = At::of(&sdk, &r.scan.chain, &r.scan.token)?;
-                let p = Box::pin(plan(&at, &r, true, reported.as_deref())).await?;
+                let p = match Box::pin(plan(&at, &r, true, reported.as_deref())).await? {
+                    Ok(p) => p,
+                    Err(waits) => return Ok(waits),
+                };
                 p.fits(&at)?;
                 Ok(ZetherTaxReview {
                     changes: p.record.changes(),
@@ -647,6 +691,7 @@ impl super::Confidential {
     /// for its gateway once every read is made; `submit` sends it there, `Op::submit_linked` from the user's own account on the
     /// confirmation that names it. `TaxReadUnconfirmed`: what would be built is not what was shown, or a new read is due: review
     /// it again, nothing proven. A retry is the same two calls under the same id: it joins the attempts that may still land.
+    /// `NoFreeRelayer`: each gateway holds one; `LaneCommitted`: one of them read a job of it dead, so the attempts are waited for.
     /// That call's refusals.
     pub async fn zether_anon_tax_pay(
         &self,
@@ -659,6 +704,7 @@ impl super::Confidential {
             .spawn(async move {
                 let at = At::of(&sdk, &r.scan.chain, &r.scan.token)?;
                 let p = Box::pin(plan(&at, &r, false, None)).await?;
+                let p = p.map_err(|_| SdkError::Internal)?;
                 if p.confirm != confirm {
                     return Err(SdkError::TaxReadUnconfirmed);
                 }

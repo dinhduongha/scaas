@@ -270,8 +270,9 @@ impl super::Confidential {
     /// [`Self::pqz_tax_reread`] first.
     /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
     /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
-    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled. The names of the tax rule,
-    /// of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
+    /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled. `PaymentNonceSpent`: the
+    /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
+    /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
     /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
     pub async fn prepare_pqz_tax_payment(
         &self,
@@ -432,6 +433,10 @@ async fn before_proof(
     let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
     if past.landed() && !r.paid_confirmed {
         return Err(SdkError::PayIdPaid);
+    }
+    // its nonce is spent and no landing of it was seen: nobody can say that it was not paid
+    if past.spent() {
+        return Err(SdkError::PaymentNonceSpent);
     }
     let fresh = warnings.is_some();
     let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());

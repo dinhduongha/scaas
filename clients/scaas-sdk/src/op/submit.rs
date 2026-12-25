@@ -453,8 +453,7 @@ pub(crate) async fn committed(
     let (batch, nonce) = (batch.to_string(), nonce.to_string());
     for row in state::rows(sdk).await? {
         let held = CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e))
-            && !row.terminal()
-            && !row.pending()
+            && row.holds_nonce()
             && row.chain == chain
             && row.contract.eq_ignore_ascii_case(&contract)
             && row.from.eq_ignore_ascii_case(&from)
@@ -465,9 +464,9 @@ pub(crate) async fn committed(
             continue;
         }
         let op = Op { sdk: sdk.clone() };
-        if !op.state(row.op.clone()).await?.is_terminal() {
-            all.push(row);
-        }
+        op.state(row.op.clone()).await?;
+        let now = state::rows(sdk).await?.into_iter();
+        all.extend(now.filter(|r| r.op == row.op && r.holds_nonce()));
     }
     Ok(all)
 }

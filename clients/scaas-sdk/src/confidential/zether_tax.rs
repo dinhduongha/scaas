@@ -304,8 +304,8 @@ pub(super) struct Tries {
 impl Tries {
     /// The operations of the payment `name` on the route of the struct `route`, from the account `from` (`0x` hex; empty: from a
     /// note), `hidden` the set it is made in (none: a main one), each as the chain has it now. `PaymentLanded`: one of them
-    /// landed; `LaneCommitted`: one of the other route or of another account may still land, and what is built beside it could
-    /// land too.
+    /// landed; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not seen to land; `LaneCommitted`: one of
+    /// the other route or of another account may still land, and what is built beside it could land too.
     pub(super) async fn read(
         sdk: &Arc<Sdk>,
         name: &str,
@@ -322,6 +322,10 @@ impl Tries {
         let (mut rows, past) = state::rows_and_past(sdk, name, hidden).await?;
         if past.landed() {
             return Err(SdkError::PaymentLanded);
+        }
+        // a balance's nonce is spent and no landing of it was seen: nobody can say that it was not paid
+        if past.spent() {
+            return Err(SdkError::PaymentNonceSpent);
         }
         seen(&mut rows, hidden);
         let t = Tries {
@@ -735,10 +739,6 @@ async fn plan(
     if slot.foreign {
         return Err(SdkError::Argument);
     }
-    // as its rows would answer it, had they not been pruned
-    if tries.past.spent() {
-        return Err(SdkError::PaymentNonceSpent);
-    }
     if let (Some(why), Some(k)) = (reported, &held) {
         k.report(sdk, &tries.rows, why).await?;
         tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
@@ -790,7 +790,8 @@ impl super::Confidential {
     /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
     /// very values, a new read shows no other and nothing sent of the payment may still land; `PaymentLanded`, by either route;
     /// `LaneCommitted`: what was sent of it from a note may still land, or another reference than that of an operation that may;
-    /// `PaymentNonceSpent`: all that was sent of it is over and long gone; `PreparedStale`: another call changed the payment
+    /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
+    /// known; `PreparedStale`: another call changed the payment
     /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;
     /// `TokenUncatalogued`: no token with tax classes.
     pub async fn zether_tax_review(
@@ -866,10 +867,16 @@ async fn prepare(
     let batch = dec(&json!(r.batch))?;
     let key = handle(sdk, &r.seed, r.account)?;
     let (y, ua) = (key.1.y(), key.1.ua());
-    // ABS-0007: a payment built before is built on its own nonce
+    // ABS-0007: a payment built before is built on its own nonce, no other lane beside it
     // (one whose attempts are all past their deadline holds none: it is a first one again)
-    let earlier = match p.tries.own().filter(|x| x.state != "expired").last() {
-        Some(x) => Some(rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &[NAME]).await?),
+    let earlier = match p.tries.live().last() {
+        Some(x) => {
+            let e = rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &[NAME]).await;
+            Some(e.map_err(|e| match e {
+                SdkError::Argument => SdkError::LaneCommitted,
+                e => e,
+            })?)
+        }
         None => None,
     };
     state::room(sdk, state::row_room(p.form.calldata())).await?;

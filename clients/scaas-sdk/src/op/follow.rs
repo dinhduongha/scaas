@@ -496,7 +496,7 @@ async fn pool_state(
         let a = read(choice_now, from).await?;
         if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
             return Ok(OpState::InFlight {
-                detail: detail_of(&row.detail),
+                detail: tx_detail(pool, row, choice).await,
             });
         }
         let (s, block, hash) = a.value;
@@ -552,7 +552,7 @@ async fn pool_state(
         Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
         Ended::Expired => OpState::Expired { basis },
         Ended::Live => OpState::InFlight {
-            detail: detail_of(&row.detail),
+            detail: tx_detail(pool, row, choice).await,
         },
     })
 }

@@ -129,10 +129,12 @@ impl Row {
     }
 
     /// `landed`, or past its last chance to: its nonce spent by another, or its deadline read past by the time of a block.
-    /// `None`: undecided, a reverted one too.
+    /// `None`: undecided, a reverted one too. From the pool a record on chain shows that another call spent the note, which says
+    /// that this one never lands: it binds nothing, as an expired one.
     fn end(&self) -> Option<End> {
         match self.state.as_str() {
             "landed" => Some(End::Landed),
+            "consumed" if self.pool.is_some() => Some(End::Expired),
             "consumed" => Some(End::Consumed),
             "expired" => Some(End::Expired),
             _ => None,
@@ -143,6 +145,12 @@ impl Row {
     /// bytes may send them again.
     pub(crate) fn may_land(&self) -> bool {
         !self.pending() && self.end().is_none()
+    }
+
+    /// Whether it holds its lane's nonce (OPL-0005): past its commitment point, no chain fact ended it. One of a taxed payment that
+    /// a revert ended may land yet (OPL-0010).
+    pub(crate) fn holds_nonce(&self) -> bool {
+        self.may_land() && (self.payment.is_some() || !self.terminal())
     }
 
     /// Whether this is an operation of the taxed payment `name` that left the SDK, or may have.
@@ -233,10 +241,10 @@ struct State {
 /// How a pruned operation of a taxed payment ended; of several the last of these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub(crate) enum End {
-    /// its deadline passed
+    /// it spent nothing: its deadline passed, or another call spent its note
     #[serde(rename = "e")]
     Expired,
-    /// another operation spent its nonce, or its note
+    /// the nonce of a payment from a balance is spent and its own landing was not seen
     #[serde(rename = "c")]
     Consumed,
     #[serde(rename = "l")]
@@ -284,30 +292,33 @@ impl State {
     }
 }
 
-/// What the rows and the marks say of a taxed payment: its operations with whether each landed, and what the pruned ones came
-/// to. Two of them equal: no operation of the payment was sent, landed or pruned in between.
+/// What the rows and the stub say of a taxed payment: its operations, each with its state, and what the decided ones came to, the
+/// pruned ones too. Two of them equal: no operation of the payment was sent, ended or pruned in between.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Past {
-    ops: Vec<(String, bool)>,
+    ops: Vec<(String, String)>,
     ended: Option<End>,
 }
 
 impl Past {
-    fn of(name: &str, rows: &[Row], ended: Option<End>) -> Past {
+    fn of(name: &str, rows: &[Row], stub: Option<End>) -> Past {
         let ours = rows.iter().filter(|r| r.pays(name));
         Past {
-            ops: ours.map(|r| (r.op.clone(), r.state == "landed")).collect(),
-            ended,
+            ops: ours
+                .clone()
+                .map(|r| (r.op.clone(), r.state.clone()))
+                .collect(),
+            ended: ours.filter_map(Row::end).chain(stub).max(),
         }
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn landed(&self) -> bool {
-        self.ended == Some(End::Landed) || self.ops.iter().any(|(_, landed)| *landed)
+        self.ended == Some(End::Landed)
     }
 
-    /// The nonce or the note of one of its pruned operations went to another operation.
-    #[cfg(feature = "zether")]
+    /// The nonce of an operation of it from a balance is spent and none is seen to have landed.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn spent(&self) -> bool {
         self.ended == Some(End::Consumed)
     }
@@ -534,7 +545,7 @@ pub(crate) async fn refuse(sdk: &Sdk, row: &Row, why: &str) -> Result<(), SdkErr
 
 /// Whether each live operation among `ops` on the lane and nonce of `row`, `own` not counted, is one of `beside`, refused.
 pub(crate) fn alone(ops: &[Row], row: &Row, own: &str, beside: &[String]) -> bool {
-    let live = |r: &&Row| r.op != own && !r.terminal() && !r.pending() && r.same_nonce(row);
+    let live = |r: &&Row| r.op != own && r.holds_nonce() && r.same_nonce(row);
     let open = |r: &Row| beside.contains(&r.op) && super::rebuild::refused(r);
     ops.iter().filter(live).all(open)
 }
