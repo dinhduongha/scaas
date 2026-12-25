@@ -45,6 +45,8 @@ const CALLDATA: usize = 4 + 32 * 102;
 /// What is paid.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+// one is made for a call and read once; the bindings take no `Box`
+#[allow(clippy::large_enum_variant)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ZetherTaxPay {
     /// the caller's own amounts, in shielded units (decimal), in tax class `class`
