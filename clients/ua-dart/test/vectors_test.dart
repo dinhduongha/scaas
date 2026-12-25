@@ -62,8 +62,10 @@ List<MemberSig> _memberSigs(Uint8List blob) {
   ];
 }
 
-/// A KEM key of [n] bytes: the scheme byte, then zeros.
-Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)..[0] = scheme;
+/// A KEM key of [n] bytes: the scheme byte, zeros, 9 (a `pk_X` the public check admits, CTR-UA-0079).
+Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
+  ..[0] = scheme
+  ..[n - 1] = 9;
 
 Uint8List _utf8(String s) => Uint8List.fromList(utf8.encode(s));
 
@@ -543,6 +545,35 @@ void main() {
     }
   });
 
+  test('CTR-UA-0079: every admission row of pqchat/tree.json', () {
+    final a = (_load('../pqchat/tree.json') as Map)['admission'] as Map;
+    final (accepted, refused) = (a['accepted'] as List, a['refused'] as List);
+    expect(accepted.length >= 5 && refused.length >= 15, isTrue);
+    final u = Uint8List(32);
+    for (final r in accepted) {
+      expect(kemAdmission(_b(r['kemPk'])), isNull, reason: r['name']);
+      kemRecordDigest(u, BigInt.one, _b(r['kemPk']));
+      poolPaymentKemRecord({'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': r['kemPk']});
+    }
+    for (final r in refused) {
+      final pk = _b(r['kemPk']);
+      expect(kemAdmission(pk), r['error'], reason: r['name']);
+      final want = switch (r['error']) {
+        'wrong scheme byte' => 'UAKemScheme',
+        'wrong length' => 'UAKemKeyLength',
+        _ => 'UAKemCheck',
+      };
+      expect(_err(() => kemRecordDigest(u, BigInt.one, pk)).code, want, reason: r['name']);
+      final record = {'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': r['kemPk']};
+      expect(_err(() => poolPaymentKemRecord(record)).code, want, reason: r['name']);
+    }
+    // no key at all: the length, as clientkeys and ua-rs
+    expect(
+      _err(() => poolPaymentKemRecord({'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': '0x'})).code,
+      'UAKemKeyLength',
+    );
+  });
+
   test('kem record', () {
     for (final r in (p['kemRecords'] as List).cast<Map>()) {
       final ua = _b(r['ua']), pk = _b(r['kemPk']), v = BigInt.from(r['version'] as int);
@@ -593,7 +624,7 @@ void main() {
     // known answer shared with ua-rs: pins the 8-byte version word
     expect(
       _hx(kemRecordDigest(u, (BigInt.one << 64) - BigInt.one, _kem(1601))),
-      '0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07',
+      '0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123',
     );
     expect(
       _hx(chainKeyHash(0x10000000007)),

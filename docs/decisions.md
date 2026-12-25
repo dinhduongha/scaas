@@ -815,6 +815,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-UA-0076](decisions/CTR-UA-0076.md) | `fndsa512-multi`: a Falcon-only group kind on one aggregate proof; the core and the precompile are built first | current | yes |
 | [CTR-UA-0077](decisions/CTR-UA-0077.md) | `fndsa512-multi`: a member's key is its own registry blob; the group's member list is pages of blob addresses in member-index order | current | yes |
 | [CTR-UA-0078](decisions/CTR-UA-0078.md) | The registry carries PQZ rotation lists | current | yes |
+| [CTR-UA-0079](decisions/CTR-UA-0079.md) | The registry admits a KEM key by the public key check: FIPS 203 §7.2 and the X25519 rule | current | yes |
 
 ## 25. Contracts — Post-quantum Zether
 

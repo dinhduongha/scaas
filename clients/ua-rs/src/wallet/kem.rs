@@ -32,7 +32,6 @@ type Ek = ml_kem::EncapsulationKey<MlKem1024>;
 const EK: usize = 1568;
 const DK: usize = 3168;
 const SEED: usize = 96;
-const KEM_PK_LEN: usize = 1 + EK + 32;
 const LABEL: &[u8] = b"scaas.kem.1";
 const SALT: &[u8] = b"scaas.ua.kem.v1";
 
@@ -83,19 +82,6 @@ pub fn x25519(k: &[u8; 32], u: &[u8; 32]) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(MontgomeryPoint(*u).mul_clamped(*k).to_bytes())
 }
 
-/// FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q, of a
-/// 1,568-byte `ek`.
-pub fn ek_modulus_ok(ek: &[u8]) -> bool {
-    let lt_q = |c: &[u8]| match c {
-        [a, b, c] => {
-            (u16::from(*a) | u16::from(*b & 15) << 8) < 3329
-                && (u16::from(*b >> 4) | u16::from(*c) << 4) < 3329
-        }
-        _ => false,
-    };
-    ek.len() == EK && ek.get(..1536).is_some_and(|t| t.chunks(3).all(lt_q))
-}
-
 /// FIPS 203 §7.3 decapsulation-key check of an expanded `dk`: its length, and `H(dk[384k : 768k + 32]) == dk[768k + 32 :
 /// 768k + 64]`.
 pub fn dk_check_ok(dk: &[u8]) -> bool {
@@ -124,23 +110,20 @@ fn combine(ss_m: &[u8], ss_x: &[u8; 32], e: &[u8; 32], pk_x: &[u8]) -> Zeroizing
 }
 
 pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encapsulated> {
-    if kem_pk.first() != Some(&1) || kem_pk.len() != KEM_PK_LEN {
+    if crate::ua_portable::kem_admission(kem_pk).is_some() {
         return Err(Error::KemCheck);
     }
     let (ek, pk_x) = kem_pk
         .get(1..)
         .and_then(|b| b.split_at_checked(EK))
         .ok_or(Error::KemCheck)?;
-    if !ek_modulus_ok(ek) {
-        return Err(Error::KemCheck);
-    }
     // the crate runs the same type and modulus checks (FIPS 203 §7.2) again
     let ek = Ek::new(&ml_kem::Key::<Ek>::try_from(ek).map_err(|_| Error::KemCheck)?)
         .map_err(|_| Error::KemCheck)?;
     let pk_x: &[u8; 32] = pk_x.try_into().map_err(|_| Error::KemCheck)?;
     let ss_x = x25519(e, pk_x);
     if *ss_x == [0; 32] {
-        return Err(Error::KemCheck); // a small-order pk_X
+        return Err(Error::KemCheck); // a small-order pk_X, refused above already
     }
     let big_e = MontgomeryPoint::mul_base_clamped(*e).to_bytes();
     let m = Zeroizing::new(ml_kem::B32::from(*m));
@@ -945,12 +928,18 @@ impl KemRecord {
 }
 
 /// The key of `(ua, version)` if its registry record `rec` authenticates it: the check of `tree_public::kem_record_key`, in every
-/// wallet build (MOK-0005 seals a share only to a key that passed it).
+/// wallet build (MOK-0005 seals a share only to a key that passed it). `None`: it does not; `KemCheck`: the key fails the public
+/// check a record of it runs (CTR-UA-0079).
 #[cfg(feature = "wallet")]
 #[cfg_attr(not(any(feature = "app-core", feature = "pqz")), allow(dead_code))]
-pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Option<Vec<u8>> {
+pub(crate) fn stored_kem_key(
+    ua: &[u8; 32],
+    version: u64,
+    rec: &KemRecord,
+) -> Result<Option<Vec<u8>>> {
+    use crate::{ua_portable, UAError};
     let none = |_: [u8; 32]| None;
-    let ok = match rec {
+    let checked = match rec {
         KemRecord::Version {
             kind,
             key_data,
@@ -958,8 +947,7 @@ pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Op
             sig,
         } => {
             // version 0 is the registration's: `KemVersion` there
-            crate::ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
-                .is_ok()
+            ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
         }
         KemRecord::Registration {
             kind,
@@ -973,15 +961,22 @@ pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Op
             } else {
                 crate::keccak256(kem_pk) == attrs.kem_pk_hash
             };
-            version == 0
+            if version == 0
                 && !kem_pk.is_empty()
                 && committed
                 && crate::derive_ua(*kind, key_data, false).ok() == Some(*ua)
-                && crate::ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
-                    .is_ok()
+            {
+                ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
+            } else {
+                Err(UAError::Unauthorized)
+            }
         }
     };
-    ok.then(|| rec.kem_pk().to_vec())
+    match checked {
+        Ok(()) => Ok(Some(rec.kem_pk().to_vec())),
+        Err(UAError::KemCheck) => Err(Error::KemCheck),
+        Err(_) => Ok(None),
+    }
 }
 
 /// Test-only entry points (feature `vectors`, never in a release build).

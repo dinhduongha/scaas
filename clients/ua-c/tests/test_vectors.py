@@ -31,7 +31,7 @@ KEM_PK = 1601  # scheme byte + key
 
 
 def kem(n, scheme=1):
-    return bytes([scheme]) + bytes(n - 1)
+    return bytes([scheme]) + bytes(n - 2) + b"\x09"
 
 
 class Kind(C.Structure):
@@ -611,8 +611,20 @@ class Vectors(unittest.TestCase):
         # (0, no key) = the zero record UAKemRecord{ua, 0, 0, 0} (TS-D2): checked on every registration row without a KEM key
         self.assertEqual(
             hx(out32(L.kem_record_digest, u, 2**64 - 1, kem(KEM_PK), KEM_PK)),
-            "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07",
+            "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123",
         )  # pins the 8-byte version word
+
+    def test_kem_admission(self):
+        """CTR-UA-0079: every ``admission`` row of pqchat/tree.json through the record digest."""
+        a = json.loads((VEC.parent / "pqchat" / "tree.json").read_text())["admission"]
+        self.assertGreaterEqual((len(a["accepted"]), len(a["refused"])), (5, 15))
+        u = bytes([1]) * 32
+        for r in a["accepted"]:
+            out32(L.kem_record_digest, u, 1, b(r["kemPk"]), len(b(r["kemPk"])))
+        for r in a["refused"]:
+            pk = b(r["kemPk"])
+            want = {"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}.get(r["error"], "UAKemCheck")
+            self.assertEqual(code_of(lambda: out32(L.kem_record_digest, u, 1, pk, len(pk))), want, r["name"])
 
     def test_pqz_key_record(self):
         regs = PV["registrations"]

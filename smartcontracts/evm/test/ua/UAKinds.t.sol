@@ -112,6 +112,22 @@ contract UAKindsTest is Test {
         this.nameOf(0x001a);
     }
 
+    /// Owner 2026-12-04: no derived kind pays for a native kind's comparison in `name()` (every derived `tag()` runs it).
+    function test_name_derivedKindsBeforeNative() public view {
+        uint256 worst;
+        uint256 best = type(uint256).max;
+        for (uint16 k = 1; k <= 0x0142; ++k) {
+            bool derived = UAKinds.isDerived(k) || k == UAKinds.PQZ_MLWE;
+            if (!derived && !UAKinds.isNative(k)) continue;
+            uint256 g = gasleft();
+            UAKinds.name(k);
+            g -= gasleft();
+            if (derived && g > worst) worst = g;
+            if (!derived && g < best) best = g;
+        }
+        assertLt(worst, best, "a derived kind behind a native one");
+    }
+
     function nameOf(uint16 kind) external pure returns (string memory) {
         return UAKinds.name(kind);
     }

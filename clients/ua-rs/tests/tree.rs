@@ -24,7 +24,7 @@ use scaas_ua::wallet::{
     pqchat, tree_public as tp, AppKeys, Error, ExternalKey, KemKeyPair, KeyRef, KeyUsage,
     SignRequest, Wallet,
 };
-use scaas_ua::{keccak256, ua_message, ua_of};
+use scaas_ua::{keccak256, ua_message, ua_of, UAError};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
@@ -1895,19 +1895,28 @@ fn tree_refusals_beside_twins() {
     };
     let d_rec = world.record(&add.ua, add.key_id);
     assert!(build(&keys, &mut h0, vec![(add.clone(), d_rec.clone())]).is_ok());
-    // bit 255 of pk_X set: X25519 ignores it (encapsulation alone would pass), the admission check refuses it (its registry
-    // record authenticates it: the admission is the check that refuses)
+    // bit 255 of pk_X set: X25519 ignores it (encapsulation alone would pass). No record of such a key can be signed or
+    // authenticated (CTR-UA-0079: `UAKemCheck` in the record's own digest): the build answers that refusal, `KemCheck`, not a
+    // record that is not authentic (`flipped` below)
     let mut bad = kd.kem_pk();
     *bad.last_mut().unwrap() |= 0x80;
     let bad_add = Add {
         kem_hash: keccak256(&bad),
         ..add.clone()
     };
-    let bad_rec = world.person(&add.ua).record(add.key_id, &bad);
-    assert!(matches!(
-        build(&keys, &mut h0, vec![(bad_add, bad_rec)]),
-        Err(Error::KemCheck)
-    ));
+    assert_eq!(
+        kem_record_message(MLDSA65, &add.ua, add.key_id, &bad),
+        Err(UAError::KemCheck)
+    );
+    let mut bad_rec = d_rec.clone();
+    let KemRecord::Version { kem_pk, .. } = &mut bad_rec else {
+        panic!("a versioned record")
+    };
+    *kem_pk = bad.clone();
+    assert_eq!(
+        code(build(&keys, &mut h0, vec![(bad_add, bad_rec)])),
+        "KemCheck"
+    );
     // the registry record check before an encapsulation (spec §8 step 5, codex-1), each refusal beside the twin above: an
     // added key whose record does not authenticate it (its signature flipped), an added key its record authenticates but the
     // Add's kemHash does not name (D's record of another device's key under D's Add)

@@ -164,9 +164,10 @@ Code, comments, commits and docs are in **English**. One rule, one place, linked
 BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry, a file `docs/decisions/<ID>.md` (`scripts/decisions_split.py` keeps the index `docs/decisions.md` in step). Research
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
-**Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
-one and the plans for L3 to L7, the node and the verifier service; Opus does inventories, fact-gathering research, the
-other plans from a settled spec, well-defined code fixes and code from a plan. The reviewer is never the
+**Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes specs and plans only: every spec, every plan,
+every fix or rewrite of one, and the text of a new or changed rule. Opus does the rest: inventories, fact-gathering
+research, well-defined code fixes, code from a plan, and **every doc edit that follows the code** (component docs, status tags, counts, renamed functions, runbooks):
+the agent that writes the code makes it in the same commit. The reviewer is never the
 writer (a fresh Fable agent; then Codex for cryptography). Plans state an interface's required properties and their tests,
 never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-0037](docs/decisions/ARCH-POS-0037.md)):
 one fresh agent, neither writer nor reporter, rules each P0–P2 in a one-line row (P3 unverified), then fixes.
