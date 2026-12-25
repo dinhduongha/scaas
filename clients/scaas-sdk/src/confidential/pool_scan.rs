@@ -7,14 +7,14 @@
 //! facade found stale (their positions now hold another leaf, or lie past the tree's end). UNAUDITED.
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::pool::{on_handle, on_handle_with, Door};
+use super::pool::{on_handle, on_handle_with, on_handles, Door};
 use super::pool_read::{Pages, SpendRow};
 use super::pool_store::Name;
 use crate::SdkError;
 use scaas_ua::facade::zether::ZetherKey;
-use scaas_ua::facade::zether_pool::cmd::{POOL_RUN_RECORDS, POOL_RUN_WORDS};
+use scaas_ua::facade::zether_pool::cmd::{PoolHandles, POOL_RUN_RECORDS, POOL_RUN_WORDS};
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
-use scaas_ua::wallet::{POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
+use scaas_ua::wallet::{PaymentKemKey, POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -144,15 +144,14 @@ type W = [u8; 32];
 
 /// A recovery's inputs beside the pages and the box (ZAP-0053's recovery as a wallet's; L3 Task 22's `poolRecover`): the
 /// UA's kind, its own public deposits (each nonce with its deposit's leaf index, rising), and the Zether-account words
-/// of its own transfers and credits (ZAP-0053 (1), (3)).
+/// of its own transfers (ZAP-0053 (1)).
 #[derive(Default)]
 pub(crate) struct Ctx<'a> {
     pub group: bool,
     pub public: &'a [(u64, u64)],
-    /// each own transfer to the sink with its deposit's leaf index, and each credit to the UA's key with its spend's
-    /// position in the pages (words requests of zether-prover `state`); none without the Zether key
+    /// each own transfer to the sink with its deposit's leaf index (words requests of zether-prover `state`); none without the
+    /// Zether key
     pub transfers: &'a [(u64, Value)],
-    pub credits: &'a [(usize, Value)],
     /// the UA's public Zether key, which parses those words where no Zether key is handed (a full view handle: the
     /// amounts stay `unknown`)
     pub y: Option<&'a [u8]>,
@@ -449,6 +448,8 @@ fn kept_of(r: &Value) -> Result<Vec<(u64, u8, String)>, SdkError> {
 pub(crate) struct Moved {
     pub line: Value,
     pub entry: Option<(u64, u8, String)>,
+    /// the taxed payment the spend made, recovered (`poolRecover`'s `paid`)
+    pub paid: Option<Value>,
 }
 
 /// The delivery records of the read that close around position `at` (ZAP-0053 (2) under `CREATOR`): the last one below
@@ -474,21 +475,27 @@ thread_local! {
     pub(crate) static ADVANCES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
+/// A spend record that matched a line's nullifier, with the words request of its taxed payment and that request's reader.
+pub(crate) type Spent<'a> = (&'a [W; 3], Option<&'a (String, Value)>);
+
 /// One line continued from its live opening `entry` alone (ZAP-0074's Change of 2026-12-22 (2)): handed the entry, the
-/// spend record that matched its nullifier (none: the entry checked against its leaf word), the leaf words named by
-/// index and, under `CREATOR`, the delivery records around the change. `None`: the entry's position holds another leaf.
+/// spend record that matched its nullifier (none: the entry checked against its leaf word) with a taxed payment's own records,
+/// the leaf words named by index and, under `CREATOR`, the delivery records around the change. `None`: the entry's position
+/// holds another leaf.
 pub(crate) fn advance<H: Door>(
     h: &H,
     pages: &Pages,
     versions: &[u64],
     last: Option<u64>,
     words: &[(u64, W)],
-    spend: Option<&[W; 3]>,
+    spend: Option<Spent<'_>>,
     entry: &str,
 ) -> Result<Option<Moved>, SdkError> {
     #[cfg(test)]
     ADVANCES.with(|n| n.set(n.get() + 1));
     let x = |w: &W| crate::text::hex(w);
+    let taxed = spend.and_then(|(_, t)| t);
+    let spend = spend.map(|(s, _)| s);
     let mut body = json!({
         "creator": pages.creator,
         "group": false,
@@ -498,10 +505,13 @@ pub(crate) fn advance<H: Door>(
         "spends": spend.iter().map(|[nf, r, m]| json!({"nf": x(nf), "record": x(r), "wMemo": x(m)})).collect::<Vec<_>>(),
         "publicNonces": 0,
         "transfers": [],
-        "credits": [],
+        "credits": taxed.iter().map(|(_, v)| v).collect::<Vec<_>>(),
         "versions": versions,
         "entries": [entry],
     });
+    if let Some((y, _)) = taxed {
+        super::set(&mut body, "zetherY", json!(y))?;
+    }
     if let Some([_, record, _]) = spend.filter(|_| pages.creator) {
         let (first, d) = around(pages, last, super::pool_read::change_index(record));
         let run = json!({"start": pages.next_index, "pages": [], "nextIndex": pages.next_index,
@@ -523,6 +533,7 @@ pub(crate) fn advance<H: Door>(
             .into_iter()
             .max_by_key(|(at, _, _)| *at)
             .filter(|_| live),
+        paid: list(&r, "paid")?.pop(),
     }))
 }
 
@@ -530,16 +541,18 @@ fn spend_json(s: &SpendRow) -> Value {
     json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
 }
 
-/// The received hidden credits of the read (ZAP-0053 (3)), in runs of their own, of no leaf page: anyone may pay the UA
-/// any number of them, so they never fill a page's run past its bound.
+/// The received hidden credits of the read (ZAP-0053 (3)) and the legs of its taxed payments that pay the UA (ZPX-0012), in runs
+/// of their own, of no leaf page: anyone may pay the UA any number of them, so they never fill a page's run past its bound. With
+/// `kem`, the UA's payment KEM key, the taxed payments' alone are given, each with its envelope opened.
 pub(crate) fn credits<H: Door>(
     h: &H,
-    zether: Option<&ZetherKey>,
+    (zether, kem): (Option<&ZetherKey>, Option<&PaymentKemKey>),
     pages: &Pages,
     ctx: &Ctx<'_>,
-) -> Result<Vec<Value>, SdkError> {
-    let mut out = vec![];
-    for c in ctx.credits.chunks(POOL_RUN_WORDS) {
+    of: &[(usize, Value)],
+) -> Result<(Vec<Value>, Vec<Value>), SdkError> {
+    let (mut out, mut taxed) = (vec![], vec![]);
+    for c in of.chunks(POOL_RUN_WORDS) {
         let spends: Vec<Value> = c
             .iter()
             .filter_map(|(i, _)| pages.spends.get(*i))
@@ -558,8 +571,14 @@ pub(crate) fn credits<H: Door>(
             "entries": [],
         });
         ctx.with_y(zether, &mut body)?;
-        let r = on_handle_with(h, zether, "poolRecover", &body)?;
+        let handles = PoolHandles {
+            zether,
+            payment_kem: kem,
+            ..PoolHandles::default()
+        };
+        let r = on_handles(h, &handles, "poolRecover", &body)?;
         out.extend(list(&r, "credits")?);
+        taxed.extend(list(&r, "taxed")?);
     }
-    Ok(out)
+    Ok((out, taxed))
 }

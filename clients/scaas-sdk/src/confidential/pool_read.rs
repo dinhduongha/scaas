@@ -40,7 +40,9 @@ use scaas_ua::facade::zether_pool::tree::{
 };
 use scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX;
 use std::collections::{BTreeMap, BTreeSet};
-use zether_prover::state::{LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, ROOT as ZETHER_ROOT};
+use zether_prover::state::{
+    LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, POOL_TAX_LAYOUT, ROOT as ZETHER_ROOT,
+};
 
 /// The Zether kinds of the factory record (R5), as the reading layer's.
 const ZETHER_KINDS: [u16; 4] = [2, 3, 10, 11];
@@ -134,10 +136,22 @@ const CREATOR_MEMO_LEN: usize = 49;
 pub(crate) const HIDDEN: u8 = 1;
 /// A spend record's kind of a hidden-amount withdraw, its credit in `poolCredits[nf]` (ZAP-0013).
 const KIND_CREDIT: u8 = 3;
+/// A taxed payment's, its credits in `poolTaxCredits[nf]` and its terms in `poolTaxRecords[nf]` (ZPX-0012).
+pub(crate) const KIND_TAX: u8 = 4;
+/// The token releases whose spend kinds this SDK follows (ZPX-0012), by the `version` of the factory's record: the factory's
+/// first release of each pool kind, and 0, a token made without one. A later release may write a kind this SDK would leave out
+/// of a balance.
+const RELEASES: [u64; 2] = [0, 1];
+
+/// The release `_rec[token]`'s word 1 names: after the class and the kind.
+fn release(rec: &W) -> u64 {
+    rec[20..28].iter().fold(0, |a, x| (a << 8) | u64::from(*x))
+}
 
 fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
     POOL_LAYOUT
         .iter()
+        .chain(POOL_TAX_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or(SdkError::Internal)
@@ -209,6 +223,148 @@ pub(crate) struct CreditWords {
     pub blob: Option<Vec<u8>>,
 }
 
+/// A kind-4 spend's records (ZPX-0012): `poolTaxCredits[nf]` and its pointer's code (one `R_w` a leg), the six words of
+/// `poolTaxRecords[nf]` and, on a pointer, the envelopes' code.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TaxedWords {
+    pub credit: (W, W),
+    pub record: Vec<u8>,
+    /// class and flags, payee, tax account, fee payee, `payId`, `splitMemo`
+    pub tax: [(W, W); 6],
+    pub envelopes: Option<Vec<u8>>,
+    /// by role: the recipient's payment KEM key at the envelope's version, in a wallet's read alone; none: not published
+    pub kems: [Option<Vec<u8>>; 2],
+}
+
+/// `poolTaxRecords[nf]`'s flags.
+const FEE_LEG: u8 = 1;
+const ENVELOPES: [u8; 2] = [4, 8];
+
+impl TaxedWords {
+    fn flags(&self) -> u8 {
+        self.tax[0].1[30]
+    }
+
+    /// Each envelope's recipient and payment KEM version, by role.
+    pub(crate) fn sealed(&self) -> [Option<(W, u64)>; 2] {
+        let data = self.envelopes.as_deref().and_then(|c| c.get(1..));
+        let mut left = data.unwrap_or_default().as_chunks::<SEALED_LEN>().0.iter();
+        let mut one = |flag: u8, to: W| {
+            let e = (self.flags() & flag != 0).then(|| left.next())??;
+            Some((to, u64::from_be_bytes(*e.last_chunk::<8>()?)))
+        };
+        let [_, (_, payee), (_, tax), ..] = self.tax;
+        [one(ENVELOPES[0], payee), one(ENVELOPES[1], tax)]
+    }
+
+    /// Whether they hold together: a leg a party, the envelopes the flags name.
+    fn whole(&self) -> bool {
+        let (class, flags) = (self.tax[0].1[31], self.flags());
+        let legs = 2 + usize::from(flags & FEE_LEG != 0);
+        let sealed = ENVELOPES.iter().filter(|f| flags & **f != 0).count();
+        let envelopes = match &self.envelopes {
+            Some(c) => sealed > 0 && c.len() == 1 + sealed * SEALED_LEN,
+            None => sealed == 0,
+        };
+        (1..=16).contains(&class) && flags < 16 && envelopes && self.record.len() == 1 + legs * LEG
+    }
+
+    /// Of every value that names the payment (ZPX-0012's landed predicate): the credit record's bytes, the tax record's
+    /// fields and the envelopes.
+    fn hash(&self) -> W {
+        let tax = self.tax.map(|(_, w)| w);
+        let envelopes = self.envelopes.as_deref().unwrap_or_default();
+        taxed_hash(
+            self.record.get(1..).unwrap_or_default(),
+            &tax,
+            envelopes.get(1..).unwrap_or_default(),
+        )
+    }
+}
+
+/// [`TaxedWords::hash`] of a build's own values; the pointer in the first word is the chain's.
+pub(crate) fn taxed_hash(record: &[u8], tax: &[W; 6], envelopes: &[u8]) -> W {
+    let mut tax = *tax;
+    tax[0][..30].fill(0);
+    let parts = [record, tax.as_flattened(), envelopes].map(scaas_ua::keccak256);
+    scaas_ua::keccak256(parts.as_flattened())
+}
+
+/// `R_w`'s bytes, five points; an envelope with its version.
+pub(crate) const Y_LEN: usize = 128;
+const LEG: usize = 5 * Y_LEN;
+const SEALED_LEN: usize = zether_prover::tax_build::ENVELOPE_LEN + 8;
+
+async fn taxed_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: Address,
+    nf: &W,
+) -> Result<TaxedWords, ReadError> {
+    let slot = |l: &str| slot_of(l, nf).map_err(|_| malformed(at, "layout"));
+    let s = slot("poolTaxCredits[V].pointer")?;
+    let w = word(pool, at, token, &s).await?;
+    let base = slot("poolTaxRecords[V].taxClass")?;
+    let mut tax = [([0; 32], [0; 32]); 6];
+    for (i, x) in (0..).zip(&mut tax) {
+        let s = add(&base, i);
+        *x = (s, word(pool, at, token, &s).await?);
+    }
+    // a record longer than any the contract writes is not read whole
+    let data = |ptr: &[u8], most: usize| {
+        let ptr = Address::from_slice(ptr);
+        async move {
+            match ptr.is_zero() {
+                true => Ok(None),
+                false => code_within(pool, at, ptr, 1 + most).await.map(Some),
+            }
+        }
+    };
+    let t = TaxedWords {
+        record: data(&w[12..], 3 * LEG).await?.unwrap_or_default(),
+        envelopes: data(&tax[0].1[10..30], 2 * SEALED_LEN).await?,
+        credit: (s, w),
+        tax,
+        kems: [None, None],
+    };
+    match t.whole() {
+        true => Ok(t),
+        false => Err(malformed(at, "a pool page short of its count")),
+    }
+}
+
+mod abi {
+    alloy::sol! {
+        struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
+    }
+}
+
+/// `ua`'s payment KEM key published as `version`; none: the registry has none. What a wallet re-opens with it says whether it
+/// is the envelope's own.
+async fn kem_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    reg: Address,
+    (ua, version): (W, u64),
+) -> Result<Option<Vec<u8>>, ReadError> {
+    let c = abi::paymentKemAtCall {
+        ua: ua.into(),
+        family: FAMILY as u8,
+        version,
+    };
+    match crate::line::view_at(pool, at, reg, c).await {
+        Ok(k) => {
+            let k = k.kem;
+            Ok(Some(
+                [&[k.scheme][..], &k.mlkemEk, k.x25519.as_slice()].concat(),
+            ))
+        }
+        Err(ReadError::Revert { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 impl CreditWords {
     /// `keccak256(R_w)`.
     fn hash(&self) -> W {
@@ -268,15 +424,14 @@ async fn link_at(
     token: Address,
     modes: &W,
     nf: &W,
-    credit: Option<&CreditWords>,
+    credited: Option<&W>,
 ) -> Result<LinkWords, ReadError> {
     let s = slot_of("auditorLinks[V].pointer", nf).map_err(|_| malformed(at, "layout"))?;
     let w = word(pool, at, token, &s).await?;
     let blob = pointed(pool, at, &w).await?;
-    // `keyEpoch` is at the same bytes of both records' first words; a credit's record is never empty
-    let credited = credit.filter(|c| c.blob.is_some() || c.record.len() > 1);
+    // `keyEpoch` is at the same bytes of the three records' first words
     let of = match w == [0; 32] {
-        true => credited.map(|c| &c.head.1[8..12]),
+        true => credited.map(|c| &c[8..12]),
         false => Some(&w[8..12]),
     };
     let key = match of {
@@ -435,8 +590,14 @@ struct Raw {
     deposit_count: u64,
 }
 
-/// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, and for an auditor its link.
-type SpendWords = ([W; 3], Option<CreditWords>, Option<LinkWords>);
+/// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, a taxed payment's records, and for an auditor
+/// its link.
+type SpendWords = (
+    [W; 3],
+    Option<CreditWords>,
+    Option<TaxedWords>,
+    Option<LinkWords>,
+);
 
 /// A UA's payment KEM versions of family 1, each with its key's hash.
 pub(crate) type Versions = BTreeMap<u64, W>;
@@ -464,6 +625,8 @@ enum Got {
     OtherPrefix,
     /// more versions than a scan takes: nothing read past the list's length
     ManyVersions,
+    /// a release of the token this SDK does not list: no page read
+    OtherRelease,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -595,6 +758,9 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
     // every reader alike, before anything is matched
     let short = || malformed(at, "a pool page short of its count");
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
+    if !RELEASES.contains(&release(&rec)) {
+        return Ok(Got::OtherRelease);
+    }
     let code = code_within(pool, at, p.token, CODE_MAX).await?;
     let env = scaas_ua::factory::clone_env(&code).map(|(_, env)| Address::from(env.registry));
     // before any page, and so before any trial (ZAP-0056's Change of 2026-12-23 (4))
@@ -811,7 +977,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         for (nf, rec) in heads.await? {
             // its record written with it, its change's leaf in this read's tree (kind 2, a ragequit, has none)
             if nf == [0; 32]
-                || !(1..=3).contains(&rec[31])
+                || !(1..=KIND_TAX).contains(&rec[31])
                 || (rec[31] != 2 && change_index(&rec) >= next)
             {
                 return Err(short());
@@ -832,11 +998,23 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
             } else {
                 None
             };
-            let link = match audit {
-                true => Some(link_at(pool, at, p.token, &zmodes, &nf, credit.as_ref()).await?),
+            // and every taxed payment's records
+            let taxed = match rec[31] == KIND_TAX {
+                true => Some(taxed_at(pool, at, p.token, &nf).await?),
                 false => None,
             };
-            Ok(([nf, rec, memo], credit, link))
+            let link = match audit {
+                true => {
+                    // a credit's record is never empty
+                    let c = credit.as_ref();
+                    let c = c.filter(|c| c.blob.is_some() || c.record.len() > 1);
+                    let epoch = taxed.as_ref().map(|t| &t.credit.1);
+                    let epoch = epoch.or(c.map(|c| &c.head.1));
+                    Some(link_at(pool, at, p.token, &zmodes, &nf, epoch).await?)
+                }
+                false => None,
+            };
+            Ok(([nf, rec, memo], credit, taxed, link))
         });
         for row in rows.await? {
             let change = row.0[1][31] != 2;
@@ -847,6 +1025,17 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         }
     }
     spends.truncate(settled);
+    // ZPX-0012: the payment KEM record of every envelope of these pages, in their order and then the role's, one call an
+    // envelope: whoever paid, whatever this wallet holds, a recipient named twice asked twice. Its keys are looked at after the
+    // last request of the scan
+    if let (Kind::Final, Some(reg)) = (p.kind, env) {
+        let taxed = || spends.iter().filter_map(|s: &SpendWords| s.2.as_ref());
+        let asked: Vec<(W, u64)> = taxed().flat_map(|t| t.sealed()).flatten().collect();
+        let mut keys = each(asked, |s| kem_at(pool, at, reg, s)).await?.into_iter();
+        for t in spends.iter_mut().filter_map(|s| s.2.as_mut()) {
+            t.kems = t.sealed().map(|s| s.and_then(|_| keys.next()?));
+        }
+    }
     let more = paused
         || leaf_end < next
         || ((final_read || mode == CHAIN_DERIVED) && deposit_to < deposit_count);
@@ -1076,7 +1265,7 @@ pub(crate) struct LookFrom {
 pub(crate) struct Change {
     pub leaf: W,
     pub w_memo: W,
-    /// a kind-3 record's: the hash of its `R_w`
+    /// a kind-3 record's: the hash of its `R_w`; a kind-4 one's: [`taxed_hash`]
     pub credit: Option<W>,
 }
 
@@ -1131,9 +1320,10 @@ pub(crate) async fn since(
     out.spends = each(spends, spend).await?;
     if let Some(deliveries) = deliveries {
         let change = |(nf, record): (W, W)| async move {
-            let credit = match record[31] == KIND_CREDIT {
-                true => Some(credit_at(pool, at, t, &nf).await?.hash()),
-                false => None,
+            let credit = match record[31] {
+                KIND_CREDIT => Some(credit_at(pool, at, t, &nf).await?.hash()),
+                KIND_TAX => Some(taxed_at(pool, at, t, &nf).await?.hash()),
+                _ => None,
             };
             Ok(Change {
                 leaf: w(slot_of("leaves[U]", &be(change_index(&record)))).await?,
@@ -1308,6 +1498,8 @@ pub(crate) struct SpendRow {
     pub w_memo: W,
     /// a hidden-amount withdraw's credit
     pub credit: Option<CreditWords>,
+    /// a taxed payment's records
+    pub taxed: Option<TaxedWords>,
     /// an auditor's read: its link
     pub link: Option<LinkWords>,
 }
@@ -1473,6 +1665,7 @@ impl<'a> Reader<'a> {
             Got::Run(r) => r,
             Got::OtherPrefix => return self.denied(),
             Got::ManyVersions => return Err(SdkError::Argument),
+            Got::OtherRelease => return Err(SdkError::PoolReleaseUnsupported),
         };
         self.pin = Some((number, hash.0));
         if new {
@@ -1528,7 +1721,8 @@ impl<'a> Reader<'a> {
     }
 
     /// The next run's pages, from `from` (the first one's: from the mark, if any). `ChainUnknown`; `Argument`: no factory in
-    /// the chain profile or a malformed address, a UA with more versions than a scan takes; `TokenUncatalogued`,
+    /// the chain profile or a malformed address, a UA with more versions than a scan takes; `PoolReleaseUnsupported`: a release
+    /// this SDK does not list, no page read; `TokenUncatalogued`,
     /// `ChainProfileMismatch` (R5, R2); a read the node's words do not hold together, or the pool's codes, as a failed read.
     /// `None`: nothing of the runs before counts, the read starts again with the same [`Sources`]: from the checkpoint with
     /// another source, or from position 0 ([`Sources::zero`]).
@@ -1612,11 +1806,12 @@ fn pages(
     let spends: Vec<SpendRow> = r
         .spends
         .into_iter()
-        .map(|([nf, record, w_memo], credit, link)| SpendRow {
+        .map(|([nf, record, w_memo], credit, taxed, link)| SpendRow {
             nf,
             record,
             w_memo,
             credit,
+            taxed,
             link,
         })
         .collect();

@@ -154,12 +154,21 @@ pub(crate) fn on_handle_with<H: Door>(
     cmd: &str,
     body: &Value,
 ) -> Result<Value, SdkError> {
-    let b = json_bytes(body)?;
     let handles = PoolHandles {
         zether,
         ..PoolHandles::default()
     };
-    let out = h.door(cmd, &b, &handles)?;
+    on_handles(h, &handles, cmd, body)
+}
+
+/// [`on_handle`] with the handles the command may use beside the pool's own.
+pub(crate) fn on_handles<H: Door>(
+    h: &H,
+    handles: &PoolHandles<'_>,
+    cmd: &str,
+    body: &Value,
+) -> Result<Value, SdkError> {
+    let out = h.door(cmd, &json_bytes(body)?, handles)?;
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
 

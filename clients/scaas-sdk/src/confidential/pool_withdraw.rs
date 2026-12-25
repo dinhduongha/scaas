@@ -763,6 +763,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
                 true => Some(delivery_hash(v("/entry/delivery")?)?),
                 false => None,
             },
+            taxed: false,
         },
         from: (
             b.now.kept.deposits.len() as u64,

@@ -281,6 +281,9 @@ own_codes! {
     TaxRefusalStands,
     /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
     RollOverNeeded,
+    /// a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+    /// pages is read and nothing is shown of it (ZPX-0012)
+    PoolReleaseUnsupported,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

@@ -4,10 +4,12 @@
 //! pool from position 0 with its own Zether key. Nothing is kept: no cursor, page or result, no wallet handle, no store
 //! access. The read is whole and checked before the key is used, and no request follows it, so what the chain's nodes see
 //! is the same for every auditor and every outcome. Each hidden deposit's copy is `zetherPoolDepositRead`'s, each spend's
-//! link and credit copy `zetherPoolLinkRead`'s, over the words read; a record those refuse (another auditor's epoch among
+//! link and credit copy `zetherPoolLinkRead`'s, a taxed payment's copies leg by leg (ZPX-0012), over the words read; a record those refuse (another auditor's epoch among
 //! them) stays at its position as `Refused`, its public fields shown, and the scan goes on. UNAUDITED.
-use super::pool_notes::{credit_words, location, transfer_words, words_json};
-use super::pool_read::{Cursor, DepositRow, LinkWords, Pages, Reader, Sources, SpendRow, HIDDEN};
+use super::pool_notes::{credit_words, location, taxed_words, transfer_words, words_json};
+use super::pool_read::{
+    Cursor, DepositRow, LinkWords, Pages, Reader, Sources, SpendRow, HIDDEN, KIND_TAX,
+};
 use super::words::{add, be, map_slot, W};
 use super::{handle, set, Confidential};
 use crate::text::hex;
@@ -44,10 +46,21 @@ pub enum ZetherAnonAuditAmount {
     Value { amount: String },
     /// the record has no copy for an auditor (never a 0)
     Absent,
+    /// a taxed payment's: its legs in order, the net, the tax and with a hidden fee that fee, each to its own account
+    Taxed { legs: Vec<ZetherAnonAuditLeg> },
     /// a copy above the device's bound
     AboveBound,
     /// not this auditor's record, or one whose words do not hold together: the reason is not told
     Refused,
+}
+
+/// One leg of a taxed payment as the auditor sees it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonAuditLeg {
+    /// the account it is paid to, `0x` + 64 hex
+    pub to: String,
+    pub amount: ZetherAnonAuditAmount,
 }
 
 /// A spend's auditor link.
@@ -81,7 +94,7 @@ pub struct ZetherAnonAuditDeposit {
 pub struct ZetherAnonAuditSpend {
     pub position: u64,
     pub nf: String,
-    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
     pub kind: u8,
     /// the token fee, decimal
     pub fee: String,
@@ -122,7 +135,8 @@ struct Read {
     block: u64,
     deposits: BTreeMap<u64, (ZetherAnonAuditDeposit, Option<Value>)>,
     labels: BTreeMap<u64, W>,
-    spends: Vec<(ZetherAnonAuditSpend, Value)>,
+    /// each with the words request of its link and, of a taxed payment, the one of its copies
+    spends: Vec<(ZetherAnonAuditSpend, Value, Option<Value>)>,
 }
 
 impl Read {
@@ -167,6 +181,18 @@ impl Read {
         let (Some(LinkWords { link, blob, key }), Some(credit)) = (&s.link, &s.credit) else {
             return Err(SdkError::Internal);
         };
+        let taxed = match &s.taxed {
+            Some(t) => {
+                let mut v = v.clone();
+                taxed_words(&mut v, &s.nf, t)?;
+                set(&mut v, "modes", json!(hex(&p.zether_modes)))?;
+                if let Some(k) = key {
+                    set(&mut v, "auditorKeyWords", words_json(k))?;
+                }
+                Some(v)
+            }
+            None => None,
+        };
         set(&mut v, "index", json!(i))?;
         let slot = map_slot(&be(i), &ns("spends[U]")?);
         set(&mut v, "spendWords", one(slot, s.nf))?;
@@ -189,7 +215,7 @@ impl Read {
                 kind,
                 fee: eight(&s.record, 11)?.to_string(),
                 payout: match kind {
-                    3 => ZetherAnonAuditAmount::Refused,
+                    3 | KIND_TAX => ZetherAnonAuditAmount::Refused,
                     _ => ZetherAnonAuditAmount::Public {
                         amount: eight(&s.record, 19)?.to_string(),
                     },
@@ -197,6 +223,7 @@ impl Read {
                 link: ZetherAnonAuditLink::Refused,
             },
             v,
+            taxed,
         ));
         Ok(())
     }
@@ -280,7 +307,18 @@ impl Confidential {
                     }
                     out.deposits.push(row);
                 }
-                for (mut row, w) in read.spends {
+                for (mut row, w, taxed) in read.spends {
+                    if let Some(w) = taxed {
+                        if let Some(c) = local(key.pool_taxed_copies(&w))? {
+                            let leg = |(to, c): (W, LinkCredit)| ZetherAnonAuditLeg {
+                                to: hex(&to),
+                                amount: amount(c),
+                            };
+                            row.payout = ZetherAnonAuditAmount::Taxed {
+                                legs: c.legs.into_iter().map(leg).collect(),
+                            };
+                        }
+                    }
                     if let Some(l) = local(key.pool_link_read(&w, &labels))? {
                         row.link = match l.link {
                             LinkLabel::Absent => ZetherAnonAuditLink::Absent,

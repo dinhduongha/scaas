@@ -33,7 +33,8 @@ use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
-    CreditWords, Cursor, HeadRoots, Pages, Reader, Sources, TransferWords, HIDDEN, RUN,
+    CreditWords, Cursor, HeadRoots, Pages, Reader, Sources, SpendRow, TaxedWords, TransferWords,
+    HIDDEN, KIND_TAX, RUN, Y_LEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -43,6 +44,8 @@ use super::pool_store::{
     commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, Checkpoint,
     Commit, Kept, Name, Scope, Shelf, Stored,
 };
+use super::ZetherTaxReceiver;
+use crate::tax::invoice::InvoiceReference;
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::{ZetherKey, USE_CONF};
@@ -125,6 +128,8 @@ enum Ask<'a> {
     },
     /// the roots at the head, for a proof over the notes the scan leaves
     Head,
+    /// every list from position 0, as a fresh wallet's scan
+    Replay,
 }
 
 /// What came of it.
@@ -146,6 +151,8 @@ struct On<'a, H> {
     key: Option<ZetherKey>,
     /// the UA's public Zether key: the key's, or on a full view handle the caller's
     y: Option<Vec<u8>>,
+    /// the open set whose payment KEM keys open the envelopes sealed to the UA; none on a view handle
+    set: Option<Arc<OpenSeed>>,
 }
 
 /// ZAP-0074's record type of a scan's checkpoint (the type encoding is the plan's).
@@ -249,6 +256,10 @@ pub struct ZetherAnonNotes {
     pub notes: Vec<ZetherAnonNote>,
     /// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
     pub credits: Vec<ZetherAnonCredit>,
+    /// the taxed payments that credit the UA's Zether account (ZPX-0012), read with that account's key as the hidden credits
+    pub taxed: Vec<ZetherAnonTaxCredit>,
+    /// the taxed payments made from these notes, by line
+    pub paid: Vec<ZetherAnonTaxPayment>,
     /// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
     /// limit, or of no root of the ASP's window); their evidence is taken as not held
     pub asp_refused: Vec<u32>,
@@ -272,6 +283,69 @@ pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
     pub nf: String,
     pub amount: ZetherAnonAmount,
+}
+
+/// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonTaxCredit {
+    /// the payment's nullifier, `0x` + 64 hex
+    pub nf: String,
+    pub receiver: ZetherTaxReceiver,
+    /// `unknown` without the Zether account's key
+    pub amount: ZetherAnonAmount,
+    pub payee: String,
+    pub tax_account: String,
+    /// the class of the payment's record, which the payer named
+    pub tax_class: u8,
+    pub pay_id: String,
+    /// out of the envelope sealed to this account; `None` without one it can open
+    pub reference: Option<InvoiceReference>,
+}
+
+/// A taxed payment made from a note of these lines.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonTaxPayment {
+    /// the line it was paid from
+    pub root: u64,
+    pub nf: String,
+    /// the net, the tax and the hidden fee together
+    pub total: ZetherAnonAmount,
+    /// the public fee
+    pub fee: String,
+    /// `None`: a note found after its spend was read (ZPX-0012); [`super::Confidential::zether_anon_replay`] recovers it
+    pub detail: Option<ZetherAnonTaxDetail>,
+}
+
+/// What its payer recovers of a taxed payment from the pool's pages and its seed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonTaxDetail {
+    pub nf: String,
+    pub payee: String,
+    pub tax_account: String,
+    pub fee_payee: Option<String>,
+    pub tax_class: u8,
+    pub pay_id: String,
+    pub net: ZetherAnonAmount,
+    pub tax: ZetherAnonAmount,
+    pub hidden_fee: ZetherAnonAmount,
+    /// what the envelopes to the payee and to the tax account hold
+    pub payee_reference: ZetherAnonTaxReference,
+    pub tax_reference: ZetherAnonTaxReference,
+}
+
+/// A sent envelope, opened again by its payer.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ZetherAnonTaxReference {
+    /// the payment has none
+    NoEnvelope,
+    /// it does not open again: its recipient's key of that version was not read, or is another
+    Unavailable,
+    Opened {
+        reference: InvoiceReference,
+    },
 }
 
 /// A scan or a notes read of one pool on a spend handle.
@@ -350,8 +424,17 @@ impl Line {
     }
 }
 
-/// A received credit as kept, keyed `credit-<nf>` beside the lines.
+/// A received credit as kept, keyed `credit-<nf>` beside the lines; a taxed payment's, received and made.
 const CREDIT: &str = "credit-";
+const TAX_IN: &str = "taxin-";
+const TAX_OUT: &str = "taxout-";
+
+fn nf_name(of: &str, nf: &str) -> Name {
+    Name::Record {
+        kind: LINE_RECORD,
+        key: format!("{of}{nf}"),
+    }
+}
 
 fn line_name(tier: Tier, root: u64) -> Name {
     Name::Record {
@@ -643,22 +726,118 @@ fn verify(
     Ok(())
 }
 
-/// Every kept credit of `of`, by its nullifier.
-async fn credits<H: Door>(
+/// Every record of `of` kept under the prefix `at` ([`CREDIT`], [`TAX_IN`], [`TAX_OUT`]), by its nullifier.
+async fn credits<H: Door, T: serde::de::DeserializeOwned>(
     of: &Stored<'_>,
     h: &H,
-) -> Result<BTreeMap<String, ZetherAnonCredit>, SdkError> {
+    at: &str,
+) -> Result<BTreeMap<String, T>, SdkError> {
     let mut out = BTreeMap::new();
     for n in of.names()? {
-        if matches!(&n, Name::Record { kind, key } if *kind == LINE_RECORD && key.starts_with(CREDIT))
-        {
+        let Name::Record {
+            kind: LINE_RECORD,
+            key,
+        } = &n
+        else {
+            continue;
+        };
+        if let Some(nf) = key.strip_prefix(at) {
             if let Some(sealed) = of.get(&n).await? {
-                let c: ZetherAnonCredit = open(h, LINE_RECORD, &sealed)?;
-                out.insert(c.nf.clone(), c);
+                out.insert(nf.to_owned(), open(h, LINE_RECORD, &sealed)?);
             }
         }
     }
     Ok(out)
+}
+
+/// The taxed payments of `lines`, each with what is kept of it in `made`.
+fn payments(
+    lines: &BTreeMap<u64, Line>,
+    made: &BTreeMap<String, ZetherAnonTaxDetail>,
+) -> Vec<ZetherAnonTaxPayment> {
+    let mut out = vec![];
+    for (root, l) in lines {
+        for s in spends(l).iter().filter(|s| *fld(s, "kind") == KIND_TAX) {
+            let nf = fld(s, "nf").as_str().unwrap_or_default().to_owned();
+            out.push(ZetherAnonTaxPayment {
+                root: *root,
+                detail: made.get(&nf).cloned(),
+                nf,
+                total: amount(fld(s, "w")),
+                fee: fld(s, "fee").as_u64().unwrap_or_default().to_string(),
+            });
+        }
+    }
+    out
+}
+
+fn text_of(v: &Value, k: &str) -> Result<String, SdkError> {
+    let t = fld(v, k).as_str().ok_or(SdkError::Internal)?;
+    Ok(t.to_owned())
+}
+
+fn class_of(v: &Value) -> Result<u8, SdkError> {
+    let c = fld(v, "taxClass").as_u64();
+    c.and_then(|c| u8::try_from(c).ok())
+        .ok_or(SdkError::Internal)
+}
+
+fn reference_of(v: &Value) -> Result<InvoiceReference, SdkError> {
+    Ok(InvoiceReference {
+        salt: text_of(v, "salt")?,
+        pay_no: text_of(v, "payNo")?,
+    })
+}
+
+/// `poolRecover`'s `paid` as shown.
+fn detail(v: &Value) -> Result<ZetherAnonTaxDetail, SdkError> {
+    let sent = |i: usize| {
+        let r = fld(v, "references").get(i).ok_or(SdkError::Internal)?;
+        Ok::<_, SdkError>(match r.as_str() {
+            Some("none") => ZetherAnonTaxReference::NoEnvelope,
+            Some(_) => ZetherAnonTaxReference::Unavailable,
+            None => ZetherAnonTaxReference::Opened {
+                reference: reference_of(r)?,
+            },
+        })
+    };
+    let part = |i: usize| amount(fld(v, "split").get(i).unwrap_or(&Value::Null));
+    Ok(ZetherAnonTaxDetail {
+        nf: text_of(v, "nf")?,
+        payee: text_of(v, "payee")?,
+        tax_account: text_of(v, "taxAccount")?,
+        fee_payee: fld(v, "feePayee").as_str().map(str::to_owned),
+        tax_class: class_of(v)?,
+        pay_id: text_of(v, "payId")?,
+        net: part(0),
+        tax: part(1),
+        hidden_fee: part(2),
+        payee_reference: sent(0)?,
+        tax_reference: sent(1)?,
+    })
+}
+
+/// `poolRecover`'s `taxed` as shown.
+fn leg(v: &Value) -> Result<ZetherAnonTaxCredit, SdkError> {
+    let reference = fld(v, "reference");
+    Ok(ZetherAnonTaxCredit {
+        nf: text_of(v, "nf")?,
+        receiver: match fld(v, "leg").as_u64() {
+            Some(0) => ZetherTaxReceiver::Payee,
+            Some(1) => ZetherTaxReceiver::TaxAccount,
+            Some(2) => ZetherTaxReceiver::FeePayee,
+            _ => return Err(SdkError::Internal),
+        },
+        amount: amount(fld(v, "amount")),
+        payee: text_of(v, "payee")?,
+        tax_account: text_of(v, "taxAccount")?,
+        tax_class: class_of(v)?,
+        pay_id: text_of(v, "payId")?,
+        reference: match reference.is_null() {
+            true => None,
+            false => Some(reference_of(reference)?),
+        },
+    })
 }
 
 /// The leaf an opening's text names.
@@ -728,8 +907,65 @@ pub(super) fn credit_words(v: &mut Value, c: &CreditWords) -> Result<(), SdkErro
     Ok(())
 }
 
+/// A taxed payment's records in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
+pub(super) fn taxed_words(v: &mut Value, nf: &W, t: &TaxedWords) -> Result<(), SdkError> {
+    let x = |b: &[u8]| crate::text::hex(b);
+    let blob = |w: &[u8], code: &[u8]| json!({"address": x(w), "code": x(code)});
+    super::set(v, "nf", json!(x(nf)))?;
+    super::set(v, "creditWords", words_json([&t.credit]))?;
+    super::set(v, "blob", blob(&t.credit.1[12..], &t.record))?;
+    super::set(v, "taxWords", words_json(&t.tax))?;
+    if let Some(code) = &t.envelopes {
+        super::set(v, "envelopeBlob", blob(&t.tax[0].1[10..30], code))?;
+    }
+    Ok(())
+}
+
 /// Credits' words requests, each with its spend's position in the pages.
 type Credits = Vec<(usize, Value)>;
+
+/// The taxed payments of the pages with a leg of `ua`'s, as [`Credits`], by the payment KEM version of the envelope sealed to it
+/// (none: without one). Of the same words as a hidden credit's: `ua`'s own key alone reads the amount.
+fn taxed_to(
+    ua: &W,
+    p: &Pages,
+    location: impl Fn() -> Result<Value, SdkError>,
+) -> Result<BTreeMap<Option<u64>, Credits>, SdkError> {
+    let mut out = BTreeMap::<_, Credits>::new();
+    for (i, s) in p.spends.iter().enumerate() {
+        let Some(t) = &s.taxed else {
+            continue;
+        };
+        if !t.tax.iter().skip(1).take(3).any(|(_, w)| w == ua) {
+            continue;
+        }
+        let version = t.sealed().into_iter().flatten().find(|(to, _)| to == ua);
+        let mut v = location()?;
+        taxed_words(&mut v, &s.nf, t)?;
+        out.entry(version.map(|(_, v)| v)).or_default().push((i, v));
+    }
+    Ok(out)
+}
+
+/// The words request of the payer's own taxed payment `s`, with the public key it names as its reader. The payer is no party of the
+/// record, and may have no Zether account: the reader is the payee, whose leg the line's walk gives to nobody.
+fn paid_words(
+    s: &SpendRow,
+    location: impl Fn(&W) -> Result<Value, SdkError>,
+) -> Result<Option<(String, Value)>, SdkError> {
+    let Some(t) = &s.taxed else {
+        return Ok(None);
+    };
+    let mut v = location(&t.tax[1].1)?;
+    taxed_words(&mut v, &s.nf, t)?;
+    for (k, key) in ["kemPkPayee", "kemPkTax"].iter().zip(&t.kems) {
+        if let Some(key) = key {
+            super::set(&mut v, k, json!(crate::text::hex(key)))?;
+        }
+    }
+    let y = t.record.get(1..1 + Y_LEN);
+    Ok(Some((crate::text::hex(y.ok_or(SdkError::Internal)?), v)))
+}
 
 /// The words requests (zether-prover `state`) of `ua`'s own transfers to the sink, one per own hidden deposit of the
 /// pages with its leaf index (ZAP-0053 (1)), and of the credits whose public receiver key is `y`, with their spend's
@@ -1479,6 +1715,7 @@ fn spending<'a>(
         token,
         y: key.as_ref().map(ZetherKey::y),
         key,
+        set: Some(set.clone()),
     })
 }
 
@@ -1523,6 +1760,7 @@ fn view<'a>(
         ua,
         token,
         key: None,
+        set: None,
     })
 }
 
@@ -1583,7 +1821,7 @@ async fn read<H: Door>(
     on: &On<'_, H>,
     ask: Option<Ask<'_>>,
 ) -> Result<(ZetherAnonNotes, Got), SdkError> {
-    let (mut src, mut fresh) = (Sources::default(), false);
+    let (mut src, mut fresh) = (Sources::default(), matches!(ask, Some(Ask::Replay)));
     loop {
         // on the heap: every caller's future holds it, moved by value on the stack
         let one = Box::pin(attempt(sdk, r, on, ask, fresh || src.zero, &mut src));
@@ -1667,6 +1905,7 @@ async fn attempt<H: Door>(
         token,
         key,
         y,
+        set,
     } = on;
     let of = stored(at).await?;
     let ckpt = checkpoint(on, &of)?;
@@ -1739,8 +1978,13 @@ async fn attempt<H: Door>(
     };
     let before = st.lines.clone();
     let mut paid = BTreeMap::new();
+    let (mut taxed, mut made) = (BTreeMap::new(), BTreeMap::new());
     match &start {
-        Some(_) => paid = credits(&of, *h).await?,
+        Some(_) => {
+            paid = credits(&of, *h, CREDIT).await?;
+            taxed = credits(&of, *h, TAX_IN).await?;
+            made = credits(&of, *h, TAX_OUT).await?;
+        }
         // read from 0: what the reread writes again goes, every other item stays
         None => st.gone.extend(
             stored
@@ -1834,19 +2078,21 @@ async fn attempt<H: Door>(
             }
         }
         // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
-        let (transfers, credited) = match y {
+        let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
+        let bits = (r.table_bits, r.bound_bits);
+        let location = |ua: &W| location(chain_id, chain_uid, token, ua, &p, bits);
+        let (transfers, credited, legs) = match y {
             Some(y) => {
-                let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
-                account_words(r, chain_id, chain_uid, token, ua, y, &p)?
+                let (t, c) = account_words(r, chain_id, chain_uid, token, ua, y, &p)?;
+                (t, c, taxed_to(ua, &p, || location(ua))?)
             }
-            None => (vec![], vec![]),
+            None => (vec![], vec![], BTreeMap::new()),
         };
         let public = public_nonces(chain_uid, token, ua, &p)?;
         let ctx = Ctx {
             group,
             public: &public,
             transfers: &transfers,
-            credits: &credited,
             y: y.as_deref(),
         };
         let old = p.deliveries.partition_point(|(at, _)| *at < first);
@@ -1962,7 +2208,7 @@ async fn attempt<H: Door>(
         let at = match asked {
             Some(Ask::Import(o)) => opening_leaf(o),
             Some(Ask::Resend { at, .. }) => Some(at),
-            Some(Ask::Head) | None => None,
+            Some(Ask::Head | Ask::Replay) | None => None,
         };
         let here = at.is_some_and(|at| (seen..p.next_index).contains(&at));
         match asked.take_if(|_| here) {
@@ -1988,7 +2234,7 @@ async fn attempt<H: Door>(
                 }
                 outcome = Got::Resent(out?);
             }
-            Some(Ask::Head) | None => {}
+            Some(Ask::Head | Ask::Replay) | None => {}
         }
 
         // --- the lines through the spend records ---
@@ -2019,8 +2265,19 @@ async fn attempt<H: Door>(
                 .flatten()
                 .filter_map(|at| Some((at, leaf(&kept, &p, at)?)))
                 .collect();
-            match advance(*h, &p, &versions, last, &words, Some(&rec), &text)? {
-                Some(m) => st.moved(root, &rec[0], i, m)?,
+            // a taxed payment's records are the pages' alone: below the checkpoint only its three words are kept, and none is read
+            // for a note found late (ZPX-0012)
+            let of = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
+            let of = of.map(|s| paid_words(s, location)).transpose()?.flatten();
+            let spend = Some((&rec, of.as_ref()));
+            match advance(*h, &p, &versions, last, &words, spend, &text)? {
+                Some(m) => {
+                    if let Some(d) = m.paid.as_ref().map(detail).transpose()? {
+                        st.write(nf_name(TAX_OUT, &d.nf), seal(*h, LINE_RECORD, &d)?);
+                        made.insert(d.nf.clone(), d);
+                    }
+                    st.moved(root, &rec[0], i, m)?
+                }
                 None if is_head(&n) => return Ok(Pass::Fresh),
                 None => st.stale(&n),
             }
@@ -2030,16 +2287,24 @@ async fn attempt<H: Door>(
             *floor = p.spend_count;
         }
 
-        for c in credits_of(*h, key.as_ref(), &p, &ctx)? {
+        for (version, of) in &legs {
+            let kem = match (set, version) {
+                (Some(s), Some(v)) => Some(s.wallet.payment_kem_key(*ua, 1, *v)?),
+                _ => None,
+            };
+            let (_, got) = credits_of(*h, (key.as_ref(), kem.as_ref()), &p, &ctx, of)?;
+            for c in &got {
+                let c = leg(c)?;
+                st.write(nf_name(TAX_IN, &c.nf), seal(*h, LINE_RECORD, &c)?);
+                taxed.insert(c.nf.clone(), c);
+            }
+        }
+        for c in credits_of(*h, (key.as_ref(), None), &p, &ctx, &credited)?.0 {
             let c = ZetherAnonCredit {
                 nf: fld(&c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
                 amount: amount(fld(&c, "w")),
             };
-            let name = Name::Record {
-                kind: LINE_RECORD,
-                key: format!("{CREDIT}{}", c.nf),
-            };
-            st.write(name, seal(*h, LINE_RECORD, &c)?);
+            st.write(nf_name(CREDIT, &c.nf), seal(*h, LINE_RECORD, &c)?);
             paid.insert(c.nf.clone(), c);
         }
         // the labels excluded as of this read (ZAP-0056 "Before showing"): the deposit records it holds, over the checkpoint's
@@ -2211,6 +2476,8 @@ async fn attempt<H: Door>(
             .map(|l| note(*tier, l, p.next_index))
             .collect(),
         credits: paid.into_values().collect(),
+        taxed: taxed.into_values().collect(),
+        paid: payments(&st.lines, &made),
         asp_refused,
     };
     Ok(Pass::Done(Box::new((notes, outcome))))
@@ -2385,6 +2652,8 @@ async fn notes_on<H: Door>(
             paused_until: None,
             notes: vec![],
             credits: vec![],
+            taxed: vec![],
+            paid: vec![],
             asp_refused: vec![],
         });
     };
@@ -2396,7 +2665,9 @@ async fn notes_on<H: Door>(
             .values()
             .map(|l| note(on.tier, l, c.next))
             .collect(),
-        credits: credits(&of, on.h).await?.into_values().collect(),
+        credits: credits(&of, on.h, CREDIT).await?.into_values().collect(),
+        taxed: credits(&of, on.h, TAX_IN).await?.into_values().collect(),
+        paid: payments(&st.lines, &credits(&of, on.h, TAX_OUT).await?),
         asp_refused: vec![],
     })
 }
@@ -2411,6 +2682,23 @@ impl super::Confidential {
     ) -> Result<ZetherAnonNotes, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk.spawn(async move { scan(&sdk, &req).await }).await
+    }
+
+    /// [`Self::zether_anon_scan`] of the whole pool from position 0, whatever the store holds: the read of a fresh wallet. It
+    /// recovers what a scan from a checkpoint leaves out, the details of a taxed payment whose note was found after its spend
+    /// was read ([`ZetherAnonTaxPayment::detail`], ZPX-0012). The same errors.
+    pub async fn zether_anon_replay(
+        &self,
+        req: ZetherAnonScanRequest,
+    ) -> Result<ZetherAnonNotes, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let (set, h, key) = own(&sdk, &req)?;
+                let on = spending(&sdk, &req, &set, &h, key)?;
+                Ok(read(&sdk, &req, &on, Some(Ask::Replay)).await?.0)
+            })
+            .await
     }
 
     /// Takes a replacement opening the payer resent off chain (ZAP-0054, ZAP-0077; `opening`: ZAP-0076's resend form as JSON

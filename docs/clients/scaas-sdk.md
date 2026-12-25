@@ -487,8 +487,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
   (ZTX-0004).
-- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); the same payment from the
-  pool; a landing against a real chain (CI's anvil job).
+- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); the same payment made from
+  the pool (its scan and recovery are in [CLI-SDK-0039](#CLI-SDK-0039)); a landing against a real chain (CI's anvil job).
 
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
@@ -578,6 +578,12 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
   Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet.
+- **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
+  each taxed payment made from the wallet's notes (the split, the parties, `payId` and what each envelope holds), `taxed` each
+  leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
+  every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
+  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
+  answers every leg. A token of a release this SDK does not list is refused before any page, `PoolReleaseUnsupported`.
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
   `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no

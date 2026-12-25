@@ -30,11 +30,13 @@ def ua(target, name):
 
 def forge(path, name):
     """One forge test at the default set, by its name in one file."""
-    return f"cd {EVM} && {CAPPED.replace('../../../', '../../')}forge test --match-path '{path}' --match-test '^{name}\\('"
+    return (
+        f"cd {EVM} && {CAPPED.replace('../../../', '../../')}forge test --match-path '{path}' --match-test '^{name}\\('"
+    )
 
 
 TASKS = {}
-ORDER = ["P1", "P2", "P3", "P5", "PC", "MR", "PD"]
+ORDER = ["P1", "P2", "P3", "P5", "PC", "MR", "PD", "P12"]
 DEFS = Path(__file__).parent / "mutants" / "zether-pool-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -740,7 +740,8 @@ fn amount_json(a: &PoolAmount) -> Value {
     }
 }
 
-fn recover_json(o: &RecoverOut) -> Value {
+/// `kem`: the UA's payment KEM key that opens the envelopes of its version among the taxed payments that pay it.
+fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
     let lines: Vec<Value> = o
         .lines
         .iter()
@@ -787,11 +788,17 @@ fn recover_json(o: &RecoverOut) -> Value {
         .taxed
         .iter()
         .map(|c| {
-            json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
+            let version = c.envelope.as_ref().map(|(v, _)| *v);
+            let opened = match kem.filter(|k| Some(k.version()) == version) {
+                Some(k) => k.open_pool_envelope(c)?,
+                None => None,
+            };
+            Ok(json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
                 "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|w| hx(&w)), "taxClass": c.tax_class,
-                "payId": hx(&c.pay_id), "envelope": c.envelope.as_ref().map(|(v, e)| json!({"kemVersion": v, "bytes": hx(e)}))})
+                "payId": hx(&c.pay_id), "envelope": c.envelope.as_ref().map(|(v, e)| json!({"kemVersion": v, "bytes": hx(e)})),
+                "reference": opened.map(|r| json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}))}))
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let reference = |r: &SentReference| match r {
         SentReference::NoEnvelope => json!("none"),
         SentReference::Unavailable => json!("unavailable"),
@@ -806,7 +813,9 @@ fn recover_json(o: &RecoverOut) -> Value {
                 "split": p.split.each_ref().map(amount_json), "references": p.references.each_ref().map(reference)})
         })
         .collect();
-    json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits, "taxed": taxed, "paid": paid})
+    Ok(
+        json!({"lines": lines, "kept": kept, "stale": o.stale, "credits": credits, "taxed": taxed, "paid": paid}),
+    )
 }
 
 fn export_json(e: &ViewKeyExport) -> Value {
@@ -1431,6 +1440,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
 
 fn recover_with(
     f: &F<'_>,
+    kem: Option<&PaymentKemKey>,
     run: impl FnOnce(&RecoverInput<'_>) -> Result<RecoverOut>,
 ) -> Result<String> {
     let e = entries(f)?;
@@ -1507,7 +1517,7 @@ fn recover_with(
         versions: &versions,
         entries: &e,
     })?;
-    Ok(recover_json(&o).to_string())
+    Ok(recover_json(&o, kem)?.to_string())
 }
 
 fn withdraw_auditor(v: Option<&Value>) -> Result<Option<([u8; 128], u64, bool)>> {
@@ -1596,7 +1606,9 @@ impl ZetherPoolSpend {
                     .collect();
                 json!({"resend": r.resend, "stale": stale})
             }
-            "poolRecover" => return recover_with(&f, |i| self.pool_recover(i, h.zether)),
+            "poolRecover" => {
+                return recover_with(&f, h.payment_kem, |i| self.pool_recover(i, h.zether))
+            }
             "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             "poolDepositPublic" => {
                 let a = f.obj(
@@ -1920,7 +1932,7 @@ impl ZetherPoolView<ViewFull> {
             return Ok(v.to_string());
         }
         let out = match name {
-            "poolRecover" => return recover_with(&f, |i| self.pool_recover(i)),
+            "poolRecover" => return recover_with(&f, None, |i| self.pool_recover(i)),
             "poolViewKeyExport" => export_json(&self.export_of(&f)?),
             _ => return Err(Error::Argument),
         };

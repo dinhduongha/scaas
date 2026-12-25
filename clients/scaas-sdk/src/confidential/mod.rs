@@ -46,6 +46,9 @@ pub(crate) mod pool_scan;
 /// Zether anonymity L4 Task 19: the reference string
 #[cfg(feature = "zether-anon")]
 pub mod pool_srs;
+/// zether-pool-tax P12, P13: the taxed payment from a note
+#[cfg(feature = "zether-anon")]
+pub mod pool_tax;
 /// Zether anonymity L4 Task 16: view keys
 #[cfg(feature = "zether-anon")]
 pub mod pool_view;
@@ -55,7 +58,8 @@ pub mod pool_withdraw;
 #[cfg(feature = "zether-anon")]
 pub use pool_notes::{
     ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonCredit, ZetherAnonExit, ZetherAnonNote,
-    ZetherAnonNoteState, ZetherAnonNotes, ZetherAnonScanRequest,
+    ZetherAnonNoteState, ZetherAnonNotes, ZetherAnonScanRequest, ZetherAnonTaxCredit,
+    ZetherAnonTaxDetail, ZetherAnonTaxPayment, ZetherAnonTaxReference,
 };
 /// Zether anonymity L4 Task 5: the pool's sealed records
 #[cfg(feature = "zether-anon")]

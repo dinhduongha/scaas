@@ -145,7 +145,8 @@ pub(crate) enum Ends {
     /// the ASP ring's slot of `seq`
     AspRoot { root: String, seq: u64 },
     /// the nullifier's record with every public field of this build; `amount`: a public payout's; `credit`: a hidden one's
-    /// `wMemo` and the hash of its `R_w`; `delivery`: an in-pool transfer's, the hash of its record's bytes
+    /// `wMemo` and the hash of its `R_w`, a taxed payment's (`taxed`) of all it writes (`pool_read::taxed_hash`); `delivery`: an
+    /// in-pool transfer's, the hash of its record's bytes
     Withdraw {
         nf: String,
         leaf: String,
@@ -153,6 +154,8 @@ pub(crate) enum Ends {
         amount: Option<u64>,
         credit: Option<(String, String)>,
         delivery: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        taxed: bool,
     },
 }
 
