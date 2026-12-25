@@ -8033,6 +8033,25 @@ mod tests {
         }
     }
 
+    /// CTR-UA-0079: the relayer refuses a KEM record whose key fails the public key check, also while the Soroban contract still
+    /// stores such a key; the control is the same row with its own key.
+    #[test]
+    fn an_inadmissible_kem_key_is_refused() {
+        let k = row("kemRecords", "fndsa512/v1");
+        let key_data = strip(&row("registrations", "fndsa512")["keyData"]);
+        let kind = k["kind"].as_u64().unwrap() as u16;
+        let check = |k: &Value| {
+            let w = ua_portable_write(&rec_op("set_kem_key", k, &NONE))
+                .unwrap()
+                .0;
+            ua_portable_check(&w, kind, &key_data, &|_| None)
+        };
+        assert_eq!(check(k), Ok(()));
+        let mut bad = k.clone();
+        bad["args"]["kem"]["x25519"] = json!(format!("0x{}", "00".repeat(32)));
+        assert_eq!(check(&bad), Err(UAError::KemCheck));
+    }
+
     // A real msig row's typed signatures are the bytes `check_*` takes, on `register` and on a KEM record.
     #[test]
     fn msig_row_converts_to_the_stored_bytes() {
