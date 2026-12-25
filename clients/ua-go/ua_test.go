@@ -981,7 +981,6 @@ func TestHolderRefusals(t *testing.T) {
 	}
 }
 
-// kemKey is n bytes: the scheme byte, then zeros.
 // CTR-UA-0079: every `admission` row of pqchat/tree.json, through the check and the record builder.
 func TestKemAdmission(t *testing.T) {
 	a := load(t, "../pqchat/tree.json")["admission"].(obj)
@@ -1005,6 +1004,7 @@ func TestKemAdmission(t *testing.T) {
 	}
 }
 
+// kemKey is n bytes: the scheme byte, zeros, 9.
 func kemKey(n int, scheme byte) []byte {
 	k := make([]byte, n)
 	k[0], k[n-1] = scheme, 9 // pk_X the public check admits (CTR-UA-0079)

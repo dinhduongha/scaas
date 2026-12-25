@@ -212,7 +212,10 @@ def pqz_seeds():
         qc("dec", {"ct": h(t)}),
         qc("dec", {"ct": h(t), "window": 3}),
         qc("proveRegister", {"proofSystemId": pqzl, "kind": 0x0131, "ua": h(bytes(range(32)))}),
-        qc("proveRegister", {"proofSystemId": pqzl, "kind": 0x0130, "ua": h(bytes(32)), "kemPk": "0x01" + "00" * 1599 + "09"}),
+        qc(
+            "proveRegister",
+            {"proofSystemId": pqzl, "kind": 0x0130, "ua": h(bytes(32)), "kemPk": "0x01" + "00" * 1599 + "09"},
+        ),
         qc("proveKeyRecord", {"proofSystemId": pqzl, "ua": h(bytes(range(32))), "version": 1}),
         qc(
             "rawProveTransfer",

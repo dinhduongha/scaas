@@ -35,7 +35,7 @@ String? errCode(void Function() f) {
 
 List rows(Map<String, dynamic> m, String k) => m[k] as List;
 
-/// A KEM key of [n] bytes: the scheme byte, then zeros.
+/// A KEM key of [n] bytes: the scheme byte, zeros, 9 (a `pk_X` the public check admits, CTR-UA-0079).
 Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
   ..[0] = scheme
   ..[n - 1] = 9;
