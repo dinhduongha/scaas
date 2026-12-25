@@ -11900,36 +11900,94 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// PTX-0040 "Never an oracle" (ARCH-POS-0013): two jobs equal in every public word get one decision whatever their fee
-    /// leg's ciphertexts and openings hold.
+    /// PTX-0040 "Never an oracle" (ARCH-POS-0013), through the lane: two jobs equal in every public word, each with its own
+    /// ciphertexts, sealed openings, memo, proof and signature, get one decision, at the quote (relayed) and one unit below it
+    /// (`RELAY_FEE_REFUSED`), and each relayed call carries its own job's bytes unchanged. The node checks neither proof nor opening
+    /// (the token and the verifier do), so the parts are test bytes, not a prover's: the test shows that nothing here depends on
+    /// them, not that the jobs would land.
     #[tokio::test]
     async fn tax_relay_ignores_opening() {
-        for floor in [1, 2] {
-            let a = tax_fee_job(floor);
-            let mut b = a.clone();
-            for k in [
-                "openingFeePayee",
-                "openingFeeAuditor",
-                "uFee",
-                "vFee",
-                "vFeeAuditor",
-            ] {
-                let x = &mut b["op"]["args"]["args"][k];
-                let flip = |v: &mut Value| {
-                    let s = v.as_str().unwrap().to_string();
-                    let n = if s.ends_with('0') { "1" } else { "0" };
-                    *v = json!(format!("{}{n}", &s[..s.len() - 1]));
-                };
-                match x {
-                    Value::Object(o) => o.values_mut().filter(|v| v.is_string()).for_each(flip),
-                    v => flip(v),
+        const SECRET: [&str; 15] = [
+            "uPay",
+            "vNet",
+            "vTax",
+            "vNetAuditor",
+            "vTaxAuditor",
+            "uFee",
+            "vFee",
+            "vFeeAuditor",
+            "sealedMemo",
+            "ownTag",
+            "openingPayee",
+            "openingTax",
+            "openingAuditor",
+            "openingFeePayee",
+            "openingFeeAuditor",
+        ];
+        /// Every byte of each hex string in `v` xored with `k`.
+        fn other(v: &mut Value, k: u8) {
+            match v {
+                Value::Object(o) => o.values_mut().for_each(|v| other(v, k)),
+                v => {
+                    let b = alloy::hex::decode(v.as_str().unwrap()).unwrap();
+                    let b: Vec<u8> = b.iter().map(|x| x ^ k).collect();
+                    *v = json!(format!("0x{}", alloy::hex::encode(b)));
                 }
             }
-            assert_ne!(a, b);
-            let r =
-                tax_decisions(tax_evm(U256::from(100), 0), &[a, b], converting("5/10"), 75).await;
-            assert_eq!(r[0], r[1], "floor {floor}");
-            assert_eq!(r[0].is_ok(), floor == 2);
+        }
+        let job = |floor: u64, k: u8| {
+            let mut j = tax_fee_job(floor);
+            let args = &mut j["op"]["args"];
+            SECRET.iter().for_each(|f| other(&mut args["args"][*f], k));
+            other(&mut args["proof"], k);
+            other(&mut j["op"]["auth"]["signature"], k);
+            j
+        };
+        let go = |j: Value| async move {
+            let (r, rpc) = outcomes(tax_evm(U256::from(1), 0), vec![j], |c| {
+                relay_params(c, &[converting("1")])
+            })
+            .await;
+            let e = rpc.lock().unwrap();
+            let quote = e
+                .gas
+                .first()
+                .map(|g| guard::relay_quote(*g, guard::fee_ceiling(e.fees[0]), 0));
+            (
+                r,
+                e.sent.iter().map(|x| x.2.clone()).collect::<Vec<_>>(),
+                quote,
+            )
+        };
+        let quote = go(job(u64::MAX, 0)).await.2.expect("relayed");
+        let quote = u64::try_from(quote).unwrap();
+        let row = crate::typed::testkit::row_of("UAPqzPayWithTax", "pqz");
+        for (floor, states) in [
+            (quote, &["signed", "broadcast"][..]),
+            (quote - 1, &["queued"][..]),
+        ] {
+            let (a, b) = (job(floor, 0x5a), job(floor, 0xa5));
+            let (ra, sent_a, _) = go(a.clone()).await;
+            let (rb, sent_b, _) = go(b.clone()).await;
+            assert_eq!(
+                (states_of(&ra), &ra),
+                (states.to_vec(), &rb),
+                "floor {floor}"
+            );
+            assert_eq!(sent_a.len(), states.len() - 1, "floor {floor}");
+            for (j, sent) in [(&a, &sent_a), (&b, &sent_b)] {
+                for data in sent {
+                    let vals = crate::typed::call_values(row, data).unwrap();
+                    for (ty, n) in [("PqzPayWithTaxArgs", "args"), ("bytes", "proof")] {
+                        assert_eq!(
+                            crate::typed::arg_of(row, &vals, n).map(|x| x.1),
+                            Some(crate::typed::parse(ty, &j["op"]["args"][n], n).unwrap()),
+                            "{n}: the job's own"
+                        );
+                    }
+                }
+            }
+            assert!(sent_a.is_empty() || sent_a != sent_b);
         }
     }
 
