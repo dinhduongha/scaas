@@ -107,9 +107,9 @@ impl Ask {
         };
         let lean = sdk.lean(chain).ok_or(SdkError::VerdictRefused)?;
         let (side, line) = read(sdk, chain, text("token")?).await?;
-        let (profile, chain_id, pool) = crate::op::evm(sdk, chain)?;
+        let (chain_profile, chain_id, pool) = crate::op::evm(sdk, chain)?;
         let (_, head) = crate::op::head(&pool).await?;
-        let uid: W = unhex(&profile.chain_uid)?
+        let uid: W = unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
         let mut kept: Kept = match pending.get("asked") {

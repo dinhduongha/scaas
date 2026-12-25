@@ -403,7 +403,7 @@ router's operation of a derived id alone. A confidential operation past
 its commitment point holds its lane and nonce until a chain fact ends it: another prepare there, but its own retry or a cancel of
 the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. An `imported` one holds it unread: `Op::follow_imported`,
 then `Op::state`, is the way out. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
-`Op::deadline` until when the operation may land (OPL-0008). A profile's export carries no row waiting for its verdict (OPL-0009).
+`Op::deadline` until when the operation may land (OPL-0008). A user profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
 SPECIFIED, not built: the authenticated request (the verifier service's VS-0001, carrying the operation's own

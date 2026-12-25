@@ -44,4 +44,10 @@ TASKS["F5"] = [
         sdk_test(_READ),
         "0: a token without a pool",
     ),
+    (
+        "auditor-word-without-a-list",
+        [("clients/scaas-sdk/src/confidential/pqz_tax.rs", "audited && super::pqz::auditor_list(&words.slot0)", "audited")],
+        sdk_test("--test confidential_tax tax_fit_before_the_proof"),
+        "tax_fit_before_the_proof",
+    ),
 ]
