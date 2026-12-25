@@ -19214,8 +19214,8 @@
       "structHash": "0xef9e8e0c6cc8670c8a8431a893a88aa6008ca8fd0b7c206e19494de7d8dadd7b"
     },
     "AuditorListConsent": {
-      "typeString": "AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)",
-      "typehash": "0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03",
+      "typeString": "AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)",
+      "typehash": "0x30c4858d0ba5000573165e457adb06088ff5df50a1141fea10cb642b2f2fe681",
       "on": [
         "NormalZetherToken",
         "WrappedZetherToken",
@@ -19255,6 +19255,10 @@
             "type": "bytes32"
           },
           {
+            "name": "keyVersion",
+            "type": "uint64"
+          },
+          {
             "name": "chainUid",
             "type": "bytes32"
           }
@@ -19270,14 +19274,15 @@
             "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
           },
           "domainSeparator": "0x4c864a5f89324cd2bfff9ec8d99ed9ef7bcba70d8eb3c47e2464baa3bba966f3",
-          "digest": "0x18bc4fd6f033845aa6d5a72048c678f9ab6890490e216fa78ade93d2f902671b",
-          "signature": "0xcc2b3ebc4ba1e89628d2bfc1364c1b72acce79c78f1c3d4bf3a04096e930e7002d20e67818db564b566a04b3ec1139403408b0c40adddbacbaa7a98f11f0c20f1b",
+          "digest": "0x573dbe0a2256e974e58025d04350673db9fb685978fd06e0cfe9bf13cf216b74",
+          "signature": "0x3cafb30cfdd918182ff9bc52ee35cf0a83057b548b6e1319322e64ccfdba9ef057a8e4074c9ca00b3951aa473c1b52035c24f2ce4fc1201399ae2565fedca3511c",
           "message": {
             "token": "0x5ca00000000000000000000000000000000000a2",
             "auditor": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+            "keyVersion": "0",
             "chainUid": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
           },
-          "structHash": "0x34dbafd626324a18f791d7fced219428c1951bc13477d6adc1759c2d3715b6c3"
+          "structHash": "0xead4e39b33504c65ea55408854a811e1946ac81a13a0c7ead94a47da4db045f8"
         },
         "pqz": {
           "domain": {
@@ -19288,22 +19293,24 @@
             "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
           },
           "domainSeparator": "0x4f03b657cd3a8ec2e49a50ab9270f6f85d8079c367aeb832d2a9b1b328c9c89f",
-          "digest": "0xd7c52bb708c0d489fff80246489895b95d50dc4fe3d2cfe3c95b0bc84b00791d",
-          "signature": "0x5b215b333f17150a449341891f00171dd709be7aeb365518bdd392e4e72afc440b21069fb01d87b1c3e3458ff8825a424da14e6cfc640dfd845ec3998dc880391c",
+          "digest": "0x34c6b625b019479b400c49be7d6ac94ef2c7618f847ca5135113800c66d37d4b",
+          "signature": "0x8d887deba1a6a4acdf3cf843a0ae500e8b5f8e136ba30c8818b3f62d6a2c84ac54aece060ff677ebce1e58a0cf7b5cbe893d2000ad9dc5a1a3284eea8492b2b31c",
           "message": {
             "token": "0x5ca00000000000000000000000000000000000a3",
             "auditor": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+            "keyVersion": "3",
             "chainUid": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
           },
-          "structHash": "0xf46a60301efb491e86e496f6c19d607857b7436c6d978b0416d0ce8bdec79e72"
+          "structHash": "0x7eaa5bee082e85e6f50f1b8afe112b9220899f7be2925851d33c693a01a8beb7"
         }
       },
       "message": {
         "token": "0x5ca00000000000000000000000000000000000a3",
         "auditor": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+        "keyVersion": "3",
         "chainUid": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
       },
-      "structHash": "0xf46a60301efb491e86e496f6c19d607857b7436c6d978b0416d0ce8bdec79e72"
+      "structHash": "0x7eaa5bee082e85e6f50f1b8afe112b9220899f7be2925851d33c693a01a8beb7"
     },
     "PqzAuth": {
       "typeString": "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)",

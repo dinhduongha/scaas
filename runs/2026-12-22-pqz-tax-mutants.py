@@ -81,6 +81,7 @@ ORDER += ["PC6", "PC6b", "PC6c"]  # Tasks PC1 to PC6
 ORDER += ["RH1"]  # the role-holder level (plan 2026-12-24-role-holder-level)
 ORDER += ["ABS1"]  # the auditor the sender names, PQZ (plan 2026-12-24-auditor-by-sender Task 1)
 ORDER += ["RV2"]  # the fixes of the pre-merge review of pqz-tax-contract
+ORDER += ["ACV"]  # the key version in the list consent (ABS-0006, review row A-1)
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -1857,7 +1857,7 @@ fn native_auditor_consent_signs_the_registry_form() {
         );
         // ABS-0006: the consent to a token's list signs in the same form, only under a check that names it
         if kind == "pqz" {
-            let m = serde_json::json!({"token": d["message"]["token"], "auditor": nat["ua"], "chainUid": dom["salt"]});
+            let m = serde_json::json!({"token": d["message"]["token"], "auditor": nat["ua"], "keyVersion": 1, "chainUid": dom["salt"]});
             let list = scaas_typed_data(
                 "AuditorListConsent",
                 dom["name"].as_str(),
@@ -1873,6 +1873,16 @@ fn native_auditor_consent_signs_the_registry_form() {
                 *op = "AuditorListConsent".into();
                 *message = list.to_value()["message"].clone();
             }
+            // a check of another key version than the data's
+            let mut other_version = as_list.clone();
+            if let Expect::Op { message, .. } = &mut other_version {
+                message["keyVersion"] = "2".into();
+            }
+            assert_eq!(
+                sign_auditor_consent_native(&n, &list, other_version, &reg).unwrap_err(),
+                Error::PolicyRefused,
+                "the key version"
+            );
             let l = sign_auditor_consent_native(&n, &list, as_list, &reg).unwrap();
             let bound = ua_auth_digest(
                 &reg,
