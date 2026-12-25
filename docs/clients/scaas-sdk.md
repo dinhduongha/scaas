@@ -489,21 +489,29 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
   that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
-  `TAX_READ_UNVERIFIED`. It is made once for a payment, under the caller's id `payment`, and kept with it in `sdk.state` (an
-  import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the UA's scope),
-  since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the seed, which
-  tells nothing of the id. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
+  `TAX_READ_UNVERIFIED`. It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
+  `sdk.state` (an import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the
+  UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
+  seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
   relayer), where the record is lost, and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers'
   accounts in the first read, and `read_with` other sellers, each asked the same in one order. What changed is in `changes` until it
   is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
 - **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)): its operations' rows say
   what became of it, for both routes and every account of the seed, and the record never does. One landed is `PaymentLanded`. While
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
-  route or another reference is `LaneCommitted`. A review whose record is lost carries `warning.record`, and one that follows a refusal
-  with nothing changed `warning.live`, the operations that may still land and until when; once none may, that is
-  `TaxRefusalStands`. A refusal a gateway or a relayer reports decides nothing by itself, and neither does a reverted transaction. A
-  prepare writes nothing: of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain decided it,
-  and leaves its name and how it ended. `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
+  route or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
+  since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
+  review whose record is lost carries `warning.record`. One that follows a refusal with nothing changed, or that no gateway can take
+  now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
+  (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
+  reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing: of two prepared, the `submit`
+  of the second is `PreparedStale`. A row goes only once the chain decided it, and leaves its name and how it ended; until then a
+  decided one is kept without its proof, ciphertexts and calldata.
+  `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
+- **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
+  (`other_store_payments`, in the answer of `import_words` and in `ImportReview::warnings`), and the app tells the user: what another
+  store sent is not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have
+  landed and to be past its deadline.
 - **Its limits.** With the whole of `sdk.state` lost, a payment from the balance has nothing left and its id is a new payment (one from
   the pool still has its record in the pool's store). The same id under another seed is another payment. A hidden set writes nothing
   about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, and
@@ -549,14 +557,24 @@ precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethe
 [PTX-0044](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0044); BUILT for a holder of a registry key by plan tasks
 E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `tests/confidential_tax*.rs`; UNAUDITED).
 - **The read.** Every rule word, class, account and key a payment is built from is read at one block, by one node the user or
-  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer. The first
-  read, `pqz_tax_fit`'s included, is kept with the payment; a rebuild after a refusal that named a changed value or may stand for
-  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which asks what the payment asks
-  now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
+  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer.
+  `pqz_tax_fit` is the payment's review: it makes the first read and keeps it, sealed, under a name keyed from the seed over the
+  payee and the caller's id; `prepare_pqz_tax_payment` takes that record alone and writes nothing (`TaxReadUnconfirmed` without
+  one). A rebuild after a refusal that named a changed value or may stand for
+  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which takes the signer, the id and
+  the payee, asks what the payment asks now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
   node learns and guarantee nothing.
 - **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee, the tax
-  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or may still land, by its id's rows or its reference, is `PayIdPaid` until confirmed, of two prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its proof ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010); the name on its rows is the id in clear until the PQZ pool's part 2 keys it); the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
+- **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)). A payment that landed, and
+  another one under the same reference that landed or may still, is `PayIdPaid` until the person confirms. A PQZ payment with an
+  operation that may still land, one whose simulation was refused included, waits for that operation's deadline, or its nonce is
+  cancelled and the payment is made under a new id: until then every prepare of it is `LaneCommitted`, confirmed or not, and the
+  review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen
+  is `PaymentNonceSpent`, whatever was confirmed. `warning.record` says that what an operation was built from was lost. Of two
+  prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its
+  proof.
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
   signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its

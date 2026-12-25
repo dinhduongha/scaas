@@ -1018,17 +1018,9 @@ async fn ztax_pending_record_reused() {
     t.review(&t.pay("b")).await.unwrap();
     assert_eq!(t.asked::<confTaxClassesCall>(), 2);
     let mut other = t.pay("a");
-    other.pay = ZetherTaxPay::Amounts {
-        payee: hex(&ua(RELAYER)),
-        net: "500".into(),
-        tax: "50".into(),
-        class: 1,
-    };
-    assert_eq!(
-        code(t.review(&other).await),
-        "Argument",
-        "one id, one payment"
-    );
+    other.token = format!("0x{}", "c2".repeat(20));
+    let other = code(t.review(&other).await);
+    assert_eq!(other, "Argument", "one id to one payee, one payment");
 }
 
 /// A fee payee the record does not hold: its key alone is asked for, shown and confirmed; one whose key cannot be read builds
@@ -2247,11 +2239,17 @@ async fn taxpay_full_store() {
     };
     let held = || {
         let v: Value = serde_json::from_slice(&t.store.items()["sdk.state"]).unwrap();
-        (v["ops"].clone(), v["tax"].clone())
+        (v["ops"].clone(), v["tax"].clone(), v["payments"].clone())
     };
+    // a stub of an earlier payment, and a row of no payment that is to be written
+    t.edit(|v| v["payments"] = json!({"zether:0a": "l"}));
+    let mut plain = state::row(&t.s, &op).await.unwrap();
+    (plain.op, plain.payment) = ("plain".into(), None);
+    plain.calldata = "0".repeat(10_000);
     let before = held();
     fill(10_000);
     assert_eq!(code(t.prepare(&r, &v.confirm).await), "StateFull");
+    assert_eq!(code(state::put(&t.s, &plain).await), "StateFull");
     assert_eq!((held(), t.sends()), (before.clone(), 1));
     t.edit(|v| v["cursors"] = json!({}));
     let p = t.prepare(&r, &v.confirm).await.unwrap();
@@ -2556,4 +2554,39 @@ async fn taxpay_decided_row_is_small() {
         let k = t.kept("a").await.unwrap().unwrap();
         assert_eq!(k.rows(std::slice::from_ref(&x)).len(), 1, "of the record");
     }
+}
+
+/// OPL-0010, limit (iv): the guarantee is one store's. Another one restored from the words knows nothing of what the first sent, which
+/// the person is told there, and holds its own payments as the first does.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_guarantee_is_per_store() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    t.submit(t.both(&r).await.unwrap()).await;
+    let store = MemoryStore::new();
+    let s = open(t.chain_profile.clone(), store.clone()).await;
+    let import = ImportWords {
+        label: "main".into(),
+        words: sec(REPO),
+        vault_passphrase: sec(PASS),
+    };
+    let told = s.vault().import_words(import).await.unwrap();
+    assert_eq!(told.warnings, [crate::OTHER_STORE]);
+    let held = s.vault().seed(told.id.clone()).await.unwrap();
+    assert!(held.warnings.is_empty(), "said once");
+    let other = T {
+        s,
+        seed: told.id,
+        nodes: t.nodes.clone(),
+        store,
+        chain_profile: t.chain_profile.clone(),
+    };
+    assert!(state::rows(&other.s).await.unwrap().is_empty());
+    let r = other.pay("a");
+    other.submit(other.both(&r).await.unwrap()).await;
+    let mut lane = r.clone();
+    lane.batch = "1".into();
+    let v = other.review(&lane).await.unwrap();
+    let built = other.prepare(&lane, &v.confirm).await;
+    assert_eq!(code(built), "LaneCommitted", "its own payment binds");
 }

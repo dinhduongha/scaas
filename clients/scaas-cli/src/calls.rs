@@ -1220,6 +1220,7 @@ calls! { cx;
     };
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
+    "import-review warnings" "ImportReview::warnings" {review: H<Arc<ImportReview>>} => named("warnings", review.0.warnings());
     "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
     "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
     "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
@@ -1309,6 +1310,7 @@ pub const NO_PROFILE: &[&str] = &[
     "profile import",
     "import-review name",
     "import-review hidden",
+    "import-review warnings",
     "import-review settings",
     "import-review seeds",
     "import-review accounts",

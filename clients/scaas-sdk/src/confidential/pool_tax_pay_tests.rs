@@ -1796,6 +1796,20 @@ async fn taxpay_consumed_two_meanings() {
     }
 }
 
+/// OPL-0010, 4: a note's payment whose row is pruned answers what the row did, by either route.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_retry_after_prune() {
+    for (end, want) in [("landed", "PaymentLanded"), ("expired", "Ok")] {
+        let s = S::both_routes().await;
+        let (a, b) = (s.note(V).await, s.note(V).await);
+        let op = s.t.d.send(&s.both(&s.ask("a", a)).await.unwrap()).await;
+        assert_eq!(code(s.both(&s.ask("a", b)).await), "LaneCommitted");
+        s.ended_long_ago(&op, end).await;
+        assert_eq!(code(s.both(&s.ask("a", b)).await), want);
+        assert_eq!(code(s.balance_review(&s.balance("a")).await), want);
+    }
+}
+
 /// OPL-0010, 3 and 4: with no room for its row a note's payment is refused before its proof; one the item took no more at its submit
 /// leaves its record written and is submitted again as it is once there is room. Another record in its place still makes it stale.
 #[tokio::test(flavor = "multi_thread")]

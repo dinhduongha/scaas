@@ -186,6 +186,11 @@ impl ImportReview {
         self.review.hidden()
     }
 
+    /// What the user is told before the import: [`crate::OTHER_STORE`], of any export.
+    pub fn warnings(&self) -> Vec<String> {
+        vec![crate::OTHER_STORE.into()]
+    }
+
     /// Every setting with its item id; the kept ones marked (credential references are never listed).
     pub fn settings(&self) -> Vec<ReviewItem> {
         self.review.settings()

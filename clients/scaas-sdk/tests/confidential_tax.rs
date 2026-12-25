@@ -985,6 +985,41 @@ async fn taxpay_id_is_per_payee() {
     w.confirm("1001", n.confirm).await.unwrap();
 }
 
+/// OPL-0010, 4: with no room for its row a payment is refused before its proof, and at its submit; nothing gives way to it, nothing
+/// is sent, and the same build is sent once there is room.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_full_store() {
+    let w = one_node().await;
+    w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
+    let room = |left: Option<usize>| {
+        edit(&w, move |v| {
+            v["cursors"] = json!({});
+            if let Some(left) = left {
+                let key = "x".repeat((16 << 20) - v.to_string().len() - left);
+                v["cursors"] = json!({key: 1});
+            }
+        })
+    };
+    let held = async || {
+        let v = stored(&w).await;
+        (v["ops"].clone(), v["tax"].clone())
+    };
+    let before = held().await;
+    room(Some(10_000)).await;
+    assert_eq!(code(build(&w, w.pay("a")).await), "StateFull");
+    room(None).await;
+    let p = build(&w, w.pay("a")).await.unwrap();
+    let op = w.s.op();
+    let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    room(Some(10_000)).await;
+    let full = op.submit(p.clone(), q.clone()).await;
+    assert_eq!(code(full), "StateFull");
+    assert_eq!(held().await, before);
+    assert!(w.nodes[0].lock().unwrap().bodies.is_empty());
+    room(None).await;
+    op.submit(p, q).await.unwrap();
+}
+
 /// OPL-0010, 4: a row that may land keeps every byte; once the chain decided it, it keeps no proof, ciphertext or calldata, and says
 /// what it said of the payment.
 #[tokio::test(flavor = "multi_thread")]

@@ -144,6 +144,11 @@ use tokio::sync::{broadcast, Semaphore};
 /// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
 
+/// What the user is told where a store begins from a seed's words or from an export (OPL-0010, limit iv): what another store sent is
+/// not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have landed and to
+/// be past its deadline. A code among the `warnings` of [`vault::Vault::import_words`]'s answer and of an import's review.
+pub const OTHER_STORE: &str = "other_store_payments";
+
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.
 pub mod bits {
     pub const VAULT: u64 = 1 << 0;
