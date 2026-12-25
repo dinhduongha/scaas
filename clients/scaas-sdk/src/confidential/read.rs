@@ -100,6 +100,17 @@ pub(super) struct RawList {
     entries: Vec<(W, W, Vec<W>)>,
 }
 
+impl RawList {
+    /// The list's words for what `asked` names alone: what a batch read of another account's lines leaves with the answer.
+    pub(super) fn only(mut self, asked: &Asked) -> Self {
+        self.parties.retain(|(p, ..)| asked.parties.contains(p));
+        let of: Vec<W> = self.parties.iter().flat_map(|p| [p.1, p.2]).collect();
+        self.entries
+            .retain(|(a, ..)| of.contains(a) || asked.listed == Some(*a));
+        self
+    }
+}
+
 /// Which line of ABS-0002 answers a party's auditor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {

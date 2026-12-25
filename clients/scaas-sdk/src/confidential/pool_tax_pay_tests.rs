@@ -10,7 +10,9 @@ use crate::confidential::words::map_slot;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
 use crate::op::{ConfirmPayerLink, OpState, SubmitPath};
 use crate::tax::fit::{TaxFit, TaxFitOffer};
-use crate::tax::invoice::{InvoiceChoice, InvoiceSignature, TaxInvoice};
+use crate::tax::invoice::{
+    request, InvoiceChoice, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
+};
 use crate::wallet::Envelope;
 use crate::{ChainProfile, GasBase, GasPerByte, GasRows, GasTable};
 use alloy::primitives::U256;
@@ -327,6 +329,22 @@ impl S {
         let c = self.t.d.r.api();
         let p = c.prepare_zether_tax_payment(r.clone(), v.confirm).await;
         self.t.d.send(&p.unwrap()).await
+    }
+
+    /// `invoice` signed by the seller's Zether key.
+    fn issued(&self, invoice: TaxInvoice) -> IssuedInvoice {
+        let q = request(&invoice, CHAIN_ID).unwrap();
+        let set = open_set(self.sdk(), &self.t.d.r.seed).unwrap();
+        let k = set.wallet.zether_key(COIN_EVM, PAYEE, USE_CONF).unwrap();
+        let signed = InvoiceSigned {
+            kind: 0x0141,
+            key: hex(&k.y()),
+            signature: hex(&k.sign_pay_request(&q, &q).unwrap()),
+        };
+        IssuedInvoice {
+            invoice,
+            signed: Some(signed),
+        }
     }
 
     /// The final block is past the last one of everything built so far.
@@ -1008,10 +1026,10 @@ async fn zpool_tax_cross_route_pay_id_warning() {
             tax_amount: None,
             reference: Some(opened()),
             valid_until: None,
-            signature: InvoiceSignature::Valid,
+            signature: InvoiceSignature::Unsigned,
         };
         let pay = ZetherTaxPay::Invoice {
-            invoice,
+            invoice: s.issued(invoice),
             choice: InvoiceChoice::default(),
         };
         let note = ZetherAnonTaxPay {
@@ -1022,6 +1040,15 @@ async fn zpool_tax_cross_route_pay_id_warning() {
             pay,
             ..s.balance("balance")
         };
+        // OPL-0010, 6: another payee under the seller's signature is refused before a page or a gateway is asked
+        let mut forged = note.clone();
+        if let ZetherTaxPay::Invoice { invoice, .. } = &mut forged.pay {
+            invoice.invoice.to = hex(&s.ua(FEE));
+            invoice.invoice.signature = InvoiceSignature::Valid;
+        }
+        forget(s.c());
+        assert_eq!(code(s.review(&forged).await), "QrSignatureInvalid");
+        assert!(trace(s.c()).is_empty(), "nothing read");
         let api = s.t.d.r.api();
         let warned = |v: &ZetherTaxReview| of(v, "warning.paid").is_some();
         let (a, b) = if note_first {

@@ -56,7 +56,7 @@ pub(crate) struct Ask {
     /// an envelope to the payee, one to the tax account
     pub envelopes: [bool; 2],
     pub auditor_of: ZetherAuditorOf,
-    /// accounts asked about in the same read that are no party: nothing of them is kept
+    /// accounts asked about in the same read that are no party, each asked what the payee is (ZTX-0005): nothing of them is kept
     pub also: Vec<W>,
 }
 
@@ -218,8 +218,14 @@ async fn fetch(
     let modes = word(pool, at, token, &zether_prover::state::ROOT).await?;
     let shared = ns("auditorKey").map_err(|_| crate::line::malformed(at, "the token's layout"))?;
     let shared = point_words(pool, at, token, &shared).await?;
-    let asked = Asked {
-        parties: ask.from.into_iter().chain([ask.payee]).collect(),
+    // ZTX-0005's batch: every seller asked the same views, in one order that does not say which is paid
+    let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
+    let mut asked = Asked {
+        parties: ask
+            .from
+            .into_iter()
+            .chain(sellers.iter().copied())
+            .collect(),
         listed: match &ask.auditor_of {
             // one that is no id was refused before anything was asked
             ZetherAuditorOf::Listed { ua } => unhex(ua).ok().and_then(|u| u.try_into().ok()),
@@ -227,13 +233,27 @@ async fn fetch(
         },
     };
     let list = auditor_list(pool, at, token, &modes, &slots, &asked).await?;
+    asked.parties = ask.from.into_iter().chain([ask.payee]).collect();
+    let list = list.only(&asked);
     let classes = classes(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
-    let seller = B256::from(ask.payee);
-    let tax_account = view_at(pool, at, token, taxAccountOfCall { seller })
-        .await?
-        .0;
+    // an envelope to the seller, one to its tax account
+    let mut accounts = sellers.clone();
+    let mut sealed_to = vec![];
+    let mut tax_account = [0; 32];
+    for s in &sellers {
+        let seller = B256::from(*s);
+        let account = view_at(pool, at, token, taxAccountOfCall { seller })
+            .await?
+            .0;
+        accounts.insert(account);
+        let of = [*s, account].into_iter().zip(ask.envelopes);
+        sealed_to.extend(of.filter(|(u, on)| *on && *u != [0; 32]).map(|(u, _)| u));
+        if *s == ask.payee {
+            tax_account = account;
+        }
+    }
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
     let of_payment: BTreeSet<W> = [ask.payee, tax_account]
@@ -241,8 +261,10 @@ async fn fetch(
         .chain(ask.fee_payees.iter().copied())
         .filter(|u| *u != [0; 32])
         .collect();
+    accounts.extend(&of_payment);
+    accounts.remove(&[0; 32]);
     let mut parties = vec![];
-    for ua in of_payment.iter().chain(&ask.also) {
+    for ua in &accounts {
         let p = PartyKept {
             ua: *ua,
             key: key_of(pool, at, reg, ua).await?,
@@ -251,7 +273,7 @@ async fn fetch(
         // an account that is no party leaves the read with the answer that carried it
         if of_payment.contains(ua) {
             parties.push(p);
-        } else if p.key.is_empty() {
+        } else if p.key.is_empty() && sellers.contains(ua) {
             return Err(crate::line::malformed(
                 at,
                 "a batch without one of its accounts",
@@ -259,11 +281,14 @@ async fn fetch(
         }
     }
     let mut kems: Vec<KemKept> = vec![];
-    for (ua, on) in [ask.payee, tax_account].into_iter().zip(ask.envelopes) {
-        if on && ua != [0; 32] && !kems.iter().any(|k| k.ua == ua) {
+    for ua in sealed_to {
+        if !kems.iter().any(|k| k.ua == ua) {
             kems.push(payment_kem(pool, at, reg, ua).await?);
         }
     }
+    let sealed = [ask.payee, tax_account].into_iter().zip(ask.envelopes);
+    let sealed: Vec<W> = sealed.filter(|(_, on)| *on).map(|(u, _)| u).collect();
+    kems.retain(|k| sealed.contains(&k.ua));
     #[cfg(feature = "zether-anon")]
     let (epoch, link) = match ask.from {
         Some(_) => (0, false),

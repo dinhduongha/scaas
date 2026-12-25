@@ -65,7 +65,8 @@ async fn kept(w: &World, id: &str) -> Option<serde_json::Value> {
     use scaas_sdk::vault::SecureStore;
     let i = w.store.get("sdk.state".into(), "test".into()).await;
     let v: serde_json::Value = serde_json::from_slice(&i.unwrap()?.bytes).unwrap();
-    v["tax"].get(id).cloned()
+    // under the payment's name in its rows (OPL-0010)
+    v["tax"].get(format!("pqz:{id}")).cloned()
 }
 
 /// A node that names another tax account, whose keys are genuine, is outvoted; two that differ leave no majority.

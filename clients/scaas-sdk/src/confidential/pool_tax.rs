@@ -79,7 +79,8 @@ pub struct ZetherAnonTaxPay {
     pub confirmed: Option<ZetherAnonPayeeTerms>,
     /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
     pub valid_blocks: u64,
-    /// other accounts to ask about in the seller's read, so the node cannot tell which of them is paid
+    /// other accounts to ask about in the seller's read, each what the seller is asked, in one order: that read does not show which
+    /// of them is paid
     #[serde(default)]
     pub read_with: Vec<String>,
     /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment

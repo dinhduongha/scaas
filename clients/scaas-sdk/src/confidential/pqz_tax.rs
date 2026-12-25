@@ -177,11 +177,7 @@ fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, name: &str)
     }
     rows.iter()
         .filter(|r| r.entry == ENTRY && r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-        .filter(|r| match r.state.as_str() {
-            "landed" | "sent" | "imported" => true,
-            "signed" => !changed(r),
-            _ => false,
-        })
+        .filter(|r| r.state == "landed" || (r.may_land() && (r.state != "signed" || !changed(r))))
         .any(|r| {
             let arg = |k: &str| r.message.get("args").and_then(|a| a.get(k)?.as_str());
             arg("payId").is_some_and(|p| p == pay_id && p != zero)

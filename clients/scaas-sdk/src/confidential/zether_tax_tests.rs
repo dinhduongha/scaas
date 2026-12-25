@@ -21,7 +21,9 @@ use super::super::{
 use super::*;
 use crate::op::SubmitPath;
 use crate::tax::fit::TaxFitOffer;
-use crate::tax::invoice::{InvoiceReference, InvoiceSignature, TaxChoice};
+use crate::tax::invoice::{
+    request, InvoiceReference, InvoiceSignature, InvoiceSigned, TaxChoice, TaxInvoice,
+};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
@@ -89,6 +91,21 @@ fn who(a: u32) -> (W, Vec<u8>) {
 
 fn ua(a: u32) -> W {
     who(a).0
+}
+
+/// `invoice` signed by the Zether key of account `a`.
+fn issued(a: u32, invoice: TaxInvoice) -> IssuedInvoice {
+    let q = request(&invoice, CHAIN_ID).unwrap();
+    let k = wallet().zether_key(60, a, USE_CONF).unwrap();
+    let signed = InvoiceSigned {
+        kind: 0x0141,
+        key: hex(&k.y()),
+        signature: hex(&k.sign_pay_request(&q, &q).unwrap()),
+    };
+    IssuedInvoice {
+        invoice,
+        signed: Some(signed),
+    }
 }
 
 fn put(c: &Fake, at: &str, slot: &W, word: &W) {
@@ -804,6 +821,11 @@ async fn ztax_read_is_whole() {
         let t = T::one().await;
         let mut r = t.pay("a");
         r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
+        t.all(|c| {
+            [RELAYER, RELAYER2]
+                .iter()
+                .for_each(|a| set_tax_account(c, *a, TAX))
+        });
         gone(&t, i);
         assert_eq!(code(t.review(&r).await), UNVERIFIED, "item {i}");
         assert!(t.kept("a").await.unwrap().is_none());
@@ -816,6 +838,11 @@ async fn ztax_read_is_whole() {
     let t = T::one().await;
     let mut r = t.pay("a");
     r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
+    t.all(|c| {
+        [RELAYER, RELAYER2]
+            .iter()
+            .for_each(|a| set_tax_account(c, *a, TAX))
+    });
     t.review(&r).await.unwrap();
     assert!(t.about(RELAYER2) > 0);
     let k = t.kept("a").await.unwrap().unwrap();
@@ -1246,9 +1273,9 @@ async fn ztax_warns_paid_pay_id_and_changed_account() {
         tax_amount: None,
         reference: Some(reference),
         valid_until: None,
-        signature: InvoiceSignature::Valid,
+        signature: InvoiceSignature::Unsigned,
     };
-    let choice = InvoiceChoice::default();
+    let (invoice, choice) = (issued(SELLER, invoice), InvoiceChoice::default());
     a.pay = ZetherTaxPay::Invoice { invoice, choice };
     let v = t.review(&a).await.unwrap();
     assert_eq!(of(&v, "invoice"), Some("signed".into()));
@@ -1291,6 +1318,7 @@ async fn ztax_invoice_signature_wallet_only() {
     };
     let i = api.zether_tax_invoice(q.clone()).await.unwrap();
     assert_eq!(i.invoice.to, hex(&ua(SELLER)));
+    assert_eq!(i.invoice.signature, InvoiceSignature::Unsigned);
     t.forget();
     let check = |i| api.zether_tax_invoice_check("local".into(), i);
     let good = check(i.clone()).await.unwrap();
@@ -1299,17 +1327,15 @@ async fn ztax_invoice_signature_wallet_only() {
     bad.invoice.amount = Some("499".into());
     assert_eq!(code(check(bad).await), "QrSignatureInvalid");
     let mut bad = i.clone();
-    bad.key = Some(hex(&who(TAX).1));
-    assert_eq!(code(check(bad).await), "QrSignatureInvalid");
-    let mut bad = i.clone();
-    bad.signature = None;
-    assert_eq!(code(check(bad).await), "QrSignatureInvalid");
+    bad.signed.as_mut().unwrap().key = hex(&who(TAX).1);
+    assert_eq!(code(check(bad.clone()).await), "QrSignatureInvalid");
     // the sender's own word is none
-    let mut said = i.clone();
-    (said.key, said.signature) = (None, None);
-    let unsigned = check(said).await.unwrap();
-    assert_eq!(unsigned.signature, InvoiceSignature::Unsigned);
-    let pay = |invoice: &TaxInvoice, ok: bool, id: &str| {
+    let mut unsigned = i.clone();
+    unsigned.signed = None;
+    unsigned.invoice.signature = InvoiceSignature::Valid;
+    let said = check(unsigned.clone()).await.unwrap();
+    assert_eq!(said.signature, InvoiceSignature::Unsigned);
+    let pay = |invoice: &IssuedInvoice, ok: bool, id: &str| {
         let mut r = t.pay(id);
         r.pay = ZetherTaxPay::Invoice {
             invoice: invoice.clone(),
@@ -1320,17 +1346,13 @@ async fn ztax_invoice_signature_wallet_only() {
         };
         r
     };
-    let wrong = TaxInvoice {
-        signature: InvoiceSignature::Invalid,
-        ..unsigned.clone()
-    };
-    let r = t.review(&pay(&wrong, true, "x")).await;
+    let r = t.review(&pay(&bad, true, "x")).await;
     assert_eq!(code(r), "QrSignatureInvalid");
     assert_eq!(t.requests(|_| true), 0, "nothing read");
     let r = t.review(&pay(&unsigned, false, "x")).await;
     assert_eq!(code(r), "InvoiceUnsigned");
     let (a, b) = (
-        t.review(&pay(&good, false, "a")).await.unwrap(),
+        t.review(&pay(&i, false, "a")).await.unwrap(),
         t.review(&pay(&unsigned, true, "b")).await.unwrap(),
     );
     assert_eq!(of(&b, "invoice"), Some("NOT SIGNED".into()));
@@ -1340,21 +1362,112 @@ async fn ztax_invoice_signature_wallet_only() {
     };
     assert_eq!(terms(&a), terms(&b));
     // a rate no class has, and two classes with one the person must name
-    let mut odd = good.clone();
+    let mut odd = i.invoice.clone();
     odd.tax_rate_ppm = Some(90_000);
-    let r = t.review(&pay(&odd, true, "y")).await;
+    let r = t.review(&pay(&issued(SELLER, odd), true, "y")).await;
     assert_eq!(code(r), "TAX_NO_MATCHING_CLASS");
     t.all(|c| {
         let w = || terms_of(100_000);
         set_classes(c, &[(1, w(), false), (2, w(), false)]);
     });
-    let mut r = pay(&good, true, "z");
+    let mut r = pay(&i, true, "z");
     assert_eq!(code(t.review(&r).await), "TAX_CLASS_REQUIRED");
     if let ZetherTaxPay::Invoice { choice, .. } = &mut r.pay {
         choice.pay = Some(TaxChoice::Class { id: 2 });
     }
     let v = t.review(&r).await.unwrap();
     assert_eq!(of(&v, "payment.taxClass"), Some("2".into()));
+}
+
+/// OPL-0010, 6: the review and the prepare check an invoice's signature themselves, before anything is read. A payee put in its
+/// place is refused whatever the caller says of the signature, and a word for a signature that is not there makes none.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_invoice_checked_by_review() {
+    let t = T::one().await;
+    let invoice = |to: u32| TaxInvoice {
+        chain_uid: uid(),
+        token: TOKEN.into(),
+        to: hex(&ua(to)),
+        payer: None,
+        amount: Some("500".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        reference: None,
+        valid_until: None,
+        signature: InvoiceSignature::Valid,
+    };
+    let mut r = t.pay("a");
+    let pay = |i: IssuedInvoice| ZetherTaxPay::Invoice {
+        invoice: i,
+        choice: InvoiceChoice::default(),
+    };
+    let good = issued(SELLER, invoice(SELLER));
+    r.pay = pay(IssuedInvoice {
+        invoice: invoice(RELAYER),
+        ..good.clone()
+    });
+    t.forget();
+    assert_eq!(code(t.review(&r).await), "QrSignatureInvalid");
+    assert_eq!(code(t.prepare(&r, "").await), "QrSignatureInvalid");
+    assert_eq!(t.requests(|_| true), 0, "nothing read");
+    r.pay = pay(IssuedInvoice {
+        invoice: invoice(SELLER),
+        signed: None,
+    });
+    assert_eq!(code(t.review(&r).await), "InvoiceUnsigned");
+    r.pay = pay(good);
+    let v = t.review(&r).await.unwrap();
+    assert_eq!(of(&v, "invoice"), Some("signed".into()));
+}
+
+/// ZTX-0005 (review A-2): a batch asks every account of it the same views in one order, so the requests of the read are the same
+/// whichever of the three is paid, on both routes, and only the paid one's answers are kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_batch_read_hides_the_payee() {
+    let t = T::one().await;
+    let batch = [SELLER, RELAYER, RELAYER2];
+    t.all(|c| {
+        set_auditor(c, 1, AUDITOR, true);
+        list_for_seller(c, LISTED, true);
+        for (a, tax) in [(SELLER, TAX), (RELAYER, SELLER), (RELAYER2, BUYER)] {
+            set_tax_account(c, a, tax);
+        }
+        for a in [SELLER, RELAYER, RELAYER2, TAX, BUYER] {
+            publish(c, a, &[1], a);
+        }
+    });
+    for from in [Some(ua(BUYER)), None] {
+        let mut asked = vec![];
+        for paid in batch {
+            t.forget();
+            let ask = super::super::zether_tax_read::Ask {
+                from,
+                payee: ua(paid),
+                fee_payees: vec![],
+                envelopes: [true, true],
+                auditor_of: ZetherAuditorOf::Recipient,
+                also: batch
+                    .iter()
+                    .filter(|a| **a != paid)
+                    .map(|a| ua(*a))
+                    .collect(),
+            };
+            let k = super::super::zether_tax_read::build_read(&t.s, "local", TOKEN, &ask).await;
+            let k = serde_json::to_string(&k.unwrap()).unwrap();
+            for a in batch {
+                let named = k.contains(&serde_json::to_string(&ua(a)).unwrap());
+                assert_eq!(named, a == paid || (paid, a) == (RELAYER, SELLER), "{a}");
+            }
+            let c = t.nodes[0].lock().unwrap();
+            let all = c.requests.iter().map(|r| {
+                let r: Value = serde_json::from_str(r).unwrap();
+                json!([r["method"], r["params"]])
+            });
+            asked.push(all.collect::<Vec<_>>());
+        }
+        assert!(!asked[0].is_empty());
+        assert!(asked.iter().all(|a| *a == asked[0]), "the read tells");
+    }
 }
 
 fn terms_of(rate: u32) -> TaxTerms {
@@ -1930,6 +2043,8 @@ async fn taxpay_import_moves_forward() {
             v["payments"] = stub.map_or(json!({}), |s| json!({ &name: s }));
         });
     };
+    brought("landed", None);
+    assert_eq!(code(t.review(&r).await), "PaymentLanded", "a row's landing");
     brought("imported", Some("l"));
     assert_eq!(
         code(t.review(&r).await),
@@ -1937,6 +2052,11 @@ async fn taxpay_import_moves_forward() {
         "a stub's landing"
     );
     brought("imported", Some("e"));
+    let v = t.review(&r).await.unwrap();
+    assert!(
+        of(&v, "warning.record").is_some(),
+        "an import brings no record"
+    );
     assert_eq!(code(t.both(&r).await), "LaneCommitted", "one may land");
     t.execute(&d);
     assert_eq!(code(t.both(&r).await), "LaneCommitted", "not read yet");

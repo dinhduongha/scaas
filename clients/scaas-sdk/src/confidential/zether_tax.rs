@@ -123,7 +123,8 @@ pub struct ZetherTaxPayment {
     pub reference: ZetherTaxReference,
     pub valid_until_block: u64,
     pub envelope: Envelope,
-    /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+    /// other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+    /// them is paid; nothing of them is kept
     pub read_with: Vec<String>,
     /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
     pub table_bits: Option<u32>,
@@ -386,10 +387,7 @@ fn paid(rows: &[Row], name: &str, chain: &str, token: &str, id: &str) -> bool {
         && rows
             .iter()
             .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-            .filter(|r| {
-                let s = r.state.as_str();
-                matches!(s, "landed" | "sent" | "signed" | "imported")
-            })
+            .filter(|r| r.may_land() || r.state == "landed")
             .filter(|r| r.payment.as_deref() != Some(name))
             .any(|r| term(r, "payId") == Some(id))
 }

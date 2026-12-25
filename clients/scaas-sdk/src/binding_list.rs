@@ -155,7 +155,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async prepare_pqz_unshield_unwrap / prepare_pqz_unshield_unwrap_blocking (r: PqzUnshieldUnwrap) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_tax_payment / prepare_pqz_tax_payment_blocking (r: PqzTaxPayment) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async pqz_tax_fit / pqz_tax_fit_blocking (r: PqzTaxPayment) -> Option<TaxFit>;
-                #[cfg(feature = "pqz")] async pqz_invoice_offer / pqz_invoice_offer_blocking (chain: String, buyer: String, invoice: TaxInvoice) -> InvoiceOffer;
+                #[cfg(feature = "pqz")] async pqz_invoice_offer / pqz_invoice_offer_blocking (chain: String, buyer: String, invoice: IssuedInvoice) -> InvoiceOffer;
                 #[cfg(feature = "pqz")] async pqz_tax_reread / pqz_tax_reread_blocking (payment: String, fee_payee: Option<String>) -> PqzTaxReread;
                 #[cfg(feature = "pqz")] async pqz_tax_confirm / pqz_tax_confirm_blocking (payment: String, confirm: String) -> ();
                 #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzTaxReceivedRequest) -> Vec<TaxReceived>;
@@ -165,8 +165,8 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether")] async prepare_zether_tax_payment / prepare_zether_tax_payment_blocking (r: ZetherTaxPayment, confirm: String) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async zether_tax_credits / zether_tax_credits_blocking (r: ZetherTaxCreditsRequest) -> ZetherTaxCredits;
                 #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
-                #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> ZetherTaxInvoice;
-                #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, i: ZetherTaxInvoice) -> TaxInvoice;
+                #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> IssuedInvoice;
+                #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, i: IssuedInvoice) -> TaxInvoice;
                 #[cfg(feature = "zether")] async prepare_zether_shield / prepare_zether_shield_blocking (r: ZetherShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_wrap_shield / prepare_zether_wrap_shield_blocking (r: ZetherWrapShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_roll_over / prepare_zether_roll_over_blocking (r: ZetherRollOver) -> Arc<Prepared>;

@@ -20,7 +20,8 @@ use pqz_world::*;
 use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
-    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
+    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, InvoiceSigned, IssuedInvoice,
+    TaxChoice, TaxInvoice,
 };
 use scaas_sdk::tax::seller::{
     seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
@@ -256,7 +257,11 @@ async fn tax_mode_shown_as_the_issuer_set_it() {
     let p = pay(&w, w.pay("a")).await.unwrap();
     assert_eq!(of(&p, "payment.taxMode"), "2");
     let cf = w.s.confidential();
-    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), invoice());
+    let i = IssuedInvoice {
+        invoice: invoice(),
+        signed: None,
+    };
+    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i);
     assert_eq!(offer.await.unwrap().classes[0].mode, Some(2));
 }
 
@@ -517,7 +522,7 @@ async fn tax_fit_before_the_proof() {
     assert_eq!(a.unwrap().unwrap().total_gas, f.total_gas + 26_000_000);
 }
 
-/// A signed invoice of 100 at 10 %, its reference `(5a…, 9a…)`.
+/// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.
 fn invoice() -> TaxInvoice {
     TaxInvoice {
         chain_uid: fake_chain::uid(),
@@ -536,10 +541,26 @@ fn invoice() -> TaxInvoice {
     }
 }
 
+/// `i` without a signature, which the person confirmed.
 fn from_invoice(w: &World, id: &str, i: TaxInvoice) -> PqzTaxPayment {
+    let mut r = from_issued(
+        w,
+        id,
+        IssuedInvoice {
+            invoice: i,
+            signed: None,
+        },
+    );
+    if let PqzTaxPay::Invoice { choice, .. } = &mut r.pay {
+        choice.unsigned_confirmed = true;
+    }
+    r
+}
+
+fn from_issued(w: &World, id: &str, invoice: IssuedInvoice) -> PqzTaxPayment {
     let mut r = w.pay(id);
     r.pay = PqzTaxPay::Invoice {
-        invoice: i,
+        invoice,
         choice: InvoiceChoice {
             price: None,
             pay: Some(TaxChoice::Class { id: 1 }),
@@ -549,11 +570,83 @@ fn from_invoice(w: &World, id: &str, i: TaxInvoice) -> PqzTaxPayment {
     r
 }
 
+/// [`invoice`] of a seller with a P-256 key (kind 0x0101), signed by it; the seller is a party of the token on every node.
+fn issued(w: &World) -> IssuedInvoice {
+    use p256::ecdsa::signature::Signer as _;
+    use scaas_ua::facade::pay_request as qr;
+    const P256: u16 = 0x0101;
+    let k = p256::ecdsa::SigningKey::from_slice(&scaas_ua::sha256(b"scaas-sdk.invoice")).unwrap();
+    let key = k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec();
+    let to = scaas_ua::derive_ua(P256, &key, false).unwrap();
+    w.all(|c| {
+        set_party(c, &to, P256, 0, 1);
+        set_tax_account(c, &to, &ua(2));
+    });
+    let invoice = TaxInvoice {
+        to: hx(&to),
+        ..invoice()
+    };
+    let word = |s: &str| unhex(s).try_into().unwrap();
+    let digest = qr::TaxInvoice {
+        chain_uid: word(&invoice.chain_uid),
+        chain_id: fake_chain::CHAIN_ID,
+        token: unhex(TOKEN).try_into().unwrap(),
+        to,
+        amount: Some(100),
+        tax: qr::InvoiceTax::Rate(100_000),
+        reference: Some(([0x5a; 32], [0x9a; 32])),
+        valid_until: invoice.valid_until,
+        payer: None,
+    }
+    .digest()
+    .unwrap();
+    let m = scaas_ua::ua_message(P256, &scaas_ua::pay_request_purpose_tag(), &digest).unwrap();
+    let sig: p256::ecdsa::Signature = k.sign(&m);
+    IssuedInvoice {
+        invoice,
+        signed: Some(InvoiceSigned {
+            kind: P256,
+            key: hx(&key),
+            signature: hx(&sig.normalize_s().to_bytes()),
+        }),
+    }
+}
+
+/// OPL-0010, 6: the payment, its fit and its offer check the invoice's signature themselves, before anything is read: what the
+/// caller says of it counts nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_invoice_checked_by_review() {
+    let w = one_node().await;
+    let good = issued(&w);
+    let mut forged = good.clone();
+    forged.invoice.to = hx(&ua(0));
+    assert_eq!(forged.invoice.signature, InvoiceSignature::Valid);
+    let cf = w.s.confidential();
+    let asked = log(&w.nodes[0]).len();
+    let r = from_issued(&w, "a", forged.clone());
+    assert_eq!(code(pay(&w, r.clone()).await), "QrSignatureInvalid");
+    assert_eq!(code(cf.pqz_tax_fit(r).await), "QrSignatureInvalid");
+    let offer = |i: &IssuedInvoice| cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i.clone());
+    assert_eq!(code(offer(&forged).await), "QrSignatureInvalid");
+    assert_eq!(log(&w.nodes[0]).len(), asked, "nothing read");
+    // no signature: the caller's word makes none
+    let bare = IssuedInvoice {
+        signed: None,
+        ..good.clone()
+    };
+    assert!(!offer(&bare).await.unwrap().signed && offer(&good).await.unwrap().signed);
+    let r = from_issued(&w, "a", bare);
+    assert_eq!(code(pay(&w, r).await), "InvoiceUnsigned");
+    let p = pay(&w, from_issued(&w, "a", good)).await.unwrap();
+    assert_eq!(of(&p, "invoice"), "signed");
+}
+
 /// Nothing of the invoice is on the wire but the payee, the token, `payId` and the class.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_invoice_nothing_onchain() {
     let w = one_node().await;
-    let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
+    let i = issued(&w);
+    let p = pay(&w, from_issued(&w, "a", i.clone())).await.unwrap();
     assert_eq!(of(&p, "invoice"), "signed");
     assert_eq!(
         (of(&p, "payment.net"), of(&p, "payment.tax")),
@@ -564,12 +657,10 @@ async fn tax_invoice_nothing_onchain() {
     assert!(!b.contains(&bare(&[0x5a; 32])) && !b.contains(&bare(&[0x9a; 32])));
     // an invoice whose signature failed builds nothing and asks nothing
     let asked = log(&w.nodes[0]).len();
-    let mut i = invoice();
-    i.signature = InvoiceSignature::Invalid;
-    assert_eq!(
-        code(pay(&w, from_invoice(&w, "b", i)).await),
-        "QrSignatureInvalid"
-    );
+    let mut i = i;
+    i.invoice.amount = Some("99".into());
+    let r = from_issued(&w, "b", i);
+    assert_eq!(code(pay(&w, r).await), "QrSignatureInvalid");
     assert_eq!(log(&w.nodes[0]).len(), asked);
 }
 
