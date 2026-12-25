@@ -595,9 +595,9 @@ under its family's name.
    its own. So it is equal for the balance and the pool route and for every account, chain and token of the seed, it
    differs under another seed, and no id gives the name of another stored item. Without the seed it tells nothing of the
    id, which may be the seller's number. Every row of a taxed payment carries the name, a public field as the group id
-   is (§3); the record is kept under it; the stub holds it. Neither the id nor an unkeyed hash of it stands in a row, in
-   a record's name or in a stub. The sealed record names the caller's id inside the seal, on both routes, so a record
-   moved under another name is no record of that payment.
+   is (§3); the record is kept under it; the stub holds it. The sealed record names the payment's keyed name inside the
+   seal, on both routes, so a record moved under another name is refused as one that does not open. The id and an
+   unkeyed hash of it stand nowhere in the store: in no row, record name, stub or sealed record.
 2. **The rows decide, at the review and at the prepare.** Of the rows and the stub of the name: (a) *one landed* (a row
    Ended `landed`, or a stub that says so): the payment is made. Zether answers `PaymentLanded`; PQZ answers `PayIdPaid`
    until the person confirms, as it does today for a payment that is paid or on its way. (b) *One may still land* (a row
@@ -627,19 +627,20 @@ under its family's name.
    between two processes on the same store.
 4. **What is kept.** A taxed row is pruned only after the chain decided it (it landed, or it can never land: a block
    whose own time is past its deadline, or its nonce or nullifier spent by another) and its retention time passed; a row
-   the chain has not decided, or whose end could not be read, is never pruned, whatever its age. **A `reverted` row is
-   ended for the display of the operation and undecided for the payment.**
-   [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018) ends the operation on its final, reverted transaction, and
-   the row says so; but a revert spends neither the nonce nor the nullifier, and whoever holds the bytes may send them
-   again. So for this rule it is a row that may still land until the chain decided it, and it is never pruned on the
-   revert alone. A pruned row leaves its stub for good: the name and, in one byte, how the payment ended: landed, its
-   nonce or nullifier spent by another, or expired; landed wins over the other two. So a stub answers what its rows
-   would have answered, and no answer says more than is known. The record of a payment with a row that may still land is
-   never dropped; any other record may be, at the cost of one read (5). The bound is the state item's own size, 16 MiB:
-   at 45 bytes a stub, the estimate of its stored form, that is 16,777,216 / 45, about 372,800 payments were nothing
-   else in the item (computed from the lengths, not measured), and fewer beside its rows and records. A store that
-   cannot take what a payment will write refuses, `StateFull`, before anything is proven, nothing is dropped to make
-   room, and a write that fails sends nothing.
+   the chain has not decided, or whose end could not be read, is never pruned, whatever its age. **A failed transaction
+   decides nothing for a taxed payment.** A revert spends neither the nonce nor the nullifier, and whoever holds the
+   bytes may send them again. The SDK keeps a taxed payment whose transaction failed and is final in flight
+   (`TxFinalFailed`; [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018): not a failed operation), so only a stored
+   or an imported row can say `reverted`. For such a row the state read asks the chain again and the row becomes landed,
+   consumed or expired; it shows `reverted` until then, so past its deadline the operation shows `expired`. Until then
+   it is a row that may still land, and it is never pruned on the revert alone. A pruned row leaves its stub for good:
+   the name and, in one byte, how the payment ended: landed, its nonce or nullifier spent by another, or expired; landed
+   wins over the other two. So a stub answers what its rows would have answered, and no answer says more than is known.
+   The record of a payment with a row that may still land is never dropped; any other record may be, at the cost of one
+   read (5). The bound is the state item's own size, 16 MiB: at 45 bytes a stub, the estimate of its stored form, that
+   is 16,777,216 / 45, about 372,800 payments were nothing else in the item (computed from the lengths, not measured),
+   and fewer beside its rows and records. A store that cannot take what a payment will write refuses, `StateFull`,
+   before anything is proven, nothing is dropped to make room, and a write that fails sends nothing.
 5. **A lost record** (one that does not open, was moved or was dropped). It is read again and the person confirms it, as
    ZTX-0005's refresh rule and PTX-0043 say, and the review says that the record was lost (`warning.record`). The rows
    still bind the payment (2). What the lost record held of an attempt is gone with it, the reference's salt and the
@@ -651,10 +652,11 @@ under its family's name.
    one is shown as unsigned). No field a caller hands over says that a signature is valid, and the invoice a seller's
    own call returns claims no check.
 7. **An export and an import.** An export carries the names, the rows and the stubs, with `sdk.state`
-   ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018)). An import is a union with what the importing store holds
-   of a name, and it moves a payment's state only forward: landed wins over every other end, and a row that may still
-   land wins over an end without a landing until the chain is read again. A record that an import does not bring is a
-   lost record (5).
+   ([CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018)). An import always makes a new profile, so the importing
+   store starts empty and no import meets a name its store already holds: the rows that may land become `imported`, the
+   rows and the stubs are kept, the records are dropped (each a lost record, 5), and the name binds as before (2). An
+   import into an existing profile, should one ever be allowed, needs a rule first that moves a payment's state only
+   forward.
 
 **Limits, stated.** (i) The whole of `sdk.state` lost: the rows and the stubs are gone. A pool payment keeps its record
 in the pool's store, which still names its note; a balance payment has nothing left, and a retry of its id is a new
@@ -684,13 +686,13 @@ and by the caller's report; the new read changes nothing: the review carries `wa
 last block or time, the prepare is `LaneCommitted`, the row is not Ended, and a build from another note (pool) and one
 on another nonce (balance) are refused; once the gateway lands the job the id answers `PaymentLanded`, and in the
 control where the chain decided that it cannot land the id answers `TaxRefusalStands`. `taxpay_reverted_row_binds`: an
-attempt whose transaction reverted and is final shows `reverted`, is still there at any age, and refuses another note
-and another nonce; the same bytes sent again land and the id answers `PaymentLanded`; past a block whose time is after
-its deadline it is decided. `taxpay_import_moves_forward`: an export in which the payment landed, imported into a store
-that holds its row as one that may land and into one that holds its expiry, answers `PaymentLanded` in both; an export
-whose row may still land, imported into a store that holds an expiry of the name, is `LaneCommitted` until the chain is
-read; the reverse imports change nothing. `taxpay_invoice_checked_by_review`: an invoice with `to` changed and a
-caller's word that it is valid is `QrSignatureInvalid` before any read.
+attempt whose transaction failed and is final stays in flight (`TxFinalFailed`); a stored row and an imported one that
+say `reverted` are still there at any age and refuse another note and another nonce; the same bytes sent again land and
+the id answers `PaymentLanded`; read past a block whose time is after its deadline, the row is `expired`.
+`taxpay_import_moves_forward`: after an import, a `landed` row and a stub that says landed each answer `PaymentLanded`,
+and an `imported` row beside a stub of an expiry of the same name is `LaneCommitted` until it is followed and read; the
+import brought no record, and the review carries `warning.record`. `taxpay_invoice_checked_by_review`: an invoice with
+`to` changed and a caller's word that it is valid is `QrSignatureInvalid` before any read.
 
 ## 7. Tests that can fail
 
@@ -718,7 +720,7 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | a review that names another reference writes it over the kept one | OPL-0010: the first payment's rebuild is refused |
 | a payment's name is its id, or an unkeyed hash of it | OPL-0010: the id is found in `sdk.state` by trying |
 | a refusal that a gateway reports ends the row, or frees its note or its nonce | OPL-0010: the kept job lands beside a second attempt |
-| an import writes the export's state of a payment over a later one the store holds | OPL-0010: a landed id is paid again |
+| an import drops the stubs, or a row's name | OPL-0010: a landed id is paid again in the imported profile |
 | a stub keeps only whether the payment landed | OPL-0010: an expired payment's stub answers `PaymentNonceSpent` |
 | a `reverted` taxed row counts as decided, or is pruned on the revert alone | OPL-0010: the same bytes sent again land beside a second attempt |
 | `TaxRefusalStands` is answered while an attempt may still land | OPL-0010: the review carries no `warning.live` |
