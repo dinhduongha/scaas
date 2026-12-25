@@ -460,7 +460,8 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   X25519, after FIPS 207) is reserved and refused today, like any other id (`UAKemScheme(scheme)`), so a later scheme needs no new
   registry generation. The call takes the key as explicit fields, `KemKey {uint8 scheme; bytes mlkemEk; bytes32 x25519}`, and the registry
   assembles `kemPk = scheme ‖ mlkemEk ‖ x25519` for storage and for the hash ([CTR-UA-0036](#CTR-UA-0036)). The registry checks the scheme id and that
-  scheme's exact length (empty or wrong length: `UAKemKeyLength`); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
+  scheme's exact length (empty or wrong length: `UAKemKeyLength`), and, SPECIFIED, the key itself
+  ([CTR-UA-0079](#CTR-UA-0079)); the cryptography is UA-7's. `kemPkHash` is over the whole `kemPk`, so the
   scheme byte is signed. The vector keys are real keys from fixed seeds.
 - **Record.** `(ua, version, kemPk)`; the UA signs the chain-independent typed record `kemRecordDigest = typed(UAKemRecord{ua, version, scheme,
   keccak256(kemPk)})` ([CTR-UA-0007](#CTR-UA-0007)) as `uaMessage(kind, PURPOSE_KEM, kemRecordDigest)` with `PURPOSE_KEM =
@@ -576,6 +577,71 @@ L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../cli
   members, which this release's readers decode wrongly (a revert in most cases, so the key writes that read a UA that
   generation holds fail closed; nothing is forged). Moot while every chain is reset to this release (ZAP-0054: a
   registry of an earlier release is no target of this one); to be settled before SCaaS mainnet.
+
+<a id="CTR-UA-0079"></a>**CTR-UA-0079** — **The registry admits a KEM key by the public key check: FIPS 203 §7.2 on the
+ML-KEM part, the canonical and small-order rule on the X25519 part** (owner 2026-12-25: the EVM registry checks a KEM key
+by FIPS 203 §7.2 where a KEM key is registered; the X25519 part, the writes covered beyond `register` and `setKemKey`,
+the refusal's name and the Soroban scope are controller calls, owner: no, the owner may override;
+[decision](../decisions/CTR-UA-0079.md)). Status: **SPECIFIED**; no registry runs it: a registry checks the scheme byte
+and the length ([CTR-UA-0032](#CTR-UA-0032)). BUILT, UNAUDITED, on the TreeKEM path only: the same rule in
+`PqGroupTree._admissible`, clientkeys' `admitKemKey`, `ua-rs`'s `kem_admission` and the node's `tree_set::admissible`
+([CTR-CHAT-0027](pqchat.md#CTR-CHAT-0027); [spec](../superpowers/specs/2026-11-23-pqchat-treekem.md) §8, C19, C32).
+
+- **The check.** A scheme-1 `kemPk` (1,601 B) is admitted when every 12-bit coefficient of the first 1,536 B of `ek` is
+  below 3,329 (FIPS 203 §7.2: its type check is the length, its modulus check is this one; the last 32 B of `ek` are any
+  bytes) and `pk_X`, little-endian, has bit 255 clear, is below `p = 2^255 − 19` and is none of the five small-order
+  values (0, 1, the two of order 8, `p − 1`). It is the trees' rule, unchanged, and one definition: the registry's
+  libraries and the trees compile the same function.
+- **The X25519 part belongs to it** (controller call). With the ML-KEM part alone the registry would store keys that no
+  client encapsulates to (a small-order `pk_X` gives the all-zero shared secret) and that a tree refuses (`T_KEM_KEY`,
+  `PqChatKemKey`): a registered key that is dead, and two rules for one object.
+- **Writes covered: every write that stores a `KemKey`.**
+
+  | Write | Key | Checked today by |
+  |---|---|---|
+  | the six registration entries, `attrs.kem` in full | chat key, version 0 | `UARegistryRegLib._checkKemPk` |
+  | `setKemKey`: a version ≥ 1, and the version-0 fill of a hash commit | chat key | the same, from `UARegistryAuxLib` |
+  | `setPaymentKemKey`, and each `attrs.paymentKems` entry at registration ([CTR-UA-0075](#CTR-UA-0075)) | payment key of a family | `UAPayKem.check`, scheme and length lines of its own |
+  | `setPqzScopedKey` with an `openKem` ([CTR-UA-0043](#CTR-UA-0043)) | opening key of a scoped PQZ record | `_checkKemPk`, from `UARegistryAuxLib` |
+
+  Nothing else stores one. A hash commit at registration gives the registry a hash only: the bytes are checked at the
+  fill, so a commit to a key that fails is never filled (version 0 stays empty, `checkedOf`'s `kem` stays `NONE`, the UA
+  publishes a version ≥ 1). `setPaymentRequest` names a stored version, and the views that hash a given key store nothing.
+  The node relays these writes as `call` jobs to the same entries ([CTR-UA-0036](#CTR-UA-0036)); a portable copy
+  ([CTR-UA-0031](#CTR-UA-0031)) is the same call on another registry and is checked there. No path copies a key between
+  generations ([CTR-UA-0070](#CTR-UA-0070)): a write runs the code of the generation it lands in, and a forwarded read
+  answers what the holding generation stored.
+- **Refusal.** `UAKemCheck()`, one name for both parts, no argument. Fail closed: a revert, nothing stored, no event; at
+  registration the whole registration reverts. Its place is directly after the scheme (`UAKemScheme`) and the length
+  (`UAKemKeyLength`), which keep their names: after the holder and version checks, before the signature, the PoP and the
+  committed-hash comparison of a version-0 fill (`UAKemKeyHash`).
+- **Unchanged.** A registration without a KEM key (`kem` all zero, `kemPkHash` 0) and a scoped record without an opening
+  key run no key check; whether the opening key must be there stays `UAPqzOpenKem`'s; an empty key at `setKemKey` stays
+  `UAKemKeyLength(0)`. No record is unset or replaced ([CTR-UA-0032](#CTR-UA-0032)).
+- **What it does not claim.** It is a rule on public bytes. It does not show that anyone holds the secret key, or that
+  the key was ever generated (a KEM record carries no proof of possession, [CTR-UA-0032](#CTR-UA-0032)). It does not make
+  a key the only one its secret opens: a `pk_X` moved by a torsion point is admitted, has another hash, and opens with the
+  same secret (the tree spec's §8).
+- **Clients.** A client runs the check before it signs a record that names a key (a registration with a full or a
+  committed key, a `setKemKey` record, a payment KEM record, a scoped record's opening key) and before it encapsulates
+  to a key, whatever registry, generation or chain answered it; refusal `KemCheck`. Missing today: the record builders
+  check the scheme and the length only (clientkeys `ua.js` and `payment-request.js`; `ua-rs` `ua_portable.rs`, and
+  through it `ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb`; the own code of `ua-py`, `ua-go`, `ua-cs`, `ua-dart`), and
+  encapsulation (clientkeys `checkKemPk`, `ua-rs` `encaps`) checks the modulus and refuses an all-zero X25519 output but
+  takes a `pk_X` that is not canonical.
+- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (3 accepted, 13
+  refused, each refused key with one fault and its accepted twin), from their generator; the registry's tests and every
+  library read them, with no second set. Rows to add: the high coefficient of a pair at 3,329 with its twin at 3,328,
+  the last pair at 3,329, and an accepted key whose last 32 B of `ek` are all `0xff`. A row maps to `UAKemScheme` (wrong
+  scheme byte), `UAKemKeyLength` (wrong length) or `UAKemCheck` (every other).
+- **Other families.** One rule on every chain, and byte arithmetic that a contract runs itself, never a relayer's part
+  ([CTR-UA-0034](#CTR-UA-0034)). Soroban's `ua-registry` stores KEM records and checks the scheme and the length at
+  `register` and `set_kem_key` (`check_kem_pk`); it takes this rule there, refusal `KemCheck`: SPECIFIED. No other
+  family's contracts in the tree store a KEM record; a family takes the rule with its first one.
+- **Gas and size.** The build measures both: the gas of each covered write, where the check runs once per key, and the
+  bytes of each library that compiles it (`UARegistryRegLib`, `UARegistryAuxLib`, `UARegistryPayLib`), with every pin
+  that moves old → new in the commit. A library that would pass its line gives functions to another linked library
+  ([CTR-UA-0078](#CTR-UA-0078)).
 
 <a id="CTR-UA-0034"></a>**CTR-UA-0034** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-0031](#CTR-UA-0031)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
