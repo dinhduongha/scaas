@@ -981,7 +981,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 994000,
-      "measured": 993745,
+      "measured": 993368,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -989,8 +989,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fee_normal-zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fee_normal_reg-zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fee_wrapped-zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fee_wrapped_reg-zether_mtxRollOverSigned_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 309000,
-        "measured": 308305,
+        "gas": 308000,
+        "measured": 307928,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal_regular,zether_mtxRollOverSigned_fresh_normal_reg_regular,zether_mtxRollOverSigned_fresh_wrapped_regular,zether_mtxRollOverSigned_fresh_wrapped_reg_regular"
       }
     },
@@ -999,7 +999,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 896000,
-      "measured": 895825,
+      "measured": 895448,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal,zether_mtxRollOverSigned_used_normal_reg,zether_mtxRollOverSigned_used_wrapped,zether_mtxRollOverSigned_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1007,8 +1007,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fee_normal-zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fee_normal_reg-zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fee_wrapped-zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fee_wrapped_reg-zether_mtxRollOverSigned_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 309000,
-        "measured": 308305,
+        "gas": 308000,
+        "measured": 307928,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal_regular,zether_mtxRollOverSigned_used_normal_reg_regular,zether_mtxRollOverSigned_used_wrapped_regular,zether_mtxRollOverSigned_used_wrapped_reg_regular"
       }
     },
@@ -1017,7 +1017,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 340000,
-      "measured": 339833,
+      "measured": 339456,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal,zether_mtxSetRollOverMode_fresh_normal_reg,zether_mtxSetRollOverMode_fresh_wrapped,zether_mtxSetRollOverMode_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1026,7 +1026,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143993,
+        "measured": 143616,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal_regular,zether_mtxSetRollOverMode_fresh_normal_reg_regular,zether_mtxSetRollOverMode_fresh_wrapped_regular,zether_mtxSetRollOverMode_fresh_wrapped_reg_regular"
       }
     },
@@ -1035,7 +1035,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 242000,
-      "measured": 241913,
+      "measured": 241536,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal,zether_mtxSetRollOverMode_used_normal_reg,zether_mtxSetRollOverMode_used_wrapped,zether_mtxSetRollOverMode_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1044,7 +1044,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143993,
+        "measured": 143616,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal_regular,zether_mtxSetRollOverMode_used_normal_reg_regular,zether_mtxSetRollOverMode_used_wrapped_regular,zether_mtxSetRollOverMode_used_wrapped_reg_regular"
       }
     },

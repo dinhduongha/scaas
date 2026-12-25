@@ -229,20 +229,9 @@ library UAKinds {
 
     // ----- names, tags, groups -----
 
+    /// The derived kinds first (owner 2026-12-04): every derived `tag()` runs the comparisons before its own, on each registry
+    /// call of a derived signer; a native kind's name is a view's only.
     function name(uint16 kind) internal pure returns (string memory) {
-        if (kind == 0x0001) return "evm-eoa";
-        if (kind == 0x0002) return "evm-contract";
-        if (kind == 0x0003) return "hedera-native";
-        if (kind == 0x0010) return "solana-ed25519";
-        if (kind == 0x0011) return "stellar-account";
-        if (kind == 0x0012) return "soroban-contract";
-        if (kind == 0x0013) return "aptos-account";
-        if (kind == 0x0014) return "sui-address";
-        if (kind == 0x0015) return "cosmos-account";
-        if (kind == 0x0016) return "ton-wallet";
-        if (kind == 0x0017) return "near-account";
-        if (kind == 0x0018) return "algorand-address";
-        if (kind == 0x0019) return "icp-principal";
         if (kind == 0x0100) return "webauthn-p256";
         if (kind == 0x0101) return "p256";
         if (kind == 0x0102) return "ed25519";
@@ -266,6 +255,19 @@ library UAKinds {
         if (kind == 0x0135) return "fndsa1024";
         if (kind == 0x0141) return "zether-bls12381";
         if (kind == 0x0142) return "pqz-mlwe";
+        if (kind == 0x0001) return "evm-eoa";
+        if (kind == 0x0002) return "evm-contract";
+        if (kind == 0x0003) return "hedera-native";
+        if (kind == 0x0010) return "solana-ed25519";
+        if (kind == 0x0011) return "stellar-account";
+        if (kind == 0x0012) return "soroban-contract";
+        if (kind == 0x0013) return "aptos-account";
+        if (kind == 0x0014) return "sui-address";
+        if (kind == 0x0015) return "cosmos-account";
+        if (kind == 0x0016) return "ton-wallet";
+        if (kind == 0x0017) return "near-account";
+        if (kind == 0x0018) return "algorand-address";
+        if (kind == 0x0019) return "icp-principal";
         revert UAKindUnknown(kind);
     }
 
@@ -383,6 +385,37 @@ library UAKinds {
     function kemPk(IUARegistry.KemKey memory k) internal pure returns (bytes memory) {
         if (k.scheme == 0 && k.mlkemEk.length == 0 && k.x25519 == 0) return "";
         return abi.encodePacked(k.scheme, k.mlkemEk, k.x25519);
+    }
+
+    uint256 internal constant P25519 = 2 ** 255 - 19;
+
+    /// The public admission check of a scheme-1 `kemPk` (CTR-UA-0079; CTR-CHAT-0027 C19, C32), one function for the registry's
+    /// writes and PqChat's trees, as clientkeys' `kemAdmission` and `ua-rs`: 1,601 B, scheme byte 1; every 12-bit coefficient of
+    /// the first 1,536 B of `ek` below 3,329 (FIPS 203 §7.2); `pk_X` (little-endian) canonical, bit 255 clear and below `p`,
+    /// and none of the five small-order values (0, 1, the two of order 8, `p − 1`). A rule on bytes: it does not make a key
+    /// the only one its secret opens. The loop has no early exit: a refused pair stays in `bad`.
+    function kemAdmissible(bytes memory pk) internal pure returns (bool) {
+        if (pk.length != KEM_PK_LENGTH) return false;
+        bool bad;
+        uint256 u;
+        assembly ("memory-safe") {
+            bad := iszero(eq(byte(0, mload(add(pk, 32))), 1)) // the scheme
+            let p := add(pk, 33) // ek
+            for { let e := add(p, 1536) } lt(p, e) { p := add(p, 3) } {
+                let w := shr(232, mload(p)) // b0 b1 b2, big-endian
+                let b1 := and(shr(8, w), 0xff)
+                // b0 | (b1 & 15) << 8 and b1 >> 4 | b2 << 4
+                bad := or(
+                    bad,
+                    or(gt(or(shr(16, w), shl(8, and(b1, 15))), 3328), gt(or(shr(4, b1), shl(4, and(w, 0xff))), 3328))
+                )
+            }
+            let x := mload(add(pk, 1601)) // pk_X, little-endian
+            for { let i := 0 } lt(i, 32) { i := add(i, 1) } { u := or(u, shl(shl(3, i), byte(i, x))) }
+        }
+        return !bad && u > 1 && u < P25519 - 1
+            && u != 325606250916557431795983626356110631294008115727848805560023387167927233504
+            && u != 39382357235489614581723060781553021112529911719440698176882885853963445705823;
     }
 
     /// `TAG(msig)`: the tag of the only structure kind (R47 moved the tokens' `bytes auth` bridge `uaAuthCall` to legacy/ua-mtx-merge/).

@@ -15,7 +15,7 @@ namespace scaas::ua {
 using Bytes = std::vector<uint8_t>;
 
 // code(): UAKeyData, UAIdInNativeSpace, UAKindUnknown, UAKindNotDerived, UAKindNotNative, UAIdFormat, UAPurposeUnknown, UAPqzHolder, UAKemHolder,
-// UAKemVersion, UAKemKeyLength, UAKemScheme, UAPqzPopHash, UAPqzKeySet, UAArgument (the JSON calls only).
+// UAKemVersion, UAKemKeyLength, UAKemScheme, UAKemCheck, UAPqzPopHash, UAPqzKeySet, UAArgument (the JSON calls only).
 // reason(): the label after "UAKeyData: " (empty for every other code).
 class Error : public std::runtime_error {
   public:
@@ -112,7 +112,7 @@ Bytes portableRecordDigest(const Bytes &ua, uint16_t kind, const Bytes &pqzKeyHa
 // typed(UARegistration{record, pqzPopHash}): what the signer's pop signs under uaMessage(kind, POP_V2, ·) (and a native msig member itself).
 Bytes registrationDigest(const Bytes &ua, uint16_t kind, const Bytes &pqzKeyHash, const Bytes &kemRecordHash,
                          const Bytes &pqzPopHash);
-// typed(UAKemRecord{…}) that setKemKey signs: version 1 … 2^64 − 1 (UAKemVersion), a 1,601-byte key, scheme byte first (UAKemScheme for an id other than 1, UAKemKeyLength).
+// typed(UAKemRecord{…}) that setKemKey signs: version 1 … 2^64 − 1 (UAKemVersion), a 1,601-byte key, scheme byte first (UAKemScheme for an id other than 1, UAKemKeyLength), that passes the public key check (UAKemCheck, CTR-UA-0079).
 Bytes kemRecordDigest(const Bytes &ua, uint64_t version, const Bytes &kemPk);
 // uaMessage(kind, PURPOSE_KEM, digest); a kind that holds no KEM key, an msig among them (CTR-UA-0032), is UAKemHolder.
 Bytes kemRecordMessage(uint16_t kind, const Bytes &ua, uint64_t version, const Bytes &kemPk);

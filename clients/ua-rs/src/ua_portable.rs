@@ -74,16 +74,89 @@ fn typed(struct_hash: &[u8; 32]) -> [u8; 32] {
     keccak(&[&[0x19, 0x01], &PORTABLE_DOMAIN_SEPARATOR, struct_hash])
 }
 
-/// `hashStruct(UAKemRecord{ua, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})` over the whole scheme-1 key:
-/// version 0 … 2^64 − 1 (version 0 = the key given at `register`, owner 2026-10-31), `kem_pk` = scheme byte ‖ key (empty:
-/// `KemKeyLength`; scheme not enabled, 0 included: `KemScheme`; another length: `KemKeyLength`). No key (`version` 0 and no
-/// key) is the zero record `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0); the `kem` word of a
-/// `UAPortableRecord`.
-pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8; 32]> {
-    let th = portable_typehash("UAKemRecord");
-    if version == 0 && kem_pk.is_empty() {
-        return Ok(keccak(&[&th, ua, &[0; 32], &[0; 32], &[0; 32]]));
+/// FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q, of a
+/// 1,568-byte `ek`.
+pub fn ek_modulus_ok(ek: &[u8]) -> bool {
+    let lt_q = |c: &[u8]| match c {
+        [a, b, c] => {
+            (u16::from(*a) | u16::from(*b & 15) << 8) < 3329
+                && (u16::from(*b >> 4) | u16::from(*c) << 4) < 3329
+        }
+        _ => false,
+    };
+    ek.len() == 1568 && ek.get(..1536).is_some_and(|t| t.chunks(3).all(lt_q))
+}
+
+/// `p = 2^255 − 19`, little-endian.
+const P25519: [u8; 32] = {
+    let mut p = [0xff; 32];
+    p[0] = 0xed;
+    p[31] = 0x7f;
+    p
+};
+/// The small-order X25519 values that are canonical: 0, 1, the two of order 8, p − 1 (little-endian).
+const SMALL_ORDER: [[u8; 32]; 5] = [
+    [0; 32],
+    {
+        let mut o = [0; 32];
+        o[0] = 1;
+        o
+    },
+    [
+        0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
+        0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
+        0xb8, 0x00,
+    ],
+    [
+        0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef,
+        0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f,
+        0x11, 0x57,
+    ],
+    {
+        let mut p = [0xff; 32];
+        p[0] = 0xec;
+        p[31] = 0x7f;
+        p
+    },
+];
+
+/// The public admission check of a scheme-1 `kemPk` (the contract's, clientkeys' and this one): scheme byte 1, 1,601 B,
+/// every `ek` coefficient below 3,329 (P14), `pk_X` canonical (bit 255 clear, below p) and of none of the five small orders.
+/// `None` when admitted, else the reason (the names of `tree.json`'s `admission` rows). A rule on bytes only (R15).
+pub fn kem_admission(kem_pk: &[u8]) -> Option<&'static str> {
+    if kem_pk.first() != Some(&1) {
+        return Some("wrong scheme byte");
     }
+    if kem_pk.len() != KEM_PK_LENGTH {
+        return Some("wrong length");
+    }
+    let Some(ek) = kem_pk.get(1..1569) else {
+        return Some("wrong length");
+    };
+    if !ek_modulus_ok(ek) {
+        return Some("modulus check");
+    }
+    let Some(x) = kem_pk
+        .get(1569..)
+        .and_then(|x| <[u8; 32]>::try_from(x).ok())
+    else {
+        return Some("wrong length");
+    };
+    if x[31] & 0x80 != 0 {
+        return Some("pkX bit 255");
+    }
+    // little-endian compare from the top byte
+    if x.iter().rev().cmp(P25519.iter().rev()) != std::cmp::Ordering::Less {
+        return Some("pkX not below p");
+    }
+    if SMALL_ORDER.contains(&x) {
+        return Some("pkX small order");
+    }
+    None
+}
+/// The scheme byte of a key a record may name, as the registry checks it (CTR-UA-0079): empty or another length `KemKeyLength`,
+/// a scheme not enabled `KemScheme`, a key [`kem_admission`] refuses `KemCheck`.
+fn record_kem_scheme(kem_pk: &[u8]) -> Result<u8> {
     let scheme = match kem_pk.first() {
         None => return Err(UAError::KemKeyLength),
         Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
@@ -92,6 +165,24 @@ pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8
     if kem_pk.len() != KEM_PK_LENGTH {
         return Err(UAError::KemKeyLength);
     }
+    match kem_admission(kem_pk) {
+        None => Ok(scheme),
+        Some(_) => Err(UAError::KemCheck),
+    }
+}
+
+/// `hashStruct(UAKemRecord{ua, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})` over the whole scheme-1 key:
+/// version 0 … 2^64 − 1 (version 0 = the key given at `register`, owner 2026-10-31), `kem_pk` = scheme byte ‖ key (empty:
+/// `KemKeyLength`; scheme not enabled, 0 included: `KemScheme`; another length: `KemKeyLength`; a key that fails the public check:
+/// `KemCheck`, CTR-UA-0079). No key (`version` 0 and no
+/// key) is the zero record `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0); the `kem` word of a
+/// `UAPortableRecord`.
+pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8; 32]> {
+    let th = portable_typehash("UAKemRecord");
+    if version == 0 && kem_pk.is_empty() {
+        return Ok(keccak(&[&th, ua, &[0; 32], &[0; 32], &[0; 32]]));
+    }
+    let scheme = record_kem_scheme(kem_pk)?;
     Ok(keccak(&[
         &th,
         ua,
@@ -129,7 +220,7 @@ pub fn kem_record_message(
 pub const PAYMENT_KEM_RECORD_TYPE: &str =
     "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
 /// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
-/// (`UAKinds.paymentKemRecordDigest`'s struct), the key as [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`);
+/// (`UAKinds.paymentKemRecordDigest`'s struct), the key as [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`, `KemCheck`);
 /// version 0 is a payment KEM version. Which families a registry lists is its own (`paymentKemFamilies()`), not checked here.
 pub fn payment_kem_record_hash(
     ua: &[u8; 32],
@@ -137,14 +228,7 @@ pub fn payment_kem_record_hash(
     version: u64,
     kem_pk: &[u8],
 ) -> Result<[u8; 32]> {
-    let scheme = match kem_pk.first() {
-        None => return Err(UAError::KemKeyLength),
-        Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
-        Some(_) => return Err(UAError::KemScheme),
-    };
-    if kem_pk.len() != KEM_PK_LENGTH {
-        return Err(UAError::KemKeyLength);
-    }
+    let scheme = record_kem_scheme(kem_pk)?;
     Ok(keccak(&[
         &keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
         ua,
@@ -964,7 +1048,7 @@ pub struct KemKey {
 }
 impl KemKey {
     /// The key of an assembled `kem_pk` (scheme byte, ek, the last 32 bytes); empty = no key; a malformed key is refused as the
-    /// registry does ([`kem_record_hash`]: `KemScheme`, `KemKeyLength`).
+    /// registry does ([`kem_record_hash`]: `KemScheme`, `KemKeyLength`, `KemCheck`).
     pub fn from_kem_pk(kem_pk: &[u8]) -> Result<Self> {
         kem_record_hash(&[0; 32], 0, kem_pk)?;
         Ok(match kem_pk.len() {
@@ -2563,8 +2647,9 @@ pub struct ScopedKeyRecord<'a> {
     pub valid_until_block: u64,
 }
 /// A scoped PQZ key record as `setPqzScopedKey` checks it, without its state (the expiry against the block, the sequence,
-/// `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): `ua` the id of `key_data`, a holder, no `msig`
-/// at scope 0 (ruling 9), the proof hash, `sig` over [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
+/// `pqzKeyUsed` and the scope's `pqzOpening` are the chain's): `ua` the id of `key_data`, a holder, no `msig` at scope 0 (ruling 9),
+/// the proof hash, the opening key's public check (`KemScheme`, `KemKeyLength`, `KemCheck`: CTR-UA-0079), `sig` over
+/// [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
 /// is judged by the structure version its stored signature's tag names (CTR-UA-0074, [`MsigAt`]), as [`check_pqz_key_record_current`].
 #[allow(clippy::too_many_arguments)]
 pub fn check_pqz_scoped_key_record_current(
@@ -2593,6 +2678,7 @@ pub fn check_pqz_scoped_key_record_current(
     let kem_hash = if r.open_kem.is_empty() {
         [0; 32]
     } else {
+        record_kem_scheme(r.open_kem)?;
         keccak256(r.open_kem)
     };
     let rd = crate::pqz3k::scoped_key_record_digest(

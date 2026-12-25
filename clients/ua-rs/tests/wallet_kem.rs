@@ -4,6 +4,7 @@
 //! `encapDecap`; RFC 7748). The `vectors` tests use the test-only entry points (fixed `m` and `e`, the ephemeral key from 96
 //! given bytes, the raw ML-KEM and X25519 steps, the store's self-test count). UNAUDITED.
 use scaas_ua::keccak256;
+use scaas_ua::ua_portable::ek_modulus_ok;
 use scaas_ua::wallet::{is_kem_holder, kem_encaps, Error, KemKeyPair, Wallet};
 use serde_json::Value;
 
@@ -163,6 +164,15 @@ fn kem_json_encaps_refusals_release() {
         );
     }
     assert_eq!(kem_encaps(&[]).err(), Some(Error::KemCheck));
+    // CTR-UA-0079: the whole admission rule before an encapsulation (a non-canonical pk_X too), by tree.json's rows
+    let a = load("../pqchat/tree.json")["admission"].clone();
+    for r in arr(&a, "accepted") {
+        assert!(kem_encaps(&bytes(&r["kemPk"])).is_ok(), "{}", r["name"]);
+    }
+    for r in arr(&a, "refused") {
+        let got = kem_encaps(&bytes(&r["kemPk"])).err();
+        assert_eq!(got, Some(Error::KemCheck), "{}", r["name"]);
+    }
 }
 
 /// Ephemeral keys (OS RNG, a store of their own): two differ, each decapsulates what is sealed to it.
@@ -300,11 +310,11 @@ mod vectors {
     fn ek_modulus_check() {
         let v = load("kem.json");
         let mut ek = bytes(&arr(&v, "keys")[0]["kemPk"])[1..1569].to_vec();
-        assert!(kem::ek_modulus_ok(&ek));
+        assert!(ek_modulus_ok(&ek));
         ek[0] = 0x01; // coefficient 0 = 0xd01 = 3329 = q
         ek[1] = (ek[1] & 0xf0) | 0x0d;
-        assert!(!kem::ek_modulus_ok(&ek));
-        assert!(!kem::ek_modulus_ok(&ek[..1567]));
+        assert!(!ek_modulus_ok(&ek));
+        assert!(!ek_modulus_ok(&ek[..1567]));
     }
 
     /// ACVP ML-KEM-1024 `keyGen`: `KeyGen_internal(d, z)` gives the row's `ek` and expanded `dk`.
@@ -358,7 +368,7 @@ mod vectors {
         }
         for c in arr(v, "ekCheck") {
             assert_eq!(
-                kem::ek_modulus_ok(&bytes(&c["ek"])),
+                ek_modulus_ok(&bytes(&c["ek"])),
                 c["valid"].as_bool().unwrap(),
                 "tc {}",
                 c["tc"]

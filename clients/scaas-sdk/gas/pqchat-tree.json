@@ -92,11 +92,11 @@
  },
  "creation": {
   "base": {
-   "regular": 234362,
+   "regular": 234038,
    "state": 7554918
   },
   "per": {
-   "regular": 303653,
+   "regular": 284908,
    "state": 3589818
   }
  },
@@ -105,12 +105,12 @@
   "state": 146880
  },
  "wrap": {
-  "regular": 264320,
+  "regular": 245420,
   "state": 3117222
  },
  "record": {
   "base": {
-   "regular": 331793,
+   "regular": 331745,
    "state": 7860732
   },
   "per": {
@@ -119,7 +119,7 @@
   }
  },
  "recordPerAdd": {
-  "regular": 196727,
+  "regular": 177743,
   "state": 291637
  },
  "recordPerAddDrop": {
@@ -127,7 +127,7 @@
   "state": 5
  },
  "recordPerRemove": {
-  "regular": 42951,
+  "regular": 43113,
   "state": 137496
  },
  "recordPerAdmin": {
@@ -154,7 +154,7 @@
    "state": 185130
   },
   "per": {
-   "regular": 134552,
+   "regular": 115414,
    "state": 2449530
   }
  },
@@ -170,7 +170,7 @@
  },
  "completion": {
   "base": {
-   "regular": 204379,
+   "regular": 204703,
    "state": 758064
   },
   "per": {
@@ -179,20 +179,20 @@
   }
  },
  "completionPerAdd": {
-  "regular": 372508,
+  "regular": 353524,
   "state": 1253825
  },
  "completionPerRemove": {
-  "regular": 102756,
+  "regular": 102918,
   "state": 88944
  },
  "noPiece": {
   "base": {
-   "regular": 2048338,
+   "regular": 2048290,
    "state": 18546660
   },
   "per": {
-   "regular": 260060,
+   "regular": 260384,
    "state": 342720
   }
  }

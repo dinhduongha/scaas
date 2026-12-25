@@ -110,7 +110,7 @@ abstract contract PqzRollSignedGasBase is PqzSlots {
     /// `ua`'s scoped record of this token with the opening KEM key, signed by its own auth.
     function _record(bytes32 ua, bytes memory auth) internal {
         IUARegistry.KemKey memory k;
-        (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(uint256(ua), 1568), keccak256(abi.encode(ua)));
+        k = UACall.admitted(_blob(uint256(ua), 1568), keccak256(abi.encode(ua)));
         reg.setPqzScopedKey(
             ua, address(tok), 0, _spk(++keySeed), keccak256(hex"aa"), k, type(uint64).max, UACall.auth(ua, auth)
         );
@@ -544,7 +544,7 @@ contract PqzRollSignedGasSol87Test is PqzRollSignedGasBase {
         if (!_admitted()) {
             (bytes32 h, bytes memory a) = _holderOne(nextSeed++);
             IUARegistry.KemKey memory k;
-            (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(uint256(h), 1568), keccak256(abi.encode(h)));
+            k = UACall.admitted(_blob(uint256(h), 1568), keccak256(abi.encode(h)));
             vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, h));
             reg.setPqzScopedKey(
                 h, address(tok), 0, _spk(++keySeed), keccak256(hex"aa"), k, type(uint64).max, UACall.auth(h, a)

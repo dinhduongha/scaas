@@ -44,7 +44,9 @@ export function paymentRows() {
   // review C-1: the payment KEM record of each family, a scheme-1 key of 1,601 B; family 1 at version 9 (the requests'
   // kemVersion), family 2 at 2^40 + 9 (a version wider than 32 bits: a reader that narrows it differs)
   const kemRecords = [1, 2].map((family) => {
-    const kemPk = hex(Uint8Array.from({ length: 1601 }, (_, i) => (i === 0 ? 1 : (i * 13 + family * 5) & 0xff)));
+    // admissible (CTR-UA-0079): each coefficient below 2,048, pk_X below 2^254
+    const mask = (i) => (i > 1536 ? (i === 1600 ? 0x3f : 0xff) : [0xff, 0xf7, 0x7f][(i - 1) % 3]);
+    const kemPk = hex(Uint8Array.from({ length: 1601 }, (_, i) => (i === 0 ? 1 : (i * 13 + family * 5) & mask(i))));
     const record = { ua, family, version: family === 1 ? 9 : 2 ** 40 + 9, kemPk };
     const message = paymentKemRecordMessage(kind, record);
     return {

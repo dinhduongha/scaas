@@ -7,6 +7,8 @@ package ua
 import (
 	"encoding/hex"
 	"fmt"
+	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -447,9 +449,54 @@ func typed(structHash [32]byte) [32]byte {
 
 func w32(v uint64) (o [32]byte) { copy(o[:], word(v)); return }
 
+var (
+	p25519 = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+	// the canonical X25519 values of small order: 0, 1, the two of order 8, p - 1
+	x25519SmallOrder = []string{
+		"0",
+		"1",
+		"325606250916557431795983626356110631294008115727848805560023387167927233504",
+		"39382357235489614581723060781553021112529911719440698176882885853963445705823",
+		new(big.Int).Sub(p25519, big.NewInt(1)).String(),
+	}
+)
+
+// KemAdmission is the public admission check of a scheme-1 kemPk (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme
+// byte 1, 1,601 B, every 12-bit coefficient of ek below 3,329 (FIPS 203 §7.2), pk_X canonical (bit 255 clear, below p) and of
+// none of the five small orders. "" when admitted, else the reason. A rule on bytes only.
+func KemAdmission(kemPk []byte) string {
+	if len(kemPk) == 0 || kemPk[0] != KemSchemeMlkem1024X25519 {
+		return "wrong scheme byte"
+	}
+	if len(kemPk) != KemPkLength {
+		return "wrong length"
+	}
+	for i := 1; i < 1537; i += 3 {
+		b0, b1, b2 := int(kemPk[i]), int(kemPk[i+1]), int(kemPk[i+2])
+		if b0|(b1&15)<<8 >= 3329 || b1>>4|b2<<4 >= 3329 {
+			return "modulus check"
+		}
+	}
+	be := make([]byte, 32)
+	for i, b := range kemPk[1569:] {
+		be[31-i] = b
+	}
+	if be[0]&0x80 != 0 {
+		return "pkX bit 255"
+	}
+	x := new(big.Int).SetBytes(be)
+	if x.Cmp(p25519) >= 0 {
+		return "pkX not below p"
+	}
+	if slices.Contains(x25519SmallOrder, x.String()) {
+		return "pkX small order"
+	}
+	return ""
+}
+
 // KemRecordHash is hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}): version 0 … 2^64 − 1
 // (version 0 = the key given at register, owner 2026-10-31), kemPk = scheme byte ‖ key (empty: UAKemKeyLength; scheme not
-// enabled, 0 included: UAKemScheme; another length: UAKemKeyLength). No key (version 0, no key) is the zero record
+// enabled, 0 included: UAKemScheme; another length: UAKemKeyLength; a key KemAdmission refuses: UAKemCheck). No key (version 0, no key) is the zero record
 // UAKemRecord{ua, 0, 0, 0} (TS-D2: a present record has scheme ≠ 0): the kem word of a UAPortableRecord.
 func KemRecordHash(ua [32]byte, version uint64, kemPk []byte) ([32]byte, error) {
 	if version == 0 && len(kemPk) == 0 {
@@ -460,6 +507,9 @@ func KemRecordHash(ua [32]byte, version uint64, kemPk []byte) ([32]byte, error) 
 	}
 	if len(kemPk) != KemPkLength {
 		return [32]byte{}, fail("UAKemKeyLength", strconv.Itoa(len(kemPk)))
+	}
+	if why := KemAdmission(kemPk); why != "" {
+		return [32]byte{}, fail("UAKemCheck", why)
 	}
 	return HashStruct("UAKemRecord", ua, w32(version), w32(uint64(kemPk[0])), Keccak256(kemPk)), nil
 }

@@ -26,57 +26,9 @@ pub const TREE_SET_WAITING: &str = "TREE_SET_WAITING";
 /// A `commit` job whose epoch id holds another record (the author signed two with one nonce): its set can never land.
 pub const TREE_SET_SUPERSEDED: &str = "TREE_SET_SUPERSEDED";
 
-/// A node key: `0x01 ‖ ek ‖ pk_X`.
-const KEM_PK: usize = 1601;
-/// `p = 2^255 − 19`, little-endian.
-const P25519: [u8; 32] = {
-    let mut p = [0xff; 32];
-    p[0] = 0xed;
-    p[31] = 0x7f;
-    p
-};
-/// The canonical small-order X25519 values: 0, 1, the two of order 8, p − 1 (little-endian), as `PqGroupTree._admissible`.
-const SMALL_ORDER: [[u8; 32]; 5] = [
-    [0; 32],
-    {
-        let mut o = [0; 32];
-        o[0] = 1;
-        o
-    },
-    [
-        0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
-        0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
-        0xb8, 0x00,
-    ],
-    [
-        0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef,
-        0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f,
-        0x11, 0x57,
-    ],
-    {
-        let mut p = [0xff; 32];
-        p[0] = 0xec;
-        p[31] = 0x7f;
-        p
-    },
-];
-
-/// `PqGroupTree._admissible` (C19, C32): scheme byte 1, 1,601 B, every `ek` coefficient below 3,329, `pk_X` below p (so bit
-/// 255 clear) and of none of the five small orders.
+/// `PqGroupTree._admissible` (C19, C32), the registry's rule too (CTR-UA-0079): `ua-rs`'s one definition.
 pub fn admissible(pk: &[u8]) -> bool {
-    if pk.len() != KEM_PK || pk[0] != 1 {
-        return false;
-    }
-    let lt_q = |c: &[u8]| {
-        (u16::from(c[0]) | u16::from(c[1] & 15) << 8) < 3329
-            && (u16::from(c[1] >> 4) | u16::from(c[2]) << 4) < 3329
-    };
-    if !pk[1..1537].chunks(3).all(lt_q) {
-        return false;
-    }
-    let mut x = [0u8; 32];
-    x.copy_from_slice(&pk[1569..]);
-    x.iter().rev().cmp(P25519.iter().rev()) == std::cmp::Ordering::Less && !SMALL_ORDER.contains(&x)
+    scaas_ua::ua_portable::kem_admission(pk).is_none()
 }
 
 /// `PqChatTypes.epochId`: `keccak256(abi.encode(TAG_EPOCH, sessionId, author, nonce))`.
@@ -669,7 +621,7 @@ pub(crate) mod tests {
             arr(&v["admission"]["accepted"]),
             arr(&v["admission"]["refused"]),
         );
-        assert!(acc.len() >= 3 && refd.len() >= 10);
+        assert_eq!((acc.len(), refd.len()), (5, 15));
         for r in acc {
             assert!(admissible(&key(r)), "{}", r["name"]);
         }

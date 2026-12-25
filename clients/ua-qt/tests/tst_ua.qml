@@ -331,7 +331,7 @@ TestCase {
         }
         compare(pp.kemRecords.length, 12)
         const ua = "0x" + "01".repeat(32)
-        const kem = (n, scheme = "01") => "0x" + scheme + "00".repeat(n - 1) // scheme byte, zeros, n bytes in all
+        const kem = (n, scheme = "01") => "0x" + scheme + "00".repeat(n - 2) + "09" // scheme byte, zeros, 9: n bytes in all
         // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
         const mq = pp.registrations.find(r => r.name === "msig-pq/n2048-kmax1024").ua
         compare(UaKinds.kemRecordMessage(0x0120, mq, 1, kem(1601)), "")
@@ -355,8 +355,20 @@ TestCase {
             UaKinds.kemRecordDigest(ua, 1, kem(1601, scheme))
             compare(UaKinds.lastError, "UAKemScheme", scheme)
         }
+        // CTR-UA-0079: every admission row of pqchat/tree.json through the record digest
+        const adm = vectors.load("../pqchat/tree.json").admission
+        compare([adm.accepted.length, adm.refused.length], [5, 15])
+        for (const r of adm.accepted) {
+            verify(UaKinds.kemRecordDigest(ua, 1, r.kemPk) !== "", r.name)
+            compare(UaKinds.lastError, "", r.name)
+        }
+        const named = {"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}
+        for (const r of adm.refused) {
+            compare(UaKinds.kemRecordDigest(ua, 1, r.kemPk), "", r.name)
+            compare(UaKinds.lastError, named[r.error] ?? "UAKemCheck", r.name)
+        }
         // known answer at 2^53, the largest version a QML number carries exactly (ua-rs / ua-py pin 2^64 - 1)
-        compare(UaKinds.kemRecordDigest(ua, 9007199254740992, kem(1601)), "0x04a0150e24a83fa4dbc9f760b7f649f939bcb62cb4ddd3a9f56f7d2e3d990482")
+        compare(UaKinds.kemRecordDigest(ua, 9007199254740992, kem(1601)), "0xf4451fd19b4d524353326d7325bf62d95e2818e922ecb3d8d5044cff6014ae4f")
         UaKinds.kemRecordDigest(ua, 9007199254740994, kem(1601))
         compare(UaKinds.lastError, "UAArgument")
     }

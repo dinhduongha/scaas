@@ -371,8 +371,9 @@ static void kem_record() {
     auto kem = [](size_t n, uint8_t scheme = 1) {
         Bytes k(n);
         k[0] = scheme;
+        k[n - 1] = 9;
         return k;
-    }; // scheme byte, zeros
+    }; // scheme byte, zeros, 9
     // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     Bytes mq = bytes(byName(p["registrations"], "name", "msig-pq/n2048-kmax1024")["ua"]);
     CHECK(code_of([&] { kemRecordMessage(0x0120, mq, 1, kem(kKemPkLength)); }) == "UAKemHolder", "msig KEM record");
@@ -390,8 +391,24 @@ static void kem_record() {
         CHECK(code_of([&] { kemRecordDigest(u, 1, kem(kKemPkLength, scheme)); }) == "UAKemScheme",
               "scheme not enabled");
     CHECK(hx(kemRecordDigest(u, UINT64_MAX, kem(kKemPkLength))) ==
-              "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07",
+              "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123",
           "max version"); // pins the 8-byte version word
+}
+
+// CTR-UA-0079: every `admission` row of pqchat/tree.json through the record digest
+static void kem_admission() {
+    const json a = load("../pqchat/tree.json")["admission"];
+    CHECK(a["accepted"].size() >= 5 && a["refused"].size() >= 15, "admission rows");
+    const Bytes u(32, 1);
+    for (const json &r : a["accepted"])
+        CHECK(kemRecordDigest(u, 1, bytes(r["kemPk"])).size() == 32, r["name"].get<std::string>());
+    for (const json &r : a["refused"]) {
+        const std::string e = r["error"];
+        CHECK(code_of([&] { kemRecordDigest(u, 1, bytes(r["kemPk"])); }) == (e == "wrong scheme byte" ? "UAKemScheme"
+                                                                             : e == "wrong length"    ? "UAKemKeyLength"
+                                                                                                      : "UAKemCheck"),
+              r["name"].get<std::string>());
+    }
 }
 
 static void pqz_key_record() {
@@ -1191,6 +1208,7 @@ int main(int argc, char **argv) {
                                             {"structures", structures},
                                             {"portable", portable},
                                             {"kem_record", kem_record},
+                                            {"kem_admission", kem_admission},
                                             {"pqz_key_record", pqz_key_record},
                                             {"membership_rows", membership_rows},
                                             {"msig_update_rows", msig_update_rows},

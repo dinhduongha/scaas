@@ -1971,7 +1971,7 @@ list is `BAD_PAYLOAD`; at creation mode 0 with a bound or a tag that is not 0, a
 `scaas-node/src/tree_set.rs` with `submit.rs` `tree`; spec §8, §15, fable-r3-6, codex-r3-12; UNAUDITED): a tree commit is relayed as
 **one `commit` job holding its whole set**, every piece its record signs (the list, the node keys, every path ciphertext, every
 Welcome wrap). Before any send the node checks each piece against its signed hash (`ctListHash`, `nodeKeyHashes`, `ctHashes`,
-`wrapHashes`) and every node key against the admission check (C19, C32: `PqGroupTree._admissible`'s, pinned on `tree.json`'s
+`wrapHashes`) and every node key against the admission check (C19, C32: `UAKinds.kemAdmissible`'s, [CTR-UA-0079](../contracts/accounts.md#CTR-UA-0079), pinned on `tree.json`'s
 `admission` rows); a piece missing or failing is `dead` with `TREE_SET_REFUSED: <the piece>`, zero sends. It then sends the set:
 the whole `commit` as the job's own transaction when its estimate fits (the lane's `max_gas_per_tx`, the block, 2^24 regular)
 and its list is at most one page (ARCH-POS-0033: `commit` takes its list inline as page 0 only and refuses a longer one,

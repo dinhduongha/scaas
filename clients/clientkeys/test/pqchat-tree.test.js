@@ -654,7 +654,7 @@ test("admission: pk_X canonical (bit 255 clear, below p) and none of the five sm
   for (const u of tr.SMALL_ORDER_X25519) {
     admitRefused("pkX small order", withX(le(u)));
     // a positive control that the list is the right one: X25519 to it gives the all-zero output kem.rs refuses
-    assert.throws(() => pc.encaps(withX(le(u)), new Uint8Array(32), keccak_256(utf8ToBytes("e"))), /all-zero X25519/);
+    assert.throws(() => x25519.getSharedSecret(keccak_256(utf8ToBytes("e")), le(u)), /invalid private or public key/);
   }
   admitRefused("pkX not below p", withX(le(P)));
   admitRefused("pkX not below p", withX(le(P + 1n)));
