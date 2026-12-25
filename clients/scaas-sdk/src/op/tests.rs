@@ -4933,6 +4933,31 @@ async fn pending_row_of_another_chain_or_contract_is_kept() {
     }
 }
 
+/// OPL-0010: of two debits of one taxed payment that wait for a verdict on two lanes the later is the payment: the write of its row
+/// removes the other, as one on its own nonce. Another payment's stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_one_pending_row() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    for (op, name) in [("own", "zether:1"), ("other", "zether:2")] {
+        let mut p = pending(&base, op);
+        (p.batch, p.payment) = ("88".into(), Some(name.into()));
+        state::put(&t.sdk, &p).await.unwrap();
+    }
+    let mut new = base;
+    (new.op, new.batch, new.payment) = ("new".into(), "77".into(), Some("zether:1".into()));
+    let paying = state::Paying {
+        name: "zether:1".into(),
+        seen: state::Past::default(),
+        record: None,
+    };
+    let put = state::put_new(&t.sdk, &new, None, Some(&paying));
+    put.await.unwrap();
+    assert!(state::row(&t.sdk, "own").await.is_err());
+    assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
 /// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another
 /// `target` is another nonce there. A token's `UARelayFee` names the call it pays for by that field, on its payer's ordinary lane.
 #[tokio::test(flavor = "multi_thread")]

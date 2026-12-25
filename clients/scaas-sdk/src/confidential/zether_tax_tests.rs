@@ -1093,7 +1093,6 @@ async fn ztax_proof_rejected_reads_once() {
                 assert_eq!(reads, 1);
                 assert_eq!(code(t.both(&r).await), "LaneCommitted");
                 t.past_deadlines();
-                assert_eq!(code(t.review(&r).await), "TaxRefusalStands");
                 assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
                 assert_eq!(t.asked::<confTaxClassesCall>(), 1, "not again");
             }
@@ -1299,7 +1298,7 @@ async fn ztax_one_payment_once() {
     // the lane moved on
     let mut other = a.clone();
     other.batch = "7".into();
-    assert_eq!(code(t.both(&other).await), "Argument", "another lane");
+    assert_eq!(code(t.both(&other).await), "LaneCommitted", "another lane");
     t.all(|c| {
         let mut c = c.lock().unwrap();
         c.nonces.insert(TOKEN.into(), 1);
@@ -1407,11 +1406,11 @@ async fn ztax_record_that_does_not_open_is_lost() {
     t.damage(b, &held[&at]).await;
     assert!(t.kept("b").await.unwrap().is_none());
     assert!(t.kept("a").await.unwrap().is_some());
-    // another account's payment of this id is refused and stays
+    // another account's record beside no operation is a lost one too: it binds nothing
     let mut other = r.clone();
     other.account = RELAYER;
-    assert_eq!(code(t.review(&other).await), "Argument");
-    assert_eq!(state::kept_taxes(&t.s).await.unwrap()[&at], held[&at]);
+    assert_eq!(code(t.review(&other).await), "Ok");
+    assert_ne!(state::kept_taxes(&t.s).await.unwrap()[&at], held[&at]);
     // lost while its operation is in flight: no second payment on another nonce, `PaymentLanded` once that landed
     let v = t.review(&r).await.unwrap();
     let p = t.prepare(&r, &v.confirm).await.unwrap();
@@ -2040,13 +2039,27 @@ async fn taxpay_two_prepares_one_payment() {
         t.submit(one).await;
         let late = code(second.s.op().submit(two, q.unwrap()).await);
         let what = format!("another process {other_process}, lane {batch}");
-        match batch {
-            "0" => assert!(matches!(late, "LaneCommitted" | "PreparedStale"), "{what}"),
-            _ => assert_eq!(late, "PreparedStale", "{what}"),
-        }
+        assert_eq!(late, "PreparedStale", "{what}");
         assert_eq!(state::rows(&t.s).await.unwrap().len(), 1, "{what}");
         assert_eq!(t.sends(), 1, "{what}");
         assert_eq!(t.kept("a").await.unwrap().unwrap().built.len(), 1);
+    }
+    // an earlier attempt that ended since the prepare makes the next one stale; its display detail alone does not
+    for ended in [true, false] {
+        let t = T::one().await;
+        let r = t.pay("a");
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        t.refused(&op, "StaleSendCounter(3, 2)").await;
+        let two = t.both(&r).await.unwrap();
+        let q = t.s.op().quote(two.clone(), SubmitPath::Gateway).await;
+        t.edit(|v| {
+            v["ops"][0]["detail"] = json!("TxFinalFailed");
+            if ended {
+                v["ops"][0]["state"] = json!("expired");
+            }
+        });
+        let late = code(t.s.op().submit(two, q.unwrap()).await);
+        assert_eq!(late, if ended { "PreparedStale" } else { "Ok" });
     }
     // a record is written over the one that was loaded alone
     let t = T::one().await;
@@ -2073,23 +2086,20 @@ async fn taxpay_retry_after_prune() {
         ("expired", true, "Ok"),
         ("sent", false, "LaneCommitted"),
         ("imported", false, "LaneCommitted"),
-        ("reverted", false, "Ok"),
+        ("reverted", false, "LaneCommitted"),
     ] {
         let t = T::one().await;
         let r = t.pay("a");
         let op = t.submit(t.both(&r).await.unwrap()).await;
+        t.edit(|v| v["ops"][0]["state"] = json!(end));
+        assert_eq!(code(t.both(&r).await), want, "{end}, before the prune");
         t.ended_long_ago(&op, end).await;
         assert_eq!(state::row(&t.s, &op).await.is_err(), pruned, "{end}");
         let t = t.restarted().await;
         assert_eq!(code(t.both(&r).await), want, "{end}");
         let mut other = r.clone();
         other.batch = "1".into();
-        let elsewhere = code(t.both(&other).await);
-        match end {
-            // no attempt of it can land: a first one again, on any lane
-            "expired" => assert_eq!(elsewhere, "Ok"),
-            _ => assert_ne!(elsewhere, "Ok", "{end}: on another nonce"),
-        }
+        assert_eq!(code(t.both(&other).await), want, "{end}: another lane");
         // another payment is none of its concern
         assert_ne!(code(t.review(&t.pay("b")).await), "PaymentLanded");
     }
@@ -2254,7 +2264,7 @@ async fn taxpay_full_store() {
 }
 
 /// OPL-0010, 2: a relayer's word that the token refuses the very values, which a new read does not explain, ends nothing: what may
-/// land is named, no build beside it, and when it lands the payment is made. Once it cannot land the refusal stands.
+/// land is named, no build beside it, and when it lands the payment is made. Once it cannot land the refused values are not built.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_reported_refusal_ends_nothing() {
     for lands in [true, false] {
@@ -2284,7 +2294,7 @@ async fn taxpay_reported_refusal_ends_nothing() {
             false => t.past_deadlines(),
         }
         let want = ["TaxRefusalStands", "PaymentLanded"][usize::from(lands)];
-        assert_eq!(code(t.review(&r).await), want);
+        assert_eq!(code(t.prepare(&r, &v.confirm).await), want);
         assert!(of(&t.review(&t.pay("b")).await.unwrap(), "warning.live").is_none());
     }
 }
@@ -2306,12 +2316,16 @@ async fn taxpay_reverted_row_binds() {
         t.ended_long_ago(&op, "reverted").await;
         let shown = t.s.op().state(op.clone()).await.unwrap();
         assert!(matches!(shown, crate::events::OpState::Reverted { .. }));
-        // built again it keeps its nonce, whatever lane is asked for
-        let again = t.both(&r).await.unwrap();
-        assert_eq!(again.t.message["nonce"], json!("0"));
+        // a revert without a name opens nothing, on its lane or another
         let mut other = r.clone();
         other.batch = "1".into();
-        assert_ne!(code(t.both(&other).await), "Ok");
+        for r in [&r, &other] {
+            assert_eq!(code(t.both(r).await), "LaneCommitted");
+        }
+        // one a relayer refused by name is built again, on its own nonce
+        t.refused(&op, "StaleSendCounter(3, 2)").await;
+        let again = t.both(&r).await.unwrap();
+        assert_eq!(again.t.message["nonce"], json!("0"));
         match then {
             "lands" => t.execute(&d),
             "spent" => t.spend(),
@@ -2360,4 +2374,182 @@ async fn taxpay_import_moves_forward() {
     assert_eq!(code(t.both(&r).await), "LaneCommitted", "not read yet");
     t.s.op().follow_imported(op).await.unwrap();
     assert_eq!(code(t.review(&r).await), "PaymentLanded");
+}
+
+/// OPL-0010, 2 (b): a refusal that stands lasts as long as its attempts: once each is decided and none landed the next review reads
+/// anew, and the payment is built and lands, across a restart. One that a new read explains stands no longer either.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_standing_refusal_ends() {
+    for by_the_job in [true, false] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        let mut said = None;
+        match by_the_job {
+            true => t.refused(&op, "TaxTermsMismatch()").await,
+            false => said = Some("TaxTermsMismatch()".to_owned()),
+        }
+        let c = t.s.confidential();
+        let v = c.zether_tax_review(r.clone(), said).await.unwrap();
+        assert!(of(&v, "warning.live").is_some());
+        t.past_deadlines();
+        let t = t.restarted().await;
+        r.envelope.valid_until += 14_400;
+        assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
+        t.forget();
+        let v = t.review(&r).await.unwrap();
+        assert_eq!(t.asked::<confTaxClassesCall>(), 1, "read anew");
+        let p = t.prepare(&r, &v.confirm).await.unwrap();
+        t.review(&r).await.unwrap();
+        assert_eq!(t.asked::<confTaxClassesCall>(), 1, "once");
+        let d = p.id();
+        t.submit(p).await;
+        t.execute(&d);
+        assert_eq!(code(t.review(&r).await), "PaymentLanded");
+    }
+    // refused twice, by values that did not change and then by one that did
+    let t = T::one().await;
+    let r = t.pay("a");
+    let op = t.submit(t.both(&r).await.unwrap()).await;
+    t.refused(&op, "TaxTermsMismatch()").await;
+    assert!(of(&t.review(&r).await.unwrap(), "warning.live").is_some());
+    t.edit(|v| v["ops"][0]["refusal"] = json!("StaleSendCounter(3, 2)"));
+    let k = t.kept("a").await.unwrap().unwrap();
+    t.damage(&t.name("a"), &unanswered(&t, "a", k)).await;
+    t.refused(&op, "TaxAccountMismatch(bytes32,bytes32)").await;
+    t.all(|c| set_tax_account(c, SELLER, RELAYER2));
+    let v = t.review(&r).await.unwrap();
+    assert!(!v.changes.is_empty() && of(&v, "warning.live").is_none());
+    assert_eq!(code(t.prepare(&r, &v.confirm).await), "Ok");
+}
+
+/// The record `k` of the payment `id` with the refusal of its last build not answered yet.
+fn unanswered(t: &T, id: &str, mut k: Record) -> Value {
+    k.answered = 0;
+    let seed = t.s.open_seed(&t.seed).unwrap();
+    super::sealed(&sealer(&seed, ua(BUYER)).unwrap(), &t.name(id), &k).unwrap()
+}
+
+/// OPL-0010, 2 (c): a balance's nonce spent with no landing in sight does not say that the payment was not made: the same answer at
+/// the review and at the prepare, on any lane, from the row and from its stub; never an `Argument`, never a build.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_consumed_two_meanings() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    let v = t.review(&r).await.unwrap();
+    let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+    t.spend();
+    for pruned in [false, true] {
+        if pruned {
+            t.ended_long_ago(&op, "consumed").await;
+            assert!(state::row(&t.s, &op).await.is_err());
+        }
+        for batch in ["0", "1"] {
+            let mut r = r.clone();
+            r.batch = batch.into();
+            let what = format!("pruned {pruned}, lane {batch}");
+            assert_eq!(code(t.review(&r).await), "PaymentNonceSpent", "{what}");
+            let p = t.prepare(&r, &v.confirm).await;
+            assert_eq!(code(p), "PaymentNonceSpent", "{what}");
+        }
+        assert_eq!(code(t.both(&t.pay("b")).await), "Ok", "another payment");
+    }
+}
+
+/// OPL-0010, 1: one id to two payees is two payments, each built and landed; to one payee it is one payment, whatever the token.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_id_is_per_payee() {
+    let t = T::one().await;
+    t.all(|c| set_tax_account(c, RELAYER, TAX));
+    let r = t.pay("1001");
+    let p = t.both(&r).await.unwrap();
+    let d = p.id();
+    t.submit(p).await;
+    let mut other = r.clone();
+    other.batch = "1".into();
+    if let ZetherTaxPay::Amounts { payee, .. } = &mut other.pay {
+        *payee = hex(&ua(RELAYER));
+    }
+    let p = t.both(&other).await.unwrap();
+    let e = p.id();
+    t.submit(p).await;
+    t.execute(&d);
+    assert_eq!(code(t.review(&r).await), "PaymentLanded");
+    let mut token = r;
+    token.token = format!("0x{}", "c2".repeat(20));
+    assert_eq!(
+        code(t.review(&token).await),
+        "PaymentLanded",
+        "another token"
+    );
+    t.execute(&e);
+    assert_eq!(code(t.review(&other).await), "PaymentLanded");
+}
+
+/// OPL-0010, 5: a record that is lost is said so beside an operation it does not hold, one the chain decided too.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_lost_record_is_said() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    t.submit(t.both(&r).await.unwrap()).await;
+    t.edit(|v| v["ops"][0]["state"] = json!("expired"));
+    assert!(of(&t.review(&r).await.unwrap(), "warning.record").is_none());
+    t.edit(|v| v["tax"] = json!({}));
+    let v = t.review(&r).await.unwrap();
+    assert!(of(&v, "warning.record").is_some());
+    assert_eq!(
+        code(t.prepare(&r, &v.confirm).await),
+        "Ok",
+        "it can no longer land"
+    );
+}
+
+/// The longest text in `v`.
+pub(in super::super) fn longest(v: &Value) -> usize {
+    match v {
+        Value::String(s) => s.len(),
+        Value::Array(a) => a.iter().map(longest).max().unwrap_or(0),
+        Value::Object(o) => o.values().map(longest).max().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// OPL-0010, 4: once the chain decided it a row keeps no proof, ciphertext or calldata, and its display and the rule's answers are
+/// those of before; one that may land keeps every byte.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_decided_row_is_small() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.reference.pay_no = Some(hex(&[0x9A; 32]));
+    let p = t.both(&r).await.unwrap();
+    let d = p.id();
+    let op = t.submit(p).await;
+    let row = |state: &str| {
+        t.edit(|v| v["ops"][0]["state"] = json!(state));
+    };
+    let live = state::row(&t.s, &op).await.unwrap();
+    state::put_cursor(&t.s, "later", 1).await.unwrap();
+    assert_eq!(state::row(&t.s, &op).await.unwrap(), live, "it may land");
+    assert!(longest(&live.message) > 1_000 && live.calldata.len() > 1_000);
+    t.refused(&op, "TaxTermsMismatch()").await;
+    assert!(of(&t.review(&t.pay("b")).await.unwrap(), "warning.live").is_some());
+    t.execute(&d);
+    assert_eq!(code(t.review(&r).await), "PaymentLanded");
+    for state in ["landed", "expired", "consumed"] {
+        row(state);
+        state::put_cursor(&t.s, "later", 1).await.unwrap();
+        let x = state::row(&t.s, &op).await.unwrap();
+        let all = serde_json::to_value(&x).unwrap();
+        println!(
+            "a landed Zether balance row: {} of {} bytes",
+            all.to_string().len(),
+            serde_json::to_string(&live).unwrap().len()
+        );
+        assert!(longest(&all) <= 128, "{state}: {}", longest(&all));
+        assert_eq!((&x.digest, &x.payment), (&live.digest, &live.payment));
+        assert_eq!(term(&x, "payId"), term(&live, "payId"));
+        assert!(is_to(&x, &ua(SELLER)) && !is_to(&x, &ua(TAX)));
+        let k = t.kept("a").await.unwrap().unwrap();
+        assert_eq!(k.rows(std::slice::from_ref(&x)).len(), 1, "of the record");
+    }
 }
