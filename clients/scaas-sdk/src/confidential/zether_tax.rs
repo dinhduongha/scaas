@@ -23,7 +23,7 @@ use crate::op::{
     dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
 use crate::tax::invoice::{fields, invoice_payment};
-use crate::tax::invoice::{InvoiceChoice, InvoicePayment, InvoiceToken, TaxInvoice};
+use crate::tax::invoice::{InvoiceChoice, InvoicePayment, InvoiceToken, IssuedInvoice};
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
@@ -56,7 +56,7 @@ pub enum ZetherTaxPay {
     },
     /// a seller's invoice and what the buyer chose of it
     Invoice {
-        invoice: TaxInvoice,
+        invoice: IssuedInvoice,
         choice: InvoiceChoice,
     },
 }
@@ -199,13 +199,23 @@ fn meta_of((salt, pay_no): (W, W)) -> PayMeta {
 }
 
 impl ZetherTaxPay {
+    /// The same with its invoice's signature checked on the chain of `chain_id`, before anything is read (ZTX-0003): from here on
+    /// what the invoice says of it is this wallet's own word. `QrSignatureInvalid`.
+    pub(super) fn checked(&self, chain_id: u64) -> Result<ZetherTaxPay, SdkError> {
+        let mut pay = self.clone();
+        if let ZetherTaxPay::Invoice { invoice, .. } = &mut pay {
+            invoice.invoice = invoice.checked(chain_id)?;
+        }
+        Ok(pay)
+    }
+
     /// The payee, once an invoice's own fields agree with each other: one that builds nothing asks nothing of a node.
     pub(super) fn payee(&self, now: u64) -> Result<W, SdkError> {
         match self {
             ZetherTaxPay::Amounts { payee, .. } => w32(payee),
             ZetherTaxPay::Invoice { invoice, .. } => {
-                fields(invoice, now)?;
-                w32(&invoice.to)
+                fields(&invoice.invoice, now)?;
+                w32(&invoice.invoice.to)
             }
         }
     }
@@ -234,6 +244,7 @@ impl ZetherTaxPay {
                 None,
             ),
             ZetherTaxPay::Invoice { invoice, choice } => {
+                let invoice = &invoice.invoice;
                 let token = InvoiceToken {
                     chain_uid: uid.into(),
                     token: hex(&k.read.token),
@@ -404,7 +415,7 @@ pub(super) fn meta(
     held: Option<(W, W)>,
 ) -> Result<Option<(W, W)>, SdkError> {
     if let ZetherTaxPay::Invoice { invoice, .. } = pay {
-        if let Some(i) = &invoice.reference {
+        if let Some(i) = &invoice.invoice.reference {
             return Ok(Some((w32(&i.salt)?, w32(&i.pay_no)?)));
         }
     }
@@ -689,10 +700,14 @@ async fn plan(
     fresh: bool,
     reported: Option<&str>,
 ) -> Result<Plan, SdkError> {
-    let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX || r.auditor_check > 2 {
         return Err(SdkError::Argument);
     }
+    let r = &ZetherTaxPayment {
+        pay: r.pay.checked(chain_id)?,
+        ..r.clone()
+    };
     let (seed, key) = handle(sdk, &r.seed, r.account)?;
     let from = key.ua();
     let h = sealer(&seed, from)?;

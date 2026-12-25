@@ -8,6 +8,8 @@ use super::TaxClassView;
 use crate::op::{hex, unhex};
 use crate::SdkError;
 use alloy::primitives::U256;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use scaas_ua::facade::pay_request as qr;
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::tax::{
     matching_classes, payment_class, public_fee_floor, StatedTax, TaxClass, TaxRefusal,
@@ -54,6 +56,82 @@ pub struct TaxInvoice {
     /// unix seconds
     pub valid_until: Option<u64>,
     pub signature: InvoiceSignature,
+}
+
+/// The payee's signature over an invoice's fields, by a key of its own.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct InvoiceSigned {
+    /// the key's kind
+    pub kind: u16,
+    /// the public key and the signature, `0x` hex
+    pub key: String,
+    pub signature: String,
+}
+
+/// An invoice as its seller hands it over. Whoever pays it checks it: what `invoice.signature` says here is nobody's word.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct IssuedInvoice {
+    pub invoice: TaxInvoice,
+    /// `None`: not signed
+    pub signed: Option<InvoiceSigned>,
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl IssuedInvoice {
+    /// The invoice on the chain of `chain_id` with what its signature says, checked here. `QrSignatureInvalid`: a signature that is
+    /// wrong or not the payee's; `QrMalformed`: fields no request has.
+    pub(crate) fn checked(&self, chain_id: u64) -> Result<TaxInvoice, SdkError> {
+        let q = request(&self.invoice, chain_id)?;
+        q.digest().map_err(|_| SdkError::QrMalformed)?;
+        let signature = match &self.signed {
+            None => InvoiceSignature::Unsigned,
+            Some(s) => {
+                let bad = |_| SdkError::QrSignatureInvalid;
+                let key = unhex(&s.key).map_err(bad)?;
+                let sig = unhex(&s.signature).map_err(bad)?;
+                q.verify(s.kind, &key, &sig)
+                    .map_err(|_| SdkError::QrSignatureInvalid)?;
+                InvoiceSignature::Valid
+            }
+        };
+        Ok(TaxInvoice {
+            signature,
+            ..self.invoice.clone()
+        })
+    }
+}
+
+/// `i` as the wallet library signs and checks it. `QrMalformed`: fields no request has.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn request(i: &TaxInvoice, chain_id: u64) -> Result<qr::TaxInvoice, SdkError> {
+    let bad = SdkError::QrMalformed;
+    let small = |s: &str| u128::try_from(uint(s)?).map_err(|_| SdkError::QrMalformed);
+    let word = |s: &str| id32(&s.to_ascii_lowercase());
+    let amount = i.amount.as_deref().map(small).transpose()?;
+    let tax = match (i.tax_rate_ppm, i.tax_amount.as_deref()) {
+        (Some(r), None) => qr::InvoiceTax::Rate(r),
+        (None, Some(t)) => qr::InvoiceTax::Amount(small(t)?),
+        (None, None) => qr::InvoiceTax::Nothing,
+        _ => return Err(bad),
+    };
+    Ok(qr::TaxInvoice {
+        chain_uid: word(&i.chain_uid)?,
+        chain_id,
+        token: crate::op::addr20(&i.token.to_ascii_lowercase())?,
+        to: word(&i.to)?,
+        amount,
+        tax,
+        reference: match &i.reference {
+            Some(r) => Some((word(&r.salt)?, word(&r.pay_no)?)),
+            None => None,
+        },
+        valid_until: i.valid_until,
+        payer: i.payer.as_deref().map(word).transpose()?,
+    })
 }
 
 /// How the person pays an invoice that leaves it open.

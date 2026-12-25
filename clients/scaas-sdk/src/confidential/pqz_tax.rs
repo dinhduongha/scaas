@@ -13,7 +13,9 @@ use super::pqz::{holder, read};
 use super::tax_read::{build_read, Ask, Record, Slot};
 use crate::op::{dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, Source};
 use crate::tax::invoice::{fields, invoice_offer, invoice_payment};
-use crate::tax::invoice::{InvoiceChoice, InvoiceOffer, InvoicePayment, InvoiceToken, TaxInvoice};
+use crate::tax::invoice::{
+    InvoiceChoice, InvoiceOffer, InvoicePayment, InvoiceToken, IssuedInvoice,
+};
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
@@ -49,7 +51,7 @@ pub enum PqzTaxPay {
     },
     /// a seller's invoice and what the buyer chose of it
     Invoice {
-        invoice: TaxInvoice,
+        invoice: IssuedInvoice,
         choice: InvoiceChoice,
     },
 }
@@ -226,12 +228,13 @@ impl super::Confidential {
         &self,
         chain: String,
         buyer: String,
-        invoice: TaxInvoice,
+        invoice: IssuedInvoice,
     ) -> Result<InvoiceOffer, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (chain_profile, _, pool) = evm(&sdk, &chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &chain)?;
+                let invoice = invoice.checked(chain_id)?;
                 let to = crate::op::addr20(&invoice.token.to_ascii_lowercase())?;
                 let (p, to) = (&pool, alloy::primitives::Address::from(to));
                 let (classes, scale) = crate::line::read_one(
@@ -333,6 +336,7 @@ fn amounts(
             invoice: None,
         }),
         PqzTaxPay::Invoice { invoice, choice } => {
+            let invoice = &invoice.invoice;
             let token = InvoiceToken {
                 chain_uid: uid.into(),
                 token: r.token.clone(),
@@ -362,11 +366,17 @@ fn amounts(
 }
 
 async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkError> {
-    let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     crate::op::kind_enabled(&chain_profile, "pqz")?;
     if r.payment.is_empty() || r.payment.len() > PAYMENT_MAX {
         return Err(SdkError::Argument);
     }
+    // an invoice's signature is checked here, before anything is read: a caller's word for it counts nothing (PTX-0015)
+    let mut r = r.clone();
+    if let PqzTaxPay::Invoice { invoice, .. } = &mut r.pay {
+        invoice.invoice = invoice.checked(chain_id)?;
+    }
+    let r = &r;
     let (ua, key) = holder(sdk, &r.signer, r.key_version)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;
@@ -374,8 +384,8 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         PqzTaxPay::Amounts { payee, .. } => payee,
         PqzTaxPay::Invoice { invoice, .. } => {
             // an invoice that builds nothing asks nothing of a node
-            fields(invoice, sdk.now())?;
-            &invoice.to
+            fields(&invoice.invoice, sdk.now())?;
+            &invoice.invoice.to
         }
     })?;
     let fee = match &r.hidden_fee {
@@ -444,8 +454,12 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
     }
     let pay = amounts(r, &record, &ua, &chain_profile.chain_uid, sdk.now())?;
     let meta = match (&r.pay, r.reference.without) {
-        (PqzTaxPay::Invoice { invoice, .. }, _) if invoice.reference.is_some() => {
-            let i = invoice.reference.as_ref().ok_or(SdkError::Internal)?;
+        (PqzTaxPay::Invoice { invoice, .. }, _) if invoice.invoice.reference.is_some() => {
+            let i = invoice
+                .invoice
+                .reference
+                .as_ref()
+                .ok_or(SdkError::Internal)?;
             Some((w32(&i.salt)?, w32(&i.pay_no)?))
         }
         (_, true) => None,

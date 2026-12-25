@@ -14,12 +14,13 @@ use super::zether_tax::{num, w32};
 use super::{handle, set, ZETHER_KIND};
 use crate::line::{malformed, At};
 use crate::op::{addr20, evm, final_block, hex, unhex};
-use crate::tax::invoice::{uint, InvoiceReference, InvoiceSignature, TaxInvoice};
+use crate::tax::invoice::{
+    request, InvoiceReference, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
+};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::pay_request as qr;
 use scaas_ua::facade::zether_tax::{PayRef, Receiver};
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use serde_json::{json, Value};
@@ -134,17 +135,6 @@ pub struct ZetherTaxInvoiceRequest {
     pub valid_until: Option<u64>,
     /// sign it with the account's Zether key, the key that also spends
     pub sign: bool,
-}
-
-/// An invoice as its seller hands it over.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[serde(deny_unknown_fields)]
-pub struct ZetherTaxInvoice {
-    pub invoice: TaxInvoice,
-    /// the seller's Zether key `Y` and its signature, `0x` hex; both or neither
-    pub key: Option<String>,
-    pub signature: Option<String>,
 }
 
 // CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
@@ -269,33 +259,6 @@ fn meta(r: &InvoiceReference) -> Result<PayMeta, SdkError> {
         save: false,
         schema: 0,
         body: vec![],
-    })
-}
-
-/// `i` as the wallet library signs and checks it. `QrMalformed`: fields no request has.
-fn request(i: &TaxInvoice, chain_id: u64) -> Result<qr::TaxInvoice, SdkError> {
-    let bad = SdkError::QrMalformed;
-    let small = |s: &str| u128::try_from(uint(s)?).map_err(|_| SdkError::QrMalformed);
-    let amount = i.amount.as_deref().map(small).transpose()?;
-    let tax = match (i.tax_rate_ppm, i.tax_amount.as_deref()) {
-        (Some(r), None) => qr::InvoiceTax::Rate(r),
-        (None, Some(t)) => qr::InvoiceTax::Amount(small(t)?),
-        (None, None) => qr::InvoiceTax::Nothing,
-        _ => return Err(bad),
-    };
-    Ok(qr::TaxInvoice {
-        chain_uid: w32(&i.chain_uid)?,
-        chain_id,
-        token: addr20(&i.token.to_ascii_lowercase())?,
-        to: w32(&i.to)?,
-        amount,
-        tax,
-        reference: match &i.reference {
-            Some(r) => Some((w32(&r.salt)?, w32(&r.pay_no)?)),
-            None => None,
-        },
-        valid_until: i.valid_until,
-        payer: i.payer.as_deref().map(w32).transpose()?,
     })
 }
 
@@ -440,12 +403,12 @@ impl super::Confidential {
     }
 
     /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
-    /// states no class. Signed with the account's Zether key where asked: an invoice without a signature is as good, the
+    /// states no class. It says of itself that it is not signed: only its check says otherwise. Signed with the account's Zether key where asked: an invoice without a signature is as good, the
     /// buyer's wallet shows that it is not signed. `QrMalformed`: fields no invoice has.
     pub async fn zether_tax_invoice(
         &self,
         r: ZetherTaxInvoiceRequest,
-    ) -> Result<ZetherTaxInvoice, SdkError> {
+    ) -> Result<IssuedInvoice, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -473,20 +436,19 @@ impl super::Confidential {
                 let q = request(&invoice, chain_id)?;
                 q.digest().map_err(|_| SdkError::QrMalformed)?;
                 if !r.sign {
-                    return Ok(ZetherTaxInvoice {
+                    return Ok(IssuedInvoice {
                         invoice,
-                        key: None,
-                        signature: None,
+                        signed: None,
                     });
                 }
                 let sig = key.sign_pay_request(&q, &q)?;
-                Ok(ZetherTaxInvoice {
-                    invoice: TaxInvoice {
-                        signature: InvoiceSignature::Valid,
-                        ..invoice
-                    },
-                    key: Some(hex(&key.y())),
-                    signature: Some(hex(&sig)),
+                Ok(IssuedInvoice {
+                    invoice,
+                    signed: Some(InvoiceSigned {
+                        kind: ZETHER_KIND,
+                        key: hex(&key.y()),
+                        signature: hex(&sig),
+                    }),
                 })
             })
             .await
@@ -497,27 +459,9 @@ impl super::Confidential {
     pub async fn zether_tax_invoice_check(
         &self,
         chain: String,
-        i: ZetherTaxInvoice,
+        i: IssuedInvoice,
     ) -> Result<TaxInvoice, SdkError> {
         let (_, chain_id, _) = evm(&self.sdk, &chain)?;
-        let q = request(&i.invoice, chain_id)?;
-        q.digest().map_err(|_| SdkError::QrMalformed)?;
-        let signature = match (&i.key, &i.signature) {
-            (None, None) => InvoiceSignature::Unsigned,
-            (Some(y), Some(sig)) => {
-                let (y, sig) = (unhex(y), unhex(sig));
-                let (Ok(y), Ok(sig)) = (y, sig) else {
-                    return Err(SdkError::QrSignatureInvalid);
-                };
-                q.verify(ZETHER_KIND, &y, &sig)
-                    .map_err(|_| SdkError::QrSignatureInvalid)?;
-                InvoiceSignature::Valid
-            }
-            _ => return Err(SdkError::QrSignatureInvalid),
-        };
-        Ok(TaxInvoice {
-            signature,
-            ..i.invoice
-        })
+        i.checked(chain_id)
     }
 }

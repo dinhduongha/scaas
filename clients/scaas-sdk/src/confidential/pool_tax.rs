@@ -315,7 +315,11 @@ async fn plan(
     {
         return Err(SdkError::Argument);
     }
-    let (chain_profile, _, _) = evm(sdk, at.chain)?;
+    let (chain_profile, chain_id, _) = evm(sdk, at.chain)?;
+    let r = &ZetherAnonTaxPay {
+        pay: r.pay.checked(chain_id)?,
+        ..r.clone()
+    };
     let ua = word(&r.scan.ua)?;
     let (seller, leg) = (r.pay.payee(sdk.now())?, r.leg()?);
     let request = at
