@@ -2109,3 +2109,208 @@ async fn simulate_value_carries_the_value() {
         21_000
     );
 }
+
+// ---------------------------------------------------------------- PQZ pool L4 Task 7, key-refresh Task 3: the batch call
+
+/// The word of key `k` on the fakes' chain: 128 B of its low byte.
+fn word_of(k: &[u8]) -> Vec<u8> {
+    vec![k[31]; 128]
+}
+
+/// An endpoint that answers a test batch (`0xba`, the form, the keys) of at most `hashes` and `words` keys, else its error
+/// of the call or (`short`) an answer one byte short; each call recorded as (form, keys) with `None` for a plain one.
+type Calls = std::sync::Arc<std::sync::Mutex<Vec<(Option<bool>, usize)>>>;
+async fn batch_rpc(hashes: usize, words: usize, short: bool) -> (String, Calls) {
+    let calls = Calls::default();
+    let c = calls.clone();
+    let f = move |r: &Value| match r["method"].as_str() {
+        Some("eth_blockNumber") => json!({"result": "0x20"}),
+        Some("eth_getBlockByNumber") => json!({"result": header_of(num(&r["params"][0]), 0)}),
+        Some("eth_call") => {
+            let tx = &r["params"][0];
+            let hex = tx["input"].as_str().or(tx["data"].as_str()).unwrap();
+            let d = alloy::hex::decode(hex).unwrap();
+            if let Some(to) = tx.get("to").filter(|t| !t.is_null()) {
+                assert_eq!(
+                    to.as_str().unwrap(),
+                    format!("{:#x}", Address::repeat_byte(7))
+                );
+                c.lock().unwrap().push((None, 1));
+                return json!({"result": alloy::hex::encode_prefixed(word_of(&d))});
+            }
+            let (form, keys) = (d[1] == 1, d[2..].chunks(32));
+            let n = keys.len();
+            c.lock().unwrap().push((Some(form), n));
+            if n > if form { words } else { hashes } {
+                if short {
+                    return json!({"result": "0x00"});
+                }
+                return json!({"error": {"code": -32000, "message": "execution reverted: too large"}});
+            }
+            let all: Vec<u8> = keys.flat_map(word_of).collect();
+            let body = if form {
+                all
+            } else {
+                alloy::primitives::keccak256(&all).to_vec()
+            };
+            json!({"result": alloy::hex::encode_prefixed([&[0][..], &body].concat())})
+        }
+        _ => json!({"error": {"code": -32601, "message": "no such method"}}),
+    };
+    let (url, _) = fake_dyn(std::sync::Arc::new(f)).await;
+    (url, calls)
+}
+
+fn test_code(keys: &[B256], words: bool) -> Bytes {
+    let k: Vec<u8> = keys.iter().flat_map(|k| k.0).collect();
+    [&[0xba, u8::from(words)][..], &k].concat().into()
+}
+fn test_plain(k: &B256) -> (Address, Bytes) {
+    (Address::repeat_byte(7), k.0.to_vec().into())
+}
+fn keys(n: usize) -> Vec<B256> {
+    (0..n).map(|i| B256::from(U256::from(i))).collect()
+}
+
+async fn batch(
+    p: &EvmPool,
+    n: usize,
+    held: Option<Vec<Option<Vec<u8>>>>,
+) -> Result<scaas_rpc::pool::Agreed<Vec<Vec<u8>>, B256>, scaas_rpc::RpcError> {
+    let b = scaas_rpc::evm::BatchCall::new(&test_code, &test_plain, 128);
+    let (b, k, held) = (&b, &keys(n), &held);
+    p.read_at_block(
+        scaas_rpc::pool::BlockChoice::Depth(1),
+        Purpose::FeedsDecryption,
+        |at| async move { p.batch_at(&at, b, k, held.as_deref()).await },
+    )
+    .await
+}
+
+fn all_words(n: usize) -> Vec<Vec<u8>> {
+    keys(n).iter().map(|k| word_of(&k.0)).collect()
+}
+
+/// PKR-0002: a batch the node refuses is halved and asked of it again, each form apart, and the size it took holds; one that
+/// takes no batch is asked the plain view; the answer is every key's word in order.
+#[tokio::test]
+async fn a_refused_batch_is_halved_and_asked_of_the_same_node() {
+    for short in [false, true] {
+        let (a, calls) = batch_rpc(256, 100, short).await;
+        let r = batch(&sdk_pool(&[&a], 5_000), 300, None).await.unwrap();
+        assert!(r.value == all_words(300));
+        let w = |n| (Some(true), n);
+        assert_eq!(
+            *calls.lock().unwrap(),
+            [w(128), w(64), w(64), w(64), w(64), w(44)]
+        );
+    }
+    let (a, calls) = batch_rpc(0, 0, false).await;
+    let (spare, other) = batch_rpc(1_024, 128, false).await;
+    let r = batch(&sdk_pool(&[&a, &spare], 5_000), 3, None)
+        .await
+        .unwrap();
+    assert!(r.value == all_words(3) && r.members == [0]);
+    let w = |n| (Some(true), n);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [w(3), w(1), (None, 1), (None, 1), (None, 1)]
+    );
+    assert!(
+        other.lock().unwrap().is_empty(),
+        "no half goes to another node"
+    );
+}
+
+/// The words of all: a batch's hash that equals the held words answers for them, else its words are read.
+#[tokio::test]
+async fn an_equal_hash_answers_the_held_words() {
+    let (a, calls) = batch_rpc(512, 128, false).await;
+    let p = sdk_pool(&[&a], 5_000);
+    let held: Vec<Option<Vec<u8>>> = all_words(1_024).into_iter().map(Some).collect();
+    let r = batch(&p, 1_024, Some(held.clone())).await.unwrap();
+    assert!(r.value == all_words(1_024));
+    let h = |n| (Some(false), n);
+    let w = |n| (Some(true), n);
+    assert_eq!(*calls.lock().unwrap(), [h(1_024), h(512), h(512)]);
+    // one word moved in the second half: that half's words are read, and only they
+    calls.lock().unwrap().clear();
+    let mut moved = held;
+    moved[600] = Some(vec![9; 128]);
+    let r = batch(&p, 1_024, Some(moved)).await.unwrap();
+    assert!(
+        r.value == all_words(1_024),
+        "the node's word, not the held one"
+    );
+    let want = [h(1_024), h(512), h(512), w(128), w(128), w(128), w(128)];
+    assert_eq!(*calls.lock().unwrap(), want);
+}
+
+/// PKR-0003: one node of three refuses 1,024 keys and answers two batches of 512: the words agree, the read stands.
+#[tokio::test]
+async fn nodes_of_other_batch_sizes_agree_on_the_words() {
+    let (a, _) = batch_rpc(1_024, 128, false).await;
+    let (b, _) = batch_rpc(512, 64, false).await;
+    let held: Vec<Option<Vec<u8>>> = all_words(1_024).into_iter().map(Some).collect();
+    let r = batch(&strict(&[&a, &b, DOWN]), 1_024, Some(held))
+        .await
+        .unwrap();
+    assert!(r.value == all_words(1_024) && r.members == [0, 1]);
+}
+
+/// A timeout halves nothing: that endpoint's read failed. A refused plain call is a failed call, never the contract's answer.
+#[tokio::test]
+async fn a_failed_call_is_not_halved_and_a_refused_plain_call_is_one() {
+    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let c = n.clone();
+    let (refuses, _) = fake_dyn(std::sync::Arc::new(move |r: &Value| {
+        match r["method"].as_str() {
+            Some("eth_call") => {
+                c.fetch_add(1, SeqCst);
+                json!({"error": {"code": 3, "message": "execution reverted", "data": "0x01020304"}})
+            }
+            _ => pinned_rpc(r),
+        }
+    }))
+    .await;
+    let (good, _) = batch_rpc(1_024, 128, false).await;
+    let r = batch(&sdk_pool(&[&refuses, &good], 5_000), 2, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.members, n.load(SeqCst)),
+        (vec![1], 3),
+        "2, 1, plain, then the next node"
+    );
+
+    let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let c = asked.clone();
+    let app = axum::Router::new().route(
+        "/",
+        axum::routing::post(move |axum::Json(r): axum::Json<Value>| {
+            let c = c.clone();
+            async move {
+                let mut a = match r["method"].as_str() {
+                    Some("eth_chainId") => json!({"result": "0x128"}),
+                    Some("eth_getBlockByNumber") if r["params"][0] == "0x0" => {
+                        json!({"result": block(0, genesis())})
+                    }
+                    Some("eth_call") => {
+                        c.fetch_add(1, SeqCst);
+                        futures::future::pending::<()>().await;
+                        Value::Null
+                    }
+                    _ => pinned_rpc(&r),
+                };
+                a["jsonrpc"] = json!("2.0");
+                a["id"] = r["id"].clone();
+                axum::Json(a)
+            }
+        }),
+    );
+    let silent = serve(app).await;
+    let r = batch(&sdk_pool(&[&silent, &good], 500), 2, None)
+        .await
+        .unwrap();
+    assert_eq!((r.members, asked.load(SeqCst)), (vec![1], 1));
+}

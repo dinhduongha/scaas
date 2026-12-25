@@ -45,6 +45,13 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
+  /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
+  /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
+  /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). A PQZ debit names a last
+  /// block too, `args.validUntilBlock` in its review: past it the token refuses it, before this time, and [`Op::resume`] no
+  /// longer sends it. `None`: it names no deadline. `Argument`: no such operation.
+  Future<BigInt?> deadline({required String op});
+
   /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
   /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
@@ -127,8 +134,9 @@ abstract class Op implements RustOpaqueInterface {
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
   /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
-  /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
-  /// the import). `Argument`: no such operation.
+  /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+  /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
+  /// import). `Argument`: no such operation.
   Future<String?> refusal({required String op});
 
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`

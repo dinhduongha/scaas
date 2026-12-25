@@ -26,10 +26,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
 /// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
 /// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
-/// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). The router's six
-/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payments (PTX-0030, ZTX-0020) wait for the SDK
-/// part of their rounds; so do its role-holder level (CTR-GOV-0038; plan 2026-12-24-role-holder-level, RH5), its seven ops of the
-/// auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan 2026-12-24-auditor-by-sender).
+/// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). Zether's
+/// taxed payment (ZTX-0020) waits for the SDK part of its round; so do the router's role-holder level (CTR-GOV-0038; plan
+/// 2026-12-24-role-holder-level, RH5), its seven ops of the auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan
+/// 2026-12-24-auditor-by-sender).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "pqz"),
@@ -41,16 +41,9 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetUaAuditor", "gov_router"),
     ("UASetUaAuditorGroup", "gov_router"),
     ("UASetGroupAuditor", "gov_router"),
-    ("UAPqzPayWithTax", "pqz"),
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
-    ("UARetireConfTaxClass", "gov_router"),
-    ("UASetConfFeeFloors", "gov_router"),
-    ("UASetConfMinAmt", "gov_router"),
-    ("UASetConfTaxAccount", "gov_router"),
-    ("UASetConfTaxClass", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
-    ("UASetTaxAccountOf", "gov_router"),
     ("UAZetherPayWithTax", "zether"),
     ("UAZetherPoolExclude", "gov_router"),
     ("ZetherPoolDepositPublic", "zether"),
@@ -379,6 +372,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         pairs: &[("UAPqzTransferCompact", "pqz")],
     },
     EntryPoint {
+        function: "prepare_pqz_tax_payment",
+        module: "confidential",
+        feature: "pqz",
+        pairs: &[("UAPqzPayWithTax", "pqz")],
+    },
+    EntryPoint {
         function: "prepare_pqz_unshield",
         module: "confidential",
         feature: "pqz",
@@ -594,6 +593,42 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "admin",
         pairs: &[("UASetTaxRecipient", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_tax_class",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfTaxClass", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_retire_conf_tax_class",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UARetireConfTaxClass", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_min_amt",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfMinAmt", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_fee_floors",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfFeeFloors", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_tax_account",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfTaxAccount", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_tax_account_of",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetTaxAccountOf", "gov_router")],
     },
     EntryPoint {
         function: "admin_ua_pqz_set_verifier",

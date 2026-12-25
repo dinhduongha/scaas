@@ -1,0 +1,1002 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The taxed payment of a PQZ token through the SDK (taxed-payment spec §6.5) against the fake chain: the review, the buyer's
+//! statement, the legs and the reference, the refusals that name a changed value, the invoice's payment. Landings are the
+//! contract suites'.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+#[path = "common/fake_chain.rs"]
+mod fake_chain;
+#[path = "common/pqz_world.rs"]
+mod pqz_world;
+#[path = "common/tax_world.rs"]
+mod tax_world;
+
+use pqz_world::*;
+use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
+use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
+use scaas_sdk::tax::invoice::{
+    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
+};
+use scaas_sdk::tax::seller::{
+    seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
+};
+use scaas_sdk::tax::TaxClassView;
+use scaas_sdk::SdkError;
+use serde_json::{json, Value};
+use std::sync::Arc;
+use tax_world::*;
+
+const ZERO: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
+
+async fn pay(w: &World, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
+    w.s.confidential().prepare_pqz_tax_payment(r).await
+}
+
+fn of(p: &Prepared, k: &str) -> String {
+    shown(p, k).unwrap_or_else(|| panic!("no {k} in the review"))
+}
+
+/// `p` sent through the gateway: the job's named fields.
+async fn job(w: &World, p: Arc<Prepared>) -> Value {
+    let c = &w.nodes[0];
+    let before = c.lock().unwrap().bodies.len();
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    w.s.op().submit(p, q).await.unwrap();
+    for _ in 0..100 {
+        if let Some(b) = c.lock().unwrap().bodies.get(before) {
+            return serde_json::from_str(b).unwrap();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the gateway received nothing");
+}
+
+/// The stored row `op` once its state or detail says it was tried.
+async fn tried(w: &World, op: &str) -> Value {
+    use scaas_sdk::vault::SecureStore;
+    for _ in 0..100 {
+        let i = w.store.get("sdk.state".into(), "test".into()).await;
+        let v: Value = serde_json::from_slice(&i.unwrap().unwrap().bytes).unwrap();
+        let rows = v["ops"].as_array().unwrap();
+        let r = rows.iter().find(|r| r["op"] == json!(op)).unwrap().clone();
+        if r["detail"] != "Signed" && r["detail"] != "" {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("{op} was never tried");
+}
+
+/// `p` sent by the holder's own transaction.
+async fn relay_own(w: &World, p: Arc<Prepared>) -> String {
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let path = SubmitPath::SelfRelay { payer };
+    let q = w.s.op().quote(p.clone(), path).await.unwrap();
+    w.s.op().submit(p, q).await.unwrap()
+}
+
+/// One node, on a chain with a gas figure for the entry.
+async fn measured() -> World {
+    world_with(
+        1,
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        |p| {
+            p.gas.base.extend([row("pqz", 6_000_000, 0)]);
+            p.gas.verify = vec![verify_row(KIND)];
+        },
+    )
+    .await
+}
+
+fn row(kind: &str, regular: u64, state: u64) -> scaas_sdk::GasBase {
+    scaas_sdk::GasBase {
+        variant: None,
+        entry: "mtxConfidentialPayWithTax".into(),
+        kind: kind.into(),
+        fresh: true,
+        gas: regular + state,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        per_item_also: None,
+        regular: Some(regular),
+    }
+}
+
+/// The statement's envelope word is the one the token computes: the job's envelope bound, then the token's disclosure mode folded in
+/// (`PqzCore._bindMode`). Any other one is `AuthRejected` at the token.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_envelope_word_folds_the_mode() {
+    use scaas_ua::facade::pqz::{bind_mode, envelope_binding, Mode, PqzEnvelope, Verification};
+    for (flag, mode) in [(0u8, Mode::Bundle), (1, Mode::Hash)] {
+        let w = one_node().await;
+        w.all(|c| {
+            let mut s = slot0(c);
+            s[32 - 20 - 1] = flag; // `disclosureMode`
+            put(c, TOKEN, &root(), &s);
+        });
+        let r = w.pay("a");
+        let (batch, until) = (r.batch.parse().unwrap(), r.envelope.valid_until);
+        let p = pay(&w, r).await.unwrap();
+        let word = |n: u64| -> W {
+            let mut b = [0u8; 32];
+            b[24..].copy_from_slice(&n.to_be_bytes());
+            b
+        };
+        let e = PqzEnvelope {
+            from: ua(1),
+            batch: word(batch),
+            nonce: word(0),
+            valid_until: word(until),
+            mode: word(0),
+            relayer: [0; 32],
+            fee: word(0),
+            fee_recipient: [0; 32],
+        };
+        let uid: W = unhex(&fake_chain::uid()).try_into().unwrap();
+        let bound = envelope_binding(fake_chain::CHAIN_ID, &uid, &a20(TOKEN), &e);
+        let want = bind_mode(&bound, mode, Verification::Precompile);
+        assert_eq!(of(&p, "pqzAuth.binding"), hx(&want), "mode {flag}");
+    }
+}
+
+/// The review shows the payment, the job carries it, and the buyer's statement verifies under its own purpose alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_payment_shown_signed_and_sent() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    assert_eq!(p.entry(), "mtxConfidentialPayWithTax");
+    for (k, v) in [
+        ("payment.net", "100"),
+        ("payment.tax", "10"),
+        ("payment.taxClass", "1"),
+        ("payment.taxMode", "1"),
+        ("payment.taxRateLo", "100000"),
+        ("payment.taxRateHi", "100000"),
+        ("payment.hiddenFee", "0"),
+        ("payment.payee", &hx(&ua(0))),
+        ("payment.taxAccount", &hx(&ua(2))),
+    ] {
+        assert_eq!(of(&p, k), v, "{k}");
+    }
+    let mut m = serde_json::Map::new();
+    for f in p.review() {
+        if let Some(k) = f.name.strip_prefix("pqzAuth.") {
+            let v = match k {
+                "op" | "taxClass" | "auditorCheck" => json!(f.value.parse::<u8>().unwrap()),
+                "auditorOn" => json!(f.value == "true"),
+                _ => json!(f.value),
+            };
+            m.insert(k.into(), v);
+        }
+    }
+    let u: W = unhex(&fake_chain::uid()).try_into().unwrap();
+    let digest = scaas_ua::wallet::scaas_typed_data(
+        "PqzTaxAuth",
+        Some("SCaaS PqzToken"),
+        &a20(TOKEN),
+        fake_chain::CHAIN_ID,
+        &u,
+        &Value::Object(m),
+    )
+    .unwrap()
+    .digest()
+    .unwrap();
+    let b = job(&w, p).await;
+    let args = &b["op"]["args"];
+    assert_eq!(args["args"]["fromUA"], json!(hx(&ua(1))));
+    let sig = unhex(args["pqzAuth"]["signature"].as_str().unwrap());
+    let kd = wallet().ua_key(KIND, 0, 1).unwrap().key_data();
+    let ok = |tag: &[u8; 32]| {
+        let m = scaas_ua::ua_message(KIND, tag, &digest).unwrap();
+        scaas_ua::verify::verify(KIND, &kd, &m, &sig, false, false)
+    };
+    assert!(ok(&scaas_ua::pqz_tax_auth_purpose_tag()));
+    assert!(!ok(&scaas_ua::purpose_tag("zether-auth").unwrap()));
+    assert!(!ok(&scaas_ua::purpose_tag("metatx").unwrap()));
+}
+
+/// An audited payment names its auditor (CTR-GOV-0037): the token's shared one, the version of its key the copy is encrypted to and no
+/// check of an assignment asked, the same in the statement the buyer signs and in the job; zeros without a copy.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_payment_names_the_auditor() {
+    let w = one_node().await;
+    let none = pay(&w, w.pay("a")).await.unwrap();
+    w.all(|c| {
+        set_auditor(c, &ua(4), 1);
+        set_party(c, &ua(4), KIND, 4, 3);
+    });
+    let audited = pay(&w, w.pay("b")).await.unwrap();
+    assert_eq!(of(&audited, "payment.auditorKeyVersion"), "3");
+    for (p, who, version) in [(none, ZERO.to_string(), "0"), (audited, hx(&ua(4)), "3")] {
+        let words = [
+            ("auditorUA", &*who),
+            ("auditorKeyVersion", version),
+            ("auditorCheck", "0"),
+        ];
+        for (k, v) in words {
+            assert_eq!(of(&p, k), v, "{k}");
+            assert_eq!(of(&p, &format!("pqzAuth.{k}")), v, "pqzAuth.{k}");
+        }
+    }
+    let mut r = w.pay("c");
+    r.batch = "1".into();
+    let b = job(&w, pay(&w, r).await.unwrap()).await;
+    let a = &b["op"]["args"];
+    assert_eq!(a["auditorUA"], json!(hx(&ua(4))));
+    assert_eq!(a["auditorKeyVersion"], json!("3"));
+    assert_eq!(a["auditorCheck"], json!(0));
+}
+
+/// The mode is the issuer's word, which the four words do not always tell: a T2 class of two equal rates is shown as a T2.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_mode_shown_as_the_issuer_set_it() {
+    let w = one_node().await;
+    w.all(|c| {
+        let mut t = terms(100_000, 0, 100_000, 0);
+        t.mode = 2;
+        set_classes(c, &[(1, t, false)]);
+    });
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    assert_eq!(of(&p, "payment.taxMode"), "2");
+    let cf = w.s.confidential();
+    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), invoice());
+    assert_eq!(offer.await.unwrap().classes[0].mode, Some(2));
+}
+
+/// No leg for a fee of 0, whoever is named; a fee of 5 has one.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_no_fee_leg_at_zero() {
+    let w = one_node().await;
+    for (id, f, leg) in [
+        ("a", None, false),
+        ("b", fee(3, "0"), false),
+        ("c", fee(3, "5"), true),
+    ] {
+        let mut r = w.pay(id);
+        r.hidden_fee = f;
+        let p = pay(&w, r).await.unwrap();
+        assert_eq!(of(&p, "args.uFee") != "0x", leg, "{id}");
+        assert_eq!(of(&p, "args.feePayee") != ZERO, leg, "{id}");
+    }
+}
+
+/// The reference is on by default with a fresh salt, sealed to nobody; `without` carries none.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_reference_defaults() {
+    let w = one_node().await;
+    let a = pay(&w, w.pay("a")).await.unwrap();
+    let b = pay(&w, w.pay("b")).await.unwrap();
+    assert_ne!(of(&a, "args.payId"), ZERO);
+    assert_ne!(of(&a, "args.payId"), of(&b, "args.payId"));
+    assert_ne!(of(&a, "reference.salt"), of(&b, "reference.salt"));
+    for k in ["args.envelopePayee", "args.envelopeTax", "args.sealedRef"] {
+        assert_eq!(of(&a, k), "0x", "{k}");
+    }
+    let mut r = w.pay("c");
+    r.reference.without = true;
+    assert_eq!(of(&pay(&w, r).await.unwrap(), "args.payId"), ZERO);
+}
+
+/// The payment `a` again on another lane: the refused one is signed and holds its own until it is cancelled (OPL-0005).
+fn again(w: &World) -> PqzTaxPayment {
+    let mut r = w.pay("a");
+    r.batch = "1".into();
+    r
+}
+
+/// Refuses every estimate with `data` until told otherwise.
+fn refuse(w: &World, data: Option<Vec<u8>>) {
+    w.all(|c| {
+        let data = data.as_ref().map(|d| hx(d));
+        c.lock().unwrap().on_rpc = data.map(|d| -> fake_chain::RpcHook {
+            Arc::new(move |_, r| {
+                (r["method"] == "eth_estimateGas").then(
+                    || json!({"error": {"code": 3, "message": "execution reverted", "data": d}}),
+                )
+            })
+        });
+    });
+}
+
+fn error(sig: &str, words: usize) -> Vec<u8> {
+    let mut d = scaas_ua::keccak256(sig.as_bytes())[..4].to_vec();
+    d.extend(vec![1u8; 32 * words]);
+    d
+}
+
+/// A refusal that names a changed value: nothing is built again before a new read, which the person confirms; the new payment
+/// is encrypted and signed anew with its own salt. A refusal of the debit itself keeps the read.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_rebuild_after_change_fresh_salt() {
+    for (i, (sig, words)) in [
+        ("TaxAccountMismatch(bytes32,bytes32)", 2),
+        ("TaxTermsMismatch()", 0),
+        ("FeeFloorMismatch()", 0),
+        ("ConfTaxClassRetired(uint8)", 1),
+        ("AuditorNotListed(bytes32)", 1),
+        ("AuditorKeyMoved(bytes32,uint64,uint64)", 3),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let w = measured().await;
+        let p = pay(&w, w.pay("a")).await.unwrap();
+        let salt = of(&p, "args.salt");
+        refuse(&w, Some(error(sig, words)));
+        let op = relay_own(&w, p).await;
+        let r = tried(&w, &op).await;
+        assert_eq!(r["detail"], "SimRefused", "{sig}: {}", r["refusal"]);
+        refuse(&w, None);
+        assert_eq!(
+            code(pay(&w, again(&w)).await),
+            "TaxReadUnconfirmed",
+            "{sig}"
+        );
+        if i > 0 {
+            continue;
+        }
+        w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
+        let cf = w.s.confidential();
+        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
+        cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+        let p = pay(&w, again(&w)).await.unwrap();
+        assert_eq!(of(&p, "payment.taxAccount"), hx(&ua(4)));
+        assert_ne!(of(&p, "args.salt"), salt);
+    }
+}
+
+/// The same refusal by the gateway a relayed payment goes to: its code, words and data are kept, and nothing is built again before a
+/// new read. A gateway's word does not silence the warning for a payment that may still land.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_rebuild_after_a_gateways_refusal() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    w.all(|c| {
+        let mut c = c.lock().unwrap();
+        c.gw = fake_chain::Gw::Refuse;
+        c.gw_refusal = (
+            422,
+            json!({"code": "SIMULATION_REVERT", "detail": "execution reverted",
+                "revert_data": hx(&error("TaxTermsMismatch()", 0))}),
+        );
+    });
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    let op = w.s.op().submit(p, q).await.unwrap();
+    let r = tried(&w, &op).await;
+    assert_eq!(
+        (&r["state"], &r["detail"]),
+        (&json!("sent"), &json!("GivenUpByEveryNode"))
+    );
+    let why = w.s.op().refusal(op).await.unwrap().unwrap();
+    assert!(why.starts_with("SIMULATION_REVERT 0x"), "{why}");
+    assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
+    let n = w.s.confidential().pqz_tax_reread("a".into(), None).await;
+    assert!(n.unwrap().changes.is_empty());
+    assert_eq!(code(pay(&w, again(&w)).await), "PayIdPaid");
+    let mut r = again(&w);
+    r.paid_confirmed = true;
+    pay(&w, r).await.unwrap();
+}
+
+/// Two payments built on one state: the token refuses the second as a statement its holder did not sign (`AuthRejected()`), which a
+/// rotated key's refusal is too. So the payment is read again; with nothing changed it is built anew, with a new key confirmed first.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_second_in_flight_refused_then_rebuilt() {
+    for rotated in [false, true] {
+        let w = measured().await;
+        let p = pay(&w, w.pay("a")).await.unwrap();
+        let reads = w.asked::<confTaxClassesCall>();
+        refuse(&w, Some(error("AuthRejected()", 0)));
+        let op = relay_own(&w, p).await;
+        assert_eq!(tried(&w, &op).await["detail"], "SimRefused");
+        assert!(w.s.op().refusal(op).await.unwrap().is_some());
+        refuse(&w, None);
+        if rotated {
+            w.all(|c| set_party(c, &ua(0), KIND, 0, 2));
+        }
+        assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
+        let cf = w.s.confidential();
+        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        let items: Vec<_> = n.changes.iter().map(|c| c.item.clone()).collect();
+        if rotated {
+            assert_eq!(items, [format!("key {}", hx(&ua(0)))]);
+            assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
+            cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+        } else {
+            assert!(items.is_empty(), "{items:?}");
+        }
+        pay(&w, again(&w)).await.unwrap();
+        assert_eq!(w.asked::<confTaxClassesCall>(), reads + 1);
+    }
+}
+
+/// OPL-0007: a payment the holder can make and one it cannot make the same requests; none follows the proof, which alone tells them
+/// apart.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_requests_equal_for_both_outcomes() {
+    let w = one_node().await;
+    // the pool's first contact (its chain pin) is a session's, not an operation's
+    pay(&w, w.pay("first")).await.unwrap();
+    let mut traces = vec![];
+    for (id, net, tax, want) in [
+        ("a", "100", "10", "Ok"),
+        ("b", "1000000", "100000", "BALANCE_BELOW_TOTAL"),
+    ] {
+        let before = log(&w.nodes[0]).len();
+        let mut r = w.pay(id);
+        if let PqzTaxPay::Amounts { net: n, tax: t, .. } = &mut r.pay {
+            (*n, *t) = (net.into(), tax.into());
+        }
+        assert_eq!(code(pay(&w, r).await), want);
+        let asked: Vec<_> = log(&w.nodes[0])[before..]
+            .iter()
+            .map(|r| (r["method"].clone(), r["params"].clone()))
+            .collect();
+        assert!(!asked.is_empty());
+        traces.push(asked);
+    }
+    assert!(traces[0] == traces[1]);
+}
+
+/// A payment the chain's limits do not hold is refused before the proof (a net no proof has stands for "not reached").
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_fit_before_the_proof() {
+    let w = world_with(
+        1,
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        |p| {
+            p.gas.base = [
+                "pqz.000",
+                "pqz.001",
+                "pqz.100",
+                "pqz.010",
+                "pqz.reference",
+                "pqz.envelope",
+                "pqz.epoch",
+            ]
+            .map(|k| row(k, 6_000_000, 20_000_000))
+            .to_vec();
+            p.gas
+                .base
+                .extend([row("pqz.credit", 0, 0), row("pqz.materialised", 0, 0)]);
+            p.gas.base.push(tx_row());
+            p.gas.verify = vec![verify_row(0), verify_row(KIND)];
+        },
+    )
+    .await;
+    let over = |id: &str| {
+        let mut r = w.pay(id);
+        if let PqzTaxPay::Amounts { net, tax, .. } = &mut r.pay {
+            (*net, *tax) = ("1000000".into(), "100000".into());
+        }
+        r
+    };
+    // above the buyer's balance: the proof refuses it, unless the limits do first
+    assert_eq!(code(pay(&w, over("a")).await), "BALANCE_BELOW_TOTAL");
+    w.all(|c| c.lock().unwrap().block_gas_limit = 20_000_000);
+    let e = pay(&w, over("b")).await.err().unwrap();
+    assert_eq!(e.code(), "TX_EXCEEDS_CHAIN_LIMIT");
+    let f =
+        w.s.confidential()
+            .pqz_tax_fit(over("c"))
+            .await
+            .unwrap()
+            .unwrap();
+    // the fit's read is the payment's one read
+    let reads = w.asked::<confTaxClassesCall>();
+    assert_eq!(code(pay(&w, over("c")).await), "TX_EXCEEDS_CHAIN_LIMIT");
+    assert_eq!(w.asked::<confTaxClassesCall>(), reads);
+    assert_eq!(f.block_gas_limit, 20_000_000);
+    assert!(f.total_gas > f.block_gas_limit && f.regular_gas <= f.regular_cap.unwrap());
+    // an audited payment of a token with an auditor list writes its auditor's word (ABS-0008), one part more
+    w.all(|c| set_auditor(c, &ua(4), 1));
+    let a = w.s.confidential().pqz_tax_fit(over("d")).await;
+    assert_eq!(a.unwrap().unwrap().total_gas, f.total_gas + 26_000_000);
+}
+
+/// A signed invoice of 100 at 10 %, its reference `(5a…, 9a…)`.
+fn invoice() -> TaxInvoice {
+    TaxInvoice {
+        chain_uid: fake_chain::uid(),
+        token: TOKEN.into(),
+        to: hx(&ua(0)),
+        payer: None,
+        amount: Some("100".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        valid_until: Some(now() + 600),
+        reference: Some(InvoiceReference {
+            salt: hx(&[0x5a; 32]),
+            pay_no: hx(&[0x9a; 32]),
+        }),
+        signature: InvoiceSignature::Valid,
+    }
+}
+
+fn from_invoice(w: &World, id: &str, i: TaxInvoice) -> PqzTaxPayment {
+    let mut r = w.pay(id);
+    r.pay = PqzTaxPay::Invoice {
+        invoice: i,
+        choice: InvoiceChoice {
+            price: None,
+            pay: Some(TaxChoice::Class { id: 1 }),
+            unsigned_confirmed: false,
+        },
+    };
+    r
+}
+
+/// Nothing of the invoice is on the wire but the payee, the token, `payId` and the class.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_invoice_nothing_onchain() {
+    let w = one_node().await;
+    let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
+    assert_eq!(of(&p, "invoice"), "signed");
+    assert_eq!(
+        (of(&p, "payment.net"), of(&p, "payment.tax")),
+        ("100".into(), "10".into())
+    );
+    let b = job(&w, p).await.to_string();
+    let bare = |b: &[u8]| hx(b)[2..].to_string();
+    assert!(!b.contains(&bare(&[0x5a; 32])) && !b.contains(&bare(&[0x9a; 32])));
+    // an invoice whose signature failed builds nothing and asks nothing
+    let asked = log(&w.nodes[0]).len();
+    let mut i = invoice();
+    i.signature = InvoiceSignature::Invalid;
+    assert_eq!(
+        code(pay(&w, from_invoice(&w, "b", i)).await),
+        "QrSignatureInvalid"
+    );
+    assert_eq!(log(&w.nodes[0]).len(), asked);
+}
+
+/// A second payment under a reference that is paid or on its way waits for the person.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_warns_paid_pay_id() {
+    let w = one_node().await;
+    let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
+    // prepared, never sent: no payment yet
+    pay(&w, from_invoice(&w, "b", invoice())).await.unwrap();
+    job(&w, p).await;
+    assert_eq!(
+        code(pay(&w, from_invoice(&w, "c", invoice())).await),
+        "PayIdPaid"
+    );
+    let mut r = from_invoice(&w, "c", invoice());
+    r.paid_confirmed = true;
+    let e = pay(&w, r).await;
+    assert_ne!(code(e), "PayIdPaid");
+}
+
+/// Without an invoice each try has its own reference, so the payment's own id is what says that it is on its way: from the send on, not
+/// only once it landed. Another payment is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_warns_a_payment_on_its_way() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    let op = w.s.op().submit(p, q).await.unwrap();
+    assert_eq!(tried(&w, &op).await["state"], "sent");
+    assert_eq!(code(pay(&w, again(&w)).await), "PayIdPaid");
+    let mut other = w.pay("b");
+    other.batch = "1".into();
+    pay(&w, other).await.unwrap();
+}
+
+/// A token of the off-chain verifier: refused by name, nothing proven.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_offchain_token_refused() {
+    let w = one_node().await;
+    w.all(|c| {
+        let mut s = slot0(c);
+        s[32 - 22 - 1] = 1;
+        s[32 - 24 - 1] = 1;
+        put(c, TOKEN, &root(), &s);
+        for i in [0, 2] {
+            set_scoped(c, &ua(i), i);
+        }
+    });
+    assert_eq!(code(pay(&w, again(&w)).await), "PqzOpeningUnsupported");
+}
+
+/// The comparison alone: classes 1 = 8 %, 2 = 10 %, 3 = 5 % to 9 %, 4 = 5 % (a raise to 8 % pending at the landing).
+#[test]
+fn tax_seller_match() {
+    let view = |id: u8, rate_min_ppm: u32, rate_max_ppm: u32| TaxClassView {
+        id,
+        retired: false,
+        mode: None,
+        rate_min_ppm,
+        floor: 0,
+        rate_max_ppm,
+        cap: 0,
+    };
+    let (exact, bound) = (view(1, 80_000, 80_000), view(3, 50_000, 90_000));
+    let i = invoice();
+    let (salt, pay_no) = ([0x5a; 32], [0x9a; 32]);
+    let id = |pay_no| {
+        let m = scaas_ua::pay::PayMeta {
+            salt,
+            pay_no,
+            save: false,
+            schema: 0,
+            body: vec![],
+        };
+        hx(&scaas_ua::pay::meta_pay_id_v3(&m).unwrap())
+    };
+    let landed = |c: &TaxClassView| TaxReceived {
+        chain_uid: i.chain_uid.clone(),
+        token: i.token.clone(),
+        entry_ref: hx(&[7; 32]),
+        block: 9,
+        from: hx(&ua(1)),
+        payee: i.to.clone(),
+        tax_account: hx(&ua(2)),
+        pay_id: id(pay_no),
+        tax_class: c.id,
+        terms: Some(c.clone()),
+        reference: None,
+        shield_scale: "1".into(),
+    };
+    let net = |net| Some(TaxOpened { net, tax: None });
+    let rate = |ppm| TaxInvoice {
+        amount: Some("1000".into()),
+        tax_rate_ppm: Some(ppm),
+        ..i.clone()
+    };
+    let check = |r: &TaxReceived, i: &TaxInvoice, o| {
+        let m = seller_match(r, i, o).unwrap();
+        assert_eq!(m.paid, m.differences.is_empty());
+        (m.differences, m.tax)
+    };
+    // a rate invoice of 10 %: the payment in class 2, and one difference at a time
+    let good = landed(&view(2, 100_000, 100_000));
+    let tax = |tax| TaxKnown::Exact { tax };
+    assert_eq!(check(&good, &rate(100_000), net(1000)), (vec![], tax(100)));
+    assert_eq!(
+        check(&landed(&exact), &rate(100_000), net(1000)),
+        (vec![D::Class], tax(80))
+    );
+    assert_eq!(
+        check(&good, &rate(100_000), net(900)),
+        (vec![D::Amount], tax(90))
+    );
+    let mut other = good.clone();
+    other.pay_id = id([1; 32]);
+    assert_eq!(
+        check(&other, &rate(100_000), net(1000)).0,
+        vec![D::Reference]
+    );
+    // a net the seller did not open is not a net that agrees
+    assert_eq!(
+        check(&good, &rate(100_000), None),
+        (vec![D::AmountNotOpened], TaxKnown::Unknown)
+    );
+    // an amount invoice of 80 two classes match
+    let amount = TaxInvoice {
+        amount: Some("1000".into()),
+        tax_rate_ppm: None,
+        tax_amount: Some("80".into()),
+        ..i.clone()
+    };
+    assert_eq!(
+        check(&landed(&exact), &amount, net(1000)),
+        (vec![], tax(80))
+    );
+    let least = TaxKnown::Bound {
+        least: 50,
+        most: 90,
+    };
+    assert_eq!(check(&landed(&bound), &amount, net(1000)), (vec![], least));
+    let opened = Some(TaxOpened {
+        net: 1000,
+        tax: Some(50),
+    });
+    assert_eq!(
+        check(&landed(&bound), &amount, opened),
+        (vec![D::Tax], TaxKnown::Opened { tax: 50 })
+    );
+    // the terms of the landing: class 4 at 5 % does not match 8 %, and without the landed call nothing does
+    let four = landed(&view(4, 50_000, 50_000));
+    assert_eq!(check(&four, &rate(80_000), net(1000)).0, vec![D::Class]);
+    let mut unread = landed(&exact);
+    unread.terms = None;
+    assert_eq!(
+        check(&unread, &rate(80_000), net(1000)),
+        (vec![D::TermsNotRead], TaxKnown::Unknown)
+    );
+    // beside a rate the price is a suggestion, which the buyer rounds to a whole number of shielded units: compared, not refused
+    let scaled = |amount: &str, net| {
+        let mut r = good.clone();
+        r.shield_scale = "10000".into();
+        let i = TaxInvoice {
+            amount: Some(amount.into()),
+            ..rate(100_000)
+        };
+        let m = seller_match(&r, &i, Some(TaxOpened { net, tax: None })).unwrap();
+        (m.differences, m.invoice_net)
+    };
+    assert_eq!(scaled("70001", 7), (vec![D::Amount], None));
+    assert_eq!(scaled("70000", 7), (vec![], Some(7)));
+    assert_eq!(scaled("70000", 70_000), (vec![D::Amount], Some(7)));
+    // another token's payment is no answer to this invoice
+    let mut foreign = good.clone();
+    foreign.token = REGISTRY.into();
+    assert_eq!(
+        code(seller_match(&foreign, &rate(100_000), net(1000))),
+        "Argument"
+    );
+}
+
+/// The seller reads the words its payment landed under from the landed call, whatever the class says now, and its reference
+/// out of its envelope; a call that did not make the payment tells it nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_received_reads_the_landed_call() {
+    use alloy::sol_types::SolEvent;
+    alloy::sol! {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee,
+            bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId,
+            uint8 taxClass, address blob, address feeBlob);
+        event PqzDebitProof(address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof);
+        function taxedEntry(bytes32 entryRef) external view returns (address, uint8);
+    }
+    let w = measured().await;
+    let c = &w.nodes[0];
+    publish_kem(c, 0, 1);
+    let mut r = from_invoice(&w, "a", invoice());
+    r.reference.seal = PqzTaxSeal::Payee;
+    let p = pay(&w, r).await.unwrap();
+    let op = relay_own(&w, p).await;
+    let row = tried(&w, &op).await;
+    let calldata = row["calldata"].as_str().unwrap().to_string();
+    // the blob the token stores of these arguments (PTX-0034), two legs, no auditor, the payee's envelope
+    let a = &row["message"]["args"];
+    let f = |k: &str| unhex(a[k].as_str().unwrap());
+    // stored packed, sent in 64-bit lanes
+    let packed = |k: &str| scaas_ua::facade::pqz_pack::pack(&f(k)).unwrap();
+    let one = 1u64.to_be_bytes().to_vec();
+    let blob: Vec<Vec<u8>> = vec![
+        vec![0],
+        f("salt"),
+        packed("uPay"),
+        packed("vNet"),
+        f("payee"),
+        packed("vTax"),
+        f("taxAccount"),
+        f("payId"),
+        f("envelopePayee"),
+        one.clone(),
+        packed("vFrom"),
+        f("ownTag"),
+        one.clone(),
+        one,
+        vec![2],
+    ];
+    let at: alloy::primitives::Address = "0x00000000000000000000000000000000000b10b0"
+        .parse()
+        .unwrap();
+    let word = |v: u8| alloy::primitives::B256::with_last_byte(v);
+    let entry = alloy::primitives::B256::repeat_byte(7);
+    let view = [1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0].map(word);
+    let answer_entry = [&at.into_word()[..], &view.concat()].concat();
+    answer(c, TOKEN, taxedEntryCall { entryRef: entry }, answer_entry);
+    let ev = ConfidentialPaymentTaxed {
+        entryRef: entry,
+        fromUA: ua(1).into(),
+        payee: ua(0).into(),
+        taxAccount: ua(2).into(),
+        feePayee: word(0),
+        beneficiary: word(0),
+        fee: alloy::primitives::U256::ZERO,
+        sendCounter: 0,
+        payId: alloy::primitives::B256::from_slice(&f("payId")),
+        taxClass: 1,
+        blob: at,
+        feeBlob: alloy::primitives::Address::ZERO,
+    };
+    let tx = hx(&[0xab; 32]);
+    let log_of = |l: alloy::primitives::LogData, i: u8| {
+        json!({"address": TOKEN, "topics": l.topics(), "data": hx(&l.data), "blockNumber": "0x10",
+            "blockHash": fake_chain::hash_of(0x10), "transactionHash": tx, "transactionIndex": "0x0",
+            "logIndex": format!("0x{i}"), "removed": false})
+    };
+    {
+        let mut c = c.lock().unwrap();
+        c.code.insert(hx(at.as_slice()), hx(&blob.concat()));
+        c.logs.push(log_of(ev.encode_log_data(), 0));
+    }
+    // the class moves after the landing
+    set_classes(c, &[(1, terms(70_000, 0, 70_000, 0), false)]);
+    let answers = |to: &str, input: &str| {
+        let t = json!({"result": {"hash": tx, "type": "0x2", "chainId": "0x7a69", "nonce": "0x0", "gas": "0x5208",
+            "maxFeePerGas": "0x8", "maxPriorityFeePerGas": "0x1", "gasPrice": "0x8", "to": to, "value": "0x0",
+            "accessList": [], "input": input, "r": "0x1", "s": "0x1", "yParity": "0x0", "v": "0x0",
+            "from": "0x1111111111111111111111111111111111111111", "blockHash": fake_chain::hash_of(0x10),
+            "blockNumber": "0x10", "transactionIndex": "0x0"}});
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+            (r["method"] == "eth_getTransactionByHash").then(|| t.clone())
+        }));
+    };
+    let read = || async {
+        let r = PqzTaxReceivedRequest {
+            signer: signer(&w.seed, 0),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            from_block: 1,
+            to_block: None,
+        };
+        let v = w.s.confidential().pqz_tax_received(r).await.unwrap();
+        assert_eq!(v.len(), 1);
+        v[0].clone()
+    };
+    answers(TOKEN, &calldata);
+    let got = read().await;
+    let landed = got.terms.clone().expect("the landed call was read");
+    assert_eq!(
+        (landed.id, landed.rate_min_ppm, landed.rate_max_ppm),
+        (1, 100_000, 100_000)
+    );
+    let i = invoice();
+    assert_eq!(got.reference, i.reference);
+    let m = w.s.confidential();
+    let opened = Some(TaxOpened {
+        net: 100,
+        tax: None,
+    });
+    let m = m.pqz_tax_seller_match(got, i, opened).await.unwrap();
+    assert!(m.paid, "{:?}", m.differences);
+    // another contract's call, another payment's call, another function's
+    let mut salted = unhex(&calldata);
+    let salt = f("salt");
+    let k = salted.windows(16).position(|x| x == salt).unwrap();
+    salted[k] ^= 1;
+    let mut named = unhex(&calldata);
+    named[0] ^= 1;
+    for (to, input) in [
+        (REGISTRY, calldata.clone()),
+        (TOKEN, hx(&salted)),
+        (TOKEN, hx(&named)),
+    ] {
+        answers(to, &input);
+        assert_eq!(read().await.terms, None);
+    }
+    // where the token logs its proofs the logged header holds the words
+    let mut header = vec![0u8; 1024];
+    for (i, v) in [(3, 100_000u32), (5, 100_000)] {
+        let e = 640 + 32 * (i + 1);
+        header[e - 4..e].copy_from_slice(&v.to_be_bytes());
+    }
+    let proof = PqzDebitProof {
+        blob: at,
+        ua: ua(1).into(),
+        sendCounter: 0,
+        header: header.into(),
+        proof: vec![].into(),
+    };
+    c.lock()
+        .unwrap()
+        .logs
+        .push(log_of(proof.encode_log_data(), 1));
+    assert_eq!(read().await.terms, Some(landed));
+    // more than one call answers: whole blocks, and the next call goes on after the last one's
+    {
+        let mut c = c.lock().unwrap();
+        let one = c.logs[0].clone();
+        c.logs.clear();
+        for (block, n) in [(0x10u64, 200), (0x11, 60), (0x12, 1)] {
+            let mut l = one.clone();
+            l["blockNumber"] = json!(format!("{block:#x}"));
+            l["blockHash"] = json!(fake_chain::hash_of(block));
+            c.logs.extend(std::iter::repeat_n(l, n));
+        }
+    }
+    let w = &w;
+    let from = |from_block| async move {
+        let r = PqzTaxReceivedRequest {
+            signer: signer(&w.seed, 0),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            from_block,
+            to_block: None,
+        };
+        let v = w.s.confidential().pqz_tax_received(r).await.unwrap();
+        (v.len(), v.last().map_or(0, |x| x.block))
+    };
+    assert_eq!(from(1).await, (260, 0x11));
+    assert_eq!(from(0x12).await, (1, 0x12));
+}
+
+/// The seller's read feeds a decryption (CLI-RPC-0006): a discovered node alone may not serve it, a named one may.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_received_not_from_a_discovered_node_alone() {
+    use scaas_rpc::{Class, Policy};
+    for (class, served) in [(Class::Named, true), (Class::Discovered, false)] {
+        let w = world(1, class, Policy::Failover).await;
+        let r = PqzTaxReceivedRequest {
+            signer: signer(&w.seed, 0),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            from_block: 1,
+            to_block: None,
+        };
+        let got = w.s.confidential().pqz_tax_received(r).await;
+        assert_eq!(got.is_ok(), served, "{class:?}");
+    }
+}
+
+/// CLI-SDK-0002: what a log line would show of a payment and of what its seller opened is their name.
+#[test]
+fn tax_debug_shows_no_amount_and_no_reference() {
+    let p = payment("seed", "a");
+    let offer = InvoiceOffer {
+        classes: vec![],
+        untaxed: true,
+        price: Some("70000".into()),
+        price_fixed: true,
+        signed: false,
+    };
+    let compared = TaxSellerMatch {
+        paid: false,
+        differences: vec![],
+        pay_id: "p".into(),
+        invoice_pay_id: None,
+        net: Some(7),
+        invoice_net: Some(7),
+        tax_class: 1,
+        terms: None,
+        tax: TaxKnown::Opened { tax: 5 },
+        invoice_tax: Some(5),
+    };
+    let shown = [
+        format!("{p:?}"),
+        format!("{:?}", p.pay),
+        format!("{:?}", p.reference),
+        format!("{:?}", fee(3, "5").unwrap()),
+        format!("{:?}", TaxOpened { net: 7, tax: None }),
+        format!("{:?}", invoice()),
+        format!("{:?}", invoice().reference.unwrap()),
+        format!("{offer:?}"),
+        format!("{:?}", compared.tax),
+        format!("{compared:?}"),
+    ];
+    let names = [
+        "PqzTaxPayment",
+        "PqzTaxPay",
+        "PqzTaxReference",
+        "PqzHiddenFee",
+        "TaxOpened",
+        "TaxInvoice",
+        "InvoiceReference",
+        "InvoiceOffer",
+        "TaxKnown",
+        "TaxSellerMatch",
+    ];
+    assert_eq!(shown, names);
+}

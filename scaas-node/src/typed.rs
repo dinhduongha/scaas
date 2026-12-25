@@ -5376,12 +5376,15 @@ mod tests {
             l.flat_map(|r| r.contracts.iter().copied()).collect()
         };
         let mut shared: Vec<&str> = rows().iter().map(|r| r.entry).collect();
-        shared.retain(|e| e.starts_with("mtxPool") && kinds_of(e).len() == 2);
+        // `mtxConfidentialPayWithTax` beside them: both families' taxed payment
+        let named = |e: &str| e.starts_with("mtxPool") || e == "mtxConfidentialPayWithTax";
+        shared.retain(|e| named(e) && kinds_of(e).len() == 2);
         shared.sort();
         shared.dedup();
         assert_eq!(
             shared,
             [
+                "mtxConfidentialPayWithTax",
                 "mtxPoolDepositHidden",
                 "mtxPoolDepositPublic",
                 "mtxPoolPayWithTax",

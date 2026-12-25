@@ -1,0 +1,9 @@
+# 4 mutants at commit 6c1fb012a (name | outcome | test)
+verdict-holds-by-device-clock | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz verdict_judged_by_the_head_time_device_behind
+attach-keeps-previous-payer-tx | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz stored_payer_tx_calldata_equals_the_rows_after_each_attach
+submit-leaves-earlier-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz submit_removes_the_pending_row_of_its_lane_and_nonce
+removal-ignores-chain | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pending_row_of_another_chain_or_contract_is_kept
+resume-writes-a-removed-row | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz resume_holding_a_removed_row_neither_writes_nor_sends
+prepare-on-committed-nonce-allowed | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz prepare_on_a_committed_lane_and_nonce_refused
+export-keeps-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test user_profile export_carries_no_pending_row
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

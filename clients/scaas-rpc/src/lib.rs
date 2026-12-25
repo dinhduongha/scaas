@@ -22,6 +22,7 @@ pub mod error;
 #[cfg(feature = "evm")]
 pub mod evm;
 pub mod family;
+pub mod file;
 #[cfg(feature = "evm")]
 pub mod hedera;
 pub mod http;
@@ -42,6 +43,8 @@ pub mod sui;
 pub mod tls;
 #[cfg(feature = "ton")]
 pub mod ton;
+#[cfg(feature = "node-client")]
+pub mod verify;
 
 pub use endpoint::{
     Class, Endpoint, EndpointAuth, Fanout, Label, ListConfig, NodeList, Policy, Purpose, Secret,

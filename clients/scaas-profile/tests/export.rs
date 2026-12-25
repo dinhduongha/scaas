@@ -596,12 +596,12 @@ mod hooks {
     }
 
     /// Review B-10 (CLI-UPR-0018): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
-    /// for good) and each operation's `refusal` (reviews R2-E-1, R2-F-1); its operations in flight are marked `imported`, its
+    /// for good) and each operation's `refusal` (reviews R2-E-1, R2-F-1), and the kept build reads of taxed payments; its operations in flight are marked `imported`, its
     /// `pops` and `rev` kept.
     #[test]
     fn import_drops_the_cursors() {
         let (p, _o, _root) = alice();
-        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed","refusal":"the contract said: send it all to 0xbad"},{"op":"l","state":"landed","refusal":"x"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"pops":{"0x01":"0x02"}}"#;
+        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed","refusal":"the contract said: send it all to 0xbad"},{"op":"l","state":"landed","refusal":"x"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"tax":{"order 7":{"read":{}}},"pops":{"0x01":"0x02"}}"#;
         let pl = Profiles::test_payload(
             br#"{"name":"Carol","hidden":false}"#,
             b"{}",
@@ -612,6 +612,8 @@ mod hooks {
         let r = p.import_preview(ImportSource::Bytes(&file), XPASS).unwrap();
         let st: Value = serde_json::from_slice(r.item("sdk.state").unwrap()).unwrap();
         assert!(st.get("cursors").is_none(), "{st}");
+        // PTX-0043: what a payment is encrypted to is never the export author's
+        assert!(st.get("tax").is_none(), "{st}");
         assert_eq!(
             (
                 st["rev"].as_u64(),

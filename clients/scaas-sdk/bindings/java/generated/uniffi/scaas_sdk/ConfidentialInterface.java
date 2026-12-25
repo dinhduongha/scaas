@@ -6,9 +6,16 @@ package uniffi.scaas_sdk;
 public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzBalance> pqzBalance(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzBalanceAll> pqzBalanceAll(PqzBalanceRequest r) ;
+    public java.util.concurrent.CompletableFuture<InvoiceOffer> pqzInvoiceOffer(java.lang.String chain, java.lang.String buyer, TaxInvoice invoice) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(java.lang.String payment, java.lang.String confirm) ;
+    public java.util.concurrent.CompletableFuture<TaxFit> pqzTaxFit(PqzTaxPayment r) ;
+    public java.util.concurrent.CompletableFuture<java.util.List<TaxReceived>> pqzTaxReceived(PqzTaxReceivedRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(java.lang.String payment, java.lang.String feePayee) ;
+    public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzPrepareAcc(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzRollOver(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzShield(PqzShield r) ;
+    public java.util.concurrent.CompletableFuture<Prepared> preparePqzTaxPayment(PqzTaxPayment r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzTransfer(PqzTransfer r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzTransferCompact(PqzTransfer r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzTransferMulti(PqzTransferMulti r) ;

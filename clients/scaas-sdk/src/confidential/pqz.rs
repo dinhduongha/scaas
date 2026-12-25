@@ -40,8 +40,10 @@ use scaas_ua::facade::pqz_pack::ACC_WORDS;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
+pub(crate) use crate::line::pqz_root as root;
+
 /// The PQZ kinds of the factory record (`IOpenFactory.TokenKind`).
-const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
+pub(crate) const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
 /// The registry's `pqzKey` (slot 2, keyed `(ua, version)`: `ptr(160) ‖ proven(8) ‖ added(8)`) and `pqzVersions` (slot 17),
 /// held to `test/ua/UAStoreLayout.t.sol` by `pqz-read`.
 const REG_PQZ_KEY_SLOT: u64 = 2;
@@ -56,21 +58,6 @@ const INLINE_MAX_PQZH: u64 = 10;
 /// The account's `flags` bit: `acc` materialised in `accWords`.
 const MAT: u64 = 1;
 
-/// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.
-pub(crate) fn root() -> W {
-    let mut m = scaas_ua::keccak256(b"scaas.pqz");
-    for b in m.iter_mut().rev() {
-        let borrow = *b == 0;
-        *b = b.wrapping_sub(1);
-        if !borrow {
-            break;
-        }
-    }
-    let mut r = scaas_ua::keccak256(&m);
-    r[31] = 0;
-    r
-}
-
 /// `STATE_LAYOUT`'s `(slot, inner, byte, width)` of `label`.
 fn lay(label: &str) -> (u64, u64, usize, usize) {
     STATE_LAYOUT
@@ -80,7 +67,7 @@ fn lay(label: &str) -> (u64, u64, usize, usize) {
 }
 
 /// The namespace slot of `label`.
-fn ns(label: &str) -> W {
+pub(crate) fn ns(label: &str) -> W {
     add(&root(), lay(label).0)
 }
 
@@ -91,6 +78,12 @@ pub(crate) fn field(w: &W, label: &str) -> u64 {
         .unwrap_or_default()
         .iter()
         .fold(0u64, |a, x| (a << 8) | u64::from(*x))
+}
+
+/// Whether the token was created with an auditor list (bit 32, ABS-0008): byte 30 of slot 0, which `STATE_LAYOUT` does not list. Each of
+/// its audited entries has an `entryAuditorMeta` word.
+pub(crate) fn auditor_list(slot0: &W) -> bool {
+    slot0.get(31 - 30).is_some_and(|b| *b != 0)
 }
 
 /// The address at byte `byte` (from the low end) of `w`.
@@ -883,5 +876,25 @@ impl super::Confidential {
         f.insert(k.into(), json!(r.value));
         self.pqz_plain(name, r.signer, r.chain, r.token, r.batch, f, r.envelope)
             .await
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    /// `auditorList` is where the contracts' layout pin has it, and no other byte is read.
+    #[test]
+    fn auditor_list_is_the_pinned_byte() {
+        let pin = include_str!("../../../../smartcontracts/evm/test/v2/layout/namespaces.json");
+        let pin: serde_json::Value = serde_json::from_str(pin).unwrap();
+        let labels = pin["pqz"]["labels"].as_array().unwrap();
+        let i = labels.iter().position(|l| l == "auditorList").unwrap();
+        let at = |k: &str| pin["pqz"][k][i].as_u64().unwrap() as usize;
+        assert_eq!((at("slots"), at("inner"), at("widths")), (0, 0, 1));
+        for byte in 0..32 {
+            let mut w = [0; 32];
+            w[31 - byte] = 1;
+            assert_eq!(super::auditor_list(&w), byte == at("bytes"), "{byte}");
+        }
     }
 }

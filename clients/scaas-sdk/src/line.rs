@@ -241,7 +241,7 @@ pub(crate) async fn call_at(
 }
 
 /// One view call `c` on `to` at the read's block; an answer that does not decode is the endpoint's failure.
-async fn view_at<C: SolCall>(
+pub(crate) async fn view_at<C: SolCall>(
     pool: &EvmPool,
     at: &At,
     to: Address,
@@ -519,6 +519,22 @@ pub(crate) async fn receiver_registered(
     )
     .await?;
     held.then_some(()).ok_or(SdkError::ReceiverUnregistered)
+}
+
+/// The ERC-7201 root of `scaas.pqz`: `keccak256(abi.encode(uint256(keccak256(id)) − 1)) & ~0xff`.
+#[cfg(any(feature = "account", feature = "pqz"))]
+pub(crate) fn pqz_root() -> [u8; 32] {
+    let mut m = scaas_ua::keccak256(b"scaas.pqz");
+    for b in m.iter_mut().rev() {
+        let borrow = *b == 0;
+        *b = b.wrapping_sub(1);
+        if !borrow {
+            break;
+        }
+    }
+    let mut r = scaas_ua::keccak256(&m);
+    r[31] = 0;
+    r
 }
 
 #[cfg(test)]

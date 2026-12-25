@@ -1,6 +1,6 @@
 # PQZ taxed confidential payment, part 1: the shared rule block and `R_TX_TAX`
 
-**Status:** SPECIFIED; the core (L0, L1) and the token entry (§5, L2) are built, UNAUDITED, and §8's table of the two limits is measured at the default set, op 16 at a provisional price; the other layers are not built. Revised 2026-12-22 after its first review (rulings
+**Status:** SPECIFIED; the core (L0, L1) and the token entry (§5, L2) are built, UNAUDITED, and §8's table of the two limits is measured at the default set, op 16 at a provisional price; the L4 SDK is BUILT for a holder of a registry key ([scaas-sdk.md](../../clients/scaas-sdk.md) says what is left); every other section names its own status. Revised 2026-12-22 after its first review (rulings
 verified before the fixes, ARCH-POS-0037): PTX-0014 is new; PTX-0002, -0005, -0008, -0012, -0013, -0022, -0033 to
 -0035, -0040, §6, §8 and O3 changed. Second revision, owner rulings of 2026-12-22: a token holds several tax classes
 and the class of a payment comes from the seller's signed request (PTX-0006, PTX-0015, R11; replaced since by R29: the buyer names it and no request reaches the chain); the envelope carries
@@ -2200,7 +2200,7 @@ accounts in one batch: equal ciphertexts and statement under equal seeds; no ite
 party enters the payment or is cached unchecked; a failed sub-call for an item the payment uses refuses the
 batched read as the unbatched one).
 
-### 6.5 L4 SDK (SPECIFIED)
+### 6.5 L4 SDK (BUILT for a holder of a registry key, UNAUDITED; the rest SPECIFIED)
 
 One call that reads the classes, `minAmt`, the tax account and the fee floors (with the auditor's state, the keys, their versions and their registration evidence: the build read of PTX-0043, before anything is encrypted), takes the payee and the reference from the seller's invoice when one is given (the QR `pay-request`, verified first) and the price by PTX-0015's rule (the payer's confirmed choice: the invoice's `amount` by default, the caller's when the invoice states none, never another than the invoice's beside a `tax_amount`), maps its rate or tax amount to a live class (PTX-0015), and else takes them from the caller, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or `FeeFloorMismatch` it
 re-reads and asks the wallet to sign again, never silently; on `ConfTaxClassRetired`

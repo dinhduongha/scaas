@@ -97,8 +97,9 @@ transaction status, whether an operation was consumed, the lane's nonce or seque
 the first endpoint only and never fail over; what fails over is the building of a transaction (simulations and views), under the
 rules above.
 
-**A scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
-[PKR-0002](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0002), PKR-0005). A call may have no `to` (the
+**A scan's key reads** (BUILT, 2026-12-24, UNAUDITED: `EvmPool::batch_at`, `Source::From`; tests
+`a_refused_batch_is_halved_and_asked_of_the_same_node`, `nodes_of_other_batch_sizes_agree_on_the_words`,
+`a_failover_read_goes_round_from_the_named_start`; [PKR-0002](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0002), PKR-0005). A call may have no `to` (the
 stateless batch call of that spec's §4). A batch answered by an error of the call or by an answer of another length is
 halved and asked again of the same node, which is no failover. After a read that left a part missing, or that stopped by
 PKR-0006, the next read starts at a node not yet asked in PKR-0005's round and goes on in cyclic order to the nodes
@@ -128,7 +129,8 @@ then `EndpointNoMajority`. A failing endpoint counts against the majority. Each 
 deadline. A read stands while at most ⌈n/2⌉ − 1 endpoints fail or lie: `n = 2` detects one liar (on content, and on the block's age
 through `max_lag`) and tolerates no failure,
 tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. **A caller may name the agreeing group it
-wants** (SPECIFIED, controller 2026-12-23, nothing built; for a read that continues an earlier agreed one,
+wants** (controller 2026-12-23; BUILT, UNAUDITED: `Source::These`, test `a_named_group_alone_decides`; for a read that
+continues an earlier agreed one,
 [ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)). The group is an eligible subset of
 ⌊n/2⌋ + 1 of the endpoints the earlier read agreed on, fixed for the later reads. Naming it changes only which
 agreeing group may decide the read: the whole procedure (1) to (6) stays, the header recheck of every member of
@@ -159,8 +161,8 @@ failure or `EndpointNoMajority` is returned with no choice made.
 Ordinary simulations before a send, and gas estimates, stay failover, and a read tied to a simulation as one logical
 read (that spec's second `publicWraps` read) follows the simulation's endpoint.
 
-**The agreeing groups of a scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
-[PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)): named from the eligible list, every set
+**The agreeing groups of a scan's key reads** (BUILT, 2026-12-24, UNAUDITED: `Pool::next_source`, test
+`a_round_asks_every_source_once_in_one_order`; [PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)): named from the eligible list, every set
 of the agreement's size that the policy lets decide the read ([CLI-RPC-0006](#CLI-RPC-0006)), in one fixed order, taken
 in cyclic order among those the round has not asked, one without the endpoint that did not answer first.
 
@@ -304,6 +306,15 @@ spell them: replicas of one service version spell alike, and two spellings of on
 and the caller retries; this is liveness only, never a wrong acceptance (verification stays the caller's, owner ruling 6 of
 VS-0014). A possible later fix: return the agreeing group, median first, for the caller to verify in turn (a new
 `VerifierClient` surface, not built).
+
+**The lean routes and the stores** (`verify::VerifyClient`, `verify::VerifyStore`; **BUILT** on branch `pqz-pool-l4-build`,
+UNAUDITED, `tests/pqz_verify.rs` over the `lean` rows of `smartcontracts/vectors/pqz/verdict_wire.json`; the service's side is
+SPECIFIED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
+caller names, JSON or ABI as given; a result is read within 64 KiB (1 KiB of framing in an answer or a row), its JSON nesting at
+most 6 on the raw bytes, and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. An
+endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redirect is followed. A store is an adapter of one
+trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
+request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).
 
 ## 8. Errors
 

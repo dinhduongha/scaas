@@ -443,6 +443,26 @@ pub(crate) async fn quote_inputs(
 }
 
 impl QuoteInputs {
+    /// [`crate::tax::fit::fits`] on the block's gas limit and the regular cap of this read, the chain profile's rows first.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn tax_fits(
+        &self,
+        sdk: &Sdk,
+        chain_profile: &crate::ChainProfile,
+        f: &crate::tax::fit::TaxForm,
+    ) -> Result<(), SdkError> {
+        let t = crate::tax::fit::Tables {
+            entry: crate::tax::fit::ENTRY,
+            rows: &chain_profile.gas,
+            opt_in: &chain_profile.gas_opt_in,
+            registry: chain_profile.registry.as_deref(),
+            tables: &sdk.gas_tables,
+            precompiled: &self.precompiled,
+        };
+        let cap = regular_cap(&sdk.limits, chain_profile);
+        crate::tax::fit::fits(&t, f, cap, self.block_limit)
+    }
+
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
     /// (rounded up) above it; 0 without probes.
     fn l1_of(&self, n: usize) -> U256 {
@@ -590,6 +610,7 @@ pub(crate) fn figure(
     precompiled: &[u16],
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
+        variant: None,
         len: &|input| super::gas::input_len(extra, message, input),
         // I1: the count a per-item part names; a group signer's n (bls-multi plan Task 17: `members`, from its key data)
         count: &|item| match (item, members) {

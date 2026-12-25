@@ -584,6 +584,7 @@ fn gas_rows() -> GasRows {
         .into_iter()
         .flat_map(|(entry, kind)| {
             [true, false].map(|fresh| GasBase {
+                variant: None,
                 per_item_also: None,
                 entry: entry.clone(),
                 kind: kind.clone(),
@@ -704,6 +705,19 @@ async fn deposit_rows_refuse_a_fee_on_top_underlying() {
     assert_eq!(walked, 12, "every deposit row of the wallet on each kind");
 }
 
+/// Waits (5 s at most) until the store's one operation is written `sent`: no write of it is left.
+async fn row_sent(t: &T) {
+    use scaas_sdk::vault::SecureStore;
+    for _ in 0..100 {
+        let st = t.store.get("sdk.state".into(), "test".into()).await;
+        if String::from_utf8_lossy(&st.unwrap().unwrap().bytes).contains("\"state\":\"sent\"") {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("never sent");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_wallet_pair_is_its_vector() {
     let t = setup(0).await;
@@ -780,6 +794,10 @@ async fn every_wallet_pair_is_its_vector() {
                 carried_soon(&t, &d["calldata"].as_str().unwrap()[2..]).await,
                 "{name} on {kind}: the row's calldata"
             );
+            // every vector is on one lane and nonce, which a confidential operation in flight holds (OPL-0005): forgotten
+            use scaas_sdk::vault::SecureStore;
+            row_sent(&t).await;
+            t.store.delete("sdk.state".into()).await.unwrap();
         }
     }
     assert_eq!(walked, 43, "the wallet pairs of spec §21");
@@ -1622,6 +1640,7 @@ async fn smart_execute_decoded_only() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

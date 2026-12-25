@@ -85,6 +85,9 @@ pub(crate) struct Typed {
     pub relay_call: Option<(Value, Vec<u8>)>,
     /// the statement signed before the entry, with its check and the slot its signature goes in
     pub owner: Option<(TypedData, Expect, &'static str)>,
+    /// a taxed payment's proof: its holder's statement is signed by it alone, over the terms it was built with (PTX-0042)
+    #[cfg(feature = "pqz")]
+    pub tax: std::sync::OnceLock<scaas_ua::facade::pqz::ProvenTax>,
     /// the signing key's index in a `SmartKeyAccount`
     pub key_index: U256,
     /// the entry's contract when it is not the domain's
@@ -316,15 +319,18 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolRagequit", &["zether"]),
     // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
     ("mtxPoolSetAspRoot", &["zether"]),
-    // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
-    ("mtxPoolDepositHidden", &["pqz"]),
-    // zether-tax Z13 (ZTX-0020), pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet
-    // (`surface::PLANNED`)
+    // zether-tax Z13 (ZTX-0020): Zether's taxed payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["zether"]),
+    // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
+
+/// The pools' entries whose reference rows are keyed by variant (PQP-0118 "The row's key"), each a fresh lane's alone: a pool's
+/// nonce is no envelope lane. `confidential::pqz_pool::gas` picks the variant.
+#[cfg(test)] // the coverage test's
+pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[("mtxPoolDepositHidden", &["pqz"])];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
 /// `UnderlyingFeeOnTop` on the client's record before anything is read or built. Test-only, beside [`NOT_DEPOSIT`]: every
@@ -578,12 +584,26 @@ pub(crate) struct Reads {
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
+    /// a confidential operation past its commitment point on this lane and nonce (OPL-0005): its struct and signed message
+    committed: Option<(String, Value)>,
 }
 
 impl Reads {
     /// The lane's next nonce read (`None`: no lane was asked).
     pub(crate) fn nonce(&self) -> Option<U256> {
         self.nonce
+    }
+
+    /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn tax_fits(
+        &self,
+        sdk: &Sdk,
+        chain_profile: &crate::ChainProfile,
+        f: &crate::tax::fit::TaxForm,
+    ) -> Result<(), SdkError> {
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        q.tax_fits(sdk, chain_profile, f)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -596,6 +616,10 @@ impl Reads {
         signer: &KeyRef,
         to: [u8; 20],
     ) -> Result<Self, SdkError> {
+        // a decrypting operation proves anew, so it is never the committed one again: refused before it decrypts
+        if self.committed.is_some() {
+            return Err(SdkError::LaneCommitted);
+        }
         let kind = super::quote::key_kind(sdk, signer, None).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
@@ -667,11 +691,16 @@ impl Op {
             }
             None => None,
         };
+        let committed = match (lane, nonce) {
+            (Some(l), Some(n)) => super::submit::committed(sdk, chain, l, n).await?,
+            _ => None,
+        };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
             nonce,
             now,
             quote: None,
+            committed,
         })
     }
 
@@ -729,6 +758,15 @@ impl Op {
             .get("message")
             .cloned()
             .ok_or(SdkError::Internal)?;
+        // OPL-0005: the lane and nonce are a committed operation's; only its own retry (the same message, T13b ruling 7) and a
+        // cancel (S3 §5) are built
+        if let Some((name, m)) = &r.committed {
+            let retry =
+                name == d.name && super::submit::retried(m) == super::submit::retried(&canonical);
+            if !retry && !d.name.contains("CancelNonce") {
+                return Err(SdkError::LaneCommitted);
+            }
+        }
         let id = hex(&td.digest()?);
         let env = envelope(&canonical).cloned().unwrap_or_default();
         let mode = env.get("mode").map(dec).transpose()?.unwrap_or_default();
@@ -892,6 +930,8 @@ impl Op {
                 ids: d.ids,
                 relay_call: d.relay_call,
                 owner,
+                #[cfg(feature = "pqz")]
+                tax: std::sync::OnceLock::new(),
                 key_index: d.key_index,
                 target: d.target,
                 signed,
@@ -924,7 +964,10 @@ mod deposit_tests {
 
     #[test]
     fn every_entry_is_classified_deposit_or_not() {
-        assert_eq!(deposit_classification(&[QUOTABLE, UNMEASURED]), Ok(()));
+        assert_eq!(
+            deposit_classification(&[QUOTABLE, UNMEASURED, BY_VARIANT]),
+            Ok(())
+        );
         // positive controls: an unclassified row and a row in both fail
         let fresh: &[(&str, &[&str])] = &[("mtxNewEntry", &["token"])];
         assert!(deposit_classification(&[QUOTABLE, fresh]).is_err());

@@ -3881,7 +3881,9 @@ mod tests {
     fn app_json(program: &str, globals: Value) -> Value {
         let b = |f: &str| {
             base64::engine::general_purpose::STANDARD
-                .encode(std::fs::read(format!("../smartcontracts/algorand/out/{f}")).unwrap())
+                .encode(std::fs::read(format!("../smartcontracts/algorand/out/{f}")).unwrap_or_else(|e| {
+                    panic!("smartcontracts/algorand/out/{f}: {e}: run smartcontracts/scripts/build.sh algorand, or in a worktree scripts/vendor.sh link <main checkout>")
+                }))
         };
         json!({"id": 0, "params": {"approval-program": b(&format!("{program}.approval.bin")), "clear-state-program": b(&format!("{program}.clear.bin")),
                                    "global-state": globals}})
