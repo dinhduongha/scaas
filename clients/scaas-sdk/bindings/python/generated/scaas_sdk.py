@@ -6823,8 +6823,8 @@ class _UniffiFfiConverterTypeAuditorConsent(_UniffiConverterRustBuffer):
 @dataclass
 class AuditorListConsent:
     """
-    An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
-    the token's domain, no epoch.
+    An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+    keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
 """
     def __init__(self, *, signer:KeyRef, chain:str, token:str):
         self.signer = signer
@@ -15594,6 +15594,15 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.PoolReleaseUnsupported({})".format(repr(str(self)))
     _UniffiTempSdkError.PoolReleaseUnsupported = PoolReleaseUnsupported # type: ignore
+    class PoolIndexRefused(_UniffiTempSdkError):
+        """
+        ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+        store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+        confirmation of the dedications the UA's
+"""
+        def __repr__(self):
+            return "SdkError.PoolIndexRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.PoolIndexRefused = PoolIndexRefused # type: ignore
     class Tax(_UniffiTempSdkError):
         """
         A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -16201,18 +16210,22 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 143:
-            return SdkError.Tax(
+            return SdkError.PoolIndexRefused(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 144:
-            return SdkError.TxExceedsChainLimit(
+            return SdkError.Tax(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 145:
-            return SdkError.Ua(
+            return SdkError.TxExceedsChainLimit(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 146:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 147:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -16503,6 +16516,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.RollOverNeeded):
             return
         if isinstance(value, SdkError.PoolReleaseUnsupported):
+            return
+        if isinstance(value, SdkError.PoolIndexRefused):
             return
         if isinstance(value, SdkError.Tax):
             return
@@ -16799,14 +16814,16 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(141)
         if isinstance(value, SdkError.PoolReleaseUnsupported):
             buf.write_i32(142)
-        if isinstance(value, SdkError.Tax):
+        if isinstance(value, SdkError.PoolIndexRefused):
             buf.write_i32(143)
-        if isinstance(value, SdkError.TxExceedsChainLimit):
+        if isinstance(value, SdkError.Tax):
             buf.write_i32(144)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.TxExceedsChainLimit):
             buf.write_i32(145)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(146)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(147)
 
 
 class SeedBackupProtocol(typing.Protocol):

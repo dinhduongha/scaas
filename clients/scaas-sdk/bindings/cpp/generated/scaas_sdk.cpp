@@ -23567,15 +23567,18 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::PoolReleaseUnsupported>(FfiConverterString::read(stream));
     
     case 143:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PoolIndexRefused>(FfiConverterString::read(stream));
     
     case 144:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
     
     case 145:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
     
     case 146:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 147:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

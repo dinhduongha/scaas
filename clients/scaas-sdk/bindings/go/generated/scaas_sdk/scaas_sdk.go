@@ -16389,8 +16389,8 @@ func (_ FfiDestroyerAuditorConsent) Destroy(value AuditorConsent) {
 	value.Destroy()
 }
 
-// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
-// the token's domain, no epoch.
+// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+// keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
 type AuditorListConsent struct {
 	// the auditor's Zether UA (`kind` 0x0141)
 	Signer KeyRef
@@ -36082,6 +36082,7 @@ var ErrSdkErrorTaxReadUnconfirmed = fmt.Errorf("SdkErrorTaxReadUnconfirmed")
 var ErrSdkErrorTaxRefusalStands = fmt.Errorf("SdkErrorTaxRefusalStands")
 var ErrSdkErrorRollOverNeeded = fmt.Errorf("SdkErrorRollOverNeeded")
 var ErrSdkErrorPoolReleaseUnsupported = fmt.Errorf("SdkErrorPoolReleaseUnsupported")
+var ErrSdkErrorPoolIndexRefused = fmt.Errorf("SdkErrorPoolIndexRefused")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
@@ -38972,6 +38973,31 @@ func (self SdkErrorPoolReleaseUnsupported) Is(target error) bool {
 	return target == ErrSdkErrorPoolReleaseUnsupported
 }
 
+// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+// confirmation of the dedications the UA's
+type SdkErrorPoolIndexRefused struct {
+	message string
+}
+
+// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+// confirmation of the dedications the UA's
+func NewSdkErrorPoolIndexRefused() *SdkError {
+	return &SdkError{err: &SdkErrorPoolIndexRefused{}}
+}
+
+func (e SdkErrorPoolIndexRefused) destroy() {
+}
+
+func (err SdkErrorPoolIndexRefused) Error() string {
+	return fmt.Sprintf("PoolIndexRefused: %s", err.message)
+}
+
+func (self SdkErrorPoolIndexRefused) Is(target error) bool {
+	return target == ErrSdkErrorPoolIndexRefused
+}
+
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
 type SdkErrorTax struct {
 	message string
@@ -39364,12 +39390,14 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 142:
 		return &SdkError{&SdkErrorPoolReleaseUnsupported{message}}
 	case 143:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorPoolIndexRefused{message}}
 	case 144:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorTax{message}}
 	case 145:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
 	case 146:
+		return &SdkError{&SdkErrorUa{message}}
+	case 147:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -39663,14 +39691,16 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 141)
 	case *SdkErrorPoolReleaseUnsupported:
 		writeInt32(writer, 142)
-	case *SdkErrorTax:
+	case *SdkErrorPoolIndexRefused:
 		writeInt32(writer, 143)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorTax:
 		writeInt32(writer, 144)
-	case *SdkErrorUa:
+	case *SdkErrorTxExceedsChainLimit:
 		writeInt32(writer, 145)
-	case *SdkErrorRpc:
+	case *SdkErrorUa:
 		writeInt32(writer, 146)
+	case *SdkErrorRpc:
+		writeInt32(writer, 147)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -39964,6 +39994,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorRollOverNeeded:
 		variantValue.destroy()
 	case SdkErrorPoolReleaseUnsupported:
+		variantValue.destroy()
+	case SdkErrorPoolIndexRefused:
 		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()

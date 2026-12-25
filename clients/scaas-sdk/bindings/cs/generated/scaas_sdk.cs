@@ -23683,8 +23683,8 @@ class FfiConverterTypeAuditorConsent: FfiConverterRustBuffer<AuditorConsent> {
 
 
 /// <summary>
-/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
-/// the token's domain, no epoch.
+/// An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+/// keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
 /// </summary>
 /// <param name="Signer">
 /// the auditor's Zether UA (`kind` 0x0141)
@@ -43204,6 +43204,15 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+    /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+    /// confirmation of the dedications the UA's
+    /// </summary>
+    public class PoolIndexRefused: SdkException {
+        public PoolIndexRefused(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A taxed payment that is not built, by the names of its rule (PTX-0012).
     /// </summary>
     public class Tax: SdkException {
@@ -43382,10 +43391,11 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 140: return new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.Read(stream));
             case 141: return new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.Read(stream));
             case 142: return new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
-            case 143: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 144: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 145: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 146: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 143: return new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 144: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 145: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 146: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 147: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -43823,17 +43833,20 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.PoolReleaseUnsupported:
                 stream.WriteInt(142);
                 break;
-            case SdkException.Tax:
+            case SdkException.PoolIndexRefused:
                 stream.WriteInt(143);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.Tax:
                 stream.WriteInt(144);
                 break;
-            case SdkException.Ua:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(145);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(146);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(147);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));

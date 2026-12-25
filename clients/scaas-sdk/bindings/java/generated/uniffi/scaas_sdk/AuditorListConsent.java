@@ -1,8 +1,8 @@
 package uniffi.scaas_sdk;
 
 /**
- * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
- * the token's domain, no epoch.
+ * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+ * keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
  */
 public class AuditorListConsent {
     /**

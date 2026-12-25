@@ -149,10 +149,11 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 140 -> new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.read(buf));
             case 141 -> new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.read(buf));
             case 142 -> new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
-            case 143 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 144 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
-            case 145 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 146 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 143 -> new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.read(buf));
+            case 144 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 145 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 146 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 147 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -591,17 +592,20 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.PoolReleaseUnsupported x -> {
                 buf.putInt(142);
             }
-            case SdkException.Tax x -> {
+            case SdkException.PoolIndexRefused x -> {
                 buf.putInt(143);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.Tax x -> {
                 buf.putInt(144);
             }
-            case SdkException.Ua x -> {
+            case SdkException.TxExceedsChainLimit x -> {
                 buf.putInt(145);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.Ua x -> {
                 buf.putInt(146);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(147);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

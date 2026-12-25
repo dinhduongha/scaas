@@ -17258,8 +17258,8 @@ public object FfiConverterTypeAuditorConsent: FfiConverterRustBuffer<AuditorCons
 
 
 /**
- * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
- * the token's domain, no epoch.
+ * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+ * keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
  */
 data class AuditorListConsent (
     /**
@@ -38921,6 +38921,13 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PoolReleaseUnsupported(message: String) : SdkException(message)
         
     /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+        class PoolIndexRefused(message: String) : SdkException(message)
+        
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
         class Tax(message: String) : SdkException(message)
@@ -39096,10 +39103,11 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             140 -> SdkException.TaxRefusalStands(FfiConverterString.read(buf))
             141 -> SdkException.RollOverNeeded(FfiConverterString.read(buf))
             142 -> SdkException.PoolReleaseUnsupported(FfiConverterString.read(buf))
-            143 -> SdkException.Tax(FfiConverterString.read(buf))
-            144 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            145 -> SdkException.Ua(FfiConverterString.read(buf))
-            146 -> SdkException.Rpc(FfiConverterString.read(buf))
+            143 -> SdkException.PoolIndexRefused(FfiConverterString.read(buf))
+            144 -> SdkException.Tax(FfiConverterString.read(buf))
+            145 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            146 -> SdkException.Ua(FfiConverterString.read(buf))
+            147 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -39679,20 +39687,24 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(142)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.PoolIndexRefused -> {
                 buf.putInt(143)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.Tax -> {
                 buf.putInt(144)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(145)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.Ua -> {
                 buf.putInt(146)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(147)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

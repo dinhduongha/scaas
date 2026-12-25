@@ -10180,8 +10180,8 @@ public func FfiConverterTypeAuditorConsent_lower(_ value: AuditorConsent) -> Rus
 
 
 /**
- * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor, chainUid)` in
- * the token's domain, no epoch.
+ * An auditor's consent to enter a Zether token's auditor list (ABS-0006): `AuditorListConsent(token, auditor,
+ * keyVersion, chainUid)` in the token's domain, no epoch; `keyVersion` is 0, since on Zether the auditor's UA is its key.
  */
 public struct AuditorListConsent: Equatable, Hashable {
     /**
@@ -35601,6 +35601,13 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case PoolReleaseUnsupported(message: String)
     
     /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+    case PoolIndexRefused(message: String)
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     case Tax(message: String)
@@ -36218,19 +36225,23 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 143: return .Tax(
+        case 143: return .PoolIndexRefused(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 144: return .TxExceedsChainLimit(
+        case 144: return .Tax(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 145: return .Ua(
+        case 145: return .TxExceedsChainLimit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 146: return .Rpc(
+        case 146: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 147: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -36529,14 +36540,16 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(141))
         case .PoolReleaseUnsupported(_ /* message is ignored*/):
             writeInt(&buf, Int32(142))
-        case .Tax(_ /* message is ignored*/):
+        case .PoolIndexRefused(_ /* message is ignored*/):
             writeInt(&buf, Int32(143))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(144))
-        case .Ua(_ /* message is ignored*/):
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
             writeInt(&buf, Int32(145))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(146))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(147))
 
         
         }
