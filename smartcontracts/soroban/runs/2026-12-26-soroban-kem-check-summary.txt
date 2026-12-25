@@ -27,14 +27,15 @@ ua_portable_attestation_binds | this commit | 0 | the change moved to the ek's l
 ua_portable_spend_stop, ua_portable_tx_size_limit | this commit | 0 | a first run of the binds and spend tests stopped on the RPC's "could not query captive core"; the next run passed
 e2e-ua-portable-local.sh, six named tests | e827deedd | 0 | fork_gate_refuses_osaka, copy_evm_soroban_evm and relayer_checked_msig_slot (two anvil chains), simulation_auth_mode, unused_source_account_entry, frost_every_size: 6 passed; with the rows above, all 11 of the file
 e2e_soroban_ua | 111e414cb | 0 | 10 passed; at e827deedd e2e_soroban_dex_both_native stopped on the quickstart's friendbot (HTTP 500), 9 passed
-e2e_soroban (e2e-local.sh) | e827deedd | 101 | its replay of a paid job wants `dead`; the node answers `consumed` since 1fec12cfb (NET-SOR-0012): the test's line 188 is stale on dev too, not edited here. With `consumed` there, uncommitted, it passed
+e2e_soroban (e2e-local.sh) | e827deedd | 101 | its replay of a paid job wants `dead`; the node answers `consumed` since 1fec12cfb (NET-SOR-0012): the test's expectation was stale, corrected in 42cb2d92c
+e2e-local.sh as a whole, after the merge of dev at 11d2e6578 | ed9fc5103 | 0 | e2e_soroban 1 passed, e2e_soroban_ua 10 passed
 not run: any public network
 
 The shared rows of 7f3d08ef7 (admission: 7 accepted, 17 refused) and each reader of vectors/pqchat/tree.json, the default set:
 ua-registry, test.sh soroban | 111e414cb | 0 | 284 passed, 2 ignored
 clientkeys kem-admission, pqchat-tree, pqchat; pqchat-vectors.mjs --check | 7f3d08ef7 | 0 | 68 passed; ok
 EVM UAKemCheck, UAKemAdmissible, PqChatTree, PqChatTypes, PqChatTreeCommit; script/onchain/test_mldsa_on.py | 7f3d08ef7 | 0 | 78 passed; 0 failures
-ua-rs tree, ua_portable, wallet_kem | 7f3d08ef7 | 0 | 27, 40, 16 passed
+ua-rs tree, ua_portable, wallet_kem | 7f3d08ef7 | 0 | 27, 40, 16 passed; wallet_kem, the one reader that merge touched, again at ed9fc5103: 16 passed
 zether-prover tax_build | 7f3d08ef7 | 0 | 8 passed
 ua-c, ua-py (test_vectors) | 7f3d08ef7 | 0 | 167, 38 passed
 ua-go; ua-cs VectorTests | 7f3d08ef7 | 0 | 2 packages ok; 34 passed
