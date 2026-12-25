@@ -12,6 +12,7 @@
 //! a wallet-wide cache of checked keys (`scaas-ua`'s `KeyCache`) serves the tokens whose keys the registry does not check, and
 //! waits for their debits. UNAUDITED.
 use super::pqz::{field as word_field, ns, PQZ_KINDS};
+use super::tax_shared::{bytes, kem_pk, latest_kem, serve, ServedBy};
 use super::words::{class_kind, rec_slot, word, CLASS_TOKEN, W};
 use crate::line::{malformed, view_at, At, Line};
 use crate::op::{addr20, evm, hex, state, unhex};
@@ -23,13 +24,12 @@ use crate::tax::TaxClassView;
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::{BlockChoice, ReadError};
-use scaas_rpc::{Policy, Purpose};
+use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::pqz::{
     AuditorRead, BuildRead, KemLatest, KeyRecord, PartyRead, PaymentKemRead, PaymentKemRecord,
-    Served, TermsRead, TokenKeyClass,
+    TermsRead, TokenKeyClass,
 };
-use scaas_ua::tax::{TaxClass, TaxRefusal};
+use scaas_ua::tax::TaxClass;
 use scaas_ua::ua_portable::{Accepted, Members, MsigAt, UASig};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -42,9 +42,6 @@ mod abi {
         function pqzScopedKeyOf(bytes32 ua, address scope) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzScopedPopOf(bytes32 ua, address scope, uint64 version) external view returns (bytes);
         function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (KemKey);
-        function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
-        function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
-        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
     }
 }
 use abi::*;
@@ -98,12 +95,6 @@ struct KemKept {
     records: Vec<(W, Rec)>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-enum ServedBy {
-    NamedOrDefault,
-    Agreed { asked: u32, agreed: u32 },
-}
-
 /// One build read as it is kept: public data only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,10 +130,6 @@ struct Raw {
     rec: W,
     env: Option<(W, [u8; 20])>,
     rest: Option<Kept>,
-}
-
-fn kem_pk(k: &KemKey) -> Vec<u8> {
-    [&[k.scheme][..], &k.mlkemEk, k.x25519.as_slice()].concat()
 }
 
 /// A key's bytes behind its `SSTORE2` pointer.
@@ -196,7 +183,8 @@ async fn party(
                 scope,
                 version,
             };
-            open_kem = kem_pk(&view_at(pool, at, reg, c).await?);
+            let k = view_at(pool, at, reg, c).await?;
+            open_kem = kem_pk(k.scheme, &k.mlkemEk, &k.x25519);
         }
     }
     Ok(PartyKept {
@@ -220,9 +208,7 @@ async fn payment_kem(
     line: &Line,
     ua: W,
 ) -> Result<KemKept, ReadError> {
-    let (id, family) = (Id::from(ua), FAMILY);
-    let count = view_at(pool, at, reg, paymentKemCountCall { ua: id, family }).await?;
-    if count.is_zero() {
+    let Some(k) = latest_kem(pool, at, reg, ua, FAMILY).await? else {
         return Ok(KemKept {
             ua,
             version: None,
@@ -230,22 +216,15 @@ async fn payment_kem(
             sig: String::new(),
             records: vec![],
         });
-    }
-    let version = view_at(pool, at, reg, paymentKemLatestCall { ua: id, family }).await?;
-    let c = paymentKemAtCall {
-        ua: id,
-        family,
-        version,
     };
-    let k = view_at(pool, at, reg, c).await?;
     let mut recs = records(pool, at, line, ua).await?;
     if let Some(sig) = stored_sig(recs.members(ua).map_or(0, |m| m.0), &k.sig) {
         tagged_versions(pool, at, line, ua, &sig, &mut recs).await?;
     }
     Ok(KemKept {
         ua,
-        version: Some(version),
-        kem_pk: hex(&kem_pk(&k.kem)),
+        version: Some(k.version),
+        kem_pk: hex(&k.kem_pk),
         sig: hex(&k.sig),
         records: recs.to_list(),
     })
@@ -370,38 +349,6 @@ async fn fetch(
     })
 }
 
-/// `f`'s answer of one block behind the head under the serving rule, and how it was served: the agreement of three nodes or
-/// more may include discovered ones; anything less is one node the user or the wallet named, which the pool's rule for a read
-/// that feeds a decryption already says. `Tax(ReadUnverified)`: no node the rule admits gave the whole of it; nothing is taken
-/// from a second node to complete it, and an agreement asked of fewer than three nodes is refused before any read.
-async fn serve<T, F, Fut>(pool: &EvmPool, majority: bool, f: F) -> Result<(T, ServedBy), SdkError>
-where
-    T: Clone + PartialEq,
-    F: Fn(At) -> Fut,
-    Fut: std::future::Future<Output = Result<T, ReadError>>,
-{
-    let block = BlockChoice::Depth(1);
-    let nodes = pool.list().endpoints().len();
-    let count = |n: usize| u32::try_from(n).map_err(|_| SdkError::Internal);
-    if majority && nodes < 3 {
-        return Err(TaxRefusal::ReadUnverified.into());
-    }
-    if nodes >= 3 && (majority || pool.pool().policy() == Policy::StrictMajority) {
-        let a = pool
-            .read_at_block_agreed(block, Purpose::Plain, f)
-            .await
-            .map_err(|_| TaxRefusal::ReadUnverified)?;
-        let agreed = count(a.members.len())?;
-        let asked = count(nodes)?;
-        return Ok((a.value, ServedBy::Agreed { asked, agreed }));
-    }
-    let a = pool
-        .read_at_block(block, Purpose::FeedsDecryption, f)
-        .await
-        .map_err(|_| TaxRefusal::ReadUnverified)?;
-    Ok((a.value, ServedBy::NamedOrDefault))
-}
-
 /// One build read of `token` on `chain`. `Tax(ReadUnverified)`: [`serve`].
 pub(crate) async fn build_read(
     sdk: &Sdk,
@@ -514,10 +461,7 @@ impl Kept {
         }
         let (ua, epoch) = (self.auditor, self.auditor_epoch);
         let r = BuildRead {
-            served: match self.served {
-                ServedBy::NamedOrDefault => Served::NamedOrDefault,
-                ServedBy::Agreed { asked, agreed } => Served::Agreed { asked, agreed },
-            },
+            served: self.served.into(),
             chain_uid: self.chain_uid,
             registry: self.registry,
             token: self.token,
@@ -643,13 +587,6 @@ impl Kept {
         self.parties.push(p);
         self
     }
-}
-
-fn bytes(s: &str) -> Result<Vec<u8>, SdkError> {
-    if s.is_empty() {
-        return Ok(vec![]);
-    }
-    unhex(s)
 }
 
 /// A payment's kept read with what waits for the person, and the operations built from it.

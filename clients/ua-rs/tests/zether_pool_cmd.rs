@@ -140,7 +140,7 @@ fn parsed() -> usize {
 #[test]
 fn the_command_list() {
     let names: Vec<&str> = POOL_COMMANDS.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 53, "{names:?}");
+    assert_eq!(names.len(), 54, "{names:?}");
     let mut sorted = names.clone();
     sorted.sort_unstable();
     sorted.dedup();
@@ -300,6 +300,13 @@ fn the_largest_command_fits_the_cap() {
             ("credits", json!(vec![largest_credit(); POOL_RUN_WORDS])),
             ("zetherY", json!(hx(&[0x44; 128]))),
             ("versions", json!(versions)),
+            (
+                "words",
+                json!(vec![
+                    json!({"index": u64::MAX, "word": hx(&[0x77; 32])});
+                    POOL_KEPT_MAX + POOL_RUN_RECORDS
+                ]),
+            ),
         ] {
             m.insert(k.into(), v);
         }

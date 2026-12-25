@@ -32,6 +32,7 @@ mod poseidon_consts;
 pub mod setup;
 pub mod sigma;
 pub mod strict;
+pub mod tax_bytes;
 pub mod tax_ctx;
 #[cfg(feature = "test-hooks")]
 pub mod tax_kat;

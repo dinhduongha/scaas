@@ -1,0 +1,3 @@
+# 12s mutants at commit 329e4e62b (name | outcome | test)
+sign-seq-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether --test zether_pool_issue published_record_signed_only_at_the_current_count
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

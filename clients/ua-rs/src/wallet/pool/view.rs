@@ -100,7 +100,9 @@ pub struct ViewKeyNamed {
 
 /// An export's terms (ZAP-0075's view key row): the tier, scope and version, the UA and the pool, the bytes' `check` (all
 /// 32 bytes shown), and whether the exporting store holds the dedication point and the earlier versions (the spend
-/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5).
+/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5); `issues`, whether the importing device
+/// may issue payment requests (a per-version key only when an entry it carries dedicates its token to its version, ZAP-0087's
+/// Change of 2026-12-14) or watches only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewKeyTerms {
     pub tier: u8,
@@ -111,6 +113,7 @@ pub struct ViewKeyTerms {
     pub token: [u8; 20],
     pub check: [u8; 32],
     pub point_and_versions_known: bool,
+    pub issues: bool,
 }
 
 /// An export: its terms, and its bytes once the shown `check` was confirmed (none before).
@@ -236,7 +239,11 @@ fn key_word(secret: &[u8]) -> Result<Word> {
 /// The bytes before `check`.
 fn body(k: &Key, entries: &[Dedication], known: Option<&[u64]>) -> Result<Zeroizing<Vec<u8>>> {
     let n = u16::try_from(entries.len()).map_err(|_| Error::Argument)?;
-    let mut b = Zeroizing::new(Vec::new());
+    // the whole wire form's size with its `check`: a buffer that grew would leave the keys uncleared on the heap
+    let lists = 2 + 60 * entries.len() + known.map_or(0, |kv| 2 + 8 * kv.len());
+    let mut b = Zeroizing::new(Vec::with_capacity(
+        2 + 32 + 32 + 20 + 8 + k.secret.len() + lists + 32,
+    ));
     b.extend_from_slice(&[k.tier, k.scope]);
     b.extend_from_slice(&k.ua);
     b.extend_from_slice(&k.chain_uid);
@@ -291,6 +298,10 @@ fn export(
         token: k.token,
         check,
         point_and_versions_known,
+        issues: k.scope == 0
+            || entries
+                .iter()
+                .any(|e| (e.chain_uid, e.token, e.version) == (k.chain_uid, k.token, k.version)),
     };
     let bytes = match confirmed {
         None => None,
@@ -788,6 +799,14 @@ impl<T> Issuer for ZetherPoolView<T> {
 }
 
 impl<T> ZetherPoolView<T> {
+    /// `keccak256(kemPk)` of the payment KEM key this handle holds for `version` (a per-version handle: its own, another
+    /// `Argument`): what the registry's `payKemHash` of that version is when the key published is this seed's (ZAP-0053).
+    pub fn kem_pk_hash(&self, version: u64) -> Result<Word> {
+        Ok(crate::keccak256(
+            &Reader::kem_key(self, version)?.0.kem_pk(),
+        ))
+    }
+
     /// [`ZetherPoolSpend::issue_request`] with this handle's KEM key of `version` (the export's) and its `a_k` (a
     /// per-version handle: its own version only, another `Argument`).
     pub fn issue_request(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {
@@ -801,8 +820,9 @@ impl<T> ZetherPoolView<T> {
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &super::issue::RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered, shown)
+        self.sign_current(key, r, registered, shown, count)
     }
 }
 

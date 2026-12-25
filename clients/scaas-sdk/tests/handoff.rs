@@ -143,6 +143,8 @@ async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: disabled,
         family_params: None,
     };

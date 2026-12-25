@@ -706,10 +706,61 @@ fn record_refused_under_other_ua_type_scope() {
         "no such type"
     );
     assert_eq!(
-        code(h.seal_record(8, true, b"x")),
+        code(h.seal_record(10, true, b"x")),
         "Argument",
         "no such type"
     );
+}
+
+/// The index of the caller's store (owner 2026-12-25): longer than a record may be, opened by a restore of the same words,
+/// refused for another UA, scope or wallet and to the record calls, as a record is to its own; the names it is found by are the
+/// seed's, the UA's, the pool's and the caller's.
+#[test]
+fn store_index_is_its_own_form() {
+    let (w, h, _) = control();
+    let (_w2, h2, _) = control();
+    let d = load("zether-pool/derivations.json");
+    let other_ua = w
+        .zether_pool_spend(b32(&d["seeds"][1]["ua"]), h.chain_uid(), h.token())
+        .unwrap();
+    let other_pool = w
+        .zether_pool_spend(h.ua(), b32(&d["fixture"]["chainUid2"]), h.token())
+        .unwrap();
+    let other_wallet = Wallet::generate().unwrap().0;
+    let theirs = other_wallet
+        .zether_pool_spend(h.ua(), h.chain_uid(), h.token())
+        .unwrap();
+    let plain = vec![b'x'; (1 << 20) + 1];
+    let sealed = h.seal_index(false, &plain).unwrap();
+    assert_eq!(*h2.open_index(false, &sealed).unwrap(), plain);
+    for (what, r) in [
+        ("another UA", other_ua.open_index(false, &sealed)),
+        ("another pool", other_pool.open_index(false, &sealed)),
+        ("another wallet", theirs.open_index(false, &sealed)),
+        ("another scope", h.open_index(true, &sealed)),
+    ] {
+        assert_eq!(code(r), "Aead", "{what}");
+    }
+    let short = h.seal_index(false, b"index").unwrap();
+    for t in 1..=9 {
+        assert_eq!(code(h.open_record(t, false, &short)), "Aead", "type {t}");
+        let r = h.seal_record(t, false, b"record").unwrap();
+        assert_eq!(code(h.open_index(false, &r)), "Aead", "type {t}");
+    }
+    assert_eq!(
+        code(h.seal_index(false, &vec![0; (11 << 20) + 1])),
+        "Argument"
+    );
+    let name = h.store_name(b"index").unwrap();
+    assert_eq!(h2.store_name(b"index").unwrap(), name, "a restore finds it");
+    for other in [
+        other_ua.store_name(b"index"),
+        other_pool.store_name(b"index"),
+        theirs.store_name(b"index"),
+        h.store_name(b"head"),
+    ] {
+        assert_ne!(other.unwrap(), name);
+    }
 }
 
 #[test]
@@ -729,7 +780,7 @@ fn record_one_byte_changed_refused() {
 #[test]
 fn kept_entry_refused_by_record_call() {
     let (_w, h, e, _, _) = control_entry();
-    for t in 1..=7 {
+    for t in 1..=9 {
         for ua in [false, true] {
             assert_eq!(code(h.open_record(t, ua, &e)), "Aead", "type {t}");
         }

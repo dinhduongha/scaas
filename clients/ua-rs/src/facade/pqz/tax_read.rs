@@ -6,11 +6,9 @@
 //! left to nobody. UNAUDITED.
 use super::proven::verify_p;
 use super::*;
+use crate::facade::tax_read::{payment_kem, KemCache, PaymentKemRead, Served, TermsRead};
 use crate::pqz3k::Refused;
-use crate::tax::{TaxClass, TaxRefusal};
-use crate::ua_portable::{
-    check_payment_kem_record_current, Accepted as Slots, Members, MsigAt, UASig,
-};
+use crate::tax::TaxRefusal;
 use crate::wallet::kem_pk_check;
 
 const MSIG: u16 = 0x0120;
@@ -41,27 +39,6 @@ impl From<Error> for TaxError {
     }
 }
 pub(crate) type Checked<T> = core::result::Result<T, TaxError>;
-
-/// Who served the read (ARCH-POS-0015), one answer for all of it at one block.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Served {
-    /// A node the user named, or the default one, alone.
-    NamedOrDefault,
-    /// One discovered node alone: never enough to encrypt to.
-    Discovered,
-    /// The same answer from `agreed` of the `asked` nodes.
-    Agreed { asked: u32, agreed: u32 },
-}
-impl Served {
-    /// A strict majority of at least three nodes.
-    fn majority(self) -> bool {
-        matches!(self, Self::Agreed { asked, agreed }
-            if asked >= 3 && agreed <= asked && u64::from(agreed) * 2 > u64::from(asked))
-    }
-    fn enough(self) -> bool {
-        self == Self::NamedOrDefault || self.majority()
-    }
-}
 
 /// The token's key class (CTR-PQZ-0037), which says where a party's key is registered and whether credits carry an opening.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,44 +98,6 @@ pub enum AuditorRead {
         ua: Word,
         epoch: u64,
     },
-}
-
-/// The token's tax terms in force.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TermsRead {
-    pub classes: Vec<TaxClass>,
-    pub min_amt: u64,
-    pub fee_rate_lo: u32,
-    pub fee_floor: u64,
-}
-
-/// A recipient's payment KEM record at the version `paymentKemLatest` names, with what its signature is checked against
-/// ([`check_payment_kem_record_current`]'s parameters).
-#[derive(Clone, Copy)]
-pub struct PaymentKemRecord<'a> {
-    pub version: u64,
-    pub kem_pk: &'a [u8],
-    pub sig: &'a UASig,
-    pub kind: u16,
-    pub key_data: &'a [u8],
-    pub members: &'a Members<'a>,
-    pub at: &'a MsigAt<'a>,
-    pub accepted: Option<&'a Slots<'a>>,
-}
-
-/// `paymentKemLatest`'s answer, with `paymentKemCount` telling version 0 from none.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KemLatest {
-    NonePublished,
-    Version(u64),
-}
-
-/// A recipient's payment KEM of the `pqz-pool` family.
-#[derive(Clone, Copy)]
-pub struct PaymentKemRead<'a> {
-    pub ua: Word,
-    pub latest: Option<KemLatest>,
-    pub record: Option<PaymentKemRecord<'a>>,
 }
 
 /// Everything a payment encrypts to, and what selects it, read at one block before anything is encrypted. It may hold other
@@ -376,30 +315,17 @@ impl BuildRead<'_> {
         Ok(k.kind == MSIG)
     }
 
-    /// The payment KEM key an envelope to `ua` is sealed to: the version published last, its stored record's signature verified
-    /// here. `PayEnvelopeNoKey`: none published. `PayEnvelopeKeyUnverified`: a record of another version, one whose signature does
-    /// not verify or cannot be decided, or an `msig`'s without the agreement of a majority of at least three nodes.
+    /// [`super::super::tax_read::payment_kem`] of this family; no key of this route is kept between payments.
     pub(super) fn payment_kem(&self, ua: &Word) -> Checked<(u64, Vec<u8>)> {
-        let mut at = self.payment_kem.iter().filter(|p| p.ua == *ua);
-        let (Some(p), None) = (at.next(), at.next()) else {
-            return Err(TaxRefusal::ReadUnverified.into());
-        };
-        let latest = match p.latest.ok_or(TaxRefusal::ReadUnverified)? {
-            KemLatest::NonePublished => return Err(TaxRefusal::PayEnvelopeNoKey.into()),
-            KemLatest::Version(v) => v,
-        };
-        let r = p.record.ok_or(TaxRefusal::ReadUnverified)?;
-        let unverified = TaxRefusal::PayEnvelopeKeyUnverified;
-        if r.version != latest || (r.kind == MSIG && !self.served.majority()) {
-            return Err(unverified.into());
-        }
-        check_payment_kem_record_current(
-            r.kind, r.key_data, ua, KEM_FAMILY, latest, r.kem_pk, r.sig, r.members, r.at,
-            r.accepted,
-        )
-        .map_err(|_| unverified)?;
-        kem_pk_check(r.kem_pk).map_err(|_| unverified)?;
-        Ok((latest, r.kem_pk.to_vec()))
+        let at = (&self.chain_uid, &self.registry);
+        Ok(payment_kem(
+            &self.payment_kem,
+            self.served,
+            at,
+            ua,
+            KEM_FAMILY,
+            &mut KemCache::default(),
+        )?)
     }
 }
 

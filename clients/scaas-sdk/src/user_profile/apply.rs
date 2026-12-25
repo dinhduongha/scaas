@@ -226,6 +226,8 @@ mod tests {
             l1_fee: None,
             disabled_kinds: vec![],
             pinned_reads: true,
+            #[cfg(feature = "zether-anon")]
+            zether_pool: None,
         }
     }
 

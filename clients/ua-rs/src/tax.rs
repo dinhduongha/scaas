@@ -26,6 +26,8 @@ pub enum TaxRefusal {
     KeyRegistrationUnverified,
     EqualKeys,
     EqualOpeningKeys,
+    /// A Zether leg's key does not hash to the UA it is for (ZTX-0005).
+    RecipientKeyMismatch,
     PayEnvelopeNoKey,
     PayEnvelopeKeyUnverified,
     PayEnvelopeMeta,
@@ -52,6 +54,7 @@ impl TaxRefusal {
             Self::KeyRegistrationUnverified => "KEY_REGISTRATION_UNVERIFIED",
             Self::EqualKeys => "EQUAL_KEYS",
             Self::EqualOpeningKeys => "EQUAL_OPENING_KEYS",
+            Self::RecipientKeyMismatch => "RECIPIENT_KEY_MISMATCH",
             Self::PayEnvelopeNoKey => "PAY_ENVELOPE_NO_KEY",
             Self::PayEnvelopeKeyUnverified => "PAY_ENVELOPE_KEY_UNVERIFIED",
             Self::PayEnvelopeMeta => "PAY_ENVELOPE_META",

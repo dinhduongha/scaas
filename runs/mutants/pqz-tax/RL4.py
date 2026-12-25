@@ -5,6 +5,7 @@
 _P = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 _R = "clients/scaas-sdk/src/confidential/tax_read.rs"
 _S = "clients/scaas-sdk/src/confidential/tax_seller.rs"
+_SHARED = "clients/scaas-sdk/src/confidential/tax_shared.rs"
 _O = "clients/scaas-sdk/src/op/state.rs"
 _G = "clients/scaas-sdk/src/op/submit.rs"
 _M = "clients/scaas-sdk/src/tax/seller.rs"
@@ -50,7 +51,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax_read",
             "tax_agreement_needs_three_nodes",
-            [(_R, "if majority && nodes < 3 {", "if majority && nodes < 1 {")],
+            [(_SHARED, "if majority && nodes < 3 {", "if majority && nodes < 1 {")],
         ),
     ),
     (
@@ -117,7 +118,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--lib",
             "a_paid_payments_salts_outlive_the_unused_reads",
-            [(_O, ".find(|(_, v)| !of_a_row(v))", ".find(|(_, v)| of_a_row(v) || !of_a_row(v))")],
+            [(_O, "free(&all).or_else(", "free(&[]).or_else(")],
         ),
     ),
     (

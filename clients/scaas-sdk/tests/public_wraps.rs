@@ -566,6 +566,8 @@ fn chain_profile(rpc: Vec<String>, policy: scaas_rpc::Policy) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }

@@ -316,6 +316,12 @@ pub fn pqz_tax_auth_purpose_tag() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.pqz-tax-auth.v1")
 }
 
+/// The off-chain purpose a payee signs its payment request under (CLI-QR-0002, the QR spec's §3.2): in no list, as
+/// [`seal_purpose_tag`], so every route told a purpose refuses it; only the checked calls of `facade::pay_request` sign under it.
+pub fn pay_request_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pay-request.v1")
+}
+
 /// `POOL_SINK` (PQP-0005): the reserved id a PQZ hidden deposit's step 1 pays, which no UA equals. Only that deposit's own
 /// checked call signs a struct that names it; the token refuses it everywhere else (`PoolSinkReserved`).
 pub fn pqz_pool_sink() -> [u8; 32] {

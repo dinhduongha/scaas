@@ -155,7 +155,7 @@
   }
  ],
  "custody": {
-  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its structures (as poolCustodyCheck reads them: version null the current structure, tag its version, a number that version; a numbered one without the current, or two of one (id, version): Argument) are none otherwise; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
+  "note": "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or 0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked: the digest it rebuilds, for roles 1 and 2 from record, the fields handed to poolCustodyCheck; the attestation, for role 1 the payee shown, for role 3 the role-2 attestation kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its structures (as poolCustodyCheck reads them: version null the current structure, tag its version, a number that version; a numbered one without the current, or two of one (id, version): Argument) are none otherwise; outcome verified with the member shown, Argument, or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or Argument with nothing signed); a role-1 row's domain is the deposit's (the scenario token's, review cx-F-5).",
   "domain": {
    "name": "SCaaS UA Portable",
    "version": "1"
@@ -365,6 +365,23 @@
     "name": "role1/native",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -383,6 +400,23 @@
     "name": "role1/ua",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -401,6 +435,13 @@
     "name": "role2/native",
     "role": 2,
     "asked": "0xca4f44a14e3f8a199d794f170cb1fa5870bd351bb9d449931a9e7ca13ece4f34",
+    "record": {
+     "ua": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+     "family": 1,
+     "version": 1,
+     "kemPk": "0x01715c44487a4885679c67459cba0c0f36f0b46c92b926dcb16404932203add2e17a6f8710edc90847d64f33a3c0b0466df4d632228825a0405366740da7f24e7b70c4e0d63e8b9c3cda1158f4cacc4292409f70343700c3f6f06be0e6419e9198572b8973a0196fe306e4414838f8a2c6e0425357cd503c716c331431dbb162cab1657b6005583227bb4d744c5cb1752a976a7fb7dccd0c964ab6e767bf5a12d4ab50d64360aca8441ba58f647b24d4f9a64170b653abcc122746ccc909705401e3672575987bfb7384526a0411225fb7564c94b42fbf2b7547e447f6f6655d659c1f7b6d883b43fd7badddc6520b008f4f46016108c4bdd6576ce464fff5bbfe958144728127cacabec663b757ae4d6c4d27773852e28c882889bc3261d1654bc5b7220aa6795ba5b6c1198fded1bad8fc3d7f6a8c8ff67d67977cbb76477fa07d4c5888c8f56ff4e598fac32590cbc36b385b9e76775eab1c93e91336f9212a7936ff420183e77fff68422a4abfe1b3010af6ca5978aa8354ba963c2016d1c9cb403758e46302a1b8607c583eba3d3507034ad30d768845c16919f7e93fe478b7b5816f1ce300b23a4d28109f90cb6674d98b7f91c48c37a838db7902c71a3e37acfd70afe78861890c9f49c3b7dd978a2e771775b36e02174c2db997740c2d95831c9bf97b3aca2f375c556266bd272073a4b74c2e18abdbd17391642591a0c3523a68295ccff3b5a810c7a0c219adb4a6b5eee9ab7617b513ab8eccf5acad1862023259877b05f2a1ac2d663d2587035d30c675c3961c36c30d698712b1a8e4e96d99a54a97b5aef7b14662402e51dcc0fb083e6541bd9dd71c3f138a35e2a432f205e64b82f82097666b16615984035955530970738a4e8cfb58f7b1c1ca39bbc64134dcc715a7f48a4df2ba6547aeafa79bcac340eed3937a3c50ef1a1d8c280c6bd0b46784252fd9a37a1027b2e8cfabbc30706b4898cc225435cb002436cc6a69bd5230a39b1cc7b1aaa608cd95f73960b25dab07971ec6a986da5db53839f6930b30a87720e9728edbadaf644de6969cfd324cda84c5f9dc1103218d93437a73fc4647e558f434cb771b85262a142fc8c1c74995ab32b1cb759af6d41de1ec7ec394c733c808a5463d0b5232b71268b72c5799c4c7adb2c70e555e0ec9cea2423b4f3300b0098e08048f5b1aaf6fac0fc0067f24b8157d80bd767c1443740266154807b09d1f028bb8fb5aaa565bd42bcecd8a2c16f89181ec158d9c45eea30655d7760a614439194b87da3a3c34afeabb80debacf830c158ca279a2d5777b742faa46c63f24a465696fc5ec5d84a75ecdec8cce09619a7980bab000024b5caf08399ad95436319d2f6a2a28dc49c65c0c01a28b4abb1c02e05c28814273e16ae0703473eb72dad3606e476d24743cf07987e14b2979a788a74bb52137388e2530b9915dc9f99d7323cdaf430e5aa2bb62b701396bb605958a751491db37975445a91540835bb00a51d460729a5538f0a36d90531215451830244098749787552e4c81db0452816b2d678101aa6b3afe0a5fd5156e10853e1346aa68255bfab631617c374944122218296068b26e3340ccecb54826bb59782dacac68a7c02e5ff8cb9271c4e870715a2287b0605bfdfb13e74572ab2127ae218b430b7ff7ccb76e933d66995734a24a550c003fcc77ff503e2bd2756615a588982963e00e13f84e32b69bf0d999fbc6a9a62b5e32ab13dfa68f2d1c904d933c5c4aa13e97419b36c12e7aad33ac3193917a4a13a3ce1946d0f4919e25c894095ca254a5d2963c885a6839b046af808ca8e1ae2497557f00aa5099bbd9db950eda3ecf8874b0830ee8cc70a7094302643c14d4b5cc803e5f937cf290a2b2832e9d3341494042d907c677ca0ff34ca198a98f02e984c6c37c507c2066aacb70723349b889f2e6795fc75f1c1b4cb8b0b52df92ed4d1139893600ca213ba1b95eae9c415e3905b345feeb4c455e0c1a26292600906d24a7c4f68594db04e74ac9797243c38279ed0232acf5b4ad7e524c4cb0cf8139665f87f440325dae56c90ac5ea424492d34605e6b5516a7139314b901c30cb8e19f8efb8d278596cbb6c8088cb660f5b86e169ee64409cc82c593436434825eba5c1c8fe8637ea19f8e23b8045ccdee49c1a95f071b106882fd6fc4d3685abbbc794ed5111b86c4b7dc97d85951273e69e946e98298f1f400d106dd4b58780314a7471cb81f4657e1e48497b9064c",
+     "kemPkHash": "0x0584e30780ccf779b366534f5db93c980e513c7dca3ba43752bd813ea5f35e06"
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -418,6 +459,13 @@
     "name": "role2/ua",
     "role": 2,
     "asked": "0xc065677184d95bc7ca80542917f8e494c6c84464bf8701763230daeb8ceba8be",
+    "record": {
+     "ua": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+     "family": 1,
+     "version": 1,
+     "kemPk": "0x0123c13834b7a1571a647b413982aa11a68913ef6ca67038b25f660b718297f8b090a3a09b1f83b4cf481a2380c06ea8847d91350d5c00b55b31dfb1bd2a25b065a552077a801c0853ea2548d90c3b9494131e175c9e271eb53888906b76d8ebb8a6d95c5ce50f094336ea8908468470ed415a61d2769f330dbea6523f36797a254d78928cd43c8073c6696c7aa885d55f96db04ea8b29eda0914703649ef9937a5751cfc5c1fa93bcba78b04f847c4e892d2fa686bb916013db61c5c9a3a307b4408309f3b353b13a2f34460a6d64b074229115d40a0fe7524bc428aaa497205c11674732b6b46d8bcbcd1728991094a6019ac6eedc6e1b9146307382fd105de5c2561cfbbea8934780d3000fe96c3775a9c3d42e6ebb9005344bb80a025aa3cfa66599d7573fd9830737037bc699528b648563c5abc7f509cc90a13c266afd2326cba59b186b1f3e032f40fc054c0815dc1a59e57c6040e155ef758ac57691776034a345ae7828235a4b49a46a3e5d2a77d7d32e56d081ce978e17866476712495c7294cfc47cd208021cb85b768c337668091a1b0269a7e8d7445f5d6cf0863128ce3c1dd2928b477afb7026170eb73ae191b2de5a733f848241259db4529b5d44a6a556dacd9a2c81839bc681f8ef530d2cb90f99309916ba1cce284c2a95eb47c0f80f4878cc415d263c4c63605cfa9bcb5c1733ddbb191b951e0424a8b3475c759666b0235197a6b7a867d693b8160724963a112b3923e184a5fcf983fb429b17163afd9db448e18c52ec22ce1f1846d78805e88188566504a6244d36c216b819f29b103afd99984d5776feb0c1cfa17e1e6a03dd9c75495c9711904d17a77fe85288283b7c2c59e57b90a87463f537866cdd21a50e73c8c263808255415143ceca03635b85bc96b6bf2796f0572395903b4e14bad9f789e16da59c72b75da410baa2a3686d8a639138219f30cf6c526314a3dcc72ad42e26eb119132f9c284587c03ae0587cf71f7889c958e3b0b25a7b2d61bc453a41b61884efd07d123c5fe240515e03c765a28a7c7572eff178758555c8f54e9b03b6644727aa626cbe0148875802ac2554dabc5b28c749e008a7f1d8bb3eba6cef6a14520962eff1279ba186a89427be43206c8a40c57229316a5fc9a42c3a7b20d7412957c584907463f65a4489d20c628510a5f743773b841c04cf83b46f21bc92895745c79765984b71fb192981918399c579bb5ab9835116ceb021e4f0680b8a4d2a4c9dc7e80fd1fcbf738c8d2f7b05d4f0584e157b8f698364baca0d90b27b2049025cb8b2d696a660bb717cb768709070508a96a52544237d0eac2de7839ae591985ad96eb2e3c8f7310b3a375ac889a1a69361167c64b8b03690c297859796f5c4a33509587fc5cc41d00b19872cc141ac147120a4095379e93f39833238463cc0d56f2ec66e329775a6b933ccd1849b48bd1492553a24115e4b397158007ed15738b88b6860a520022852763aae0214eeb6afa2d58177ba8bf7f05333e4190ea4cc107c7d8947be6970819c739e68939334079c6f5371ef172013940b02984d498a1cb634b3106aa572e5cad8cc89f2282386c7ad56c49ad666ab0f0178f3a446e2d70ad3752e89c4415bca2fb2db73788804343001dfba8d5ba4148c41a7e17c242214867097cb987a8bbd602acc765f06614f04c2a5ebb83ae822cb04db5076f736f3b0737d77a1aeda191f81740e987fc51b1866dc6ac8aa285e38b2f1b840e607634133784439cd5e77becb279be0bab6f33221da6bb813561d43193b1837a891b25fa40938506b8d4ee8409f894147b1c98ed01f766c5be252acf90c36a20a9224644283d8274010cc94363301c08c809a8eeafb62459819467b1ec77663997cbbe8367d5aaac2ef39a9ad2c80cbdb9a3f8151098412064308e7c58d916978e40506804699434c8bd3a03f62b09a64e891d9e873ade6a689715bf87882f6c991ca923f91d5958447c466f86577a93bf3c88afb63a13b75c3918c7aa785af9d55b098e77ceac231345b0c5c3123a6765c8f480eb618b7a9894aa78c7906118b0a332481e42a623b2fca763aa4c70b30b20285fc235ac48da86043ca6229de516192200788d07775c184062c52565cb7e69175aa0c5c3f2a74bd41ba9000aebd138e7cd1c92a8ee5e06b4e8aea63efb821e76607c96063ab6b80b8784a504ae6bd0b5b2a0d6837ba75ab33abcb1771fa251baac4999d7546e59f024333026c57d56a",
+     "kemPkHash": "0xdb1d2b482ae963203e867c36a8ac11c01080cf9f317da90b0e4ad76d9750b4b7"
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -463,6 +511,23 @@
     "name": "names-C-signed-by-A",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -480,6 +545,23 @@
     "name": "not-a-member",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -497,6 +579,23 @@
     "name": "another-record-digest",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -678,6 +777,23 @@
     "name": "role1/payee-X",
     "role": 1,
     "asked": "0x4935cb5d6cc51f64e8912ff067c025df3f9269cd33e3dbd606aa2162297a49b7",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x6a93ce908c6bdda3b2653bbd32287e79137d31c2211087ac027441c459acacd4",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -702,6 +818,23 @@
     "name": "role1/payee-X-beside-Y",
     "role": 1,
     "asked": "0x4935cb5d6cc51f64e8912ff067c025df3f9269cd33e3dbd606aa2162297a49b7",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x6a93ce908c6bdda3b2653bbd32287e79137d31c2211087ac027441c459acacd4",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -725,6 +858,23 @@
     "name": "role1/payee-X-beside-self",
     "role": 1,
     "asked": "0x4935cb5d6cc51f64e8912ff067c025df3f9269cd33e3dbd606aa2162297a49b7",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x6a93ce908c6bdda3b2653bbd32287e79137d31c2211087ac027441c459acacd4",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -742,6 +892,23 @@
     "name": "role1/self-beside-X",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -765,6 +932,23 @@
     "name": "outsider-in-the-members-read",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -808,6 +992,23 @@
     "name": "role1/C",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -826,6 +1027,23 @@
     "name": "role1/C-not-in-the-current-structure",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -852,6 +1070,23 @@
     "name": "role1/C-disabled-in-the-current-structure",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -878,6 +1113,23 @@
     "name": "role1/C-re-enabled",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -905,6 +1157,23 @@
     "name": "structures/numbered-without-current",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
@@ -931,6 +1200,23 @@
     "name": "structures/two-current",
     "role": 1,
     "asked": "0x65ae028d57e989ddbc8b69f40947790cfa3aadf740077b8f38dca4ce5578046c",
+    "record": {
+     "domain": {
+      "contract": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "chainId": 22779,
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f"
+     },
+     "deposit": {
+      "chainUid": "0xdc8654a13afe59e4b2d80a082ccef2a14b26041f37b40173b30a8d8d1c052c3f",
+      "depositor": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",
+      "denomination": 1000000,
+      "rightPair": "0x33cd5a1db0f568ddba95b456eb6acd1521d2ef37fce1f3d1d314b4b8b0613d9b",
+      "salt": "0xe4e798eb83bbe4cb7bda383318eebbc4",
+      "nonce": 4,
+      "deliveryHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "validUntilBlock": 998000
+     }
+    },
     "attestation": {
      "message": {
       "msig": "0x22d59966ef081dfc0c176910dc84d8751c9a1be7f49c85df0556c418fe8a0b02",

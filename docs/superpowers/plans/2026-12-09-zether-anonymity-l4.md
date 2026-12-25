@@ -3,7 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 34 but for what waits.
+Waiting: Task 34's run (its two cases compile, not run yet) on a machine with no other heavy work; Task 35 for CI and the
+owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record
 and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
@@ -1165,6 +1167,11 @@ version's deliveries), `shared_and_full_handles_issue_for_a_shared_version_token
 `k` = 20 under 7: the default `k` is 21 under 7 and 1 under 1, in both orders of the version list, no read beyond the
 scan's). Mutant: `k-used-counted-for-first-version`, killed by the reversed order.
 
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown at issuance and confirmed before the request is given out. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
+
 - [ ] **Step 1: tests:** refuse another seed's `kemPkHash` and issue for the own one. Test zero,
   highest used +20 and +21, accepting only +20. Reopen with an unpaid issued index and check the next
   default. At the limit refuse the default until a scanned payment moves the bound for that version.
@@ -1211,6 +1218,11 @@ the destination.
 For late dedication of a token with a published or pending request, integrate Task 11's `zether_anon_publish_kem`
 with one user-confirmed republication under the dedicated version. Apply ruling 6 and Task 12's notice
 through finality, refusal or failure. Keep the new publication pending until it lands.
+
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown and confirmed before the record is signed. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
 
 - [ ] **Step 1: tests** (ZAP-0077's `AnonRequestUnverified` vectors, each on the fake chain's lying modes): a
   substituted `aK`; a substituted `kemPk` with its matching hash; a record signed by a key not hashing to the UA; a
@@ -1271,6 +1283,10 @@ with the deposit and the attestation; a request replaced in the proposal alone i
 the payee shown is the attested one. Verify a native member by address and a UA member by registered key
 as in L3 Task 13. Test `role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's
 request approved and its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
+
+**Closed (2026-12-24).** The custody attestation's API changed in the PQZ L3 round, for both pools: the decoded record is
+confirmed before it is signed. This task, built (`d4c453382`) on the attestation before that change, took the new one with
+its tests and mutants (`0ec773231`, list F).
 
 - [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
   another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
@@ -1383,6 +1399,19 @@ With no figure, self-relay returns `GasUnquoted` with zero sends. A gateway quot
 unquoted. Test `no_row_no_figure_self_relay_is_gas_unquoted` and `no_row_no_figure_gateway_quote_is_unquoted`.
 Assert zero estimate requests in each trace. Use a measured row and a named app figure as positive controls.
 The trace must kill `gas-estimate-request-on-missing-row`.
+
+<a id="pool-quote-gateways"></a>**Added (coordinator 2026-12-22, from the review of Task 18, `bda7b0375`; built with the merge of that branch, before
+Task 20).** A pool entry's quote names in `gateways` where the post will go and no other: for a relayer-bound entry the
+one gateway it is built for (`op/pool_door.rs` `Door`), for a fee-0 entry the gateways whose announce lists it in
+`fee0_entries` for the token. A fee-0 entry no gateway lists (a ragequit, a public deposit, an ASP root) is refused
+`SubmitPathNone` at the quote, before the review, and again at `submit`, whose own read decides. The announces
+(`wallet/families/mod.rs` `announces`) are read side by side within one bound: a gateway that does not answer in it is
+passed over and delays no other. Tests: `pool_quote_names_its_gateways` (a bound withdraw with two eligible gateways;
+a ragequit listed by the second alone; an operation outside the pool, its list as before, the control);
+`unlisted_ragequit_refused_at_the_quote` (zero signatures, proofs and posts; listed, the control);
+`hanging_gateway_delays_no_post` (one gateway that never answers beside one that does: the post made within one bound,
+not one a gateway; every gateway silent: refused within it). Mutants: `quote-names-every-gateway`,
+`quote-takes-an-unlisted-entry`, `announces-read-in-turn`, each killed by its test.
 
 - [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
   with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
@@ -1556,6 +1585,32 @@ relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sen
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
 L3 Task 16's refusal).
 
+<a id="door-fee-and-relayer"></a>**Added (coordinator 2026-12-22, a security requirement from the review of Task 18, `bda7b0375`; Tasks 21, 22 and
+23).** The fee and the relayer an entry commits to are the ones of the gateway the person confirmed. `admit`
+(`op/pool_door.rs`) compares the relayer alone today, and `Door.fee` is read by nothing after the prepare. Required, for
+a hidden deposit and for either withdraw: (1) **before the proof is built**, at the prepare and at every later build, the
+fee and the relayer handed to `ua-rs` are the confirmed `Door`'s, field by field, else `Argument`, zero proofs; (2)
+**before the post**, at `submit` and at every resend of the row, the fee and the relayer named in the signed message or in
+the proof's public words (a withdraw's `w.fee` and `w.relayer`; a hidden deposit's inner fee and `beneficiaryUA`) equal
+the confirmed `Door`'s, else `Argument`, zero posts, the row unchanged; read from what is posted, never from the
+caller's inputs kept beside it. **The announce is another question** (corrected 2026-12-22): (3) read again before a post, it
+stops the post only when the gateway's relayer is not the committed one or its minimum for the entry is above the committed
+fee; a minimum at or below that fee, lowered or raised, posts the same bytes. A stopped post keeps the row and tells the
+person why; another fee or relayer takes a new confirmation and a new build (ZAP-0059). (4) An operation already posted is
+never ended or freed by a changed announce: its note stays held and its state is read from the chain (ZAP-0091). Tests, each
+for the three entries: `entry_fee_is_the_confirmed_doors` (a build one unit above and one below, at the prepare: zero proofs;
+the message changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors`
+(another gateway's relayer, the same two places); `announce_since_the_confirmation` (at a committed fee of 5: the minimum
+lowered to 2, and raised from 2 to 5: the same bytes posted once; raised to 6, then the relayer changed: zero posts, zero
+proofs, the row kept with its reason, and a new confirmation at the new values builds and posts; a hidden deposit's fee is
+the token's `confidentialFee`, so a minimum above it leaves that gateway no path, `SubmitPathNone` without another one);
+`announce_changed_after_the_post_ends_nothing` (each change after a first post: the operation still in flight, its note not
+free for another; landed on the chain, landed here).
+Mutants: `door-fee-uncompared-at-build`, `door-fee-uncompared-at-post`, `door-relayer-uncompared-at-build`,
+`door-relayer-uncompared-at-post`, `door-compared-with-kept-inputs`, `announce-lowered-minimum-stops-the-post`,
+`announce-raised-minimum-posts`, `announce-changed-relayer-posts`, `announce-change-ends-a-posted-row`, each killed by its
+test in each of the three tasks.
+
 - [ ] **Step 1: tests:** land and scan each payee form through `zether_anon_deposit_hidden`. Repeat
   Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
   (`AnonRequestForeign`), alter one key byte (`KemHashMismatch`), use a UA with no published request
@@ -1589,16 +1644,15 @@ class.
 
 **Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
 
-**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
-offsets, before this task is built** (ruling 9; open point 1).
+**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21.
 
 **Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
 schedule, under `CREATOR` an in-pool payee's request (checked as a deposit's: `AnonRequestForeign`,
 `KemHashMismatch`) and the optional chosen change `q` (ZAP-0059), kept with the operation. Before proving either withdraw obtain both paths where applicable under Task 4
 and Task 8. Without a head witness show the final scan's note state and make no proof or post.
 `validUntilBlock` comes from a fixed set of offsets from the current block, never a free value. The set is a
-`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-09), its default a placeholder (`<owner's default>`) until
-the owner gives it, and no figure for it is written in this plan or in SDK code before that; the
+`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-24), by default {256, 1024, 4096} blocks (owner 2026-12-24),
+which a chain profile may override; the
 `ctx` binds the relayer and the fee; the review shows the fee in token units (the only guard, ZAP-0077) and warns
 before a full public withdraw of a hidden deposit and on a recipient linked to the depositor (ZAP-0052); the SDK
 only warns and takes the amount the caller gives: it neither rounds nor splits (ruling 10). The class decrypts in
@@ -1613,6 +1667,14 @@ Apply this to Task 23 too. Task 28 covers generic `resend`. A view handle is ref
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
 fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
+
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
+**Owed from Task 18 (its review, finding 1):** `withdraw_path_by_its_statement` holds the path rule on both withdraw
+statements alone. This task's first test takes a prepared withdraw through `submit`: posted to the gateway it was built for,
+`Argument` when the statement's `w.relayer` is not that gateway's, `ConfirmationMissing` on a self-relay without the
+confirmation.
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1659,6 +1721,10 @@ Apply Task 22's initial proof and self-relay checks. A mismatched recipient pair
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
 handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved five terms at a later build with the amount under that build's fee, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5; fix re-read 4, Z-13). Test:
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
+
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
   the three modes. Give the prover another UA's `Y_rcpt` and assert the local refusal. With the correct
@@ -2286,8 +2352,8 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
   note, and the hidden deposit. Applied: Tasks 2, 22, 29 (Tasks 23 and 24 through Task 29's scan and traces).
 - **Ruling 8, registration without the other pool's signer (was open point 9).** Refused `FeatureMissing`; the
   shared row is built once, by whichever L4 round comes first. Applied: Task 10.
-- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; the plan keeps a placeholder;
-  the owner gives the default before Task 22 is built. Applied: Task 22; the default is open point 1 below.
+- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; its default is {256, 1024, 4096}
+  blocks, and a chain profile may override the set (owner 2026-12-24). Applied: Task 22.
 - **Ruling 10, public amounts (was open point 11).** The SDK warns only; the caller chooses. Applied: Task 22.
 - **Ruling 11, the dummy delivery record (was open point 14).** A named input the caller sets; the SDK writes the
   dummy record. Applied: Tasks 20, 21.
@@ -2300,16 +2366,51 @@ Answered by controller calls (grounded in existing rules; the owner may override
 S3 (was open point 5; controller call 6), the node's door (was 12; call 7), the call names (was 13; call 8), the
 beneficiary's line (was 15; call 9).
 
+## Readings for the round-end review
+
+Two places where the built `poolRecover` (`clients/ua-rs/src/wallet/pool/recover.rs`) reads its rule in its own way.
+Kept by the coordinator until the round-end review rules on each.
+
+1. **A change at or below the spent note's position** ([ZAP-0074](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s
+   Change of 2026-12-22 (3)). The rule: `Argument`, "decided before any key is used". Built: `Argument`, but decided in
+   the walk (`walk`), after the nullifier is computed: which note a record spends is known only by its nullifier, which
+   needs the key. The other half, a change at or above the leaf count, needs no note and is decided first (`words_ok`).
+2. **`LineRoot::Continued`** (the same Change, (2) and (3); [ZAP-0053](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s
+   outcomes). The rule names no outcome for a line continued from an entry whose owner is none of the seed's addresses in
+   the versions given. Built: a new outcome `Continued` beside the line; the caller keeps the outcome of its own record.
+
+Ruled (controller's call of 2026-12-22; the owner may override): **a checkpoint read under another source or read policy.**
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) holds. A checkpoint, with the pages kept beside it,
+whose reads the current node list and agreement setting would not take is a discarded checkpoint: a reread from position 0,
+ZAP-0078's cause (d). An agreed read names the nodes that agreed first, not every node that would have: taking one of
+those off the list may force a reread although another honest node stays (the safe direction, accepted). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
+
+## Closed item: the versions a scan tries
+
+Closed: a scan reads the UA's published version list under the decryption-read rule and tries every version whose key the
+handle holds (`version_of_another_seed_skipped`, `version_list_above_the_bound_refused_before_any_element`). The text below
+is the item as it stood.
+
+Task 7 scans payment KEM version 1 alone (`VERSIONS` in `clients/scaas-sdk/src/confidential/pool_notes.rs`), so a delivery
+under a dedicated version is not found. Closing it needs the `UAStore` rows ZAP-0056 names (the version list, each
+`payKemHash`, the registration rows) in `smartcontracts/evm/test/v2/layout/namespaces.json`, written and checked by a forge
+test, and the constants of `ua-rs` checked against them. What waits for it:
+
+- the tests `version_list_above_the_bound_refused_before_any_element`, `version_of_another_seed_skipped`,
+  `version_list_read_under_the_decryption_read_rule`, and Task 7's omitted-version and substituted-record cases, with the
+  part of the majority restart where the nodes disagree on the registry; the mutant `version-list-elements-before-length`;
+- the coverage key's `kemPkHash` (`1:<version>` until then);
+- the UA's public Zether key a full view handle reads its own hidden deposits and credits by (its caller's input until then).
+
 ## Open points for the owner
 
-1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
-   before Task 22 is built; until then the plan and the code hold a placeholder and Task 22 does not start.
+None. The default set of `validUntilBlock` offsets was answered on 2026-12-24 (ruling 9).
 
 ## Appendix — rule → task
 
 | Rule | Covered by | Note |
 |---|---|---|
-| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: open point 1 |
+| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: ruling 9 |
 | ZAP-0056 integrity, block, privacy | 4, 7, 24, 25 | every later read joins Task 4's trace |
 | ZAP-0056 nothing secret of the destination, paying by UA | 14, 20, 21, 23 | |
 | ZAP-0056 checkpoints, per delivery, before showing, ASP lists | 6, 7, 8 | fetching a list: L5 |

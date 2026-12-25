@@ -132,6 +132,30 @@ pub struct ChainProfile {
         serde(default = "crate::config::pinned_reads_default")
     )]
     pub pinned_reads: bool,
+    /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+    #[cfg(feature = "zether-anon")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub zether_pool: Option<ZetherPoolRelease>,
+}
+
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct ZetherPoolRelease {
+    /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+    pub transcript: Vec<EndpointConfig>,
+    /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+    pub transcript_sha256: String,
+    /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+    /// `Limits::pool_valid_blocks`
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub valid_blocks: Option<Vec<u64>>,
 }
 
 /// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.
@@ -714,7 +738,8 @@ fn rounded(gas: u64, measured: u64) -> bool {
 
 impl GasTable {
     /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-    /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+    /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+    /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
     /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
     /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
@@ -1031,6 +1056,11 @@ pub struct Limits {
     /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
     #[serde(default)]
     pub max_native_cost: Vec<NativeCap>,
+    /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+    /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+    #[cfg(feature = "zether-anon")]
+    #[serde(default = "pool_valid_blocks")]
+    pub pool_valid_blocks: Vec<u64>,
     /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
     /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
     #[serde(default = "verdict_margin")]
@@ -1039,6 +1069,12 @@ pub struct Limits {
 
 fn verdict_margin() -> u64 {
     180
+}
+
+/// `Limits::pool_valid_blocks`'s default (owner 2026-12-24).
+#[cfg(feature = "zether-anon")]
+fn pool_valid_blocks() -> Vec<u64> {
+    vec![256, 1024, 4096]
 }
 
 /// One chain's native cost cap (`Limits::max_native_cost`).
@@ -1080,6 +1116,8 @@ impl Default for Limits {
             event_queue: 1_024,
             state_retention_secs: 90 * 86_400,
             max_native_cost: vec![],
+            #[cfg(feature = "zether-anon")]
+            pool_valid_blocks: pool_valid_blocks(),
             verdict_margin_secs: verdict_margin(),
         }
     }

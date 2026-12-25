@@ -298,6 +298,8 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         tokens: vec![token(MASTER, "USDT", 6), token(&master2(), "VND", 0)],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Ton {
             zero_state_root: ZERO_ROOT.into(),

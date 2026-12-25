@@ -12,7 +12,8 @@ its own cursor ([PKR-0006](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117)). Controller call (owner: no; the owner may
 override): such a read takes at most B pins (default 16), then stops, keeps its checkpoint and resumes at the next
 scheduled scan at the next source.
-**Status.** SPECIFIED, nothing built.
+**Status.** SPECIFIED, nothing built. The Zether pool's reader (branch `zether-pool-l4-build`) still counts three pins without
+progress as a failed source; ZAP-0056's Change of 2026-12-25 (d) says why and marks the change PLANNED.
 **Why.** Eleven review rounds of the key-refresh spec each found a new liveness edge case in a rule that judged a
 source's progress; every one was a delay, with no loss and no leak.
 **Cost if wrong.** A read behind a slow or faulty node waits until the budget is spent or the list is used up, then goes

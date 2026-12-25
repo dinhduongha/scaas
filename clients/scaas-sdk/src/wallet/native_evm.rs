@@ -186,6 +186,8 @@ impl Wallet {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    attempt: None,
+                    hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,
                     gas_limit: Some(q.quote.gas_limit),
@@ -195,6 +197,8 @@ impl Wallet {
                     ended_at: None,
                     fact: None,
                     verdict: None,
+                    door: None,
+                    pool: None,
                     basis: None,
                     message: serde_json::Value::Null,
                 };

@@ -64,7 +64,8 @@ fn variant_columns_are_the_generators() {
         assert_eq!(serde_json::json!(names), columns[e.name()], "{}", e.name());
     }
     let rows = table().rows.base;
-    assert_eq!(rows.iter().filter(|r| r.variant.is_some()).count(), 49);
+    let mine = |r: &&crate::config::GasBase| r.kind == "pqz" && r.variant.is_some();
+    assert_eq!(rows.iter().filter(mine).count(), 49);
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.

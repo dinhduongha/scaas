@@ -1,0 +1,55 @@
+package uniffi.scaas_sdk;
+
+
+public enum FfiConverterTypeZetherTaxReceived implements FfiConverterRustBuffer<ZetherTaxReceived> {
+  INSTANCE;
+
+  @Override
+  public ZetherTaxReceived read(java.nio.ByteBuffer buf) {
+    return new ZetherTaxReceived(
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterTypeZetherTaxReceiver.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterByte.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterString.INSTANCE.read(buf),
+      FfiConverterOptionalTypeInvoiceReference.INSTANCE.read(buf)
+    );
+  }
+
+  @Override
+  public long allocationSize(ZetherTaxReceived value) {
+      return (
+            FfiConverterLong.INSTANCE.allocationSize(value.pendingSeq()) +
+            FfiConverterTypeZetherTaxReceiver.INSTANCE.allocationSize(value.receiver()) +
+            FfiConverterString.INSTANCE.allocationSize(value.amount()) +
+            FfiConverterString.INSTANCE.allocationSize(value.fromUa()) +
+            FfiConverterString.INSTANCE.allocationSize(value.entryRef()) +
+            FfiConverterByte.INSTANCE.allocationSize(value.taxClass()) +
+            FfiConverterString.INSTANCE.allocationSize(value.payId()) +
+            FfiConverterString.INSTANCE.allocationSize(value.payee()) +
+            FfiConverterString.INSTANCE.allocationSize(value.taxAccount()) +
+            FfiConverterOptionalTypeInvoiceReference.INSTANCE.allocationSize(value.reference())
+      );
+  }
+
+  @Override
+  public void write(ZetherTaxReceived value, java.nio.ByteBuffer buf) {
+      FfiConverterLong.INSTANCE.write(value.pendingSeq(), buf);
+      FfiConverterTypeZetherTaxReceiver.INSTANCE.write(value.receiver(), buf);
+      FfiConverterString.INSTANCE.write(value.amount(), buf);
+      FfiConverterString.INSTANCE.write(value.fromUa(), buf);
+      FfiConverterString.INSTANCE.write(value.entryRef(), buf);
+      FfiConverterByte.INSTANCE.write(value.taxClass(), buf);
+      FfiConverterString.INSTANCE.write(value.payId(), buf);
+      FfiConverterString.INSTANCE.write(value.payee(), buf);
+      FfiConverterString.INSTANCE.write(value.taxAccount(), buf);
+      FfiConverterOptionalTypeInvoiceReference.INSTANCE.write(value.reference(), buf);
+  }
+}
+
+
+

@@ -1,0 +1,7 @@
+# ZD mutants at commit 7490ece8c (name | outcome | test)
+kem-record-not-checked | killed | cargo test --locked --features vectors --test ztax_build -- --exact ztax_envelope_kem_record_checked
+another-version-than-the-latest | survived | cargo test --locked --features vectors --test ztax_build -- --exact ztax_envelope_latest_version
+another-payments-entry | survived | cargo test --locked --features vectors --test ztax_read -- --exact ztax_read_words_refused
+class-taken-from-the-invoice | killed | cargo test --locked --features vectors --test ztax_read -- --exact ztax_seller_checks_class
+another-payees-invoice-signed | killed | cargo test --locked --features vectors --test ztax_invoice -- --exact ztax_invoice_signature_wallet_only
+5 mutants, 3 killed, 2 survived (0 killed elsewhere), 0 not loaded

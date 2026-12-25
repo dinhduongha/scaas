@@ -54,8 +54,9 @@ macro_rules! binding_list {
                 #[cfg(feature = "evm")] async prepare_msig_register / prepare_msig_register_blocking (req: MsigRegister) -> Vec<Arc<RegistryWrite>>;
                 #[cfg(feature = "evm")] async prepare_accept_membership / prepare_accept_membership_blocking (req: AcceptMembership) -> Option<Arc<RegistryWrite>>;
                 #[cfg(feature = "evm")] async prepare_update_msig / prepare_update_msig_blocking (req: UpdateMsig) -> MsigUpdatePlan;
-                #[cfg(feature = "evm")] async prepare_register / prepare_register_blocking (req: Register) -> Vec<Arc<RegistryWrite>>;
-                #[cfg(feature = "evm")] async quote_registry_write / quote_registry_write_blocking (write: Arc<RegistryWrite>) -> SubmitQuote;
+                #[cfg(feature = "evm")] async review_register / review_register_blocking (req: Register) -> Arc<UnsignedRegistration>;
+                #[cfg(feature = "evm")] async prepare_register / prepare_register_blocking (reviewed: Arc<UnsignedRegistration>) -> Vec<Arc<RegistryWrite>>;
+                #[cfg(feature = "evm")] async quote_registry_write / quote_registry_write_blocking (write: Arc<RegistryWrite>) -> Option<SubmitQuote>;
                 #[cfg(feature = "evm")] async submit_registry_write / submit_registry_write_blocking (write: Arc<RegistryWrite>, quote: SubmitQuote) -> String;
                 #[cfg(feature = "evm")] async registration_of / registration_of_blocking (chain: String, ua: String) -> RegistrationState;
                 #[cfg(feature = "evm")] async ua_line / ua_line_blocking (chain: String, ua: String) -> UaLine;
@@ -160,6 +161,12 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzTaxReceivedRequest) -> Vec<TaxReceived>;
                 #[cfg(feature = "pqz")] async pqz_tax_seller_match / pqz_tax_seller_match_blocking (received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>) -> TaxSellerMatch;
                 #[cfg(feature = "pqz")] async request_verdict / request_verdict_blocking (r: PqzVerdictRequest) -> Value;
+                #[cfg(feature = "zether")] async zether_tax_review / zether_tax_review_blocking (r: ZetherTaxPayment, reported: Option<String>) -> ZetherTaxReview;
+                #[cfg(feature = "zether")] async prepare_zether_tax_payment / prepare_zether_tax_payment_blocking (r: ZetherTaxPayment, confirm: String) -> Arc<Prepared>;
+                #[cfg(feature = "zether")] async zether_tax_credits / zether_tax_credits_blocking (r: ZetherTaxCreditsRequest) -> ZetherTaxCredits;
+                #[cfg(feature = "zether")] async zether_tax_match / zether_tax_match_blocking (credit: ZetherTaxReceived, meant: ZetherTaxMeant) -> ZetherTaxMatch;
+                #[cfg(feature = "zether")] async zether_tax_invoice / zether_tax_invoice_blocking (r: ZetherTaxInvoiceRequest) -> ZetherTaxInvoice;
+                #[cfg(feature = "zether")] async zether_tax_invoice_check / zether_tax_invoice_check_blocking (chain: String, i: ZetherTaxInvoice) -> TaxInvoice;
                 #[cfg(feature = "zether")] async prepare_zether_shield / prepare_zether_shield_blocking (r: ZetherShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_wrap_shield / prepare_zether_wrap_shield_blocking (r: ZetherWrapShield) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_roll_over / prepare_zether_roll_over_blocking (r: ZetherRollOver) -> Arc<Prepared>;

@@ -33,7 +33,7 @@ TASKS["Z5"] = [
     left_out("the-reference", "        env.extend_from_slice(&e.reference_hash);\n", "keccak256(salt ‖ payNo)"),
     (
         "builder-role-0-for-both",
-        [(PROOF, "                role: e.role,\n                recipient: *self", "                role: Role::Payee,\n                recipient: *self")],
+        [(PROOF, "                role: e.role,\n                recipient: *e.role", "                role: Role::Payee,\n                recipient: *e.role")],
         SALT,
         "the builder hands the encoder its own fields",
     ),

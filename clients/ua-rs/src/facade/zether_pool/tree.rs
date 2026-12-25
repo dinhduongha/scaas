@@ -36,10 +36,12 @@ impl TreeState {
     }
 }
 
-/// A path being followed: the leaf's index and its siblings found so far, from the leaf up (`None`: not yet found).
+/// A path being followed: the leaf's index, its node once a run read it (the leaf word, or the association leaf) and its
+/// siblings found so far, from the leaf up (`None`: not yet found).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PathFollow {
     pub index: u32,
+    pub leaf: Option<Word>,
     pub siblings: [Option<Word>; DEPTH],
 }
 
@@ -48,12 +50,14 @@ impl PathFollow {
     pub fn new(index: u32) -> PathFollow {
         PathFollow {
             index,
+            leaf: None,
             siblings: [None; DEPTH],
         }
     }
 }
 
-/// A run's result: the state for the next run, the root over every leaf so far, and the followed path.
+/// A run's result: the state for the next run, the root over every leaf so far, and the followed path, which folds to
+/// that root (a carried leaf or sibling does not enter the root, so the run checks it: `Argument`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeRun {
     pub state: TreeState,
@@ -103,26 +107,31 @@ fn refused(_: Refused) -> Error {
 fn start(from: &TreeState, follow: Option<&PathFollow>) -> Result<Run> {
     let mut run = Run::resume(from.next, &from.frontier).map_err(refused)?;
     if let Some(f) = follow {
-        run.follow(f.index, &f.siblings).map_err(refused)?;
+        run.follow(f.index, f.leaf.as_ref(), &f.siblings)
+            .map_err(refused)?;
     }
     Ok(run)
 }
 
-fn finish(run: Run) -> TreeRun {
+fn finish(run: Run) -> Result<TreeRun> {
+    run.path().map_err(refused)?;
     let (next, frontier) = run.state();
-    TreeRun {
+    Ok(TreeRun {
         state: TreeState { next, frontier },
         root: run.root(),
-        follow: run
-            .followed()
-            .map(|(index, siblings)| PathFollow { index, siblings }),
-    }
+        follow: run.followed().map(|(index, leaf, siblings)| PathFollow {
+            index,
+            leaf,
+            siblings,
+        }),
+    })
 }
 
 /// The note tree (ZAP-0007) over a run of `poolLeaves` pages appended to `from`: each page a run of 32-byte words,
 /// at most [`PAGE_MAX`] of them, at most [`RUN_MAX_PAGES`] pages; with `follow`, that leaf's path. `Argument`: a page
 /// whose length is not a whole number of words or is past its bound, a run past its bound (both before any word is
-/// read), a word `>= r`, a leaf past `2^32 − 1`, a path whose siblings behind the run were not given.
+/// read), a word `>= r`, a leaf past `2^32 − 1`, a path whose leaf or siblings behind the run were not given or do not
+/// fold to the run's root.
 pub fn note_tree(
     from: &TreeState,
     pages: &[&[u8]],
@@ -139,7 +148,7 @@ pub fn note_tree(
     for w in pages.iter().flat_map(|p| p.as_chunks::<32>().0) {
         run.push(w).map_err(refused)?;
     }
-    Ok(finish(run))
+    finish(run)
 }
 
 /// The association tree (ZAP-0012, `CHAIN_DERIVED`) over a run of `poolDeposits` pages appended to `from`:
@@ -157,7 +166,7 @@ pub fn association_tree(
     for d in pages.iter().flat_map(|p| p.iter()) {
         run.push_label(&d.label, d.excluded).map_err(refused)?;
     }
-    Ok(finish(run))
+    finish(run)
 }
 
 /// An ASP list's root (ZAP-0026), and with `label` that label's position and 32 siblings in it (`None` when the list

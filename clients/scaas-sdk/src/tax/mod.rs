@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The taxed confidential payment's rules that name no proof system (spec 2026-12-22-pqz-taxed-payment §3, §6.5): the token's
-//! terms as its views answer them (`terms`), the seller's invoice ([`invoice`]), its comparison with a landed payment ([`seller`]) and whether a payment fits the chain
-//! ([`fit`]). No key, no ciphertext. The rule itself is `scaas_ua::tax`. UNAUDITED.
+//! terms as its views answer them (`terms`), the seller's invoice ([`invoice`]), its comparison with a landed payment ([`seller`])
+//! and whether a payment fits the chain ([`fit`]). No key, no ciphertext. The rule itself is `scaas_ua::tax`. UNAUDITED.
 pub mod fit;
 #[cfg(feature = "evm")]
 pub mod invoice;
 #[cfg(feature = "evm")]
 pub mod seller;
-#[cfg(any(feature = "admin", feature = "pqz"))]
+#[cfg(any(feature = "admin", feature = "pqz", feature = "zether"))]
 pub(crate) mod terms;
 
 use scaas_ua::tax::{TaxClass, TaxWords};

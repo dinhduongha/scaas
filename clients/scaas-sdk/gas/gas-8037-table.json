@@ -4355,6 +4355,51 @@
    "misfit": []
   },
   {
+   "row": "sdk kem-0x0130_setKemKey_fresh_version1",
+   "regular": 4255585,
+   "state": 6631020,
+   "total": 10886605,
+   "old": 10886605,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk kem-0x0131_setKemKey_fresh_version1",
+   "regular": 5972124,
+   "state": 7991190,
+   "total": 13963314,
+   "old": 13963314,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk kem-0x0132_setKemKey_fresh_version1",
+   "regular": 2394486,
+   "state": 3947400,
+   "total": 6341886,
+   "old": 6341886,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk kem-0x0134_setKemKey_fresh_version1",
+   "regular": 386728,
+   "state": 10007730,
+   "total": 10394458,
+   "old": 10394458,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk kem-0x0135_setKemKey_fresh_version1",
+   "regular": 5011543,
+   "state": 4886820,
+   "total": 9898363,
+   "old": 9898363,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk kem_register_fresh_commit",
    "regular": 25803,
    "state": 195840,
@@ -4378,6 +4423,33 @@
    "state": 2830500,
    "total": 2921365,
    "old": 2921365,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk msig-inner_acceptMembership_fresh_native16",
+   "regular": 213890,
+   "state": 0,
+   "total": 213890,
+   "old": 213890,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk msig-inner_registerMsig_fresh_native16",
+   "regular": 390868,
+   "state": 0,
+   "total": 390868,
+   "old": 390868,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk msig-inner_updateMsig_fresh_native16",
+   "regular": 340919,
+   "state": 0,
+   "total": 340919,
+   "old": 340919,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -4490,6 +4562,294 @@
    "misfit": []
   },
   {
+   "row": "sdk payment-kem-0x0100_setPaymentKemKey_fresh_family1",
+   "regular": 329518,
+   "state": 5033700,
+   "total": 5363218,
+   "old": 5363218,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0100_setPaymentKemKey_fresh_family2",
+   "regular": 329518,
+   "state": 5033700,
+   "total": 5363218,
+   "old": 5363218,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0101_setPaymentKemKey_fresh_family1",
+   "regular": 128702,
+   "state": 3222180,
+   "total": 3350882,
+   "old": 3350882,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0101_setPaymentKemKey_fresh_family2",
+   "regular": 128702,
+   "state": 3222180,
+   "total": 3350882,
+   "old": 3350882,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0102_setPaymentKemKey_fresh_family1",
+   "regular": 289360,
+   "state": 3222180,
+   "total": 3511540,
+   "old": 3511540,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0102_setPaymentKemKey_fresh_family2",
+   "regular": 289360,
+   "state": 3222180,
+   "total": 3511540,
+   "old": 3511540,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0103_setPaymentKemKey_fresh_family1",
+   "regular": 129477,
+   "state": 3222180,
+   "total": 3351657,
+   "old": 3351657,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0103_setPaymentKemKey_fresh_family2",
+   "regular": 129477,
+   "state": 3222180,
+   "total": 3351657,
+   "old": 3351657,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0104_setPaymentKemKey_fresh_family1",
+   "regular": 147043,
+   "state": 3271140,
+   "total": 3418183,
+   "old": 3418183,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0104_setPaymentKemKey_fresh_family2",
+   "regular": 147043,
+   "state": 3271140,
+   "total": 3418183,
+   "old": 3418183,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0105_setPaymentKemKey_fresh_family1",
+   "regular": 159165,
+   "state": 3369060,
+   "total": 3528225,
+   "old": 3528225,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0105_setPaymentKemKey_fresh_family2",
+   "regular": 159165,
+   "state": 3369060,
+   "total": 3528225,
+   "old": 3528225,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0106_setPaymentKemKey_fresh_family1",
+   "regular": 281831,
+   "state": 3320100,
+   "total": 3601931,
+   "old": 3601931,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0106_setPaymentKemKey_fresh_family2",
+   "regular": 281831,
+   "state": 3320100,
+   "total": 3601931,
+   "old": 3601931,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0107_setPaymentKemKey_fresh_family1",
+   "regular": 243259,
+   "state": 3222180,
+   "total": 3465439,
+   "old": 3465439,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0107_setPaymentKemKey_fresh_family2",
+   "regular": 243259,
+   "state": 3222180,
+   "total": 3465439,
+   "old": 3465439,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0108_setPaymentKemKey_fresh_family1",
+   "regular": 124199,
+   "state": 3223710,
+   "total": 3347909,
+   "old": 3347909,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0108_setPaymentKemKey_fresh_family2",
+   "regular": 124199,
+   "state": 3223710,
+   "total": 3347909,
+   "old": 3347909,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0130_setPaymentKemKey_fresh_family1",
+   "regular": 4244638,
+   "state": 6826860,
+   "total": 11071498,
+   "old": 11071498,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0130_setPaymentKemKey_fresh_family2",
+   "regular": 4244638,
+   "state": 6826860,
+   "total": 11071498,
+   "old": 11071498,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0131_setPaymentKemKey_fresh_family1",
+   "regular": 5953492,
+   "state": 8187030,
+   "total": 14140522,
+   "old": 14140522,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0131_setPaymentKemKey_fresh_family2",
+   "regular": 5953492,
+   "state": 8187030,
+   "total": 14140522,
+   "old": 14140522,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0132_setPaymentKemKey_fresh_family1",
+   "regular": 2398311,
+   "state": 4143240,
+   "total": 6541551,
+   "old": 6541551,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0132_setPaymentKemKey_fresh_family2",
+   "regular": 2398311,
+   "state": 4143240,
+   "total": 6541551,
+   "old": 6541551,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0133_setPaymentKemKey_fresh_family1",
+   "regular": 1498510,
+   "state": 15143940,
+   "total": 16642450,
+   "old": 16642450,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0133_setPaymentKemKey_fresh_family2",
+   "regular": 1498510,
+   "state": 15143940,
+   "total": 16642450,
+   "old": 16642450,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0134_setPaymentKemKey_fresh_family1",
+   "regular": 356746,
+   "state": 10203570,
+   "total": 10560316,
+   "old": 10560316,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0134_setPaymentKemKey_fresh_family2",
+   "regular": 356746,
+   "state": 10203570,
+   "total": 10560316,
+   "old": 10560316,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0135_setPaymentKemKey_fresh_family1",
+   "regular": 5010207,
+   "state": 5082660,
+   "total": 10092867,
+   "old": 10092867,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0135_setPaymentKemKey_fresh_family2",
+   "regular": 5010207,
+   "state": 5082660,
+   "total": 10092867,
+   "old": 10092867,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0141_setPaymentKemKey_fresh_family1",
+   "regular": 162559,
+   "state": 3369060,
+   "total": 3531619,
+   "old": 3531619,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-0x0141_setPaymentKemKey_fresh_family2",
+   "regular": 162559,
+   "state": 3369060,
+   "total": 3531619,
+   "old": 3531619,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk payment-kem-family1_setPaymentKemKey_fresh_mldsa87",
    "regular": 356746,
    "state": 10203570,
@@ -4562,11 +4922,305 @@
    "misfit": []
   },
   {
+   "row": "sdk payment-kem-one-0x0100_register_fresh_vector",
+   "regular": 306153,
+   "state": 5033700,
+   "total": 5339853,
+   "old": 5339853,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0101_register_fresh_vector",
+   "regular": 105296,
+   "state": 3222180,
+   "total": 3327476,
+   "old": 3327476,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0102_register_fresh_vector",
+   "regular": 265984,
+   "state": 3222180,
+   "total": 3488164,
+   "old": 3488164,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0103_register_fresh_vector",
+   "regular": 106091,
+   "state": 3222180,
+   "total": 3328271,
+   "old": 3328271,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0104_register_fresh_vector",
+   "regular": 123637,
+   "state": 3271140,
+   "total": 3394777,
+   "old": 3394777,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0105_register_fresh_vector",
+   "regular": 135720,
+   "state": 3369060,
+   "total": 3504780,
+   "old": 3504780,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0106_register_fresh_vector",
+   "regular": 258341,
+   "state": 3320100,
+   "total": 3578441,
+   "old": 3578441,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0107_register_fresh_vector",
+   "regular": 219834,
+   "state": 3222180,
+   "total": 3442014,
+   "old": 3442014,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0108_register_fresh_vector",
+   "regular": 100705,
+   "state": 3223710,
+   "total": 3324415,
+   "old": 3324415,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0130_register_fresh_vector",
+   "regular": 4215578,
+   "state": 6826860,
+   "total": 11042438,
+   "old": 11042438,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0131_register_fresh_vector",
+   "regular": 5922748,
+   "state": 8187030,
+   "total": 14109778,
+   "old": 14109778,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0132_register_fresh_vector",
+   "regular": 2370986,
+   "state": 4143240,
+   "total": 6514226,
+   "old": 6514226,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0133_register_fresh_vector",
+   "regular": 1475039,
+   "state": 15143940,
+   "total": 16618979,
+   "old": 16618979,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0134_register_fresh_vector",
+   "regular": 329201,
+   "state": 10203570,
+   "total": 10532771,
+   "old": 10532771,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0135_register_fresh_vector",
+   "regular": 4982959,
+   "state": 5082660,
+   "total": 10065619,
+   "old": 10065619,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-one-0x0141_register_fresh_vector",
+   "regular": 136058,
+   "state": 3369060,
+   "total": 3505118,
+   "old": 3505118,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
    "row": "sdk payment-kem-one_register_fresh_mldsa87",
    "regular": 326301,
    "state": 10203570,
    "total": 10529871,
    "old": 10529871,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0100_register_fresh_vector",
+   "regular": 613594,
+   "state": 10067400,
+   "total": 10680994,
+   "old": 10680994,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0101_register_fresh_vector",
+   "regular": 211095,
+   "state": 6444360,
+   "total": 6655455,
+   "old": 6655455,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0102_register_fresh_vector",
+   "regular": 532466,
+   "state": 6444360,
+   "total": 6976826,
+   "old": 6976826,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0103_register_fresh_vector",
+   "regular": 212680,
+   "state": 6444360,
+   "total": 6657040,
+   "old": 6657040,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0104_register_fresh_vector",
+   "regular": 247784,
+   "state": 6542280,
+   "total": 6790064,
+   "old": 6790064,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0105_register_fresh_vector",
+   "regular": 272014,
+   "state": 6738120,
+   "total": 7010134,
+   "old": 7010134,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0106_register_fresh_vector",
+   "regular": 517279,
+   "state": 6640200,
+   "total": 7157479,
+   "old": 7157479,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0107_register_fresh_vector",
+   "regular": 440189,
+   "state": 6444360,
+   "total": 6884549,
+   "old": 6884549,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0108_register_fresh_vector",
+   "regular": 201919,
+   "state": 6447420,
+   "total": 6649339,
+   "old": 6649339,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0130_register_fresh_vector",
+   "regular": 8434399,
+   "state": 13653720,
+   "total": 22088119,
+   "old": 22088119,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0131_register_fresh_vector",
+   "regular": 11850525,
+   "state": 16374060,
+   "total": 28224585,
+   "old": 28224585,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0132_register_fresh_vector",
+   "regular": 4743163,
+   "state": 8286480,
+   "total": 13029643,
+   "old": 13029643,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0133_register_fresh_vector",
+   "regular": 2963053,
+   "state": 30287880,
+   "total": 33250933,
+   "old": 33250933,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "sdk payment-kem-two-0x0134_register_fresh_vector",
+   "regular": 666485,
+   "state": 20407140,
+   "total": 21073625,
+   "old": 21073625,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0135_register_fresh_vector",
+   "regular": 9968134,
+   "state": 10165320,
+   "total": 20133454,
+   "old": 20133454,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": []
+  },
+  {
+   "row": "sdk payment-kem-two-0x0141_register_fresh_vector",
+   "regular": 272690,
+   "state": 6738120,
+   "total": 7010810,
+   "old": 7010810,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -12220,10 +12874,10 @@
   },
   {
    "row": "sdk ua-0x0100_registerWebAuthn_fresh_vector",
-   "regular": 352077,
-   "state": 1702890,
-   "total": 2054967,
-   "old": 2054967,
+   "regular": 354468,
+   "state": 3024810,
+   "total": 3379278,
+   "old": 3379278,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -20840,6 +21494,459 @@
    "misfit": []
   },
   {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5736325,
+   "state": 22885740,
+   "total": 28622065,
+   "old": 28623000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5266987,
+   "state": 22494060,
+   "total": 27761047,
+   "old": 27762000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 1346902,
+   "state": 22341060,
+   "total": 23687962,
+   "old": 23688000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 1394926,
+   "state": 22494060,
+   "total": 23888986,
+   "old": 23889000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 4870341,
+   "state": 22341060,
+   "total": 27211401,
+   "old": 27212000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositHidden fresh",
+   "regular": 5252218,
+   "state": 22494060,
+   "total": 27746278,
+   "old": 27747000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 7536938,
+   "state": 685440,
+   "total": 8222378,
+   "old": 8223000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 9530564,
+   "state": 7344000,
+   "total": 16874564,
+   "old": 16875000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 5913605,
+   "state": 685440,
+   "total": 6599045,
+   "old": 6600000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 7536800,
+   "state": 685440,
+   "total": 8222240,
+   "old": 8223000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositComplete fresh",
+   "regular": 8067397,
+   "state": 685440,
+   "total": 8752837,
+   "old": 8753000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 1654614,
+   "state": 1566720,
+   "total": 3221334,
+   "old": 3222000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 2467616,
+   "state": 1566720,
+   "total": 4034336,
+   "old": 4035000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 5979317,
+   "state": 1175040,
+   "total": 7154357,
+   "old": 7155000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolDepositPublic fresh",
+   "regular": 1186631,
+   "state": 1175040,
+   "total": 2361671,
+   "old": 2362000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdraw fresh",
+   "regular": 7104204,
+   "state": 1272960,
+   "total": 8377164,
+   "old": 8378000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdraw fresh",
+   "regular": 11445490,
+   "state": 1566720,
+   "total": 13012210,
+   "old": 13013000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawHidden fresh",
+   "regular": 10204834,
+   "state": 22341060,
+   "total": 32545894,
+   "old": 32546000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawHidden fresh",
+   "regular": 10632517,
+   "state": 22591980,
+   "total": 33224497,
+   "old": 33225000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9358100,
+   "state": 1566720,
+   "total": 10924820,
+   "old": 10925000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9182841,
+   "state": 1762560,
+   "total": 10945401,
+   "old": 10946000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 11145382,
+   "state": 1566720,
+   "total": 12712102,
+   "old": 12713000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 5629605,
+   "state": 1468800,
+   "total": 7098405,
+   "old": 7099000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 5664595,
+   "state": 1566720,
+   "total": 7231315,
+   "old": 7232000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 8575240,
+   "state": 1664640,
+   "total": 10239880,
+   "old": 10240000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 8625378,
+   "state": 1762560,
+   "total": 10387938,
+   "old": 10388000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9466774,
+   "state": 1468800,
+   "total": 10935574,
+   "old": 10936000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepA fresh",
+   "regular": 9267490,
+   "state": 1664640,
+   "total": 10932130,
+   "old": 10933000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7245230,
+   "state": 21514860,
+   "total": 28760090,
+   "old": 28761000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7246369,
+   "state": 21514860,
+   "total": 28761229,
+   "old": 28762000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 6885871,
+   "state": 21514860,
+   "total": 28400731,
+   "old": 28401000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 1121814,
+   "state": 21361860,
+   "total": 22483674,
+   "old": 22484000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 1288129,
+   "state": 21514860,
+   "total": 22802989,
+   "old": 22803000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7245938,
+   "state": 21514860,
+   "total": 28760798,
+   "old": 28761000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7240880,
+   "state": 21514860,
+   "total": 28755740,
+   "old": 28756000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7235395,
+   "state": 21514860,
+   "total": 28750255,
+   "old": 28751000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolWithdrawStepB fresh",
+   "regular": 7242840,
+   "state": 21514860,
+   "total": 28757700,
+   "old": 28758000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6092897,
+   "state": 20987010,
+   "total": 27079907,
+   "old": 27080000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6089378,
+   "state": 20987010,
+   "total": 27076388,
+   "old": 27077000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6089148,
+   "state": 20987010,
+   "total": 27076158,
+   "old": 27077000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6087313,
+   "state": 20987010,
+   "total": 27074323,
+   "old": 27075000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolLink fresh",
+   "regular": 6670077,
+   "state": 20987010,
+   "total": 27657087,
+   "old": 27658000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 8021915,
+   "state": 21808620,
+   "total": 29830535,
+   "old": 29831000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 3326933,
+   "state": 783360,
+   "total": 4110293,
+   "old": 4111000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 3473112,
+   "state": 783360,
+   "total": 4256472,
+   "old": 4257000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolRagequit fresh",
+   "regular": 7767664,
+   "state": 21808620,
+   "total": 29576284,
+   "old": 29577000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz mtxPoolPostAspRoot fresh",
+   "regular": 275784,
+   "state": 293760,
+   "total": 569544,
+   "old": 570000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz poolExclude fresh",
+   "regular": 919052,
+   "state": 0,
+   "total": 919052,
+   "old": 920000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference pqz poolExclude fresh",
+   "regular": 1298855,
+   "state": 0,
+   "total": 1298855,
+   "old": 1299000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
    "row": "reference dex mtxCancelOrders fresh",
    "regular": 11023,
    "state": 112,
@@ -21462,10 +22569,10 @@
   },
   {
    "row": "reference ua-0x0100 registerWebAuthn fresh",
-   "regular": 352077,
-   "state": 1702890,
-   "total": 2054967,
-   "old": 2055000,
+   "regular": 354468,
+   "state": 3024810,
+   "total": 3379278,
+   "old": 3380000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
@@ -21538,6 +22645,489 @@
    "state": 20407140,
    "total": 21067825,
    "old": 21068000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0100 register fresh",
+   "regular": 306153,
+   "state": 5033700,
+   "total": 5339853,
+   "old": 5340000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0101 register fresh",
+   "regular": 105296,
+   "state": 3222180,
+   "total": 3327476,
+   "old": 3328000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0102 register fresh",
+   "regular": 265984,
+   "state": 3222180,
+   "total": 3488164,
+   "old": 3489000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0103 register fresh",
+   "regular": 106091,
+   "state": 3222180,
+   "total": 3328271,
+   "old": 3329000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0104 register fresh",
+   "regular": 123637,
+   "state": 3271140,
+   "total": 3394777,
+   "old": 3395000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0105 register fresh",
+   "regular": 135720,
+   "state": 3369060,
+   "total": 3504780,
+   "old": 3505000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0106 register fresh",
+   "regular": 258341,
+   "state": 3320100,
+   "total": 3578441,
+   "old": 3579000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0107 register fresh",
+   "regular": 219834,
+   "state": 3222180,
+   "total": 3442014,
+   "old": 3443000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0108 register fresh",
+   "regular": 100705,
+   "state": 3223710,
+   "total": 3324415,
+   "old": 3325000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0130 register fresh",
+   "regular": 4215578,
+   "state": 6826860,
+   "total": 11042438,
+   "old": 11043000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0131 register fresh",
+   "regular": 5922748,
+   "state": 8187030,
+   "total": 14109778,
+   "old": 14110000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0132 register fresh",
+   "regular": 2370986,
+   "state": 4143240,
+   "total": 6514226,
+   "old": 6515000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0133 register fresh",
+   "regular": 1475039,
+   "state": 15143940,
+   "total": 16618979,
+   "old": 16619000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0134 register fresh",
+   "regular": 329201,
+   "state": 10203570,
+   "total": 10532771,
+   "old": 10533000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0135 register fresh",
+   "regular": 4982959,
+   "state": 5082660,
+   "total": 10065619,
+   "old": 10066000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-one-0x0141 register fresh",
+   "regular": 136058,
+   "state": 3369060,
+   "total": 3505118,
+   "old": 3506000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0100 register fresh",
+   "regular": 613594,
+   "state": 10067400,
+   "total": 10680994,
+   "old": 10681000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0101 register fresh",
+   "regular": 211095,
+   "state": 6444360,
+   "total": 6655455,
+   "old": 6656000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0102 register fresh",
+   "regular": 532466,
+   "state": 6444360,
+   "total": 6976826,
+   "old": 6977000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0103 register fresh",
+   "regular": 212680,
+   "state": 6444360,
+   "total": 6657040,
+   "old": 6658000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0104 register fresh",
+   "regular": 247784,
+   "state": 6542280,
+   "total": 6790064,
+   "old": 6791000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0105 register fresh",
+   "regular": 272014,
+   "state": 6738120,
+   "total": 7010134,
+   "old": 7011000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0106 register fresh",
+   "regular": 517279,
+   "state": 6640200,
+   "total": 7157479,
+   "old": 7158000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0107 register fresh",
+   "regular": 440189,
+   "state": 6444360,
+   "total": 6884549,
+   "old": 6885000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0108 register fresh",
+   "regular": 201919,
+   "state": 6447420,
+   "total": 6649339,
+   "old": 6650000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0130 register fresh",
+   "regular": 8434399,
+   "state": 13653720,
+   "total": 22088119,
+   "old": 22089000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0131 register fresh",
+   "regular": 11850525,
+   "state": 16374060,
+   "total": 28224585,
+   "old": 28225000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0132 register fresh",
+   "regular": 4743163,
+   "state": 8286480,
+   "total": 13029643,
+   "old": 13030000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0133 register fresh",
+   "regular": 2963053,
+   "state": 30287880,
+   "total": 33250933,
+   "old": 33251000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
+   "row": "reference payment-kem-two-0x0134 register fresh",
+   "regular": 666485,
+   "state": 20407140,
+   "total": 21073625,
+   "old": 21074000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0135 register fresh",
+   "regular": 9968134,
+   "state": 10165320,
+   "total": 20133454,
+   "old": 20134000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-two-0x0141 register fresh",
+   "regular": 272690,
+   "state": 6738120,
+   "total": 7010810,
+   "old": 7011000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0100 setPaymentKemKey fresh",
+   "regular": 329518,
+   "state": 5033700,
+   "total": 5363218,
+   "old": 5364000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0101 setPaymentKemKey fresh",
+   "regular": 128702,
+   "state": 3222180,
+   "total": 3350882,
+   "old": 3351000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0102 setPaymentKemKey fresh",
+   "regular": 289360,
+   "state": 3222180,
+   "total": 3511540,
+   "old": 3512000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0103 setPaymentKemKey fresh",
+   "regular": 129477,
+   "state": 3222180,
+   "total": 3351657,
+   "old": 3352000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0104 setPaymentKemKey fresh",
+   "regular": 147043,
+   "state": 3271140,
+   "total": 3418183,
+   "old": 3419000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0105 setPaymentKemKey fresh",
+   "regular": 159165,
+   "state": 3369060,
+   "total": 3528225,
+   "old": 3529000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0106 setPaymentKemKey fresh",
+   "regular": 281831,
+   "state": 3320100,
+   "total": 3601931,
+   "old": 3602000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0107 setPaymentKemKey fresh",
+   "regular": 243259,
+   "state": 3222180,
+   "total": 3465439,
+   "old": 3466000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0108 setPaymentKemKey fresh",
+   "regular": 124199,
+   "state": 3223710,
+   "total": 3347909,
+   "old": 3348000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0130 setPaymentKemKey fresh",
+   "regular": 4244638,
+   "state": 6826860,
+   "total": 11071498,
+   "old": 11072000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0131 setPaymentKemKey fresh",
+   "regular": 5953492,
+   "state": 8187030,
+   "total": 14140522,
+   "old": 14141000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0132 setPaymentKemKey fresh",
+   "regular": 2398311,
+   "state": 4143240,
+   "total": 6541551,
+   "old": 6542000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0133 setPaymentKemKey fresh",
+   "regular": 1498510,
+   "state": 15143940,
+   "total": 16642450,
+   "old": 16643000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0134 setPaymentKemKey fresh",
+   "regular": 356746,
+   "state": 10203570,
+   "total": 10560316,
+   "old": 10561000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0135 setPaymentKemKey fresh",
+   "regular": 5010207,
+   "state": 5082660,
+   "total": 10092867,
+   "old": 10093000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference payment-kem-0x0141 setPaymentKemKey fresh",
+   "regular": 162559,
+   "state": 3369060,
+   "total": 3531619,
+   "old": 3532000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference kem-0x0130 setKemKey fresh",
+   "regular": 4255585,
+   "state": 6631020,
+   "total": 10886605,
+   "old": 10887000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference kem-0x0131 setKemKey fresh",
+   "regular": 5972124,
+   "state": 7991190,
+   "total": 13963314,
+   "old": 13964000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference kem-0x0132 setKemKey fresh",
+   "regular": 2394486,
+   "state": 3947400,
+   "total": 6341886,
+   "old": 6342000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference kem-0x0134 setKemKey fresh",
+   "regular": 386728,
+   "state": 10007730,
+   "total": 10394458,
+   "old": 10395000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference kem-0x0135 setKemKey fresh",
+   "regular": 5011543,
+   "state": 4886820,
+   "total": 9898363,
+   "old": 9899000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
@@ -21661,6 +23251,33 @@
     "op-mainnet:total",
     "op-testnet:total"
    ]
+  },
+  {
+   "row": "reference msig-inner registerMsig fresh",
+   "regular": 390868,
+   "state": 0,
+   "total": 390868,
+   "old": 391000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference msig-inner acceptMembership fresh",
+   "regular": 213890,
+   "state": 0,
+   "total": 213890,
+   "old": 214000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference msig-inner updateMsig fresh",
+   "regular": 340919,
+   "state": 0,
+   "total": 340919,
+   "old": 341000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
   },
   {
    "row": "reference msig registerMsig fresh",
@@ -22190,6 +23807,267 @@
    "state": 10,
    "total": 66042,
    "old": 67000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4295658,
+   "state": 5986890,
+   "total": 10282548,
+   "old": 10283000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 4881994,
+   "state": 7847370,
+   "total": 12729364,
+   "old": 12730000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxConfidentialPayWithTax fresh",
+   "regular": 7137591,
+   "state": 13295700,
+   "total": 20433291,
+   "old": 20434000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositHidden fresh",
+   "regular": 5912846,
+   "state": 5581440,
+   "total": 11494286,
+   "old": 11495000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositHidden fresh",
+   "regular": 5902766,
+   "state": 2350080,
+   "total": 8252846,
+   "old": 8253000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositHidden fresh",
+   "regular": 5795282,
+   "state": 5791050,
+   "total": 11586332,
+   "old": 11587000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositHidden fresh",
+   "regular": 8683583,
+   "state": 11762640,
+   "total": 20446223,
+   "old": 20447000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositPublic fresh",
+   "regular": 2985497,
+   "state": 4112640,
+   "total": 7098137,
+   "old": 7099000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositPublic fresh",
+   "regular": 2975417,
+   "state": 587520,
+   "total": 3562937,
+   "old": 3563000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositPublic fresh",
+   "regular": 5723634,
+   "state": 7344000,
+   "total": 13067634,
+   "old": 13068000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolDepositPublic fresh",
+   "regular": 5703474,
+   "state": 685440,
+   "total": 6388914,
+   "old": 6389000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 6852267,
+   "state": 5374890,
+   "total": 12227157,
+   "old": 12228000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7551967,
+   "state": 7529130,
+   "total": 15081097,
+   "old": 15082000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7204083,
+   "state": 9195300,
+   "total": 16399383,
+   "old": 16400000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 7903539,
+   "state": 11349540,
+   "total": 19253079,
+   "old": 19254000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolPayWithTax fresh",
+   "regular": 10130308,
+   "state": 16797870,
+   "total": 26928178,
+   "old": 26929000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdraw fresh",
+   "regular": 3302226,
+   "state": 587520,
+   "total": 3889746,
+   "old": 3890000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdraw fresh",
+   "regular": 3394165,
+   "state": 1077120,
+   "total": 4471285,
+   "old": 4472000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdraw fresh",
+   "regular": 3325561,
+   "state": 3537360,
+   "total": 6862921,
+   "old": 6863000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdraw fresh",
+   "regular": 3567749,
+   "state": 1458090,
+   "total": 5025839,
+   "old": 5026000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 4049876,
+   "state": 3720960,
+   "total": 7770836,
+   "old": 7771000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 3893194,
+   "state": 2350080,
+   "total": 6243274,
+   "old": 6244000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 3874203,
+   "state": 1762560,
+   "total": 5636763,
+   "old": 5637000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 3737277,
+   "state": 2926890,
+   "total": 6664167,
+   "old": 6665000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 4092965,
+   "state": 3797460,
+   "total": 7890425,
+   "old": 7891000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolWithdrawHidden fresh",
+   "regular": 4464111,
+   "state": 7443450,
+   "total": 11907561,
+   "old": 11908000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolRagequit fresh",
+   "regular": 628001,
+   "state": 195840,
+   "total": 823841,
+   "old": 824000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolRagequit fresh",
+   "regular": 627981,
+   "state": 195840,
+   "total": 823821,
+   "old": 824000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference zether mtxPoolSetAspRoot fresh",
+   "regular": 105730,
+   "state": 195840,
+   "total": 301570,
+   "old": 302000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },

@@ -24,6 +24,35 @@ pub const BLS12381_DST_POP: &[u8] = b"SCAAS-UA-V1_BLS12381G1_XMD:SHA-256_SSWU_RO
 pub const BN254_LABEL_SIG: &[u8] = b"SCAAS-UA-BLS-BN254-SIG-V1";
 pub const BN254_LABEL_POP: &[u8] = b"SCAAS-UA-BLS-BN254-POP-V1";
 
+/// The longest signature a single key of `kind` makes over a `uaMessage`, in this file's own format (a `pop`, a record's
+/// `UASig.signature`), by the lengths [`verify`] takes; a passkey's assertion at its cap (the canonical encoding of
+/// `WEBAUTHN_MAX_ASSERTION` bytes of `authData` and `clientDataJSON`: four head words, each field's length word and its
+/// padding). `None`: an `msig`, a group kind (its members' answer) or no signing kind.
+pub fn signature_len(kind: u16) -> Option<usize> {
+    Some(match kind {
+        // 4 head words, 2 length words, 1,024 bytes over two fields each padded to a word (one word more at most)
+        0x0100 => 4 * 32 + 2 * 32 + 1_024 + 32,
+        0x0101..=0x0103 | 0x0107 => 64,
+        0x0104 => 96,
+        0x0105 | 0x0141 => 160,
+        0x0106 => 128,
+        0x0108 => 65,
+        #[cfg(feature = "pq")]
+        0x0130 => 2_420,
+        #[cfg(feature = "pq")]
+        0x0131 => 3_309,
+        #[cfg(feature = "pq")]
+        0x0132 => crate::pq::FNDSA512_SIG_LENGTH,
+        #[cfg(feature = "pq")]
+        0x0133 => 7_856,
+        #[cfg(feature = "pq")]
+        0x0134 => 4_627,
+        #[cfg(feature = "pq")]
+        0x0135 => crate::pq::FNDSA1024_SIG_LENGTH,
+        _ => return None,
+    })
+}
+
 /// `IUAKindVerifier.verify` (`pop = false`) / `IUAPopVerifier.verifyPop` (`pop = true`) for the UA-2a kinds; `pop` only
 /// changes the BLS kinds' domain. The group kinds 0x0110–0x0113 (UA-2c, `groups.rs`): `pop = false` takes the stored `vk`
 /// (`Q`/`Y`: 33 bytes SEC1 compressed or 64 bytes bn254) and checks a group signature; `pop = true` takes the full key

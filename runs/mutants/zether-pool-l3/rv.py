@@ -222,7 +222,7 @@ TASKS["rv"] = [
     # cx-F-7 (CLI-UAL-0005, ZAP-0076 Change 2026-12-14): a view key's bytes never cross a JSON answer or field
     (
         "cxF7-export-bytes-in-json",
-        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known}})', '        "pointAndVersionsKnown": t.point_and_versions_known}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
+        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}})', '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
         _F7T,
         "cx-F-7: the JSON door answers the terms only",
     ),
@@ -438,8 +438,8 @@ TASKS["rv"] += [
         [
             (
                 ".github/ci_changes.py",
-                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n    ]\n',
-                '        "ua-rs-fndsa-wasm",\n    ]\n',
+                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n        # zether-pool L4 Task 3',
+                '        "ua-rs-fndsa-wasm",\n        # zether-pool L4 Task 3',
             )
         ],
         "EVENT=workflow_dispatch FULL= python3 .github/ci_changes.py",
@@ -895,7 +895,7 @@ TASKS["rv"] += [
     ),
     # RR2-2 (T21 L82): the kept entries' and the outgoing name's opened `ρ` leased to their last use
     _lease("RR2-2-kept-read-unleased", _KEPT,
-           "        let _lease = self.lease();\n        key_used();\n        let opened = self.with_branch(|ps| {",
+           "        let _lease = self.lease();\n        key_used();\n        let opened =\n            self.with_branch(|ps| open_all(",
            "lock_waits_kept_read", "poolKeptRead"),
     _lease("RR2-2-outgoing-name-unleased", _KEPT,
            "        let _lease = self.secret.lease();\n        let e = self.open_entry(entry)?;",

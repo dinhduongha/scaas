@@ -58,4 +58,11 @@ TASKS["2"] = [
         _T,
         "asp_root_at_the_last_position",
     ),
+    (
+        # a followed path answered without folding it to the run's root
+        "tree-path-not-folded",
+        [(_POOL, "            if cur != self.root {\n", "            if false {\n")],
+        _T,
+        "changed_carried_sibling_refused",
+    ),
 ]

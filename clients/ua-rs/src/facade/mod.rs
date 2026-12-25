@@ -2,6 +2,9 @@
 //! The facades (spec §10): `ua-rs` holds the key and gives the ABI; every proof, transcript, statement and encryption stays in
 //! the prover crates. Zether and PQZ are separate modules, handles and features; neither calls the other. UNAUDITED.
 pub mod decoys;
+/// The payee's signature of a taxed payment's invoice (CLI-QR-0002).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub mod pay_request;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 mod pool_door;
 #[cfg(feature = "pqz")]
@@ -16,10 +19,16 @@ pub mod pqz_path;
 pub mod pqz_pool;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_sealer;
+/// What the builders of a taxed payment share: the payment, how its read was served, the envelope's key.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub mod tax_read;
 #[cfg(feature = "zether")]
 pub mod zether;
 #[cfg(feature = "zether")]
 pub mod zether_pool;
+/// The taxed payment from a Zether balance (ZTX-0003 to ZTX-0005, ZTX-0016, ZTX-0023).
+#[cfg(feature = "zether")]
+pub mod zether_tax;
 #[cfg(all(feature = "pqz", feature = "vectors"))]
 pub use pqz_sealer::vectors::{vectors_seal_leg, vectors_seals};
 

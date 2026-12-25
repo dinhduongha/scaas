@@ -164,7 +164,7 @@ EXEMPT = [
     # the CLI's profile commands (plan W6, spec §13): the group `profile`, its flags and descriptors, its stderr lines, the
     # root's files, and the CLI's handle of the open profile
     (USER, r"[\"`](--)?(new-)?profile(-[a-z]+)*[\"` ]|`(--)?(new-)?profile(-[a-z]+)*`|profile (event|line)|profile: "),
-    (USER, r"profiles\.json|profile\.envelope"),
+    (USER, r"profiles\.json|profile\.(envelope|head)"),
     ("clients/scaas-cli/*", r"\"profiles\"|\.profile\b"),
     (
         "clients/scaas-cli/*",

@@ -313,8 +313,8 @@ class GasBase {
   final String entry;
   final String kind;
 
-  /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
-  /// order; `None`: an entry without one
+  /// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+  /// `None`: an entry without one
   final String? variant;
   final bool fresh;
   final BigInt gas;
@@ -538,7 +538,8 @@ class GasTable {
   });
 
   /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-  /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+  /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+  /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
   /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
   /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
   /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
@@ -675,10 +676,6 @@ class Limits {
   /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
   final List<NativeCap> maxNativeCost;
 
-  /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
-  /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
-  final BigInt verdictMarginSecs;
-
   const Limits({
     required this.maxFeePerGas,
     this.maxGas,
@@ -691,7 +688,6 @@ class Limits {
     required this.eventQueue,
     required this.stateRetentionSecs,
     required this.maxNativeCost,
-    required this.verdictMarginSecs,
   });
 
   static Future<Limits> default_() =>
@@ -709,8 +705,7 @@ class Limits {
       maxValidSecs.hashCode ^
       eventQueue.hashCode ^
       stateRetentionSecs.hashCode ^
-      maxNativeCost.hashCode ^
-      verdictMarginSecs.hashCode;
+      maxNativeCost.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -727,8 +722,7 @@ class Limits {
           maxValidSecs == other.maxValidSecs &&
           eventQueue == other.eventQueue &&
           stateRetentionSecs == other.stateRetentionSecs &&
-          maxNativeCost == other.maxNativeCost &&
-          verdictMarginSecs == other.verdictMarginSecs;
+          maxNativeCost == other.maxNativeCost;
 }
 
 /// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,

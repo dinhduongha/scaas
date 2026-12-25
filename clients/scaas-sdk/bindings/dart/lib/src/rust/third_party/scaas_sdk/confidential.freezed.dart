@@ -13,7 +13,7 @@ part of 'confidential.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
-mixin _$PqzTaxPay {
+mixin _$ZetherAuditorOf {
 
 
 
@@ -21,7 +21,7 @@ mixin _$PqzTaxPay {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditorOf);
 }
 
 
@@ -30,20 +30,20 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-    return 'PqzTaxPay()';
+    return 'ZetherAuditorOf()';
 }
 
 
 }
 
 /// @nodoc
-class $PqzTaxPayCopyWith<$Res>  {
-$PqzTaxPayCopyWith(PqzTaxPay _, $Res Function(PqzTaxPay) __);
+class $ZetherAuditorOfCopyWith<$Res>  {
+$ZetherAuditorOfCopyWith(ZetherAuditorOf _, $Res Function(ZetherAuditorOf) __);
 }
 
 
-/// Adds pattern-matching-related methods to [PqzTaxPay].
-extension PqzTaxPayPatterns on PqzTaxPay {
+/// Adds pattern-matching-related methods to [ZetherAuditorOf].
+extension ZetherAuditorOfPatterns on ZetherAuditorOf {
 /// A variant of `map` that fallback to returning `orElse`.
 ///
 /// It is equivalent to doing:
@@ -56,11 +56,309 @@ extension PqzTaxPayPatterns on PqzTaxPay {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PqzTaxPay_Amounts value)?  amounts,TResult Function( PqzTaxPay_Invoice value)?  invoice,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ZetherAuditorOf_Sender value)?  sender,TResult Function( ZetherAuditorOf_Recipient value)?  recipient,TResult Function( ZetherAuditorOf_Listed value)?  listed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts() when amounts != null:
-return amounts(_that);case PqzTaxPay_Invoice() when invoice != null:
+case ZetherAuditorOf_Sender() when sender != null:
+return sender(_that);case ZetherAuditorOf_Recipient() when recipient != null:
+return recipient(_that);case ZetherAuditorOf_Listed() when listed != null:
+return listed(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ZetherAuditorOf_Sender value)  sender,required TResult Function( ZetherAuditorOf_Recipient value)  recipient,required TResult Function( ZetherAuditorOf_Listed value)  listed,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditorOf_Sender():
+return sender(_that);case ZetherAuditorOf_Recipient():
+return recipient(_that);case ZetherAuditorOf_Listed():
+return listed(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ZetherAuditorOf_Sender value)?  sender,TResult? Function( ZetherAuditorOf_Recipient value)?  recipient,TResult? Function( ZetherAuditorOf_Listed value)?  listed,}){
+final _that = this;
+switch (_that) {
+case ZetherAuditorOf_Sender() when sender != null:
+return sender(_that);case ZetherAuditorOf_Recipient() when recipient != null:
+return recipient(_that);case ZetherAuditorOf_Listed() when listed != null:
+return listed(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  sender,TResult Function()?  recipient,TResult Function( String ua)?  listed,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case ZetherAuditorOf_Sender() when sender != null:
+return sender();case ZetherAuditorOf_Recipient() when recipient != null:
+return recipient();case ZetherAuditorOf_Listed() when listed != null:
+return listed(_that.ua);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  sender,required TResult Function()  recipient,required TResult Function( String ua)  listed,}) {final _that = this;
+switch (_that) {
+case ZetherAuditorOf_Sender():
+return sender();case ZetherAuditorOf_Recipient():
+return recipient();case ZetherAuditorOf_Listed():
+return listed(_that.ua);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  sender,TResult? Function()?  recipient,TResult? Function( String ua)?  listed,}) {final _that = this;
+switch (_that) {
+case ZetherAuditorOf_Sender() when sender != null:
+return sender();case ZetherAuditorOf_Recipient() when recipient != null:
+return recipient();case ZetherAuditorOf_Listed() when listed != null:
+return listed(_that.ua);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class ZetherAuditorOf_Sender extends ZetherAuditorOf {
+  const ZetherAuditorOf_Sender(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditorOf_Sender);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditorOf.sender()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ZetherAuditorOf_Recipient extends ZetherAuditorOf {
+  const ZetherAuditorOf_Recipient(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditorOf_Recipient);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherAuditorOf.recipient()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ZetherAuditorOf_Listed extends ZetherAuditorOf {
+  const ZetherAuditorOf_Listed({required this.ua}): super._();
+  
+
+ final  String ua;
+
+/// Create a copy of ZetherAuditorOf
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ZetherAuditorOf_ListedCopyWith<ZetherAuditorOf_Listed> get copyWith => _$ZetherAuditorOf_ListedCopyWithImpl<ZetherAuditorOf_Listed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherAuditorOf_Listed&&(identical(other.ua, ua) || other.ua == ua));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,ua);
+}
+
+@override
+String toString() {
+    return 'ZetherAuditorOf.listed(ua: $ua)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ZetherAuditorOf_ListedCopyWith<$Res> implements $ZetherAuditorOfCopyWith<$Res> {
+  factory $ZetherAuditorOf_ListedCopyWith(ZetherAuditorOf_Listed value, $Res Function(ZetherAuditorOf_Listed) _then) = _$ZetherAuditorOf_ListedCopyWithImpl;
+@useResult
+$Res call({
+ String ua
+});
+
+
+
+
+}
+/// @nodoc
+class _$ZetherAuditorOf_ListedCopyWithImpl<$Res>
+    implements $ZetherAuditorOf_ListedCopyWith<$Res> {
+  _$ZetherAuditorOf_ListedCopyWithImpl(this._self, this._then);
+
+  final ZetherAuditorOf_Listed _self;
+  final $Res Function(ZetherAuditorOf_Listed) _then;
+
+/// Create a copy of ZetherAuditorOf
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? ua = null,}) {
+  return _then(ZetherAuditorOf_Listed(
+ua: null == ua ? _self.ua : ua // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$ZetherTaxPay {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherTaxPay);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'ZetherTaxPay()';
+}
+
+
+}
+
+/// @nodoc
+class $ZetherTaxPayCopyWith<$Res>  {
+$ZetherTaxPayCopyWith(ZetherTaxPay _, $Res Function(ZetherTaxPay) __);
+}
+
+
+/// Adds pattern-matching-related methods to [ZetherTaxPay].
+extension ZetherTaxPayPatterns on ZetherTaxPay {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ZetherTaxPay_Amounts value)?  amounts,TResult Function( ZetherTaxPay_Invoice value)?  invoice,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case ZetherTaxPay_Amounts() when amounts != null:
+return amounts(_that);case ZetherTaxPay_Invoice() when invoice != null:
 return invoice(_that);case _:
   return orElse();
 
@@ -79,11 +377,11 @@ return invoice(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PqzTaxPay_Amounts value)  amounts,required TResult Function( PqzTaxPay_Invoice value)  invoice,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ZetherTaxPay_Amounts value)  amounts,required TResult Function( ZetherTaxPay_Invoice value)  invoice,}){
 final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts():
-return amounts(_that);case PqzTaxPay_Invoice():
+case ZetherTaxPay_Amounts():
+return amounts(_that);case ZetherTaxPay_Invoice():
 return invoice(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -98,11 +396,11 @@ return invoice(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PqzTaxPay_Amounts value)?  amounts,TResult? Function( PqzTaxPay_Invoice value)?  invoice,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ZetherTaxPay_Amounts value)?  amounts,TResult? Function( ZetherTaxPay_Invoice value)?  invoice,}){
 final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts() when amounts != null:
-return amounts(_that);case PqzTaxPay_Invoice() when invoice != null:
+case ZetherTaxPay_Amounts() when amounts != null:
+return amounts(_that);case ZetherTaxPay_Invoice() when invoice != null:
 return invoice(_that);case _:
   return null;
 
@@ -122,8 +420,8 @@ return invoice(_that);case _:
 
 @optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts() when amounts != null:
-return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
+case ZetherTaxPay_Amounts() when amounts != null:
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice() when invoice != null:
 return invoice(_that.invoice,_that.choice);case _:
   return orElse();
 
@@ -144,8 +442,8 @@ return invoice(_that.invoice,_that.choice);case _:
 
 @optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( TaxInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts():
-return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice():
+case ZetherTaxPay_Amounts():
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice():
 return invoice(_that.invoice,_that.choice);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -162,8 +460,8 @@ return invoice(_that.invoice,_that.choice);}
 
 @optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
 switch (_that) {
-case PqzTaxPay_Amounts() when amounts != null:
-return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
+case ZetherTaxPay_Amounts() when amounts != null:
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case ZetherTaxPay_Invoice() when invoice != null:
 return invoice(_that.invoice,_that.choice);case _:
   return null;
 
@@ -175,8 +473,8 @@ return invoice(_that.invoice,_that.choice);case _:
 /// @nodoc
 
 
-class PqzTaxPay_Amounts extends PqzTaxPay {
-  const PqzTaxPay_Amounts({required this.payee, required this.net, required this.tax, required this.class_}): super._();
+class ZetherTaxPay_Amounts extends ZetherTaxPay {
+  const ZetherTaxPay_Amounts({required this.payee, required this.net, required this.tax, required this.class_}): super._();
   
 
  final  String payee;
@@ -184,17 +482,17 @@ class PqzTaxPay_Amounts extends PqzTaxPay {
  final  String tax;
  final  int class_;
 
-/// Create a copy of PqzTaxPay
+/// Create a copy of ZetherTaxPay
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$PqzTaxPay_AmountsCopyWith<PqzTaxPay_Amounts> get copyWith => _$PqzTaxPay_AmountsCopyWithImpl<PqzTaxPay_Amounts>(this, _$identity);
+$ZetherTaxPay_AmountsCopyWith<ZetherTaxPay_Amounts> get copyWith => _$ZetherTaxPay_AmountsCopyWithImpl<ZetherTaxPay_Amounts>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay_Amounts&&(identical(other.payee, payee) || other.payee == payee)&&(identical(other.net, net) || other.net == net)&&(identical(other.tax, tax) || other.tax == tax)&&(identical(other.class_, class_) || other.class_ == class_));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherTaxPay_Amounts&&(identical(other.payee, payee) || other.payee == payee)&&(identical(other.net, net) || other.net == net)&&(identical(other.tax, tax) || other.tax == tax)&&(identical(other.class_, class_) || other.class_ == class_));
 }
 
 
@@ -205,15 +503,15 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'PqzTaxPay.amounts(payee: $payee, net: $net, tax: $tax, class_: $class_)';
+    return 'ZetherTaxPay.amounts(payee: $payee, net: $net, tax: $tax, class_: $class_)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $PqzTaxPay_AmountsCopyWith<$Res> implements $PqzTaxPayCopyWith<$Res> {
-  factory $PqzTaxPay_AmountsCopyWith(PqzTaxPay_Amounts value, $Res Function(PqzTaxPay_Amounts) _then) = _$PqzTaxPay_AmountsCopyWithImpl;
+abstract mixin class $ZetherTaxPay_AmountsCopyWith<$Res> implements $ZetherTaxPayCopyWith<$Res> {
+  factory $ZetherTaxPay_AmountsCopyWith(ZetherTaxPay_Amounts value, $Res Function(ZetherTaxPay_Amounts) _then) = _$ZetherTaxPay_AmountsCopyWithImpl;
 @useResult
 $Res call({
  String payee, String net, String tax, int class_
@@ -224,17 +522,17 @@ $Res call({
 
 }
 /// @nodoc
-class _$PqzTaxPay_AmountsCopyWithImpl<$Res>
-    implements $PqzTaxPay_AmountsCopyWith<$Res> {
-  _$PqzTaxPay_AmountsCopyWithImpl(this._self, this._then);
+class _$ZetherTaxPay_AmountsCopyWithImpl<$Res>
+    implements $ZetherTaxPay_AmountsCopyWith<$Res> {
+  _$ZetherTaxPay_AmountsCopyWithImpl(this._self, this._then);
 
-  final PqzTaxPay_Amounts _self;
-  final $Res Function(PqzTaxPay_Amounts) _then;
+  final ZetherTaxPay_Amounts _self;
+  final $Res Function(ZetherTaxPay_Amounts) _then;
 
-/// Create a copy of PqzTaxPay
+/// Create a copy of ZetherTaxPay
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') $Res call({Object? payee = null,Object? net = null,Object? tax = null,Object? class_ = null,}) {
-  return _then(PqzTaxPay_Amounts(
+  return _then(ZetherTaxPay_Amounts(
 payee: null == payee ? _self.payee : payee // ignore: cast_nullable_to_non_nullable
 as String,net: null == net ? _self.net : net // ignore: cast_nullable_to_non_nullable
 as String,tax: null == tax ? _self.tax : tax // ignore: cast_nullable_to_non_nullable
@@ -249,24 +547,24 @@ as int,
 /// @nodoc
 
 
-class PqzTaxPay_Invoice extends PqzTaxPay {
-  const PqzTaxPay_Invoice({required this.invoice, required this.choice}): super._();
+class ZetherTaxPay_Invoice extends ZetherTaxPay {
+  const ZetherTaxPay_Invoice({required this.invoice, required this.choice}): super._();
   
 
  final  TaxInvoice invoice;
  final  InvoiceChoice choice;
 
-/// Create a copy of PqzTaxPay
+/// Create a copy of ZetherTaxPay
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$PqzTaxPay_InvoiceCopyWith<PqzTaxPay_Invoice> get copyWith => _$PqzTaxPay_InvoiceCopyWithImpl<PqzTaxPay_Invoice>(this, _$identity);
+$ZetherTaxPay_InvoiceCopyWith<ZetherTaxPay_Invoice> get copyWith => _$ZetherTaxPay_InvoiceCopyWithImpl<ZetherTaxPay_Invoice>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay_Invoice&&(identical(other.invoice, invoice) || other.invoice == invoice)&&(identical(other.choice, choice) || other.choice == choice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ZetherTaxPay_Invoice&&(identical(other.invoice, invoice) || other.invoice == invoice)&&(identical(other.choice, choice) || other.choice == choice));
 }
 
 
@@ -277,15 +575,15 @@ int get hashCode {
 
 @override
 String toString() {
-    return 'PqzTaxPay.invoice(invoice: $invoice, choice: $choice)';
+    return 'ZetherTaxPay.invoice(invoice: $invoice, choice: $choice)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $PqzTaxPay_InvoiceCopyWith<$Res> implements $PqzTaxPayCopyWith<$Res> {
-  factory $PqzTaxPay_InvoiceCopyWith(PqzTaxPay_Invoice value, $Res Function(PqzTaxPay_Invoice) _then) = _$PqzTaxPay_InvoiceCopyWithImpl;
+abstract mixin class $ZetherTaxPay_InvoiceCopyWith<$Res> implements $ZetherTaxPayCopyWith<$Res> {
+  factory $ZetherTaxPay_InvoiceCopyWith(ZetherTaxPay_Invoice value, $Res Function(ZetherTaxPay_Invoice) _then) = _$ZetherTaxPay_InvoiceCopyWithImpl;
 @useResult
 $Res call({
  TaxInvoice invoice, InvoiceChoice choice
@@ -296,17 +594,17 @@ $Res call({
 
 }
 /// @nodoc
-class _$PqzTaxPay_InvoiceCopyWithImpl<$Res>
-    implements $PqzTaxPay_InvoiceCopyWith<$Res> {
-  _$PqzTaxPay_InvoiceCopyWithImpl(this._self, this._then);
+class _$ZetherTaxPay_InvoiceCopyWithImpl<$Res>
+    implements $ZetherTaxPay_InvoiceCopyWith<$Res> {
+  _$ZetherTaxPay_InvoiceCopyWithImpl(this._self, this._then);
 
-  final PqzTaxPay_Invoice _self;
-  final $Res Function(PqzTaxPay_Invoice) _then;
+  final ZetherTaxPay_Invoice _self;
+  final $Res Function(ZetherTaxPay_Invoice) _then;
 
-/// Create a copy of PqzTaxPay
+/// Create a copy of ZetherTaxPay
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') $Res call({Object? invoice = null,Object? choice = null,}) {
-  return _then(PqzTaxPay_Invoice(
+  return _then(ZetherTaxPay_Invoice(
 invoice: null == invoice ? _self.invoice : invoice // ignore: cast_nullable_to_non_nullable
 as TaxInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
 as InvoiceChoice,

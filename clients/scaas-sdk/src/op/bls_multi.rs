@@ -265,6 +265,7 @@ impl Op {
             prepared,
             quote,
             super::submit::Signing::BlsMulti(parts, surplus),
+            None,
         )
         .await
     }

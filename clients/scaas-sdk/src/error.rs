@@ -274,6 +274,14 @@ own_codes! {
     /// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
     ProofNotValid,
     HandoffMismatch,
+    /// The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+    AuditorNotListed,
+    /// The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+    /// transfer resolve to several: refused before anything is proven.
+    AuditorNotAssigned,
+    /// The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+    /// nonce; `Op::state` of its attempts gives the landing.
+    PaymentLanded,
     /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
     /// (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
     /// `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
@@ -294,6 +302,20 @@ own_codes! {
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
     NoFreeRelayer,
+    /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+    TaxRefusalStands,
+    /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+    RollOverNeeded,
+    /// a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+    /// pages is read and nothing is shown of it (ZPX-0012)
+    PoolReleaseUnsupported,
+    /// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+    /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+    /// confirmation of the dedications the UA's
+    PoolIndexRefused,
+    /// The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+    /// took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+    PaymentNonceSpent,
     /// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
     /// UA's own current record at the token's scope
     PayoutBundleNotCurrent,

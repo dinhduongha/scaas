@@ -193,8 +193,8 @@ impl Vault {
             .await
     }
 
-    /// Locks the seed (and its hidden sets): every handle revoked, new calls refused at once; the hidden sets' operations not yet
-    /// terminal come back (none are followed in memory before plan T10).
+    /// Locks the seed (and its hidden sets), or the one hidden set of that `SessionSet::id`: every handle revoked, new calls
+    /// refused at once; the hidden sets' operations not yet terminal come back (a pool withdraw's; a sent one may still land).
     pub async fn lock(&self, seed: String) -> Vec<String> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -341,25 +341,38 @@ impl Sdk {
         out
     }
 
-    /// Takes the seed and its hidden sets out of the session first (new calls are `WalletLocked` at once), then locks their
-    /// wallets (waiting for leases in flight) off the async workers.
+    /// Takes the seed and its hidden sets, or the one hidden set named by its own id, out of the session first (new calls are
+    /// `WalletLocked` at once), then locks their wallets (waiting for leases in flight) off the async workers. The ids of the
+    /// hidden sets' operations no chain fact has ended: their rows are gone with the session, a sent one may still land
+    /// (CLI-SDK-0004).
     pub(crate) async fn lock_seed(&self, seed: &str) -> Vec<String> {
         let main = self
             .open
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(seed);
-        let hidden: Vec<Arc<OpenSeed>> = {
+        let (hidden, left): (Vec<Arc<OpenSeed>>, Vec<String>) = {
             let mut h = self.hidden.lock().unwrap_or_else(PoisonError::into_inner);
             let ids: Vec<String> = h
                 .iter()
-                .filter(|(_, (p, _))| p == seed)
+                .filter(|(k, (p, _))| p == seed || k.as_str() == seed)
                 .map(|(k, _)| k.clone())
                 .collect();
-            ids.iter()
-                .filter_map(|k| h.remove(k))
-                .map(|(_, w)| w)
-                .collect()
+            #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
+            let left = ids
+                .iter()
+                .flat_map(|k| crate::op::state::abandon(self, k))
+                .collect();
+            // a build without operations
+            #[cfg(not(any(feature = "evm", feature = "soroban", feature = "user-profile")))]
+            let left = vec![];
+            // ZAP-0078: a hidden set's pool items are the session's alone, dropped with it
+            #[cfg(feature = "zether-anon")]
+            for k in &ids {
+                crate::confidential::pool_store::drop_session(self, k);
+            }
+            let taken = ids.iter().filter_map(|k| h.remove(k)).map(|(_, w)| w);
+            (taken.collect(), left)
         };
         let had_hidden = !hidden.is_empty();
         let locked = main.is_some();
@@ -369,13 +382,14 @@ impl Sdk {
         #[cfg(target_arch = "wasm32")]
         all.iter().for_each(|s| s.wallet.lock());
         if had_hidden {
-            self.emit(Event::HiddenOpsAbandoned { count: 0 });
+            let count = u32::try_from(left.len()).unwrap_or(u32::MAX);
+            self.emit(Event::HiddenOpsAbandoned { count });
         }
         if locked {
             self.emit(Event::SeedLocked {
                 seed: seed.to_owned(),
             });
         }
-        vec![]
+        left
     }
 }

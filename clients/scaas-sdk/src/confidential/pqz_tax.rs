@@ -200,11 +200,7 @@ fn changed(row: &state::Row) -> bool {
     let Some(why) = row.refusal.as_deref() else {
         return false;
     };
-    CHANGED.iter().any(|e| {
-        let name = e.split('(').next().unwrap_or(e);
-        let id = scaas_ua::keccak256(e.as_bytes());
-        why.contains(name) || why.contains(&hex(id.get(..4).unwrap_or_default()))
-    })
+    CHANGED.iter().any(|e| crate::op::rebuild::names(why, e))
 }
 
 impl super::Confidential {

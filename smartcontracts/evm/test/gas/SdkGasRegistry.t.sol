@@ -196,9 +196,35 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
                 );
             }
         }
-        _row(_k(_ua(kind), entry, "fresh", "vector"), _registerCd(kind, k, _none(), pop, ""), _worst(kind));
+        if (kind == UAKinds.WEBAUTHN_P256) {
+            // the PoP is stored: the bytes of the longest assertion, not of the vector's
+            uint256 c = vm.snapshotState();
+            (uint256 real,) = _run(_registerCd(kind, k, _none(), pop, ""));
+            vm.revertToState(c);
+            vm.mockCall(reg.verifierOf(kind), bytes(""), abi.encode(uint256(1)));
+            (uint256 bare,) = _run(_registerCd(kind, k, _none(), pop, ""));
+            vm.revertToState(c);
+            _row(
+                _k(_ua(kind), entry, "fresh", "vector"),
+                _registerCd(kind, k, _none(), _longest(kind, pop), ""),
+                real - bare + _worst(kind)
+            );
+            vm.clearMockedCalls();
+        } else {
+            _row(_k(_ua(kind), entry, "fresh", "vector"), _registerCd(kind, k, _none(), pop, ""), _worst(kind));
+        }
         assertTrue(reg.isRegistered(UAKinds.uaOf(kind, k)), "registered");
         vm.revertToState(s);
+    }
+
+    /// A signature of the kind's longest length: a passkey's assertion at ua-rs's cap (`signature_len`, 1,248 bytes), any other
+    /// kind's own fixed length.
+    function _longest(uint16 kind, bytes memory sig) internal pure returns (bytes memory b) {
+        if (kind != UAKinds.WEBAUTHN_P256) return sig;
+        b = new bytes(1_248);
+        for (uint256 i; i < b.length; ++i) {
+            b[i] = 0xa5;
+        }
     }
 
     // ------------------------------------------------------------------ the rows
@@ -381,6 +407,112 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
             assertEq(reg.paymentKemCount(ua, n), 1, "the entry published");
         }
         vm.revertToState(s);
+    }
+
+    // ----- by the holder's kind: the signature kept beside the key, and its check, are the holder's -----
+
+    struct Holder {
+        uint16 kind;
+        bytes k;
+        bytes pop;
+        bytes32 ua;
+        /// what its real check costs in a registration, its forced worst case included
+        uint256 verify;
+        IUARegistry.KemKey kem;
+        IUARegistry.UASig sig;
+    }
+
+    /// `payment-kem-<kind>` `setPaymentKemKey` (a first version, families 1 and 2), `payment-kem-one-<kind>` and
+    /// `payment-kem-two-<kind>` `register` (what one entry and two add to that kind's registration), for every signing kind:
+    /// the call with the verifier answering at no cost and a signature of the kind's longest length, plus the kind's real
+    /// check as its vector registration measures it (less the same one on the free verifier) and its forced worst case
+    /// (`_worst`), once a signature checked. `kem-<kind>` `setKemKey` of version 1 (a chat KEM key, where the kind holds one) the same way.
+    function test_gas_paymentKem_byKind() public {
+        string memory sj = vm.readFile("../vectors/ua/signatures.json");
+        IUARegistry.KemKey memory kem = this.sgKem("mldsa87");
+        uint256 rows;
+        for (uint256 i; vm.keyExistsJson(sj, string.concat(".derived[", vm.toString(i), "]")); ++i) {
+            rows += _payKemKind(sj, string.concat(".derived[", vm.toString(i), "]."), kem);
+        }
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        for (uint256 i; vm.keyExistsJson(pj, string.concat(".kinds[", vm.toString(i), "]")); ++i) {
+            rows += _payKemKind(pj, string.concat(".kinds[", vm.toString(i), "]."), kem);
+        }
+        assertEq(rows, 16, "0x0100 - 0x0108, 0x0141, 0x0130 - 0x0135");
+    }
+
+    function _payKemKind(string memory j, string memory at, IUARegistry.KemKey memory kem) internal returns (uint256) {
+        Holder memory h;
+        h.kind = uint16(vm.parseJsonUint(j, string.concat(at, "kind")));
+        if (h.kind > 0x0108 && h.kind < 0x0130) return 0;
+        h.k = vm.parseJsonBytes(j, string.concat(at, "keyData"));
+        h.pop = vm.parseJsonBytes(j, string.concat(at, "pop.sig"));
+        (h.ua, h.kem, h.sig.signature) = (UAKinds.uaOf(h.kind, h.k), kem, _longest(h.kind, h.pop));
+        uint256 s = vm.snapshotState();
+        if (h.kind == UAKinds.MLDSA44 || h.kind == UAKinds.MLDSA65) {
+            for (uint256 p; p < PqUA.mldsaParts(h.kind); ++p) {
+                reg.cacheExpandedKey(h.kind, h.k, p);
+            }
+        }
+        uint256 c = vm.snapshotState();
+        bytes memory cd = _registerCd(h.kind, h.k, _none(), h.pop, "");
+        (uint256 real,) = _run(cd);
+        vm.revertToState(c);
+        vm.mockCall(reg.verifierOf(h.kind), bytes(""), abi.encode(uint256(1)));
+        (uint256 r0, uint256 s0) = _run(cd);
+        assertGt(real, r0, "the check costs");
+        h.verify = real - r0 + _worst(h.kind);
+        uint256 held = vm.snapshotState();
+        for (uint8 f = 1; f <= 2; ++f) {
+            _row(
+                _k(
+                    string.concat("payment-kem-", _hex4(h.kind)),
+                    "setPaymentKemKey",
+                    "fresh",
+                    string.concat("family", vm.toString(f))
+                ),
+                abi.encodeCall(IUARegistry.setPaymentKemKey, (h.ua, f, 1, h.kem, h.sig)),
+                h.verify
+            );
+            assertEq(reg.paymentKemCount(h.ua, f), 1, "published");
+            vm.revertToState(held);
+        }
+        if (h.kind >= 0x0130 && h.kind <= 0x0135 && h.kind != UAKinds.SLHDSA128S) {
+            // a chat KEM key's rotation (version 1): the same record, signed and stored alike
+            _row(
+                _k(string.concat("kem-", _hex4(h.kind)), "setKemKey", "fresh", "version1"),
+                abi.encodeCall(IUARegistry.setKemKey, (h.ua, 1, h.kem, h.sig)),
+                h.verify
+            );
+        }
+        for (uint8 n = 1; n <= 2; ++n) {
+            vm.revertToState(c);
+            _payKemEntries(h, n, r0, s0);
+        }
+        vm.clearMockedCalls();
+        vm.revertToState(s);
+        return 1;
+    }
+
+    /// `n` entries of `h` in its registration, less that registration without one (`r0`, `s0`).
+    function _payKemEntries(Holder memory h, uint8 n, uint256 r0, uint256 s0) internal {
+        IUARegistry.UAAttrs memory a;
+        a.paymentKems = new IUARegistry.UAPaymentKemAttr[](n);
+        for (uint8 f = 1; f <= n; ++f) {
+            a.paymentKems[f - 1] = IUARegistry.UAPaymentKemAttr(f, 1, h.kem, h.sig);
+        }
+        (uint256 r1, uint256 s1) = _run(_registerCd(h.kind, h.k, a, h.pop, ""));
+        assertEq(reg.paymentKemCount(h.ua, n), 1, "the entry published");
+        _pinSplit(
+            _k(
+                string.concat(n == 1 ? "payment-kem-one-" : "payment-kem-two-", _hex4(h.kind)),
+                "register",
+                "fresh",
+                "vector"
+            ),
+            r1 - r0 + n * h.verify,
+            s1 - s0
+        );
     }
 
     function test_gas_setPaymentKemKey_family1() public {
@@ -585,6 +717,115 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         _line("msig", "registerMsig", "native", g[0]);
         _line("msig", "acceptMembership", "native", g[1]);
         _line("msig", "updateMsig", "native", g[2]);
+    }
+
+    // ----- an `msig` slot that is an `msig` itself -----
+
+    uint256 internal constant SG_NATIVE = 0x5200;
+
+    /// The `msig` of 16 EOA members (threshold 16), registered, every slot accepted: the largest inner signature by count.
+    function _inner16() internal returns (bytes32 ua, bytes memory d, uint256[] memory sk) {
+        (d, sk) = _eoaMsig(16);
+        ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        (bool ok,) = address(reg).call(_registerMsigCd(d));
+        assertTrue(ok, "the inner msig");
+        for (uint256 j; j < 16; ++j) {
+            reg.acceptMembership(ua, _acceptEoaSig(d, sk[j]));
+        }
+    }
+
+    /// Slot `i` signed over `typed`: by `SG_NATIVE`, or (`sk` given) by the inner `msig`'s 16 members, its version tag empty.
+    function _slot(uint16 i, bytes32 typed, uint256[] memory sk)
+        internal
+        pure
+        returns (IUARegistry.MemberSig memory m)
+    {
+        m.index = i;
+        if (sk.length == 0) {
+            m.sig = _ecdsa(SG_NATIVE, typed);
+            return m;
+        }
+        m.members = new IUARegistry.InnerSig[](sk.length);
+        for (uint256 j; j < sk.length; ++j) {
+            m.members[j] = IUARegistry.InnerSig(uint16(j), _ecdsa(sk[j], typed));
+        }
+    }
+
+    /// The three writes of a 2-of-2 whose second member is `m`, signed by `sk` ([`_slot`]): `registerMsig` beside an
+    /// ML-DSA-87 member (a PoP is taken from a PQ-eligible `msig` alone), `acceptMembership` of `m`'s slot and `updateMsig`
+    /// signed by both slots beside an EOA.
+    function _msigWith(Member memory m, uint256[] memory sk, bytes32 pq)
+        internal
+        returns (uint256[3] memory r, uint256[3] memory s)
+    {
+        uint256 snap = vm.snapshotState();
+        (r[0], s[0]) = _run(_popCd(m, sk, pq));
+        vm.revertToState(snap);
+        Member[] memory two = new Member[](2);
+        (two[0], two[1]) = (Member(UAKinds.EVM_EOA, _pad(vm.addr(0x5201)), 1), m);
+        bytes memory d = _msigKey(2, two);
+        (bool ok,) = address(reg).call(_registerMsigCd(d));
+        assertTrue(ok, "the outer msig");
+        reg.acceptMembership(UAKinds.uaOf(UAKinds.MSIG, d), _acceptEoaSig(d, 0x5201));
+        (r[1], s[1]) = _run(_innerAcceptCd(d, m.id, sk));
+        (r[2], s[2]) = _run(_innerUpdateCd(d, m.id, sk));
+        vm.revertToState(snap);
+    }
+
+    function _innerAcceptCd(bytes memory d, bytes32 id, uint256[] memory sk) internal pure returns (bytes memory) {
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        IUARegistry.MemberSig memory m = _slot(_indexOf(d, id), UAKinds.membershipDigest(ua, id), sk);
+        return abi.encodeCall(IUARegistry.acceptMembership, (ua, m));
+    }
+
+    function _innerUpdateCd(bytes memory d, bytes32 id, uint256[] memory sk) internal view returns (bytes memory) {
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        IUARegistry.MsigStructure memory st = reg.msigOf(ua);
+        uint64 until = uint64(block.number + 100);
+        bytes32 typed = UAKinds.msigUpdateDigest(ua, chainUidA, address(reg), 1, st, 3, until);
+        IUARegistry.MemberSig[] memory sigs = new IUARegistry.MemberSig[](2);
+        uint16 i = _indexOf(d, id);
+        sigs[i] = _slot(i, typed, sk);
+        (sigs[1 - i].index, sigs[1 - i].sig) = (1 - i, _ecdsa(0x5201, typed));
+        return abi.encodeCall(IUARegistry.updateMsig, (ua, uint64(1), st, 3, until, sigs, chainUidA));
+    }
+
+    function _popCd(Member memory m, uint256[] memory sk, bytes32 pq) internal view returns (bytes memory) {
+        Member[] memory two = new Member[](2);
+        (two[0], two[1]) = (Member(UAKinds.MLDSA87, pq, 1), m);
+        bytes memory d = _msigKey(2, two);
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        bytes32 rd = UAKinds.registrationDigest(ua, UAKinds.MSIG, 0, UAKinds.kemRecordHash(ua, 0, ""), 0);
+        uint16 i = _indexOf(d, m.id);
+        IUARegistry.MemberSig[] memory pop = new IUARegistry.MemberSig[](2);
+        pop[i] = _slot(i, rd, sk);
+        (pop[1 - i].index, pop[1 - i].sig) = (1 - i, new bytes(4_627)); // the stand-in answers any
+        return abi.encodeCall(IUARegistry.registerMsig, (UACall.structure(d), _none(), pop, bytes("")));
+    }
+
+    /// `msig-inner` `registerMsig` / `acceptMembership` / `updateMsig`: what a signing slot that is an `msig` adds over the same
+    /// slot held by an EOA, its 16 members (the most the SDK quotes) EOAs all signing. A derived member's own check is its verify
+    /// row's, added by the SDK.
+    function test_sdkGas_msigInner() public {
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        bytes32 pq = UACall.register(
+            reg,
+            UAKinds.MLDSA87,
+            vm.parseJsonBytes(pj, ".kinds[4].keyData"),
+            _none(),
+            vm.parseJsonBytes(pj, ".kinds[4].pop.sig"),
+            ""
+        );
+        (bytes32 inner,, uint256[] memory sk) = _inner16();
+        (uint256[3] memory r0, uint256[3] memory s0) =
+            _msigWith(Member(UAKinds.EVM_EOA, _pad(vm.addr(SG_NATIVE)), 1), new uint256[](0), pq);
+        (uint256[3] memory r1, uint256[3] memory s1) = _msigWith(Member(UAKinds.MSIG, inner, 1), sk, pq);
+        string[3] memory e = ["registerMsig", "acceptMembership", "updateMsig"];
+        for (uint256 i; i < 3; ++i) {
+            assertGt(r1[i], r0[i], "the inner check costs");
+            assertGe(s1[i], s0[i], "state");
+            _pinSplit(_k("msig-inner", e[i], "fresh", "native16"), r1[i] - r0[i], s1[i] - s0[i]);
+        }
     }
 
     /// `updateMsig` of `ua` to its own structure, every slot enabled, version 1, signed by every slot (`sk` by slot) over the

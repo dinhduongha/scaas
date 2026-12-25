@@ -1,0 +1,8 @@
+# T6 mutants at commit 0ee1d5c6d (name | outcome | test)
+flag-not-checked-before-the-proof | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_auditor_named_by_the_sender
+default-flag-1 | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_auditor_named_by_the_sender
+fresh-nonce-after-spent | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_payment_rebuilt_on_its_nonce_only
+recipients-of-two-auditors | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_multi_one_transfer_per_auditor
+decoys-of-another-auditor | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_multi_one_transfer_per_auditor
+key-not-the-listed-uas | killed | ../../scripts/capped cargo test --locked --features zether,admin --test confidential -- --exact zether_auditor_named_by_the_sender
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

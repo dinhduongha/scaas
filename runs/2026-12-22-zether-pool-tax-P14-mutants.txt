@@ -1,0 +1,7 @@
+# P14 mutants at commit 012060931 (name | outcome | test)
+the-link-left-out-of-the-price | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_payment_at_the_boundary
+a-legs-range-proof-left-out | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_cap_read
+the-links-column-left-out | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_cap_read
+the-form-alone | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_payment_at_the_boundary
+a-limits-refusal-is-no-news | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::pay::zpool_tax_fit_retry_after_rollover
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

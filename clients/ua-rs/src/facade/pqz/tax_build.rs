@@ -8,7 +8,8 @@ use super::opening::Sender;
 use super::tax_read::{Checked, Party, KEM_FAMILY};
 use super::*;
 use crate::facade::pqz_sealer::build_tax;
-use crate::pay::{meta_pay_id_v3, PayMeta};
+use crate::facade::tax_read::{PayReference, SealTo, TaxPayment};
+use crate::pay::meta_pay_id_v3;
 use crate::pqz3k::{opening_memo_hash, single_key_of, Refused};
 use crate::tax::{payment_class, FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxedAmounts};
 use crate::ua_portable::UASig;
@@ -18,50 +19,6 @@ use crate::wallet::{
 use pqz_ffi::stmt::tax::{parse_tax, Tax, TaxBlock, TAX_BLOCK_BYTES};
 use pqz_ffi::stmt::HEADER_BYTES;
 use pqz_ffi::tax as core_tax;
-
-/// The payment's reference: the block's `payId` and who can read the `payNo` it commits to.
-#[derive(Clone, PartialEq, Eq)]
-pub enum PayReference {
-    /// No reference: `payId` 0.
-    None,
-    /// `payId` of a `PayMeta` the payer hands over off chain.
-    HandedOver { pay_id: Word },
-    /// `meta`'s `salt ‖ payNo`, sealed in the payment.
-    Sealed { meta: PayMeta, to: SealTo },
-}
-
-/// Who reads a sealed reference. On a token with the opening only [`Self::PaymentGroup`]; on any other only an envelope.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SealTo {
-    /// The payee, the tax account's holder and the auditor: one ciphertext for all of them.
-    PaymentGroup,
-    /// An envelope to the payee.
-    Payee,
-    /// An envelope to the payee and one to the tax account.
-    PayeeAndTaxAccount,
-}
-
-/// A hidden fee: who is paid it (a relayer's UA, as the relayer named it) and how much. An amount of 0 is no fee leg.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub struct HiddenFee {
-    pub payee: Word,
-    pub amount: u128,
-}
-
-/// The payment a buyer asks for, in shielded units. The tax account, the auditor and the terms are the read's, never the caller's.
-#[derive(Clone, PartialEq, Eq)]
-pub struct TaxPayment {
-    pub payee: Word,
-    pub net: u128,
-    pub tax: u128,
-    /// The tax the seller's invoice states, and the class the buyer named, if any.
-    pub stated: StatedTax,
-    pub class: Option<u8>,
-    pub hidden_fee: Option<HiddenFee>,
-    /// Where the token leaves the auditor's copy to the payer: whether to give it.
-    pub audited: bool,
-    pub reference: PayReference,
-}
 
 /// Everything of a payment that is decided before the sender's key is used: a taxed payment's and a taxed pool payout's
 /// (`super::super::pqz_pool`).

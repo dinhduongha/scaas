@@ -343,7 +343,7 @@ static void commands_are_the_facade_list() {
             FAIL("doors " + c.dump());
     }
     EQ(got, names, "the list");
-    EQ(names.size(), 53, "count");
+    EQ(names.size(), 54, "count");
 }
 
 static void refusals_at_the_door() {
@@ -951,9 +951,9 @@ static void custody_rows() {
         json asked;
         int role = r["role"].get<int>();
         if (role == 1) {
-            asked = {{"deposit", {{"digest", r["asked"]}, {"payee", r["payee"]}}}};
+            asked = {{"deposit", merge(r["record"], {{"payee", r["payee"]}})}};
         } else if (role == 2) {
-            asked = {{"kemRecord", {{"digest", r["asked"]}}}};
+            asked = {{"kemRecord", r["record"]}};
         } else {
             json req = nullptr;
             for (auto &[k, q] : sc["requests"].items())

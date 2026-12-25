@@ -468,16 +468,16 @@ public class Account implements AutoCloseable, AccountInterface {
 
   
     @Override
-    public java.util.concurrent.CompletableFuture<java.util.List<RegistryWrite>> prepareRegister(Register req){
-        return prepareRegister(req, java.util.concurrent.ForkJoinPool.commonPool());
-    }public java.util.concurrent.CompletableFuture<java.util.List<RegistryWrite>> prepareRegister(Register req, java.util.concurrent.Executor uniffiExecutor
+    public java.util.concurrent.CompletableFuture<java.util.List<RegistryWrite>> prepareRegister(UnsignedRegistration reviewed){
+        return prepareRegister(reviewed, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.util.List<RegistryWrite>> prepareRegister(UnsignedRegistration reviewed, java.util.concurrent.Executor uniffiExecutor
     ){
         return UniffiAsyncHelpers.uniffiRustCallAsync(
         uniffiExecutor,
         callWithHandle(uniffiHandle -> {
             return UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_register(
                 uniffiHandle,
-                FfiConverterTypeRegister.INSTANCE.lower(req)
+                FfiConverterTypeUnsignedRegistration.INSTANCE.lower(reviewed)
             );
         }),
         (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
@@ -772,7 +772,7 @@ public class Account implements AutoCloseable, AccountInterface {
         (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
-        (it) -> FfiConverterTypeSubmitQuote.INSTANCE.lift(it),
+        (it) -> FfiConverterOptionalTypeSubmitQuote.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -869,6 +869,30 @@ public class Account implements AutoCloseable, AccountInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterSequenceTypeAccountInfo.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<UnsignedRegistration> reviewRegister(Register req){
+        return reviewRegister(req, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<UnsignedRegistration> reviewRegister(Register req, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_account_review_register(
+                uniffiHandle,
+                FfiConverterTypeRegister.INSTANCE.lower(req)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // lift function
+        (it) -> FfiConverterTypeUnsignedRegistration.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

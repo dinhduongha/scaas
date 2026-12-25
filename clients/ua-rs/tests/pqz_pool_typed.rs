@@ -25,6 +25,9 @@ use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message, Domain, UAError};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/request_counts.rs"]
+mod request_counts;
+
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 
 fn unlock() {
@@ -1802,6 +1805,28 @@ fn group_kem_version_needs_custody_terms() {
     });
 }
 
+/// PQP-0114 through the JSON door: an `msig` slot and a cosigner sign a request at the token's current count alone.
+#[test]
+fn group_request_at_the_count_alone() {
+    use scaas_ua::facade::pqz_pool::{pqz_pool_call, PqzPoolHandles};
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, false);
+    let (r, _) = request_of(&w, derive_ua(0x0120, &kd, false).unwrap());
+    let index = index_of(&kd, &ua_of(&a));
+    request_counts::at_the_count_alone(&r, &kd, index, |cmd, body| {
+        let slot = cmd == "poolSignGroupRequest";
+        let handles = PqzPoolHandles {
+            signers: if slot { &[&a] } else { &[] },
+            ua: (!slot).then_some(&a),
+            ..PqzPoolHandles::default()
+        };
+        pqz_pool_call(cmd, body, &handles)
+    });
+}
+
 /// X5-6, R3-5: the records [`refused_by_record_routes`] refuses are signed by their checked calls, over the same digests, once
 /// their terms are shown; one shown term changed: refused, nothing signed.
 #[test]
@@ -1816,11 +1841,11 @@ fn checked_calls_sign_the_records_the_routes_refused() {
         };
         assert_eq!(sign_group_kem_record(&r, &other, by).err(), refused);
         let more = RequestShown { k: 2, ..shown };
-        let e = sign_group_request(&q, &q.kem_pk_hash, &more, by).err();
+        let e = sign_group_request(&q, &q.kem_pk_hash, &more, q.seq, by).err();
         assert_eq!((e, c.count()), (refused, 0), "a changed term");
         let s = sign_group_kem_record(&r, &terms, by).unwrap();
         assert!(slot_over(a, &ua, s, &kem.digest().unwrap()), "KEM record");
-        let s = sign_group_request(&q, &q.kem_pk_hash, &shown, by).unwrap();
+        let s = sign_group_request(&q, &q.kem_pk_hash, &shown, q.seq, by).unwrap();
         assert!(slot_over(a, &ua, s, &req.digest().unwrap()), "request");
 
         // the custody attestation of that KEM record, as the member itself (feature-independent of a pool set)
