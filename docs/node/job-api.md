@@ -94,8 +94,8 @@ outer transaction.
 origin.producer, origin.key, origin.generation)`, plus `payload_hash` = SHA-256 of **RFC 8785 (JCS)** of the parsed
 `payload`, **computed by the node** (shared KAT `jcs_kat.json`). Same key + same hash ⇒ `200` with the job's current
 snapshot; different hash ⇒ `409 IDEMPOTENCY_MISMATCH` carrying the existing `uid`; lower generation live ⇒
-`409 PREVIOUS_GENERATION_LIVE` with its `uid`. `generation` increments on operator requeue, or on door A's re-post of a `dead` PQZ debit
-([NODE-JOB-0022](#NODE-JOB-0022)). A cancel by origin may
+`409 PREVIOUS_GENERATION_LIVE` with its `uid`. `generation` increments on operator requeue, or on a door-A post that
+[NODE-JOB-0022](#NODE-JOB-0022) makes a first post (the one rule of that moment). A cancel by origin may
 create a **tombstone** under the key ([NODE-JOB-0007](#NODE-JOB-0007), bounded by [NODE-JOB-0011](#NODE-JOB-0011)). A client
 sends a stable `scope` (e.g. `"<database uuid>:<legal entity id>"`) matching its own unique outbox key. A mismatch
 means "the node holds a job under this key", never "dead".
@@ -136,7 +136,7 @@ means "the node holds a job under this key", never "dead".
 | `origin.scope` | Client-chosen, stable: e.g. `"<database uuid>:<legal entity id>"` |
 | `origin.producer` | Business object type that produced the job (e.g. `payment.request`, `purchase.tender`) |
 | `origin.key` | Natural key of the business event (e.g. the payment `entryRef`, `invoice:42:attempt:1`) |
-| `origin.generation` | `0` initially; `+1` on an operator requeue of a dead job, or on door A's re-post of a `dead` PQZ debit ([NODE-JOB-0022](#NODE-JOB-0022)) |
+| `origin.generation` | `0` initially; `+1` on an operator requeue of a dead job, or on a door-A post that [NODE-JOB-0022](#NODE-JOB-0022) makes a first post |
 | `client_ref` | Echoed in feeds; for the client's own lookup |
 | `kind` | below |
 | `payload.digest` / `op.digest` | Optional; if present must equal the node's digest, never the key. `POST /v1/ops` takes only the families whose node computes the digest (Soroban today; the others `FAMILY_NOT_SUPPORTED`, [gateway.md](gateway.md#routes)) |
@@ -628,7 +628,10 @@ node's, for every consumer. **UNAUDITED.**
   that refusal and inserts nothing; a post while the highest generation's row is live answers `200` with its state
   (the same bytes) or the mismatch (another verdict), as today, and inserts nothing. The door chooses the generation
   (the highest row `dead`: its generation + 1; otherwise that row's) inside the insert's transaction, so two posts
-  at once make one row and the second answers as a post onto a live row. Other kinds keep generation 0. This is new
+  at once make one row and the second answers as a post onto a live row. **The same holds for
+  every door-A pool entry of both designs, signed or not** (Change 2026-12-25; the pool node specs' PQP-0129, PQP-0169,
+  ZAP-0090; SPECIFIED): a pool row `dead` is followed by a first post at the next origin generation, under the id of
+  [gateway.md](gateway.md#pool-door-id). Other kinds keep generation 0. This is new
   door behaviour, built with the durable door; `GET /v1/intents/{intent_id}` answers the highest generation's row.
   A re-post costs a door post (one fill, one simulation, the door's rate limits) and at most one row; one of an
   operation that landed fails the simulation. Pins: a `~gateway` copy whose verdict ran out before its lease on a
@@ -1610,6 +1613,9 @@ replay protection, which [NODE-JOB-0009](#NODE-JOB-0009) already requires of eve
 global (a digest is the intent's identity; a call hash is not). An earlier key `(chain_key, call_hash)` let a tenant
 with `allow_call` hold another tenant's retry at `409 DUPLICATE_CALL`. Two tenants may each queue the same call; the target
 refuses the second.
+A door-A pool job is a `call` job with an id of its own: the node computes its `intent_id` by the design's formula
+([gateway.md](gateway.md#pool-door-id); SPECIFIED) and that id is its origin key in `~gateway`; this rule's call index
+is unchanged.
 
 <a id="NODE-JOB-0029"></a>**NODE-JOB-0029** (BUILT on the lane, branch `ua-rs-sign` `2064e707d`, owner 2026-11-15, TODO 3zh MD-14; the T21 fixes of 2026-11-16
 on branch `t21-fix-node`; the gateway
