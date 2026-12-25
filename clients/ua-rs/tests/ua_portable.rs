@@ -721,6 +721,38 @@ fn portable_vectors() {
     println!("{n} registrations, {with_pqz} with a PQZ key, {msigs} msig");
 }
 
+/// CTR-UA-0079: every `admission` row of pqchat/tree.json, through the check and both record builders.
+#[test]
+fn kem_admission_rows() {
+    let a = load("../pqchat/tree.json")["admission"].clone();
+    let (accepted, refused) = (arr(&a, "accepted"), arr(&a, "refused"));
+    assert!(accepted.len() >= 5 && refused.len() >= 15);
+    for r in accepted {
+        let pk = bytes(&r["kemPk"]);
+        assert_eq!(ua_portable::kem_admission(&pk), None, "{}", r["name"]);
+        kem_record_digest(&[1; 32], 1, &pk).unwrap();
+        ua_portable::payment_kem_record_digest(&[1; 32], 1, 1, &pk).unwrap();
+    }
+    for r in refused {
+        let (pk, error) = (bytes(&r["kemPk"]), r["error"].as_str().unwrap());
+        assert_eq!(
+            ua_portable::kem_admission(&pk),
+            Some(error),
+            "{}",
+            r["name"]
+        );
+        let want = match error {
+            "wrong scheme byte" => UAError::KemScheme,
+            "wrong length" => UAError::KemKeyLength,
+            _ => UAError::KemCheck,
+        };
+        assert_eq!(kem_record_digest(&[1; 32], 1, &pk), Err(want));
+        assert_eq!(
+            ua_portable::payment_kem_record_digest(&[1; 32], 1, 1, &pk),
+            Err(want)
+        );
+    }
+}
 #[test]
 fn kem_record_vectors() {
     let p = load("portable.json");
@@ -757,8 +789,8 @@ fn kem_record_vectors() {
     }
     assert_eq!(arr(&p, "kemRecords").len(), 12);
     let ua = [1u8; 32];
-    let kem = |scheme: u8, n: usize| [vec![scheme], vec![0u8; n - 1]].concat(); // scheme byte ‖ zeros, n bytes in all
-                                                                                // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+    let kem = |scheme: u8, n: usize| [vec![scheme], vec![0u8; n - 2], vec![9]].concat(); // scheme byte ‖ zeros ‖ 9, n bytes in all
+                                                                                         // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     let mq = b32(&find(
         &p,
         "registrations",
@@ -819,7 +851,7 @@ fn kem_record_vectors() {
     // known answers (ua-py / ua-go): the 8-byte version word and the decimal "evm:" chain key
     assert_eq!(
         hx(&kem_record_digest(&ua, u64::MAX, &kem(1, 1601)).unwrap()),
-        "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07"
+        "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123"
     );
     assert_eq!(
         hx(&chain_key_hash((1 << 40) + 7)),
@@ -2898,6 +2930,7 @@ fn scoped_key_records_read_the_current_structure() {
     let raw: &Accepted = &|_, _| true;
     let rows = arr(u, "rows");
     assert_eq!(rows.len(), 4);
+    let mut opened = 0;
     for r in rows {
         let (key, kem) = (bytes(&r["pqzKey"]), bytes(&r["openKem"]));
         let rec = ScopedKeyRecord {
@@ -2925,6 +2958,39 @@ fn scoped_key_records_read_the_current_structure() {
         match r.get("error").and_then(Value::as_str) {
             None => {
                 assert_eq!(run(now, accepted), Ok(()), "{}", r["name"]);
+                // CTR-UA-0079: the opening key's own refusals, by name and before the signature; an admissible other key is
+                // the signature's
+                for (at, byte, want) in [
+                    (1600, 0x80, UAError::KemCheck),
+                    (0, 3, UAError::KemScheme),
+                    (1599, 1, UAError::Unauthorized),
+                ] {
+                    let mut open_kem = kem.clone();
+                    let Some(b) = open_kem.get_mut(at) else {
+                        continue; // a record with no opening key
+                    };
+                    *b ^= byte;
+                    opened += 1;
+                    let rec = ScopedKeyRecord {
+                        open_kem: &open_kem,
+                        ..rec
+                    };
+                    assert_eq!(
+                        check_pqz_scoped_key_record_current(
+                            0x0120,
+                            &first,
+                            &ua,
+                            &rec,
+                            &sig,
+                            &members,
+                            now,
+                            Some(accepted)
+                        ),
+                        Err(want),
+                        "{}: byte {at}",
+                        r["name"]
+                    );
+                }
                 assert!(
                     run(none, accepted).is_err(),
                     "{}: a reader that does not hold the tag's version",
@@ -2960,6 +3026,7 @@ fn scoped_key_records_read_the_current_structure() {
             }
         }
     }
+    assert_eq!(opened, 3, "the row with an opening key");
 }
 
 /// CTR-UA-0044: every record check of an updated `msig` reads its current structure (`check_*_current`): portable.json `msigUpdated`, the

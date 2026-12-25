@@ -516,6 +516,34 @@ fn tax_build_envelopes() {
     }
 }
 
+/// CTR-UA-0079: every `admission` row of pqchat/tree.json at the seal: an accepted key takes an envelope, a refused one takes
+/// none (a `pk_X` that is not canonical too, which X25519 alone would take).
+#[test]
+fn tax_envelope_kem_admission() {
+    let (r, uid) = (reference(), [0x24; 32]);
+    let id = r.pay_id();
+    let c = EnvelopeContext {
+        family: FAMILY_ZETHER_POOL,
+        role: Role::Payee,
+        chain_uid: &uid,
+        token: &[0x11; 20],
+        recipient: &[1; 32],
+        kem_version: 3,
+        pay_id: &id,
+    };
+    let v = load("pqchat/tree.json");
+    let rows = |k: &str| v["admission"][k].as_array().unwrap().clone();
+    let (accepted, refused) = (rows("accepted"), rows("refused"));
+    assert_eq!((accepted.len(), refused.len()), (5, 15));
+    let sealed = |x: &Value| seal_envelope(&[9; 32], &c, &hx(&x["kemPk"]), &r);
+    for x in &accepted {
+        assert!(sealed(x).is_ok(), "{}", x["name"]);
+    }
+    for x in &refused {
+        assert!(sealed(x).is_err(), "{}", x["name"]);
+    }
+}
+
 /// What the views answer for a build.
 fn views(b: &TaxBuilt<C>) -> (TokenAt, [u8; 32], TaxedEntry, Vec<u8>) {
     let h = &b.statement.header;

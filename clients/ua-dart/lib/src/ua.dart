@@ -226,9 +226,39 @@ Uint8List _typed(Uint8List structHash) => _k([
 
 final _two64 = BigInt.one << 64;
 
+final _p25519 = (BigInt.one << 255) - BigInt.from(19);
+
+/// The canonical X25519 values of small order: 0, 1, the two of order 8, p - 1.
+final _x25519SmallOrder = [
+  BigInt.zero,
+  BigInt.one,
+  BigInt.parse('325606250916557431795983626356110631294008115727848805560023387167927233504'),
+  BigInt.parse('39382357235489614581723060781553021112529911719440698176882885853963445705823'),
+  _p25519 - BigInt.one,
+];
+
+/// The public admission check of a scheme-1 `kemPk` (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme byte 1,
+/// 1,601 B, every 12-bit coefficient of `ek` below 3,329 (FIPS 203 §7.2), `pk_X` canonical (bit 255 clear, below p) and of none
+/// of the five small orders. Null when admitted, else the reason. A rule on bytes only.
+String? kemAdmission(Uint8List kemPk) {
+  if (kemPk.isEmpty || kemPk[0] != kemSchemeMlkem1024X25519) return 'wrong scheme byte';
+  if (kemPk.length != kemPkLength) return 'wrong length';
+  for (var i = 1; i < 1537; i += 3) {
+    if ((kemPk[i] | (kemPk[i + 1] & 15) << 8) >= 3329 || (kemPk[i + 1] >> 4 | kemPk[i + 2] << 4) >= 3329)
+      return 'modulus check';
+  }
+  if (kemPk[1600] & 0x80 != 0) return 'pkX bit 255';
+  var x = BigInt.zero;
+  for (var i = 1600; i >= 1569; i--) {
+    x = (x << 8) | BigInt.from(kemPk[i]);
+  }
+  if (x >= _p25519) return 'pkX not below p';
+  return _x25519SmallOrder.contains(x) ? 'pkX small order' : null;
+}
+
 /// `hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)})`: version 0 … 2^64 − 1 (a [BigInt]:
 /// a Dart int cannot hold it on the VM or in JS; version 0 = the key given at `register`, owner 2026-10-31), `kemPk` = scheme
-/// byte ‖ key (`UAKemScheme` for an id other than 1, 0 included). No key (version 0, no key) is the zero record
+/// byte ‖ key (`UAKemScheme` for an id other than 1, 0 included; `UAKemCheck` for a key [kemAdmission] refuses). No key (version 0, no key) is the zero record
 /// `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0): the `kem` word of a `UAPortableRecord`.
 Uint8List kemRecordHash(Uint8List ua, BigInt version, Uint8List kemPk) {
   if (version == BigInt.zero && kemPk.isEmpty)
@@ -236,6 +266,8 @@ Uint8List kemRecordHash(Uint8List ua, BigInt version, Uint8List kemPk) {
   if (version < BigInt.zero || version >= _two64) throw UAError('UAKemVersion', '$version');
   if (kemPk.isNotEmpty && kemPk[0] != kemSchemeMlkem1024X25519) throw UAError('UAKemScheme', '${kemPk[0]}');
   if (kemPk.length != kemPkLength) throw UAError('UAKemKeyLength', '${kemPk.length}');
+  final why = kemAdmission(kemPk);
+  if (why != null) throw UAError('UAKemCheck', why);
   final v = Uint8List(32);
   var x = version;
   for (var i = 31; i >= 24; i--) {
@@ -668,7 +700,7 @@ void _lengthIs(bool ok) {
 }
 
 /// `KemKey{scheme, mlkemEk, x25519}` (TS-D11) of `kemPk = scheme ‖ ek ‖ x25519`; null / empty = the empty key; a malformed key is
-/// refused as the registry does ([kemRecordHash]: `UAKemScheme`, `UAKemKeyLength`).
+/// refused as the registry does ([kemRecordHash]: `UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`).
 Map<String, Object?> kemKeyOf(Uint8List? kemPk) {
   final pk = kemPk ?? Uint8List(0);
   if (pk.isEmpty) return {'scheme': 0, 'mlkemEk': '0x', 'x25519': _zeroWord};

@@ -13,7 +13,7 @@ import { sha3_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { extract, expand } from "@noble/hashes/hkdf.js";
 import { concatBytes, utf8ToBytes, keccak_256, wipe } from "./bytes.js";
-import { UAError, isPqzHolder, KEM_PK_LENGTH } from "./ua.js";
+import { UAError, isPqzHolder, kemAdmission } from "./ua.js";
 
 const fail = (code, reason) => {
   throw new UAError(code, reason);
@@ -49,14 +49,7 @@ export function x25519(k, u) {
   }
 }
 
-/** FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q. */
-export function ekModulusOk(ek) {
-  if (!(ek instanceof Uint8Array) || ek.length !== EK) return false;
-  for (let i = 0; i < 1536; i += 3) {
-    if ((ek[i] | ((ek[i + 1] & 15) << 8)) >= 3329 || ((ek[i + 1] >> 4) | (ek[i + 2] << 4)) >= 3329) return false;
-  }
-  return true;
-}
+export { ekModulusOk } from "./ua.js";
 
 /** FIPS 203 §7.3 decapsulation-key check: length, and `H(dk[384k : 768k + 32]) == dk[768k + 32 : 768k + 64]`. */
 export function dkCheckOk(dk) {
@@ -69,11 +62,10 @@ const combine = (ssM, ssX, E, pkX) => sha3_256(concatBytes(ssM, ssX, E, pkX, LAB
 
 function encaps(kemPk, m, e) {
   if (!(kemPk instanceof Uint8Array) || kemPk.length < 1) fail("KemCheck", "kemPk");
-  if (kemPk[0] !== 1) fail("KemCheck", `scheme ${kemPk[0]}: only scheme 1 (ML-KEM-1024 + X25519)`);
-  if (kemPk.length !== KEM_PK_LENGTH) fail("KemCheck", `kemPk length ${kemPk.length}, not ${KEM_PK_LENGTH}`);
+  const why = kemAdmission(kemPk);
+  if (why) fail("KemCheck", why);
   const ek = kemPk.subarray(1, 1 + EK);
   const pkX = kemPk.subarray(1 + EK);
-  if (!ekModulusOk(ek)) fail("KemCheck", "ek modulus check (FIPS 203 §7.2)");
   const E = X.getPublicKey(e);
   const ssX = x25519(e, pkX);
   if (zero(ssX)) fail("KemCheck", "ss_X is all zero (small-order pk_X)");

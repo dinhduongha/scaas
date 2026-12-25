@@ -475,7 +475,7 @@ public class VectorTests
         Assert.Equal("UAKemHolder", Assert.Throws<UAException>(() => UA.KemRecordMessage(0x0120, B(mq.GetProperty("ua")), 1,
             B(p.GetProperty("kemRecords")[0].GetProperty("kemPk")))).Code);
         var u = Enumerable.Repeat((byte)1, 32).ToArray();
-        static byte[] Kem(int n, byte scheme = 1) { var k = new byte[n]; k[0] = scheme; return k; } // scheme byte, zeros
+        static byte[] Kem(int n, byte scheme = 1) { var k = new byte[n]; (k[0], k[n - 1]) = (scheme, 9); return k; } // scheme byte, zeros, 9
         Assert.Equal("UAKemVersion", Assert.Throws<UAException>(() => UA.KemRecordDigest(u, 0, Kem(1601))).Code);
         Assert.Equal("UAKemKeyLength", Assert.Throws<UAException>(() => UA.KemRecordDigest(u, 1, Kem(1600))).Code);
         Assert.Equal("UAKemKeyLength", Assert.Throws<UAException>(() => UA.KemRecordDigest(u, 1, Kem(1602))).Code);
@@ -494,8 +494,28 @@ public class VectorTests
         Assert.Equal("UAKemKeyLength", Assert.Throws<UAException>(() => UA.KemRecordHash(u, 1, [])).Code);
         Assert.Equal("UAKemVersion", Assert.Throws<UAException>(() => UA.KemRecordDigest(u, 0, [])).Code);
         // known answers shared with ua-rs / ua-py / ua-go: the 8-byte version word and the decimal "evm:" chain key
-        Assert.Equal("0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07", Hx(UA.KemRecordDigest(u, ulong.MaxValue, Kem(1601))));
+        Assert.Equal("0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123", Hx(UA.KemRecordDigest(u, ulong.MaxValue, Kem(1601))));
         Assert.Equal("0x6e45d591a544f53396f6e86d49f5809196c5725f9d99dbd2ca97f9925c7ce950", Hx(UA.ChainKeyHash((1UL << 40) + 7))); // keccak256("evm:1099511627783")
+    }
+
+    /// <summary>CTR-UA-0079: every <c>admission</c> row of pqchat/tree.json, through the check and the record builder.</summary>
+    [Fact]
+    public void KemAdmission()
+    {
+        var a = Load("../pqchat/tree.json").GetProperty("admission");
+        Assert.True(a.GetProperty("accepted").GetArrayLength() >= 5 && a.GetProperty("refused").GetArrayLength() >= 15);
+        foreach (var r in a.GetProperty("accepted").EnumerateArray())
+        {
+            Assert.Null(UA.KemAdmission(B(r.GetProperty("kemPk"))));
+            UA.KemRecordDigest(new byte[32], 1, B(r.GetProperty("kemPk")));
+        }
+        foreach (var r in a.GetProperty("refused").EnumerateArray())
+        {
+            var (pk, error) = (B(r.GetProperty("kemPk")), r.GetProperty("error").GetString());
+            Assert.Equal(error, UA.KemAdmission(pk));
+            var want = error switch { "wrong scheme byte" => "UAKemScheme", "wrong length" => "UAKemKeyLength", _ => "UAKemCheck" };
+            Assert.Equal(want, Assert.Throws<UAException>(() => UA.KemRecordDigest(new byte[32], 1, pk)).Code);
+        }
     }
 
     /// Group 3g: portable.json pqzKeyVersions by digest, message and args; the builder's refusals on pqzKeyVersionNegatives.
@@ -684,7 +704,7 @@ public class VectorTests
         Assert.Equal("UAPqzPopHash", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0130, u, [], key, pqzPopHash: new byte[31])).Code);
         // n3: a zero-length proof hash is absent (same as no hash)
         Assert.Equal(Hx(UA.HolderPopMessage(0x0130, u, []).Message), Hx(UA.HolderPopMessage(0x0130, u, [], null, null, []).Message));
-        static byte[] Kem(int n, byte scheme = 1) { var k = new byte[n]; k[0] = scheme; return k; } // scheme byte, zeros
+        static byte[] Kem(int n, byte scheme = 1) { var k = new byte[n]; (k[0], k[n - 1]) = (scheme, 9); return k; } // scheme byte, zeros, 9
         Assert.Equal("UAKemKeyLength", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0130, u, [], kemPk: Kem(1600))).Code);
         Assert.Equal("UAKemScheme", Assert.Throws<UAException>(() => UA.HolderPopMessage(0x0130, u, [], kemPk: Kem(1601, 0))).Code);
         // CTR-UA-0032: a PQ-eligible msig holds a PQZ key but no KEM key, in the pop message and the registry call

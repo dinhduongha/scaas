@@ -591,8 +591,8 @@ export function verifyPqzKeyVersionRecord(row, members, accepted) {
 }
 /** A scoped PQZ key record row `{ ua, scope, chainUid, version, pqzKey, pqzPopHash, openKem, validUntilBlock, sig }` as `setPqzScopedKey`
  *  (K3-0003, CTR-UA-0043) checks it, without its state (ua-rs `check_pqz_scoped_key_record_current`: the expiry against the block, the
- *  sequence, `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): a holder, no `msig` at scope 0 (ruling 9),
- *  the proof hash, `sig` over `pqzScopedKeyRecordDigest`. `scope` the token (zero: class 2, else 3), `openKem` the opening `kemPk` (`0x`:
+ *  sequence, `pqzKeyUsed` and the scope's `pqzOpening` are the chain's): a holder, no `msig` at scope 0 (ruling 9), the proof hash, the
+ *  opening key's public check (CTR-UA-0079), `sig` over `pqzScopedKeyRecordDigest`. `scope` the token (zero: class 2, else 3), `openKem` the opening `kemPk` (`0x`:
  *  none). An updated `msig` is judged by the version its stored signature's tag names (CTR-UA-0074, `members` answering `versions`). */
 export function verifyPqzScopedKeyRecord(row, members, accepted) {
   const { kind, keyData, eligible, en, raw } = storedOf(row, members);
@@ -604,6 +604,7 @@ export function verifyPqzScopedKeyRecord(row, members, accepted) {
   if (popHash.every((b) => b === 0) || hex(popHash) === hex(keccak_256(new Uint8Array(0))))
     refuse("UAPqzPopHash", row.ua);
   const kemPk = toBytes(row.openKem ?? "0x");
+  ua.kemKeyOf(kemPk); // CTR-UA-0079: `UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`; no key passes
   const recordDigest = pqzScopedKeyRecordDigest({
     ua: row.ua,
     keyClass: shared ? 2 : 3,

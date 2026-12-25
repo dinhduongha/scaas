@@ -429,8 +429,8 @@ test("KEM keys and P14: valid keys encapsulate, each refusal throws its named er
       "wrong length",
       "modulus check",
       "modulus check",
-      "all-zero X25519",
-      "all-zero X25519",
+      "pkX small order",
+      "pkX small order",
     ],
   );
   for (const r of rows) {
@@ -443,13 +443,11 @@ test("KEM keys and P14: valid keys encapsulate, each refusal throws its named er
         (e) => e instanceof pc.PqChatError && e.code === r.error,
         r.name,
       );
-      if (r.error !== "all-zero X25519")
-        assert.throws(
-          () => pc.checkKemPk(r.kemPk),
-          (e) => e.code === r.error,
-          r.name,
-        );
-      else assert.doesNotThrow(() => pc.checkKemPk(r.kemPk), r.name);
+      assert.throws(
+        () => pc.checkKemPk(r.kemPk),
+        (e) => e.code === r.error,
+        r.name,
+      );
     }
   }
   // the modulus rows are alice's key with one coefficient changed: positive control at q - 1 beside q

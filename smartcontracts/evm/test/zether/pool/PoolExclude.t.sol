@@ -112,24 +112,46 @@ contract PoolExcludeTest is PoolExcludeBase {
         );
     }
 
-    /// The router calldata of the exclusion of label 0 of X by `u`'s UA, signed by its one key, fee 0.
-    function _relayedBy(User memory u) internal view returns (bytes memory) {
-        bytes32 from = ZetherTypes.UA.unwrap(u.ua);
-        MetaTxLib.UAEnvelope memory e = MetaTxLib.UAEnvelope(
+    /// The exclusion of label `n` of X by `from`, unsigned: the envelope (batch 9, fee 0), and the router's digest.
+    function _toSign(bytes32 from, uint64 n) internal view returns (MetaTxLib.UAEnvelope memory e, bytes32) {
+        e = MetaTxLib.UAEnvelope(
             from, 9, router.mtxNonce(from, 9), block.timestamp + 1 hours, 0, address(0), 0, address(0)
         );
-        bytes32[32] memory sib = _sib(xtok, 0);
-        (bytes32 label, bytes32 word) = (_labelOf(xtok, 0), _uid(xtok));
+        bytes32 sib = keccak256(abi.encodePacked(_sib(xtok, n)));
         bytes32 h = keccak256(
             bytes.concat(
                 abi.encode(T.UA_ZETHER_POOL_EXCLUDE, from, xtok),
-                abi.encode(label, REF, keccak256(abi.encodePacked(sib)), word),
+                abi.encode(_labelOf(xtok, n), REF, sib, _uid(xtok)),
                 abi.encode(e.batch, e.nonce, e.validUntil, e.mode, address(0), e.fee, address(0))
             )
         );
+        return (e, _routerDigest(h));
+    }
+
+    function _routerCall(MetaTxLib.UAEnvelope memory e, uint64 n, bytes memory signature)
+        internal
+        view
+        returns (bytes memory)
+    {
         IUARegistry.UASig memory a;
-        a.signature = ZetherKeys.schnorr(u.x, reg.uaMessage(_zkind(), UAKinds.PURPOSE_METATX, _routerDigest(h)), bls);
-        return abi.encodeCall(router.mtxZetherPoolExclude, (e, xtok, label, REF, sib, word, a));
+        a.signature = signature;
+        return
+            abi.encodeCall(router.mtxZetherPoolExclude, (e, xtok, _labelOf(xtok, n), REF, _sib(xtok, n), _uid(xtok), a));
+    }
+
+    /// The router calldata of the exclusion of label 0 of X by `u`'s UA, signed by its one key, fee 0.
+    function _relayedBy(User memory u) internal view returns (bytes memory) {
+        (MetaTxLib.UAEnvelope memory e, bytes32 d) = _toSign(ZetherTypes.UA.unwrap(u.ua), 0);
+        return _routerCall(e, 0, ZetherKeys.schnorr(u.x, reg.uaMessage(_zkind(), UAKinds.PURPOSE_METATX, d), bls));
+    }
+
+    /// The exclusion of label `n` of X signed by the EOA of key `k`, sent to the router by a stranger at fee 0.
+    function _relayEoa(uint256 k, uint64 n) internal returns (bool ok, bytes memory ret) {
+        (MetaTxLib.UAEnvelope memory e, bytes32 d) = _toSign(nid(vm.addr(k)), n);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(k, d);
+        bytes memory cd = _routerCall(e, n, abi.encodePacked(r, s, v));
+        vm.prank(STRANGER);
+        (ok, ret) = address(router).call(cd);
     }
 
     function _assoc(address t) internal view returns (bytes32[30] memory roots, uint32 window, uint32 epoch) {
@@ -323,6 +345,97 @@ contract PoolExcludeTest is PoolExcludeBase {
             IGovernance(xtok).grantRole(other[i], ms, word);
         }
         vm.stopPrank();
+    }
+
+    function _level(address t, uint8 l) internal {
+        bytes32 word = _uid(t);
+        vm.prank(ADMIN);
+        IGovernance(t).setRoleHolderLevel(l, word);
+    }
+
+    /// CTR-GOV-0038, plan task RH2: bit 5 of a token with a pool x level 0, 1, 2 x an EOA, a single-key UA, an `msig` UA and a
+    /// contract, the grant proposed and confirmed. Level 0 takes all four, 1 the last two, 2 the contract alone.
+    function test_poolToken_bit5_everyLevelAndGrantee() public {
+        bytes32 ms = keccak256("msig");
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
+        bytes32 single = ZetherTypes.UA.unwrap(_user(0x51C1E, address(0x51C)).ua);
+        bytes32[4] memory ids = [nid(address(0xE0A)), single, ms, nid(H)];
+        bytes32 word = _uid(xtok);
+        uint256 s = vm.snapshotState();
+        for (uint8 l; l < 3; ++l) {
+            for (uint256 i; i < 4; ++i) {
+                if (l != 0) _level(xtok, l);
+                bool refused = l != 0 && i <= l;
+                for (uint256 call_; call_ < 2; ++call_) {
+                    vm.prank(ADMIN);
+                    if (refused) {
+                        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, ids[i]));
+                    }
+                    IGovernance(xtok).grantRole(FREEZE, ids[i], word);
+                    vm.warp(block.timestamp + 1 days);
+                }
+                assertEq(IGovernance(xtok).hasRole(FREEZE, ids[i]), !refused, "granted unless the level refuses");
+                vm.revertToState(s);
+            }
+        }
+    }
+
+    /// An EOA granted bit 5 at level 0 excludes, by its own call and by its signature relayed at fee 0, and still does after a
+    /// raise to 1 and to 2, which refuses the same grant to another EOA. Before the grant both are `MissingRole`.
+    function test_eoaHolder_directAndRelayed_andAfterARaise() public {
+        uint256 k = 0xE0A;
+        address eoa = vm.addr(k);
+        bytes memory missing = abi.encodeWithSelector(IGovernance.MissingRole.selector, FREEZE, nid(eoa));
+        _excludeExpect(eoa, xtok, 0, _uid(xtok), missing);
+        (bool ok, bytes memory ret) = _relayEoa(k, 1);
+        assertFalse(ok, "no grant");
+        assertEq(ret, missing);
+        _setGrant(eoa, _uses(6));
+        bytes32 word = _uid(xtok);
+        uint256 s = vm.snapshotState();
+        for (uint8 l; l < 3; ++l) {
+            if (l != 0) {
+                _level(xtok, l);
+                bytes32 other = nid(address(0xE0B));
+                vm.prank(ADMIN);
+                vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, other));
+                IGovernance(xtok).grantRole(FREEZE, other, word);
+            }
+            _exclude(eoa, xtok, 0);
+            assertTrue(_excluded(xtok, 0), "direct");
+            (ok,) = _relayEoa(k, 1);
+            assertTrue(ok, "relayed");
+            assertTrue(_excluded(xtok, 1), "relayed");
+            assertEq(IGovernance(xtok).grantOf(FREEZE, nid(eoa)).uses, 2, "two uses");
+            vm.revertToState(s);
+        }
+    }
+
+    /// The pool is a layer of its token: it reads the token's level and has none of its own. A raise of X writes one word, slot 4 of
+    /// `scaas.governance`; bit 5 of X, the pool's authority, follows it, and another pool token (W2, level 0) does not.
+    function test_poolReadsItsTokensLevel() public {
+        vm.record();
+        _level(xtok, 2);
+        (, bytes32[] memory writes) = vm.accesses(xtok);
+        bytes32 slot = bytes32(uint256(0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700) + 4);
+        assertGt(writes.length, 0);
+        for (uint256 i; i < writes.length; ++i) {
+            assertEq(writes[i], slot, "the token's word alone");
+        }
+        (uint8 lx,,) = IGovernance(xtok).roleHolderLevel();
+        (uint8 lw,,) = IGovernance(wtok[2]).roleHolderLevel();
+        assertEq(lx, 2);
+        assertEq(lw, 0);
+        bytes32 eoa = nid(address(0xE0A));
+        (bytes32 ux, bytes32 uw) = (_uid(xtok), _uid(wtok[2]));
+        vm.startPrank(ADMIN);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, eoa));
+        IGovernance(xtok).grantRole(FREEZE, eoa, ux);
+        IGovernance(wtok[2]).grantRole(FREEZE, eoa, uw);
+        vm.warp(block.timestamp + 1 days);
+        IGovernance(wtok[2]).grantRole(FREEZE, eoa, uw);
+        vm.stopPrank();
+        assertTrue(IGovernance(wtok[2]).hasRole(FREEZE, eoa), "W2 at level 0");
     }
 
     // ------------------------------------------------------------------ the checks after the authority

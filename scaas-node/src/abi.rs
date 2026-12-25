@@ -415,6 +415,14 @@ sol! {
         /// ZAP-0054: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-0029's entry check).
         function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
+        /// CTR-UA-0032: a KEM record's holder, version, and a version-0 fill against the committed hash; CTR-UA-0079: a key the
+        /// registry does not store (its scheme byte, its length, the public key check).
+        error UAKemHolder(bytes32 ua);
+        error UAKemVersion(bytes32 ua, uint64 version);
+        error UAKemKeyHash(bytes32 ua);
+        error UAKemScheme(uint8 scheme);
+        error UAKemKeyLength(uint256 length);
+        error UAKemCheck();
         error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
         error UAPaymentRequestSeq(uint32 seq);
         error PaymentKemFamily(uint8 family);
@@ -1193,6 +1201,27 @@ mod tests {
         ] {
             let got = decode_revert(&enc(sig, &args));
             assert!(got.starts_with(name) && got.contains(arg), "{sig}: {got}");
+        }
+    }
+
+    /// The registry's refusals of a KEM record decode by name (CTR-UA-0032, CTR-UA-0079; their selectors from the signatures here).
+    #[test]
+    fn registry_kem_key_refusals_decode_by_name() {
+        let n = |v: u64| U256::from(v).to_be_bytes::<32>();
+        let ua = [0x22; 32];
+        for (sig, args, want) in [
+            ("UAKemCheck()", vec![], "UAKemCheck"),
+            ("UAKemScheme(uint8)", vec![n(2)], "scheme: 2"),
+            ("UAKemKeyLength(uint256)", vec![n(1600)], "length: 1600"),
+            ("UAKemHolder(bytes32)", vec![ua], "ua: 0x2222"),
+            ("UAKemVersion(bytes32,uint64)", vec![ua, n(7)], "version: 7"),
+            ("UAKemKeyHash(bytes32)", vec![ua], "ua: 0x2222"),
+        ] {
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            data.extend(args.concat());
+            let got = decode_revert(&data);
+            let name = sig.split('(').next().unwrap_or_default();
+            assert!(got.starts_with(name) && got.contains(want), "{sig}: {got}");
         }
     }
 

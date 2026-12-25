@@ -38,7 +38,6 @@ pub fn path_refresh_bound_max(size: u32) -> u32 {
     size.saturating_sub(2)
 }
 pub const ZERO: [u8; 32] = [0; 32];
-const KEM_PK_LEN: usize = 1601;
 
 /// A tree session's named refusals (spec §8, §10, §11): the contract's (`PqChat…`) and the client's (`Tree…`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -953,73 +952,7 @@ pub fn genesis_ctx(typed: Typed, session: &Value) -> Result<[u8; 32]> {
 
 // ------------------------------------------------------------------ the key admission check (§8, C19, C32)
 
-/// `p = 2^255 − 19`, little-endian.
-const P25519: [u8; 32] = {
-    let mut p = [0xff; 32];
-    p[0] = 0xed;
-    p[31] = 0x7f;
-    p
-};
-/// The small-order X25519 values that are canonical: 0, 1, the two of order 8, p − 1 (little-endian).
-const SMALL_ORDER: [[u8; 32]; 5] = [
-    [0; 32],
-    {
-        let mut o = [0; 32];
-        o[0] = 1;
-        o
-    },
-    [
-        0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
-        0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
-        0xb8, 0x00,
-    ],
-    [
-        0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef,
-        0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f,
-        0x11, 0x57,
-    ],
-    {
-        let mut p = [0xff; 32];
-        p[0] = 0xec;
-        p[31] = 0x7f;
-        p
-    },
-];
-
-/// The public admission check of a scheme-1 `kemPk` (the contract's, clientkeys' and this one): scheme byte 1, 1,601 B,
-/// every `ek` coefficient below 3,329 (P14), `pk_X` canonical (bit 255 clear, below p) and of none of the five small orders.
-/// `None` when admitted, else the reason (the names of `tree.json`'s `admission` rows). A rule on bytes only (R15).
-pub fn kem_admission(kem_pk: &[u8]) -> Option<&'static str> {
-    if kem_pk.first() != Some(&1) {
-        return Some("wrong scheme byte");
-    }
-    if kem_pk.len() != KEM_PK_LEN {
-        return Some("wrong length");
-    }
-    let Some(ek) = kem_pk.get(1..1569) else {
-        return Some("wrong length");
-    };
-    if !super::kem::ek_modulus_ok(ek) {
-        return Some("modulus check");
-    }
-    let Some(x) = kem_pk
-        .get(1569..)
-        .and_then(|x| <[u8; 32]>::try_from(x).ok())
-    else {
-        return Some("wrong length");
-    };
-    if x[31] & 0x80 != 0 {
-        return Some("pkX bit 255");
-    }
-    // little-endian compare from the top byte
-    if x.iter().rev().cmp(P25519.iter().rev()) != std::cmp::Ordering::Less {
-        return Some("pkX not below p");
-    }
-    if SMALL_ORDER.contains(&x) {
-        return Some("pkX small order");
-    }
-    None
-}
+pub use crate::ua_portable::kem_admission;
 /// [`kem_admission`] as a refusal: `KemCheck`.
 pub fn admit_kem_key(kem_pk: &[u8]) -> Result<()> {
     match kem_admission(kem_pk) {
@@ -1033,10 +966,11 @@ pub use super::kem::KemRecord;
 /// The key of `(ua, version)` once its registry record authenticates it, in one call (spec §8 step 5): the registration key
 /// data hashes to `ua`; a version above 0 by its kept signature over `kemRecordDigest(ua, version, kemPk)` under that key; version
 /// 0 by the registration's proof of possession over its committed key (in full, or `kemPkHash`, the key hashing to it).
-/// Anything else, a record of another form than its version included: `TreeKemRecord`. Only a key that passed reaches an
-/// encapsulation (the admission check follows, `KemCheck`).
+/// Anything else, a record of another form than its version included: `TreeKemRecord`; a key the public check refuses
+/// (CTR-UA-0079): `KemCheck`, here or, for one committed by its hash, at the admission check that follows. Only a key that
+/// passed both reaches an encapsulation.
 pub fn kem_record_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Result<Vec<u8>> {
-    match super::kem::stored_kem_key(ua, version, rec) {
+    match super::kem::stored_kem_key(ua, version, rec)? {
         Some(k) => Ok(k),
         None => refuse(TreeError::KemRecord),
     }

@@ -20,7 +20,7 @@
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
-use curve25519_dalek::montgomery::MontgomeryPoint;
+use curve25519_dalek::{montgomery::MontgomeryPoint, scalar::Scalar};
 use hkdf::Hkdf;
 use ml_kem::{Decapsulate, MlKem1024};
 use sha2::Sha256;
@@ -173,8 +173,8 @@ impl EnvelopeContext<'_> {
     }
 }
 
-/// `(ct ‖ E, ss)` of scheme 1 under the coins of `seed`, `None` for a key that is not scheme 1's (its length, its scheme
-/// byte, an `ek` coefficient `≥ q`, a small-order `pk_X`).
+/// `(ct ‖ E, ss)` of scheme 1 under the coins of `seed`, `None` for a key the public check refuses (CTR-UA-0079: its length,
+/// its scheme byte, an `ek` coefficient `≥ q`, a `pk_X` that is not canonical or of small order).
 #[allow(clippy::type_complexity)]
 fn encapsulate(
     seed: &[u8; 32],
@@ -187,6 +187,10 @@ fn encapsulate(
     let (ek, pk_x) = kem_pk[1..].split_at(EK);
     let ek = Ek::new(&ml_kem::Key::<Ek>::try_from(ek).ok()?).ok()?;
     let pk_x: [u8; 32] = pk_x.try_into().ok()?;
+    // 1·u is u's canonical encoding: bit 255 set or u >= p changes it (the small orders give the zero share below)
+    if (MontgomeryPoint(pk_x) * Scalar::ONE).to_bytes() != pk_x {
+        return None;
+    }
     let mut coins = Zeroizing::new([0u8; 64]);
     let mut h = Shake256::default();
     for p in [

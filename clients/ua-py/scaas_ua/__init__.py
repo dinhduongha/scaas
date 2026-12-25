@@ -404,10 +404,45 @@ def _typed(struct_hash):
     return keccak256(b"\x19\x01", PORTABLE_DOMAIN_SEPARATOR, struct_hash)
 
 
+_P25519 = 2**255 - 19
+#: the canonical X25519 values of small order: 0, 1, the two of order 8, p - 1
+_X25519_SMALL_ORDER = frozenset(
+    (
+        0,
+        1,
+        325606250916557431795983626356110631294008115727848805560023387167927233504,
+        39382357235489614581723060781553021112529911719440698176882885853963445705823,
+        _P25519 - 1,
+    )
+)
+
+
+def kem_admission(kem_pk):
+    """The public admission check of a scheme-1 ``kemPk`` (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme byte 1,
+    1,601 B, every 12-bit coefficient of ``ek`` below 3,329 (FIPS 203 §7.2), ``pk_X`` canonical (bit 255 clear, below p) and
+    of none of the five small orders. None when admitted, else the reason. A rule on bytes only."""
+    pk = _bytes(kem_pk)
+    if pk[:1] != b"\x01":
+        return "wrong scheme byte"
+    if len(pk) != KEM_PK_LENGTH:
+        return "wrong length"
+    for i in range(1, 1537, 3):
+        w = int.from_bytes(pk[i : i + 3], "little")
+        if w & 0xFFF >= 3329 or w >> 12 >= 3329:
+            return "modulus check"
+    x = int.from_bytes(pk[1569:], "little")
+    if x >> 255:
+        return "pkX bit 255"
+    if x >= _P25519:
+        return "pkX not below p"
+    return "pkX small order" if x in _X25519_SMALL_ORDER else None
+
+
 def kem_record_hash(ua, version, kem_pk):
     """``hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)})``: version 0 … 2^64 − 1
     (version 0 = the key given at ``register``, owner 2026-10-31), ``kem_pk`` = scheme byte ‖ key. No key (version 0, no
-    key) is the zero record ``UAKemRecord{ua, 0, 0, 0}`` (TS-D2: a present record has scheme ≠ 0)."""
+    key) is the zero record ``UAKemRecord{ua, 0, 0, 0}`` (TS-D2: a present record has scheme ≠ 0). A key that fails
+    ``kem_admission`` is ``UAKemCheck``."""
     pk = _bytes(kem_pk) if kem_pk is not None else b""
     if version == 0 and not pk:
         return hash_struct("UAKemRecord", ua, bytes(32), bytes(32), bytes(32))
@@ -417,6 +452,9 @@ def kem_record_hash(ua, version, kem_pk):
         raise UAError("UAKemScheme", str(pk[0]))
     if len(pk) != KEM_PK_LENGTH:
         raise UAError("UAKemKeyLength", str(len(pk)))
+    why = kem_admission(pk)
+    if why:
+        raise UAError("UAKemCheck", why)
     return hash_struct("UAKemRecord", ua, _word(version), _word(pk[0]), keccak256(pk))
 
 
@@ -1045,7 +1083,7 @@ REGISTER_CALLDATA_LIMIT = (
 
 def kem_key_of(kem_pk):
     """``KemKey{scheme, mlkemEk, x25519}`` (TS-D11) of ``kem_pk = scheme ‖ ek ‖ x25519``; None / b'' = the empty key; a
-    malformed key is refused as the registry does (``kem_record_hash``: UAKemScheme, UAKemKeyLength)."""
+    malformed key is refused as the registry does (``kem_record_hash``: UAKemScheme, UAKemKeyLength, UAKemCheck)."""
     pk = _bytes(kem_pk) if kem_pk is not None else b""
     if not pk:
         return {"scheme": 0, "mlkemEk": "0x", "x25519": _ZW}
