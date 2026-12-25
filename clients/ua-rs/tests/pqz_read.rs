@@ -2227,12 +2227,27 @@ fn enc_one(t: &T) -> Vec<u8> {
         T::Arr(v) => [be(v.len() as u64).to_vec(), enc(v)].concat(),
     }
 }
-// `PqzTransferArgs` of the three-key model: `uFrom` before `sealedMemo`, then `openingTo` and `openingAuditor` (`PqzOpening`)
-const PA: &str =
-    "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
-const UA_ENV: &str = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
-const UA_SIG: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-const VERDICT: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+/// The relayed transfer entry `name`'s signature, the typed row's (`typed_ops.json`).
+fn relayed_abi(name: &str) -> String {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/typed/typed_ops.json"
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let op = name.replace("mtxConfidential", "UAPqz");
+    let abi = v["ops"][&op]["domains"]["pqz"]["abi"].as_str().unwrap();
+    assert!(abi.starts_with(&format!("{name}(")), "{abi}");
+    abi.to_string()
+}
+/// The direct entry's: the relayed one without the envelope, the first parameter, and `auth`, the last but one.
+fn direct_abi(name: &str) -> String {
+    const UA_ENV: &str = "((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),";
+    const UA_SIG: &str = ",(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
+    let s = relayed_abi(name).replacen(UA_ENV, "(", 1);
+    let auth = format!(",bytes{UA_SIG},((");
+    assert_eq!(s.matches(&auth).count(), 1, "{s}");
+    s.replace(&auth, ",bytes,((")
+}
 /// An empty `PqzOpening` (every field empty or 0: a token without the opening).
 fn opening() -> T {
     T::Tup(vec![T::B(vec![]), T::W([0; 32]), T::B(vec![])])
@@ -2506,14 +2521,26 @@ fn balance_proven_against_anvil() {
             };
             let (sig_s, args) = match envelope {
                 None => (
-                    format!("{name}({PA},bytes,{UA_SIG},bytes,{VERDICT})"),
-                    vec![t, T::B(proof.clone()), sig(), T::B(vec![]), verdict()],
+                    direct_abi(name),
+                    vec![
+                        t,
+                        T::W(ua_aud),
+                        T::W(be(0)),
+                        T::W(be(0)),
+                        T::B(proof.clone()),
+                        sig(),
+                        T::B(vec![]),
+                        verdict(),
+                    ],
                 ),
                 Some(e) => (
-                    format!("{name}({UA_ENV},{PA},bytes,{UA_SIG},bytes,{UA_SIG},{VERDICT})"),
+                    relayed_abi(name),
                     vec![
                         T::Tup(e.iter().map(|w| T::W(*w)).collect()),
                         t,
+                        T::W(ua_aud),
+                        T::W(be(0)),
+                        T::W(be(0)),
                         T::B(proof.clone()),
                         sig(),
                         T::B(vec![]),
