@@ -25,7 +25,7 @@ use zeroize::Zeroizing;
 
 const PASS: &str = "river-otter-7 ünï";
 
-/// A store (a memory store, or a profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
+/// A store (a memory store, or a user profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
 /// index write with a competing writer's (`Conflict`, that writer's index kept).
 pub(crate) struct Recording {
     inner: Arc<dyn SecureStore>,
@@ -260,7 +260,7 @@ async fn pool_records_without_user_profile() {
 }
 
 /// The same cases over a profile's part `sdk` (CLI-UPR-0019): the records go to the Zether tree, part `sdk`'s list
-/// unchanged by them, read back after the SDK reopens over the profile; nothing of a secret in the profile's files.
+/// unchanged by them, read back after the SDK reopens over the user profile; nothing of a secret in the user profile's files.
 #[cfg(feature = "user-profile")]
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_records_with_user_profile() {
@@ -317,7 +317,7 @@ async fn pool_records_with_user_profile() {
     for s in secrets() {
         assert!(
             !holds(&disk, &s),
-            "a secret in clear in the profile's files"
+            "a secret in clear in the user profile's files"
         );
     }
     std::fs::remove_dir_all(&dir).ok();

@@ -12,7 +12,6 @@ mod handoff;
 pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
-#[cfg(feature = "zether")]
 pub(crate) mod rebuild;
 pub(crate) mod state;
 pub(crate) mod submit;
@@ -29,7 +28,7 @@ pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
 pub use pool_door::ConfirmPayerLink;
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
-#[cfg(feature = "zether-anon")]
+#[cfg(any(feature = "pqz", feature = "zether-anon"))]
 pub(crate) use prepared::Reads;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 pub use prepared::{Prepared, ReviewField, Source};
@@ -330,8 +329,7 @@ pub(crate) fn addr20(s: &str) -> Result<[u8; 20], SdkError> {
 /// router op of a derived id (G1, CTR-GOV-0033) `mtxNonceFor(address,bytes32,uint256)` with its `target`, the map of the
 /// registry the router checks it on.
 pub(crate) fn nonce_call(kind: &str, from: &[u8], batch: U256, target: Option<[u8; 20]>) -> Bytes {
-    let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
-    let router_target = target.filter(|_| kind == "gov_router" && derived);
+    let router_target = state::lane_target(kind, from, target);
     let sig: &[u8] = if kind == "account" {
         b"mtxNonce(address,uint256)"
     } else if router_target.is_some() {

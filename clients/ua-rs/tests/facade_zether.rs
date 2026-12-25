@@ -986,3 +986,32 @@ fn auditor_pop_from_named_fields() {
         assert_eq!(ok.is_ok(), i == j, "digest {i}, proof {j}");
     }
 }
+
+/// A payment's tag is known again by its own key and data alone, is another each time, and dies with the wallet's lock.
+#[test]
+fn payment_tag_known_to_its_key_alone() {
+    unlock();
+    let w = wallet();
+    let (k, other) = (
+        w.zether_key(60, 0, 7).unwrap(),
+        w.zether_key(60, 1, 7).unwrap(),
+    );
+    let (a, b) = (k.payment_tag(b"p").unwrap(), k.payment_tag(b"p").unwrap());
+    assert_ne!(a, b);
+    for t in [&a, &b] {
+        assert!(k.is_payment_tag(t, b"p").unwrap());
+        assert!(!k.is_payment_tag(t, b"q").unwrap());
+        assert!(!other.is_payment_tag(t, b"p").unwrap());
+        for i in [0, 15, 16, 47] {
+            let mut t = *t;
+            t[i] ^= 1;
+            assert!(!k.is_payment_tag(&t, b"p").unwrap(), "byte {i}");
+        }
+        for n in [0, 15, 16, 47] {
+            assert!(!k.is_payment_tag(&t[..n], b"p").unwrap(), "{n} bytes");
+        }
+        assert!(!k.is_payment_tag(&[&t[..], &[0]].concat(), b"p").unwrap());
+    }
+    w.lock();
+    assert!(k.is_payment_tag(&a, b"p").is_err());
+}

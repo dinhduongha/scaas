@@ -9,7 +9,9 @@
 //! from the kept record only what the word names, and answers a prepared operation as every other Zether debit.
 //!
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
-use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
+use super::zether::{
+    attempt, binding, payment_words, reopened, ZetherAuditorChoice, ZetherAuditorOf,
+};
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{refresh, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
 use super::{call, handle, read, set, ZETHER_KIND};
@@ -700,13 +702,22 @@ async fn prepare(
         &signer,
         Some((t, &ua, batch, None)),
     )
-    .await?
-    .with_quote(sdk, &r.chain, &signer, t)
     .await?;
     let nonce = reads.nonce().ok_or(SdkError::Internal)?;
-    if let Some(x) = &earlier {
-        x.unspent(nonce)?;
-    }
+    let lane = (chain_profile.chain_uid.as_str(), &t, &ua, batch, nonce);
+    // ours and the one the payee knows
+    let id = json!([r.payment, p.record.meta.map(|(s, n)| (hex(&s), hex(&n)))]);
+    let owed = vec![(p.pay.payee, p.pay.net.to_string())];
+    let what = payment_words(lane, owed, id)?;
+    let tag = hex(&key.1.payment_tag(&what)?);
+    let (reads, beside) = match &earlier {
+        Some(e) => {
+            let holds = |r: &Row| p.record.proof_holds(r);
+            reopened(sdk, e, &key.1, reads, &what, holds).await?
+        }
+        None => (reads, vec![]),
+    };
+    let reads = reads.with_quote(sdk, &r.chain, &signer, t).await?;
     p.form
         .fits(sdk, &chain_profile, &reads.limits(sdk, &chain_profile)?)?;
     let at = (
@@ -795,6 +806,9 @@ async fn prepare(
         .gas_variants
         .set(vec![form])
         .map_err(|_| SdkError::Internal)?;
+    let attempt = attempt(earlier.as_ref(), &out, tag, beside);
+    let set = out.t.attempt.set(attempt);
+    set.map_err(|_| SdkError::Internal)?;
     let mut record = p.record;
     record.was = None;
     record.built.push(Built {

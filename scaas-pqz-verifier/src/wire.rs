@@ -1,0 +1,586 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The generator and the check of `smartcontracts/vectors/pqz/verdict_wire.json` (spec 2026-12-08-verdict-wire-fixture.md,
+//! VWF-0001 to VWF-0005): what this service reads and writes, for the clients that call it. The file is regenerated here from
+//! the door's own decode path ([`decode_bytes`], [`Plan::of`]) and serializer and compared byte for byte on every test run;
+//! `SCAAS_PQZ_VERIFIER_WRITE_WIRE=1` writes it. A named case that does not come out as named stops the generator (VWF-0004).
+//! The file's `lean` section is the routes VS-0020 specifies and the service does not serve yet, written by [`crate::lean`] over
+//! clientkeys' and forge's known answers (VWF-0012). Tests only: nothing here is in the service. UNAUDITED.
+
+use alloy::primitives::{Address, Bytes, FixedBytes, B256, U256};
+use axum::response::IntoResponse;
+use axum::Json;
+use serde_json::{json, Map, Value};
+
+use crate::abi::{
+    PqzBurnArgs, PqzLeg, PqzMultiArgs, PqzOpening, PqzPayWithTaxArgs, PqzTransferArgs, PqzVerdict,
+    Unwrap,
+};
+use crate::http::decode_bytes;
+use crate::{refuse, DisclosureArgs, Plan, ProbeRequest, Refusal, Signed, VerdictRequest, WireSig};
+
+const PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../smartcontracts/vectors/pqz/verdict_wire.json"
+);
+/// forge's known answers, read by this path at every set of the build (VWF-0004).
+const VERDICTS: &str = include_str!("../../smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json");
+/// clientkeys' known answers of the lean request: its bodies and their `requestId`s.
+const SIGNER: &str =
+    include_str!("../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/typed-signer.json");
+const VERDICT: &str = "/v1/pqz-verdict";
+const VERIFY: &str = "/v1/pqz-verify";
+const PROBE: &str = "/v1/pqz-verdict/probe";
+const CHAIN: u64 = 22779;
+
+/// A decoded value as the file states it: an integer as a decimal string, bytes as `0x` hex.
+trait Named {
+    fn named(&self) -> Value;
+}
+
+macro_rules! by_text { ($($t:ty),*) => { $(impl Named for $t {
+    fn named(&self) -> Value { self.to_string().to_lowercase().into() }
+})* } }
+by_text!(u8, u32, u64, U256, B256, FixedBytes<16>, Bytes, Address);
+
+impl<T: Named> Named for Vec<T> {
+    fn named(&self) -> Value {
+        self.iter().map(Named::named).collect()
+    }
+}
+
+/// Every field by its name; a field left out here does not compile.
+macro_rules! named {
+    ($($t:ident { $($f:ident $(as $n:literal)?),* $(,)? })*) => { $(impl Named for $t {
+        #[allow(non_snake_case)]
+        fn named(&self) -> Value {
+            let $t { $($f),* } = self;
+            let mut m = Map::new();
+            $(m.insert(named!(@ $f $($n)?).into(), $f.named());)*
+            m.into()
+        }
+    })* };
+    (@ $f:ident $n:literal) => { $n };
+    (@ $f:ident) => { stringify!($f) };
+}
+named! {
+    PqzOpening { mlkemCt, x25519Eph, sealedSeed }
+    PqzLeg { ua, v, vAuditor }
+    PqzTransferArgs { p, validUntilBlock, shieldIn, fromUA, keyVersion, toUA, beneficiaryUA, salt, ownTag, u, vTo, vFrom,
+        vAuditor, uFrom, sealedMemo, openingTo, openingAuditor }
+    PqzMultiArgs { p, validUntilBlock, shieldIn, fromUA, keyVersion, beneficiaryUA, decoyFee, salt, ownTag, u, legs, vFrom,
+        sealedMemo }
+    PqzBurnArgs { p, validUntilBlock, shieldIn, fromUA, keyVersion, beneficiaryUA, ownTag, u, vFrom }
+    Unwrap { underlying, recipient, amount, minOut }
+    PqzPayWithTaxArgs { p, validUntilBlock, shieldIn, fromUA, keyVersion, beneficiaryUA, salt, ownTag, vFrom, uFrom,
+        sealedMemo, payee, taxAccount, feePayee, taxClass, taxRateLo, taxFloor, taxRateHi, taxCap, minAmt, feeRateLo,
+        feeFloor, payId, envelopePayee, kemVersionPayee, envelopeTax, kemVersionTax, sealedRef, uPay, vNet, vTax,
+        vNetAuditor, vTaxAuditor, uFee, vFee, vFeeAuditor, openingPayee, openingTax, openingAuditor, openingFeePayee,
+        openingFeeAuditor }
+    DisclosureArgs { entry_ref as "entryRef", leg, amount, kind, key_version as "keyVersion" }
+    PqzVerdict { token, chainId, proofSystemId, statementHash, proofHash, pqzVerifierEpoch, validUntil }
+}
+
+/// The door's path on a body: decoded with unknown fields refused, the entry looked up, its argument struct; no configured value
+/// read (VWF-0001). The request's meaning, read back from what was decoded.
+fn meaning(route: &str, body: &[u8]) -> Result<Value, Refusal> {
+    if route == PROBE {
+        let ProbeRequest {
+            token,
+            chain_id,
+            proposal,
+        } = decode_bytes(body)?;
+        return Ok(
+            json!({"token": token.named(), "chainId": chain_id.named(), "proposal": proposal}),
+        );
+    }
+    let r: VerdictRequest = decode_bytes(body)?;
+    let (plan, binding) = Plan::of(&r.op)?;
+    let mut m = json!({"token": r.token.named(), "chainId": r.chain_id.named(), "pqzVerifierEpoch": r.pqz_verifier_epoch.named(),
+        "statement": r.statement.named(), "proof": r.proof.named(), "entry": r.op.entry, "binding": binding.named()});
+    if let Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) = &plan {
+        m["auditorUA"] = n.ua.named();
+        m["auditorKeyVersion"] = n.key_version.named();
+        m["auditorCheck"] = n.check.named();
+    }
+    m["args"] = match &plan {
+        Plan::Multi(t, _) => t.named(),
+        Plan::Single(t, _) => t.named(),
+        Plan::Burn(b, amount, recipient) => {
+            (m["amount"], m["recipient"]) = (amount.named(), recipient.named());
+            b.named()
+        }
+        Plan::Unwrap(b, x) => {
+            m["unwrap"] = x.named();
+            b.named()
+        }
+        Plan::Disclose(d) => d.named(),
+        Plan::Tax(t, _) => t.named(),
+    };
+    Ok(m)
+}
+
+/// `n` bytes `x`.
+fn x(b: u8, n: usize) -> String {
+    alloy::primitives::hex::encode_prefixed(vec![b; n])
+}
+
+fn opening(b: u8) -> Value {
+    json!({"mlkemCt": x(b, 3), "x25519Eph": x(b + 1, 32), "sealedSeed": x(b + 2, 2)})
+}
+
+fn args(entry: &str) -> Value {
+    let head = json!({"p": 7, "validUntilBlock": "123456", "shieldIn": "340282366920938463463374607431768211456",
+        "fromUA": x(0x11, 32), "keyVersion": 2, "beneficiaryUA": x(0x12, 32), "ownTag": x(0x13, 32), "vFrom": x(0x14, 3)});
+    let with = |more: Value| {
+        let mut m = head.as_object().unwrap().clone();
+        m.extend(more.as_object().unwrap().clone());
+        Value::Object(m)
+    };
+    let leg = |b: u8| json!({"ua": x(b, 32), "v": x(b + 1, 2), "vAuditor": x(b + 2, 2)});
+    match entry {
+        "mtxConfidentialTransfer" | "mtxConfidentialTransferCompact" => {
+            with(json!({"decoyFee": "9", "salt": x(0x15, 16),
+            "u": [x(0x16, 2), x(0x17, 2)], "legs": [leg(0x20), leg(0x30)], "sealedMemo": x(0x18, 2)}))
+        }
+        "mtxConfidentialTransferSingle" | "mtxConfidentialTransferSingleCompact" => {
+            with(json!({"toUA": x(0x15, 32),
+            "salt": x(0x16, 16), "u": x(0x17, 2), "vTo": x(0x18, 2), "vAuditor": x(0x19, 2), "uFrom": x(0x1a, 2),
+            "sealedMemo": x(0x1b, 2), "openingTo": opening(0x40), "openingAuditor": opening(0x50)}))
+        }
+        "mtxUnshield" | "mtxUnshieldUnwrap" => with(json!({"u": x(0x15, 2)})),
+        "mtxConfidentialPayWithTax" => with(
+            json!({"salt": x(0x15, 16), "uFrom": x(0x16, 2), "sealedMemo": x(0x17, 2),
+            "payee": x(0x18, 32), "taxAccount": x(0x19, 32), "feePayee": x(0x1a, 32), "taxClass": 1, "taxRateLo": 100_000,
+            "taxFloor": 5, "taxRateHi": 200_000, "taxCap": 6, "minAmt": 8, "feeRateLo": 2_500, "feeFloor": 3,
+            "payId": x(0x1b, 32), "envelopePayee": x(0x1c, 2), "kemVersionPayee": 4, "envelopeTax": x(0x1d, 2),
+            "kemVersionTax": 9, "sealedRef": x(0x1e, 2), "uPay": x(0x1f, 2), "vNet": x(0x20, 2), "vTax": x(0x21, 2),
+            "vNetAuditor": x(0x22, 2), "vTaxAuditor": x(0x23, 2), "uFee": x(0x24, 2), "vFee": x(0x25, 2),
+            "vFeeAuditor": x(0x26, 2), "openingPayee": opening(0x40), "openingTax": opening(0x50),
+            "openingAuditor": opening(0x60), "openingFeePayee": opening(0x70), "openingFeeAuditor": opening(0x80)}),
+        ),
+        "verifyTransferAmount" => {
+            json!({"entryRef": x(0x11, 32), "leg": "1", "amount": "250", "kind": 0, "keyVersion": 2})
+        }
+        e => panic!("{e}: no arguments here"),
+    }
+}
+
+/// The service's entry table, [`Plan::of`]'s arms, from its source: an entry added there and not here is a named failure.
+fn entry_table() -> Vec<&'static str> {
+    let s = include_str!("lib.rs");
+    let from = s.find("let plan = match e {").expect("the entry table");
+    let s = &s[from..][..s[from..].find("UNKNOWN_ENTRY").expect("its last arm")];
+    let mut v: Vec<_> = (s.split('"').skip(1).step_by(2))
+        .filter(|w| !w.is_empty())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn request(entry: &str, binding: Option<String>) -> Value {
+    let mut op = json!({"entry": entry, "args": args(entry)});
+    if let Some(b) = binding {
+        op["binding"] = b.into();
+    }
+    match entry {
+        "mtxUnshield" => {
+            (op["amount"], op["recipient"]) = ("250".into(), x(0x1c, 32).into());
+        }
+        "mtxUnshieldUnwrap" => {
+            op["unwrap"] = json!({"underlying": x(0x1d, 20), "recipient": x(0x1e, 32), "amount": "250", "minOut": "240"});
+        }
+        // ABS-0010: a payment names its auditor, that key's version and the check flag
+        e if e != "verifyTransferAmount" => {
+            op["auditorUA"] = x(0x1f, 32).into();
+            op["auditorKeyVersion"] = 5.into();
+            op["auditorCheck"] = 2.into();
+        }
+        _ => {}
+    }
+    json!({"token": x(0x5c, 20), "chainId": CHAIN, "op": op, "statement": "0x01020304", "proof": "0x0a0b",
+        "pqzVerifierEpoch": 3})
+}
+
+/// VWF-0003's requests: `(name, route, body)`.
+fn requests() -> Vec<(String, &'static str, Value)> {
+    let mut v = vec![];
+    for e in entry_table() {
+        v.push((format!("{e}/direct"), VERDICT, request(e, Some(x(0, 32)))));
+        if e != "verifyTransferAmount" {
+            v.push((
+                format!("{e}/signed"),
+                VERDICT,
+                request(e, Some(x(0x77, 32))),
+            ));
+        }
+    }
+    let e = "mtxConfidentialTransferSingle";
+    v.push((format!("{e}/binding-absent"), VERDICT, request(e, None)));
+    let probe = json!({"token": x(0x5c, 20), "chainId": CHAIN});
+    let mut proposal = probe.clone();
+    proposal["proposal"] = true.into();
+    v.push(("probe".into(), PROBE, probe));
+    v.push(("probe/proposal".into(), PROBE, proposal));
+    v
+}
+
+/// VWF-0003's refusals, each one difference from the request row `of`: `(name, of, difference, the change, code, status)`.
+type Refused = (
+    &'static str,
+    &'static str,
+    &'static str,
+    fn(&mut Value),
+    &'static str,
+    u16,
+);
+const REFUSED: [Refused; 9] = [
+    (
+        "unknown-top-level-field",
+        SINGLE,
+        "the field `extra` added",
+        |b| b["extra"] = 1.into(),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "unknown-field-in-op",
+        SINGLE,
+        "the field `op.extra` added",
+        |b| b["op"]["extra"] = 1.into(),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "p-as-a-string",
+        SINGLE,
+        "`op.args.p` a decimal string",
+        |b| b["op"]["args"]["p"] = "7".into(),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "key-version-as-a-string",
+        SINGLE,
+        "`op.args.keyVersion` a decimal string",
+        |b| b["op"]["args"]["keyVersion"] = "2".into(),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "proof-missing",
+        SINGLE,
+        "the field `proof` left out",
+        |b| drop(b.as_object_mut().unwrap().remove("proof")),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "unknown-entry",
+        SINGLE,
+        "`op.entry` names no entry",
+        |b| b["op"]["entry"] = "mtxNoSuchEntry".into(),
+        "UNKNOWN_ENTRY",
+        400,
+    ),
+    (
+        "over-the-depth-bound",
+        "mtxConfidentialTransfer/direct",
+        "`op.args.legs[0].ua` an object: one level over the bound",
+        |b| b["op"]["args"]["legs"][0]["ua"] = json!({"x": {}}),
+        "JSON_TOO_DEEP",
+        400,
+    ),
+    (
+        "probe-unknown-field",
+        "probe",
+        "the field `extra` added",
+        |b| b["extra"] = 1.into(),
+        "BAD_REQUEST",
+        400,
+    ),
+    (
+        "probe-chain-id-missing",
+        "probe",
+        "the field `chainId` left out",
+        |b| drop(b.as_object_mut().unwrap().remove("chainId")),
+        "BAD_REQUEST",
+        400,
+    ),
+];
+const SINGLE: &str = "mtxConfidentialTransferSingle/direct";
+
+async fn text(r: axum::response::Response) -> (u16, String) {
+    let status = r.status().as_u16();
+    let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+    (status, String::from_utf8(b.to_vec()).unwrap())
+}
+
+/// The answers this service writes: forge's rows, by the native signer (`keyData` empty, no members).
+fn answers() -> Vec<(String, &'static str, Signed)> {
+    let v: Value = serde_json::from_str(VERDICTS).unwrap();
+    let row = |route, i: usize| {
+        let r = &v["rows"][i];
+        let t = |v: &Value| v.as_str().unwrap().to_owned();
+        let s = Signed {
+            pqz_verdict: PqzVerdict {
+                token: t(&v["domain"]["verifyingContract"]).parse().unwrap(),
+                chainId: U256::from(v["domain"]["chainId"].as_u64().unwrap()),
+                proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
+                statementHash: t(&r["statementHash"]).parse().unwrap(),
+                proofHash: t(&r["proofHash"]).parse().unwrap(),
+                pqzVerifierEpoch: r["pqzVerifierEpoch"].as_u64().unwrap() as u32,
+                validUntil: r["validUntil"].as_u64().unwrap(),
+            },
+            pqz_verdict_sig: WireSig {
+                key_data: Bytes::new(),
+                signature: t(&r["signature"]).parse().unwrap(),
+                members: vec![],
+            },
+        };
+        (format!("{route} {}", t(&r["form"])), route, s)
+    };
+    vec![row(VERDICT, 0), row(VERDICT, 2), row(PROBE, 1)]
+}
+
+/// Every code a door answers, from the source: each `refuse("CODE"`; `VERIFIER_NOT_USABLE` stops the start and no door writes it.
+fn codes() -> Vec<&'static str> {
+    let mut v = vec![];
+    for s in [include_str!("lib.rs"), include_str!("http.rs")] {
+        for part in s.split("refuse(").skip(1) {
+            if let Some(s) = part.trim_start().strip_prefix('"') {
+                v.push(&s[..s.find('"').unwrap()]);
+            }
+        }
+    }
+    v.sort();
+    v.dedup();
+    v.retain(|c| *c != "VERIFIER_NOT_USABLE");
+    v
+}
+
+fn keys(body: &str) -> Vec<String> {
+    let v: Value = serde_json::from_str(body).unwrap();
+    assert!(v["detail"].is_string());
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+/// The lean routes' rows (VWF-0012): every request clientkeys signs, with its `requestId`, and a step 2's in ABI too; each outcome and
+/// the pending answer in both encodings; every code with its status and the routes that write it as an error body.
+fn lean() -> Value {
+    use crate::lean::{
+        note_in, pending, result_abi, result_json, Outcome, Request, Verdict, CODES,
+    };
+    let hex = |b: &[u8]| alloy::primitives::hex::encode_prefixed(b);
+    let signer: Value = serde_json::from_str(SIGNER).unwrap();
+    let mut requests = vec![];
+    for r in signer["verifyRequests"].as_array().unwrap() {
+        let mut body = r["request"].clone();
+        body["requestSig"] = json!({"keyData": "0x", "signature": x(0x77, 65), "members": []});
+        serde_json::from_value::<Request>(body.clone())
+            .unwrap_or_else(|e| panic!("{}: {e}", r["name"]));
+        let mut row = json!({"name": r["name"], "route": VERIFY, "class": r["class"], "requestId": r["requestId"], "body": body});
+        if r["class"] == "poolNoteIn" {
+            let (abi, id) = note_in(&row["body"]).unwrap();
+            assert_eq!(json!(id), r["requestId"], "clientkeys' own encoding");
+            row["abi"] = hex(&abi).into();
+        }
+        requests.push(row);
+    }
+    let v: Value = serde_json::from_str(VERDICTS).unwrap();
+    let t = |v: &Value| v.as_str().unwrap().to_owned();
+    let row = &v["rows"][0];
+    let verdict = Verdict {
+        token: t(&v["domain"]["verifyingContract"]).parse().unwrap(),
+        chainId: U256::from(v["domain"]["chainId"].as_u64().unwrap()),
+        proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
+        statementHash: t(&row["statementHash"]).parse().unwrap(),
+        proofHash: t(&row["proofHash"]).parse().unwrap(),
+        pqzVerifierEpoch: row["pqzVerifierEpoch"].as_u64().unwrap() as u32,
+        validUntil: row["validUntil"].as_u64().unwrap(),
+    };
+    let signature: Bytes = t(&row["signature"]).parse().unwrap();
+    let (writer, id) = (
+        t(&v["verifierUA"]).parse().unwrap(),
+        B256::repeat_byte(0x1d),
+    );
+    let outcomes = [
+        (
+            "verdict",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::new(),
+                signature: signature.clone(),
+            },
+        ),
+        (
+            "verdict/key-data",
+            Outcome::Verdict {
+                verdict: verdict.clone(),
+                key_data: Bytes::from(vec![0x4b; 96]),
+                signature: signature.clone(),
+            },
+        ),
+        (
+            "part",
+            Outcome::Part {
+                verdict: verdict.clone(),
+                index: 3,
+                sig: signature.clone(),
+            },
+        ),
+        (
+            "refusal",
+            Outcome::Refusal {
+                code: "VERDICT_ZERO",
+                detail: "the proof does not verify",
+            },
+        ),
+    ];
+    let answers: Vec<Value> = outcomes
+        .iter()
+        .map(|(name, o)| {
+            let values = match o {
+                Outcome::Verdict { key_data, signature, .. } => json!({"keyData": key_data.named(), "signature": signature.named()}),
+                Outcome::Part { index, sig, .. } => json!({"index": index.to_string(), "sig": sig.named()}),
+                Outcome::Refusal { code, .. } => json!({"code": code}),
+            };
+            json!({"name": name, "route": VERIFY, "status": 200, "requestId": id.named(), "writer": B256::named(&writer),
+                "values": values, "text": result_json(id, writer, o), "abi": hex(&result_abi(id, writer, o))})
+        })
+        .collect();
+    let errors: Vec<Value> = CODES
+        .iter()
+        .map(|(c, s, routes)| json!({"error": c, "status": s, "routes": routes, "keys": ["error", "code", "detail"]}))
+        .collect();
+    json!({
+        "note": "VS-0001, VS-0007, VS-0010, VS-0020: SPECIFIED, not served yet (VWF-0012); the requests are the entries a `requestSig` authenticates, from pqz-pool/n2304-kmax4096/typed-signer.json",
+        "counts": {"requests": requests.len(), "answers": answers.len(), "errorBodies": errors.len()},
+        "verdict": {"token": verdict.token.named(), "chainId": verdict.chainId.named(), "proofSystemId": verdict.proofSystemId.named(),
+            "statementHash": verdict.statementHash.named(), "proofHash": verdict.proofHash.named(),
+            "pqzVerifierEpoch": verdict.pqzVerifierEpoch.named(), "validUntil": verdict.validUntil.named()},
+        "requests": requests, "answers": answers, "pending": {"status": 202, "body": pending()}, "errorBodies": errors,
+    })
+}
+
+async fn generate() -> Value {
+    let mut requests_ = vec![];
+    for (name, route, body) in requests() {
+        let m = meaning(route, body.to_string().as_bytes())
+            .unwrap_or_else(|r| panic!("{name} does not decode: {r:?}"));
+        requests_.push(json!({"name": name, "route": route, "values": m, "body": body}));
+    }
+    let mut refusals = vec![];
+    for (name, of, difference, change, error, status) in REFUSED {
+        let row = requests_.iter().find(|r| r["name"] == *of).expect(of);
+        let route = if row["route"] == PROBE {
+            PROBE
+        } else {
+            VERDICT
+        };
+        let mut body = row["body"].clone();
+        change(&mut body);
+        let r = meaning(route, body.to_string().as_bytes()).expect_err(name);
+        let got = (r.error, r.into_response().status().as_u16());
+        assert_eq!(
+            got,
+            (error, status),
+            "{name}: refused with another code or status"
+        );
+        refusals.push(
+            json!({"name": name, "route": route, "of": of, "difference": difference, "body": body,
+            "error": error, "status": status}),
+        );
+    }
+    let mut answers_ = vec![];
+    for (name, route, s) in answers() {
+        let mut m = s.pqz_verdict.named();
+        let g = &s.pqz_verdict_sig;
+        m["keyData"] = g.key_data.named();
+        m["signature"] = g.signature.named();
+        m["members"] = g.members.clone().into();
+        let (status, body) = text(Json(s).into_response()).await;
+        assert_eq!(status, 200);
+        answers_.push(json!({"name": name, "route": route, "values": m, "text": body}));
+    }
+    let mut errors = vec![];
+    for code in codes() {
+        let (status, body) = text(refuse(code, "why").into_response()).await;
+        errors.push(json!({"error": code, "status": status, "keys": keys(&body)}));
+    }
+    json!({
+        "file": "pqz/verdict_wire.json",
+        "generator": "scaas-pqz-verifier/src/wire.rs (SCAAS_PQZ_VERIFIER_WRITE_WIRE=1 cargo test --lib wire)",
+        "description": "The verdict exchange as scaas-pqz-verifier reads and writes it (spec 2026-12-08-verdict-wire-fixture.md, \
+            VWF-0001 to VWF-0004): bodies through the decode path only, short statement and proof bytes; no trust anchor. UNAUDITED.",
+        "statusDifference": "UNKNOWN_ENTRY is 400 here; VS-0020 lists it under every other 422 (VWF, revision 2, C-5)",
+        "verifierUA": serde_json::from_str::<Value>(VERDICTS).unwrap()["verifierUA"],
+        "counts": {"requests": requests_.len(), "requestRefusals": refusals.len(), "answers": answers_.len(),
+            "errorBodies": errors.len()},
+        "lean": lean(),
+        "requests": requests_, "requestRefusals": refusals, "answers": answers_, "errorBodies": errors,
+    })
+}
+
+/// VWF-0004: the file is this generator's output, byte for byte.
+#[tokio::test]
+async fn verdict_wire_file_is_the_generators() {
+    let want = serde_json::to_string_pretty(&generate().await).unwrap() + "\n";
+    if std::env::var_os("SCAAS_PQZ_VERIFIER_WRITE_WIRE").is_some() {
+        std::fs::write(PATH, &want).unwrap();
+    }
+    let got = std::fs::read_to_string(PATH).expect(PATH);
+    assert!(
+        got == want,
+        "verdict_wire.json is not what the service reads and writes: regenerate it"
+    );
+}
+
+/// VWF-0005: the file read back through the service, each section's count asserted here, not taken from the file.
+#[tokio::test]
+async fn verdict_wire_file_reads_back() {
+    let f: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
+    let rows = |s: &str, n: usize| {
+        let v = f[s].as_array().unwrap().clone();
+        assert_eq!((v.len(), &f["counts"][s]), (n, &json!(n)), "{s}");
+        v
+    };
+    let t = |v: &Value| v.as_str().unwrap().to_owned();
+    for r in rows("requests", 18) {
+        let got = meaning(&t(&r["route"]), r["body"].to_string().as_bytes()).unwrap();
+        assert_eq!(got, r["values"], "{}", r["name"]);
+    }
+    for r in rows("requestRefusals", REFUSED.len()) {
+        let e = meaning(&t(&r["route"]), r["body"].to_string().as_bytes()).unwrap_err();
+        assert_eq!(e.error, t(&r["error"]), "{}", r["name"]);
+        assert_eq!(json!(e.into_response().status().as_u16()), r["status"]);
+    }
+    for r in rows("answers", 3) {
+        let v = &r["values"];
+        let s = Signed {
+            pqz_verdict: PqzVerdict {
+                token: t(&v["token"]).parse().unwrap(),
+                chainId: t(&v["chainId"]).parse().unwrap(),
+                proofSystemId: t(&v["proofSystemId"]).parse().unwrap(),
+                statementHash: t(&v["statementHash"]).parse().unwrap(),
+                proofHash: t(&v["proofHash"]).parse().unwrap(),
+                pqzVerifierEpoch: t(&v["pqzVerifierEpoch"]).parse().unwrap(),
+                validUntil: t(&v["validUntil"]).parse().unwrap(),
+            },
+            pqz_verdict_sig: WireSig {
+                key_data: t(&v["keyData"]).parse().unwrap(),
+                signature: t(&v["signature"]).parse().unwrap(),
+                members: v["members"].as_array().unwrap().clone(),
+            },
+        };
+        assert_eq!(text(Json(s).into_response()).await, (200, t(&r["text"])));
+    }
+    for r in rows("errorBodies", 34) {
+        let code = codes().into_iter().find(|c| r["error"] == *c).unwrap();
+        let (status, body) = text(refuse(code, "why").into_response()).await;
+        assert_eq!(
+            (json!(status), json!(keys(&body))),
+            (r["status"].clone(), r["keys"].clone())
+        );
+    }
+}

@@ -363,7 +363,7 @@ struct T {
     seed: String,
     nodes: Vec<Fake>,
     store: Arc<MemoryStore>,
-    profile: ChainProfile,
+    chain_profile: ChainProfile,
 }
 
 async fn open(p: ChainProfile, store: Arc<MemoryStore>) -> Arc<Sdk> {
@@ -401,7 +401,7 @@ impl T {
             nodes.push(c);
         }
         let gw = end(serve(nodes[0].clone()).await, Class::Named);
-        let profile = ChainProfile {
+        let chain_profile = ChainProfile {
             key: "local".into(),
             family: Family::Evm,
             chain_id: Some(CHAIN_ID),
@@ -430,7 +430,7 @@ impl T {
             family_params: None,
         };
         let store = MemoryStore::new();
-        let s = open(profile.clone(), store.clone()).await;
+        let s = open(chain_profile.clone(), store.clone()).await;
         let import = ImportWords {
             label: "main".into(),
             words: sec(REPO),
@@ -442,7 +442,7 @@ impl T {
             seed,
             nodes,
             store,
-            profile,
+            chain_profile,
         }
     }
 
@@ -875,7 +875,16 @@ async fn ztax_proof_rejected_reads_once() {
                 assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
                 assert_eq!(t.asked::<confTaxClassesCall>(), 1, "not again");
             }
-            _ => assert_eq!((code(again), reads), ("Ok", 0)),
+            _ => {
+                let again = again.unwrap();
+                assert_eq!(reads, 0);
+                let p = t.prepare(&r, &again.confirm).await;
+                assert_eq!(
+                    code(p),
+                    "LaneCommitted",
+                    "a proof of no worth opens nothing"
+                );
+            }
         }
     }
 }
@@ -917,7 +926,9 @@ async fn ztax_one_payment_once() {
     let (a, mut b) = (t.pay("a"), t.pay("b"));
     b.batch = "1".into();
     let (va, vb) = (t.review(&a).await.unwrap(), t.review(&b).await.unwrap());
-    t.submit(t.prepare(&a, &va.confirm).await.unwrap()).await;
+    let p = t.prepare(&a, &va.confirm).await.unwrap();
+    let first = p.id();
+    t.submit(p).await;
     let second = t.submit(t.prepare(&b, &vb.confirm).await.unwrap()).await;
     t.refused(&second, "StaleSendCounter(3, 2)").await;
     t.forget();
@@ -928,13 +939,74 @@ async fn ztax_one_payment_once() {
     other.batch = "7".into();
     assert_eq!(code(t.both(&other).await), "Argument", "another lane");
     t.all(|c| {
-        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+        let mut c = c.lock().unwrap();
+        c.nonces.insert(TOKEN.into(), 1);
+        let n = c.finalized;
+        let log = fake_chain::executed_log(TOKEN, &first, n, false);
+        c.logs.push(log);
     });
-    let s = open(t.profile.clone(), t.store.clone()).await;
+    let s = open(t.chain_profile.clone(), t.store.clone()).await;
     let pass = Unlock::Passphrase(sec(PASS));
     s.vault().unlock(t.seed.clone(), pass).await.unwrap();
     let t = T { s, ..t };
     assert_eq!(code(t.both(&a).await), "PaymentLanded");
+}
+
+/// OPL-0005 with ZTX-0005: a taxed payment refused by name is built again on its nonce with other terms, which the person
+/// confirms first; another net or another reference is another payment, and so is another payment of the same net to the same
+/// payee. One not refused keeps its nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_rebuilt_with_other_terms_confirmed() {
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    r.reference = sealed(ZetherTaxSeal::HandedOver);
+    let v = t.review(&r).await.unwrap();
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    let first = p.id();
+    let op = t.submit(p).await;
+    assert_eq!(code(t.both(&r).await), "LaneCommitted", "in flight");
+    let amounts = |net: &str, tax: &str| ZetherTaxPay::Amounts {
+        payee: hex(&ua(SELLER)),
+        net: net.into(),
+        tax: tax.into(),
+        class: 1,
+    };
+    // the class's rate and the seller's tax account moved
+    t.all(|c| {
+        set_classes(c, &[(1, terms(80_000, 0, 80_000, 0), false)]);
+        set_tax_account(c, SELLER, RELAYER2);
+    });
+    t.refused(&op, "TaxTermsMismatch()").await;
+    let mut other = r.clone();
+    other.pay = amounts("500", "40");
+    assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
+    let again = t.review(&other).await.unwrap();
+    assert_eq!(of(&again, "payment.tax"), Some("40".into()));
+    assert_eq!(of(&again, "payment.taxAccount"), Some(hex(&ua(RELAYER2))));
+    assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
+    let mut net_too = other.clone();
+    net_too.pay = amounts("600", "48");
+    assert_eq!(code(t.both(&net_too).await), "LaneCommitted", "another net");
+    let mut b = other.clone();
+    b.payment = "b".into();
+    assert_eq!(code(t.both(&b).await), "LaneCommitted", "another payment");
+    let p = t.prepare(&other, &again.confirm).await.unwrap();
+    let second = t.submit(p).await;
+    let rows = state::rows(&t.s).await.unwrap();
+    let attempt = |op: &str| {
+        let r = rows.iter().find(|r| r.op == op).unwrap();
+        r.attempt.clone().unwrap()
+    };
+    let (a, b) = (attempt(&op), attempt(&second));
+    assert_eq!((&a.group, &b.group), (&first, &first));
+    assert_ne!(a.tag, b.tag, "random to all but the holder");
+    assert_eq!(code(t.both(&other).await), "LaneCommitted", "one open");
+    // the reference is part of the payment
+    t.refused(&second, "StaleSendCounter(3, 2)").await;
+    let mut renamed = other.clone();
+    renamed.reference.pay_no = Some(hex(&[0x55; 32]));
+    let r = t.both(&renamed).await;
+    assert_eq!(code(r), "LaneCommitted", "another reference");
 }
 
 /// Review focus 3: the received, not rolled-over amount covers what the balance does not: the rollover is what is missing. Where
@@ -1305,6 +1377,7 @@ async fn ztax_fit_payment_at_the_boundary() {
         }
     });
     t.forget();
+    t.refused(&op, "TransferExpired(9)").await;
     let v = t.review(&r).await.unwrap();
     t.prepare(&r, &v.confirm).await.unwrap();
     assert_eq!(t.about(SELLER), 0);
@@ -1313,7 +1386,7 @@ async fn ztax_fit_payment_at_the_boundary() {
     let f = limits(t.review(&r).await.unwrap_err());
     assert!(f.total_gas > f.block_gas_limit);
     // the regular cap, apart from the block's limit
-    let mut p = t.profile.clone();
+    let mut p = t.chain_profile.clone();
     p.tx_gas_cap = Some(5_500_000);
     let s = open(p, MemoryStore::new()).await;
     let import = ImportWords {

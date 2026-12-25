@@ -33,8 +33,10 @@ use crate::dex::*;
 #[cfg(feature = "evm")]
 use crate::op::*;
 use crate::platform::*;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 use crate::tax::invoice::*;
+#[cfg(feature = "pqz")]
+use crate::tax::{fit::*, seller::*};
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;

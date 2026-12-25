@@ -45,7 +45,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "slots")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -370,6 +370,11 @@ def table(inputs, m):
             "per_byte": {"input": "calldata", "gas": tx["per_byte"], "source": tx["source"]},
         }
     ]
+    if "standard" in tx:  # the side EIP-7976's floor is compared with, and a new storage slot's state gas (EIP-8037)
+        s = tx["standard"]
+        part = {"input": "calldata", "gas": s["per_byte"], "source": s["source"]}
+        slot = {"gas": s["slot"], "base_count": 0, "source": s["source"]}
+        base.append({**base[0], "entry": "transaction.standard", "per_byte": part, "item": "slots", "per_item": slot})
     pending = []
     for group in inputs["base"]:
         for kind in group["kinds"]:
@@ -422,6 +427,7 @@ def table(inputs, m):
                     base.append(row)
     ua_fallback(base, pending)
     base += pool_rows(inputs, m, src)
+    base += pqz_pool_rows(inputs, m, src)
     base += derived_rows(inputs)
     verify = [
         {
@@ -478,6 +484,50 @@ def pool_rows(inputs, m, src):
             if variant:
                 row["variant"] = variant
             out.append(row)
+    return out
+
+
+def pqz_pool_rows(inputs, m, src):
+    """PQP-0118 "The row's key": the PQZ pool's entries, one row a variant: PQP-0120's columns by their values (`inputs`'
+    `pqz_pool.columns`, in the table's order), the worst of the runs measured for it; a pool entry has no lane, so each row is
+    `fresh`. `spend` names what a run's name does not: the payout of each ragequit."""
+    spec = inputs.get("pqz_pool")
+    if not spec:
+        return []
+    out = []
+    for entry, columns in spec["columns"].items():
+        pre = f"pqz_pool_{spec['measured_as'].get(entry, entry)}_"
+        run = re.compile(rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)$")
+        rows = {}
+        for k in m:
+            hit = run.match(k)
+            if not hit:
+                continue
+            _, path, matrix, assoc, a, c, link, u = hit.groups()
+            value = {
+                **dict(zip("ACLU", (a, c, link, u))),
+                "op1": "pqzl",
+                "delivery": "empty",
+                "hashMatrix": matrix,
+                "path": path,
+                # `poolAssocStep()`: 1 (Cauchy) or 2 (Poseidon2) under `CHAIN_DERIVED`, else 0
+                "step": "0" if assoc != "chain" else "1" if matrix == "mds" else "2",
+                "payout": spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None,
+            }
+            if None in (value[x] for x in columns):
+                raise SystemExit(f"{k}: a column of {columns} is not named")
+            rows.setdefault(",".join(f"{x}={value[x]}" for x in columns), []).append(k)
+        if not rows:
+            raise SystemExit(f"no measurement for the pool entry {entry}")
+        for variant, keys in rows.items():
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            regular = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            row = {"entry": entry, "kind": "pqz", "variant": variant, "fresh": True, "gas": ceil1000(g), "measured": g}
+            out.append({**row, "source": f"{src}#{','.join(keys)}", "regular": regular, "stand_in": spec["stand_in"]})
     return out
 
 

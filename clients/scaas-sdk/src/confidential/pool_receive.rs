@@ -238,11 +238,11 @@ pub(super) async fn facts(
     ua: W,
     token: [u8; 20],
 ) -> Result<Facts, SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
     let got = pool
-        .read_at_block(final_block(&profile), PURPOSE, |at| async move {
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
             let at = &at;
             let Some(r) = registered(p, at, reg, &ua).await? else {
                 return Ok(None);
@@ -301,8 +301,8 @@ struct Me<'a> {
 
 impl<'a> Me<'a> {
     async fn of(sdk: &'a Arc<Sdk>, req: &'a ZetherAnonReceiveRequest) -> Result<Me<'a>, SdkError> {
-        let (profile, _, _) = evm(sdk, &req.chain)?;
-        let chain_uid: W = unhex(&profile.chain_uid)?
+        let (chain_profile, _, _) = evm(sdk, &req.chain)?;
+        let chain_uid: W = unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
         let token = crate::op::addr20(&req.token.to_ascii_lowercase())?;
@@ -1192,15 +1192,15 @@ pub(crate) async fn published(
     payee: W,
     token: [u8; 20],
 ) -> Result<Value, SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
-    let uid: W = unhex(&profile.chain_uid)?
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let agreed = pool.pool().len() >= 3;
     let p = &pool;
     let read = |at: ReadAt<_>| async move { published_reads(p, &at, reg, &payee, &token).await };
-    let block = final_block(&profile);
+    let block = final_block(&chain_profile);
     let got = match agreed {
         true => pool.read_at_block_agreed(block, PURPOSE, read).await?,
         false => pool.read_at_block(block, PURPOSE, read).await?,

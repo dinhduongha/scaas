@@ -98,9 +98,9 @@ pub(crate) async fn front(
     entry: &str,
 ) -> Result<(Terms, Reads), SdkError> {
     let (sdk, chain) = (at.sdk, at.chain);
-    let (profile, _, _) = evm(sdk, chain)?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
     // the zero UA: a depositor's own counter is not this entry's
-    let t = terms(sdk, chain, at.token, &[0; 32], final_block(&profile)).await?;
+    let t = terms(sdk, chain, at.token, &[0; 32], final_block(&chain_profile)).await?;
     let to = fee0_gateways(sdk, chain, &at.token, entry).await?;
     let reads = Op::reads(sdk, chain, "zether", key, None).await?;
     let reads = reads.with_quote(sdk, chain, key, at.token).await?;
@@ -340,8 +340,15 @@ async fn ragequit_prove(
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let depositor = word(&r.confirmed.depositor)?;
     let value = units(&r.confirmed.value)?;
-    let (profile, _, _) = evm(sdk, at.chain)?;
-    let t = terms(sdk, at.chain, at.token, &[0; 32], final_block(&profile)).await?;
+    let (chain_profile, _, _) = evm(sdk, at.chain)?;
+    let t = terms(
+        sdk,
+        at.chain,
+        at.token,
+        &[0; 32],
+        final_block(&chain_profile),
+    )
+    .await?;
     let (h, now) = scanned(sdk, &r.scan).await?;
     let label = now.live(&r.note)?.label;
     if now.depositor(&label) != Some(depositor) {

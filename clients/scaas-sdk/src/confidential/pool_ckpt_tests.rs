@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Zether anonymity L4 Task 6: checkpoints (ZAP-0056 "Checkpoints"; ARCH-POS-0031 "Storage failure"). Reads over the
 //! fake chain of Task 4's tests; the store's failures injected in a wrapper, in `FileStore`'s directory sync and in a
-//! profile's anchor write. UNAUDITED.
+//! user profile's anchor write. UNAUDITED.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -796,7 +796,7 @@ async fn checkpoint_survives_store_failure() {
 #[tokio::test(flavor = "multi_thread")]
 async fn checkpoint_survives_profile_failure() {
     use scaas_profile::{Core, CoreOpen, Head, PoolTree, ProfilePart};
-    let profile = |tag: &str| {
+    let user_profile = |tag: &str| {
         let dir = std::env::temp_dir().join(format!(
             "scaas-sdk-ckpt-p-{}-{tag}-{:x}",
             std::process::id(),
@@ -820,7 +820,7 @@ async fn checkpoint_survives_profile_failure() {
         let part = crate::user_profile::PartStore::new(core.clone(), ProfilePart::Sdk).unwrap();
         (dir, core, part)
     };
-    // the same profile opened again (its open-time anchor rule run)
+    // the same user profile opened again (its open-time anchor rule run)
     let reopen = |dir: &std::path::Path, old: &Arc<Core>| {
         let core = Arc::new(
             Core::open(CoreOpen {
@@ -840,7 +840,7 @@ async fn checkpoint_survives_profile_failure() {
     };
     for same in [false, true] {
         // 65,536 entries seeded in the Zether tree, with the index that names them and the prior checkpoint
-        let (dir, core, part) = profile(&format!("seed-{same}"));
+        let (dir, core, part) = user_profile(&format!("seed-{same}"));
         let scope = Scope::Ua { ua: [5; 32] };
         let seeded = entries(0, 65_536);
         let f = Faulty::over(part);
@@ -883,11 +883,11 @@ async fn checkpoint_survives_profile_failure() {
         assert_eq!((h.as_ref(), n.len()), (Some(&ck(2)), 65_538));
         std::fs::remove_dir_all(&dir).ok();
         // the publication fails
-        let (dir, _core, part) = profile(&format!("pub-{same}"));
+        let (dir, _core, part) = user_profile(&format!("pub-{same}"));
         before_publication(part, Fault::Publish, &entries(1, 3), same).await;
         std::fs::remove_dir_all(&dir).ok();
         // the anchor write after the manifest's publication fails
-        let (dir, core, part) = profile(&format!("anchor-{same}"));
+        let (dir, core, part) = user_profile(&format!("anchor-{same}"));
         let f = Faulty::over(part);
         let s = sdk_on(f.clone()).await;
         let scope = Scope::Ua { ua: [6; 32] };

@@ -1582,6 +1582,7 @@ impl Account {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    attempt: None,
                     hidden: None,
                     relayer_bound: false,
                     gas_limit: Some(quote.gas_limit),

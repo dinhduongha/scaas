@@ -69,11 +69,39 @@ fn marks(bit: u16) -> Result<Option<bool>, SdkError> {
     }))
 }
 
+/// Every sentence of `bit` in the table, the `all` one first; empty for a bit the table does not know.
+fn sentences(bit: u16) -> Result<Vec<String>, SdkError> {
+    let v: Value = serde_json::from_str(BITS).map_err(|_| SdkError::Internal)?;
+    let row = v
+        .get("bits")
+        .and_then(Value::as_array)
+        .and_then(|a| {
+            a.iter()
+                .find(|b| b.get("bit").and_then(Value::as_u64) == Some(u64::from(bit)))
+        })
+        .and_then(|b| b.get("sentences"))
+        .and_then(Value::as_object);
+    let Some(s) = row else { return Ok(vec![]) };
+    let text = |v: &Value| v.as_str().map(str::to_string).ok_or(SdkError::Internal);
+    s.iter()
+        .filter(|(k, _)| *k == "all")
+        .chain(s.iter().filter(|(k, _)| *k != "all"))
+        .map(|(_, v)| text(v))
+        .collect()
+}
+
 fn small(w: &[u8]) -> Result<u64, SdkError> {
     crate::wallet::tokens::small(word(w, 0)?)
 }
 
 impl Admin {
+    /// What a wallet shows of power bit `bit` before its holder signs a use of it: the table's sentences, the general one first
+    /// (`RELAY_FEE_MIN` 33 and `TAX_ACCOUNT` 34 of a taxed confidential payment among them); empty for a bit the table does
+    /// not know. No read.
+    pub async fn power_sentences(&self, bit: u16) -> Result<Vec<String>, SdkError> {
+        sentences(bit)
+    }
+
     /// The delay sentences of power bit `bit` of `token` (spec set-auditor §4): `Unknown` for a bit the table does not know,
     /// `NoDelay` for one without delay sentences; else `AtOnce` or `After { delay }`, then `SingleKey` when the holder is a
     /// single key, then `Locked` while the bit is locked and the admin is 0. Every value is read; a failed read is the error.

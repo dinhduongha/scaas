@@ -9,7 +9,7 @@
 use super::zether_tax_read::Occupied;
 use crate::op::gas::{self, OpGas};
 use crate::op::Limits;
-use crate::tax::fit::{TaxFit, TaxFitOffer};
+use crate::tax::fit::{decide, TaxFitOffer};
 use crate::{ChainProfile, Sdk, SdkError};
 use scaas_ua::tax::TaxClass;
 use zether_prover::tax::Block;
@@ -159,11 +159,6 @@ impl TaxForm {
     /// `TxExceedsChainLimit` where the payment's regular gas is above the chain's cap or its regular and state gas together
     /// above the block's limit (EIP-8037), with what of it fits; the payment itself is never changed.
     pub(crate) fn fits(&self, sdk: &Sdk, chain: &ChainProfile, l: &Limits) -> Result<(), SdkError> {
-        let within = |c: (u64, u64)| l.regular.is_none_or(|r| c.0 <= r) && c.1 <= l.block;
-        let cost = |f: &TaxForm| f.cost(sdk, chain, &l.precompiled);
-        let Some(over) = cost(self)?.filter(|c| !within(*c)) else {
-            return Ok(());
-        };
         let without_fee = TaxForm {
             fee_leg: false,
             credits: self.credits.iter().take(2).copied().collect(),
@@ -173,25 +168,15 @@ impl TaxForm {
             envelopes: 0,
             ..self.clone()
         };
-        let mut fits = vec![];
-        for (has, offer, f) in [
+        let without = [
             (self.fee_leg, TaxFitOffer::WithoutHiddenFee, without_fee),
             (
                 self.envelopes > 0,
                 TaxFitOffer::WithoutEnvelope,
                 without_envelope,
             ),
-        ] {
-            if has && cost(&f)?.is_some_and(within) {
-                fits.push(offer);
-            }
-        }
-        Err(SdkError::TxExceedsChainLimit(Box::new(TaxFit {
-            regular_gas: over.0,
-            total_gas: over.1,
-            regular_cap: l.regular,
-            block_gas_limit: l.block,
-            fits,
-        })))
+        ];
+        let cost = |f: &TaxForm| f.cost(sdk, chain, &l.precompiled);
+        decide(cost, self, without, l.regular, l.block)
     }
 }

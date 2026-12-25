@@ -143,20 +143,20 @@ fn named(sdk: &Sdk, s: &ZetherAnonViewScope) -> Result<(W, W, [u8; 20]), SdkErro
     if s.tier == ZetherAnonTier::Full && s.version.is_some() {
         return Err(SdkError::Argument);
     }
-    let (profile, _, _) = evm(sdk, &s.chain)?;
+    let (chain_profile, _, _) = evm(sdk, &s.chain)?;
     let w =
         |h: &str| -> Result<W, SdkError> { unhex(h)?.try_into().map_err(|_| SdkError::Argument) };
     let token = crate::op::addr20(&s.token.to_ascii_lowercase())?;
-    Ok((w(&s.ua)?, w(&profile.chain_uid)?, token))
+    Ok((w(&s.ua)?, w(&chain_profile.chain_uid)?, token))
 }
 
 /// The registry's `kemPkHash` of the UA's `version` at the final block, and whether it is the last published: what a
 /// per-version export needs, no list read.
 async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<(W, bool), SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
-    let read = pool.read_at_block(final_block(&profile), PURPOSE, |at| async move {
+    let read = pool.read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
         let (held, _) = held_at(p, &at, reg, &ua).await?;
         let of = |slot| map_slot(&be(1), &map_slot(&ua, &be(slot)));
         let hash = word(p, &at, held, &map_slot(&be(version), &of(28))).await?;
@@ -171,10 +171,10 @@ async fn version_hash(sdk: &Sdk, chain: &str, ua: W, version: u64) -> Result<(W,
 
 /// The UA's registered Zether key (kind `0x0141`), held to its id; none for a UA of another kind.
 async fn zether_y(sdk: &Sdk, chain: &str, ua: W) -> Result<Option<Vec<u8>>, SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
     let (reg, pool) = crate::line::bound(sdk, chain)?;
     let p = &pool;
-    let read = pool.read_at_block(final_block(&profile), PURPOSE, |at| async move {
+    let read = pool.read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
         let (held, _) = held_at(p, &at, reg, &ua).await?;
         let rec = word(p, &at, held, &map_slot(&ua, &be(0))).await?;
         let ptr: [u8; 20] = rec[5..25].try_into().unwrap_or_default();

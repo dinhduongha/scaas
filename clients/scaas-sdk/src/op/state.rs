@@ -107,6 +107,9 @@ pub(crate) struct Row {
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pool: Option<super::pool_door::PoolRow>,
+    /// of a payment that may be built again ([`super::rebuild`]); absent from every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<super::rebuild::Attempt>,
     /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
     /// item, announced by no event and listed when the set locks
     #[serde(skip)]
@@ -121,6 +124,61 @@ impl Row {
             "landed" | "reverted" | "consumed" | "expired"
         )
     }
+
+    /// The attempts of one payment this row is one of ([`super::rebuild`]).
+    #[cfg(feature = "zether")]
+    pub(crate) fn group(&self) -> Option<&str> {
+        self.attempt.as_ref().map(|a| a.group.as_str())
+    }
+
+    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK.
+    pub(crate) fn pending(&self) -> bool {
+        self.state == "signed"
+            && self
+                .verdict
+                .as_ref()
+                .is_some_and(|v| v.get("attached").is_none())
+    }
+
+    /// The `target` its lane is read with ([`lane_target`]).
+    pub(crate) fn lane_target(&self) -> Option<String> {
+        let t = self.message.get("target").and_then(Value::as_str);
+        let from = crate::text::unhex(&self.from).unwrap_or_default();
+        lane_target(&self.kind, &from, t.map(str::to_ascii_lowercase))
+    }
+
+    /// Whether `self` and `o` are on one lane and nonce (OPL-0005): what the nonce view is read with, the chain, the contract,
+    /// `from`, `batch` and, where the view takes one, `target`. A row without a lane is on none.
+    fn same_nonce(&self, o: &Row) -> bool {
+        !self.from.is_empty()
+            && self.chain == o.chain
+            && self.contract.eq_ignore_ascii_case(&o.contract)
+            && self.from.eq_ignore_ascii_case(&o.from)
+            && self.batch == o.batch
+            && self.nonce == o.nonce
+            && self.lane_target() == o.lane_target()
+    }
+
+    /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
+    fn unmoved(&self, now: &Row) -> bool {
+        (&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)
+    }
+}
+
+/// `target` where the nonce view takes one (CTR-GOV-0033): a router's operation of a derived id. Another struct's `target` (a
+/// `UARelayFee`'s names the call it pays for) is no part of its lane.
+pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Option<T> {
+    let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
+    target.filter(|_| kind == "gov_router" && derived)
+}
+
+/// What became of a write over a row read earlier ([`put_held`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Held {
+    Written,
+    /// another call moved the row on meanwhile: nothing written, its copy stands
+    Moved,
+    Gone,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -171,7 +229,7 @@ pub(crate) struct KeptProof {
 }
 
 /// The kept build reads past which those give way whose payment has no operation that may still land.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 const TAX_MAX: usize = 64;
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
@@ -236,36 +294,101 @@ pub(crate) async fn row(sdk: &Sdk, op: &str) -> Result<Row, SdkError> {
         .ok_or(SdkError::Argument)
 }
 
+/// `f` over the rows of the open hidden set `set`: `WalletLocked` once it is locked. The set is held open to the end, since a
+/// lock takes the rows under it.
+fn in_session<T>(sdk: &Sdk, set: &str, f: impl FnOnce(&mut Vec<Row>) -> T) -> Result<T, SdkError> {
+    let open = sdk
+        .hidden
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !open.contains_key(set) {
+        return Err(SdkError::Ua(scaas_ua::wallet::Error::WalletLocked));
+    }
+    Ok(f(&mut session(sdk)))
+}
+
+/// `f` over the rows `row` is written among: a hidden set's stay in the session, never the item; any other's under the item's
+/// lock at the read `rev`. `None`: nothing written.
+async fn among<T>(
+    sdk: &Sdk,
+    row: &Row,
+    mut f: impl FnMut(&mut Vec<Row>) -> Option<T>,
+) -> Result<Option<T>, SdkError> {
+    match &row.hidden {
+        Some(set) => in_session(sdk, set, f),
+        None => update_if(sdk, |st| f(&mut st.ops)).await,
+    }
+}
+
 /// Writes `row` (replacing the row of its `op`), under the lock at the read `rev`; the terminal rows past their retention are
 /// pruned in the same write, never a non-terminal one (T13b ruling 2).
 /// A hidden set's row stays in the session: `WalletLocked` once the set is locked, never the item.
 pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
-    if let Some(set) = &row.hidden {
-        // held to the end: a lock takes the rows under it
-        let open = sdk
-            .hidden
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !open.contains_key(set) {
-            return Err(SdkError::Ua(scaas_ua::wallet::Error::WalletLocked));
-        }
-        let mut all = session(sdk);
-        match all.iter_mut().find(|r| r.op == row.op) {
+    let done = among(sdk, row, |ops| {
+        match ops.iter_mut().find(|r| r.op == row.op) {
             Some(r) => *r = row.clone(),
-            None => all.push(row.clone()),
+            None => ops.push(row.clone()),
         }
-        return Ok(());
-    }
-    update(sdk, |st| match st.ops.iter_mut().find(|r| r.op == row.op) {
-        Some(r) => *r = row.clone(),
-        None => st.ops.push(row.clone()),
-    })
-    .await
+        Some(())
+    });
+    done.await.map(drop)
 }
 
-/// Removes the row of `op` (core-l0 G-1: [`super::Op::drop_unsent`] of a row whose signed bytes never left the SDK).
-pub(crate) async fn remove(sdk: &Sdk, op: &str) -> Result<(), SdkError> {
-    update(sdk, |st| st.ops.retain(|r| r.op != op)).await
+/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)).
+/// `beside`: the refused attempts a payment is built again beside. `LaneCommitted`, nothing written: another operation holds its
+/// nonce since, or one of these is no longer refused.
+pub(crate) async fn put_new(
+    sdk: &Sdk,
+    row: &Row,
+    beside: Option<&[String]>,
+) -> Result<(), SdkError> {
+    let done = among(sdk, row, |ops| {
+        if let Some(beside) = beside {
+            let live =
+                |r: &&Row| r.op != row.op && !r.terminal() && !r.pending() && r.same_nonce(row);
+            let open = |r: &Row| beside.contains(&r.op) && super::rebuild::refused(r);
+            if !ops.iter().filter(live).all(open) {
+                return None;
+            }
+        }
+        ops.retain(|r| r.op != row.op && !(r.pending() && r.same_nonce(row)));
+        ops.push(row.clone());
+        Some(())
+    });
+    done.await?.ok_or(SdkError::LaneCommitted)
+}
+
+/// Writes `row` over the row of its `op` if the store holds it where this call read it, `read` (OPL-0005 (a), OPL-0008: a call that
+/// held a removed row, or one another call attached or sent meanwhile, neither writes nor sends it).
+pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, SdkError> {
+    let mut gone = true;
+    let done = among(sdk, row, |ops| {
+        let now = ops.iter_mut().find(|r| r.op == row.op);
+        gone = now.is_none();
+        *now.filter(|now| read.unmoved(now))? = row.clone();
+        Some(())
+    });
+    Ok(match done.await? {
+        Some(()) => Held::Written,
+        None if gone => Held::Gone,
+        None => Held::Moved,
+    })
+}
+
+/// Whether the store holds the row of `read` where it was read: [`put_held`]'s condition, before a payer nonce is taken for it.
+pub(crate) async fn holds(sdk: &Sdk, read: &Row) -> Result<bool, SdkError> {
+    let now = rows(sdk).await?;
+    Ok(now.iter().any(|r| r.op == read.op && read.unmoved(r)))
+}
+
+/// Removes the row of `op` if it is Pending now (core-l0 G-1: [`super::Op::drop_unsent`]); whether it was.
+pub(crate) async fn drop_pending(sdk: &Sdk, op: &str) -> Result<bool, SdkError> {
+    let done = update_if(sdk, |st| {
+        let at = st.ops.iter().position(|r| r.op == op && r.pending())?;
+        st.ops.remove(at);
+        Some(())
+    });
+    Ok(done.await?.is_some())
 }
 
 /// The watch's cursor `key` (the last block read), if written.
@@ -304,7 +427,7 @@ pub(crate) async fn keep_registration(
 }
 
 /// The kept build read of the taxed payment `payment`, if any.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, SdkError> {
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
@@ -317,24 +440,25 @@ pub(crate) async fn kept_taxes(
     Ok(load(sdk).await?.1.tax)
 }
 
-/// Keeps `read` for the taxed payment `payment`. Past [`TAX_MAX`] the payments with no live operation give way first; one that
-/// may still land is never forgotten, or its next build would be a second payment.
-#[cfg(feature = "zether")]
+/// Keeps `read` for the taxed payment `payment`. Past [`TAX_MAX`] one that no kept row was built from gives way first (the
+/// others' salts say that their payment is paid or on its way), then one whose operations have all ended; one that may still land
+/// is never forgotten, or its next build would be a second payment.
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) async fn keep_tax(sdk: &Sdk, payment: &str, read: &Value) -> Result<(), SdkError> {
     update(sdk, |st| {
         let salt = |r: &Row| Some(r.message.get("args")?.get("salt")?.to_string());
-        let live: Vec<String> = st
-            .ops
-            .iter()
-            .filter(|r| !r.terminal())
-            .filter_map(salt)
-            .collect();
+        let salts = |live: bool| -> Vec<String> {
+            let of = st.ops.iter().filter(|r| !live || !r.terminal());
+            of.filter_map(salt).collect()
+        };
+        let (all, live) = (salts(false), salts(true));
         while st.tax.len() >= TAX_MAX && !st.tax.contains_key(payment) {
-            let ended = st.tax.iter().find(|(_, v)| {
-                let v = v.to_string();
-                !live.iter().any(|s| v.contains(s.as_str()))
-            });
-            let Some(k) = ended.map(|(k, _)| k.clone()) else {
+            let free = |of: &[String]| {
+                let mut kept = st.tax.iter().map(|(k, v)| (k, v.to_string()));
+                kept.find(|(_, v)| !of.iter().any(|s| v.contains(s.as_str())))
+                    .map(|(k, _)| k.clone())
+            };
+            let Some(k) = free(&all).or_else(|| free(&live)) else {
                 break;
             };
             st.tax.remove(&k);
@@ -352,10 +476,24 @@ pub(crate) async fn rev(sdk: &Sdk) -> Result<u64, SdkError> {
 /// One read-modify-write of the state under the lock at the read `rev`; the SDK notes the `rev` it wrote, so its own write is
 /// no `StateChanged`.
 async fn update(sdk: &Sdk, f: impl Fn(&mut State)) -> Result<(), SdkError> {
+    let all = |st: &mut State| {
+        f(st);
+        Some(())
+    };
+    update_if(sdk, all).await.map(drop)
+}
+
+/// [`update`] by an `f` that answers `None` where nothing is to be written.
+async fn update_if<T>(
+    sdk: &Sdk,
+    mut f: impl FnMut(&mut State) -> Option<T>,
+) -> Result<Option<T>, SdkError> {
     for _ in 0..TRIES {
         let _lock = sdk.store.lock(STATE.into()).await.map_err(io)?;
         let (rev, mut st) = load(sdk).await?;
-        f(&mut st);
+        let Some(out) = f(&mut st) else {
+            return Ok(None);
+        };
         let (now, keep) = (sdk.now(), sdk.limits.state_retention_secs);
         st.ops
             .retain(|r| !r.terminal() || r.ended_at.is_none_or(|e| e.saturating_add(keep) > now));
@@ -374,9 +512,9 @@ async fn update(sdk: &Sdk, f: impl Fn(&mut State)) -> Result<(), SdkError> {
                 // the watch's own write is no `StateChanged` (EVM's poll; a build without `evm` polls nothing)
                 #[cfg(feature = "evm")]
                 sdk.note_state_rev(rev, st.rev);
-                return Ok(());
+                return Ok(Some(out));
             }
-            r => return r.map_err(io),
+            Err(e) => return Err(io(e)),
         }
     }
     Err(SdkError::StoreConflict)

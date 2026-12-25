@@ -435,7 +435,7 @@ async fn told(spends: u64, deliveries: u64, after: u64) {
     }
 }
 
-/// CLI-RPC-0009 over more records than one run: under `strict_majority` a withdraw shown failed at the profile's own depth is
+/// CLI-RPC-0009 over more records than one run: under `strict_majority` a withdraw shown failed at the chain profile's own depth is
 /// read again at `finalized` from the prepare's records on, so one whose record stands in the first of them there is landed.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_withdraw_is_read_whole_at_the_finalized_block() {
@@ -603,7 +603,7 @@ async fn withdraw_refused_before_a_proof() {
     let r = s.prepare(a).await;
     s.nothing(r, "Argument", &before, "a payee without CREATOR")
         .await;
-    // the set is the profile's where it has one
+    // the set is the chain profile's where it has one
     let own = |c: &mut crate::ChainProfile| {
         c.zether_pool = Some(crate::config::ZetherPoolRelease {
             transcript: vec![],

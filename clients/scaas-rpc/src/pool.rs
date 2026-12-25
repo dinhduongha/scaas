@@ -141,6 +141,9 @@ pub enum Source<'a> {
     These(&'a [usize]),
     /// any group but these, which failed
     Not(&'a [Vec<usize>]),
+    /// under failover: this endpoint first, then the rest of the list in cyclic order, the ones before it included; it is the
+    /// read's first endpoint (its revert is final). One the read may not use, and an agreed read: as [`Source::Any`]
+    From(usize),
 }
 
 /// The first `need` of `from`, in order, that `ok` takes, appended to `chosen`.
@@ -365,6 +368,65 @@ impl Pool {
         .then_some(g)
     }
 
+    /// The source a scan's next key read starts at (PKR-0005): one endpoint under failover, an agreeing group under strict
+    /// majority. `asked`: the round's sources, the last one last; `silent`: the endpoint that did not answer. `None`: the
+    /// round has asked every source; the next round starts with nothing asked, at the list's first.
+    pub fn next_source(
+        &self,
+        asked: &[Vec<usize>],
+        silent: Option<usize>,
+        purpose: Purpose,
+    ) -> Result<Option<Vec<usize>>, RpcError> {
+        let (all, need) = match self.policy {
+            Policy::Failover => (self.usable(purpose)?, 1),
+            Policy::StrictMajority => ((0..self.len()).collect::<Vec<_>>(), self.len() / 2 + 1),
+        };
+        let trusted = |i: usize| self.classes[i] != Class::Discovered;
+        if purpose == Purpose::FeedsDecryption && !all.iter().any(|&i| trusted(i)) {
+            return Err(RpcError::NoTrustedEndpoint);
+        }
+        // the fixed order: the list's rotations, then the other sets as `first_group` walks them (ascending)
+        let mut turns: Vec<Vec<usize>> = vec![];
+        for k in 0..all.len() {
+            let mut g: Vec<usize> = (k..k + need).map(|j| all[j % all.len()]).collect();
+            g.sort_unstable();
+            if !turns.contains(&g) {
+                turns.push(g);
+            }
+        }
+        let place = |g: &[usize]| {
+            let turn = turns.iter().position(|t| t == g);
+            (
+                turn.unwrap_or(turns.len()),
+                turn.map_or(g.to_vec(), |_| vec![]),
+            )
+        };
+        let last = asked.last().map(|g| place(g));
+        let without = |g: &[usize]| silent.is_none_or(|s| !g.contains(&s));
+        // without the silent endpoint before any with it; after the last one asked, then from the order's start
+        for (skip, after) in [(true, &last), (true, &None), (false, &last), (false, &None)] {
+            let ok = |g: &[usize]| {
+                (!skip || without(g))
+                    && after.as_ref().is_none_or(|a| place(g) > *a)
+                    && (purpose == Purpose::Plain || g.iter().any(|&i| trusted(i)))
+                    && !asked.iter().any(|a| a == g)
+            };
+            if let Some(g) = turns.iter().find(|g| ok(g)) {
+                return Ok(Some(g.clone()));
+            }
+            let from: Vec<usize> = all
+                .iter()
+                .copied()
+                .filter(|&i| !skip || silent != Some(i))
+                .collect();
+            let mut g = vec![];
+            if first_group(&from, need, &mut g, &ok) {
+                return Ok(Some(g));
+            }
+        }
+        Ok(None)
+    }
+
     /// Endpoint `i` may be asked anything at all (T13 S3): it passes identity (every endpoint, the first included: T13 point 6).
     /// Every read and send outside the pool's own rules (the first-endpoint reads, a broadcast, the strict-majority fee) goes
     /// through this, so a dropped endpoint is never asked again.
@@ -478,10 +540,14 @@ impl Pool {
         F: Fn(usize) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
-        let order = self.usable(purpose)?;
+        let mut order = self.usable(purpose)?;
+        if let Source::From(start) = source {
+            let k = order.iter().position(|&i| i == start).unwrap_or(0);
+            order.rotate_left(k);
+        }
         let first = order[0];
         let takes = |i: &&usize| match source {
-            Source::Any => true,
+            Source::Any | Source::From(_) => true,
             Source::These(g) => g.contains(i),
             Source::Not(failed) => !failed.iter().any(|g| g.contains(i)),
         };

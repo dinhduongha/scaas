@@ -662,8 +662,8 @@ fn hex_of<const N: usize>(s: &str) -> Result<[u8; N], SdkError> {
 
 /// The scope, the chain profile's `chainUid` and the token of a request.
 fn scope_of(sdk: &Sdk, r: &ZetherAnonScanRequest) -> Result<(Scope, W, [u8; 20]), SdkError> {
-    let (profile, _, _) = crate::op::evm(sdk, &r.chain)?;
-    let chain_uid: W = hex_of(&profile.chain_uid)?;
+    let (chain_profile, _, _) = crate::op::evm(sdk, &r.chain)?;
+    let chain_uid: W = hex_of(&chain_profile.chain_uid)?;
     let token = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let ua: W = hex_of(&r.ua)?;
     Ok((

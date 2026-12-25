@@ -586,7 +586,7 @@ pub(crate) async fn quote_inputs(
 }
 
 /// A chain's own limits on one transaction (EIP-8037, EIP-7825), as one read gave them, and the verifiers it runs.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) struct Limits {
     /// on regular gas; `None`: the chain and the SDK's own `Limits` name none
     pub regular: Option<u64>,
@@ -596,7 +596,8 @@ pub(crate) struct Limits {
 }
 
 impl QuoteInputs {
-    #[cfg(feature = "zether")]
+    /// The limits of this read, the chain profile's and the SDK's own regular cap with them.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn limits(&self, sdk: &Sdk, chain_profile: &crate::ChainProfile) -> Limits {
         Limits {
             regular: regular_cap(&sdk.limits, chain_profile),

@@ -118,6 +118,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "account")] async member_sign / member_sign_blocking (prepared: Arc<Prepared>) -> String;
                 async state / state_blocking (op: String) -> OpState;
                 async refusal / refusal_blocking (op: String) -> Option<String>;
+                async deadline / deadline_blocking (op: String) -> Option<u64>;
                 async quote / quote_blocking (prepared: Arc<Prepared>, path: SubmitPath) -> SubmitQuote;
                 async quote_with_gas / quote_with_gas_blocking (prepared: Arc<Prepared>, path: SubmitPath, gas: u64) -> SubmitQuote;
                 async submit / submit_blocking (prepared: Arc<Prepared>, quote: SubmitQuote) -> String;
@@ -152,6 +153,13 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer_multi_compact / prepare_pqz_transfer_multi_compact_blocking (r: PqzTransferMulti) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_unshield / prepare_pqz_unshield_blocking (r: PqzUnshield) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_unshield_unwrap / prepare_pqz_unshield_unwrap_blocking (r: PqzUnshieldUnwrap) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async prepare_pqz_tax_payment / prepare_pqz_tax_payment_blocking (r: PqzTaxPayment) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_tax_fit / pqz_tax_fit_blocking (r: PqzTaxPayment) -> Option<TaxFit>;
+                #[cfg(feature = "pqz")] async pqz_invoice_offer / pqz_invoice_offer_blocking (chain: String, buyer: String, invoice: TaxInvoice) -> InvoiceOffer;
+                #[cfg(feature = "pqz")] async pqz_tax_reread / pqz_tax_reread_blocking (payment: String, fee_payee: Option<String>) -> PqzTaxReread;
+                #[cfg(feature = "pqz")] async pqz_tax_confirm / pqz_tax_confirm_blocking (payment: String, confirm: String) -> ();
+                #[cfg(feature = "pqz")] async pqz_tax_received / pqz_tax_received_blocking (r: PqzTaxReceivedRequest) -> Vec<TaxReceived>;
+                #[cfg(feature = "pqz")] async pqz_tax_seller_match / pqz_tax_seller_match_blocking (received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>) -> TaxSellerMatch;
                 #[cfg(feature = "pqz")] async request_verdict / request_verdict_blocking (r: PqzVerdictRequest) -> Value;
                 #[cfg(feature = "zether")] async zether_tax_review / zether_tax_review_blocking (r: ZetherTaxPayment, reported: Option<String>) -> ZetherTaxReview;
                 #[cfg(feature = "zether")] async prepare_zether_tax_payment / prepare_zether_tax_payment_blocking (r: ZetherTaxPayment, confirm: String) -> Arc<Prepared>;
@@ -197,6 +205,7 @@ macro_rules! binding_list {
                 async sign_pqz_auditor_consent / sign_pqz_auditor_consent_blocking (req: AuditorConsent) -> String;
                 async sign_zether_auditor_consent / sign_zether_auditor_consent_blocking (req: AuditorConsent) -> String;
                 async governance_delay / governance_delay_blocking (chain: String, token: String, bit: u16, holder: Option<HolderKind>) -> Vec<DelaySentence>;
+                async power_sentences / power_sentences_blocking (bit: u16) -> Vec<String>;
                 async admin_ua_grant_role / admin_ua_grant_role_blocking (req: UaGrantRole) -> Arc<Prepared>;
                 async admin_ua_revoke_role / admin_ua_revoke_role_blocking (req: UaRevokeRole) -> Arc<Prepared>;
                 async admin_ua_set_grant / admin_ua_set_grant_blocking (req: UaSetGrant) -> Arc<Prepared>;
@@ -226,6 +235,12 @@ macro_rules! binding_list {
                 async admin_ua_operator_transfer / admin_ua_operator_transfer_blocking (req: UaOperatorTransfer) -> Arc<Prepared>;
                 async admin_ua_set_tax_rate / admin_ua_set_tax_rate_blocking (req: UaSetTaxRate) -> Arc<Prepared>;
                 async admin_ua_set_tax_recipient / admin_ua_set_tax_recipient_blocking (req: UaSetTaxRecipient) -> Arc<Prepared>;
+                async admin_ua_set_conf_tax_class / admin_ua_set_conf_tax_class_blocking (req: UaSetConfTaxClass) -> Arc<Prepared>;
+                async admin_ua_retire_conf_tax_class / admin_ua_retire_conf_tax_class_blocking (req: UaRetireConfTaxClass) -> Arc<Prepared>;
+                async admin_ua_set_conf_min_amt / admin_ua_set_conf_min_amt_blocking (req: UaSetConfMinAmt) -> Arc<Prepared>;
+                async admin_ua_set_conf_fee_floors / admin_ua_set_conf_fee_floors_blocking (req: UaSetConfFeeFloors) -> Arc<Prepared>;
+                async admin_ua_set_conf_tax_account / admin_ua_set_conf_tax_account_blocking (req: UaSetConfTaxAccount) -> Arc<Prepared>;
+                async admin_ua_set_tax_account_of / admin_ua_set_tax_account_of_blocking (req: UaSetTaxAccountOf) -> Arc<Prepared>;
                 async admin_ua_pqz_set_verifier / admin_ua_pqz_set_verifier_blocking (req: UaPqzSetVerifier) -> Arc<Prepared>;
                 async admin_ua_pqz_cancel_verifier / admin_ua_pqz_cancel_verifier_blocking (req: UaPqzCancelVerifier) -> Arc<Prepared>;
                 async admin_ua_pqz_revoke_verifier / admin_ua_pqz_revoke_verifier_blocking (req: UaPqzRevokeVerifier) -> Arc<Prepared>;

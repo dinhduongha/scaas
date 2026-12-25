@@ -39,6 +39,7 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRecordOrder(UaRecordOrder req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRenounceAdmin(UaRenounceAdmin req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRenounceRole(UaRenounceRole req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaRetireConfTaxClass(UaRetireConfTaxClass req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRevokeApproval(UaRevokeApproval req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRevokeOrder(UaRevokeOrder req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaRevokeRole(UaRevokeRole req) ;
@@ -48,6 +49,10 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetChainEntries(UaSetChainEntries req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetClassKindEnabled(UaSetClassKindEnabled req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetCompliance(UaSetCompliance req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetConfFeeFloors(UaSetConfFeeFloors req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetConfMinAmt(UaSetConfMinAmt req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetConfTaxAccount(UaSetConfTaxAccount req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetConfTaxClass(UaSetConfTaxClass req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetDenied(UaSetDenied req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetExchangeTarget(UaSetExchangeTarget req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetFeeSplit(UaSetFeeSplit req) ;
@@ -58,6 +63,7 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetMaxSupply(UaSetMaxSupply req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetMaxWrapSupply(UaSetMaxWrapSupply req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetProofStore(UaSetProofStore req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTaxAccountOf(UaSetTaxAccountOf req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTaxRate(UaSetTaxRate req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTaxRecipient(UaSetTaxRecipient req) ;
     public java.util.concurrent.CompletableFuture<Prepared> adminUaSetTokenKindEnabled(UaSetTokenKindEnabled req) ;
@@ -72,6 +78,7 @@ public interface AdminInterface {
      * A creation's CREATE3 addresses (`scaas-ua` `create3_address`).
      */public Create3Preview create3Address(java.lang.String factory, java.lang.String creatorId, short contractClass, short kind, java.lang.String salt) throws SdkException;
     public java.util.concurrent.CompletableFuture<java.util.List<DelaySentence>> governanceDelay(java.lang.String chain, java.lang.String token, short bit, HolderKind holder) ;
+    public java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> powerSentences(short bit) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signPqzAuditorConsent(AuditorConsent req) ;
     public java.util.concurrent.CompletableFuture<SignedRescue> signRescueVault(RescueVault req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorConsent(AuditorConsent req) ;

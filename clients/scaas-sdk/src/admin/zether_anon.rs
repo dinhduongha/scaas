@@ -97,8 +97,8 @@ impl Admin {
         if !(native || ua) {
             return Err(SdkError::Argument);
         }
-        let (profile, _, _) = evm(&self.sdk, &req.chain)?;
-        if ua && profile.router.is_none() {
+        let (chain_profile, _, _) = evm(&self.sdk, &req.chain)?;
+        if ua && chain_profile.router.is_none() {
             return Err(SdkError::SubmitPathNone);
         }
         let (sdk, chain, t) = (self.sdk.clone(), req.chain.clone(), hex(&token));
@@ -123,7 +123,7 @@ impl Admin {
             p.add_review(permanent());
             return Ok(ZetherAnonExclusion::Router(p));
         }
-        let uid = id32(&profile.chain_uid)?;
+        let uid = id32(&chain_profile.chain_uid)?;
         let mut data =
             scaas_ua::keccak256(b"poolExclude(bytes32,bytes32,bytes32[32],bytes32)")[..4].to_vec();
         data.extend([label, reference].concat());
@@ -197,8 +197,8 @@ pub(crate) fn sign(
         reference: shown("ref")?,
         chain_uid: shown("chainUid")?,
     };
-    let (profile, chain_id, _) = evm(sdk, &p.chain())?;
-    let uid = id32(&profile.chain_uid)?;
+    let (chain_profile, chain_id, _) = evm(sdk, &p.chain())?;
+    let uid = id32(&chain_profile.chain_uid)?;
     let s = sign_exclude(key, &p.t.contract, chain_id, &uid, &p.t.message, &shown)?;
     Ok((s.key_data, s.signature))
 }

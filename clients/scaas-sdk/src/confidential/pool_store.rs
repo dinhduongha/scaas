@@ -16,7 +16,7 @@
 //!   random id, and the revision and hash of the last index. An index that does not open, of another scope or store, older
 //!   than the head or without one is `PoolIndexRefused`, never used and never taken as empty. What the chain gives, the
 //!   next scan writes again from position 0 under a new index; the UA's own list begins again with the confirmation. A
-//!   store put back whole, the head with it, is not told from itself: that needs a profile's anchor.
+//!   store put back whole, the head with it, is not told from itself: that needs a user profile's anchor.
 //! - **Its ranges.** The index holds the lowest [`RANGE`] names itself; the others rest in sealed items of their own, each a
 //!   range of the names in order, that the index names. A range is written once: one whose names changed goes to a new item
 //!   under a new random name before the index that names it, and the old one is deleted after, so a stop between any two

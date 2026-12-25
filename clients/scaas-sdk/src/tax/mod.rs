@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The taxed confidential payment's rules that name no proof system (spec 2026-12-22-pqz-taxed-payment §3, §6.5): the token's
-//! terms as its views answer them (`terms`), the seller's invoice ([`invoice`]) and whether a payment fits the chain ([`fit`]). No key, no ciphertext. The rule itself is `scaas_ua::tax`. UNAUDITED.
+//! terms as its views answer them (`terms`), the seller's invoice ([`invoice`]), its comparison with a landed payment ([`seller`])
+//! and whether a payment fits the chain ([`fit`]). No key, no ciphertext. The rule itself is `scaas_ua::tax`. UNAUDITED.
 pub mod fit;
 #[cfg(feature = "evm")]
 pub mod invoice;
-#[cfg(feature = "zether")]
+#[cfg(feature = "evm")]
+pub mod seller;
+#[cfg(any(feature = "admin", feature = "pqz", feature = "zether"))]
 pub(crate) mod terms;
 
 use scaas_ua::tax::{TaxClass, TaxWords};
@@ -16,6 +19,9 @@ use scaas_ua::tax::{TaxClass, TaxWords};
 pub struct TaxClassView {
     pub id: u8,
     pub retired: bool,
+    /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+    /// payment, whose call carries the words alone
+    pub mode: Option<u8>,
     pub rate_min_ppm: u32,
     pub floor: u64,
     pub rate_max_ppm: u32,
@@ -27,6 +33,7 @@ impl From<&TaxClass> for TaxClassView {
         TaxClassView {
             id: c.id,
             retired: c.retired,
+            mode: None,
             rate_min_ppm: c.words.rate_lo,
             floor: c.words.floor,
             rate_max_ppm: c.words.rate_hi,

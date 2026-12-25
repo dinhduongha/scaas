@@ -3043,7 +3043,7 @@ impl PoolGate {
     }
 
     /// The chain profile that names this gateway and its transcript.
-    fn profile(&self, rpc: &str, registry: &str) -> ChainProfile {
+    fn chain_profile(&self, rpc: &str, registry: &str) -> ChainProfile {
         let mut p = registry_profile(rpc, registry, Some(1 << 24));
         p.gateways = vec![endpoint(&self.url)];
         p.gas = with_tx(GasRows::default());
@@ -3144,8 +3144,8 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     let token = zether_token_of(rpc, &at("token_factory"), &holder, of);
     let gate = PoolGate::new(rpc, &chain_uid_at(rpc)).await;
     token.clone_into(&mut gate.token.lock().unwrap());
-    let profile = gate.profile(rpc, &at("zether_registry"));
-    let (sdk, seed) = sdk_on(profile.clone()).await;
+    let chain_profile = gate.chain_profile(rpc, &at("zether_registry"));
+    let (sdk, seed) = sdk_on(chain_profile.clone()).await;
     let conf = sdk.confidential();
     conf.zether_anon_load_reference("anvil".into())
         .await
@@ -3381,7 +3381,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     assert_eq!(units(&holder), before + 100, "the whole note");
 
     // a wallet of the same words, no state of this one: the same notes, by the chain alone
-    let (fresh, id) = sdk_on(profile).await;
+    let (fresh, id) = sdk_on(chain_profile).await;
     for (ua, account, left) in [
         (&me, None, vec![value("68")]),
         (&payee, None, vec![value("58")]),
@@ -3445,9 +3445,9 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     );
     let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
     let gate = PoolGate::new(rpc, &chain_uid_at(rpc)).await;
-    let mut profile = gate.profile(rpc, &at("zether_registry"));
-    profile.router = Some(at("governance_router"));
-    let (sdk, seed) = sdk_on(profile).await;
+    let mut chain_profile = gate.chain_profile(rpc, &at("zether_registry"));
+    chain_profile.router = Some(at("governance_router"));
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let (conf, acc) = (sdk.confidential(), sdk.account());
     conf.zether_anon_load_reference("anvil".into())
         .await

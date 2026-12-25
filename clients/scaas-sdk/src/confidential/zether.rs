@@ -10,7 +10,7 @@
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
 use crate::op::{
-    addr20, dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, Source,
+    addr20, dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
 };
 use crate::wallet::Envelope;
 use crate::{Sdk, SdkError};
@@ -519,6 +519,71 @@ pub(super) fn named<'a>(
         return Err(SdkError::AuditorNotAssigned);
     }
     Ok((n, chosen))
+}
+
+/// What makes a payment this one (`rebuild::Attempt`'s tag is over it): it owes each of `owed` its amount, before any tax and fee,
+/// under the payment id `id` on one lane and nonce: the chain UID, the token, the sender, the batch and the nonce.
+pub(super) fn payment_words(
+    (chain_uid, token, from, batch, nonce): (
+        &str,
+        &[u8; 20],
+        &[u8; 32],
+        alloy::primitives::U256,
+        alloy::primitives::U256,
+    ),
+    mut owed: Vec<Leg>,
+    id: Value,
+) -> Result<Vec<u8>, SdkError> {
+    owed.sort_unstable();
+    let owed: Vec<_> = owed.iter().map(|(u, a)| (hex(u), a)).collect();
+    let all = json!([
+        chain_uid.to_ascii_lowercase(),
+        hex(token),
+        hex(from),
+        batch.to_string(),
+        nonce.to_string(),
+        owed,
+        id
+    ]);
+    serde_json::to_vec(&all).map_err(|_| SdkError::Internal)
+}
+
+/// `reads` with the nonce that the refused attempts of the payment `what` hold taken as its own, and their ids; as they were
+/// where anything else holds it. `holds`: the wallet's own verifier accepts the proof of a row the token refused for it.
+pub(super) async fn reopened(
+    sdk: &Arc<Sdk>,
+    e: &rebuild::Earlier,
+    key: &ZetherKey,
+    reads: Reads,
+    what: &[u8],
+    holds: impl Fn(&crate::op::state::Row) -> bool,
+) -> Result<(Reads, Vec<String>), SdkError> {
+    e.unspent(sdk, reads.nonce().ok_or(SdkError::Internal)?)
+        .await?;
+    let same = |tag: &str| Ok(key.is_payment_tag(&unhex(tag)?, what)?);
+    Ok(match e.opens(reads.held(), same, holds)? {
+        Some(beside) => (reads.opened(), beside),
+        None => (reads, vec![]),
+    })
+}
+
+/// The attempt that `prepared` is of the payment of `tag`: the next of `e`'s, or a first one.
+pub(super) fn attempt(
+    e: Option<&rebuild::Earlier>,
+    prepared: &Prepared,
+    tag: String,
+    beside: Vec<String>,
+) -> rebuild::Opened {
+    match e {
+        Some(e) => e.next(tag, beside),
+        None => rebuild::Opened {
+            attempt: rebuild::Attempt {
+                group: prepared.id(),
+                tag,
+            },
+            beside: None,
+        },
+    }
 }
 
 /// The envelope `e` of a payment from `ua` on the lane and nonce given, as the facade names its fields, and the word that
@@ -1240,13 +1305,24 @@ impl super::Confidential {
                     &signer,
                     Some((t, &ua, batch, None)),
                 )
-                .await?
-                .with_quote(&sdk, &p.chain, &signer, t)
                 .await?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
-                if let Some(x) = &earlier {
-                    x.unspent(nonce)?;
-                }
+                // whom this payment owes what, on this nonce (a burn is never built again)
+                let owed: Vec<Leg> = match (&p.multi, p.fields.get("amount")) {
+                    (Some((legs, _)), _) => legs.clone(),
+                    (None, Some(Value::String(a))) => {
+                        p.others.iter().map(|u| (*u, a.clone())).collect()
+                    }
+                    _ => return Err(SdkError::Internal),
+                };
+                let lane = (chain_profile.chain_uid.as_str(), &t, &ua, batch, nonce);
+                let what = payment_words(lane, owed, Value::Null)?;
+                let tag = hex(&key.1.payment_tag(&what)?);
+                let (reads, beside) = match &earlier {
+                    Some(e) => reopened(&sdk, e, &key.1, reads, &what, |_| false).await?,
+                    None => (reads, vec![]),
+                };
+                let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
                 let at_token = (
                     chain_id,
                     chain_profile.chain_uid.to_ascii_lowercase(),
@@ -1331,6 +1407,11 @@ impl super::Confidential {
                     target: None,
                 };
                 let prepared = Op::build(&sdk, d, None, reads, None)?;
+                if !burn {
+                    let attempt = attempt(earlier.as_ref(), &prepared, tag, beside);
+                    let set = prepared.t.attempt.set(attempt);
+                    set.map_err(|_| SdkError::Internal)?;
+                }
                 // the facade's typed digest and scaas-ua's are one
                 if prepared.id() != digest {
                     return Err(SdkError::Internal);

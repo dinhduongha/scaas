@@ -122,7 +122,7 @@ class VectorRefusals(unittest.TestCase):
         # its definition removed from a scratch copy of the readers, the check is red
         clients = self.vec / "clients"
         for line in V.TABLE:
-            for s, cell in line["readers"].items():
+            for s, cell in [*line["readers"].items(), *((".", c) for c in line.get("others", ()))]:
                 src = self.clients / s / cell.partition("::")[0]
                 if not cell.startswith(V.NONE) and src.is_file():
                     (clients / s / src.relative_to(self.clients / s)).parent.mkdir(parents=True, exist_ok=True)

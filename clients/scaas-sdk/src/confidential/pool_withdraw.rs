@@ -483,8 +483,15 @@ async fn build(
         }
     }
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note, its value or the proof ---
-    let (profile, _, _) = evm(sdk, at.chain)?;
-    let t = terms(sdk, at.chain, at.token, &[0; 32], final_block(&profile)).await?;
+    let (chain_profile, _, _) = evm(sdk, at.chain)?;
+    let t = terms(
+        sdk,
+        at.chain,
+        at.token,
+        &[0; 32],
+        final_block(&chain_profile),
+    )
+    .await?;
     let aud = audited(sdk, at.chain, at.token).await?;
     let priced = match c.payout {
         Payout::Public(_) => Priced::Withdraw,

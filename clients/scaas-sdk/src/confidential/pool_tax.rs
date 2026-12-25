@@ -314,7 +314,7 @@ async fn plan(
     {
         return Err(SdkError::Argument);
     }
-    let (profile, _, _) = evm(sdk, at.chain)?;
+    let (chain_profile, _, _) = evm(sdk, at.chain)?;
     let ua = word(&r.scan.ua)?;
     let (seller, leg) = (r.pay.payee(sdk.now())?, r.leg()?);
     let request = at
@@ -324,7 +324,14 @@ async fn plan(
     let shelf: Shelf<'_> = at.shelf(&r.scan.seed, &set, ua)?;
     let (place, hidden) = (Place::Pool(&shelf, &h), hidden_id(sdk, &r.scan.seed)?);
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note or its value ---
-    let t = terms(sdk, at.chain, at.token, &[0; 32], final_block(&profile)).await?;
+    let t = terms(
+        sdk,
+        at.chain,
+        at.token,
+        &[0; 32],
+        final_block(&chain_profile),
+    )
+    .await?;
     let doors = tax_doors(sdk, at.chain, &at.token).await?;
     let held = Record::load(place, &r.payment).await?;
     let group = earlier(sdk, held.as_ref(), &state::rows(sdk).await?, reported).await?;
@@ -638,9 +645,9 @@ impl super::Confidential {
 
 impl Plan {
     fn fits(&self, at: &At<'_>) -> Result<(), SdkError> {
-        let (profile, _, _) = evm(at.sdk, at.chain)?;
-        let l = self.reads.limits(at.sdk, &profile)?;
-        self.form.fits(at.sdk, &profile, &l)
+        let (chain_profile, _, _) = evm(at.sdk, at.chain)?;
+        let l = self.reads.limits(at.sdk, &chain_profile)?;
+        self.form.fits(at.sdk, &chain_profile, &l)
     }
 }
 

@@ -130,13 +130,13 @@ pub(crate) struct At<'a> {
 
 impl<'a> At<'a> {
     pub(crate) fn of(sdk: &'a Arc<Sdk>, chain: &'a str, token: &str) -> Result<At<'a>, SdkError> {
-        let (profile, chain_id, _) = evm(sdk, chain)?;
+        let (chain_profile, chain_id, _) = evm(sdk, chain)?;
         Ok(At {
             sdk,
             chain,
             token: addr20(&token.to_ascii_lowercase())?,
             chain_id,
-            chain_uid: unhex(&profile.chain_uid)?
+            chain_uid: unhex(&chain_profile.chain_uid)?
                 .try_into()
                 .map_err(|_| SdkError::Argument)?,
         })
@@ -587,8 +587,8 @@ async fn deposit_public(
     let request = at
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
-    let (profile, _, _) = evm(sdk, &r.chain)?;
-    let last = terms(sdk, &r.chain, at.token, &ua, final_block(&profile)).await?;
+    let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    let last = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     // the next nonce as the head has it: a deposit of a moment ago took one
     let t = terms(sdk, &r.chain, at.token, &ua, BlockChoice::Latest).await?;
     let reads = Op::reads(sdk, &r.chain, "zether", &r.key, None).await?;
@@ -648,8 +648,8 @@ async fn deposit_hidden(
     let request = at
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
-    let (profile, _, _) = evm(sdk, &r.chain)?;
-    let t = terms(sdk, &r.chain, at.token, &ua, final_block(&profile)).await?;
+    let (chain_profile, _, _) = evm(sdk, &r.chain)?;
+    let t = terms(sdk, &r.chain, at.token, &ua, final_block(&chain_profile)).await?;
     let words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[]).await?;
     let door = confirmed_door(&at, &r.relayer, t.confidential_fee).await?;
     let signer = KeyRef::Ua {
@@ -802,8 +802,8 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let at = At::of(&sdk, &chain, &token)?;
-                let (profile, _, _) = evm(&sdk, &chain)?;
-                let last = final_block(&profile);
+                let (chain_profile, _, _) = evm(&sdk, &chain)?;
+                let last = final_block(&chain_profile);
                 let t = terms(&sdk, &chain, at.token, &[0; 32], last).await?;
                 let e = Priced::DepositHidden {
                     confidential_fee: t.confidential_fee,

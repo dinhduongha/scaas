@@ -1183,10 +1183,10 @@ pub(crate) async fn terms(
     ua: &W,
     choice: BlockChoice,
 ) -> Result<Terms, SdkError> {
-    let (profile, _, pool) = evm(sdk, chain)?;
-    let factory = profile.factory.clone().ok_or(SdkError::Argument)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
     let factory = Address::from(addr20(&factory.to_ascii_lowercase())?);
-    let uid: W = unhex(&profile.chain_uid)?
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let t = Address::from(token);

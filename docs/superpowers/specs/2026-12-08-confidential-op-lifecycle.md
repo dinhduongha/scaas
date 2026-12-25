@@ -32,7 +32,9 @@ the core L0 audit found about ten P2 faults in the transitions between those rul
 
 1. draws the machine those rules and the code make today (§3, §4, §5: a model with a pointer per transition, no new
    rule);
-2. adds the rules the machine still lacks (§6, ids `OPL-n`, all SPECIFIED).
+2. adds the rules the machine lacked (§6, ids `OPL-n`): OPL-0002 to OPL-0009 are BUILT for the token debits
+   ([scaas-sdk.md](../../clients/scaas-sdk.md#CLI-SDK-0010)) but for the wasm32 pause of OPL-0007; OPL-0001, the state
+   Committed and the pools' classes are SPECIFIED.
 
 **Rule ids.** `OPL-n`, local to this spec. When built, each moves into
 [scaas-sdk.md](../../clients/scaas-sdk.md) under a `CLI-SDK` id with its `docs/decisions/<ID>.md` entry.
@@ -338,7 +340,7 @@ stateDiagram-v2
   Pending --> Ready: verdict asked, checked, attached
   Pending --> Pending: verdict refused or unreachable
   Pending --> [*]: drop_unsent (row removed)
-  Pending --> [*]: a later submit or hand_off on its lane and nonce (row removed, SPECIFIED)
+  Pending --> [*]: a later submit or hand_off on its lane and nonce (row removed)
   Ready --> Sent: send
   Ready --> RefusedAtSimulation: self-relay simulation refused
   RefusedAtSimulation --> Sent: resend, simulation passes
@@ -476,12 +478,12 @@ in code font is the error answered, with nothing written or sent.
 | Call | Prepared | Pending | Ready | Refused at simulation | Sent | Ended |
 |---|---|---|---|---|---|---|
 | `quote` | a quote | — | — | — | — | — |
-| `submit` | signs, writes, goes on; the Pending rows of its lane and nonce are removed in that write (OPL-0005 (a), SPECIFIED) | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
+| `submit` | signs, writes, goes on; the Pending rows of its lane and nonce are removed in that write (OPL-0005 (a), BUILT) | `PreparedUnknown` (the prepared value was taken) | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` | `PreparedUnknown` |
 | `hand_off` | `Argument`: a confidential kind is never handed off | — | — | — | — | — |
 | `resume` | — | asks the verdict again while the row is unexpired **by the chain's head**; attached, it is sent; else it stays Pending | sent (its verdict checked first). Its verdict expired and the new request refused: not sent, it stays Ready, and **nothing is recorded** (OPL-0008 changes that) | not sent | not sent | — |
 | `resend`, same path | — | asks again; still none: `VerdictRefused` | sent (its verdict checked first); its verdict expired and the new request refused: `VerdictRefused` | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same operation sent again (its verdict checked first) | `Argument` |
 | `resend`, other path | — | `Argument`: a row waiting for its verdict keeps its path | re-quoted for the new path, the quote kept; a self-relay's transaction signed again | as Ready | as Ready | `Argument` |
-| `drop_unsent` | — | the row is removed (BUILT); a call that held it in memory does not write or send it afterwards (OPL-0005 (a), SPECIFIED: not built, a `resume`, `resend` or `submit` in flight can today write it again and send it) | `Argument` | `Argument` | `Argument` | `Argument` |
+| `drop_unsent` | — | the row is removed (BUILT); a call that held it in memory does not write or send it afterwards (OPL-0005 (a), BUILT) | `Argument` | `Argument` | `Argument` | `Argument` |
 | cancel of the lane's nonce (its own operation) | — | allowed; the row ends `consumed` | the same | the same | the same | — |
 | `revise` (SPECIFIED; a pool withdraw that carries a chosen change, [PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093), [ZAP-0059](2026-11-30-zether-anonymity-sdk.md#ZAP-0059); re-review 7, L6-15; re-review 8, Z-25, Z-27, L6-22, L6-23) | — | — (an unsigned pool entry is Ready once proved and written ahead, OPL-0001's Change of 2026-12-09, so is never Pending; for a relayer-bound PQZ withdraw handed to the gateway without a verdict, the `OFFCHAIN` verdict is the bound relayer's, asked after intake, [PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170), not a state of the SDK's operation) | no job of the operation read `dead`, no attempt landed and a relayer of the list holds no live job of it: the next attempt with the caller's revised change or payout, an operation object quoted, confirmed and submitted in the same group; every relayer of the list holding a live job of it ([ZAP-0060](2026-11-30-zether-anonymity-sdk.md#ZAP-0060), [PQP-0092](2026-11-30-pqz-anonymity-sdk.md#PQP-0092)): `NoFreeRelayer`, zero proofs and zero posts, the kept choice unchanged; else `Argument`. Its `submit` checks the same again: a job read `dead` or an attempt landed since gives `Argument`, zero posts, the kept choice unchanged and no attempt added | as Ready | as Ready | `Argument` |
 
@@ -581,8 +583,8 @@ their own (OPL-0006).
 
 ## 6. Rules the machine lacks
 
-All **SPECIFIED**: none is built, and none is an owner ruling but OPL-0005 (a) (§10). They are this spec's proposals
-for the next change.
+Built as far as the head of this page says; none is an owner ruling but OPL-0005 (a) (§10). They were this spec's
+proposals.
 
 <a id="OPL-0001"></a>**OPL-0001 — One machine for every confidential operation.** Every confidential operation of
 the SDK is in exactly one state of §3, and every public call on it is a cell of §5. A new operation class (the pool
@@ -829,7 +831,7 @@ that cell is for the Zether round to check against its own rules (ZAP-0077, its 
 
 ## 10. Owner rulings
 
-Owner, 2026-12-08, on OPL-0005 (a). It binds now; SPECIFIED, not built.
+Owner, 2026-12-08, on OPL-0005 (a). It binds now; BUILT.
 
 1. **A `submit` on a lane and nonce that holds a Pending row drops that row.** When the holder submits an operation B
    on a lane and nonce that holds a Pending row A, A is removed in the write that stores B's row, and A is never

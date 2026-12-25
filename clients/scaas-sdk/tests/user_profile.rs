@@ -2664,6 +2664,76 @@ async fn w4_attacker_export_ops_never_sent_or_read() {
     );
 }
 
+/// OPL-0009 (S3; PQZ pool L4 Task 2): an export's `sdk.state` holds no Pending row (an `OFFCHAIN` debit whose verdict is not
+/// attached: nothing of it left the SDK), and the profile's own store keeps it. The control: the same row with its verdict
+/// attached (Ready) and every other row are exported.
+#[tokio::test(flavor = "multi_thread")]
+async fn export_carries_no_pending_row() {
+    let (ups, up, _) = open_protected().await;
+    let mut st: serde_json::Value = serde_json::from_slice(&ops_state()).unwrap();
+    let row = st["ops"][0].clone();
+    for (op, verdict) in [
+        ("pending", serde_json::json!({"request": {}, "sig": {}})),
+        ("ready", serde_json::json!({"request": {}, "attached": {}})),
+    ] {
+        let mut r = row.clone();
+        (r["op"], r["verdict"]) = (op.into(), verdict);
+        st["ops"].as_array_mut().unwrap().push(r);
+    }
+    let bytes = serde_json::to_vec(&st).unwrap();
+    let store = PartStore::new(up.core(), SDK).unwrap();
+    store
+        .put_if(
+            "sdk.state".into(),
+            None,
+            bytes.clone(),
+            StorePolicy::default(),
+        )
+        .await
+        .unwrap();
+    let target = tmp().join("p.scaasx").to_string_lossy().into_owned();
+    up.export(
+        ConfirmExportProfile { name: sec("work") },
+        sec(PASS),
+        sec(XPASS),
+        Some(TEST_KDF),
+        ExportTarget::Path(target.clone()),
+    )
+    .await
+    .unwrap();
+    let kept = store.get("sdk.state".into(), String::new()).await.unwrap();
+    assert_eq!(kept.unwrap().bytes, bytes, "the profile's own rows stay");
+    let review = ups
+        .import_preview(ImportSource::Path(target), sec(XPASS))
+        .await
+        .unwrap();
+    let choices = ImportChoices {
+        confirm: vec![],
+        kdf: Some(TEST_KDF),
+    };
+    let info = ups
+        .import(review, choices, sec(NEW), Some("p".into()))
+        .await
+        .unwrap();
+    let up2 = ups
+        .open(info.id, Some(ProfileUnlock::Passphrase(sec(NEW))))
+        .await
+        .unwrap();
+    let store2 = PartStore::new(up2.core(), SDK).unwrap();
+    let st = store2.get("sdk.state".into(), String::new()).await.unwrap();
+    let st: serde_json::Value = serde_json::from_slice(&st.unwrap().bytes).unwrap();
+    let ops: Vec<&str> = st["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["op"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ops,
+        ["op0", "op1", "op2", "op3", "op4", "op5", "op6", "ready"]
+    );
+}
+
 /// Review E-7 (plan W6): `sdk()` opens its `Sdk` with the profile's settings applied (the rules' own test: the lib's
 /// `user_profile::apply`): the lowered caps reach `Sdk::limits`; a credential reference that cannot be read keeps the `Sdk` from
 /// opening (`Argument`). Control: the same profile with no settings opens at the build's limits.

@@ -250,8 +250,8 @@ fn local<T>(r: scaas_ua::wallet::Result<T>) -> Result<Option<T>, SdkError> {
 
 /// The whole pool of `r` read from position 0 for the auditor `ua`.
 async fn whole(sdk: &Sdk, r: &ZetherAnonAuditRequest, ua: &W) -> Result<Read, SdkError> {
-    let (profile, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
-    let uid: W = crate::op::unhex(&profile.chain_uid)?
+    let (chain_profile, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
+    let uid: W = crate::op::unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let token = crate::op::addr20(&r.token.to_ascii_lowercase())?;

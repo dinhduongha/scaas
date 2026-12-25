@@ -47,6 +47,11 @@ fn endpoint(url: &str) -> EndpointConfig {
 const REGISTRY: &str = "0x5ca0000000000000000000000000000000000001";
 
 async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
+    let (sdk, signer, v, _) = setup_on().await;
+    (sdk, signer, v)
+}
+
+async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
     // a `vectors` build (feature `vectors` turns on `scaas-ua/vectors`) makes no key handle before the test marker is taken
     #[cfg(feature = "vectors")]
     scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
@@ -81,7 +86,14 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             format!("0x{:064x}", 0),
         ));
     }
-    let url = serve(chain).await;
+    // the target of the `minAmt` row: no class, a ceiling far above it
+    tax_terms(
+        &chain,
+        &text(&v["ops"]["UASetConfMinAmt"]["message"]["target"]),
+        &[],
+        u64::MAX,
+    );
+    let url = serve(chain.clone()).await;
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -152,7 +164,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         network: "evm".into(),
         index: k.index,
     };
-    (sdk, signer, v)
+    (sdk, signer, v, chain)
 }
 
 fn envelope(m: &Value) -> Envelope {
@@ -163,6 +175,92 @@ fn envelope(m: &Value) -> Envelope {
         fee: text(&m["fee"]),
         fee_recipient: Some(text(&m["feeRecipient"])),
     }
+}
+
+/// `target`'s views: its classes as `(id, rate in ppm, retiresAt)`, each of an exact rate, and its ceiling.
+fn tax_terms(c: &fake_chain::Fake, target: &str, classes: &[(u8, u32, u64)], max: u64) {
+    let w = |x: u64| format!("{x:064x}");
+    let mut list = w(32) + &w(classes.len() as u64);
+    for (id, rate, retires) in classes {
+        let rate = u64::from(*rate);
+        for x in [
+            u64::from(*id),
+            1,
+            rate,
+            0,
+            rate,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            *retires,
+        ] {
+            list += &w(x);
+        }
+    }
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let mut c = c.lock().unwrap();
+    let target = target.to_ascii_lowercase();
+    c.answers.retain(|a| a.0 != target);
+    for (s, x) in [("confTaxClasses()", list), ("maxShielded()", w(max))] {
+        c.answers.push((target.clone(), sel(s), format!("0x{x}")));
+    }
+}
+
+/// PTX-0005: a `minAmt` that leaves one possible price is said so in the review, which exists before anything is signed.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_min_amt_collapse_warns() {
+    let (sdk, signer, v, chain) = setup_on().await;
+    let m = &v["ops"]["UASetConfMinAmt"]["message"];
+    let target = text(&m["target"]);
+    let warned = |min: &str| {
+        let req = UaSetConfMinAmt {
+            signer: signer.clone(),
+            chain: "local".into(),
+            batch: text(&m["batch"]),
+            target: target.clone(),
+            min_amt: min.into(),
+            chain_uid: None,
+            envelope: envelope(m),
+        };
+        let admin = sdk.admin();
+        async move {
+            let p = admin.admin_ua_set_conf_min_amt(req).await?;
+            let r = p.review();
+            Ok::<_, SdkError>(r.iter().any(|f| f.value == MIN_AMT_LEAVES_ONE_AMOUNT))
+        }
+    };
+    // 1,000 and its tax of 100 are the ceiling: no other price; 999 leaves two
+    tax_terms(&chain, &target, &[(1, 100_000, 0)], 1_100);
+    assert!(warned("1000").await.unwrap());
+    assert!(!warned("999").await.unwrap());
+    assert!(!warned("100").await.unwrap());
+    // a retired class counts for nothing; one live class that collapses is enough
+    tax_terms(&chain, &target, &[(1, 100_000, 1), (2, 0, 0)], 1_100);
+    assert!(!warned("1000").await.unwrap());
+    tax_terms(&chain, &target, &[(1, 100_000, 0), (2, 0, 0)], 1_100);
+    assert!(warned("1000").await.unwrap());
+    // terms that cannot be read: refused, never a silent "no warning"
+    chain.lock().unwrap().answers.retain(|a| a.0 != target);
+    assert!(warned("1000").await.is_err());
+}
+
+/// The sentences of the two bits of a taxed payment's fee floors and per-seller tax accounts are the table's.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_bits_have_their_sentences() {
+    let (sdk, _, _) = setup().await;
+    let table = load("smartcontracts/vectors/governance/governance_bits.json");
+    for bit in [23u16, 33, 34] {
+        let row = &table["bits"][usize::from(bit)];
+        assert_eq!(row["bit"], bit);
+        let got = sdk.admin().power_sentences(bit).await.unwrap();
+        assert_eq!(got[0], text(&row["sentences"]["all"]));
+        assert_eq!(got.len(), row["sentences"].as_object().unwrap().len());
+    }
+    assert!(sdk.admin().power_sentences(300).await.unwrap().is_empty());
 }
 
 /// One test per router pair, run as one loop: each row's id is its digest (a creation's initHash is a filler in the row, so
@@ -222,9 +320,10 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; ABS-0003 to ABS-0005: 63 -> 69, the auditor list's six
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; ABS-0003 to ABS-0005: 63 -> 69, six of the auditor list's; the six setters
+    // of a taxed confidential payment: 69 -> 75
     assert_eq!(
-        n, 69,
+        n, 75,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
     );
 }

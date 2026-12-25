@@ -29,8 +29,8 @@ fn load(bytes: &[u8], sha: [u8; 32]) -> Result<(), SdkError> {
 }
 
 async fn fetch(sdk: &Sdk, chain: &str) -> Result<(), SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
-    let row = profile.zether_pool.ok_or(none())?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    let row = chain_profile.zether_pool.ok_or(none())?;
     let sha: [u8; 32] = unhex(&row.transcript_sha256)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;

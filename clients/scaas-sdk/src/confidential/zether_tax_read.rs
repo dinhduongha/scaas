@@ -11,12 +11,14 @@
 use super::read::{
     auditor_key, auditor_list, field, ns, point_words, registered, Asked, Auditors, ListSlots,
 };
+use super::tax_shared::{bytes, latest_kem, serve, ServedBy};
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, W,
 };
 use super::zether::{auditor_on, named, ZetherAuditorChoice, ZetherAuditorOf};
 use super::ZETHER_KIND;
 use crate::line::{view_at, At};
+use crate::op::rebuild::{names, CHANGED, LIMIT, REJECTED};
 use crate::op::{addr20, evm, hex, state, unhex};
 use crate::tax::terms::{
     classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
@@ -25,24 +27,13 @@ use crate::tax::TaxClassView;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::{BlockChoice, ReadError};
-use scaas_rpc::{Policy, Purpose};
-use scaas_ua::facade::tax_read::{KemLatest, PaymentKemRead, PaymentKemRecord, Served, TermsRead};
+use scaas_rpc::pool::ReadError;
+use scaas_ua::facade::tax_read::{KemLatest, PaymentKemRead, PaymentKemRecord, TermsRead};
 use scaas_ua::facade::zether_tax::{AuditorKey, ZetherAuditorRead, ZetherBuildRead};
 use scaas_ua::tax::{TaxClass, TaxRefusal};
 use scaas_ua::ua_portable::UASig;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-
-mod abi {
-    alloy::sol! {
-        struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
-        function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
-        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
-    }
-}
-use abi::*;
 
 /// The payment KEM family of the Zether routes (`zether-pool`).
 const FAMILY: u8 = 1;
@@ -94,12 +85,6 @@ struct KemKept {
     sig: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-enum ServedBy {
-    NamedOrDefault,
-    Agreed { asked: u32, agreed: u32 },
-}
-
 /// One build read as it is kept: public data only.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -145,10 +130,6 @@ enum Raw {
 
 type RawAuditors = (Vec<W>, super::read::RawList);
 
-fn kem_pk(k: &KemKey) -> Vec<u8> {
-    [&[k.scheme][..], &k.mlkemEk, k.x25519.as_slice()].concat()
-}
-
 /// `ua`'s Zether key where its record is held; empty where there is none.
 async fn key_of(pool: &EvmPool, at: &At, reg: Address, ua: &W) -> Result<String, ReadError> {
     let (held, _) = held_at(pool, at, reg, ua).await?;
@@ -182,28 +163,15 @@ const COUNTERS: u64 = 4;
 
 /// `ua`'s payment KEM record published last: the token's own view of it.
 async fn payment_kem(pool: &EvmPool, at: &At, reg: Address, ua: W) -> Result<KemKept, ReadError> {
-    let (id, family) = (B256::from(ua), FAMILY);
-    let count = view_at(pool, at, reg, paymentKemCountCall { ua: id, family }).await?;
-    if count.is_zero() {
-        return Ok(KemKept {
-            ua,
-            version: None,
-            kem_pk: String::new(),
-            sig: String::new(),
-        });
-    }
-    let version = view_at(pool, at, reg, paymentKemLatestCall { ua: id, family }).await?;
-    let c = paymentKemAtCall {
-        ua: id,
-        family,
-        version,
+    let k = latest_kem(pool, at, reg, ua, FAMILY).await?;
+    let hexed = |of: fn(&super::tax_shared::LatestKem) -> &[u8]| {
+        k.as_ref().map_or(String::new(), |k| hex(of(k)))
     };
-    let k = view_at(pool, at, reg, c).await?;
     Ok(KemKept {
         ua,
-        version: Some(version),
-        kem_pk: hex(&kem_pk(&k.kem)),
-        sig: hex(&k.sig),
+        version: k.as_ref().map(|k| k.version),
+        kem_pk: hexed(|k| &k.kem_pk),
+        sig: hexed(|k| &k.sig),
     })
 }
 
@@ -320,7 +288,7 @@ async fn fetch(
         // from the raw words, once the pool's rule was met
         auditors: Auditors::default(),
         listed: asked.listed,
-        classes: classes.iter().map(TaxClassView::from).collect(),
+        classes,
         min_amt: min.minAmt,
         fee_rate_lo: floors.feeRateLo,
         fee_floor: floors.feeFloor,
@@ -330,34 +298,6 @@ async fn fetch(
         kems,
     };
     Ok(Raw::Answer(Box::new(kept), (shared, list)))
-}
-
-/// `f`'s answer of one block behind the head under the serving rule, and how it was served: a node the user or the wallet
-/// named, alone, or the agreement of a strict majority of at least three. `Tax(ReadUnverified)`: no node the rule admits gave
-/// the whole of it; nothing is taken from a second node to complete it.
-async fn serve<T, F, Fut>(pool: &EvmPool, f: F) -> Result<(T, ServedBy), SdkError>
-where
-    T: Clone + PartialEq,
-    F: Fn(At) -> Fut,
-    Fut: std::future::Future<Output = Result<T, ReadError>>,
-{
-    let block = BlockChoice::Depth(1);
-    let nodes = pool.list().endpoints().len();
-    let count = |n: usize| u32::try_from(n).map_err(|_| SdkError::Internal);
-    if nodes >= 3 && pool.pool().policy() == Policy::StrictMajority {
-        let a = pool
-            .read_at_block_agreed(block, Purpose::Plain, f)
-            .await
-            .map_err(|_| TaxRefusal::ReadUnverified)?;
-        let agreed = count(a.members.len())?;
-        let asked = count(nodes)?;
-        return Ok((a.value, ServedBy::Agreed { asked, agreed }));
-    }
-    let a = pool
-        .read_at_block(block, Purpose::FeedsDecryption, f)
-        .await
-        .map_err(|_| TaxRefusal::ReadUnverified)?;
-    Ok((a.value, ServedBy::NamedOrDefault))
 }
 
 /// One build read of `token` on `chain`. `Tax(ReadUnverified)`: [`serve`].
@@ -379,7 +319,7 @@ pub(crate) async fn build_read(
         .map_err(|_| SdkError::Argument)?;
     let p = &pool;
     let read = |at: At| fetch(p, at, (chain, chain_id), factory, token, ask);
-    let (raw, served) = serve(p, read).await?;
+    let (raw, served) = serve(p, false, read).await?;
     let Raw::Answer(mut kept, (shared, list)) = raw else {
         return Err(SdkError::TokenUncatalogued);
     };
@@ -390,13 +330,6 @@ pub(crate) async fn build_read(
     let y = auditor_key(&shared)?;
     kept.auditors = Auditors::new(y.as_deref(), list)?;
     Ok(*kept)
-}
-
-fn bytes(s: &str) -> Result<Vec<u8>, SdkError> {
-    if s.is_empty() {
-        return Ok(vec![]);
-    }
-    unhex(s)
 }
 
 /// The auditor of a payment: who, how it was chosen, and whether its copies go along.
@@ -511,10 +444,7 @@ impl Kept {
             .collect();
         let key = auditor.map(|a| AuditorKey { ua: a.ua, y: &a.y });
         let r = ZetherBuildRead {
-            served: match self.served {
-                ServedBy::NamedOrDefault => Served::NamedOrDefault,
-                ServedBy::Agreed { asked, agreed } => Served::Agreed { asked, agreed },
-            },
+            served: self.served.into(),
             chain_id: self.chain_id,
             chain_uid: self.chain_uid,
             registry: self.registry,
@@ -839,6 +769,13 @@ impl Record {
             .collect()
     }
 
+    /// Whether `row` is this payment's and its proof holds by the wallet's own verifier.
+    pub(crate) fn proof_holds(&self, row: &state::Row) -> bool {
+        let built = self.rows(std::slice::from_ref(row)).pop();
+        let built = built.and_then(|(i, _)| self.built.get(i));
+        built.is_some_and(|b| holds(row, b))
+    }
+
     /// Notes `why`, a relayer's word, as the refusal of this payment's last operation, which is still its own to end.
     pub(crate) async fn report(
         &self,
@@ -871,45 +808,24 @@ impl Record {
     }
 }
 
-/// The token's refusals that name a value of the build read as no longer the token's, and the node's of a payment that fitted
-/// by the record.
-const CHANGED: [&str; 10] = [
-    "TaxAccountMismatch(bytes32,bytes32)",
-    "TaxTermsMismatch()",
-    "FeeFloorMismatch()",
-    "ConfTaxClassRetired(uint8)",
-    "ConfTaxClassUnknown(uint8)",
-    "PayEnvelopeNoKey(bytes32,uint64)",
-    "AccountNotRegistered(bytes32)",
-    "AuditorKeyAsParty()",
-    "AuditorNotListed(bytes32)",
-    "AuditorNotAssigned(bytes32,bytes32)",
-];
-const LIMIT: &str = "TX_EXCEEDS_CHAIN_LIMIT";
-const REJECTED: &str = "ProofRejected()";
 /// The pool verifier's of a payment's own proof, whose auditor key is the chain's (ZPX §6.2).
 const REJECTED_FROM_A_NOTE: [&str; 2] = ["BadTaxSigma()", "BadAuditorLink()"];
 
-/// Whether the refusal `why` names `error`, as the endpoint decoded it or by its selector.
-fn names(why: &str, error: &str) -> bool {
-    let name = error.split('(').next().unwrap_or(error);
-    let id = scaas_ua::keccak256(error.as_bytes());
-    why.contains(name) || why.contains(&hex(id.get(..4).unwrap_or_default()))
+/// Whether the wallet's own verifier accepts the proof of `row` over the statement it was built for.
+fn holds(row: &state::Row, b: &Built) -> bool {
+    let proof = row.message.get("proof").and_then(|p| p.as_str());
+    let (Ok(s), Some(Ok(p))) = (unhex(&b.statement), proof.map(unhex)) else {
+        return false;
+    };
+    scaas_ua::facade::zether_tax::tax_proof_holds(&s, &p)
 }
 
 /// Whether the refusal `why` of `row` shows a value of the record changed. A verifier takes the auditor's key from state, so its
 /// refusal of a proof that holds over the record's own statement does; one that does not hold is no news of the record.
 fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
-    let holds = || {
-        let proof = row.message.get("proof").and_then(|p| p.as_str());
-        let (Ok(s), Some(Ok(p))) = (unhex(&b.statement), proof.map(unhex)) else {
-            return false;
-        };
-        scaas_ua::facade::zether_tax::tax_proof_holds(&s, &p)
-    };
     why.contains(LIMIT)
         || CHANGED.iter().any(|e| names(why, e))
-        || (names(why, REJECTED) && holds())
+        || (names(why, REJECTED) && holds(row, b))
         || (b.note.is_some() && REJECTED_FROM_A_NOTE.iter().any(|e| names(why, e)))
 }
 
@@ -997,7 +913,7 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     let (_, _, pool) = evm(sdk, &held.chain)?;
     let (p, reg) = (&pool, Address::from(held.registry));
     let read = |at: At| async move { key_of(p, &at, reg, &ua).await };
-    let (key, served) = serve(p, read).await?;
+    let (key, served) = serve(p, false, read).await?;
     // the record says how it was served as one: a part of it never rests on less
     if key.is_empty()
         || matches!(

@@ -186,6 +186,7 @@ impl Wallet {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    attempt: None,
                     hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,

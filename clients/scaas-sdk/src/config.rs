@@ -477,8 +477,8 @@ pub struct PositionReader {
 pub struct GasBase {
     pub entry: String,
     pub kind: String,
-    /// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
-    /// `None`: an entry without one
+    /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+    /// order; `None`: an entry without one
     pub variant: Option<String>,
     pub fresh: bool,
     pub gas: u64,
@@ -614,8 +614,7 @@ pub struct GasTable {
 /// W3 (owner 2026-11-19): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
 const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
 const GAS_TABLE_MAX_ROWS: usize = 1_024;
-/// A name's length: the longest `variant`, a taxed pool payment's form, has 80 bytes.
-const GAS_NAME_MAX: usize = 96;
+const GAS_NAME_MAX: usize = 64;
 /// A per-byte part's inputs and bound.
 const GAS_PER_BYTE_INPUTS: [&str; 3] = ["meta.body", "data", "calldata"];
 const GAS_PER_BYTE_MAX: u64 = 1_000;
@@ -628,8 +627,9 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
 /// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
-/// argument, wave-2 review B-2).
-pub(crate) const GAS_ITEMS: [&str; 7] = [
+/// argument, wave-2 review B-2), `slots` (the new storage slots a pool entry may create beyond its measured run's: the pool's
+/// pricing counts them, `confidential::pqz_pool::price`).
+pub(crate) const GAS_ITEMS: [&str; 8] = [
     "legs",
     "accounts",
     "entries",
@@ -637,6 +637,7 @@ pub(crate) const GAS_ITEMS: [&str; 7] = [
     "env_items",
     "orders",
     "wraps",
+    "slots",
 ];
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
@@ -808,7 +809,7 @@ impl GasTable {
                 kind: name(r, "kind")?,
                 variant: match r.get("variant") {
                     None => None,
-                    Some(_) => Some(name(r, "variant")?),
+                    Some(v) => Some(variant(v)?),
                 },
                 fresh: r.get("fresh")?.as_bool()?,
                 gas: figure(r).filter(|g| *g > 0)?,
@@ -935,6 +936,13 @@ impl GasTable {
     }
 }
 
+/// A row's `variant`: 1 to 128 characters of `[A-Za-z0-9_:.-]` and, of a column named by its value, `=` and `,`.
+fn variant(v: &serde_json::Value) -> Option<String> {
+    let s = v.as_str()?;
+    let known = |b: u8| b.is_ascii_alphanumeric() || b"_:.-=,".contains(&b);
+    ((1..=128).contains(&s.len()) && s.bytes().all(known)).then(|| s.to_owned())
+}
+
 /// A row's `item` and `per_item` (owner 2026-11-19, I1), together: `Some(None)` when the row has neither, or on a fault refused
 /// by name (recorded in `named` if it is the first; the part's shape is still checked); `None` on any other fault.
 fn per_item(
@@ -1053,6 +1061,14 @@ pub struct Limits {
     #[cfg(feature = "zether-anon")]
     #[serde(default = "pool_valid_blocks")]
     pub pool_valid_blocks: Vec<u64>,
+    /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+    /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+    #[serde(default = "verdict_margin")]
+    pub verdict_margin_secs: u64,
+}
+
+fn verdict_margin() -> u64 {
+    180
 }
 
 /// `Limits::pool_valid_blocks`'s default (owner 2026-12-24).
@@ -1102,6 +1118,7 @@ impl Default for Limits {
             max_native_cost: vec![],
             #[cfg(feature = "zether-anon")]
             pool_valid_blocks: pool_valid_blocks(),
+            verdict_margin_secs: verdict_margin(),
         }
     }
 }

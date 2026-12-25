@@ -44,7 +44,7 @@ pub(crate) struct R {
     pub ua: W,
 }
 
-fn profile(key: &str, url: &str, uid: &str, id: u64, gateways: Vec<String>) -> ChainProfile {
+fn chain_profile(key: &str, url: &str, uid: &str, id: u64, gateways: Vec<String>) -> ChainProfile {
     let gateways = gateways.into_iter().map(|url| EndpointConfig {
         url,
         class: scaas_rpc::Class::Named,
@@ -121,8 +121,8 @@ impl R {
         let s = Sdk::open_with_checkpoints(
             SdkConfig {
                 chain_profiles: vec![
-                    profile("local", &url, &uid, CHAIN_ID, gateways),
-                    profile("other", &url2, &other_uid, id, vec![]),
+                    chain_profile("local", &url, &uid, CHAIN_ID, gateways),
+                    chain_profile("other", &url2, &other_uid, id, vec![]),
                 ],
                 store: store.clone(),
                 authenticator: None,
@@ -741,7 +741,7 @@ async fn another_request_at_the_seq_consumes_the_write() {
 }
 
 /// CLI-RPC-0009: under `strict_majority` another request at the place ends the write only once it stands at the `finalized`
-/// block; at the profile's own final block (a depth) alone the write may still take the place.
+/// block; at the chain profile's own final block (a depth) alone the write may still take the place.
 #[tokio::test(flavor = "multi_thread")]
 async fn another_request_consumes_at_the_finalized_block() {
     let t = R::new().await;

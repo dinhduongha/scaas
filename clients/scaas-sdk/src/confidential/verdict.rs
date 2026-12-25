@@ -3,7 +3,8 @@
 //! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
-//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the SDK's clock, and its signer: the
+//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the chain head's time plus
+//! `Limits::verdict_margin_secs` ([`holds`]; OPL-0003, never the device's clock), and its signer: the
 //! verifier UA's registry record read at the same block by the same rules as the words it serves (R1 to R4, owner 2026-11-19,
 //! T16-c), its key the signature's (a stored kind's, `mldsa65` among them, the record's with empty `keyData`, Q15), `UA(key)`
 //! the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)` verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
@@ -25,7 +26,7 @@ use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz::STATE_LAYOUT;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// The PQZ kinds of the factory record (R5).
 const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
@@ -51,7 +52,7 @@ struct Raw {
 }
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
-fn slot_of(label: &str) -> (W, usize, usize) {
+pub(super) fn slot_of(label: &str) -> (W, usize, usize) {
     let r = STATE_LAYOUT
         .iter()
         .find(|r| r.0 == label)
@@ -192,9 +193,10 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     if x.verifier == [0; 32] {
         return Err(SdkError::VerdictRefused);
     }
+    // the head's time, read before the verifier is asked
+    let (_, head) = crate::op::head(pool).await?;
     let client = sdk.verifiers(&r.chain)?;
-    let req = json!({"token": hex(&t), "chainId": chain_id, "op": r.op, "statement": r.statement,
-        "proof": r.proof, "pqzVerifierEpoch": epoch});
+    let req = body(&t, chain_id, r, epoch);
     let answer = client
         .verdict(&req)
         .await
@@ -208,9 +210,15 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         epoch,
         &stmt,
         &proof,
-        sdk.now(),
+        (head, sdk.limits.verdict_margin_secs),
     )
     .ok_or(SdkError::VerdictRefused)
+}
+
+/// OPL-0003: whether a verdict valid until `until` holds at the chain head's time `head`: `until ≥ head + margin`, the contract
+/// comparing it with the time of a later block.
+pub(crate) fn holds(until: u64, head: u64, margin: u64) -> bool {
+    until >= head.saturating_add(margin)
 }
 
 /// The token's `pqzVerifierEpoch` at the chain profile's final block (core-l0 E-1 / G-4: an attached verdict of another epoch
@@ -234,6 +242,84 @@ pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, Sd
         .fold(0u64, |a, b| (a << 8) | u64::from(*b)))
 }
 
+/// The body of `POST /v1/pqz-verdict` (VS-0020, VWF-0006).
+fn body(token: &[u8; 20], chain_id: u64, r: &PqzVerdictRequest, epoch: u64) -> Value {
+    json!({"token": hex(token), "chainId": chain_id, "op": r.op, "statement": r.statement, "proof": r.proof,
+        "pqzVerifierEpoch": epoch})
+}
+
+/// The verifier's `op` of a debit: `args` the node job's named fields with `p` and `keyVersion` as numbers, which the verifier
+/// decodes its `uint64`s from (core-l0 cx G-3), `rest` the entry's `amount` and `recipient`, its `unwrap`, or a payment's
+/// `auditorUA`, `auditorKeyVersion` (a number too) and `auditorCheck`.
+pub(super) fn verifier_op(
+    entry: &str,
+    binding: &str,
+    mut args: Map<String, Value>,
+    rest: Map<String, Value>,
+) -> Result<Value, SdkError> {
+    let number = |o: &mut Map<String, Value>, k: &str| {
+        let n = o.get(k).and_then(Value::as_str);
+        let n: u64 = n.and_then(|n| n.parse().ok()).ok_or(SdkError::Internal)?;
+        o.insert(k.into(), json!(n));
+        Ok::<_, SdkError>(())
+    };
+    number(&mut args, "p")?;
+    number(&mut args, "keyVersion")?;
+    let mut op = rest;
+    if op.contains_key("auditorKeyVersion") {
+        number(&mut op, "auditorKeyVersion")?;
+    }
+    op.insert("entry".into(), json!(entry));
+    op.insert("binding".into(), json!(binding));
+    op.insert("args".into(), Value::Object(args));
+    Ok(Value::Object(op))
+}
+
+/// A verifier's answer as read (VWF-0007): a single signer's `{pqzVerdict, pqzVerdictSig}`.
+#[derive(Debug, PartialEq)]
+struct Answer {
+    token: String,
+    chain_id: u64,
+    psid: String,
+    statement_hash: String,
+    proof_hash: String,
+    epoch: u64,
+    valid_until: u64,
+    key_data: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+impl Answer {
+    /// `None`: a field missing or of another form, or a signature with `members` (none is accepted here).
+    fn of(answer: &Value) -> Option<Self> {
+        let (v, s) = (answer.get("pqzVerdict")?, answer.get("pqzVerdictSig")?);
+        let text = |o: &Value, k: &str| Some(o.get(k)?.as_str()?.to_ascii_lowercase());
+        // a number, a decimal string or a `0x` quantity (core-l0 cx G-3: the reference verifier's `uint256 chainId` is `"0x7a69"`)
+        let num = |k: &str| match v.get(k)? {
+            Value::Number(n) => n.as_u64(),
+            Value::String(s) => match s.strip_prefix("0x") {
+                Some(h) => u64::from_str_radix(h, 16).ok(),
+                None => s.parse().ok(),
+            },
+            _ => None,
+        };
+        if !s.get("members")?.as_array()?.is_empty() {
+            return None;
+        }
+        Some(Answer {
+            token: text(v, "token")?,
+            chain_id: num("chainId")?,
+            psid: text(v, "proofSystemId")?,
+            statement_hash: text(v, "statementHash")?,
+            proof_hash: text(v, "proofHash")?,
+            epoch: num("pqzVerifierEpoch")?,
+            valid_until: num("validUntil")?,
+            key_data: unhex(&text(s, "keyData")?).ok()?,
+            signature: unhex(&text(s, "signature")?).ok()?,
+        })
+    }
+}
+
 /// The answer's `PqzVerdict` and its signer checked against the token's state `x` (module doc); `None` on any mismatch.
 #[allow(clippy::too_many_arguments)]
 fn checked(
@@ -245,54 +331,25 @@ fn checked(
     epoch: u64,
     stmt: &[u8],
     proof: &[u8],
-    now: u64,
+    (head, margin): (u64, u64),
 ) -> Option<Value> {
-    let v = answer.get("pqzVerdict")?;
-    let s = answer.get("pqzVerdictSig")?;
-    let str_of = |o: &Value, k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .map(str::to_ascii_lowercase)
-    };
-    // a number, a decimal string or a `0x` quantity (core-l0 cx G-3: the reference verifier's `uint256 chainId` is `"0x7a69"`)
-    let num = |k: &str| match v.get(k)? {
-        Value::Number(n) => n.as_u64(),
-        Value::String(s) => match s.strip_prefix("0x") {
-            Some(h) => u64::from_str_radix(h, 16).ok(),
-            None => s.parse().ok(),
-        },
-        _ => None,
-    };
-    let fields = [
-        ("token", hex(token)),
-        ("proofSystemId", hex(&x.psid)),
-        ("statementHash", hex(&scaas_ua::keccak256(stmt))),
-        ("proofHash", hex(&scaas_ua::keccak256(proof))),
-    ];
-    if fields
-        .iter()
-        .any(|(k, want)| str_of(v, k).as_deref() != Some(want.as_str()))
-        || num("chainId")? != chain_id
-        || num("pqzVerifierEpoch")? != epoch
-        || num("validUntil")? < now
+    let a = Answer::of(answer)?;
+    if a.token != hex(token)
+        || a.psid != hex(&x.psid)
+        || a.statement_hash != hex(&scaas_ua::keccak256(stmt))
+        || a.proof_hash != hex(&scaas_ua::keccak256(proof))
+        || a.chain_id != chain_id
+        || a.epoch != epoch
+        || !holds(a.valid_until, head, margin)
     {
         return None;
     }
     // the verdict as the SDK attaches it: `chainId` the checked number, whatever form the verifier gave it (cx G-3)
-    let mut v = v.clone();
+    let mut v = answer.get("pqzVerdict")?.clone();
     v.as_object_mut()?.insert("chainId".into(), json!(chain_id));
     let v = &v;
     // the signer: a single derived key, the token's verifier, by its registry record at the same block
-    let (key_data, sig) = (
-        unhex(&str_of(s, "keyData")?).ok()?,
-        unhex(&str_of(s, "signature")?).ok()?,
-    );
-    if s.get("members")
-        .and_then(Value::as_array)
-        .is_none_or(|m| !m.is_empty())
-    {
-        return None;
-    }
+    let (key_data, sig) = (a.key_data, a.signature);
     let digest = scaas_ua::wallet::pqz_verdict_typed_data(token, chain_id, uid, v)
         .ok()?
         .digest()
@@ -357,3 +414,7 @@ impl super::Confidential {
         self.sdk.spawn(async move { request(&sdk, &r).await }).await
     }
 }
+
+#[cfg(test)]
+#[path = "verdict_wire_tests.rs"]
+mod wire_tests;

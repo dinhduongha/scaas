@@ -172,7 +172,7 @@ fn num(s: &str) -> Result<u64, SdkError> {
 }
 
 /// An address as an ABI word (`None`: 0).
-fn addr_word(a: &Option<String>) -> Result<W, SdkError> {
+pub(crate) fn addr_word(a: &Option<String>) -> Result<W, SdkError> {
     let mut w = [0u8; 32];
     if let Some(a) = a {
         w[12..].copy_from_slice(&addr20(&a.to_ascii_lowercase())?);
@@ -187,7 +187,7 @@ fn part(stmt: &[u8], off: usize, n: usize) -> Result<String, SdkError> {
 
 /// The empty `PqzSignedVerdict`: a `PRECOMPILE` token never reads it; an `OFFCHAIN` debit carries it until `submit` attaches
 /// the checked one.
-fn no_verdict() -> Value {
+pub(crate) fn no_verdict() -> Value {
     let z = hex(&[0u8; 32]);
     json!({"pqzVerdict": {"token": ZERO20, "chainId": "0", "proofSystemId": z, "statementHash": z, "proofHash": z,
         "pqzVerifierEpoch": "0", "validUntil": "0"}, "sig": {"keyData": "0x", "signature": "0x", "members": []}})
@@ -493,7 +493,6 @@ impl super::Confidential {
                 let empty = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0u8; 32]), "sealedSeed": "0x"});
                 let mut message = Map::new();
                 let mut vop = Map::new();
-                vop.insert("binding".into(), json!(hex(&binding)));
                 match &d.form {
                     Form::Single { to, .. } => {
                         let off = HEADER + pkl * (2 + aud) + ct;
@@ -562,24 +561,17 @@ impl super::Confidential {
                     .find(|row| row.name == d.name && row.kinds.contains(&"pqz"))
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
-                vop.insert("entry".into(), json!(entry));
-                // core-l0 cx G-3 (VS-0020): the verifier decodes `p` and `keyVersion` (`uint64`) from JSON numbers; the node
-                // job below keeps its decimal strings
-                let mut vargs = args.clone();
-                vargs.insert("p".into(), json!(p));
-                vargs.insert("keyVersion".into(), json!(d.key_version));
-                vop.insert("args".into(), Value::Object(vargs));
                 message.insert("from".into(), json!(hex(&ua)));
-                message.insert("args".into(), Value::Object(args));
+                message.insert("args".into(), Value::Object(args.clone()));
                 if !others.is_empty() {
                     message.insert("auditorUA".into(), json!(hex(&named.ua)));
                     message.insert("auditorKeyVersion".into(), json!(named.key_version.to_string()));
                     message.insert("auditorCheck".into(), json!(named.check));
-                    // the verifier decodes a `uint64` from a JSON number, as `keyVersion` above
-                    vop.insert("auditorUA".into(), json!(hex(&named.ua)));
-                    vop.insert("auditorKeyVersion".into(), json!(named.key_version));
-                    vop.insert("auditorCheck".into(), json!(named.check));
+                    for k in ["auditorUA", "auditorKeyVersion", "auditorCheck"] {
+                        vop.insert(k.into(), message.get(k).cloned().unwrap_or_default());
+                    }
                 }
+                let vop = super::verdict::verifier_op(entry, &hex(&binding), args, vop)?;
                 message.insert("proof".into(), json!(proof));
                 message.insert("accHint".into(), json!("0x"));
                 put_envelope(&mut message, &d.batch, e);
@@ -590,7 +582,7 @@ impl super::Confidential {
                     let q = PqzVerdictRequest {
                         chain: d.chain.clone(),
                         token: d.token.clone(),
-                        op: Value::Object(vop),
+                        op: vop,
                         statement: hex(&stmt),
                         proof: proof.clone(),
                     };

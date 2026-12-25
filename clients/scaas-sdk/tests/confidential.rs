@@ -422,7 +422,7 @@ async fn words_at_one_final_block() {
         let b = s.confidential().zether_balance(req(&seed)).await.unwrap();
         assert_eq!(
             b.block, block,
-            "the chain profile's final block, never Depth(1)"
+            "the chain chain_profile's final block, never Depth(1)"
         );
         let rs = reads(&c);
         assert!(!rs.is_empty());
@@ -1524,6 +1524,7 @@ async fn zether_transfer_multi_pairs() {
         signed_by_zether(&c, 0, &p.id(), &k).await["op"]["entry"],
         "mtxConfidentialTransfer"
     );
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 1); // it landed: the lane is free (OPL-0005)
     let p = s
         .confidential()
         .prepare_zether_transfer_compact(t(1))
@@ -2058,6 +2059,7 @@ async fn zether_auditor_choice() {
         send(&s, p.clone()).await;
         let o = posted_c_aud_is_o(&c, sent, &p, &k).await;
         sent += 1;
+        c.lock().unwrap().nonces.insert(TOKEN.into(), sent as u64); // it landed: the lane is free (OPL-0005)
         assert_eq!(o, want == "omit", "{case}: C_aud = O exactly when omitted");
         // ABS-0001: the operation names the shared auditor's UA beside its copy, 0 without one
         let args = signed_by_zether(&c, sent - 1, &p.id(), &k).await["op"]["args"].clone();
@@ -2521,13 +2523,308 @@ async fn zether_multi_one_transfer_per_auditor() {
     );
 }
 
+/// The refusals that open a payment's rebuild: of its auditor (ABS-0007), of what else it was built from (ZTX-0005).
+const REOPENS: [&str; 14] = [
+    "AuditorNotListed(bytes32)",
+    "AuditorNotAssigned(bytes32,bytes32)",
+    "AuditorKeyMoved(bytes32,uint64,uint64)",
+    "TaxTermsMismatch()",
+    "TaxAccountMismatch(bytes32,bytes32)",
+    "FeeFloorMismatch()",
+    "StaleSendCounter(uint256,uint256)",
+    "StaleAccSeq(uint256,uint256)",
+    "TransferExpired(uint256)",
+    "ConfTaxClassRetired(uint8)",
+    "ConfTaxClassUnknown(uint8)",
+    "PayEnvelopeNoKey(bytes32,uint64)",
+    "AccountNotRegistered(bytes32)",
+    "AuditorKeyAsParty()",
+];
+
+fn by_name(e: &str) -> String {
+    format!("execution reverted: {e}")
+}
+
+/// Every gateway refuses with `detail`.
+fn refuse(c: &Fake, detail: &str) {
+    let mut c = c.lock().unwrap();
+    c.gw = fake_chain::Gw::Refuse;
+    c.gw_refusal = (422, json!({"code": "SIMULATION_REVERT", "detail": detail}));
+}
+
+/// `p` submitted to the gateways: its operation id.
+async fn sent_op(s: &Arc<Sdk>, p: Arc<scaas_sdk::op::Prepared>) -> String {
+    let path = scaas_sdk::op::SubmitPath::Gateway;
+    let q = s.op().quote(p.clone(), path).await.unwrap();
+    s.op().submit(p, q).await.unwrap()
+}
+
+/// Waits until the operation's kept refusal names `why`.
+async fn refusal(s: &Arc<Sdk>, op: &str, why: &str) {
+    for _ in 0..200 {
+        let r = s.op().refusal(op.into()).await.unwrap();
+        if r.is_some_and(|r| r.contains(why)) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no refusal {why}");
+}
+
+/// A pair's wallet with the token's nonce at 4 and one transfer of 1 prepared on it.
+async fn first_attempt() -> (
+    Arc<Sdk>,
+    String,
+    Fake,
+    [ZetherKeyInfo; 2],
+    Arc<scaas_sdk::op::Prepared>,
+) {
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let [_, own, _] = auditors(&s, &seed, &c).await;
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 4);
+    let p = s
+        .confidential()
+        .prepare_zether_transfer(single(&seed, &k2))
+        .await
+        .unwrap();
+    let _ = k;
+    (s, seed, c, [k2, own], p)
+}
+
+/// OPL-0005 with ABS-0007 and ZTX-0005: the nonce a payment holds opens to its rebuild only once the last send of it was refused
+/// by a name that spends nothing. In flight, lost, refused for anything else or accepted again since: `LaneCommitted`.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_after_a_named_refusal_only() {
+    let (s, seed, c, [k2, _], p) = first_attempt().await;
+    let path = scaas_sdk::op::SubmitPath::Gateway;
+    let q = s.op().quote(p.clone(), path).await.unwrap();
+    let first = s.op().submit(p, q.clone()).await.unwrap();
+    body(&c, 0).await;
+    let (cf, ops) = (s.confidential(), s.op());
+    let again = |rebuilds: Option<&str>| {
+        let mut r = single(&seed, &k2);
+        r.rebuilds = rebuilds.map(Into::into);
+        cf.prepare_zether_transfer(r)
+    };
+    let resend = || ops.resend(first.clone(), q.clone());
+    assert_eq!(code(again(Some(&first)).await), "LaneCommitted", "queued");
+    // a transfer keeps no statement its own verifier could judge a refused proof by
+    for other in ["Paused()", "NonceUsed()", "ProofRejected()", "0x"] {
+        refuse(&c, &by_name(other));
+        resend().await.unwrap();
+        refusal(&s, &first, other).await;
+        assert_eq!(code(again(Some(&first)).await), "LaneCommitted", "{other}");
+    }
+    let selector = format!("0x{}", hex_of(&keccak256(REOPENS[2].as_bytes())[..4]));
+    let mut opens = REOPENS.map(by_name).to_vec();
+    opens.push("TX_EXCEEDS_CHAIN_LIMIT".into());
+    opens.push(format!("execution reverted, data: \"{selector}\""));
+    for why in opens {
+        refuse(&c, &why);
+        resend().await.unwrap();
+        refusal(&s, &first, &why).await;
+        assert_eq!(code(again(Some(&first)).await), "Ok", "{why}");
+        assert_eq!(code(again(None).await), "LaneCommitted", "not named");
+        // sent again since, without an answer, then taken
+        for gw in [fake_chain::Gw::Down, fake_chain::Gw::Queue] {
+            c.lock().unwrap().gw = gw;
+            let _ = resend().await;
+            assert_eq!(code(again(Some(&first)).await), "LaneCommitted", "{why}");
+        }
+    }
+}
+
+/// The rebuild is the refused payment: owing another amount or another payee is another operation, which the held nonce refuses,
+/// and one of another token, sender or lane names no attempt of it. The auditor, the flag, the fee, the relayer, the form and the
+/// deadlines may change, and the review shows them.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_is_the_same_payment() {
+    use scaas_sdk::confidential::{ZetherAuditorOf, ZetherLeg, ZetherTransferMulti};
+    let (s, seed, c, [k2, own], p) = first_attempt().await;
+    let cf = s.confidential();
+    let k3 = cf.zether_key(seed.clone(), 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    refuse(&c, &by_name(REOPENS[1]));
+    let first = sent_op(&s, p).await;
+    refusal(&s, &first, "AuditorNotAssigned").await;
+    let same = || {
+        let mut r = single(&seed, &k2);
+        r.rebuilds = Some(first.clone());
+        r
+    };
+    type Edit<'a> = Box<dyn Fn(&mut scaas_sdk::confidential::ZetherTransfer) + 'a>;
+    let (relayer, payee) = (
+        format!("0x{}", "a7".repeat(20)),
+        format!("0x{}", "b7".repeat(20)),
+    );
+    let other: [(&str, Edit, &str); 5] = [
+        (
+            "amount",
+            Box::new(|r| r.amount = "2".into()),
+            "LaneCommitted",
+        ),
+        (
+            "payee",
+            Box::new(|r| r.to_ua = k3.ua.clone()),
+            "LaneCommitted",
+        ),
+        (
+            "token",
+            Box::new(|r| r.token = UNDERLYING.into()),
+            "Argument",
+        ),
+        ("sender", Box::new(|r| r.account = 2), "Argument"),
+        ("batch", Box::new(|r| r.batch = "1".into()), "Argument"),
+    ];
+    for (what, edit, want) in other {
+        let mut r = same();
+        edit(&mut r);
+        assert_eq!(code(cf.prepare_zether_transfer(r).await), want, "{what}");
+    }
+    let multi = |to: Vec<(&ZetherKeyInfo, &str)>| ZetherTransferMulti {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        recipients: to
+            .into_iter()
+            .map(|(k, a)| ZetherLeg {
+                to_ua: k.ua.clone(),
+                amount: a.into(),
+            })
+            .collect(),
+        decoys: 0,
+        decoy_fee: "0".into(),
+        ua_signer_gas: 0,
+        valid_until_block: 1000,
+        envelope: env(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+        auditor: None,
+        auditor_of: None,
+        auditor_check: 0,
+        rebuilds: Some(first.clone()),
+    };
+    for (to, want) in [
+        (vec![(&k2, "1"), (&k3, "1")], "LaneCommitted"),
+        (vec![(&k2, "1")], "Ok"),
+    ] {
+        let r = cf.prepare_zether_transfer_multi(multi(to)).await;
+        assert_eq!(code(r), want, "the form");
+    }
+    let changes: [(&str, Edit); 5] = [
+        ("nothing", Box::new(|_| {})),
+        (
+            "the auditor",
+            Box::new(|r| {
+                r.auditor_of = Some(ZetherAuditorOf::Listed { ua: own.ua.clone() });
+            }),
+        ),
+        ("the flag", Box::new(|r| r.auditor_check = 1)),
+        (
+            "the deadlines",
+            Box::new(|r| {
+                r.valid_until_block += 7;
+                r.envelope.valid_until += 7;
+            }),
+        ),
+        (
+            "the fee",
+            Box::new(|r| {
+                r.envelope = scaas_sdk::wallet::Envelope {
+                    mode: 0x23,
+                    relayer: Some(relayer.clone()),
+                    fee: "1".into(),
+                    fee_recipient: Some(payee.clone()),
+                    ..env()
+                };
+            }),
+        ),
+    ];
+    for (what, edit) in changes {
+        let mut r = same();
+        edit(&mut r);
+        let paid = r.envelope.fee.clone();
+        let p = cf.prepare_zether_transfer(r).await;
+        let p = p.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+        assert_eq!(shown(&p, "fee"), paid, "{what}");
+        if paid != "0" {
+            assert_eq!(shown(&p, "relayer"), relayer);
+            assert_eq!(shown(&p, "feeRecipient"), payee);
+        }
+    }
+}
+
+/// Both attempts are followed by their own ids: the refused one is in flight while its bytes may land, and which of the two landed
+/// is what the chain says. One rebuild is open at a time: of two prepared, the second submitted is `LaneCommitted` and sends
+/// nothing. A nonce spent by neither, as a cancel does, is `PaymentNonceSpent` and not a landing.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_followed_beside_the_first() {
+    use scaas_sdk::op::OpState;
+    for lands in [Some(1), Some(0), None] {
+        let (s, seed, c, [k2, _], p) = first_attempt().await;
+        refuse(&c, &by_name(REOPENS[0]));
+        let mut ids = vec![p.id()];
+        let first = sent_op(&s, p).await;
+        refusal(&s, &first, "AuditorNotListed").await;
+        c.lock().unwrap().gw = fake_chain::Gw::Queue;
+        let (cf, ops) = (s.confidential(), s.op());
+        let again = |op: &str, until: u64| {
+            let mut r = single(&seed, &k2);
+            (r.rebuilds, r.valid_until_block) = (Some(op.into()), until);
+            cf.prepare_zether_transfer(r)
+        };
+        let p2 = again(&first, 1001).await.unwrap();
+        let p3 = again(&first, 1002).await.unwrap();
+        ids.push(p2.id());
+        assert_ne!(ids[0], ids[1]);
+        let q3 = ops.quote(p3.clone(), scaas_sdk::op::SubmitPath::Gateway);
+        let q3 = q3.await.unwrap();
+        let second = sent_op(&s, p2).await;
+        body(&c, 1).await;
+        let r = s.op().submit(p3.clone(), q3.clone()).await;
+        assert_eq!(code(r), "LaneCommitted", "one open at a time");
+        for op in [&first, &second] {
+            assert_eq!(code(again(op, 1003).await), "LaneCommitted");
+        }
+        assert_eq!(c.lock().unwrap().bodies.len(), 2, "nothing sent");
+        for op in [&first, &second] {
+            let now = s.op().state(op.clone()).await.unwrap();
+            assert!(matches!(now, OpState::InFlight { .. }), "{now:?}");
+        }
+        {
+            let mut c = c.lock().unwrap();
+            let n = c.finalized;
+            if let Some(i) = lands {
+                let log = fake_chain::executed_log(TOKEN, &ids[i], n, false);
+                c.logs.push(log);
+            }
+            c.nonces.insert(TOKEN.into(), 5);
+        }
+        let want = match lands {
+            Some(_) => "PaymentLanded",
+            None => "PaymentNonceSpent",
+        };
+        for (i, op) in [&first, &second].into_iter().enumerate() {
+            // before the row says so and after
+            assert_eq!(code(again(op, 1004).await), want);
+            let now = s.op().state(op.clone()).await.unwrap();
+            let landed = matches!(now, OpState::Landed { .. });
+            assert_eq!(landed, Some(i) == lands, "{now:?}");
+            assert!(landed || matches!(now, OpState::Consumed { .. }), "{now:?}");
+            assert_eq!(code(again(op, 1004).await), want);
+        }
+    }
+}
+
 /// ABS-0007, ABS-0014 item 16: a payment refused because its auditor left the list is built again on its own nonce with
 /// nothing sent in between, the changed auditor shown; once that nonce is spent the payment is reported as landed and never
 /// built on a fresh one, after a restart too.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_payment_rebuilt_on_its_nonce_only() {
     let store = MemoryStore::new();
-    let (s, seed, c, k, k2, profile) = pairs_on(&[0, 0x0141], store.clone()).await;
+    let (s, seed, c, k, k2, chain_profile) = pairs_on(&[0, 0x0141], store.clone()).await;
     let [shared, own, _] = auditors(&s, &seed, &c).await;
     put(
         &c,
@@ -2535,28 +2832,20 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
         &map(&word_of(&k), &add(&ROOT, 21)),
         &word_of(&own),
     );
-    let submit = |s: &Arc<Sdk>, p: Arc<scaas_sdk::op::Prepared>| {
-        let op = s.op();
-        async move {
-            let q = op
-                .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
-                .await
-                .unwrap();
-            op.submit(p, q).await.unwrap()
-        }
-    };
     c.lock().unwrap().nonces.insert(TOKEN.into(), 4);
     let p = s
         .confidential()
         .prepare_zether_transfer(single(&seed, &k2))
         .await
         .unwrap();
-    let first = submit(&s, p).await;
-    body(&c, 0).await;
-    // the token refuses it: the auditor left the list. A restart, then the new build
+    refuse(&c, &by_name(REOPENS[0]));
+    let first = sent_op(&s, p).await;
+    // the token refused it: the auditor left the list. A restart, then the new build
+    refusal(&s, &first, "AuditorNotListed").await;
+    c.lock().unwrap().gw = fake_chain::Gw::Queue;
     enrol(&c, &own, false, 0);
     drop(s);
-    let s = open(profile, store).await;
+    let s = open(chain_profile, store).await;
     let pass = scaas_sdk::vault::Unlock::Passphrase(sec(PASS));
     s.vault().unlock(seed.clone(), pass).await.unwrap();
     let cf = s.confidential();
@@ -2570,7 +2859,8 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
     assert_eq!(shown(&p, "auditor.ua"), shared.ua.to_ascii_lowercase());
     assert_eq!(shown(&p, "auditor.was"), own.ua.to_ascii_lowercase());
     assert_eq!(c.lock().unwrap().bodies.len(), 1, "nothing sent in between");
-    let second = submit(&s, p).await;
+    let digest = p.id();
+    let second = sent_op(&s, p).await;
     body(&c, 1).await;
     // another lane, another operation: not that payment
     let mut r = single(&seed, &k2);
@@ -2581,7 +2871,13 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
     );
     assert_eq!(code(again(Some("none")).await), "Argument");
     // the nonce spent: one of the two landed, whichever is named
-    c.lock().unwrap().nonces.insert(TOKEN.into(), 5);
+    {
+        let mut c = c.lock().unwrap();
+        let n = c.finalized;
+        c.logs
+            .push(fake_chain::executed_log(TOKEN, &digest, n, false));
+        c.nonces.insert(TOKEN.into(), 5);
+    }
     for op in [&first, &second] {
         assert_eq!(code(again(Some(op)).await), "PaymentLanded");
     }

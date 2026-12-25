@@ -147,14 +147,6 @@ own_codes! {
     /// A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
     /// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
     PqzAuditorNative,
-    /// The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
-    AuditorNotListed,
-    /// The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
-    /// transfer resolve to several: refused before anything is proven.
-    AuditorNotAssigned,
-    /// The nonce of a payment that is built again is spent: its earlier signed bytes landed (ABS-0007). Never built on a fresh
-    /// nonce; `Op::state` of the earlier operation gives the landing.
-    PaymentLanded,
     /// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
     /// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
     /// refused, nothing sent.
@@ -234,27 +226,10 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
-    /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-    /// (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
-    /// `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
-    /// `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
-    KemKeyNotOwn,
-    KemVersionDedicated,
-    KemDedicationsUnconfirmed,
-    AnonRequestForeign,
-    AnonRequestNone,
-    AnonRequestUnverified,
-    KemHashMismatch,
-    HandoffMismatch,
-    AspListRefused,
-    OpeningRefused,
-    CustodyAttestationRefused,
-    AnonTierRefused,
-    RegistryReleaseUnsupported,
-    ViewKeyCheckUnconfirmed,
-    AnonRecipientKeyMismatch,
-    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
-    NoFreeRelayer,
+    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+    LaneCommitted,
     // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
     /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
     /// expiry or reference salt
@@ -275,8 +250,58 @@ own_codes! {
     QrAmountNotScaled,
     /// a payment request without a signature this wallet could check: built only once the person has confirmed it
     InvoiceUnsigned,
+    /// a payment under a reference this wallet has already paid: built only once the person has confirmed it
+    PayIdPaid,
     /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
     TaxReadUnconfirmed,
+    /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+    PoolSpendEventUnknown,
+    /// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+    /// was not read
+    AnonDepositUnavailable,
+    /// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+    AnonPayeeDepositUnfit,
+    /// a pool transaction whose regular and state gas together are above the chain's block gas limit
+    AnonBlockTooSmall,
+    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+    AnonContinuationUnfit,
+    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    AnonExitUnfit,
+    /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+    NoFittingPath,
+    /// the token's verifier could not be read from the chain: nothing asked
+    RecipientUnverified,
+    /// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+    ProofNotValid,
+    HandoffMismatch,
+    /// The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+    AuditorNotListed,
+    /// The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+    /// transfer resolve to several: refused before anything is proven.
+    AuditorNotAssigned,
+    /// The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+    /// nonce; `Op::state` of its attempts gives the landing.
+    PaymentLanded,
+    /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+    /// (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+    /// `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+    /// `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+    KemKeyNotOwn,
+    KemVersionDedicated,
+    KemDedicationsUnconfirmed,
+    AnonRequestForeign,
+    AnonRequestNone,
+    AnonRequestUnverified,
+    KemHashMismatch,
+    AspListRefused,
+    OpeningRefused,
+    CustodyAttestationRefused,
+    AnonTierRefused,
+    RegistryReleaseUnsupported,
+    ViewKeyCheckUnconfirmed,
+    AnonRecipientKeyMismatch,
+    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+    NoFreeRelayer,
     /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
     TaxRefusalStands,
     /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
@@ -288,6 +313,9 @@ own_codes! {
     /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
     /// confirmation of the dedications the UA's
     PoolIndexRefused,
+    /// The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+    /// took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+    PaymentNonceSpent,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -314,6 +342,9 @@ pub const SHARED_CODES: &[&str] = &[
     "KemHashMismatch",
     // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
     "PqzOpeningUnsupported",
+    // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
+    "ProofNotValid",
+    "HandoffMismatch",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -337,6 +368,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            // PQP-0104: one name whichever of the two checked the handed proof or handoff
+            scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
+            scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,
             e => SdkError::Ua(e),
         }
     }

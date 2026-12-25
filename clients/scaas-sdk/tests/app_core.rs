@@ -1872,6 +1872,7 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         ..base("transaction", 21_000)
     };
     let list = scaas_sdk::GasBase {
+        variant: None,
         per_item: Some(scaas_sdk::GasPerItem {
             item: "members".into(),
             gas: 1_000,

@@ -996,7 +996,25 @@
     "306": 1000,
     "309": 1000
   },
-  "transaction": {"gas": 21000, "per_byte": 64, "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures"},
+  "transaction": {"gas": 21000, "per_byte": 64, "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures", "standard": {"per_byte": 16, "slot": 97920, "source": "Ethereum's protocol figures: 16 gas a non-zero calldata byte on the standard side (EIP-2028), the state gas of a new storage slot (EIP-8037, 64 bytes at 1,530)"}},
+  "pqz_pool": {
+    "columns": {
+      "mtxPoolDepositHidden": ["op1", "U", "delivery", "step", "path"],
+      "mtxPoolDepositComplete": ["hashMatrix", "step", "path"],
+      "mtxPoolDepositPublic": ["step", "delivery", "path"],
+      "mtxPoolWithdraw": ["A", "C", "L", "hashMatrix", "delivery", "path"],
+      "mtxPoolWithdrawHidden": ["C", "U", "hashMatrix", "delivery", "path"],
+      "mtxPoolWithdrawStepA": ["A", "C", "L", "U", "hashMatrix", "path", "delivery"],
+      "mtxPoolWithdrawStepB": ["A", "C", "L", "U", "hashMatrix", "path"],
+      "mtxPoolLink": ["A", "C", "L", "U", "hashMatrix", "path"],
+      "mtxPoolRagequit": ["payout", "C", "U", "hashMatrix", "path"],
+      "mtxPoolPostAspRoot": ["step"],
+      "poolExclude": ["step"]
+    },
+    "measured_as": {"mtxPoolDepositHidden": "mtxPoolDepositHidden_UAEnvelope"},
+    "ragequit": {"k4_precompile_mds_all_A0C0L0U1": "hidden", "k4_precompile_mds_all_A0C1L0U0": "public", "k4_precompile_p2_all_A0C0L0U1": "public", "k4_precompile_p2_all_A0C1L0U1": "hidden"},
+    "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+  },
   "per_byte": {
     "mtxPay": "meta.body",
     "mtxPayWithPayeeFee": "meta.body",

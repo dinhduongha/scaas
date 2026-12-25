@@ -450,6 +450,37 @@ impl ZetherKey {
 }
 
 impl ZetherKey {
+    /// A keyed tag of `data` by which this key's holder alone knows a payment of its own again: `r ‖ HMAC-SHA256(k, r ‖ data)`,
+    /// `k = HKDF-SHA256(x, salt empty, "scaas/zether/v1/payment-tag")`, `r` 16 fresh random bytes. To anyone else it is
+    /// random, and two tags of one payment show no tie.
+    pub fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48]> {
+        let mut r = [0u8; 16];
+        OsRng.fill_bytes(&mut r);
+        self.tag_of(&r, data)
+    }
+
+    /// Whether `tag` is this key's [`Self::payment_tag`] of `data`.
+    pub fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool> {
+        let Some(Ok(r)) = tag.get(..16).map(<[u8; 16]>::try_from) else {
+            return Ok(false);
+        };
+        let own = self.tag_of(&r, data)?;
+        let diff = own.iter().zip(tag).fold(0, |d, (a, b)| d | (a ^ b));
+        Ok(own.len() == tag.len() && diff == 0)
+    }
+
+    fn tag_of(&self, r: &[u8; 16], data: &[u8]) -> Result<[u8; 48]> {
+        use crate::wallet::{hkdf_sha256, hmac_sha256};
+        self.with_x(|x| {
+            let k = hkdf_sha256(x, &[], b"scaas/zether/v1/payment-tag", 32)?;
+            let mut out = [0u8; 48];
+            let (a, b) = out.split_at_mut(16);
+            a.copy_from_slice(r);
+            b.copy_from_slice(&hmac_sha256(&k, &[&r[..], data].concat()));
+            Ok(out)
+        })
+    }
+
     pub fn coin(&self) -> u32 {
         self.coin
     }

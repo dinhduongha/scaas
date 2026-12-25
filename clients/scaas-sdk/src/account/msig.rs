@@ -14,7 +14,7 @@
 //!
 //! Members on different devices (M1, owner 2026-11-19): [`crate::op::Op::member_sign`] signs one slot of a prepared operation
 //! (its check first) and returns that slot's `MemberSig`; the device that submits names it as `MsigSlot::Signed` beside its own
-//! slots, each signed apart (`msig_slot_sig_current`) and combined by `msig_combine` (index order, minimal). A passkey or
+//! slots, each signed apart (`sign_scaas_member`, CLI-SGN-0088) and combined by `msig_combine` (index order, minimal). A passkey or
 //! secure-element row signs a slot through the external flow (M5): a dry run that only refuses, then the device asked for
 //! `uaMessage(kind, member, memberDigest(msig, uaMessage(msig, purpose, digest)))`, then `scaas-ua` verifies its answer.
 //! UNAUDITED.
@@ -25,6 +25,7 @@ use super::review::Blanks;
 use super::Account;
 use crate::line::{call_at, read_line, At, Line};
 use crate::op::{evm, hex, key_opened, unhex, Key, KeyRef, MsigSlot};
+pub(crate) use crate::records::decode_structure;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::EvmPool;
@@ -35,9 +36,9 @@ use scaas_ua::ua_portable::{
 };
 use scaas_ua::ua_portable::{InnerSig, MemberSig};
 use scaas_ua::wallet::{
-    membership_sig_current, msig_combine, msig_sig_current, msig_slot_sig_current,
-    msig_update_typed_data, registration_typed_data, scaas_purpose, sign_scaas, Expect,
-    ExternalKey, Slot, TypedData,
+    membership_sig_current, msig_combine, msig_sig_current, msig_update_typed_data,
+    registration_typed_data, scaas_purpose, sign_scaas, sign_scaas_member, Expect, ExternalKey,
+    OwnShield, Slot, TypedData,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -264,25 +265,6 @@ fn decode_key_data(out: &[u8]) -> Option<Vec<u8>> {
     let off = small(out, 32, 1 << 20)?;
     let len = small(out, off, 4 + 36 * 256)?;
     out.get(off + 32..off + 32 + len).map(<[u8]>::to_vec)
-}
-
-/// `msigOf(ua)`: `(uint16 threshold, (uint16 kind, bytes32 id, uint16 weight)[] members)`, at most 256 members, as key data.
-pub(crate) fn decode_structure(out: &[u8]) -> Option<Vec<u8>> {
-    let base = small(out, 0, 1 << 20)?;
-    let threshold = u16::try_from(small(out, base, u64::from(u16::MAX))?).ok()?;
-    let list = base.checked_add(small(out, base + 32, 1 << 20)?)?;
-    let n = small(out, list, 256)?;
-    let members = (0..n)
-        .map(|i| {
-            let at = list + 32 + 96 * i;
-            Some(MsigMember {
-                kind: u16::try_from(small(out, at, u64::from(u16::MAX))?).ok()?,
-                id: out.get(at + 32..at + 64)?.try_into().ok()?,
-                weight: u16::try_from(small(out, at + 64, u64::from(u16::MAX))?).ok()?,
-            })
-        })
-        .collect::<Option<Vec<_>>>()?;
-    Some(MsigStructure { threshold, members }.key_data())
 }
 
 /// The `msig` `ua` at the read's block, read at the generation that holds it (F2, [`Line`]): `None` when no generation holds
@@ -601,19 +583,67 @@ fn bound_to(
     Ok(())
 }
 
-/// One local slot's `MemberSig` (M1) over `uaMessage(msig, purpose, digest)`; a passkey or secure-element member through the
-/// external flow (M5: a dry run that only refuses, then the device, then `scaas-ua` verifies its answer).
-#[allow(clippy::too_many_arguments)]
+/// The operation the slots of one `msig` sign: its typed struct, what its check expects, and, for a shield to the `msig`'s own
+/// UA, what this wallet read of the token. Every slot is signed by `scaas-ua`'s checked member call (CLI-SGN-0088), which
+/// builds the digest from `td` itself once `expect` approves it: no digest reaches a member's key from here.
+struct Asked<'a> {
+    td: &'a TypedData,
+    expect: &'a Expect,
+    own_shield: Option<OwnShield>,
+}
+
+impl<'a> Asked<'a> {
+    /// `ua`'s operation on `chain`; a shield to `ua` itself asks its token's opening of a strict majority of the chain's nodes
+    /// (the pool's codes where the list has none), and no `msig` signs one on a token with the opening here.
+    async fn of(
+        sdk: &Sdk,
+        chain: &str,
+        ua: &[u8; 32],
+        td: &'a TypedData,
+        expect: &'a Expect,
+    ) -> Result<Self, SdkError> {
+        let v = td.to_value();
+        let named = |p: &str| v.pointer(p).and_then(Value::as_str);
+        let to = named("/message/toUA");
+        let own = td.primary_type() == "UAShield" && to.map(id32).transpose()? == Some(*ua);
+        let own_shield = match own {
+            false => None,
+            true => {
+                let (chain_profile, _, pool) = evm(sdk, chain)?;
+                let token = named("/domain/verifyingContract").ok_or(SdkError::Argument)?;
+                let token = crate::op::addr20(&token.to_ascii_lowercase())?;
+                let (p, slot) = (&pool, U256::from_be_bytes(crate::line::pqz_root()));
+                let read =
+                    |at: At| async move { p.storage_at(&at, Address::from(token), slot).await };
+                let word = pool
+                    .read_at_block_agreed(BlockChoice::Depth(1), Purpose::FeedsDecryption, read)
+                    .await?;
+                Some(OwnShield::NoOpening {
+                    chain_uid: id32(&chain_profile.chain_uid)?,
+                    token,
+                    token_slot0: word.value.to_be_bytes(),
+                    strict_majority: true,
+                })
+            }
+        };
+        Ok(Self {
+            td,
+            expect,
+            own_shield,
+        })
+    }
+}
+
+/// One local slot's `MemberSig` (M1) of `asked`; a passkey or secure-element member through the external flow (M5: a dry run that
+/// only refuses, then the device, then `scaas-ua` verifies its answer).
 async fn slot_sig(
     sdk: &Sdk,
     views: &HashMap<[u8; 32], View>,
     first: &[u8],
     ua: &[u8; 32],
     s: &MsigSlot,
-    purpose: &[u8; 32],
-    digest: &[u8; 32],
+    asked: &Asked<'_>,
     d: Option<&scaas_ua::Domain>,
-    record: Option<&TypedData>,
 ) -> Result<MemberSig, SdkError> {
     let keys = open(sdk, std::slice::from_ref(s)).await?;
     let current = |id: [u8; 32], _: Option<u64>| {
@@ -622,64 +652,63 @@ async fn slot_sig(
             .map(|v| (v.current.clone(), v.enabled, v.version))
     }; // CTR-UA-0074: the current version's tag
     let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
+    let sign = |slot: &Slot| {
+        let own = asked.own_shield.as_ref();
+        sign_scaas_member(
+            first,
+            &current,
+            &inner,
+            d,
+            slot,
+            asked.td,
+            asked.expect,
+            own,
+        )
+    };
     if let (MsigSlot::Member { index, .. }, Some(Key::External(row, _))) = (s, keys.first()) {
-        let asked = AtomicBool::new(false);
+        let reached = AtomicBool::new(false);
         let refuse = ExternalKey::new(row.key_ref(), |_| {
-            asked.store(true, Ordering::SeqCst);
+            reached.store(true, Ordering::SeqCst);
             Err(scaas_ua::wallet::Error::ExternalSignature)
         });
-        let slot = Slot::Member {
+        let dry = sign(&Slot::Member {
             index: *index,
             key: &refuse,
-        };
-        let dry = msig_slot_sig_current(first, &current, &inner, purpose, digest, d, record, &slot);
-        if !asked.load(Ordering::SeqCst) {
+        });
+        if !reached.load(Ordering::SeqCst) {
             return Err(dry.err().map_or(SdkError::Internal, SdkError::from));
         }
-        let md = scaas_ua::member_digest(
-            ua,
-            &scaas_ua::ua_message(MSIG, purpose, digest).map_err(ua_err)?,
-        );
+        let message = scaas_ua::ua_message(MSIG, &scaas_purpose(asked.td)?, &asked.td.digest()?);
+        let md = scaas_ua::member_digest(ua, &message.map_err(ua_err)?);
         let tag = scaas_ua::purpose_tag("member").map_err(ua_err)?;
         let answer = crate::op::external::answer(sdk, row, &tag, &md).await?;
         let device = ExternalKey::new(row.key_ref(), move |_| Ok(answer.clone()));
-        let slot = Slot::Member {
+        return Ok(sign(&Slot::Member {
             index: *index,
             key: &device,
-        };
-        return Ok(msig_slot_sig_current(
-            first, &current, &inner, purpose, digest, d, record, &slot,
-        )?);
+        })?);
     }
     let slots = ua_slots(std::slice::from_ref(s), &keys)?;
-    Ok(msig_slot_sig_current(
-        first,
-        &current,
-        &inner,
-        purpose,
-        digest,
-        d,
-        record,
-        slots.first().ok_or(SdkError::Internal)?,
-    )?)
+    Ok(sign(slots.first().ok_or(SdkError::Internal)?)?)
 }
 
-/// The `UASig` of the `msig` `ua` over `uaMessage(msig, purpose, digest)` by `slots` (module doc); `record` what a native
-/// member signs in a portable purpose. Local key slots only: one `scaas-ua` call over the set; with a slot signed elsewhere or
-/// a stored key row: each slot apart, then `msig_combine`.
+/// The `UASig` of the `msig` `ua` for the operation `td`, by `slots` (module doc): each local slot by [`slot_sig`], each one signed
+/// elsewhere checked to name this operation, then `msig_combine`.
 async fn uasig(
     sdk: &Sdk,
     chain: &str,
     ua: &[u8; 32],
     slots: &[MsigSlot],
-    purpose: &[u8; 32],
-    digest: &[u8; 32],
+    td: &TypedData,
+    expect: &Expect,
 ) -> Result<UASig, SdkError> {
     let (views, line) = views(sdk, chain, &[*ua]).await?;
     let v = views.get(ua).ok_or(SdkError::Internal)?;
     slots_active(&views, v, slots)?;
-    let keys = open(sdk, slots).await?;
-    let native = keys.iter().any(|k| matches!(k, Key::Native(..)));
+    let native = open(sdk, slots)
+        .await?
+        .iter()
+        .any(|k| matches!(k, Key::Native(..)));
     let d = match native {
         true => Some(domain(sdk, chain, &line, v)?),
         false => None,
@@ -689,47 +718,21 @@ async fn uasig(
             .get(&id)
             .map(|v| (v.current.clone(), v.enabled, v.version))
     }; // CTR-UA-0074: the current version's tag
-    let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
-    let apart = slots.iter().any(|s| matches!(s, MsigSlot::Signed { .. }))
-        || keys.iter().any(|k| matches!(k, Key::External(..)));
-    if !apart {
-        return Ok(msig_sig_current(
-            &v.first,
-            &current,
-            &inner,
-            purpose,
-            digest,
-            d.as_ref(),
-            None,
-            &ua_slots(slots, &keys)?,
-        )?);
-    }
-    drop(keys);
+    let asked = Asked::of(sdk, chain, ua, td, expect).await?;
     let mut members = Vec::with_capacity(slots.len());
+    // F1: every slot signed elsewhere is checked before a key here signs
+    for s in slots {
+        if let MsigSlot::Signed { index, member } = s {
+            if member_of(member)?.index != *index {
+                return Err(SdkError::Argument);
+            }
+            bound_to(member, ua, &scaas_purpose(td)?, &td.digest()?)?;
+        }
+    }
     for s in slots {
         members.push(match s {
-            MsigSlot::Signed { index, member } => {
-                let m = member_of(member)?;
-                if m.index != *index {
-                    return Err(SdkError::Argument);
-                }
-                bound_to(member, ua, purpose, digest)?;
-                m
-            }
-            _ => {
-                slot_sig(
-                    sdk,
-                    &views,
-                    &v.first,
-                    ua,
-                    s,
-                    purpose,
-                    digest,
-                    d.as_ref(),
-                    None,
-                )
-                .await?
-            }
+            MsigSlot::Signed { member, .. } => member_of(member)?,
+            _ => slot_sig(sdk, &views, &v.first, ua, s, &asked, d.as_ref()).await?,
         });
     }
     Ok(msig_combine(&v.first, &current, &members)?)
@@ -793,7 +796,7 @@ pub(crate) async fn sign_typed(
 ) -> Result<UASig, SdkError> {
     let ua = id32(ua)?;
     check_first(sdk, slots, td, expect).await?;
-    uasig(sdk, chain, &ua, slots, &scaas_purpose(td)?, &td.digest()?).await
+    uasig(sdk, chain, &ua, slots, td, expect).await
 }
 
 /// The entry's check through the first local slot's key, a key that only refuses: `PolicyRefused` (or the typed data's own
@@ -858,19 +861,9 @@ impl crate::op::Op {
                     true => Some(domain(&sdk, &chain, &line, v)?),
                     false => None,
                 };
+                let asked = Asked::of(&sdk, &chain, &ua, td, expect).await?;
+                let m = slot_sig(&sdk, &views, &v.first, &ua, slot, &asked, d.as_ref()).await?;
                 let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
-                let m = slot_sig(
-                    &sdk,
-                    &views,
-                    &v.first,
-                    &ua,
-                    slot,
-                    &purpose,
-                    &digest,
-                    d.as_ref(),
-                    None,
-                )
-                .await?;
                 let j = members_json(&UASig {
                     members: vec![m],
                     ..Default::default()

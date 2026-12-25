@@ -157,6 +157,46 @@ pub(crate) fn tx_gas(chain: &GasRows, opt_in: &[String], tables: &[GasTable]) ->
     })
 }
 
+/// The transaction's other figures, beside [`TX_ENTRY`]'s: `per_byte` (input `calldata`) what a calldata byte costs on the standard
+/// side, which EIP-7976's floor is compared with, and `per_item` (`slots`) the state gas of a new storage slot (EIP-8037).
+#[cfg(any(test, feature = "pqz"))]
+pub(crate) const TX_STANDARD: &str = "transaction.standard";
+
+/// [`TX_STANDARD`]'s `(a calldata byte, a new slot)`; `None`: no table carries it.
+#[cfg(feature = "pqz")]
+pub(crate) fn tx_standard(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+) -> Option<(u64, u64)> {
+    part(chain, opt_in, tables, |r| {
+        let named = |b: &&crate::GasBase| b.key() == (TX_STANDARD, TX_KIND, false);
+        let b = r.base.iter().find(named)?;
+        let byte = b.per_byte.as_ref().filter(|p| p.input == TX_INPUT)?;
+        let slot = b.per_item.as_ref().filter(|p| p.item == "slots")?;
+        Some((byte.gas, slot.gas))
+    })
+    .map(|(x, _)| x)
+}
+
+/// The execution gas `(regular, regular + state)` of a pool entry's `variant` and its source. `None`: not measured.
+#[cfg(feature = "pqz")]
+pub(crate) fn variant_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    (entry, kind): (&str, &str),
+    variant: &str,
+) -> Option<((u64, u64), GasFrom)> {
+    part(chain, opt_in, tables, |r| {
+        r.base
+            .iter()
+            .filter(|b| b.key() == (entry, kind, true))
+            .find(|b| b.variant.as_deref() == Some(variant))
+            .map(|b| (b.regular.unwrap_or(b.gas), b.gas))
+    })
+}
+
 /// The transaction row at Ethereum's figures (21,000; EIP-7976's 64 gas a byte), for the crate's tests: data a test owns.
 #[cfg(test)]
 pub(crate) fn tx_row() -> crate::GasBase {
@@ -301,7 +341,7 @@ pub(crate) struct OpGas<'a> {
     /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
     /// ([`verify_row`])
     pub precompiled: &'a [u16],
-    /// a Zether pool entry's variant (`super::super::confidential::pool_gas`)
+    /// a pool entry's variant (PQP-0118, ZAP-0078: `confidential::pool_gas`, `confidential::pqz_pool::gas`)
     pub variant: Option<&'a str>,
 }
 
@@ -445,6 +485,31 @@ fn verify_part(
                 .saturating_add(items(&v.per_item)?),
         )
     })
+}
+
+/// The verify part of signer kind `signer` alone and its source, its signature's bytes counted where `bytes` ([`verify_part`]); `None`: no
+/// row, or one that counts something of the signer.
+#[cfg(feature = "pqz")]
+pub(crate) fn signature_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    signer: u16,
+    registry: Option<&str>,
+    precompiled: &[u16],
+    bytes: bool,
+) -> Option<(u64, GasFrom)> {
+    let uncounted = |p: &Option<GasPerItem>| p.is_none().then_some(0);
+    verify_part(
+        chain,
+        opt_in,
+        tables,
+        signer,
+        registry,
+        precompiled,
+        bytes,
+        &uncounted,
+    )
 }
 
 /// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;
@@ -624,7 +689,8 @@ pub(crate) fn base_gas(
     // the figure, or with `regular` its regular bound (the row's `regular` and slope where it has them)
     let find = |regular: bool| {
         part(chain, opt_in, tables, |r| {
-            let b = r.base.iter().find(|b| b.key() == (entry, kind, true))?;
+            let named = |b: &&crate::GasBase| b.key() == (entry, kind, true) && b.variant.is_none();
+            let b = r.base.iter().find(named)?;
             let reg = regular && b.regular.is_some();
             // a registry write reads one count, `members` (review B-2's second count is an app call's)
             if b.per_item_also.is_some() {
@@ -1914,11 +1980,20 @@ mod tests {
         let mut line = 0;
         for r in rows {
             // T26 B2-1: the transaction row is the inputs' protocol figures, not a measurement
-            if r["entry"] == TX_ENTRY {
+            if [TX_ENTRY, TX_STANDARD].iter().any(|e| r["entry"] == *e) {
                 let tx = &inputs["transaction"];
+                let byte = match r["entry"] == TX_STANDARD {
+                    true => &tx["standard"]["per_byte"],
+                    false => &tx["per_byte"],
+                };
                 assert_eq!(
                     (&r["gas"], &r["per_byte"]["gas"]),
-                    (&tx["gas"], &tx["per_byte"]),
+                    (&tx["gas"], byte),
+                    "{r}"
+                );
+                assert_eq!(
+                    r["per_item"]["gas"].is_null(),
+                    r["entry"] == TX_ENTRY,
                     "{r}"
                 );
                 assert_eq!(
@@ -2110,7 +2185,13 @@ mod tests {
                 .any(|v| v == x)
         };
         let base = t["base"].as_array().unwrap();
-        for r in base.iter().filter(|r| r["entry"] != TX_ENTRY) {
+        let tx = |r: &&serde_json::Value| ![TX_ENTRY, TX_STANDARD].iter().any(|e| r["entry"] == *e);
+        for r in base.iter().filter(tx) {
+            // PQP-0118: a pool entry's row by variant; a derived depositor's debit is not measured, nothing stands for it
+            if r.get("variant").is_some() {
+                assert!(r.get("ua_extra").is_none(), "{r}");
+                continue;
+            }
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
             let fresh = vars(&format!("{kind}_{entry}_fresh_"));
             let ua = vars(&format!("{kind}_{entry}_ua_"));
@@ -2343,6 +2424,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     len: &len,
                     ..OpGas::PLAIN
                 },
@@ -2401,6 +2483,7 @@ mod tests {
                 app,
                 K,
                 &OpGas {
+                    variant: None,
                     count: &count,
                     attached,
                     ..OpGas::PLAIN
@@ -2646,6 +2729,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     count: &count,
                     ..OpGas::PLAIN
                 },
@@ -2890,6 +2974,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     saves,
                     fee,
                     ..OpGas::PLAIN
@@ -3126,6 +3211,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     attached,
                     ..OpGas::PLAIN
                 },
@@ -3609,6 +3695,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     attached,
                     ..OpGas::PLAIN
                 },

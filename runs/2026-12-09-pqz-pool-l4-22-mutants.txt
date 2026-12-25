@@ -1,0 +1,8 @@
+# 22 mutants at commit 02d53f7d9 (name | outcome | test)
+expected-verdict-skips-psid | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib swapped_psid_pair_refused_by_the_expected_verdict
+uncounted-member-contribution-used | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_part_of_a_member_left_out_is_not_used
+final-refusal-read-as-a-passing-one | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib final_rpc_unavailable_never_resent
+request-sent-after-its-expiry | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib no_dispatch_after_12_02_replacement_at_12_03
+handed-proof-verified-before-its-bound | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib handed_proof_bounded_then_verified_once
+result-bound-after-the-parse | killed | ../../scripts/capped cargo test --locked --all-features --test pqz_verify result_of_64kib_accepted
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

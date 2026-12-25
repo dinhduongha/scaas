@@ -1716,3 +1716,115 @@ async fn failover_goes_on_from_one_endpoint_or_without_the_failed_ones() {
         "{e:?}"
     );
 }
+
+// ---------------------------------------------------------------- PQZ pool L4 Task 7, key-refresh Task 3: who is asked
+
+/// PKR-0005: a failover read starts at the endpoint the caller names and goes on in cyclic order, the ones before the start
+/// included; a revert of the start is final, a later one's moves on; a discovered endpoint is not asked for a decryption.
+#[tokio::test]
+async fn a_failover_read_goes_round_from_the_named_start() {
+    use Purpose::Plain;
+    let p = named(3, Policy::Failover);
+    let run = |fake: Arc<Fake>, start: usize, a: Vec<A>| {
+        let p = &p;
+        async move {
+            p.failover_from(&*fake, Plain, Source::From(start), read(&fake, a))
+                .await
+        }
+    };
+    let f = Fake::new(vec![ep(9); 3]);
+    let r = run(f.clone(), 1, vec![A::V(0), A::V(1), A::V(2)]).await;
+    assert_eq!(r.unwrap().endpoint, 1, "the start answers");
+    assert_eq!(f.reqs[0].load(SeqCst), 0, "the list's first is not asked");
+    let r = run(f.clone(), 1, vec![A::V(0), A::Down, A::Down]).await;
+    assert_eq!(r.unwrap().endpoint, 0, "the ones before the start");
+    // the start times out, the second reverts, the third answers
+    let r = run(f.clone(), 1, vec![A::V(0), A::Down, A::Rev]).await;
+    assert_eq!(r.unwrap().endpoint, 0, "a later revert is no verdict");
+    let r = run(f.clone(), 1, vec![A::V(0), A::Rev, A::V(2)]).await;
+    assert_eq!(r.unwrap_err().code(), "Revert", "the start's revert is");
+
+    let l = list_of(
+        &[Class::Discovered, Class::Named, Class::Named],
+        Policy::Failover,
+        5_000,
+    );
+    let p = Pool::new(&l, true);
+    let f = Fake::new(vec![ep(9); 3]);
+    let r = p
+        .failover_from(
+            &*f,
+            Purpose::FeedsDecryption,
+            Source::From(2),
+            read(&f, vec![A::V(0), A::Down, A::Down]),
+        )
+        .await;
+    assert!(
+        r.is_err() && f.reqs[0].load(SeqCst) == 0,
+        "no discovered one"
+    );
+}
+
+/// The round's sources from nothing asked, `silent` the endpoint that did not answer each time.
+fn round(
+    p: &Pool,
+    purpose: Purpose,
+    silent: impl Fn(&[usize]) -> Option<usize>,
+) -> Vec<Vec<usize>> {
+    let mut asked: Vec<Vec<usize>> = vec![];
+    while let Some(g) = p
+        .next_source(&asked, asked.last().and_then(|g| silent(g)), purpose)
+        .unwrap()
+    {
+        assert!(!asked.contains(&g), "{g:?} asked twice in {asked:?}");
+        asked.push(g);
+    }
+    asked
+}
+
+#[test]
+fn a_round_asks_every_source_once_in_one_order() {
+    use Purpose::{FeedsDecryption, Plain};
+    let none = |_: &[usize]| None;
+    let f = named(3, Policy::Failover);
+    assert_eq!(round(&f, Plain, none), [[0], [1], [2]]);
+    // a read that went on from the second to the third asked both: the first is left
+    assert_eq!(
+        f.next_source(&[vec![1], vec![2]], None, Plain).unwrap(),
+        Some(vec![0])
+    );
+    let m = named(3, Policy::StrictMajority);
+    assert_eq!(round(&m, Plain, none), [[0, 1], [1, 2], [0, 2]]);
+    // A did not answer: BC, whatever was asked last
+    assert_eq!(
+        m.next_source(&[vec![0, 2]], Some(0), Plain).unwrap(),
+        Some(vec![1, 2])
+    );
+    // no source without it is left: one with it
+    assert_eq!(
+        m.next_source(&[vec![0, 1], vec![1, 2]], Some(2), Plain)
+            .unwrap(),
+        Some(vec![0, 2])
+    );
+    assert_eq!(
+        round(&named(2, Policy::StrictMajority), Plain, none),
+        [[0, 1]]
+    );
+    // all ten of five, not the five rotations alone, and A, B, D among them while C and E never answer
+    let five = named(5, Policy::StrictMajority);
+    assert_eq!(round(&five, Plain, none).len(), 10);
+    let bad = |g: &[usize]| g.iter().copied().find(|i| [2, 4].contains(i));
+    let r = round(&five, Plain, bad);
+    let abd = r.iter().position(|g| *g == [0, 1, 3]);
+    assert!(r.len() == 10 && abd.is_some(), "{r:?}");
+    // A named, B and C discovered: never BC for a read that feeds a decryption
+    let d = [Class::Named, Class::Discovered, Class::Discovered];
+    let mixed = |policy| Pool::new(&list_of(&d, policy, 5_000), true);
+    let sm = mixed(Policy::StrictMajority);
+    assert_eq!(round(&sm, FeedsDecryption, none), [[0, 1], [0, 2]]);
+    assert_eq!(round(&sm, Plain, none).len(), 3, "the control");
+    assert_eq!(
+        round(&mixed(Policy::Failover), FeedsDecryption, none),
+        [[0]]
+    );
+}

@@ -392,6 +392,18 @@ feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent t
 operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
 written-ahead operation (a second `submit` of the prepared value is `PreparedUnknown`) while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
+**The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
+[spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
+head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). After every attach
+the row's payer transaction is the one over the row's calldata, and a row moved to the gateways keeps none (OPL-0004). A row waiting
+for its verdict holds nothing: the write of another operation on its lane and nonce (`submit`, `hand_off`) removes it, as
+`Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it, nor does one that held it while another call
+attached its verdict and sent it (OPL-0005 (a)). A lane is what the nonce view is read with: a `target` is part of it for a
+router's operation of a derived id alone. A confidential operation past
+its commitment point holds its lane and nonce until a chain fact ends it: another prepare there, but its own retry or a cancel of
+the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. An `imported` one holds it unread: `Op::follow_imported`,
+then `Op::state`, is the way out. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
+`Op::deadline` until when the operation may land (OPL-0008). A user profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
 SPECIFIED, not built: the authenticated request (the verifier service's VS-0001, carrying the operation's own
@@ -401,7 +413,7 @@ signed operation to a transport and leaving. **An operation is a public commitme
 its envelope signature has left too (a store row with `signedForm`, a node). From then on `VerdictRefused` does not
 mean it cannot land: the written-ahead row stays in flight until the operation expired or its nonce is spent, and
 (controller call,
-the owner may override) the SDK prepares no other operation on that nonce before that. Before then (the built
+the owner may override; BUILT, `LaneCommitted`) the SDK prepares no other operation on that nonce before that. Before then (the built
 request, after which nothing that
 lands has left) a written-ahead row that was never sent ends as any unsent row does; this text adds no rule for it.
 **The review field `commitment`** (controller call, the owner may override) is present on every `OFFCHAIN` debit and
@@ -451,11 +463,19 @@ recipients of one multi-recipient transfer resolve to several auditors). The rev
 one row per transfer to build. The named auditor is never a decoy, and under flag 2 every decoy is of the same auditor.
 A token without a list resolves to its shared auditor.
 
-- **After a refusal** of the auditor's checks the payment is prepared again with `rebuilds`, the refused operation's id: a new
-  read and proof on the same nonce, `auditor.was` in the review when the auditor changed. Once that nonce is spent the answer
-  is `PaymentLanded`, after a restart too (the operation's row is in `sdk.state`), and nothing is built: a build without
-  `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between as `PreparedStale`; prepare again
-  with the same `rebuilds`.
+- **After a refusal** by a name that spends nothing the payment is prepared again with `rebuilds`, the refused operation's id
+  ([OPL-0005](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0005)): a new read and proof on the same nonce,
+  `auditor.was` in the review when the auditor changed. The names are the auditor's three, the taxed payments' of ZTX-0005,
+  `StaleAccSeq`, `StaleSendCounter`, `TransferExpired`, and the node's `TX_EXCEEDS_CHAIN_LIMIT`; `ProofRejected` for a taxed
+  payment alone, where the wallet's own verifier accepts the proof. It is the same payment: the payees, what each is owed before
+  tax and fee, and the payment id; the auditor's words, the tax, the fee, the relayer, the form and the deadlines may change and
+  are in the review. Any other difference, an attempt in flight, unanswered or refused otherwise, and a second rebuild beside an
+  open one are `LaneCommitted`, at the prepare and again at the `submit`.
+- **Every attempt is followed** by its own id. Once the nonce is spent the SDK reads each attempt from the chain: one landed is
+  `PaymentLanded`, none is `PaymentNonceSpent` (a cancel took the nonce), not final yet is `PreparedStale`, after a restart too.
+  Nothing is built then: a build without `rebuilds` is a new payment on a fresh nonce. `submit` refuses a nonce spent in between
+  as `PreparedStale`; prepare again with the same `rebuilds`. A row knows its payment by a tag keyed from the Zether key under a
+  random prefix, so to anyone else `sdk.state` shows no amount, no payee and no tie between two tags.
 - **The holder's calls** are in `admin` (`admin_ua_enrol_auditor_key`, `admin_ua_enable_auditor`, `admin_ua_disable_auditor`,
   `admin_ua_set_ua_auditor`, `admin_ua_set_ua_auditor_group`, `admin_ua_set_group_auditor`), with the auditor's consent
   `sign_zether_auditor_list_consent`. Their command and binding rows, and `zether_payment_auditors`'s, are PLANNED.
@@ -474,7 +494,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   relayer), and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers' accounts in the
   first read. What changed is in `changes` until it is confirmed. A refusal that a whole new read does not explain ends the
   payment, `TaxRefusalStands`. A verifier's refusal counts where the proof holds over the record's own statement.
-- **One payment, once:** a later build takes the nonce of the first, `PaymentLanded` once it is spent. `RollOverNeeded`: the
+- **One payment, once:** a later build takes the nonce of the first, by the rule of `rebuilds` above; the same id with another
+  net or another reference is `LaneCommitted`. `RollOverNeeded`: the
   received, not rolled-over amount covers what the balance does not.
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
@@ -510,6 +531,56 @@ the SDK's reads of an opening token, its `prepare` / `submit` and its choice of 
 `LegKeyMismatch` here.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
+
+**The PQZ payment with a hidden tax** ([PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015),
+[PTX-0043](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0043),
+[PTX-0044](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0044); BUILT for a holder of a registry key by plan tasks
+E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `tests/confidential_tax*.rs`; UNAUDITED).
+- **The read.** Every rule word, class, account and key a payment is built from is read at one block, by one node the user or
+  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer. The first
+  read, `pqz_tax_fit`'s included, is kept with the payment; a rebuild after a refusal that named a changed value or may stand for
+  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which asks what the payment asks
+  now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
+  node learns and guarantee nothing.
+- **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee, the tax
+  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
+- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
+  refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
+- **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
+  record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
+  whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
+  base units. Without the landed call the terms are not read and nothing matches.
+- **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
+  account and one payee's; the warning on a least amount that hides too little comes before the signature.
+- **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
+  that need neither the pool's pending record nor its scan are BUILT, as internal functions with no caller yet
+  (`src/confidential/pqz_pool/tax.rs`): the fit of every transaction before the first is sent, the lines on the ways out,
+  the auditor epoch of the landing against the kept read's, the refusal of an unknown spend event, the reads a landed
+  payout asks for. The operation, its confirmation and its scan are PLANNED with the pool's own.
+- **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
+  a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
+  sealed opening; a payment by an `msig`.
+
+**The PQZ pool's pricing and its client of a token's verifier** (BUILT on branch `pqz-pool-l4-build`, UNAUDITED; internal,
+the pool's calls are PLANNED and none calls them yet). `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
+entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
+not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
+opening payout) the app's figure by name, each part of a quote its own source.
+`price.rs`: every transaction still to come priced before the first one is sent, at its relation's longest proof and at
+the dearest list of signers the registry accepts, on both gas sides and against the block with the slots it may create;
+only signers this configuration reaches count
+([PQP-0098](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). `verifier.rs`: the verifier read from the
+chain at one block, a request's times and life, the action per answer, the verdict expected from the client's own request, a
+result held only once its signature verifies (a part here, a single key's verdict by `requireAuthorized`), the assembly of an
+`msig`'s parts, `requireAuthorized` asked before use
+([PQP-0097](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0097) to
+[PQP-0105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0105)). A request holds the fields its
+entry names beside its arguments (`binding`, a burn's `amount` and `recipient` or its `unwrap`), so every entry of
+[VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s map has its `requestId`. Not built: sending
+a request in ABI (`ua-rs` encodes it, `pqz_request_abi`; a signer whose result fits no JSON answer is not counted), the
+verdict of a taxed payment (its id is the token's tax
+id, which the client does not read yet), the signers' configuration in the chain profile.
 
 **Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
 UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,
@@ -961,7 +1032,8 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
 `NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
-(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), and for Arweave
+(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a prepare on the lane
+and nonce of a confidential operation past its commitment point, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
 `FileHashMismatch` shared with `scaas-ua`
 ([CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065), [off-chain readers](../contracts/accounts.md#off-chain-readers)). A
