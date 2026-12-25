@@ -73,6 +73,8 @@ mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
+pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::scan::{
     PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
     PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,

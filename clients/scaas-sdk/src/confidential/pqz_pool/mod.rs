@@ -14,6 +14,7 @@ pub(crate) mod door;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod gas;
+pub(crate) mod handoff;
 pub(crate) mod kept;
 pub(crate) mod keys;
 pub(crate) mod lines;

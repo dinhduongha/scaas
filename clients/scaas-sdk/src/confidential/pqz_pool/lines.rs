@@ -354,6 +354,29 @@ impl<'a> Words<'a> {
         Ok(Some((v, key)))
     }
 
+    /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `PqzOpeningUnsupported`:
+    /// its step 1 has no read here.
+    pub(crate) async fn step_one(
+        &self,
+        no: u64,
+    ) -> Result<(Value, scaas_ua::facade::pqz::PqzKey), SdkError> {
+        let d = self.deposit(no).ok_or(SdkError::Internal)?;
+        let of = self.credit(&d, no).await?;
+        let (credit, key) = of.ok_or(SdkError::PqzOpeningUnsupported)?;
+        let mut v = json!({"creator": self.f.creator, "depositor": hex(&self.who.ua),
+            "commitment": hex(el(&d.commitment).as_slice()), "credit": credit});
+        if let Some(memo) = self.memo(no) {
+            set(&mut v, "creatorMemo", memo)?;
+        }
+        Ok((v, key))
+    }
+
+    /// The creator memo of the deposit `no`'s delivery, if it has one.
+    fn memo(&self, no: u64) -> Option<Value> {
+        let r = self.h.deliveries.get(*self.delivered.get(&no)?)?;
+        Some(hex(&r.delivery.creatorMemo).into())
+    }
+
     fn call(&self, body: &Value, keys: &PqzPoolHandles<'_>) -> Result<(Row, Vec<Value>), SdkError> {
         let mut a: Answer = parsed(self.who.h.call("poolRecover", body, keys)?)?;
         let row = a.lines.pop().filter(|_| a.lines.is_empty());
@@ -365,12 +388,8 @@ impl<'a> Words<'a> {
     pub(crate) async fn own(&self, no: u64) -> Result<Line, SdkError> {
         let d = self.deposit(no).ok_or(SdkError::Internal)?;
         let mut own = json!({"depositNo": no.to_string(), "salt": hex(d.salt.as_slice()), "denomination": d.denomination});
-        if let Some(r) = self
-            .delivered
-            .get(&no)
-            .and_then(|i| self.h.deliveries.get(*i))
-        {
-            set(&mut own, "creatorMemo", hex(&r.delivery.creatorMemo).into())?;
+        if let Some(memo) = self.memo(no) {
+            set(&mut own, "creatorMemo", memo)?;
         }
         let ask = |own: &Value| {
             let mut b = self.base();

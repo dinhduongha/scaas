@@ -44,7 +44,7 @@ use std::sync::{Arc, Mutex};
 pub(super) const OWNER: &str =
     "legal winner thank year wave sausage worth useful legal winner thank yellow";
 pub(super) const OWNER_UA: W = [0x51; 32];
-const PASS: &str = "river-otter-7 ünï";
+pub(super) const PASS: &str = "river-otter-7 ünï";
 pub(super) const REG: Address = Address::repeat_byte(0xe0);
 pub(super) const FACTORY: Address = Address::repeat_byte(0xf0);
 pub(super) const TOKEN: Address = Address::repeat_byte(0xc2);
@@ -118,7 +118,7 @@ pub(super) fn low(a: Address) -> String {
     format!("{a:#x}")
 }
 
-fn token() -> PqzPoolToken {
+pub(super) fn token() -> PqzPoolToken {
     PqzPoolToken {
         chain_uid: hex::decode(uid()).unwrap().try_into().unwrap(),
         token: TOKEN.into_array(),

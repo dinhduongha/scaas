@@ -410,6 +410,9 @@ pub struct Sdk {
     /// where each chain's signers take an authenticated verdict request, by chain key
     #[cfg(feature = "pqz")]
     pub(crate) lean: Mutex<HashMap<String, Arc<confidential::pqz_pool::ask::Lean>>>,
+    /// the outcome of every handed-over proof verified in this session (PQP-0104)
+    #[cfg(feature = "pqz")]
+    pub(crate) handed: Mutex<confidential::pqz_pool::verifier::Proofs>,
     /// held from the payer nonce an attach takes to the write of its row, so that of two calls attaching one row the second
     /// finds it written and takes none (OPL-0004)
     // ponytail: one lock for every payer; one a payer if a slow endpoint of one ever holds up another
@@ -841,6 +844,8 @@ impl Sdk {
             given_back: Mutex::default(),
             #[cfg(feature = "pqz")]
             lean: Mutex::default(),
+            #[cfg(feature = "pqz")]
+            handed: Mutex::default(),
             #[cfg(feature = "evm")]
             attaching: tokio::sync::Mutex::default(),
             #[cfg(feature = "evm")]

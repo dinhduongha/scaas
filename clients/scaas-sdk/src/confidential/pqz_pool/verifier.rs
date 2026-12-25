@@ -1023,6 +1023,9 @@ pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
     })
 }
 
+/// The outcomes kept at once.
+const OUTCOMES: usize = 4_096;
+
 /// The verification of proofs this wallet did not make, each outcome kept: a proof is checked once, by what was checked (its system, its
 /// op, its statement, itself), whatever is sent again.
 #[derive(Default)]
@@ -1053,22 +1056,16 @@ impl Proofs {
             None => {
                 // a verifier that could not run says nothing of the proof: not kept
                 let ok = verify()?;
+                // one submitter's junk never fills the memory: what is forgotten is verified once more
+                if self.0.len() >= OUTCOMES {
+                    self.0.clear();
+                }
                 self.0.insert(key, ok);
                 ok
             }
         };
         ok.then_some(()).ok_or(SdkError::ProofNotValid)
     }
-}
-
-/// What a handed-over step 2 names against this wallet's own record of the deposit: `(depositNo, leaf, statement)`.
-pub(crate) fn handed(
-    theirs: (u64, &Value, &[u8]),
-    own: (u64, &Value, &[u8]),
-) -> Result<(), SdkError> {
-    (theirs == own)
-        .then_some(())
-        .ok_or(SdkError::HandoffMismatch)
 }
 
 /// The members of a request's own signature: the first list counted at admission (PQP-0098) whose every member has signed; a contribution

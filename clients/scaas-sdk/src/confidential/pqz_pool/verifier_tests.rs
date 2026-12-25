@@ -1220,23 +1220,6 @@ fn renewal_by_class() {
     assert_eq!(signing_list(&[vec![0, 1]], &[1]), None);
 }
 
-#[test]
-fn handoff_naming_another_deposit_leaf_or_statement_refused() {
-    let (leaf, other) = (json!({"w0": "1"}), json!({"w0": "2"}));
-    let own = (17, &leaf, &[1u8; 4][..]);
-    assert!(
-        handed((17, &leaf, &[1; 4]), own).is_ok(),
-        "the matching handoff"
-    );
-    for theirs in [
-        (18, &leaf, &[1u8; 4][..]),
-        (17, &other, &[1; 4]),
-        (17, &leaf, &[2; 4]),
-    ] {
-        assert_eq!(handed(theirs, own).unwrap_err().code(), "HandoffMismatch");
-    }
-}
-
 /// R9-1: the replacement of a restored wallet reuses the handed `verdictValidUntil`, goes to B alone and is assembled with A's held part.
 #[tokio::test]
 async fn a_restored_wallet_reuses_the_handed_valid_until() {
