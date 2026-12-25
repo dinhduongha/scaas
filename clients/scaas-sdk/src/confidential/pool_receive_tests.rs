@@ -15,6 +15,7 @@ use crate::confidential::pool_read::tests::{
     history, number_of_hash, pool_fake, publish, put as put_word, register, serve, FACTORY,
     REGISTRY,
 };
+use crate::confidential::pool_store::by_id::{reader, shelf};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
@@ -34,7 +35,7 @@ pub(crate) fn code<T>(r: Result<T, SdkError>) -> &'static str {
 /// `pq_kat`'s main set over the chain "local" that holds the token, and "other", another chain of the same registry address.
 pub(crate) struct R {
     pub s: Arc<Sdk>,
-    store: Arc<MemoryStore>,
+    pub store: Arc<MemoryStore>,
     pub c: Fake,
     other: Fake,
     pub token: String,
@@ -804,10 +805,11 @@ async fn finished_call_is_not_offered_again_after_a_stop() {
     // the store as each request of the last submit found it while the call was still owed
     let mid = Arc::new(Mutex::new(None));
     let (at, store) = (mid.clone(), t.store.clone());
+    let ua = shelf(&t.s, &t.seed, &Scope::Ua { ua: t.ua }).await;
+    let (index, names) = (ua.index.clone(), reader(&ua));
     t.c.lock().unwrap().on_rpc = Some(Arc::new(move |_, _| {
         let items = store.items().clone();
-        let owed = |b: &Vec<u8>| b.windows(5).any(|w| w == b"owed-");
-        if items.values().any(owed) {
+        if names(&items[&index]).windows(5).any(|w| w == b"owed-") {
             *at.lock().unwrap() = Some(items);
         }
         None
@@ -933,4 +935,24 @@ fn msig_structure_cycle_ends_the_read() {
     });
     let got = rx.recv_timeout(std::time::Duration::from_secs(60));
     assert_eq!(got.expect("the read never ends"), "EndpointNoMajority");
+}
+
+/// ZAP-0078 (owner 2026-12-25): the UA's own list is nothing a chain gives. Its index put back older, every call that needs the
+/// list answers `PoolIndexRefused`, a scan of a pool leaves it so, and the user's confirmation begins it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_dedication_index_begins_again_with_the_confirmation() {
+    let r = R::new().await;
+    r.lists(&r.c, &[1, 2]);
+    let one = || vec![r.entry(1)];
+    assert_eq!(r.confirm(one()).await, "Ok");
+    let at = shelf(&r.s, &r.seed, &Scope::Ua { ua: r.ua }).await;
+    let older = r.store.items()[&at.index].clone();
+    assert_eq!(r.confirm(one()).await, "Ok");
+    let api = r.api();
+    let versions = || async { code(api.zether_anon_versions(r.req(1)).await) };
+    assert_eq!(versions().await, "Ok", "the control");
+    r.store.items().insert(at.index.clone(), older);
+    assert_eq!(versions().await, "PoolIndexRefused");
+    assert_eq!(r.confirm(one()).await, "Ok");
+    assert_eq!(versions().await, "Ok", "begun again");
 }

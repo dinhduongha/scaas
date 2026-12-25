@@ -10,7 +10,7 @@
     clippy::panic
 )]
 
-use super::by_id::{get, names, put, remove, select, shelf};
+use super::by_id::{edited, get, is_index, is_item, names, put, remove, select, shelf};
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, import_body, load};
 use crate::confidential::pool::{on_handle, open_set, spend, view_import};
@@ -19,19 +19,19 @@ use crate::{Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
 
 const PASS: &str = "river-otter-7 ünï";
 
 /// A store (a memory store, or a profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
-/// index write with a competing writer's revision (`Conflict`, the other name kept).
+/// index write with a competing writer's (`Conflict`, that writer's index kept).
 pub(crate) struct Recording {
     inner: Arc<dyn SecureStore>,
     writes: AtomicUsize,
     written: Mutex<Vec<(String, Vec<u8>)>>,
-    conflict_once: AtomicBool,
+    rival: Mutex<Option<Vec<u8>>>,
 }
 
 impl Recording {
@@ -40,7 +40,7 @@ impl Recording {
             inner,
             writes: AtomicUsize::default(),
             written: Mutex::default(),
-            conflict_once: AtomicBool::default(),
+            rival: Mutex::default(),
         }
     }
 }
@@ -63,18 +63,12 @@ impl SecureStore for Recording {
         bytes: Vec<u8>,
         policy: StorePolicy,
     ) -> Result<(), StoreError> {
-        if name.ends_with(".index") && self.conflict_once.swap(false, Ordering::SeqCst) {
-            // another writer's index: one more name, one revision on
-            let mut ix: Value = match self.inner.get(name.clone(), String::new()).await? {
-                Some(i) => serde_json::from_slice(&i.bytes).unwrap(),
-                None => json!({"rev": 0, "names": {}}),
-            };
-            ix["names"]["r.1.other"] = json!("another writer's item");
-            ix["rev"] = json!(ix["rev"].as_u64().unwrap() + 1);
-            let prev_other = prev;
-            self.inner
-                .put_if(name, prev_other, serde_json::to_vec(&ix).unwrap(), policy)
-                .await?;
+        let rival = match is_index(&name) {
+            true => self.rival.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(theirs) = rival {
+            self.inner.put_if(name, prev, theirs, policy).await?;
             return Err(StoreError::Conflict);
         }
         self.writes.fetch_add(1, Ordering::SeqCst);
@@ -289,7 +283,8 @@ async fn pool_records_with_user_profile() {
     );
     let tree = core.pool_list(PoolTree::Zether).unwrap();
     assert!(
-        tree.keys().all(|n| n.starts_with("zether-pool.")) && tree.len() > 5 + 3 + 1,
+        tree.keys().filter(|n| is_item(n)).count() == kinds().len() + 3 + 1 + 1
+            && tree.len() == kinds().len() + 3 + 1 + 1 + 4,
         "the pool records in the Zether tree"
     );
     let mut disk = vec![];
@@ -475,7 +470,14 @@ async fn conflicting_write_retried() {
     )
     .await
     .unwrap();
-    store.conflict_once.store(true, Ordering::SeqCst);
+    // another writer's index: one more name, one revision on
+    let at = shelf(&sdk, &seed, &scope).await;
+    let other = |ix: &mut Index| {
+        let item = "another writer's item".to_owned();
+        ix.names.insert("r.1.other".into(), item);
+    };
+    let [(_, theirs), _] = edited(&at, other).await;
+    *store.rival.lock().unwrap() = Some(theirs);
     put(
         &sdk,
         &seed,
@@ -489,7 +491,7 @@ async fn conflicting_write_retried() {
     .await
     .unwrap();
     assert!(
-        !store.conflict_once.load(Ordering::SeqCst),
+        store.rival.lock().unwrap().is_none(),
         "the conflict was met"
     );
     let ns = names(&sdk, &seed, &scope).await.unwrap();
@@ -724,6 +726,12 @@ async fn hidden_pool_session() {
         "nothing after the lock"
     );
     assert!(names(&sdk, &set, &scope).await.unwrap().is_empty());
+    // the hidden set's index is not the main one's, and no item of the store has its names
+    let (ours, theirs) = (
+        shelf(&sdk, &seed, &scope).await,
+        shelf(&sdk, &set2, &scope).await,
+    );
+    assert_ne!(ours.index, theirs.index);
     // the control: the main set writes
     put(
         &sdk,
@@ -742,6 +750,10 @@ async fn hidden_pool_session() {
         store.writes.load(Ordering::SeqCst) > before,
         "the main set's records are written"
     );
+    let written = store.written.lock().unwrap();
+    let wrote = |name: &String| written.iter().any(|(n, _)| n == name);
+    assert!(wrote(&ours.index) && wrote(&ours.head), "the control");
+    assert!(!wrote(&theirs.index) && !wrote(&theirs.head));
 }
 
 /// ZAP-0074's record scope 1 (fix re-read Z-3): the dedication list across two chains and a cosigner's role-2
@@ -905,12 +917,182 @@ async fn stale_entry_removed() {
 }
 
 /// Two seeds that hold one group UA keep their records apart; a seed's are its words', not its id's.
-#[test]
-fn seeds_of_one_group_ua_kept_apart() {
+#[tokio::test(flavor = "multi_thread")]
+async fn seeds_of_one_group_ua_kept_apart() {
+    let (sdk, seed) = with_seed(Arc::new(Recording::default())).await;
     let (ua, uid, token) = pool_of();
+    let other = Wallet::generate().unwrap().0;
     for s in [Scope::Ua { ua }, pool_scope(uid, ua, token)] {
-        assert_ne!(s.key(&[1; 4]), s.key(&[2; 4]), "{s:?}");
-        assert_eq!(s.key(&[1; 4]), s.key(&[1; 4]));
+        let ours = shelf(&sdk, &seed, &s).await;
+        let theirs = Shelf::with(&sdk, None, &other, &s).unwrap();
+        assert_ne!((&ours.index, &ours.head), (&theirs.index, &theirs.head));
+        // the same words under another id
+        let again = shelf(&sdk, "another id", &s).await;
+        assert_eq!((&ours.index, &ours.head), (&again.index, &again.head));
+    }
+}
+
+/// ZAP-0078 (review S-3, owner 2026-12-25): the index is one sealed record of this wallet, this scope and this store, the last one
+/// written. Another in its place, an earlier one put back, one changed, in clear or without its head is `PoolIndexRefused`
+/// to every read and write, which leave the store as it was. The controls: the untouched one, one whose head's write
+/// failed, and a store with neither, which is empty.
+#[tokio::test(flavor = "multi_thread")]
+async fn index_not_the_last_of_this_wallet_and_store_is_refused() {
+    let name = |k: &str| Name::Record {
+        kind: 3,
+        key: k.into(),
+    };
+    let (ua, uid, token) = pool_of();
+    let scope = pool_scope(uid, ua, token);
+    let view = Scope::View {
+        chain_uid: uid,
+        ua,
+        token,
+        tier: 1,
+        version: None,
+    };
+    let of =
+        |store: Arc<MemoryStore>| async move { with_seed(Arc::new(Recording::over(store))).await };
+    let (store, theirs) = (MemoryStore::new(), MemoryStore::new());
+    let (sdk, seed) = of(store.clone()).await;
+    let at = shelf(&sdk, &seed, &scope).await;
+    super::put(&at, &name("a"), "one").await.unwrap();
+    let earlier = store.items().clone();
+    super::put(&at, &name("a"), "two").await.unwrap();
+    let good = store.items().clone();
+    // the same wallet's other scope, the same wallet's other store some revisions on, and another wallet's index
+    let beside = shelf(&sdk, &seed, &view).await;
+    let (other, id) = of(theirs.clone()).await;
+    let elsewhere = shelf(&other, &id, &scope).await;
+    let wallet = Wallet::generate().unwrap().0;
+    let foreign = Shelf::with(&other, None, &wallet, &scope).unwrap();
+    for at in [&beside, &elsewhere, &foreign] {
+        for t in ["x", "y", "z"] {
+            super::put(at, &name("a"), t).await.unwrap();
+        }
+    }
+    let (mine, others) = (store.items().clone(), theirs.items().clone());
+    let clear = serde_json::to_vec(&Item {
+        rev: 2,
+        v: r#"{"of":"","rev":2,"store":"","v":{"names":{},"ckpts":{},"scans":0}}"#.into(),
+    });
+    let changed = |bytes: &[u8], f: &dyn Fn(&mut Item)| {
+        let mut i: Item = serde_json::from_slice(bytes).unwrap();
+        f(&mut i);
+        serde_json::to_vec(&i).unwrap()
+    };
+    let (ix, head) = (good[&at.index].clone(), good[&at.head].clone());
+    let flip = |i: &mut Item| {
+        let c = if i.v.as_bytes()[30] == b'A' { "B" } else { "A" };
+        i.v.replace_range(30..31, c);
+    };
+    let refused = "PoolIndexRefused";
+    for (what, index, head, want) in [
+        ("untouched", Some(ix.clone()), Some(head.clone()), "Ok"),
+        (
+            "ahead of its head",
+            Some(ix.clone()),
+            Some(earlier[&at.head].clone()),
+            "Ok",
+        ),
+        ("neither", None, None, "Ok"),
+        (
+            "an earlier one",
+            Some(earlier[&at.index].clone()),
+            Some(head.clone()),
+            refused,
+        ),
+        (
+            "another scope's",
+            Some(mine[&beside.index].clone()),
+            Some(mine[&beside.head].clone()),
+            refused,
+        ),
+        (
+            "another store's",
+            Some(others[&elsewhere.index].clone()),
+            Some(head.clone()),
+            refused,
+        ),
+        (
+            "another wallet's",
+            Some(others[&foreign.index].clone()),
+            Some(others[&foreign.head].clone()),
+            refused,
+        ),
+        (
+            "changed",
+            Some(changed(&ix, &flip)),
+            Some(head.clone()),
+            refused,
+        ),
+        (
+            "a later revision's number",
+            Some(changed(&ix, &|i| i.rev += 1)),
+            Some(head.clone()),
+            refused,
+        ),
+        (
+            "in clear",
+            Some(clear.unwrap()),
+            Some(head.clone()),
+            refused,
+        ),
+        (
+            "no item",
+            Some(b"index".to_vec()),
+            Some(head.clone()),
+            refused,
+        ),
+        ("lost", None, Some(head.clone()), refused),
+        ("without its head", Some(ix.clone()), None, refused),
+    ] {
+        let mut now = good.clone();
+        for (n, b) in [(&at.index, index), (&at.head, head)] {
+            now.remove(n);
+            now.extend(b.map(|b| (n.clone(), b)));
+        }
+        let none = !now.contains_key(&at.index) && want == "Ok";
+        *store.items() = now.clone();
+        let code = |r: Result<(), SdkError>| r.map_or_else(|e| e.code(), |()| "Ok");
+        let got = super::get(&at, &name("a")).await;
+        if let Ok(got) = &got {
+            let two = (!none).then(|| "two".to_owned());
+            assert_eq!(*got, two, "{what}");
+        }
+        assert_eq!(code(got.map(drop)), want, "{what}: get");
+        assert_eq!(
+            code(super::names(&at).await.map(drop)),
+            want,
+            "{what}: names"
+        );
+        if want == refused {
+            let c = Commit {
+                tier: "spend",
+                base: 1,
+                staged: &[],
+                removed: &[],
+                next: "a checkpoint",
+            };
+            assert_eq!(code(commit(&at, c).await), want, "{what}: commit");
+            assert_eq!(
+                code(super::remove(&at, &name("a")).await),
+                want,
+                "{what}: remove"
+            );
+        }
+        assert_eq!(
+            code(super::put(&at, &name("b"), "b").await),
+            want,
+            "{what}: put"
+        );
+        assert_eq!(*store.items() == now, want == refused, "{what}: the store");
+        // a call that gives its records anew
+        begin_again(&at).await.unwrap();
+        super::put(&at, &name("b"), "b").await.unwrap();
+        let left = super::names(&at).await.unwrap();
+        let kept = usize::from(want == "Ok" && !none);
+        assert_eq!(left.len(), 1 + kept, "{what}: begun again");
     }
 }
 
@@ -978,12 +1160,11 @@ async fn longest_names_kept_by_a_file_store() {
     }
     let hex = |b: &[u8]| crate::text::hex(b).trim_start_matches("0x").to_owned();
     let written = store.written.lock().unwrap();
-    let ours = written.iter().filter(|(n, _)| n.starts_with(PREFIX));
-    for (n, _) in ours {
-        // with room for the store's own suffixes (`.lock`, a temporary file's)
-        assert!(n.len() <= 255 - 48, "{} bytes: {n}", n.len());
-        for w in [hex(&ua), hex(&uid), hex(&token)] {
-            assert!(!n.contains(&w), "{n}");
+    let ours: Vec<_> = written.iter().filter(|(n, _)| is_item(n)).collect();
+    assert_eq!(ours.len(), 2 * all.len());
+    for (n, b) in ours {
+        for w in [hex(&ua), hex(&uid), hex(&token), long.clone()] {
+            assert!(!n.contains(&w) && !holds(b, w.as_bytes()), "{n}");
         }
     }
     drop(written);

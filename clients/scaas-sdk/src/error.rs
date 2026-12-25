@@ -240,6 +240,10 @@ own_codes! {
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
     NoFreeRelayer,
+    /// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+    /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+    /// confirmation of the dedications the UA's
+    PoolIndexRefused,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

@@ -91,8 +91,7 @@ async fn first_request_leaves_before_any_line_is_read() {
     let (c, sent) = (w.c.clone(), Arc::new(AtomicUsize::new(usize::MAX)));
     let at = sent.clone();
     let hook = move |name: &str| {
-        let item = [".r.", ".e.", ".l.", ".s.", ".d.", ".x."];
-        if name.contains("zether-pool.") && item.iter().any(|i| name.contains(i)) {
+        if is_item(name) {
             let slots = log(&c)
                 .iter()
                 .filter(|r| r["method"] == "eth_getStorageAt")

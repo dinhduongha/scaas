@@ -2,17 +2,21 @@
 //! The Zether pool's sealed records (Zether anonymity L4 Task 5; ZAP-0078 "Kept"; ZAP-0059's cache rule; the L3 plan's
 //! controller call 12): the container, never the seal. `ua-rs` seals every kept entry and record on its own under the
 //! handle's keys (ZAP-0074 "The SDK's own records"); the SDK keeps the sealed text it is given under the item's scope
-//! and public name, hands it back to the facade sealed, and holds no sealing key. Nothing here is in clear but the
-//! public names: a kept entry's line root, position and mark; an outgoing entry's name as `ua-rs` gives it; a record's
-//! type and the key its caller names it by.
+//! and name, hands it back to the facade sealed, and holds no sealing key.
 //!
 //! - **Where.** A [`Shelf`], chosen once by the call that opened the set. A seed's main set: one `SecureStore` item per
-//!   entry or record under a name of its own, and per scope an index item that says which item holds which name. A name
-//!   kept again goes to a new item, and the index written by revision (`put_if`) puts it in place: until then, and after a
-//!   write that failed, the earlier bytes stand. A hidden set (CLI-SDK-0004): the session only, dropped when its seed
-//!   locks, refused (`WalletLocked`) from then on: no item, no index, no `sdk.state` write.
-//! - **An item's name** is `zether-pool.<scope>.<name>.<random>`, the scope a hash of its fields: at most 201 bytes (a file
-//!   name has at most 255), and it names neither the UA nor the token.
+//!   entry or record, and per scope an index item that says which item holds which name. A name kept again goes to a new
+//!   item, and the index written by revision (`put_if`) puts it in place: until then, and after a write that failed, the
+//!   earlier bytes stand. A hidden set (CLI-SDK-0004): the session only, dropped when its seed locks, refused
+//!   (`WalletLocked`) from then on: no item, no index, no `sdk.state` write.
+//! - **An item's name** is 32 hex digits and says nothing (owner 2026-12-25): random, or for the two items found without an
+//!   index, a scope's index and its head, given by the wallet's key.
+//! - **The index** is one record, sealed by `ua-rs` under the spend handle of the wallet that opened the set: the names (a
+//!   line's root and position, a label) and the checkpoints. Beside it rests its head, sealed the same way: the store's
+//!   random id, and the revision and hash of the last index. An index that does not open, of another scope or store, older
+//!   than the head or without one is `PoolIndexRefused`, never used and never taken as empty. What the chain gives, the
+//!   next scan writes again from position 0 under a new index; the UA's own list begins again with the confirmation. A
+//!   store put back whole, the head with it, is not told from itself: that needs a profile's anchor.
 //! - **Scope.** One pool of one UA (`chainUid`, UA, token), or the UA as a whole (the dedication list, a cosigner's
 //!   role-2 attestations: ZAP-0074's record scope 1, the spend handle's only, no chain and no token); two tokens of a
 //!   chain and two chains of one chain id are two scopes.
@@ -33,7 +37,7 @@ use crate::vault::{io, OpenSeed, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
 use scaas_rpc::pool::ReadBy;
 use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
-use scaas_ua::wallet::POOL_KEPT_MAX;
+use scaas_ua::wallet::{Error, Wallet, ZetherPoolSpend, POOL_KEPT_MAX};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, PoisonError};
 
@@ -61,11 +65,9 @@ pub(crate) enum Scope {
 }
 
 impl Scope {
-    /// What the scope's item names carry: a hash of its fields and of the set's `mark` (two seeds that hold one group UA seal
-    /// under their own keys). By the seed's words, not its id, so a seed removed and imported again finds its records.
-    fn key(&self, mark: &[u8; 4]) -> String {
+    /// The scope's fields, as its index's name takes them.
+    fn bytes(&self) -> Vec<u8> {
         let mut b = b"scaas-sdk/zether-pool/scope/1".to_vec();
-        b.extend_from_slice(mark);
         match self {
             Scope::Pool {
                 chain_uid,
@@ -85,12 +87,11 @@ impl Scope {
             }
             Scope::Ua { ua } => b.extend([&[3u8][..], ua].concat()),
         }
-        let h = crate::text::hex(&scaas_ua::keccak256(&b));
-        h.chars().skip(2).take(40).collect()
+        b
     }
 }
 
-/// An item's public name.
+/// What an item holds, as its index names it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Name {
     /// a kept entry (L3 Task 10): its line's root position, its own position, its mark
@@ -220,10 +221,14 @@ impl Name {
     }
 }
 
-/// in a profile, `user_profile::POOL_ZETHER` sends these names to CLI-UPR-0019's Zether tree
-const PREFIX: &str = "zether-pool";
 /// How many times a write read again after a conflicting one tries before `StoreConflict`.
 const RETRIES: usize = 3;
+/// [`Stored::base`] of a scan that found the index refused: its commit begins another.
+const LOST: u64 = u64::MAX;
+
+fn digits(b: &[u8]) -> String {
+    crate::text::hex(b).trim_start_matches("0x").to_owned()
+}
 
 /// Where one call keeps a scope's items, and the scope: chosen once, from the open set the call holds, and handed to every
 /// read and write of it. A hidden set's is its session's to the end: after its lock each is `WalletLocked`, never the
@@ -233,8 +238,15 @@ pub(crate) struct Shelf<'a> {
     sdk: &'a Sdk,
     /// the hidden set's id; none: the main set's items in the store
     hidden: Option<String>,
-    /// `zether-pool.<scope>.`
+    /// what a hidden set's names begin with in its session
     prefix: String,
+    /// what seals the index: the spend handle of the wallet that opened the set, for an imported view handle's items too
+    key: Arc<ZetherPoolSpend>,
+    /// the UA's scope (ZAP-0074's record scope 1)
+    of_ua: bool,
+    /// the names of the scope's index and of its head
+    pub(crate) index: String,
+    head: String,
 }
 
 impl<'a> Shelf<'a> {
@@ -250,38 +262,104 @@ impl<'a> Shelf<'a> {
         set: &Arc<OpenSeed>,
         scope: &Scope,
     ) -> Result<Shelf<'a>, SdkError> {
-        let prefix = format!("{PREFIX}.{}.", scope.key(&set.wallet.fingerprint()?));
         let same = |s: &Arc<OpenSeed>| Arc::ptr_eq(s, set);
-        let hidden = sdk.hidden.lock().unwrap_or_else(PoisonError::into_inner);
-        let hidden = match hidden.get(id) {
-            Some((_, s)) if same(s) => Some(id.to_owned()),
-            None if same(&sdk.open_seed(id)?) => None,
-            _ => return Err(locked()),
+        let hidden = {
+            let hidden = sdk.hidden.lock().unwrap_or_else(PoisonError::into_inner);
+            match hidden.get(id) {
+                Some((_, s)) if same(s) => Some(id.to_owned()),
+                None if same(&sdk.open_seed(id)?) => None,
+                _ => return Err(locked()),
+            }
         };
+        let at = Shelf::with(sdk, hidden, &set.wallet, scope)?;
         let opened = sdk.pool_opened.lock();
         let mut opened = opened.unwrap_or_else(PoisonError::into_inner);
         opened.insert((id.to_owned(), *scope));
+        Ok(at)
+    }
+
+    fn with(
+        sdk: &'a Sdk,
+        hidden: Option<String>,
+        wallet: &Wallet,
+        scope: &Scope,
+    ) -> Result<Shelf<'a>, SdkError> {
+        let (key, of_ua) = match *scope {
+            Scope::Pool {
+                chain_uid,
+                ua,
+                token,
+            }
+            | Scope::View {
+                chain_uid,
+                ua,
+                token,
+                ..
+            } => (wallet.zether_pool_spend(ua, chain_uid, token)?, false),
+            Scope::Ua { ua } => (wallet.zether_pool_spend(ua, [0; 32], [0; 20])?, true),
+        };
+        let of = scope.bytes();
+        let name = |what: &[u8]| -> Result<String, SdkError> {
+            Ok(digits(&key.store_name(&[what, &of].concat())?))
+        };
+        let (index, head) = (name(b"index/")?, name(b"head/")?);
+        #[cfg(test)]
+        by_id::found(&index, &head);
         Ok(Shelf {
             sdk,
             hidden,
-            prefix,
+            prefix: format!("{}.", digits(&scaas_ua::keccak256(&of))),
+            key: Arc::new(key),
+            of_ua,
+            index,
+            head,
         })
     }
 
-    fn index(&self) -> String {
+    /// The key of a hidden set's index in its session.
+    fn session_index(&self) -> String {
         format!("{}index", self.prefix)
     }
 
-    /// A new item's name for `text`.
-    fn fresh(&self, text: &str) -> Result<String, SdkError> {
-        let mut b = [0u8; 8];
-        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
-        let r = crate::text::hex(&b);
-        Ok(format!(
-            "{}{text}.{}",
-            self.prefix,
-            r.trim_start_matches("0x")
-        ))
+    /// `v` sealed as revision `rev` of the item `name` of the store `store`.
+    fn bind<T: serde::Serialize>(
+        &self,
+        name: &str,
+        rev: u64,
+        store: &str,
+        v: T,
+    ) -> Result<Item, SdkError> {
+        let plain = super::pool::json_bytes(&Bound {
+            of: name.to_owned(),
+            rev,
+            store: store.to_owned(),
+            v,
+        })?;
+        let v = self.key.seal_index(self.of_ua, &plain)?;
+        Ok(Item { rev, v })
+    }
+
+    /// The sealed item `name` and its sealed text; `PoolIndexRefused`: not one this wallet sealed as that item.
+    async fn bound<T: serde::de::DeserializeOwned>(
+        &self,
+        name: &str,
+    ) -> Result<Option<(Bound<T>, String)>, SdkError> {
+        let i: Item = match read(self.sdk, name).await {
+            Ok(None) => return Ok(None),
+            Ok(Some((i, _))) => i,
+            Err(SdkError::VaultFormat) => return Err(SdkError::PoolIndexRefused),
+            Err(e) => return Err(e),
+        };
+        let plain = match self.key.open_index(self.of_ua, &i.v) {
+            Ok(p) => p,
+            Err(Error::Aead | Error::Argument) => return Err(SdkError::PoolIndexRefused),
+            Err(e) => return Err(e.into()),
+        };
+        let b: Bound<T> = serde_json::from_slice(&plain).map_err(|_| SdkError::PoolIndexRefused)?;
+        match b.of == name && b.rev == i.rev {
+            true => Ok(Some((b, i.v))),
+            false => Err(SdkError::PoolIndexRefused),
+        }
     }
 
     /// `f` on the hidden set's items, by `<prefix><name>`; `WalletLocked` once the set is locked.
@@ -306,7 +384,7 @@ impl<'a> Shelf<'a> {
 }
 
 fn locked() -> SdkError {
-    SdkError::Ua(scaas_ua::wallet::Error::WalletLocked)
+    SdkError::Ua(Error::WalletLocked)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -316,10 +394,19 @@ struct Item {
     v: String,
 }
 
+/// What an index or a head seals: its own name and revision, and the random id of the store it was written in.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Bound<T> {
+    of: String,
+    rev: u64,
+    store: String,
+    v: T,
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Index {
-    rev: u64,
     /// each name and the item that holds it
     names: BTreeMap<String, String>,
     /// each handle tier's checkpoint (ZAP-0056: one; a discarded one rereads from position 0) as its handle sealed it,
@@ -532,17 +619,120 @@ async fn write<T: serde::Serialize>(
         .await
 }
 
-/// The scope's index as stored, and its revision.
-async fn index(at: &Shelf<'_>) -> Result<(Index, Option<u64>), SdkError> {
-    Ok(match read::<Index>(at.sdk, &at.index()).await? {
-        Some((ix, rev)) => (ix, Some(rev)),
-        None => (Index::default(), None),
+/// The scope's index as stored, its revision, the store's id and the head's revision (none, empty: none yet).
+#[derive(Default)]
+struct Held {
+    ix: Index,
+    prev: Option<u64>,
+    store: String,
+    head: Option<u64>,
+}
+
+fn hash(sealed: &str) -> String {
+    digits(&scaas_ua::keccak256(sealed.as_bytes()))
+}
+
+/// The scope's index, under its lock. `PoolIndexRefused`: not the one its head tells of, nor a later one of the same store
+/// (the head is written after the index).
+async fn index(at: &Shelf<'_>) -> Result<Held, SdkError> {
+    let head = at.bound::<String>(&at.head).await?;
+    let ix = at.bound::<Index>(&at.index).await?;
+    match (head, ix) {
+        (None, None) => Ok(Held::default()),
+        // the first index did not get there
+        (Some((h, _)), None) if h.rev == 0 => Ok(Held {
+            store: h.store,
+            head: Some(0),
+            ..Held::default()
+        }),
+        (Some((h, _)), Some((b, sealed)))
+            if b.store == h.store
+                && (b.rev > h.rev || (b.rev == h.rev && h.v == hash(&sealed))) =>
+        {
+            Ok(Held {
+                ix: b.v,
+                prev: Some(b.rev),
+                store: h.store,
+                head: Some(h.rev),
+            })
+        }
+        _ => Err(SdkError::PoolIndexRefused),
+    }
+}
+
+/// The next revision of an index, sealed with the heads around it before anything is written.
+struct Next {
+    /// a store's first index: the head that names its store, written before it
+    first: Option<Item>,
+    index: Item,
+    prev: Option<u64>,
+    head: Item,
+    head_prev: Option<u64>,
+}
+
+fn next(at: &Shelf<'_>, o: &Held) -> Result<Next, SdkError> {
+    let store = match o.head {
+        Some(_) => o.store.clone(),
+        None => random()?,
+    };
+    let first = match o.head {
+        Some(_) => None,
+        None => Some(at.bind(&at.head, 0, &store, "")?),
+    };
+    let rev = o.prev.unwrap_or(0).checked_add(1);
+    let rev = rev.ok_or(SdkError::Internal)?;
+    let index = at.bind(&at.index, rev, &store, &o.ix)?;
+    let head = at.bind(&at.head, rev, &store, hash(&index.v))?;
+    Ok(Next {
+        first,
+        index,
+        prev: o.prev,
+        head,
+        head_prev: Some(o.head.unwrap_or(0)),
     })
 }
 
+/// `n` in the stored index's place, under its lock; the head follows, best effort: until the next write brings it on, the
+/// index before this one passes too.
+async fn publish(at: &Shelf<'_>, n: &Next) -> Result<(), StoreError> {
+    if let Some(first) = &n.first {
+        write(at.sdk, &at.head, None, first).await?;
+    }
+    write(at.sdk, &at.index, n.prev, &n.index).await?;
+    let _ = write(at.sdk, &at.head, n.head_prev, &n.head).await;
+    Ok(())
+}
+
+/// A refused index dropped with its head, under its lock; one that is not refused stays. The items it named stay unread.
+async fn dropped(at: &Shelf<'_>) -> Result<(), SdkError> {
+    match index(at).await {
+        Err(SdkError::PoolIndexRefused) => {}
+        r => return r.map(drop),
+    }
+    for n in [&at.index, &at.head] {
+        at.sdk.store.delete(n.clone()).await.map_err(io)?;
+    }
+    Ok(())
+}
+
+/// Begins again a scope whose index is refused, for a call that gives its records anew.
+pub(crate) async fn begin_again(at: &Shelf<'_>) -> Result<(), SdkError> {
+    if at.hidden() {
+        return Ok(());
+    }
+    let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
+    dropped(at).await
+}
+
+fn random() -> Result<String, SdkError> {
+    let mut b = [0u8; 16];
+    getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
+    Ok(digits(&b))
+}
+
 /// Items no index names, deleted: what a write that did not get in place leaves. A failure leaves an item nobody reads.
-// ponytail: a process killed between an item's write and the index's leaves one such item for good; a sweep needs a listing
-// call `SecureStore` has not
+// ponytail: a process killed between an item's write and the index's leaves one such item for good, a refused index all it
+// named; a sweep needs a listing call `SecureStore` has not
 async fn discard(sdk: &Sdk, items: &[String]) {
     for i in items {
         let _ = sdk.store.delete(i.clone()).await;
@@ -571,22 +761,22 @@ pub(crate) async fn replace<T>(
             Ok(out)
         })?;
     }
-    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
+    let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
     for _ in 0..RETRIES {
-        let (mut ix, prev) = index(at).await?;
-        let was = match ix.names.get(&text) {
+        let mut o = index(at).await?;
+        let was = match o.ix.names.get(&text) {
             Some(i) => read::<Item>(at.sdk, i).await?,
             None => None,
         };
         let (v, out) = f(was.as_ref().map(|(i, _)| i.v.as_str()))?;
-        let item = at.fresh(&text)?;
+        let item = random()?;
+        let old = o.ix.names.insert(text.clone(), item.clone());
+        o.ix.scans += u64::from(name.scanned());
+        let n = next(at, &o)?;
         write(at.sdk, &item, None, &Item { rev: 1, v })
             .await
             .map_err(io)?;
-        let old = ix.names.insert(text.clone(), item.clone());
-        ix.rev = prev.map_or(1, |r| r.saturating_add(1));
-        ix.scans += u64::from(name.scanned());
-        match write(at.sdk, &at.index(), prev, &ix).await {
+        match publish(at, &n).await {
             Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,
             r => {
                 r.map_err(io)?;
@@ -613,15 +803,14 @@ pub(crate) async fn remove(at: &Shelf<'_>, name: &Name) -> Result<(), SdkError> 
             s.remove(&format!("{}{text}", at.prefix));
         });
     }
-    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
+    let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
     for _ in 0..RETRIES {
-        let (mut ix, prev) = index(at).await?;
-        let Some(item) = ix.names.remove(&text) else {
+        let mut o = index(at).await?;
+        let Some(item) = o.ix.names.remove(&text) else {
             return Ok(());
         };
-        ix.rev = prev.map_or(1, |r| r.saturating_add(1));
-        ix.scans += u64::from(name.scanned());
-        match write(at.sdk, &at.index(), prev, &ix).await {
+        o.ix.scans += u64::from(name.scanned());
+        match publish(at, &next(at, &o)?).await {
             Err(StoreError::Conflict) => continue,
             r => r.map_err(io)?,
         }
@@ -640,7 +829,7 @@ pub(crate) async fn names(at: &Shelf<'_>) -> Result<Vec<Name>, SdkError> {
 pub(crate) struct Stored<'a> {
     at: &'a Shelf<'a>,
     /// each name and the item that holds it (a hidden set's: the key of its session)
-    items: BTreeMap<String, String>,
+    pub(crate) items: BTreeMap<String, String>,
     ckpts: BTreeMap<String, String>,
     pub base: u64,
     /// the index's store revision: how many writes the scope had
@@ -648,32 +837,58 @@ pub(crate) struct Stored<'a> {
     pub rev: Option<u64>,
 }
 
-/// What `at` keeps now.
+/// What `at` keeps now. `PoolIndexRefused`: the index is not the wallet's last one of this store.
 pub(crate) async fn stored<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError> {
-    let of = |items, ix: Option<Index>| Stored {
-        at,
-        items,
-        base: ix.as_ref().map_or(0, |i| i.scans),
-        #[cfg(test)]
-        rev: ix.as_ref().map(|i| i.rev).filter(|r| *r > 0),
-        ckpts: ix.map(|i| i.ckpts).unwrap_or_default(),
-    };
     if let Some(id) = &at.hidden {
         return at.session(id, |s| {
-            let ix = s.get(&at.index()).map(|t| serde_json::from_str::<Index>(t));
+            let ix = s
+                .get(&at.session_index())
+                .map(|t| serde_json::from_str::<Index>(t));
             let ix = ix.transpose().map_err(|_| SdkError::VaultFormat)?;
+            let ix = ix.unwrap_or_default();
             let items = s
                 .keys()
                 .filter_map(|k| Some((k.strip_prefix(&at.prefix)?.to_owned(), k.clone())))
                 .filter(|(t, _)| t != "index")
                 .collect();
-            Ok(of(items, ix))
+            Ok(Stored {
+                at,
+                items,
+                ckpts: ix.ckpts,
+                base: ix.scans,
+                #[cfg(test)]
+                rev: None,
+            })
         })?;
     }
     // the anchor rule before the stored revision is read (a write that failed after publishing it)
     at.sdk.store.settle().await.map_err(io)?;
-    let (mut ix, _) = index(at).await?;
-    Ok(of(std::mem::take(&mut ix.names), Some(ix)))
+    // the index and its head of one write
+    let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
+    let o = index(at).await?;
+    Ok(Stored {
+        at,
+        items: o.ix.names,
+        ckpts: o.ix.ckpts,
+        base: o.ix.scans,
+        #[cfg(test)]
+        rev: o.prev,
+    })
+}
+
+/// [`stored`] for a scan, which takes nothing from a refused index and writes another: every list is read from position 0.
+pub(crate) async fn stored_for_scan<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError> {
+    match stored(at).await {
+        Err(SdkError::PoolIndexRefused) => Ok(Stored {
+            at,
+            items: BTreeMap::new(),
+            ckpts: BTreeMap::new(),
+            base: LOST,
+            #[cfg(test)]
+            rev: None,
+        }),
+        r => r,
+    }
 }
 
 impl Stored<'_> {
@@ -726,8 +941,9 @@ pub(crate) struct Commit<'a> {
 }
 
 /// Publishes `c` (ARCH-POS-0031 "Storage failure"): on `c.base` alone (another revision: `StoreConflict`, nothing
-/// written); every staged item written first, beside the one it replaces; then the names, the checkpoint and its coverage
-/// together, by revision; then the replaced and removed items deleted. A failed write is returned by name: before
+/// written; [`LOST`]: a refused index begun again); every staged item written first, beside the one it replaces; then the
+/// names, the checkpoint and its coverage together, by revision; then the replaced and removed items deleted. A failed
+/// write is returned by name: before
 /// publication the previous revision stays in force, its items as they were; after it the new one may stand, and the
 /// caller reads [`stored`] again before any retry. A hidden set's is one step of its session.
 pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError> {
@@ -743,7 +959,9 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
         .collect::<Result<Vec<_>, SdkError>>()?;
     if let Some(id) = &at.hidden {
         return at.session(id, |s| {
-            let ix = s.get(&at.index()).map(|t| serde_json::from_str::<Index>(t));
+            let ix = s
+                .get(&at.session_index())
+                .map(|t| serde_json::from_str::<Index>(t));
             let ix = ix.transpose().map_err(|_| SdkError::VaultFormat)?;
             let mut ix = ix.unwrap_or_default();
             if ix.scans != c.base {
@@ -760,36 +978,42 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
                     .iter()
                     .map(|(t, v)| (format!("{}{t}", at.prefix), (*v).clone())),
             );
-            s.insert(at.index(), ix);
+            s.insert(at.session_index(), ix);
             Ok(())
         })?;
     }
-    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
-    let (mut ix, prev) = index(at).await?;
-    if ix.scans != c.base {
+    let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
+    if c.base == LOST {
+        dropped(at).await?;
+    }
+    let mut o = index(at).await?;
+    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {
         return Err(SdkError::StoreConflict);
     }
     let (mut fresh, mut old) = (vec![], vec![]);
     for (t, v) in staged {
-        let item = at.fresh(&t)?;
-        fresh.push(item.clone());
+        let item = random()?;
+        old.extend(o.ix.names.insert(t, item.clone()));
+        fresh.push((item, v));
+    }
+    old.extend(removed.iter().filter_map(|t| o.ix.names.remove(t)));
+    o.ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
+    o.ix.scans += 1;
+    let n = next(at, &o)?;
+    let all: Vec<String> = fresh.iter().map(|(i, _)| i.clone()).collect();
+    for (item, v) in fresh {
         let it = Item {
             rev: 1,
             v: v.clone(),
         };
         if let Err(e) = write(at.sdk, &item, None, &it).await {
-            discard(at.sdk, &fresh).await;
+            discard(at.sdk, &all).await;
             return Err(io(e));
         }
-        old.extend(ix.names.insert(t, item));
     }
-    old.extend(removed.iter().filter_map(|t| ix.names.remove(t)));
-    ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
-    ix.rev = ix.rev.saturating_add(1);
-    ix.scans += 1;
-    match write(at.sdk, &at.index(), prev, &ix).await {
+    match publish(at, &n).await {
         Err(StoreError::Conflict) => {
-            discard(at.sdk, &fresh).await;
+            discard(at.sdk, &all).await;
             return Err(SdkError::StoreConflict);
         }
         r => r.map_err(io)?,
@@ -996,7 +1220,7 @@ pub(crate) async fn select(
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 #[path = "pool_by_id.rs"]
 pub(crate) mod by_id;
 

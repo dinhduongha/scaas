@@ -39,7 +39,7 @@ TASKS["6"] = [
     ),
     (
         "ckpt-base-unchecked",
-        [(_S, "    if ix.scans != c.base {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
+        [(_S, "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
         sdk_test(f"{_T6}::reorganised_checkpoint_discarded", POOL),
         "a commit on a replaced revision",
     ),

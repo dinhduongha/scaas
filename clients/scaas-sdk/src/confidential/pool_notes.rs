@@ -40,8 +40,8 @@ use super::pool_scan::{
     Roots, Span,
 };
 use super::pool_store::{
-    commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, Checkpoint,
-    Commit, Kept, Name, Scope, Shelf, Stored,
+    commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, stored_for_scan,
+    Checkpoint, Commit, Kept, Name, Scope, Shelf, Stored,
 };
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
@@ -1667,7 +1667,7 @@ async fn attempt<H: Door>(
         key,
         y,
     } = on;
-    let of = stored(at).await?;
+    let of = stored_for_scan(at).await?;
     let ckpt = checkpoint(on, &of)?;
     let stored: BTreeSet<Name> = of.names()?.into_iter().collect();
     let all: Vec<Name> = stored.iter().cloned().collect();
@@ -2403,7 +2403,9 @@ async fn notes_on<H: Door>(
 impl super::Confidential {
     /// Scans the pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (ZAP-0077's
     /// scanning row, ZAP-0056): the notes and their states (ZAP-0078). `WalletLocked`, `ChainUnknown`,
-    /// `ChainProfileMismatch`, `TokenUncatalogued`, a read's failure; the store's errors by name, nothing committed.
+    /// `ChainProfileMismatch`, `TokenUncatalogued`, a read's failure; the store's errors by name, nothing committed. A refused
+    /// index of the kept records (`PoolIndexRefused` to every other call) is written again here, from the chain: what the
+    /// chain does not give (the payments' requests, the indices issued) is lost with it.
     pub async fn zether_anon_scan(
         &self,
         req: ZetherAnonScanRequest,
@@ -2441,7 +2443,7 @@ impl super::Confidential {
             .await
     }
 
-    /// The notes and their states as the last scan kept them (ZAP-0078); reads nothing.
+    /// The notes and their states as the last scan kept them (ZAP-0078); reads nothing. `PoolIndexRefused`: scan again.
     pub async fn zether_anon_notes(
         &self,
         req: ZetherAnonScanRequest,

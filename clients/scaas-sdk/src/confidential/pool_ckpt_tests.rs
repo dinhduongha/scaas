@@ -10,7 +10,8 @@
 )]
 
 use super::by_id::{
-    checkpoint, commit, get, kept_pages, names, put, remove, select, shelf, Clear as Commit,
+    checkpoint, commit, get, is_index, is_item, kept_pages, names, put, remove, select, shelf,
+    Clear as Commit,
 };
 use super::*;
 use crate::confidential::pool::spend;
@@ -564,14 +565,14 @@ impl SecureStore for Faulty {
         policy: StorePolicy,
     ) -> Result<(), StoreError> {
         let fault = *self.fault.lock().unwrap();
-        if name.contains(".e.") {
+        if is_item(&name) {
             let n = self.entries.fetch_add(1, Ordering::SeqCst) + 1;
             if fault == Some(Fault::Entry(n)) {
                 *self.fault.lock().unwrap() = None;
                 return Err(StoreError::Io);
             }
         }
-        if name.ends_with(".index") {
+        if is_index(&name) {
             if fault == Some(Fault::Publish) {
                 *self.fault.lock().unwrap() = None;
                 return Err(StoreError::Io);
@@ -761,7 +762,7 @@ async fn checkpoint_survives_store_failure() {
         let s = sdk_on(f.clone()).await;
         let scope = Scope::Ua { ua: [4; 32] };
         prior(&s, &scope).await;
-        *fs.sync_fails_after.lock().unwrap() = Some(shelf(&s, "main", &scope).await.index());
+        *fs.sync_fails_after.lock().unwrap() = Some(shelf(&s, "main", &scope).await.index);
         let staged = entries(1, 3);
         let e = scan_commit(&s, &scope, &staged, ck(2)).await.unwrap_err();
         assert_eq!(e.code(), io(StoreError::Io).code());
@@ -840,8 +841,12 @@ async fn checkpoint_survives_profile_failure() {
         let (dir, core, part) = profile(&format!("seed-{same}"));
         let scope = Scope::Ua { ua: [5; 32] };
         let seeded = entries(0, 65_536);
-        let prefix = format!("{PREFIX}.{}.", scope.key(&[0; 4]));
-        let item = |n: &Name| format!("{prefix}{}.seeded", n.text().unwrap());
+        let f = Faulty::over(part);
+        let s = sdk_on(f.clone()).await;
+        let item = |n: &Name| match n {
+            Name::Entry { position, .. } => format!("{position:032x}"),
+            _ => unreachable!(),
+        };
         let mut items: Vec<(String, Vec<u8>)> = seeded
             .iter()
             .map(|(n, v)| {
@@ -852,20 +857,15 @@ async fn checkpoint_survives_profile_failure() {
                 (item(n), serde_json::to_vec(&it).unwrap())
             })
             .collect();
-        let mut ix = Index {
-            rev: 1,
-            names: seeded
-                .iter()
-                .map(|(n, _)| (n.text().unwrap(), item(n)))
-                .collect(),
-            ckpts: BTreeMap::new(),
-        };
-        ix.ckpts
-            .insert(TIER.into(), serde_json::to_string(&ck(1)).unwrap());
-        items.push((format!("{prefix}index"), serde_json::to_vec(&ix).unwrap()));
+        let at = shelf(&s, "main", &scope).await;
+        let ix = super::by_id::edited(&at, |ix| {
+            let name = |(n, _): &(Name, String)| (n.text().unwrap(), item(n));
+            ix.names = seeded.iter().map(name).collect();
+            let c = serde_json::to_string(&ck(1)).unwrap();
+            ix.ckpts.insert(TIER.into(), c);
+        });
+        items.extend(ix.await);
         core.pool_seed(PoolTree::Zether, &items, &[]).unwrap();
-        let f = Faulty::over(part);
-        let s = sdk_on(f.clone()).await;
         let before = held(&s, &scope).await;
         f.arm(Fault::Entry(1));
         let staged = entries(65_536, 2);

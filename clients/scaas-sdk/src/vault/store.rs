@@ -163,6 +163,9 @@ pub fn rev_of(bytes: &[u8]) -> u64 {
 pub struct MemoryStore {
     items: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
     lock: Arc<tokio::sync::Mutex<()>>,
+    /// every name written so far, a deleted item's too
+    #[cfg(test)]
+    pub(crate) named: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -198,6 +201,11 @@ impl SecureStore for MemoryStore {
         if items.get(&name).map(|b| rev_of(b)) != prev {
             return Err(StoreError::Conflict);
         }
+        #[cfg(test)]
+        self.named
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(name.clone());
         items.insert(name, bytes);
         Ok(())
     }

@@ -1068,3 +1068,61 @@ async fn revise_and_submit_refused_elsewhere() {
     let st = s.state(&op).await;
     assert_eq!(st.landed.len(), 2, "state does not tell which");
 }
+
+/// ZAP-0078 on a plain store (review S-3, owner 2026-12-25): a deposit, a withdraw that pays another owner its change, a
+/// confirmed dedication, a restart and a recovery after the index is lost write no name but 32 random hex digits, and no
+/// item tells a line's root beside its live leaf, a label or a nullifier. A second wallet of the same words shares no item's name but the
+/// ones its key gives.
+#[tokio::test(flavor = "multi_thread")]
+async fn names_on_a_plain_store_are_random() {
+    let run = || async {
+        let s = Pass::new("creator_bundle", &[2]).await;
+        let mut a = ask(false, 30);
+        a.pay = true;
+        let p = s.prepare(a).await.unwrap();
+        s.send(s.sdk(), &p).await;
+        s.land(&p);
+        s.scan(s.sdk()).await;
+        s.d.r.lists(&s.d.r.c, &[1]);
+        assert_eq!(s.d.r.confirm(vec![s.d.r.entry(1)]).await, "Ok");
+        let again = s.d.r.reopened().await;
+        s.scan(&again).await;
+        (s, p)
+    };
+    let ((s, p), (t, _)) = (run().await, run().await);
+    let own = ["keystore", "keystore.prev", "keystore.head", "sdk.state"];
+    let named = |s: &Pass| -> std::collections::BTreeSet<String> {
+        let all = s.d.r.store.named.lock().unwrap();
+        let pool = all.iter().filter(|n| !own.contains(&n.as_str()));
+        pool.cloned().collect()
+    };
+    let (ours, theirs) = (named(&s), named(&t));
+    assert!(ours.len() > 10, "the control: {ours:?}");
+    let hex_digits = |n: &str| n.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    for n in ours.iter().chain(&theirs) {
+        assert!(n.len() == 32 && hex_digits(n), "a name that reads: {n}");
+    }
+    // an index and its head for the pool and for the UA
+    let both = ours.intersection(&theirs).count();
+    assert_eq!(both, 4, "a name of both stores");
+    let Ends::Withdraw { nf, leaf, .. } = p.t.pool.get().unwrap().ends.clone() else {
+        panic!()
+    };
+    let notes = scan(s.sdk(), &s.d.scan_of(&s.d.r.ua)).await.unwrap().notes;
+    let label = &notes.iter().find(|n| n.root == s.at).unwrap().label;
+    let items = s.d.r.store.items();
+    for (n, b) in items.iter().filter(|(n, _)| !own.contains(&n.as_str())) {
+        let b = String::from_utf8_lossy(b);
+        for x in [
+            nf.as_str(),
+            leaf.as_str(),
+            label.as_str(),
+            "line-",
+            "ckpts",
+            "paid-",
+        ] {
+            let x = x.trim_start_matches("0x");
+            assert!(!b.contains(x) && !n.contains(x), "{x} in clear in {n}");
+        }
+    }
+}
