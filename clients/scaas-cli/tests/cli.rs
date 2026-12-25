@@ -194,7 +194,7 @@ fn sdk_calls() -> BTreeSet<String> {
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
 /// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
-const ZETHER_POOL_UNTIL_L6: [&str; 53] = [
+const ZETHER_POOL_UNTIL_L6: [&str; 56] = [
     // the auditor list (ABS-0012): its command and binding rows are PLANNED
     "Admin::sign_zether_auditor_list_consent",
     "Confidential::zether_payment_auditors",
@@ -221,9 +221,12 @@ const ZETHER_POOL_UNTIL_L6: [&str; 53] = [
     "Confidential::zether_anon_receive_resume",
     "Confidential::zether_anon_receive_submit",
     "Confidential::zether_anon_relayers",
+    "Confidential::zether_anon_replay",
     "Confidential::zether_anon_request",
     "Confidential::zether_anon_resend_opening",
     "Confidential::zether_anon_scan",
+    "Confidential::zether_anon_tax_pay",
+    "Confidential::zether_anon_tax_review",
     "Confidential::zether_anon_versions",
     "Confidential::zether_anon_view_dedications_confirm",
     "Confidential::zether_anon_view_import_opening",
