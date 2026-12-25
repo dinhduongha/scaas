@@ -16,17 +16,15 @@ from mutants_lib import main
 EVM = "smartcontracts/evm"
 
 
-def forge(path, test):
-    return f"cd {EVM} && ../../scripts/capped forge test --match-path '{path}' --match-test '{test}'"
-
-
-def lone(path, test):
-    """`forge` in a project of one file, `contract Lone is <the test contract>`: a mutant then compiles that test's imports.
+def lone(path, test, contract=None):
+    """`forge` in a project of one file, `contract Lone is <contract>` (default the file's name with `Test`): a mutant then
+    compiles that test's imports.
     Under the work tree's own directories forge reads every test file's ABI first, so each mutant of UAKinds.sol, which nearly
     every file imports, would compile them all."""
     stem = Path(path).name.removesuffix(".t.sol")
+    contract = contract or f"{stem}Test"
     d = f"cache/mutants/{stem}"
-    src = f'import {{{stem}Test}} from "../../../../{path}"; contract Lone is {stem}Test {{}}'
+    src = f'import {{{contract}}} from "../../../../{path}"; contract Lone is {contract} {{}}'
     dirs = " ".join(f"FOUNDRY_{k}={d}/t" for k in ("SRC", "TEST", "SCRIPT"))
     return (
         f"cd {EVM} && mkdir -p {d}/t && printf '%s' 'pragma solidity ^0.8.24; {src}' > {d}/t/Lone.t.sol && "
@@ -39,8 +37,8 @@ _GOV = f"{EVM}/src/governance/GovernanceLib.sol"
 _NO_LEVEL = [(_GOV, "uint8 level = levelOf(s);", "uint8 level = 0;")]
 
 
-def _level_dropped(name, path, test):
-    return (name, _NO_LEVEL, forge(path, test), test)
+def _level_dropped(name, path, test, contract=None):
+    return (name, _NO_LEVEL, lone(path, test, contract), test)
 
 
 _KINDS = f"{EVM}/src/ua/UAKinds.sol"
@@ -72,6 +70,7 @@ TASKS = {
             "level-clause-dropped-bit34",
             "test/as/confidential/ZetherTaxConfig.t.sol",
             "test_bit34_msigHolder_kinds10_11",
+            "ZetherTaxConfig10Test",
         ),
     ],
     "KEM": [
