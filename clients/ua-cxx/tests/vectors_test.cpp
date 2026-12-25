@@ -398,7 +398,7 @@ static void kem_record() {
 // CTR-UA-0079: every `admission` row of pqchat/tree.json through the record digest
 static void kem_admission() {
     const json a = load("../pqchat/tree.json")["admission"];
-    CHECK(a["accepted"].size() >= 5 && a["refused"].size() >= 15, "admission rows");
+    CHECK(a["accepted"].size() >= 7 && a["refused"].size() >= 17, "admission rows");
     const Bytes u(32, 1);
     for (const json &r : a["accepted"])
         CHECK(kemRecordDigest(u, 1, bytes(r["kemPk"])).size() == 32, r["name"].get<std::string>());

@@ -621,7 +621,7 @@ pub(crate) mod tests {
             arr(&v["admission"]["accepted"]),
             arr(&v["admission"]["refused"]),
         );
-        assert_eq!((acc.len(), refd.len()), (5, 15));
+        assert_eq!((acc.len(), refd.len()), (7, 17));
         for r in acc {
             assert!(admissible(&key(r)), "{}", r["name"]);
         }

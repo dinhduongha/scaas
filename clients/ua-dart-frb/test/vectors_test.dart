@@ -413,7 +413,7 @@ void main() {
   test('CTR-UA-0079: every admission row of pqchat/tree.json', () {
     final a = (load('../pqchat/tree.json') as Map)['admission'] as Map;
     final (accepted, refused) = (a['accepted'] as List, a['refused'] as List);
-    expect(accepted.length >= 5 && refused.length >= 15, isTrue);
+    expect(accepted.length >= 7 && refused.length >= 17, isTrue);
     final u = U8Array32(Uint8List(32));
     for (final r in accepted) {
       kemRecordDigest(ua: u, version: BigInt.one, kemPk: bytes(r['kemPk']));
