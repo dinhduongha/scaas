@@ -2647,8 +2647,9 @@ pub struct ScopedKeyRecord<'a> {
     pub valid_until_block: u64,
 }
 /// A scoped PQZ key record as `setPqzScopedKey` checks it, without its state (the expiry against the block, the sequence,
-/// `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): `ua` the id of `key_data`, a holder, no `msig`
-/// at scope 0 (ruling 9), the proof hash, `sig` over [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
+/// `pqzKeyUsed` and the scope's `pqzOpening` are the chain's): `ua` the id of `key_data`, a holder, no `msig` at scope 0 (ruling 9),
+/// the proof hash, the opening key's public check (`KemScheme`, `KemKeyLength`, `KemCheck`: CTR-UA-0079), `sig` over
+/// [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
 /// is judged by the structure version its stored signature's tag names (CTR-UA-0074, [`MsigAt`]), as [`check_pqz_key_record_current`].
 #[allow(clippy::too_many_arguments)]
 pub fn check_pqz_scoped_key_record_current(
@@ -2677,6 +2678,7 @@ pub fn check_pqz_scoped_key_record_current(
     let kem_hash = if r.open_kem.is_empty() {
         [0; 32]
     } else {
+        record_kem_scheme(r.open_kem)?;
         keccak256(r.open_kem)
     };
     let rd = crate::pqz3k::scoped_key_record_digest(

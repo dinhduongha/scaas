@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as ua from "../src/ua.js";
-import { hex, keccak_256, utf8ToBytes, concatBytes, word } from "../src/bytes.js";
+import { hex, fromHex, keccak_256, utf8ToBytes, concatBytes, word } from "../src/bytes.js";
 import { hashStruct, hashTypedData } from "../src/evm.js";
 import { personalSignDigest } from "../legacy/typed-signing/ua-portable-raw.js";
 import { portableJson } from "../scripts/ua-portable-vectors.mjs";
@@ -1462,6 +1462,7 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
   const first = (id) => (id === U.ua ? { kind: 0x0120, keyData: U.keyData } : keysOf(id));
   const accepted = (id, i) => id !== U.ua || ((BigInt(U.enabled) >> BigInt(i)) & 1n) === 1n;
   assert.equal(U.rows.length, 4);
+  let opened = 0;
   for (const r of U.rows) {
     const row = { ...r, ua: U.ua };
     if (!r.error) {
@@ -1476,6 +1477,19 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
         { code: "UAUnauthorized" },
         r.name,
       );
+      if (r.openKem === "0x") continue;
+      opened++;
+      // CTR-UA-0079: the opening key's own refusals, by name and before the signature; an admissible other key is the signature's
+      for (const [at, byte, code] of [
+        [1600, 0x80, "UAKemCheck"],
+        [0, 3, "UAKemScheme"],
+        [1599, 1, "UAUnauthorized"],
+      ]) {
+        const openKem = fromHex(r.openKem);
+        openKem[at] ^= byte;
+        const bad = { ...row, openKem: hex(openKem) };
+        assert.throws(() => verifyPqzScopedKeyRecord(bad, now, accepted), { code }, `${r.name}: byte ${at}`);
+      }
     } else {
       assert.throws(() => verifyPqzScopedKeyRecord(row, now, accepted), { code: r.error }, r.name);
       assert.throws(
@@ -1485,6 +1499,7 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
       );
     }
   }
+  assert.equal(opened, 1, "the row with an opening key");
 });
 
 test("CTR-UA-74: the reader rule's edges (ua-rs msig_tags_and_versions): the tag's forms, a stored tag, version 0 never read, threshold 0, no fallback", () => {

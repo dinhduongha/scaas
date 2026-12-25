@@ -2930,6 +2930,7 @@ fn scoped_key_records_read_the_current_structure() {
     let raw: &Accepted = &|_, _| true;
     let rows = arr(u, "rows");
     assert_eq!(rows.len(), 4);
+    let mut opened = 0;
     for r in rows {
         let (key, kem) = (bytes(&r["pqzKey"]), bytes(&r["openKem"]));
         let rec = ScopedKeyRecord {
@@ -2957,6 +2958,39 @@ fn scoped_key_records_read_the_current_structure() {
         match r.get("error").and_then(Value::as_str) {
             None => {
                 assert_eq!(run(now, accepted), Ok(()), "{}", r["name"]);
+                // CTR-UA-0079: the opening key's own refusals, by name and before the signature; an admissible other key is
+                // the signature's
+                for (at, byte, want) in [
+                    (1600, 0x80, UAError::KemCheck),
+                    (0, 3, UAError::KemScheme),
+                    (1599, 1, UAError::Unauthorized),
+                ] {
+                    let mut open_kem = kem.clone();
+                    let Some(b) = open_kem.get_mut(at) else {
+                        continue; // a record with no opening key
+                    };
+                    *b ^= byte;
+                    opened += 1;
+                    let rec = ScopedKeyRecord {
+                        open_kem: &open_kem,
+                        ..rec
+                    };
+                    assert_eq!(
+                        check_pqz_scoped_key_record_current(
+                            0x0120,
+                            &first,
+                            &ua,
+                            &rec,
+                            &sig,
+                            &members,
+                            now,
+                            Some(accepted)
+                        ),
+                        Err(want),
+                        "{}: byte {at}",
+                        r["name"]
+                    );
+                }
                 assert!(
                     run(none, accepted).is_err(),
                     "{}: a reader that does not hold the tag's version",
@@ -2992,6 +3026,7 @@ fn scoped_key_records_read_the_current_structure() {
             }
         }
     }
+    assert_eq!(opened, 3, "the row with an opening key");
 }
 
 /// CTR-UA-0044: every record check of an updated `msig` reads its current structure (`check_*_current`): portable.json `msigUpdated`, the
