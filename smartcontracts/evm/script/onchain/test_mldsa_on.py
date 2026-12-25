@@ -3,9 +3,10 @@
 """No chain: mldsa_on.py's set selection (each refusal by name beside its control, one field changed) and its envelope
 canonicalisation (`MetaTxLib.canon`: a non-zero unbound relayer / fee recipient is signed as zero), and mldsa_on_pqz.py's
 roll wait (bounded, `ROLL_WAIT`; `evm_mine` on anvil), D3's unproven wallet records (no `storePqzScopedPop` where the
-registry checks R_REG, a gap row instead), forge's filler bytes and the continuation's broadcast flags (G-1); each test run against a mutant of what it guards, which
+registry checks R_REG, a gap row instead), forge's filler bytes, the scripts' KEM keys (`e2e.admitted`) and the continuation's broadcast flags (G-1); each test run against a mutant of what it guards, which
 it must catch.  python3 -I script/onchain/test_mldsa_on.py"""
 
+import json
 import os
 import sys
 
@@ -48,6 +49,46 @@ def t_cont_argv():
     i = argv.index("--broadcast")
     return ("continuePqz()" in argv and {"--slow", "--skip-simulation"} <= set(argv[i:]) and env["PRIVATE_KEY"] == hex(7)
             and hex(7) not in argv and "7" not in argv)  # fmt: skip
+
+
+def admissible(k):
+    """CTR-UA-0079's public key check, against the `admission` rows of vectors/pqchat/tree.json below."""
+    if len(k) != 1601 or k[0] != 1:
+        return False
+    c = [v for a, b, d in zip(*[iter(k[1:1537])] * 3) for v in (a | (b & 15) << 8, b >> 4 | d << 4)]
+    p, x = 2**255 - 19, int.from_bytes(k[1569:], "little")
+    order8 = (
+        325606250916557431795983626356110631294008115727848805560023387167927233504,
+        39382357235489614581723060781553021112529911719440698176882885853963445705823,
+    )
+    return max(c) < 3329 and x < p and x not in (0, 1, p - 1, *order8)
+
+
+def t_admissible():
+    """True iff `admissible` answers every row of the vectors (5 accepted, 15 refused)."""
+    path = os.path.join(Q.E.ROOT, "smartcontracts/vectors/pqchat/tree.json")
+    with open(path, encoding="utf-8") as f:
+        a = json.load(f)["admission"]
+    ok, no = ([admissible(Q.E.hb(r["kemPk"])) for r in a[k]] for k in ("accepted", "refused"))
+    return (len(ok), len(no)) == (5, 15) and all(ok) and not any(no)
+
+
+def t_admitted(admitted):
+    """True iff `admitted` makes an admissible key of 300 hash patterns in the scripts' three forms, none of them admissible
+    as it is, and `kem_of`'s key is one."""
+    kc, raw = Q.E.kc, []
+    for i in range(100):
+        s = kc(b"admitted", bytes([i]))
+        raw.append(b"\x01" + (s * 50)[:1600])
+        raw.append(b"\x01" + b"".join(kc(s, bytes([j])) for j in range(49)) + kc(s, b"x25519"))
+        raw.append(b"\x01" + Q.blob(int.from_bytes(s, "big"), 1568) + kc(s))
+    h = type("H", (), {"ua": kc(b"ua")})
+    keys = [admitted(k) for k in raw]
+    return (
+        not any(map(admissible, raw))
+        and all(map(admissible, keys))
+        and admissible(Q.kem_pk(Q.kem_of(h, Q.E.ZERO32, 1)))
+    )
 
 
 def refused(f, name):
@@ -458,6 +499,15 @@ if __name__ == "__main__":
         not t_blob(lambda seed, n: b"".join(Q.E.kc(Q.W(seed), Q.W(i)) for i in range(0, n, 32))[:n]),
         "mutant: blob without the lane mask is caught",
     )
+    check(t_admissible(), "the public key check (CTR-UA-0079) answers tree.json's admission rows")
+    check(t_admitted(Q.E.admitted), "admitted: a KEM key of any hash bytes passes the public key check")
+    for at in (2, 3, 1600):  # a coefficient's high bits, the other's, pk_X's top byte left as they came
+        check(
+            not t_admitted(
+                lambda k, at=at: b"".join((Q.E.admitted(k)[:at], k[at : at + 1], Q.E.admitted(k)[at + 1 :]))
+            ),
+            f"mutant: admitted without its mask at byte {at} is caught",
+        )
     check(kind5_order_ok(t_kind5_order()), "test_pqzkeys_kind5_after_registration: kind 5 after the registry key")
     check(t_kind5_order(False) == "PQZ_KINDS_MISSING", "a key stored unproven: kind 5 still absent, PQZ_KINDS_MISSING")
     check(

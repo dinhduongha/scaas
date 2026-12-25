@@ -262,9 +262,9 @@ def rec_digest(h, scope, v, key, ph, kem, vb, uid, signed_scope=None):
 
 
 def kem_of(h, scope, v):
-    """forge `_record`'s opening KEM key (filler, as forge)."""
+    """forge `_record`'s opening KEM key (filler, admitted, as forge)."""
     x = E.encs(["w", "w", "w"], [h.ua, scope, v])
-    return [1, blob(int.from_bytes(E.kc(x), "big"), 1568), E.kc(x)]
+    return E.kem_key(E.admitted(b"\x01" + blob(int.from_bytes(E.kc(x), "big"), 1568) + E.kc(x)))
 
 
 def scoped(pq, sd, h, scope, v, kem):
@@ -849,7 +849,7 @@ def registry_keys(pq, sd):
     """forge `_registryKeys`' second half: bob's KEM key at version 1 (`setKemKey` over `kemRecordDigest`); carol's registry
     PQZ key is `registry_pqz_key`'s, sent before the continuation."""
     reg, bob = E.REG[0], S["bob"]
-    k = [1, blob(0x4B45, 1568), E.kc("bob kem v1")]
+    k = E.kem_key(E.admitted(b"\x01" + blob(0x4B45, 1568) + E.kc("bob kem v1")))
     rd = E.words(view(reg, "kemRecordDigest(bytes32,uint64,(uint8,bytes,bytes32))", bob.ua, 1, k))[0]
     sd.send(
         reg,

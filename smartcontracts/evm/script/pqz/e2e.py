@@ -321,6 +321,19 @@ def kem_key(kem):
     return [kem[0], kem[1:-32], kem[-32:]]
 
 
+def admitted(pk):
+    """The key of any 1,601 B pattern, admitted by the public key check (CTR-UA-0079), as forge `UACall.admitted`: scheme 1,
+    every coefficient of `ek[0:1536]` below 2,048, `pk_X` in [2, 2^254)."""
+    k = bytearray(pk)
+    for i in range(1, 1537, 3):
+        k[i + 1] &= 0xF7
+        k[i + 2] &= 0x7F
+    k[0] = 1
+    k[1569] |= 2
+    k[1600] &= 0x3F
+    return bytes(k)
+
+
 def sig_v(s):
     """A clientkeys `UASig` JSON as ABI values."""
     return [
@@ -2265,9 +2278,7 @@ def run(kd, kr, ke):
         pk, s, e, _ = K.keygen(seed)
         mlpk = pq.ml_pk(65, mlseed)
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], MLDSA65, mlpk)))[0]
-        kem = (
-            b"\x01" + (kc("kem", mlseed) * 50)[:1600]
-        )  # the register KEM key, version 0 (owner 2026-10-31; scheme byte 1 + any 1,600 bytes here)
+        kem = admitted(b"\x01" + (kc("kem", mlseed) * 50)[:1600])  # the register KEM key, version 0 (owner 2026-10-31)
         proof = pq.prove(
             3, K.build_register(portable("reg", kind=MLDSA65, ua=ua, pqzKey=pk, kemPk=kem), pk), K.i8(s) + K.i16(e)
         )
@@ -2373,7 +2384,7 @@ def run(kd, kr, ke):
                 f"registerMsig {name}, 2-of-2 {mk:#06x} on the cached key: over the registry's limit, UAKeyData(0x0120)"
             )
             return neg(sd.addr, reg, register_msig_cd(g["args"], b""), want, what)
-        k = b"\x01" + (kc("kem", seed) * 50)[:1600]
+        k = admitted(b"\x01" + (kc("kem", seed) * 50)[:1600])
         with_kem = dict(
             g["args"],
             attrs=dict(
@@ -2405,7 +2416,7 @@ def run(kd, kr, ke):
     }
     alice, bob, aud, carol = U["alice"], U["bob"], U["aud"], U["carol"]
     # UA8-D5: a second KEM record, signed by the holder (real ML-DSA-65) over the portable KEM message
-    kem2 = b"\x01" + (kc("kem2", alice.seed) * 50)[:1600]  # scheme 1
+    kem2 = admitted(b"\x01" + (kc("kem2", alice.seed) * 50)[:1600])
     ksig = pq.ml_sign(
         65, alice.seed, kc(TAG[MLDSA65], portable("kem", kind=MLDSA65, ua=alice.ua, kemVersion=2, kemPk=kem2))
     )
