@@ -1332,6 +1332,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_retire_conf_tax_class()
+		})
+		if checksum != 10988 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_retire_conf_tax_class: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval()
 		})
 		if checksum != 10694 {
@@ -1409,6 +1418,42 @@ func uniffiCheckChecksums() {
 		if checksum != 30905 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_fee_floors()
+		})
+		if checksum != 35063 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_fee_floors: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_min_amt()
+		})
+		if checksum != 23975 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_min_amt: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_account()
+		})
+		if checksum != 16763 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_account: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_class()
+		})
+		if checksum != 29847 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_class: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -1499,6 +1544,15 @@ func uniffiCheckChecksums() {
 		if checksum != 31913 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_account_of()
+		})
+		if checksum != 56202 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_account_of: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -1602,6 +1656,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_power_sentences()
+		})
+		if checksum != 37932 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_power_sentences: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent()
 		})
 		if checksum != 60535 {
@@ -1647,6 +1710,60 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer()
+		})
+		if checksum != 32639 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm()
+		})
+		if checksum != 21236 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit()
+		})
+		if checksum != 26539 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received()
+		})
+		if checksum != 18153 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread()
+		})
+		if checksum != 5577 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match()
+		})
+		if checksum != 5346 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc()
 		})
 		if checksum != 32978 {
@@ -1670,6 +1787,15 @@ func uniffiCheckChecksums() {
 		if checksum != 32576 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_tax_payment()
+		})
+		if checksum != 9256 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_tax_payment: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -5041,6 +5167,7 @@ type AdminInterface interface {
 	AdminUaRecordOrder(req UaRecordOrder) (*Prepared, error)
 	AdminUaRenounceAdmin(req UaRenounceAdmin) (*Prepared, error)
 	AdminUaRenounceRole(req UaRenounceRole) (*Prepared, error)
+	AdminUaRetireConfTaxClass(req UaRetireConfTaxClass) (*Prepared, error)
 	AdminUaRevokeApproval(req UaRevokeApproval) (*Prepared, error)
 	AdminUaRevokeOrder(req UaRevokeOrder) (*Prepared, error)
 	AdminUaRevokeRole(req UaRevokeRole) (*Prepared, error)
@@ -5050,6 +5177,10 @@ type AdminInterface interface {
 	AdminUaSetChainEntries(req UaSetChainEntries) (*Prepared, error)
 	AdminUaSetClassKindEnabled(req UaSetClassKindEnabled) (*Prepared, error)
 	AdminUaSetCompliance(req UaSetCompliance) (*Prepared, error)
+	AdminUaSetConfFeeFloors(req UaSetConfFeeFloors) (*Prepared, error)
+	AdminUaSetConfMinAmt(req UaSetConfMinAmt) (*Prepared, error)
+	AdminUaSetConfTaxAccount(req UaSetConfTaxAccount) (*Prepared, error)
+	AdminUaSetConfTaxClass(req UaSetConfTaxClass) (*Prepared, error)
 	AdminUaSetDenied(req UaSetDenied) (*Prepared, error)
 	AdminUaSetExchangeTarget(req UaSetExchangeTarget) (*Prepared, error)
 	AdminUaSetFeeSplit(req UaSetFeeSplit) (*Prepared, error)
@@ -5060,6 +5191,7 @@ type AdminInterface interface {
 	AdminUaSetMaxSupply(req UaSetMaxSupply) (*Prepared, error)
 	AdminUaSetMaxWrapSupply(req UaSetMaxWrapSupply) (*Prepared, error)
 	AdminUaSetProofStore(req UaSetProofStore) (*Prepared, error)
+	AdminUaSetTaxAccountOf(req UaSetTaxAccountOf) (*Prepared, error)
 	AdminUaSetTaxRate(req UaSetTaxRate) (*Prepared, error)
 	AdminUaSetTaxRecipient(req UaSetTaxRecipient) (*Prepared, error)
 	AdminUaSetTokenKindEnabled(req UaSetTokenKindEnabled) (*Prepared, error)
@@ -5072,6 +5204,7 @@ type AdminInterface interface {
 	// A creation's CREATE3 addresses (`scaas-ua` `create3_address`).
 	Create3Address(factory string, creatorId string, contractClass uint16, kind uint16, salt string) (Create3Preview, error)
 	GovernanceDelay(chain string, token string, bit uint16, holder *HolderKind) ([]DelaySentence, error)
+	PowerSentences(bit uint16) ([]string, error)
 	SignPqzAuditorConsent(req AuditorConsent) (string, error)
 	SignRescueVault(req RescueVault) (SignedRescue, error)
 	SignZetherAuditorConsent(req AuditorConsent) (string, error)
@@ -6237,6 +6370,39 @@ func (_self *Admin) AdminUaRenounceRole(req UaRenounceRole) (*Prepared, error) {
 	return res, err
 }
 
+func (_self *Admin) AdminUaRetireConfTaxClass(req UaRetireConfTaxClass) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_retire_conf_tax_class(
+			_pointer, FfiConverterUaRetireConfTaxClassINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) AdminUaRevokeApproval(req UaRevokeApproval) (*Prepared, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -6517,6 +6683,138 @@ func (_self *Admin) AdminUaSetCompliance(req UaSetCompliance) (*Prepared, error)
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_compliance(
 			_pointer, FfiConverterUaSetComplianceINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetConfFeeFloors(req UaSetConfFeeFloors) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_fee_floors(
+			_pointer, FfiConverterUaSetConfFeeFloorsINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetConfMinAmt(req UaSetConfMinAmt) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_min_amt(
+			_pointer, FfiConverterUaSetConfMinAmtINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetConfTaxAccount(req UaSetConfTaxAccount) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_tax_account(
+			_pointer, FfiConverterUaSetConfTaxAccountINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetConfTaxClass(req UaSetConfTaxClass) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_tax_class(
+			_pointer, FfiConverterUaSetConfTaxClassINSTANCE.Lower(req)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
@@ -6847,6 +7145,39 @@ func (_self *Admin) AdminUaSetProofStore(req UaSetProofStore) (*Prepared, error)
 		},
 		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_proof_store(
 			_pointer, FfiConverterUaSetProofStoreINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) AdminUaSetTaxAccountOf(req UaSetTaxAccountOf) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_admin_ua_set_tax_account_of(
+			_pointer, FfiConverterUaSetTaxAccountOfINSTANCE.Lower(req)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
@@ -7214,6 +7545,41 @@ func (_self *Admin) GovernanceDelay(chain string, token string, bit uint16, hold
 	return res, err
 }
 
+func (_self *Admin) PowerSentences(bit uint16) ([]string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []string {
+			return FfiConverterSequenceStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_power_sentences(
+			_pointer, FfiConverterUint16INSTANCE.Lower(bit)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) SignPqzAuditorConsent(req AuditorConsent) (string, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -7378,9 +7744,16 @@ func (_ FfiDestroyerAdmin) Destroy(value *Admin) {
 type ConfidentialInterface interface {
 	PqzBalance(r PqzBalanceRequest) (PqzBalance, error)
 	PqzBalanceAll(r PqzBalanceRequest) (PqzBalanceAll, error)
+	PqzInvoiceOffer(chain string, buyer string, invoice TaxInvoice) (InvoiceOffer, error)
+	PqzTaxConfirm(payment string, confirm string) error
+	PqzTaxFit(r PqzTaxPayment) (*TaxFit, error)
+	PqzTaxReceived(r PqzTaxReceivedRequest) ([]TaxReceived, error)
+	PqzTaxReread(payment string, feePayee *string) (PqzTaxReread, error)
+	PqzTaxSellerMatch(received TaxReceived, invoice TaxInvoice, opened *TaxOpened) (TaxSellerMatch, error)
 	PreparePqzPrepareAcc(r PqzAccountOp) (*Prepared, error)
 	PreparePqzRollOver(r PqzAccountOp) (*Prepared, error)
 	PreparePqzShield(r PqzShield) (*Prepared, error)
+	PreparePqzTaxPayment(r PqzTaxPayment) (*Prepared, error)
 	PreparePqzTransfer(r PqzTransfer) (*Prepared, error)
 	PreparePqzTransferCompact(r PqzTransfer) (*Prepared, error)
 	PreparePqzTransferMulti(r PqzTransferMulti) (*Prepared, error)
@@ -7481,6 +7854,212 @@ func (_self *Confidential) PqzBalanceAll(r PqzBalanceRequest) (PqzBalanceAll, er
 	return res, err
 }
 
+func (_self *Confidential) PqzInvoiceOffer(chain string, buyer string, invoice TaxInvoice) (InvoiceOffer, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) InvoiceOffer {
+			return FfiConverterInvoiceOfferINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(buyer), FfiConverterTaxInvoiceINSTANCE.Lower(invoice)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzTaxConfirm(payment string, confirm string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(
+			_pointer, FfiConverterStringINSTANCE.Lower(payment), FfiConverterStringINSTANCE.Lower(confirm)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) PqzTaxFit(r PqzTaxPayment) (*TaxFit, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *TaxFit {
+			return FfiConverterOptionalTaxFitINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit(
+			_pointer, FfiConverterPqzTaxPaymentINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzTaxReceived(r PqzTaxReceivedRequest) ([]TaxReceived, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []TaxReceived {
+			return FfiConverterSequenceTaxReceivedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(
+			_pointer, FfiConverterPqzTaxReceivedRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzTaxReread(payment string, feePayee *string) (PqzTaxReread, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzTaxReread {
+			return FfiConverterPqzTaxRereadINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(
+			_pointer, FfiConverterStringINSTANCE.Lower(payment), FfiConverterOptionalStringINSTANCE.Lower(feePayee)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzTaxSellerMatch(received TaxReceived, invoice TaxInvoice, opened *TaxOpened) (TaxSellerMatch, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) TaxSellerMatch {
+			return FfiConverterTaxSellerMatchINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(
+			_pointer, FfiConverterTaxReceivedINSTANCE.Lower(received), FfiConverterTaxInvoiceINSTANCE.Lower(invoice), FfiConverterOptionalTaxOpenedINSTANCE.Lower(opened)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Confidential) PreparePqzPrepareAcc(r PqzAccountOp) (*Prepared, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
@@ -7563,6 +8142,39 @@ func (_self *Confidential) PreparePqzShield(r PqzShield) (*Prepared, error) {
 		},
 		C.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_shield(
 			_pointer, FfiConverterPqzShieldINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PreparePqzTaxPayment(r PqzTaxPayment) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_tax_payment(
+			_pointer, FfiConverterPqzTaxPaymentINSTANCE.Lower(r)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
@@ -18674,6 +19286,283 @@ func (_ FfiDestroyerImportedKey) Destroy(value ImportedKey) {
 	value.Destroy()
 }
 
+// What the buyer chose and confirmed.
+type InvoiceChoice struct {
+	// the price, decimal public base units; `None`: the invoice's
+	Price *string
+	Pay   *TaxChoice
+	// the person saw that the invoice is not signed and goes on
+	UnsignedConfirmed bool
+}
+
+func (r *InvoiceChoice) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(r.Price)
+	FfiDestroyerOptionalTaxChoice{}.Destroy(r.Pay)
+	FfiDestroyerBool{}.Destroy(r.UnsignedConfirmed)
+}
+
+type FfiConverterInvoiceChoice struct{}
+
+var FfiConverterInvoiceChoiceINSTANCE = FfiConverterInvoiceChoice{}
+
+func (c FfiConverterInvoiceChoice) Lift(rb RustBufferI) InvoiceChoice {
+	return LiftFromRustBuffer[InvoiceChoice](c, rb)
+}
+
+func (c FfiConverterInvoiceChoice) Read(reader io.Reader) InvoiceChoice {
+	return InvoiceChoice{
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalTaxChoiceINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterInvoiceChoice) Lower(value InvoiceChoice) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoiceChoice](c, value)
+}
+
+func (c FfiConverterInvoiceChoice) LowerExternal(value InvoiceChoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoiceChoice](c, value))
+}
+
+func (c FfiConverterInvoiceChoice) Write(writer io.Writer, value InvoiceChoice) {
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Price)
+	FfiConverterOptionalTaxChoiceINSTANCE.Write(writer, value.Pay)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnsignedConfirmed)
+}
+
+type FfiDestroyerInvoiceChoice struct{}
+
+func (_ FfiDestroyerInvoiceChoice) Destroy(value InvoiceChoice) {
+	value.Destroy()
+}
+
+// What to show of an invoice before the person chooses.
+type InvoiceOffer struct {
+	// the classes the invoice can be paid in, in the token's order
+	Classes []TaxClassView
+	// the invoice states no tax: an untaxed payment is a choice too
+	Untaxed bool
+	// the invoice's price; editable unless `price_fixed`
+	Price      *string
+	PriceFixed bool
+	Signed     bool
+}
+
+func (r *InvoiceOffer) Destroy() {
+	FfiDestroyerSequenceTaxClassView{}.Destroy(r.Classes)
+	FfiDestroyerBool{}.Destroy(r.Untaxed)
+	FfiDestroyerOptionalString{}.Destroy(r.Price)
+	FfiDestroyerBool{}.Destroy(r.PriceFixed)
+	FfiDestroyerBool{}.Destroy(r.Signed)
+}
+
+type FfiConverterInvoiceOffer struct{}
+
+var FfiConverterInvoiceOfferINSTANCE = FfiConverterInvoiceOffer{}
+
+func (c FfiConverterInvoiceOffer) Lift(rb RustBufferI) InvoiceOffer {
+	return LiftFromRustBuffer[InvoiceOffer](c, rb)
+}
+
+func (c FfiConverterInvoiceOffer) Read(reader io.Reader) InvoiceOffer {
+	return InvoiceOffer{
+		FfiConverterSequenceTaxClassViewINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterInvoiceOffer) Lower(value InvoiceOffer) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoiceOffer](c, value)
+}
+
+func (c FfiConverterInvoiceOffer) LowerExternal(value InvoiceOffer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoiceOffer](c, value))
+}
+
+func (c FfiConverterInvoiceOffer) Write(writer io.Writer, value InvoiceOffer) {
+	FfiConverterSequenceTaxClassViewINSTANCE.Write(writer, value.Classes)
+	FfiConverterBoolINSTANCE.Write(writer, value.Untaxed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Price)
+	FfiConverterBoolINSTANCE.Write(writer, value.PriceFixed)
+	FfiConverterBoolINSTANCE.Write(writer, value.Signed)
+}
+
+type FfiDestroyerInvoiceOffer struct{}
+
+func (_ FfiDestroyerInvoiceOffer) Destroy(value InvoiceOffer) {
+	value.Destroy()
+}
+
+// The payment an invoice and a choice name, in shielded units.
+type InvoicePayment struct {
+	Payee string
+	Net   uint64
+	// `None`: an untaxed payment was chosen
+	Class *uint8
+	Tax   uint64
+	// the reference's commitment, `None` for an invoice without one and for an untaxed payment
+	PayId  *string
+	Signed bool
+}
+
+func (r *InvoicePayment) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerUint64{}.Destroy(r.Net)
+	FfiDestroyerOptionalUint8{}.Destroy(r.Class)
+	FfiDestroyerUint64{}.Destroy(r.Tax)
+	FfiDestroyerOptionalString{}.Destroy(r.PayId)
+	FfiDestroyerBool{}.Destroy(r.Signed)
+}
+
+type FfiConverterInvoicePayment struct{}
+
+var FfiConverterInvoicePaymentINSTANCE = FfiConverterInvoicePayment{}
+
+func (c FfiConverterInvoicePayment) Lift(rb RustBufferI) InvoicePayment {
+	return LiftFromRustBuffer[InvoicePayment](c, rb)
+}
+
+func (c FfiConverterInvoicePayment) Read(reader io.Reader) InvoicePayment {
+	return InvoicePayment{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint8INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterInvoicePayment) Lower(value InvoicePayment) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoicePayment](c, value)
+}
+
+func (c FfiConverterInvoicePayment) LowerExternal(value InvoicePayment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoicePayment](c, value))
+}
+
+func (c FfiConverterInvoicePayment) Write(writer io.Writer, value InvoicePayment) {
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterUint64INSTANCE.Write(writer, value.Net)
+	FfiConverterOptionalUint8INSTANCE.Write(writer, value.Class)
+	FfiConverterUint64INSTANCE.Write(writer, value.Tax)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterBoolINSTANCE.Write(writer, value.Signed)
+}
+
+type FfiDestroyerInvoicePayment struct{}
+
+func (_ FfiDestroyerInvoicePayment) Destroy(value InvoicePayment) {
+	value.Destroy()
+}
+
+// An invoice's reference: `pay_no` committed to with `salt`, both `0x` + 64 hex.
+type InvoiceReference struct {
+	Salt  string
+	PayNo string
+}
+
+func (r *InvoiceReference) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Salt)
+	FfiDestroyerString{}.Destroy(r.PayNo)
+}
+
+type FfiConverterInvoiceReference struct{}
+
+var FfiConverterInvoiceReferenceINSTANCE = FfiConverterInvoiceReference{}
+
+func (c FfiConverterInvoiceReference) Lift(rb RustBufferI) InvoiceReference {
+	return LiftFromRustBuffer[InvoiceReference](c, rb)
+}
+
+func (c FfiConverterInvoiceReference) Read(reader io.Reader) InvoiceReference {
+	return InvoiceReference{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterInvoiceReference) Lower(value InvoiceReference) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoiceReference](c, value)
+}
+
+func (c FfiConverterInvoiceReference) LowerExternal(value InvoiceReference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoiceReference](c, value))
+}
+
+func (c FfiConverterInvoiceReference) Write(writer io.Writer, value InvoiceReference) {
+	FfiConverterStringINSTANCE.Write(writer, value.Salt)
+	FfiConverterStringINSTANCE.Write(writer, value.PayNo)
+}
+
+type FfiDestroyerInvoiceReference struct{}
+
+func (_ FfiDestroyerInvoiceReference) Destroy(value InvoiceReference) {
+	value.Destroy()
+}
+
+// What the invoice is read against: the payment's chain and token, the buyer, the token's classes in force and its scale.
+type InvoiceToken struct {
+	ChainUid string
+	Token    string
+	Buyer    string
+	Classes  []TaxClassView
+	// public base units a shielded unit, decimal
+	ShieldScale string
+}
+
+func (r *InvoiceToken) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainUid)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Buyer)
+	FfiDestroyerSequenceTaxClassView{}.Destroy(r.Classes)
+	FfiDestroyerString{}.Destroy(r.ShieldScale)
+}
+
+type FfiConverterInvoiceToken struct{}
+
+var FfiConverterInvoiceTokenINSTANCE = FfiConverterInvoiceToken{}
+
+func (c FfiConverterInvoiceToken) Lift(rb RustBufferI) InvoiceToken {
+	return LiftFromRustBuffer[InvoiceToken](c, rb)
+}
+
+func (c FfiConverterInvoiceToken) Read(reader io.Reader) InvoiceToken {
+	return InvoiceToken{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequenceTaxClassViewINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterInvoiceToken) Lower(value InvoiceToken) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoiceToken](c, value)
+}
+
+func (c FfiConverterInvoiceToken) LowerExternal(value InvoiceToken) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoiceToken](c, value))
+}
+
+func (c FfiConverterInvoiceToken) Write(writer io.Writer, value InvoiceToken) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Buyer)
+	FfiConverterSequenceTaxClassViewINSTANCE.Write(writer, value.Classes)
+	FfiConverterStringINSTANCE.Write(writer, value.ShieldScale)
+}
+
+type FfiDestroyerInvoiceToken struct{}
+
+func (_ FfiDestroyerInvoiceToken) Destroy(value InvoiceToken) {
+	value.Destroy()
+}
+
 type KdfParams struct {
 	MKib uint32
 	T    uint32
@@ -21025,6 +21914,52 @@ func (_ FfiDestroyerPqzBalanceRequest) Destroy(value PqzBalanceRequest) {
 	value.Destroy()
 }
 
+// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+// units. An amount of 0 is no fee, and the payment carries none.
+type PqzHiddenFee struct {
+	Payee  string
+	Amount string
+}
+
+func (r *PqzHiddenFee) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.Amount)
+}
+
+type FfiConverterPqzHiddenFee struct{}
+
+var FfiConverterPqzHiddenFeeINSTANCE = FfiConverterPqzHiddenFee{}
+
+func (c FfiConverterPqzHiddenFee) Lift(rb RustBufferI) PqzHiddenFee {
+	return LiftFromRustBuffer[PqzHiddenFee](c, rb)
+}
+
+func (c FfiConverterPqzHiddenFee) Read(reader io.Reader) PqzHiddenFee {
+	return PqzHiddenFee{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzHiddenFee) Lower(value PqzHiddenFee) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzHiddenFee](c, value)
+}
+
+func (c FfiConverterPqzHiddenFee) LowerExternal(value PqzHiddenFee) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzHiddenFee](c, value))
+}
+
+func (c FfiConverterPqzHiddenFee) Write(writer io.Writer, value PqzHiddenFee) {
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerPqzHiddenFee struct{}
+
+func (_ FfiDestroyerPqzHiddenFee) Destroy(value PqzHiddenFee) {
+	value.Destroy()
+}
+
 // One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
 type PqzLeg struct {
 	ToUa   string
@@ -21132,6 +22067,317 @@ func (c FfiConverterPqzShield) Write(writer io.Writer, value PqzShield) {
 type FfiDestroyerPqzShield struct{}
 
 func (_ FfiDestroyerPqzShield) Destroy(value PqzShield) {
+	value.Destroy()
+}
+
+// One value of a payment's build read that is no longer what it was.
+type PqzTaxChange struct {
+	// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+	Item string
+	// `-`: not held before
+	Was string
+	Now string
+}
+
+func (r *PqzTaxChange) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Item)
+	FfiDestroyerString{}.Destroy(r.Was)
+	FfiDestroyerString{}.Destroy(r.Now)
+}
+
+type FfiConverterPqzTaxChange struct{}
+
+var FfiConverterPqzTaxChangeINSTANCE = FfiConverterPqzTaxChange{}
+
+func (c FfiConverterPqzTaxChange) Lift(rb RustBufferI) PqzTaxChange {
+	return LiftFromRustBuffer[PqzTaxChange](c, rb)
+}
+
+func (c FfiConverterPqzTaxChange) Read(reader io.Reader) PqzTaxChange {
+	return PqzTaxChange{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzTaxChange) Lower(value PqzTaxChange) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxChange](c, value)
+}
+
+func (c FfiConverterPqzTaxChange) LowerExternal(value PqzTaxChange) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxChange](c, value))
+}
+
+func (c FfiConverterPqzTaxChange) Write(writer io.Writer, value PqzTaxChange) {
+	FfiConverterStringINSTANCE.Write(writer, value.Item)
+	FfiConverterStringINSTANCE.Write(writer, value.Was)
+	FfiConverterStringINSTANCE.Write(writer, value.Now)
+}
+
+type FfiDestroyerPqzTaxChange struct{}
+
+func (_ FfiDestroyerPqzTaxChange) Destroy(value PqzTaxChange) {
+	value.Destroy()
+}
+
+// A taxed confidential payment from the holder's account (the UA key `signer`, PQZ key version `key_version`).
+type PqzTaxPayment struct {
+	Signer     KeyRef
+	Chain      string
+	Token      string
+	Batch      string
+	KeyVersion uint64
+	// the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+	Payment   string
+	Pay       PqzTaxPay
+	HiddenFee *PqzHiddenFee
+	// give the auditor its copy where the token leaves it to the payer
+	Audited         bool
+	Reference       PqzTaxReference
+	ValidUntilBlock uint64
+	Envelope        Envelope
+	// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+	ReadWith []string
+	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+	ReadAgreed bool
+	// the person saw that this reference, or this payment, is already paid and goes on
+	PaidConfirmed bool
+}
+
+func (r *PqzTaxPayment) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerString{}.Destroy(r.Payment)
+	FfiDestroyerPqzTaxPay{}.Destroy(r.Pay)
+	FfiDestroyerOptionalPqzHiddenFee{}.Destroy(r.HiddenFee)
+	FfiDestroyerBool{}.Destroy(r.Audited)
+	FfiDestroyerPqzTaxReference{}.Destroy(r.Reference)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+	FfiDestroyerSequenceString{}.Destroy(r.ReadWith)
+	FfiDestroyerBool{}.Destroy(r.ReadAgreed)
+	FfiDestroyerBool{}.Destroy(r.PaidConfirmed)
+}
+
+type FfiConverterPqzTaxPayment struct{}
+
+var FfiConverterPqzTaxPaymentINSTANCE = FfiConverterPqzTaxPayment{}
+
+func (c FfiConverterPqzTaxPayment) Lift(rb RustBufferI) PqzTaxPayment {
+	return LiftFromRustBuffer[PqzTaxPayment](c, rb)
+}
+
+func (c FfiConverterPqzTaxPayment) Read(reader io.Reader) PqzTaxPayment {
+	return PqzTaxPayment{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzTaxPayINSTANCE.Read(reader),
+		FfiConverterOptionalPqzHiddenFeeINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterPqzTaxReferenceINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzTaxPayment) Lower(value PqzTaxPayment) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxPayment](c, value)
+}
+
+func (c FfiConverterPqzTaxPayment) LowerExternal(value PqzTaxPayment) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxPayment](c, value))
+}
+
+func (c FfiConverterPqzTaxPayment) Write(writer io.Writer, value PqzTaxPayment) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterStringINSTANCE.Write(writer, value.Payment)
+	FfiConverterPqzTaxPayINSTANCE.Write(writer, value.Pay)
+	FfiConverterOptionalPqzHiddenFeeINSTANCE.Write(writer, value.HiddenFee)
+	FfiConverterBoolINSTANCE.Write(writer, value.Audited)
+	FfiConverterPqzTaxReferenceINSTANCE.Write(writer, value.Reference)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.ReadWith)
+	FfiConverterBoolINSTANCE.Write(writer, value.ReadAgreed)
+	FfiConverterBoolINSTANCE.Write(writer, value.PaidConfirmed)
+}
+
+type FfiDestroyerPqzTaxPayment struct{}
+
+func (_ FfiDestroyerPqzTaxPayment) Destroy(value PqzTaxPayment) {
+	value.Destroy()
+}
+
+// The seller's incoming taxed payments between two blocks.
+type PqzTaxReceivedRequest struct {
+	// the seller's UA key
+	Signer    KeyRef
+	Chain     string
+	Token     string
+	FromBlock uint64
+	// `None`: the final block; at most 10,000 blocks from `from_block`
+	ToBlock *uint64
+}
+
+func (r *PqzTaxReceivedRequest) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.FromBlock)
+	FfiDestroyerOptionalUint64{}.Destroy(r.ToBlock)
+}
+
+type FfiConverterPqzTaxReceivedRequest struct{}
+
+var FfiConverterPqzTaxReceivedRequestINSTANCE = FfiConverterPqzTaxReceivedRequest{}
+
+func (c FfiConverterPqzTaxReceivedRequest) Lift(rb RustBufferI) PqzTaxReceivedRequest {
+	return LiftFromRustBuffer[PqzTaxReceivedRequest](c, rb)
+}
+
+func (c FfiConverterPqzTaxReceivedRequest) Read(reader io.Reader) PqzTaxReceivedRequest {
+	return PqzTaxReceivedRequest{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzTaxReceivedRequest) Lower(value PqzTaxReceivedRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxReceivedRequest](c, value)
+}
+
+func (c FfiConverterPqzTaxReceivedRequest) LowerExternal(value PqzTaxReceivedRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxReceivedRequest](c, value))
+}
+
+func (c FfiConverterPqzTaxReceivedRequest) Write(writer io.Writer, value PqzTaxReceivedRequest) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.FromBlock)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ToBlock)
+}
+
+type FfiDestroyerPqzTaxReceivedRequest struct{}
+
+func (_ FfiDestroyerPqzTaxReceivedRequest) Destroy(value PqzTaxReceivedRequest) {
+	value.Destroy()
+}
+
+// The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
+// `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+type PqzTaxReference struct {
+	// `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+	PayNo *string
+	Seal  PqzTaxSeal
+	// no reference at all, which the chain shows as such
+	Without bool
+}
+
+func (r *PqzTaxReference) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(r.PayNo)
+	FfiDestroyerPqzTaxSeal{}.Destroy(r.Seal)
+	FfiDestroyerBool{}.Destroy(r.Without)
+}
+
+type FfiConverterPqzTaxReference struct{}
+
+var FfiConverterPqzTaxReferenceINSTANCE = FfiConverterPqzTaxReference{}
+
+func (c FfiConverterPqzTaxReference) Lift(rb RustBufferI) PqzTaxReference {
+	return LiftFromRustBuffer[PqzTaxReference](c, rb)
+}
+
+func (c FfiConverterPqzTaxReference) Read(reader io.Reader) PqzTaxReference {
+	return PqzTaxReference{
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterPqzTaxSealINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzTaxReference) Lower(value PqzTaxReference) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxReference](c, value)
+}
+
+func (c FfiConverterPqzTaxReference) LowerExternal(value PqzTaxReference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxReference](c, value))
+}
+
+func (c FfiConverterPqzTaxReference) Write(writer io.Writer, value PqzTaxReference) {
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PayNo)
+	FfiConverterPqzTaxSealINSTANCE.Write(writer, value.Seal)
+	FfiConverterBoolINSTANCE.Write(writer, value.Without)
+}
+
+type FfiDestroyerPqzTaxReference struct{}
+
+func (_ FfiDestroyerPqzTaxReference) Destroy(value PqzTaxReference) {
+	value.Destroy()
+}
+
+// A new build read of a payment: what changed, and the word that confirms it.
+type PqzTaxReread struct {
+	// empty: nothing changed, and there is nothing to confirm
+	Changes []PqzTaxChange
+	// what [`super::Confidential::pqz_tax_confirm`] takes once the person has seen `changes`
+	Confirm string
+}
+
+func (r *PqzTaxReread) Destroy() {
+	FfiDestroyerSequencePqzTaxChange{}.Destroy(r.Changes)
+	FfiDestroyerString{}.Destroy(r.Confirm)
+}
+
+type FfiConverterPqzTaxReread struct{}
+
+var FfiConverterPqzTaxRereadINSTANCE = FfiConverterPqzTaxReread{}
+
+func (c FfiConverterPqzTaxReread) Lift(rb RustBufferI) PqzTaxReread {
+	return LiftFromRustBuffer[PqzTaxReread](c, rb)
+}
+
+func (c FfiConverterPqzTaxReread) Read(reader io.Reader) PqzTaxReread {
+	return PqzTaxReread{
+		FfiConverterSequencePqzTaxChangeINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzTaxReread) Lower(value PqzTaxReread) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxReread](c, value)
+}
+
+func (c FfiConverterPqzTaxReread) LowerExternal(value PqzTaxReread) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxReread](c, value))
+}
+
+func (c FfiConverterPqzTaxReread) Write(writer io.Writer, value PqzTaxReread) {
+	FfiConverterSequencePqzTaxChangeINSTANCE.Write(writer, value.Changes)
+	FfiConverterStringINSTANCE.Write(writer, value.Confirm)
+}
+
+type FfiDestroyerPqzTaxReread struct{}
+
+func (_ FfiDestroyerPqzTaxReread) Destroy(value PqzTaxReread) {
 	value.Destroy()
 }
 
@@ -23661,6 +24907,423 @@ func (c FfiConverterSubmitQuote) Write(writer io.Writer, value SubmitQuote) {
 type FfiDestroyerSubmitQuote struct{}
 
 func (_ FfiDestroyerSubmitQuote) Destroy(value SubmitQuote) {
+	value.Destroy()
+}
+
+// A tax class of a token with its words in force (PTX-0003), as a wallet shows it: rates in ppm, amounts in shielded units.
+type TaxClassView struct {
+	Id         uint8
+	Retired    bool
+	RateMinPpm uint32
+	Floor      uint64
+	RateMaxPpm uint32
+	Cap        uint64
+}
+
+func (r *TaxClassView) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.Id)
+	FfiDestroyerBool{}.Destroy(r.Retired)
+	FfiDestroyerUint32{}.Destroy(r.RateMinPpm)
+	FfiDestroyerUint64{}.Destroy(r.Floor)
+	FfiDestroyerUint32{}.Destroy(r.RateMaxPpm)
+	FfiDestroyerUint64{}.Destroy(r.Cap)
+}
+
+type FfiConverterTaxClassView struct{}
+
+var FfiConverterTaxClassViewINSTANCE = FfiConverterTaxClassView{}
+
+func (c FfiConverterTaxClassView) Lift(rb RustBufferI) TaxClassView {
+	return LiftFromRustBuffer[TaxClassView](c, rb)
+}
+
+func (c FfiConverterTaxClassView) Read(reader io.Reader) TaxClassView {
+	return TaxClassView{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxClassView) Lower(value TaxClassView) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxClassView](c, value)
+}
+
+func (c FfiConverterTaxClassView) LowerExternal(value TaxClassView) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxClassView](c, value))
+}
+
+func (c FfiConverterTaxClassView) Write(writer io.Writer, value TaxClassView) {
+	FfiConverterUint8INSTANCE.Write(writer, value.Id)
+	FfiConverterBoolINSTANCE.Write(writer, value.Retired)
+	FfiConverterUint32INSTANCE.Write(writer, value.RateMinPpm)
+	FfiConverterUint64INSTANCE.Write(writer, value.Floor)
+	FfiConverterUint32INSTANCE.Write(writer, value.RateMaxPpm)
+	FfiConverterUint64INSTANCE.Write(writer, value.Cap)
+}
+
+type FfiDestroyerTaxClassView struct{}
+
+func (_ FfiDestroyerTaxClassView) Destroy(value TaxClassView) {
+	value.Destroy()
+}
+
+// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
+// would fit.
+type TaxFit struct {
+	RegularGas uint64
+	// regular and state gas together
+	TotalGas      uint64
+	RegularCap    *uint64
+	BlockGasLimit uint64
+	Fits          []TaxFitOffer
+}
+
+func (r *TaxFit) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.RegularGas)
+	FfiDestroyerUint64{}.Destroy(r.TotalGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.RegularCap)
+	FfiDestroyerUint64{}.Destroy(r.BlockGasLimit)
+	FfiDestroyerSequenceTaxFitOffer{}.Destroy(r.Fits)
+}
+
+type FfiConverterTaxFit struct{}
+
+var FfiConverterTaxFitINSTANCE = FfiConverterTaxFit{}
+
+func (c FfiConverterTaxFit) Lift(rb RustBufferI) TaxFit {
+	return LiftFromRustBuffer[TaxFit](c, rb)
+}
+
+func (c FfiConverterTaxFit) Read(reader io.Reader) TaxFit {
+	return TaxFit{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceTaxFitOfferINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxFit) Lower(value TaxFit) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxFit](c, value)
+}
+
+func (c FfiConverterTaxFit) LowerExternal(value TaxFit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxFit](c, value))
+}
+
+func (c FfiConverterTaxFit) Write(writer io.Writer, value TaxFit) {
+	FfiConverterUint64INSTANCE.Write(writer, value.RegularGas)
+	FfiConverterUint64INSTANCE.Write(writer, value.TotalGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.RegularCap)
+	FfiConverterUint64INSTANCE.Write(writer, value.BlockGasLimit)
+	FfiConverterSequenceTaxFitOfferINSTANCE.Write(writer, value.Fits)
+}
+
+type FfiDestroyerTaxFit struct{}
+
+func (_ FfiDestroyerTaxFit) Destroy(value TaxFit) {
+	value.Destroy()
+}
+
+// A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
+type TaxInvoice struct {
+	ChainUid string
+	Token    string
+	// the seller's UA
+	To string
+	// the only UA that may pay it
+	Payer *string
+	// the price before tax, decimal public base units
+	Amount     *string
+	TaxRatePpm *uint32
+	TaxAmount  *string
+	Reference  *InvoiceReference
+	// unix seconds
+	ValidUntil *uint64
+	Signature  InvoiceSignature
+}
+
+func (r *TaxInvoice) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainUid)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.To)
+	FfiDestroyerOptionalString{}.Destroy(r.Payer)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalUint32{}.Destroy(r.TaxRatePpm)
+	FfiDestroyerOptionalString{}.Destroy(r.TaxAmount)
+	FfiDestroyerOptionalInvoiceReference{}.Destroy(r.Reference)
+	FfiDestroyerOptionalUint64{}.Destroy(r.ValidUntil)
+	FfiDestroyerInvoiceSignature{}.Destroy(r.Signature)
+}
+
+type FfiConverterTaxInvoice struct{}
+
+var FfiConverterTaxInvoiceINSTANCE = FfiConverterTaxInvoice{}
+
+func (c FfiConverterTaxInvoice) Lift(rb RustBufferI) TaxInvoice {
+	return LiftFromRustBuffer[TaxInvoice](c, rb)
+}
+
+func (c FfiConverterTaxInvoice) Read(reader io.Reader) TaxInvoice {
+	return TaxInvoice{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalInvoiceReferenceINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterInvoiceSignatureINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxInvoice) Lower(value TaxInvoice) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxInvoice](c, value)
+}
+
+func (c FfiConverterTaxInvoice) LowerExternal(value TaxInvoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxInvoice](c, value))
+}
+
+func (c FfiConverterTaxInvoice) Write(writer io.Writer, value TaxInvoice) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.To)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Payer)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TaxRatePpm)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.TaxAmount)
+	FfiConverterOptionalInvoiceReferenceINSTANCE.Write(writer, value.Reference)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ValidUntil)
+	FfiConverterInvoiceSignatureINSTANCE.Write(writer, value.Signature)
+}
+
+type FfiDestroyerTaxInvoice struct{}
+
+func (_ FfiDestroyerTaxInvoice) Destroy(value TaxInvoice) {
+	value.Destroy()
+}
+
+// What the seller's own key opened of the payment, in shielded units.
+type TaxOpened struct {
+	Net uint64
+	// on a token with the opening alone
+	Tax *uint64
+}
+
+func (r *TaxOpened) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Net)
+	FfiDestroyerOptionalUint64{}.Destroy(r.Tax)
+}
+
+type FfiConverterTaxOpened struct{}
+
+var FfiConverterTaxOpenedINSTANCE = FfiConverterTaxOpened{}
+
+func (c FfiConverterTaxOpened) Lift(rb RustBufferI) TaxOpened {
+	return LiftFromRustBuffer[TaxOpened](c, rb)
+}
+
+func (c FfiConverterTaxOpened) Read(reader io.Reader) TaxOpened {
+	return TaxOpened{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxOpened) Lower(value TaxOpened) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxOpened](c, value)
+}
+
+func (c FfiConverterTaxOpened) LowerExternal(value TaxOpened) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxOpened](c, value))
+}
+
+func (c FfiConverterTaxOpened) Write(writer io.Writer, value TaxOpened) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Net)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Tax)
+}
+
+type FfiDestroyerTaxOpened struct{}
+
+func (_ FfiDestroyerTaxOpened) Destroy(value TaxOpened) {
+	value.Destroy()
+}
+
+// A taxed payment to the seller as the chain holds it.
+type TaxReceived struct {
+	ChainUid   string
+	Token      string
+	EntryRef   string
+	Block      uint64
+	From       string
+	Payee      string
+	TaxAccount string
+	PayId      string
+	// the class the payment's record names
+	TaxClass uint8
+	// that class with the tax words the landed call carried; `None`: `terms not read`
+	Terms *TaxClassView
+	// the reference out of the payee's envelope, `None` without one it can open
+	Reference *InvoiceReference
+	// public base units a shielded unit, decimal
+	ShieldScale string
+}
+
+func (r *TaxReceived) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainUid)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.EntryRef)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerString{}.Destroy(r.From)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerOptionalTaxClassView{}.Destroy(r.Terms)
+	FfiDestroyerOptionalInvoiceReference{}.Destroy(r.Reference)
+	FfiDestroyerString{}.Destroy(r.ShieldScale)
+}
+
+type FfiConverterTaxReceived struct{}
+
+var FfiConverterTaxReceivedINSTANCE = FfiConverterTaxReceived{}
+
+func (c FfiConverterTaxReceived) Lift(rb RustBufferI) TaxReceived {
+	return LiftFromRustBuffer[TaxReceived](c, rb)
+}
+
+func (c FfiConverterTaxReceived) Read(reader io.Reader) TaxReceived {
+	return TaxReceived{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterOptionalTaxClassViewINSTANCE.Read(reader),
+		FfiConverterOptionalInvoiceReferenceINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxReceived) Lower(value TaxReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxReceived](c, value)
+}
+
+func (c FfiConverterTaxReceived) LowerExternal(value TaxReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxReceived](c, value))
+}
+
+func (c FfiConverterTaxReceived) Write(writer io.Writer, value TaxReceived) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.EntryRef)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterStringINSTANCE.Write(writer, value.From)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterOptionalTaxClassViewINSTANCE.Write(writer, value.Terms)
+	FfiConverterOptionalInvoiceReferenceINSTANCE.Write(writer, value.Reference)
+	FfiConverterStringINSTANCE.Write(writer, value.ShieldScale)
+}
+
+type FfiDestroyerTaxReceived struct{}
+
+func (_ FfiDestroyerTaxReceived) Destroy(value TaxReceived) {
+	value.Destroy()
+}
+
+// The comparison, each value beside the invoice's.
+type TaxSellerMatch struct {
+	// the payment is the invoice's: nothing differs and everything the invoice states was compared
+	Paid        bool
+	Differences []TaxDifference
+	PayId       string
+	// the commitment of the invoice's reference
+	InvoicePayId *string
+	Net          *uint64
+	// the invoice's price in shielded units
+	InvoiceNet *uint64
+	TaxClass   uint8
+	Terms      *TaxClassView
+	Tax        TaxKnown
+	// the tax the invoice asks of the net paid: its amount, or its rate of that net
+	InvoiceTax *uint64
+}
+
+func (r *TaxSellerMatch) Destroy() {
+	FfiDestroyerBool{}.Destroy(r.Paid)
+	FfiDestroyerSequenceTaxDifference{}.Destroy(r.Differences)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerOptionalString{}.Destroy(r.InvoicePayId)
+	FfiDestroyerOptionalUint64{}.Destroy(r.Net)
+	FfiDestroyerOptionalUint64{}.Destroy(r.InvoiceNet)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerOptionalTaxClassView{}.Destroy(r.Terms)
+	FfiDestroyerTaxKnown{}.Destroy(r.Tax)
+	FfiDestroyerOptionalUint64{}.Destroy(r.InvoiceTax)
+}
+
+type FfiConverterTaxSellerMatch struct{}
+
+var FfiConverterTaxSellerMatchINSTANCE = FfiConverterTaxSellerMatch{}
+
+func (c FfiConverterTaxSellerMatch) Lift(rb RustBufferI) TaxSellerMatch {
+	return LiftFromRustBuffer[TaxSellerMatch](c, rb)
+}
+
+func (c FfiConverterTaxSellerMatch) Read(reader io.Reader) TaxSellerMatch {
+	return TaxSellerMatch{
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceTaxDifferenceINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterOptionalTaxClassViewINSTANCE.Read(reader),
+		FfiConverterTaxKnownINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterTaxSellerMatch) Lower(value TaxSellerMatch) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxSellerMatch](c, value)
+}
+
+func (c FfiConverterTaxSellerMatch) LowerExternal(value TaxSellerMatch) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxSellerMatch](c, value))
+}
+
+func (c FfiConverterTaxSellerMatch) Write(writer io.Writer, value TaxSellerMatch) {
+	FfiConverterBoolINSTANCE.Write(writer, value.Paid)
+	FfiConverterSequenceTaxDifferenceINSTANCE.Write(writer, value.Differences)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.InvoicePayId)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Net)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.InvoiceNet)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterOptionalTaxClassViewINSTANCE.Write(writer, value.Terms)
+	FfiConverterTaxKnownINSTANCE.Write(writer, value.Tax)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.InvoiceTax)
+}
+
+type FfiDestroyerTaxSellerMatch struct{}
+
+func (_ FfiDestroyerTaxSellerMatch) Destroy(value TaxSellerMatch) {
 	value.Destroy()
 }
 
@@ -26622,6 +28285,74 @@ func (_ FfiDestroyerUaRenounceRole) Destroy(value UaRenounceRole) {
 }
 
 // A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UARetireConfTaxClass
+type UaRetireConfTaxClass struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch    string
+	Target   string
+	TaxClass string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaRetireConfTaxClass) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.TaxClass)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaRetireConfTaxClass struct{}
+
+var FfiConverterUaRetireConfTaxClassINSTANCE = FfiConverterUaRetireConfTaxClass{}
+
+func (c FfiConverterUaRetireConfTaxClass) Lift(rb RustBufferI) UaRetireConfTaxClass {
+	return LiftFromRustBuffer[UaRetireConfTaxClass](c, rb)
+}
+
+func (c FfiConverterUaRetireConfTaxClass) Read(reader io.Reader) UaRetireConfTaxClass {
+	return UaRetireConfTaxClass{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaRetireConfTaxClass) Lower(value UaRetireConfTaxClass) C.RustBuffer {
+	return LowerIntoRustBuffer[UaRetireConfTaxClass](c, value)
+}
+
+func (c FfiConverterUaRetireConfTaxClass) LowerExternal(value UaRetireConfTaxClass) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaRetireConfTaxClass](c, value))
+}
+
+func (c FfiConverterUaRetireConfTaxClass) Write(writer io.Writer, value UaRetireConfTaxClass) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxClass)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaRetireConfTaxClass struct{}
+
+func (_ FfiDestroyerUaRetireConfTaxClass) Destroy(value UaRetireConfTaxClass) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARevokeApproval
 type UaRevokeApproval struct {
 	Signer KeyRef
@@ -27274,6 +29005,302 @@ func (c FfiConverterUaSetCompliance) Write(writer io.Writer, value UaSetComplian
 type FfiDestroyerUaSetCompliance struct{}
 
 func (_ FfiDestroyerUaSetCompliance) Destroy(value UaSetCompliance) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UASetConfFeeFloors
+type UaSetConfFeeFloors struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch      string
+	Target     string
+	FeeRatePpm string
+	FeeFloor   string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaSetConfFeeFloors) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.FeeRatePpm)
+	FfiDestroyerString{}.Destroy(r.FeeFloor)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaSetConfFeeFloors struct{}
+
+var FfiConverterUaSetConfFeeFloorsINSTANCE = FfiConverterUaSetConfFeeFloors{}
+
+func (c FfiConverterUaSetConfFeeFloors) Lift(rb RustBufferI) UaSetConfFeeFloors {
+	return LiftFromRustBuffer[UaSetConfFeeFloors](c, rb)
+}
+
+func (c FfiConverterUaSetConfFeeFloors) Read(reader io.Reader) UaSetConfFeeFloors {
+	return UaSetConfFeeFloors{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaSetConfFeeFloors) Lower(value UaSetConfFeeFloors) C.RustBuffer {
+	return LowerIntoRustBuffer[UaSetConfFeeFloors](c, value)
+}
+
+func (c FfiConverterUaSetConfFeeFloors) LowerExternal(value UaSetConfFeeFloors) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaSetConfFeeFloors](c, value))
+}
+
+func (c FfiConverterUaSetConfFeeFloors) Write(writer io.Writer, value UaSetConfFeeFloors) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.FeeRatePpm)
+	FfiConverterStringINSTANCE.Write(writer, value.FeeFloor)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaSetConfFeeFloors struct{}
+
+func (_ FfiDestroyerUaSetConfFeeFloors) Destroy(value UaSetConfFeeFloors) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UASetConfMinAmt
+type UaSetConfMinAmt struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch  string
+	Target string
+	MinAmt string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaSetConfMinAmt) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.MinAmt)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaSetConfMinAmt struct{}
+
+var FfiConverterUaSetConfMinAmtINSTANCE = FfiConverterUaSetConfMinAmt{}
+
+func (c FfiConverterUaSetConfMinAmt) Lift(rb RustBufferI) UaSetConfMinAmt {
+	return LiftFromRustBuffer[UaSetConfMinAmt](c, rb)
+}
+
+func (c FfiConverterUaSetConfMinAmt) Read(reader io.Reader) UaSetConfMinAmt {
+	return UaSetConfMinAmt{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaSetConfMinAmt) Lower(value UaSetConfMinAmt) C.RustBuffer {
+	return LowerIntoRustBuffer[UaSetConfMinAmt](c, value)
+}
+
+func (c FfiConverterUaSetConfMinAmt) LowerExternal(value UaSetConfMinAmt) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaSetConfMinAmt](c, value))
+}
+
+func (c FfiConverterUaSetConfMinAmt) Write(writer io.Writer, value UaSetConfMinAmt) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.MinAmt)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaSetConfMinAmt struct{}
+
+func (_ FfiDestroyerUaSetConfMinAmt) Destroy(value UaSetConfMinAmt) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UASetConfTaxAccount
+type UaSetConfTaxAccount struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch   string
+	Target  string
+	Account string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaSetConfTaxAccount) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.Account)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaSetConfTaxAccount struct{}
+
+var FfiConverterUaSetConfTaxAccountINSTANCE = FfiConverterUaSetConfTaxAccount{}
+
+func (c FfiConverterUaSetConfTaxAccount) Lift(rb RustBufferI) UaSetConfTaxAccount {
+	return LiftFromRustBuffer[UaSetConfTaxAccount](c, rb)
+}
+
+func (c FfiConverterUaSetConfTaxAccount) Read(reader io.Reader) UaSetConfTaxAccount {
+	return UaSetConfTaxAccount{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaSetConfTaxAccount) Lower(value UaSetConfTaxAccount) C.RustBuffer {
+	return LowerIntoRustBuffer[UaSetConfTaxAccount](c, value)
+}
+
+func (c FfiConverterUaSetConfTaxAccount) LowerExternal(value UaSetConfTaxAccount) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaSetConfTaxAccount](c, value))
+}
+
+func (c FfiConverterUaSetConfTaxAccount) Write(writer io.Writer, value UaSetConfTaxAccount) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.Account)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaSetConfTaxAccount struct{}
+
+func (_ FfiDestroyerUaSetConfTaxAccount) Destroy(value UaSetConfTaxAccount) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UASetConfTaxClass
+type UaSetConfTaxClass struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch      string
+	Target     string
+	TaxClass   string
+	TaxMode    string
+	RateMinPpm string
+	RateMaxPpm string
+	Capped     bool
+	Floor      string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaSetConfTaxClass) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.TaxMode)
+	FfiDestroyerString{}.Destroy(r.RateMinPpm)
+	FfiDestroyerString{}.Destroy(r.RateMaxPpm)
+	FfiDestroyerBool{}.Destroy(r.Capped)
+	FfiDestroyerString{}.Destroy(r.Floor)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaSetConfTaxClass struct{}
+
+var FfiConverterUaSetConfTaxClassINSTANCE = FfiConverterUaSetConfTaxClass{}
+
+func (c FfiConverterUaSetConfTaxClass) Lift(rb RustBufferI) UaSetConfTaxClass {
+	return LiftFromRustBuffer[UaSetConfTaxClass](c, rb)
+}
+
+func (c FfiConverterUaSetConfTaxClass) Read(reader io.Reader) UaSetConfTaxClass {
+	return UaSetConfTaxClass{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaSetConfTaxClass) Lower(value UaSetConfTaxClass) C.RustBuffer {
+	return LowerIntoRustBuffer[UaSetConfTaxClass](c, value)
+}
+
+func (c FfiConverterUaSetConfTaxClass) LowerExternal(value UaSetConfTaxClass) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaSetConfTaxClass](c, value))
+}
+
+func (c FfiConverterUaSetConfTaxClass) Write(writer io.Writer, value UaSetConfTaxClass) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxMode)
+	FfiConverterStringINSTANCE.Write(writer, value.RateMinPpm)
+	FfiConverterStringINSTANCE.Write(writer, value.RateMaxPpm)
+	FfiConverterBoolINSTANCE.Write(writer, value.Capped)
+	FfiConverterStringINSTANCE.Write(writer, value.Floor)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaSetConfTaxClass struct{}
+
+func (_ FfiDestroyerUaSetConfTaxClass) Destroy(value UaSetConfTaxClass) {
 	value.Destroy()
 }
 
@@ -27986,6 +30013,78 @@ func (c FfiConverterUaSetProofStore) Write(writer io.Writer, value UaSetProofSto
 type FfiDestroyerUaSetProofStore struct{}
 
 func (_ FfiDestroyerUaSetProofStore) Destroy(value UaSetProofStore) {
+	value.Destroy()
+}
+
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+// UASetTaxAccountOf
+type UaSetTaxAccountOf struct {
+	Signer KeyRef
+	Chain  string
+	// the lane, decimal
+	Batch   string
+	Target  string
+	Seller  string
+	Account string
+	// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
+	ChainUid *string
+	Envelope Envelope
+}
+
+func (r *UaSetTaxAccountOf) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerString{}.Destroy(r.Target)
+	FfiDestroyerString{}.Destroy(r.Seller)
+	FfiDestroyerString{}.Destroy(r.Account)
+	FfiDestroyerOptionalString{}.Destroy(r.ChainUid)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterUaSetTaxAccountOf struct{}
+
+var FfiConverterUaSetTaxAccountOfINSTANCE = FfiConverterUaSetTaxAccountOf{}
+
+func (c FfiConverterUaSetTaxAccountOf) Lift(rb RustBufferI) UaSetTaxAccountOf {
+	return LiftFromRustBuffer[UaSetTaxAccountOf](c, rb)
+}
+
+func (c FfiConverterUaSetTaxAccountOf) Read(reader io.Reader) UaSetTaxAccountOf {
+	return UaSetTaxAccountOf{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUaSetTaxAccountOf) Lower(value UaSetTaxAccountOf) C.RustBuffer {
+	return LowerIntoRustBuffer[UaSetTaxAccountOf](c, value)
+}
+
+func (c FfiConverterUaSetTaxAccountOf) LowerExternal(value UaSetTaxAccountOf) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UaSetTaxAccountOf](c, value))
+}
+
+func (c FfiConverterUaSetTaxAccountOf) Write(writer io.Writer, value UaSetTaxAccountOf) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterStringINSTANCE.Write(writer, value.Target)
+	FfiConverterStringINSTANCE.Write(writer, value.Seller)
+	FfiConverterStringINSTANCE.Write(writer, value.Account)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerUaSetTaxAccountOf struct{}
+
+func (_ FfiDestroyerUaSetTaxAccountOf) Destroy(value UaSetTaxAccountOf) {
 	value.Destroy()
 }
 
@@ -32205,6 +34304,47 @@ type FfiDestroyerInFlight struct{}
 func (_ FfiDestroyerInFlight) Destroy(value InFlight) {
 }
 
+// What the check of an invoice's signature said (the payment request format's own check, by the seller's UA).
+type InvoiceSignature uint
+
+const (
+	// the payee signed these fields
+	InvoiceSignatureValid InvoiceSignature = 1
+	// no signature, or one of a signer this wallet cannot check
+	InvoiceSignatureUnsigned InvoiceSignature = 2
+	// a signature that is wrong or another's
+	InvoiceSignatureInvalid InvoiceSignature = 3
+)
+
+type FfiConverterInvoiceSignature struct{}
+
+var FfiConverterInvoiceSignatureINSTANCE = FfiConverterInvoiceSignature{}
+
+func (c FfiConverterInvoiceSignature) Lift(rb RustBufferI) InvoiceSignature {
+	return LiftFromRustBuffer[InvoiceSignature](c, rb)
+}
+
+func (c FfiConverterInvoiceSignature) Lower(value InvoiceSignature) C.RustBuffer {
+	return LowerIntoRustBuffer[InvoiceSignature](c, value)
+}
+
+func (c FfiConverterInvoiceSignature) LowerExternal(value InvoiceSignature) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[InvoiceSignature](c, value))
+}
+func (FfiConverterInvoiceSignature) Read(reader io.Reader) InvoiceSignature {
+	id := readInt32(reader)
+	return InvoiceSignature(id)
+}
+
+func (FfiConverterInvoiceSignature) Write(writer io.Writer, value InvoiceSignature) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerInvoiceSignature struct{}
+
+func (_ FfiDestroyerInvoiceSignature) Destroy(value InvoiceSignature) {
+}
+
 // A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
 // authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
 type KeyRef interface {
@@ -33062,6 +35202,137 @@ type FfiDestroyerPolicy struct{}
 func (_ FfiDestroyerPolicy) Destroy(value Policy) {
 }
 
+// What is paid.
+type PqzTaxPay interface {
+	Destroy()
+}
+
+// the caller's own amounts, in shielded units (decimal), in tax class `class`
+type PqzTaxPayAmounts struct {
+	Payee string
+	Net   string
+	Tax   string
+	Class uint8
+}
+
+func (e PqzTaxPayAmounts) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Payee)
+	FfiDestroyerString{}.Destroy(e.Net)
+	FfiDestroyerString{}.Destroy(e.Tax)
+	FfiDestroyerUint8{}.Destroy(e.Class)
+}
+
+// a seller's invoice and what the buyer chose of it
+type PqzTaxPayInvoice struct {
+	Invoice TaxInvoice
+	Choice  InvoiceChoice
+}
+
+func (e PqzTaxPayInvoice) Destroy() {
+	FfiDestroyerTaxInvoice{}.Destroy(e.Invoice)
+	FfiDestroyerInvoiceChoice{}.Destroy(e.Choice)
+}
+
+type FfiConverterPqzTaxPay struct{}
+
+var FfiConverterPqzTaxPayINSTANCE = FfiConverterPqzTaxPay{}
+
+func (c FfiConverterPqzTaxPay) Lift(rb RustBufferI) PqzTaxPay {
+	return LiftFromRustBuffer[PqzTaxPay](c, rb)
+}
+
+func (c FfiConverterPqzTaxPay) Lower(value PqzTaxPay) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxPay](c, value)
+}
+
+func (c FfiConverterPqzTaxPay) LowerExternal(value PqzTaxPay) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxPay](c, value))
+}
+func (FfiConverterPqzTaxPay) Read(reader io.Reader) PqzTaxPay {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzTaxPayAmounts{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint8INSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzTaxPayInvoice{
+			FfiConverterTaxInvoiceINSTANCE.Read(reader),
+			FfiConverterInvoiceChoiceINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzTaxPay.Read()", id))
+	}
+}
+
+func (FfiConverterPqzTaxPay) Write(writer io.Writer, value PqzTaxPay) {
+	switch variant_value := value.(type) {
+	case PqzTaxPayAmounts:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Payee)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Net)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Tax)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.Class)
+	case PqzTaxPayInvoice:
+		writeInt32(writer, 2)
+		FfiConverterTaxInvoiceINSTANCE.Write(writer, variant_value.Invoice)
+		FfiConverterInvoiceChoiceINSTANCE.Write(writer, variant_value.Choice)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzTaxPay.Write", value))
+	}
+}
+
+type FfiDestroyerPqzTaxPay struct{}
+
+func (_ FfiDestroyerPqzTaxPay) Destroy(value PqzTaxPay) {
+	value.Destroy()
+}
+
+// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+type PqzTaxSeal uint
+
+const (
+	// not carried: the buyer hands `payNo` and the salt to the seller
+	PqzTaxSealHandedOver PqzTaxSeal = 1
+	// in an envelope to the payee
+	PqzTaxSealPayee PqzTaxSeal = 2
+	// in an envelope to the payee and one to its tax account
+	PqzTaxSealPayeeAndTaxAccount PqzTaxSeal = 3
+)
+
+type FfiConverterPqzTaxSeal struct{}
+
+var FfiConverterPqzTaxSealINSTANCE = FfiConverterPqzTaxSeal{}
+
+func (c FfiConverterPqzTaxSeal) Lift(rb RustBufferI) PqzTaxSeal {
+	return LiftFromRustBuffer[PqzTaxSeal](c, rb)
+}
+
+func (c FfiConverterPqzTaxSeal) Lower(value PqzTaxSeal) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzTaxSeal](c, value)
+}
+
+func (c FfiConverterPqzTaxSeal) LowerExternal(value PqzTaxSeal) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzTaxSeal](c, value))
+}
+func (FfiConverterPqzTaxSeal) Read(reader io.Reader) PqzTaxSeal {
+	id := readInt32(reader)
+	return PqzTaxSeal(id)
+}
+
+func (FfiConverterPqzTaxSeal) Write(writer io.Writer, value PqzTaxSeal) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzTaxSeal struct{}
+
+func (_ FfiDestroyerPqzTaxSeal) Destroy(value PqzTaxSeal) {
+}
+
 // Whether the platform asks for the user before it gives the item.
 type Presence uint
 
@@ -33563,6 +35834,20 @@ var ErrSdkErrorCredentialFileReadable = fmt.Errorf("SdkErrorCredentialFileReadab
 var ErrSdkErrorUnderlyingFeeOnTop = fmt.Errorf("SdkErrorUnderlyingFeeOnTop")
 var ErrSdkErrorPublicWrapsUnfinished = fmt.Errorf("SdkErrorPublicWrapsUnfinished")
 var ErrSdkErrorLaneCommitted = fmt.Errorf("SdkErrorLaneCommitted")
+var ErrSdkErrorQrMalformed = fmt.Errorf("SdkErrorQrMalformed")
+var ErrSdkErrorQrSignatureInvalid = fmt.Errorf("SdkErrorQrSignatureInvalid")
+var ErrSdkErrorQrExpired = fmt.Errorf("SdkErrorQrExpired")
+var ErrSdkErrorQrPayerMismatch = fmt.Errorf("SdkErrorQrPayerMismatch")
+var ErrSdkErrorQrTokenNotAllowed = fmt.Errorf("SdkErrorQrTokenNotAllowed")
+var ErrSdkErrorQrFieldUnknown = fmt.Errorf("SdkErrorQrFieldUnknown")
+var ErrSdkErrorQrAmountNotAllowed = fmt.Errorf("SdkErrorQrAmountNotAllowed")
+var ErrSdkErrorQrAmountNotScaled = fmt.Errorf("SdkErrorQrAmountNotScaled")
+var ErrSdkErrorInvoiceUnsigned = fmt.Errorf("SdkErrorInvoiceUnsigned")
+var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
+var ErrSdkErrorTaxReadUnconfirmed = fmt.Errorf("SdkErrorTaxReadUnconfirmed")
+var ErrSdkErrorPoolSpendEventUnknown = fmt.Errorf("SdkErrorPoolSpendEventUnknown")
+var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
+var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -35818,6 +38103,304 @@ func (self SdkErrorLaneCommitted) Is(target error) bool {
 	return target == ErrSdkErrorLaneCommitted
 }
 
+// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+// expiry or reference salt
+type SdkErrorQrMalformed struct {
+	message string
+}
+
+// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+// expiry or reference salt
+func NewSdkErrorQrMalformed() *SdkError {
+	return &SdkError{err: &SdkErrorQrMalformed{}}
+}
+
+func (e SdkErrorQrMalformed) destroy() {
+}
+
+func (err SdkErrorQrMalformed) Error() string {
+	return fmt.Sprintf("QrMalformed: %s", err.message)
+}
+
+func (self SdkErrorQrMalformed) Is(target error) bool {
+	return target == ErrSdkErrorQrMalformed
+}
+
+// a payment request whose signature is wrong, or by another than its payee: nothing is built
+type SdkErrorQrSignatureInvalid struct {
+	message string
+}
+
+// a payment request whose signature is wrong, or by another than its payee: nothing is built
+func NewSdkErrorQrSignatureInvalid() *SdkError {
+	return &SdkError{err: &SdkErrorQrSignatureInvalid{}}
+}
+
+func (e SdkErrorQrSignatureInvalid) destroy() {
+}
+
+func (err SdkErrorQrSignatureInvalid) Error() string {
+	return fmt.Sprintf("QrSignatureInvalid: %s", err.message)
+}
+
+func (self SdkErrorQrSignatureInvalid) Is(target error) bool {
+	return target == ErrSdkErrorQrSignatureInvalid
+}
+
+// a payment request past its expiry
+type SdkErrorQrExpired struct {
+	message string
+}
+
+// a payment request past its expiry
+func NewSdkErrorQrExpired() *SdkError {
+	return &SdkError{err: &SdkErrorQrExpired{}}
+}
+
+func (e SdkErrorQrExpired) destroy() {
+}
+
+func (err SdkErrorQrExpired) Error() string {
+	return fmt.Sprintf("QrExpired: %s", err.message)
+}
+
+func (self SdkErrorQrExpired) Is(target error) bool {
+	return target == ErrSdkErrorQrExpired
+}
+
+// a payment request that names another payer
+type SdkErrorQrPayerMismatch struct {
+	message string
+}
+
+// a payment request that names another payer
+func NewSdkErrorQrPayerMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorQrPayerMismatch{}}
+}
+
+func (e SdkErrorQrPayerMismatch) destroy() {
+}
+
+func (err SdkErrorQrPayerMismatch) Error() string {
+	return fmt.Sprintf("QrPayerMismatch: %s", err.message)
+}
+
+func (self SdkErrorQrPayerMismatch) Is(target error) bool {
+	return target == ErrSdkErrorQrPayerMismatch
+}
+
+// a payment request that names another token or chain than the payment's
+type SdkErrorQrTokenNotAllowed struct {
+	message string
+}
+
+// a payment request that names another token or chain than the payment's
+func NewSdkErrorQrTokenNotAllowed() *SdkError {
+	return &SdkError{err: &SdkErrorQrTokenNotAllowed{}}
+}
+
+func (e SdkErrorQrTokenNotAllowed) destroy() {
+}
+
+func (err SdkErrorQrTokenNotAllowed) Error() string {
+	return fmt.Sprintf("QrTokenNotAllowed: %s", err.message)
+}
+
+func (self SdkErrorQrTokenNotAllowed) Is(target error) bool {
+	return target == ErrSdkErrorQrTokenNotAllowed
+}
+
+// a tax field or a reference on a token that has no live tax class
+type SdkErrorQrFieldUnknown struct {
+	message string
+}
+
+// a tax field or a reference on a token that has no live tax class
+func NewSdkErrorQrFieldUnknown() *SdkError {
+	return &SdkError{err: &SdkErrorQrFieldUnknown{}}
+}
+
+func (e SdkErrorQrFieldUnknown) destroy() {
+}
+
+func (err SdkErrorQrFieldUnknown) Error() string {
+	return fmt.Sprintf("QrFieldUnknown: %s", err.message)
+}
+
+func (self SdkErrorQrFieldUnknown) Is(target error) bool {
+	return target == ErrSdkErrorQrFieldUnknown
+}
+
+// another price than the one a request with a tax amount fixes
+type SdkErrorQrAmountNotAllowed struct {
+	message string
+}
+
+// another price than the one a request with a tax amount fixes
+func NewSdkErrorQrAmountNotAllowed() *SdkError {
+	return &SdkError{err: &SdkErrorQrAmountNotAllowed{}}
+}
+
+func (e SdkErrorQrAmountNotAllowed) destroy() {
+}
+
+func (err SdkErrorQrAmountNotAllowed) Error() string {
+	return fmt.Sprintf("QrAmountNotAllowed: %s", err.message)
+}
+
+func (self SdkErrorQrAmountNotAllowed) Is(target error) bool {
+	return target == ErrSdkErrorQrAmountNotAllowed
+}
+
+// a price that is no whole number of the token's shielded units
+type SdkErrorQrAmountNotScaled struct {
+	message string
+}
+
+// a price that is no whole number of the token's shielded units
+func NewSdkErrorQrAmountNotScaled() *SdkError {
+	return &SdkError{err: &SdkErrorQrAmountNotScaled{}}
+}
+
+func (e SdkErrorQrAmountNotScaled) destroy() {
+}
+
+func (err SdkErrorQrAmountNotScaled) Error() string {
+	return fmt.Sprintf("QrAmountNotScaled: %s", err.message)
+}
+
+func (self SdkErrorQrAmountNotScaled) Is(target error) bool {
+	return target == ErrSdkErrorQrAmountNotScaled
+}
+
+// a payment request without a signature this wallet could check: built only once the person has confirmed it
+type SdkErrorInvoiceUnsigned struct {
+	message string
+}
+
+// a payment request without a signature this wallet could check: built only once the person has confirmed it
+func NewSdkErrorInvoiceUnsigned() *SdkError {
+	return &SdkError{err: &SdkErrorInvoiceUnsigned{}}
+}
+
+func (e SdkErrorInvoiceUnsigned) destroy() {
+}
+
+func (err SdkErrorInvoiceUnsigned) Error() string {
+	return fmt.Sprintf("InvoiceUnsigned: %s", err.message)
+}
+
+func (self SdkErrorInvoiceUnsigned) Is(target error) bool {
+	return target == ErrSdkErrorInvoiceUnsigned
+}
+
+// a payment under a reference this wallet has already paid: built only once the person has confirmed it
+type SdkErrorPayIdPaid struct {
+	message string
+}
+
+// a payment under a reference this wallet has already paid: built only once the person has confirmed it
+func NewSdkErrorPayIdPaid() *SdkError {
+	return &SdkError{err: &SdkErrorPayIdPaid{}}
+}
+
+func (e SdkErrorPayIdPaid) destroy() {
+}
+
+func (err SdkErrorPayIdPaid) Error() string {
+	return fmt.Sprintf("PayIdPaid: %s", err.message)
+}
+
+func (self SdkErrorPayIdPaid) Is(target error) bool {
+	return target == ErrSdkErrorPayIdPaid
+}
+
+// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+type SdkErrorTaxReadUnconfirmed struct {
+	message string
+}
+
+// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+func NewSdkErrorTaxReadUnconfirmed() *SdkError {
+	return &SdkError{err: &SdkErrorTaxReadUnconfirmed{}}
+}
+
+func (e SdkErrorTaxReadUnconfirmed) destroy() {
+}
+
+func (err SdkErrorTaxReadUnconfirmed) Error() string {
+	return fmt.Sprintf("TaxReadUnconfirmed: %s", err.message)
+}
+
+func (self SdkErrorTaxReadUnconfirmed) Is(target error) bool {
+	return target == ErrSdkErrorTaxReadUnconfirmed
+}
+
+// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+type SdkErrorPoolSpendEventUnknown struct {
+	message string
+}
+
+// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+func NewSdkErrorPoolSpendEventUnknown() *SdkError {
+	return &SdkError{err: &SdkErrorPoolSpendEventUnknown{}}
+}
+
+func (e SdkErrorPoolSpendEventUnknown) destroy() {
+}
+
+func (err SdkErrorPoolSpendEventUnknown) Error() string {
+	return fmt.Sprintf("PoolSpendEventUnknown: %s", err.message)
+}
+
+func (self SdkErrorPoolSpendEventUnknown) Is(target error) bool {
+	return target == ErrSdkErrorPoolSpendEventUnknown
+}
+
+// A taxed payment that is not built, by the names of its rule (PTX-0012).
+type SdkErrorTax struct {
+	message string
+}
+
+// A taxed payment that is not built, by the names of its rule (PTX-0012).
+func NewSdkErrorTax() *SdkError {
+	return &SdkError{err: &SdkErrorTax{}}
+}
+
+func (e SdkErrorTax) destroy() {
+}
+
+func (err SdkErrorTax) Error() string {
+	return fmt.Sprintf("Tax: %s", err.message)
+}
+
+func (self SdkErrorTax) Is(target error) bool {
+	return target == ErrSdkErrorTax
+}
+
+// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+// figures, the limits and what fits instead (PTX-0041).
+type SdkErrorTxExceedsChainLimit struct {
+	message string
+}
+
+// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+// figures, the limits and what fits instead (PTX-0041).
+func NewSdkErrorTxExceedsChainLimit() *SdkError {
+	return &SdkError{err: &SdkErrorTxExceedsChainLimit{}}
+}
+
+func (e SdkErrorTxExceedsChainLimit) destroy() {
+}
+
+func (err SdkErrorTxExceedsChainLimit) Error() string {
+	return fmt.Sprintf("TxExceedsChainLimit: %s", err.message)
+}
+
+func (self SdkErrorTxExceedsChainLimit) Is(target error) bool {
+	return target == ErrSdkErrorTxExceedsChainLimit
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -36104,8 +38687,36 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 111:
 		return &SdkError{&SdkErrorLaneCommitted{message}}
 	case 112:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorQrMalformed{message}}
 	case 113:
+		return &SdkError{&SdkErrorQrSignatureInvalid{message}}
+	case 114:
+		return &SdkError{&SdkErrorQrExpired{message}}
+	case 115:
+		return &SdkError{&SdkErrorQrPayerMismatch{message}}
+	case 116:
+		return &SdkError{&SdkErrorQrTokenNotAllowed{message}}
+	case 117:
+		return &SdkError{&SdkErrorQrFieldUnknown{message}}
+	case 118:
+		return &SdkError{&SdkErrorQrAmountNotAllowed{message}}
+	case 119:
+		return &SdkError{&SdkErrorQrAmountNotScaled{message}}
+	case 120:
+		return &SdkError{&SdkErrorInvoiceUnsigned{message}}
+	case 121:
+		return &SdkError{&SdkErrorPayIdPaid{message}}
+	case 122:
+		return &SdkError{&SdkErrorTaxReadUnconfirmed{message}}
+	case 123:
+		return &SdkError{&SdkErrorPoolSpendEventUnknown{message}}
+	case 124:
+		return &SdkError{&SdkErrorTax{message}}
+	case 125:
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+	case 126:
+		return &SdkError{&SdkErrorUa{message}}
+	case 127:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -36337,10 +38948,38 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 110)
 	case *SdkErrorLaneCommitted:
 		writeInt32(writer, 111)
-	case *SdkErrorUa:
+	case *SdkErrorQrMalformed:
 		writeInt32(writer, 112)
-	case *SdkErrorRpc:
+	case *SdkErrorQrSignatureInvalid:
 		writeInt32(writer, 113)
+	case *SdkErrorQrExpired:
+		writeInt32(writer, 114)
+	case *SdkErrorQrPayerMismatch:
+		writeInt32(writer, 115)
+	case *SdkErrorQrTokenNotAllowed:
+		writeInt32(writer, 116)
+	case *SdkErrorQrFieldUnknown:
+		writeInt32(writer, 117)
+	case *SdkErrorQrAmountNotAllowed:
+		writeInt32(writer, 118)
+	case *SdkErrorQrAmountNotScaled:
+		writeInt32(writer, 119)
+	case *SdkErrorInvoiceUnsigned:
+		writeInt32(writer, 120)
+	case *SdkErrorPayIdPaid:
+		writeInt32(writer, 121)
+	case *SdkErrorTaxReadUnconfirmed:
+		writeInt32(writer, 122)
+	case *SdkErrorPoolSpendEventUnknown:
+		writeInt32(writer, 123)
+	case *SdkErrorTax:
+		writeInt32(writer, 124)
+	case *SdkErrorTxExceedsChainLimit:
+		writeInt32(writer, 125)
+	case *SdkErrorUa:
+		writeInt32(writer, 126)
+	case *SdkErrorRpc:
+		writeInt32(writer, 127)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -36572,6 +39211,34 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorPublicWrapsUnfinished:
 		variantValue.destroy()
 	case SdkErrorLaneCommitted:
+		variantValue.destroy()
+	case SdkErrorQrMalformed:
+		variantValue.destroy()
+	case SdkErrorQrSignatureInvalid:
+		variantValue.destroy()
+	case SdkErrorQrExpired:
+		variantValue.destroy()
+	case SdkErrorQrPayerMismatch:
+		variantValue.destroy()
+	case SdkErrorQrTokenNotAllowed:
+		variantValue.destroy()
+	case SdkErrorQrFieldUnknown:
+		variantValue.destroy()
+	case SdkErrorQrAmountNotAllowed:
+		variantValue.destroy()
+	case SdkErrorQrAmountNotScaled:
+		variantValue.destroy()
+	case SdkErrorInvoiceUnsigned:
+		variantValue.destroy()
+	case SdkErrorPayIdPaid:
+		variantValue.destroy()
+	case SdkErrorTaxReadUnconfirmed:
+		variantValue.destroy()
+	case SdkErrorPoolSpendEventUnknown:
+		variantValue.destroy()
+	case SdkErrorTax:
+		variantValue.destroy()
+	case SdkErrorTxExceedsChainLimit:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
@@ -37533,6 +40200,267 @@ func (_ FfiDestroyerSubmitPath) Destroy(value SubmitPath) {
 	value.Destroy()
 }
 
+// How the person pays an invoice that leaves it open.
+type TaxChoice interface {
+	Destroy()
+}
+
+// in the tax class of this id
+type TaxChoiceClass struct {
+	Id uint8
+}
+
+func (e TaxChoiceClass) Destroy() {
+	FfiDestroyerUint8{}.Destroy(e.Id)
+}
+
+// as a confidential transfer without tax, which carries no reference
+type TaxChoiceUntaxed struct {
+}
+
+func (e TaxChoiceUntaxed) Destroy() {
+}
+
+type FfiConverterTaxChoice struct{}
+
+var FfiConverterTaxChoiceINSTANCE = FfiConverterTaxChoice{}
+
+func (c FfiConverterTaxChoice) Lift(rb RustBufferI) TaxChoice {
+	return LiftFromRustBuffer[TaxChoice](c, rb)
+}
+
+func (c FfiConverterTaxChoice) Lower(value TaxChoice) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxChoice](c, value)
+}
+
+func (c FfiConverterTaxChoice) LowerExternal(value TaxChoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxChoice](c, value))
+}
+func (FfiConverterTaxChoice) Read(reader io.Reader) TaxChoice {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return TaxChoiceClass{
+			FfiConverterUint8INSTANCE.Read(reader),
+		}
+	case 2:
+		return TaxChoiceUntaxed{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterTaxChoice.Read()", id))
+	}
+}
+
+func (FfiConverterTaxChoice) Write(writer io.Writer, value TaxChoice) {
+	switch variant_value := value.(type) {
+	case TaxChoiceClass:
+		writeInt32(writer, 1)
+		FfiConverterUint8INSTANCE.Write(writer, variant_value.Id)
+	case TaxChoiceUntaxed:
+		writeInt32(writer, 2)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterTaxChoice.Write", value))
+	}
+}
+
+type FfiDestroyerTaxChoice struct{}
+
+func (_ FfiDestroyerTaxChoice) Destroy(value TaxChoice) {
+	value.Destroy()
+}
+
+// A part of the payment that differs from the invoice, or that could not be compared.
+type TaxDifference uint
+
+const (
+	// another payment reference than the invoice's
+	TaxDifferenceReference TaxDifference = 1
+	// another net than the invoice's price
+	TaxDifferenceAmount TaxDifference = 2
+	// the net was not opened
+	TaxDifferenceAmountNotOpened TaxDifference = 3
+	// the class of the landing does not match the invoice under the words of the landing
+	TaxDifferenceClass        TaxDifference = 4
+	TaxDifferenceTermsNotRead TaxDifference = 5
+	// the tax the seller read is not the invoice's
+	TaxDifferenceTax TaxDifference = 6
+)
+
+type FfiConverterTaxDifference struct{}
+
+var FfiConverterTaxDifferenceINSTANCE = FfiConverterTaxDifference{}
+
+func (c FfiConverterTaxDifference) Lift(rb RustBufferI) TaxDifference {
+	return LiftFromRustBuffer[TaxDifference](c, rb)
+}
+
+func (c FfiConverterTaxDifference) Lower(value TaxDifference) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxDifference](c, value)
+}
+
+func (c FfiConverterTaxDifference) LowerExternal(value TaxDifference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxDifference](c, value))
+}
+func (FfiConverterTaxDifference) Read(reader io.Reader) TaxDifference {
+	id := readInt32(reader)
+	return TaxDifference(id)
+}
+
+func (FfiConverterTaxDifference) Write(writer io.Writer, value TaxDifference) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerTaxDifference struct{}
+
+func (_ FfiDestroyerTaxDifference) Destroy(value TaxDifference) {
+}
+
+// Something that fits this chain where the payment asked for does not.
+type TaxFitOffer uint
+
+const (
+	// the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
+	TaxFitOfferWithoutHiddenFee TaxFitOffer = 1
+	// the same payment without its envelopes
+	TaxFitOfferWithoutEnvelope TaxFitOffer = 2
+	// the same payment without its sealed reference
+	TaxFitOfferWithoutReference TaxFitOffer = 3
+)
+
+type FfiConverterTaxFitOffer struct{}
+
+var FfiConverterTaxFitOfferINSTANCE = FfiConverterTaxFitOffer{}
+
+func (c FfiConverterTaxFitOffer) Lift(rb RustBufferI) TaxFitOffer {
+	return LiftFromRustBuffer[TaxFitOffer](c, rb)
+}
+
+func (c FfiConverterTaxFitOffer) Lower(value TaxFitOffer) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxFitOffer](c, value)
+}
+
+func (c FfiConverterTaxFitOffer) LowerExternal(value TaxFitOffer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxFitOffer](c, value))
+}
+func (FfiConverterTaxFitOffer) Read(reader io.Reader) TaxFitOffer {
+	id := readInt32(reader)
+	return TaxFitOffer(id)
+}
+
+func (FfiConverterTaxFitOffer) Write(writer io.Writer, value TaxFitOffer) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerTaxFitOffer struct{}
+
+func (_ FfiDestroyerTaxFitOffer) Destroy(value TaxFitOffer) {
+}
+
+// What the seller knows of the tax paid, in shielded units.
+type TaxKnown interface {
+	Destroy()
+}
+
+// an exact rate: the proof fixes the tax of the net opened
+type TaxKnownExact struct {
+	Tax uint64
+}
+
+func (e TaxKnownExact) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Tax)
+}
+
+// read by the seller's own opening
+type TaxKnownOpened struct {
+	Tax uint64
+}
+
+func (e TaxKnownOpened) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Tax)
+}
+
+// within these two, and no more is known: never the invoice's figure
+type TaxKnownBound struct {
+	Least uint64
+	Most  uint64
+}
+
+func (e TaxKnownBound) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Least)
+	FfiDestroyerUint64{}.Destroy(e.Most)
+}
+
+// the terms of the landing or the net were not read
+type TaxKnownUnknown struct {
+}
+
+func (e TaxKnownUnknown) Destroy() {
+}
+
+type FfiConverterTaxKnown struct{}
+
+var FfiConverterTaxKnownINSTANCE = FfiConverterTaxKnown{}
+
+func (c FfiConverterTaxKnown) Lift(rb RustBufferI) TaxKnown {
+	return LiftFromRustBuffer[TaxKnown](c, rb)
+}
+
+func (c FfiConverterTaxKnown) Lower(value TaxKnown) C.RustBuffer {
+	return LowerIntoRustBuffer[TaxKnown](c, value)
+}
+
+func (c FfiConverterTaxKnown) LowerExternal(value TaxKnown) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[TaxKnown](c, value))
+}
+func (FfiConverterTaxKnown) Read(reader io.Reader) TaxKnown {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return TaxKnownExact{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 2:
+		return TaxKnownOpened{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 3:
+		return TaxKnownBound{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 4:
+		return TaxKnownUnknown{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterTaxKnown.Read()", id))
+	}
+}
+
+func (FfiConverterTaxKnown) Write(writer io.Writer, value TaxKnown) {
+	switch variant_value := value.(type) {
+	case TaxKnownExact:
+		writeInt32(writer, 1)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Tax)
+	case TaxKnownOpened:
+		writeInt32(writer, 2)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Tax)
+	case TaxKnownBound:
+		writeInt32(writer, 3)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Least)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Most)
+	case TaxKnownUnknown:
+		writeInt32(writer, 4)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterTaxKnown.Write", value))
+	}
+}
+
+type FfiDestroyerTaxKnown struct{}
+
+func (_ FfiDestroyerTaxKnown) Destroy(value TaxKnown) {
+	value.Destroy()
+}
+
 // How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
 type Unlock interface {
 	Destroy()
@@ -38383,6 +41311,47 @@ func (_ FfiDestroyerOptionalGasSources) Destroy(value *GasSources) {
 	}
 }
 
+type FfiConverterOptionalInvoiceReference struct{}
+
+var FfiConverterOptionalInvoiceReferenceINSTANCE = FfiConverterOptionalInvoiceReference{}
+
+func (c FfiConverterOptionalInvoiceReference) Lift(rb RustBufferI) *InvoiceReference {
+	return LiftFromRustBuffer[*InvoiceReference](c, rb)
+}
+
+func (_ FfiConverterOptionalInvoiceReference) Read(reader io.Reader) *InvoiceReference {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterInvoiceReferenceINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalInvoiceReference) Lower(value *InvoiceReference) C.RustBuffer {
+	return LowerIntoRustBuffer[*InvoiceReference](c, value)
+}
+
+func (c FfiConverterOptionalInvoiceReference) LowerExternal(value *InvoiceReference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*InvoiceReference](c, value))
+}
+
+func (_ FfiConverterOptionalInvoiceReference) Write(writer io.Writer, value *InvoiceReference) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterInvoiceReferenceINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalInvoiceReference struct{}
+
+func (_ FfiDestroyerOptionalInvoiceReference) Destroy(value *InvoiceReference) {
+	if value != nil {
+		FfiDestroyerInvoiceReference{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalKdfParams struct{}
 
 var FfiConverterOptionalKdfParamsINSTANCE = FfiConverterOptionalKdfParams{}
@@ -38588,6 +41557,47 @@ func (_ FfiDestroyerOptionalMigratedSeeds) Destroy(value *MigratedSeeds) {
 	}
 }
 
+type FfiConverterOptionalPqzHiddenFee struct{}
+
+var FfiConverterOptionalPqzHiddenFeeINSTANCE = FfiConverterOptionalPqzHiddenFee{}
+
+func (c FfiConverterOptionalPqzHiddenFee) Lift(rb RustBufferI) *PqzHiddenFee {
+	return LiftFromRustBuffer[*PqzHiddenFee](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzHiddenFee) Read(reader io.Reader) *PqzHiddenFee {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzHiddenFeeINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzHiddenFee) Lower(value *PqzHiddenFee) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzHiddenFee](c, value)
+}
+
+func (c FfiConverterOptionalPqzHiddenFee) LowerExternal(value *PqzHiddenFee) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzHiddenFee](c, value))
+}
+
+func (_ FfiConverterOptionalPqzHiddenFee) Write(writer io.Writer, value *PqzHiddenFee) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzHiddenFeeINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzHiddenFee struct{}
+
+func (_ FfiDestroyerOptionalPqzHiddenFee) Destroy(value *PqzHiddenFee) {
+	if value != nil {
+		FfiDestroyerPqzHiddenFee{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalRegistrationGas struct{}
 
 var FfiConverterOptionalRegistrationGasINSTANCE = FfiConverterOptionalRegistrationGas{}
@@ -38667,6 +41677,129 @@ type FfiDestroyerOptionalStoredItem struct{}
 func (_ FfiDestroyerOptionalStoredItem) Destroy(value *StoredItem) {
 	if value != nil {
 		FfiDestroyerStoredItem{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalTaxClassView struct{}
+
+var FfiConverterOptionalTaxClassViewINSTANCE = FfiConverterOptionalTaxClassView{}
+
+func (c FfiConverterOptionalTaxClassView) Lift(rb RustBufferI) *TaxClassView {
+	return LiftFromRustBuffer[*TaxClassView](c, rb)
+}
+
+func (_ FfiConverterOptionalTaxClassView) Read(reader io.Reader) *TaxClassView {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTaxClassViewINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTaxClassView) Lower(value *TaxClassView) C.RustBuffer {
+	return LowerIntoRustBuffer[*TaxClassView](c, value)
+}
+
+func (c FfiConverterOptionalTaxClassView) LowerExternal(value *TaxClassView) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*TaxClassView](c, value))
+}
+
+func (_ FfiConverterOptionalTaxClassView) Write(writer io.Writer, value *TaxClassView) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTaxClassViewINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTaxClassView struct{}
+
+func (_ FfiDestroyerOptionalTaxClassView) Destroy(value *TaxClassView) {
+	if value != nil {
+		FfiDestroyerTaxClassView{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalTaxFit struct{}
+
+var FfiConverterOptionalTaxFitINSTANCE = FfiConverterOptionalTaxFit{}
+
+func (c FfiConverterOptionalTaxFit) Lift(rb RustBufferI) *TaxFit {
+	return LiftFromRustBuffer[*TaxFit](c, rb)
+}
+
+func (_ FfiConverterOptionalTaxFit) Read(reader io.Reader) *TaxFit {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTaxFitINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTaxFit) Lower(value *TaxFit) C.RustBuffer {
+	return LowerIntoRustBuffer[*TaxFit](c, value)
+}
+
+func (c FfiConverterOptionalTaxFit) LowerExternal(value *TaxFit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*TaxFit](c, value))
+}
+
+func (_ FfiConverterOptionalTaxFit) Write(writer io.Writer, value *TaxFit) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTaxFitINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTaxFit struct{}
+
+func (_ FfiDestroyerOptionalTaxFit) Destroy(value *TaxFit) {
+	if value != nil {
+		FfiDestroyerTaxFit{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalTaxOpened struct{}
+
+var FfiConverterOptionalTaxOpenedINSTANCE = FfiConverterOptionalTaxOpened{}
+
+func (c FfiConverterOptionalTaxOpened) Lift(rb RustBufferI) *TaxOpened {
+	return LiftFromRustBuffer[*TaxOpened](c, rb)
+}
+
+func (_ FfiConverterOptionalTaxOpened) Read(reader io.Reader) *TaxOpened {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTaxOpenedINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTaxOpened) Lower(value *TaxOpened) C.RustBuffer {
+	return LowerIntoRustBuffer[*TaxOpened](c, value)
+}
+
+func (c FfiConverterOptionalTaxOpened) LowerExternal(value *TaxOpened) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*TaxOpened](c, value))
+}
+
+func (_ FfiConverterOptionalTaxOpened) Write(writer io.Writer, value *TaxOpened) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTaxOpenedINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTaxOpened struct{}
+
+func (_ FfiDestroyerOptionalTaxOpened) Destroy(value *TaxOpened) {
+	if value != nil {
+		FfiDestroyerTaxOpened{}.Destroy(*value)
 	}
 }
 
@@ -38995,6 +42128,47 @@ type FfiDestroyerOptionalProfileUnlock struct{}
 func (_ FfiDestroyerOptionalProfileUnlock) Destroy(value *ProfileUnlock) {
 	if value != nil {
 		FfiDestroyerProfileUnlock{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalTaxChoice struct{}
+
+var FfiConverterOptionalTaxChoiceINSTANCE = FfiConverterOptionalTaxChoice{}
+
+func (c FfiConverterOptionalTaxChoice) Lift(rb RustBufferI) *TaxChoice {
+	return LiftFromRustBuffer[*TaxChoice](c, rb)
+}
+
+func (_ FfiConverterOptionalTaxChoice) Read(reader io.Reader) *TaxChoice {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTaxChoiceINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTaxChoice) Lower(value *TaxChoice) C.RustBuffer {
+	return LowerIntoRustBuffer[*TaxChoice](c, value)
+}
+
+func (c FfiConverterOptionalTaxChoice) LowerExternal(value *TaxChoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*TaxChoice](c, value))
+}
+
+func (_ FfiConverterOptionalTaxChoice) Write(writer io.Writer, value *TaxChoice) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTaxChoiceINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTaxChoice struct{}
+
+func (_ FfiDestroyerOptionalTaxChoice) Destroy(value *TaxChoice) {
+	if value != nil {
+		FfiDestroyerTaxChoice{}.Destroy(*value)
 	}
 }
 
@@ -40390,6 +43564,53 @@ func (FfiDestroyerSequencePqzLeg) Destroy(sequence []PqzLeg) {
 	}
 }
 
+type FfiConverterSequencePqzTaxChange struct{}
+
+var FfiConverterSequencePqzTaxChangeINSTANCE = FfiConverterSequencePqzTaxChange{}
+
+func (c FfiConverterSequencePqzTaxChange) Lift(rb RustBufferI) []PqzTaxChange {
+	return LiftFromRustBuffer[[]PqzTaxChange](c, rb)
+}
+
+func (c FfiConverterSequencePqzTaxChange) Read(reader io.Reader) []PqzTaxChange {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzTaxChange, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzTaxChangeINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzTaxChange) Lower(value []PqzTaxChange) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzTaxChange](c, value)
+}
+
+func (c FfiConverterSequencePqzTaxChange) LowerExternal(value []PqzTaxChange) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzTaxChange](c, value))
+}
+
+func (c FfiConverterSequencePqzTaxChange) Write(writer io.Writer, value []PqzTaxChange) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzTaxChange is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzTaxChangeINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzTaxChange struct{}
+
+func (FfiDestroyerSequencePqzTaxChange) Destroy(sequence []PqzTaxChange) {
+	for _, value := range sequence {
+		FfiDestroyerPqzTaxChange{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequencePublicWrapFacts struct{}
 
 var FfiConverterSequencePublicWrapFactsINSTANCE = FfiConverterSequencePublicWrapFacts{}
@@ -40622,6 +43843,100 @@ type FfiDestroyerSequenceStepGas struct{}
 func (FfiDestroyerSequenceStepGas) Destroy(sequence []StepGas) {
 	for _, value := range sequence {
 		FfiDestroyerStepGas{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceTaxClassView struct{}
+
+var FfiConverterSequenceTaxClassViewINSTANCE = FfiConverterSequenceTaxClassView{}
+
+func (c FfiConverterSequenceTaxClassView) Lift(rb RustBufferI) []TaxClassView {
+	return LiftFromRustBuffer[[]TaxClassView](c, rb)
+}
+
+func (c FfiConverterSequenceTaxClassView) Read(reader io.Reader) []TaxClassView {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]TaxClassView, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTaxClassViewINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTaxClassView) Lower(value []TaxClassView) C.RustBuffer {
+	return LowerIntoRustBuffer[[]TaxClassView](c, value)
+}
+
+func (c FfiConverterSequenceTaxClassView) LowerExternal(value []TaxClassView) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]TaxClassView](c, value))
+}
+
+func (c FfiConverterSequenceTaxClassView) Write(writer io.Writer, value []TaxClassView) {
+	if len(value) > math.MaxInt32 {
+		panic("[]TaxClassView is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTaxClassViewINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTaxClassView struct{}
+
+func (FfiDestroyerSequenceTaxClassView) Destroy(sequence []TaxClassView) {
+	for _, value := range sequence {
+		FfiDestroyerTaxClassView{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceTaxReceived struct{}
+
+var FfiConverterSequenceTaxReceivedINSTANCE = FfiConverterSequenceTaxReceived{}
+
+func (c FfiConverterSequenceTaxReceived) Lift(rb RustBufferI) []TaxReceived {
+	return LiftFromRustBuffer[[]TaxReceived](c, rb)
+}
+
+func (c FfiConverterSequenceTaxReceived) Read(reader io.Reader) []TaxReceived {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]TaxReceived, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTaxReceivedINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTaxReceived) Lower(value []TaxReceived) C.RustBuffer {
+	return LowerIntoRustBuffer[[]TaxReceived](c, value)
+}
+
+func (c FfiConverterSequenceTaxReceived) LowerExternal(value []TaxReceived) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]TaxReceived](c, value))
+}
+
+func (c FfiConverterSequenceTaxReceived) Write(writer io.Writer, value []TaxReceived) {
+	if len(value) > math.MaxInt32 {
+		panic("[]TaxReceived is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTaxReceivedINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTaxReceived struct{}
+
+func (FfiDestroyerSequenceTaxReceived) Destroy(sequence []TaxReceived) {
+	for _, value := range sequence {
+		FfiDestroyerTaxReceived{}.Destroy(value)
 	}
 }
 
@@ -40998,6 +44313,100 @@ type FfiDestroyerSequencePublicWrapWarning struct{}
 func (FfiDestroyerSequencePublicWrapWarning) Destroy(sequence []PublicWrapWarning) {
 	for _, value := range sequence {
 		FfiDestroyerPublicWrapWarning{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceTaxDifference struct{}
+
+var FfiConverterSequenceTaxDifferenceINSTANCE = FfiConverterSequenceTaxDifference{}
+
+func (c FfiConverterSequenceTaxDifference) Lift(rb RustBufferI) []TaxDifference {
+	return LiftFromRustBuffer[[]TaxDifference](c, rb)
+}
+
+func (c FfiConverterSequenceTaxDifference) Read(reader io.Reader) []TaxDifference {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]TaxDifference, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTaxDifferenceINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTaxDifference) Lower(value []TaxDifference) C.RustBuffer {
+	return LowerIntoRustBuffer[[]TaxDifference](c, value)
+}
+
+func (c FfiConverterSequenceTaxDifference) LowerExternal(value []TaxDifference) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]TaxDifference](c, value))
+}
+
+func (c FfiConverterSequenceTaxDifference) Write(writer io.Writer, value []TaxDifference) {
+	if len(value) > math.MaxInt32 {
+		panic("[]TaxDifference is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTaxDifferenceINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTaxDifference struct{}
+
+func (FfiDestroyerSequenceTaxDifference) Destroy(sequence []TaxDifference) {
+	for _, value := range sequence {
+		FfiDestroyerTaxDifference{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceTaxFitOffer struct{}
+
+var FfiConverterSequenceTaxFitOfferINSTANCE = FfiConverterSequenceTaxFitOffer{}
+
+func (c FfiConverterSequenceTaxFitOffer) Lift(rb RustBufferI) []TaxFitOffer {
+	return LiftFromRustBuffer[[]TaxFitOffer](c, rb)
+}
+
+func (c FfiConverterSequenceTaxFitOffer) Read(reader io.Reader) []TaxFitOffer {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]TaxFitOffer, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterTaxFitOfferINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceTaxFitOffer) Lower(value []TaxFitOffer) C.RustBuffer {
+	return LowerIntoRustBuffer[[]TaxFitOffer](c, value)
+}
+
+func (c FfiConverterSequenceTaxFitOffer) LowerExternal(value []TaxFitOffer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]TaxFitOffer](c, value))
+}
+
+func (c FfiConverterSequenceTaxFitOffer) Write(writer io.Writer, value []TaxFitOffer) {
+	if len(value) > math.MaxInt32 {
+		panic("[]TaxFitOffer is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterTaxFitOfferINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceTaxFitOffer struct{}
+
+func (FfiDestroyerSequenceTaxFitOffer) Destroy(sequence []TaxFitOffer) {
+	for _, value := range sequence {
+		FfiDestroyerTaxFitOffer{}.Destroy(value)
 	}
 }
 

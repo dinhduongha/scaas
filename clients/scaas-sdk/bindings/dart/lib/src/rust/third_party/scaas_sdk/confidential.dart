@@ -13,8 +13,14 @@ import 'error.dart';
 import 'op.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
+import 'tax.dart';
+import 'tax/fit.dart';
+import 'tax/invoice.dart';
+import 'tax/seller.dart';
 import 'wallet.dart';
+part 'confidential.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
@@ -32,6 +38,48 @@ abstract class Confidential implements RustOpaqueInterface {
   /// ignored. The codes of [`Self::pqz_balance`]; `Argument`: more than 64 versions.
   Future<PqzBalanceAll> pqzBalanceAll({required PqzBalanceRequest r});
 
+  /// What a seller's invoice offers a buyer on its token now: the classes it can be paid in, whether an untaxed payment is a
+  /// choice, the price and whether it may be edited. Nothing is chosen. The invoice's refusals; `TokenUncatalogued`; the
+  /// pool's codes.
+  Future<InvoiceOffer> pqzInvoiceOffer({
+    required String chain,
+    required String buyer,
+    required TaxInvoice invoice,
+  });
+
+  /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
+  /// now on. `Argument`: nothing waits, or another read does.
+  Future<void> pqzTaxConfirm({
+    required String payment,
+    required String confirm,
+  });
+
+  /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
+  /// of its form. Reads as [`Self::prepare_pqz_tax_payment`] does, proves and keeps nothing.
+  Future<TaxFit?> pqzTaxFit({required PqzTaxPayment r});
+
+  /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain, at most 256: each with its
+  /// class, the tax words of its landing where the landed call is found, and the reference out of the seller's envelope. The
+  /// pool's codes; `Argument`: a range above 10,000 blocks.
+  Future<List<TaxReceived>> pqzTaxReceived({required PqzTaxReceivedRequest r});
+
+  /// Reads anew what the taxed payment `payment` is built from, after a refusal that named a changed value, after a landed
+  /// state showed one, or for a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of
+  /// the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
+  /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+  Future<PqzTaxReread> pqzTaxReread({
+    required String payment,
+    String? feePayee,
+  });
+
+  /// `received` against the seller's `invoice`, with what its key opened of it (`None`: the net is then not compared, and the
+  /// payment is not reported as paid). Asks nothing.
+  Future<TaxSellerMatch> pqzTaxSellerMatch({
+    required TaxReceived received,
+    required TaxInvoice invoice,
+    TaxOpened? opened,
+  });
+
   /// Prepares `UAPrepareAcc` (`value`: the `half`).
   Future<ArcPrepared> preparePqzPrepareAcc({required PqzAccountOp r});
 
@@ -40,6 +88,15 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
+
+  /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
+  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named a value that is no longer the record's, a new
+  /// read waits for the person, or the relayer's account is not in the record: [`Self::pqz_tax_reread`] first.
+  /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
+  /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
+  /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
+  /// off-chain verifier.
+  Future<ArcPrepared> preparePqzTaxPayment({required PqzTaxPayment r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
@@ -331,6 +388,26 @@ class PqzBalanceRequest {
           keyVersion == other.keyVersion;
 }
 
+/// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+/// units. An amount of 0 is no fee, and the payment carries none.
+class PqzHiddenFee {
+  final String payee;
+  final String amount;
+
+  const PqzHiddenFee({required this.payee, required this.amount});
+
+  @override
+  int get hashCode => payee.hashCode ^ amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzHiddenFee &&
+          runtimeType == other.runtimeType &&
+          payee == other.payee &&
+          amount == other.amount;
+}
+
 /// One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
 class PqzLeg {
   final String toUa;
@@ -392,6 +469,247 @@ class PqzShield {
           toUa == other.toUa &&
           amount == other.amount &&
           envelope == other.envelope;
+}
+
+/// One value of a payment's build read that is no longer what it was.
+class PqzTaxChange {
+  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `key <ua>`, `payment key <ua>`
+  final String item;
+
+  /// `-`: not held before
+  final String was;
+  final String now;
+
+  const PqzTaxChange({
+    required this.item,
+    required this.was,
+    required this.now,
+  });
+
+  @override
+  int get hashCode => item.hashCode ^ was.hashCode ^ now.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxChange &&
+          runtimeType == other.runtimeType &&
+          item == other.item &&
+          was == other.was &&
+          now == other.now;
+}
+
+@freezed
+sealed class PqzTaxPay with _$PqzTaxPay {
+  const PqzTaxPay._();
+
+  /// the caller's own amounts, in shielded units (decimal), in tax class `class`
+  const factory PqzTaxPay.amounts({
+    required String payee,
+    required String net,
+    required String tax,
+    required int class_,
+  }) = PqzTaxPay_Amounts;
+
+  /// a seller's invoice and what the buyer chose of it
+  const factory PqzTaxPay.invoice({
+    required TaxInvoice invoice,
+    required InvoiceChoice choice,
+  }) = PqzTaxPay_Invoice;
+}
+
+/// A taxed confidential payment from the holder's account (the UA key `signer`, PQZ key version `key_version`).
+class PqzTaxPayment {
+  final KeyRef signer;
+  final String chain;
+  final String token;
+  final String batch;
+  final BigInt keyVersion;
+
+  /// the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+  final String payment;
+  final PqzTaxPay pay;
+  final PqzHiddenFee? hiddenFee;
+
+  /// give the auditor its copy where the token leaves it to the payer
+  final bool audited;
+  final PqzTaxReference reference;
+  final BigInt validUntilBlock;
+  final Envelope envelope;
+
+  /// other accounts to ask about in the same read, so the node cannot tell which of them is paid; nothing of them is kept
+  final List<String> readWith;
+
+  /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+  final bool readAgreed;
+
+  /// the person saw that this reference, or this payment, is already paid and goes on
+  final bool paidConfirmed;
+
+  const PqzTaxPayment({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.batch,
+    required this.keyVersion,
+    required this.payment,
+    required this.pay,
+    this.hiddenFee,
+    required this.audited,
+    required this.reference,
+    required this.validUntilBlock,
+    required this.envelope,
+    required this.readWith,
+    required this.readAgreed,
+    required this.paidConfirmed,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      batch.hashCode ^
+      keyVersion.hashCode ^
+      payment.hashCode ^
+      pay.hashCode ^
+      hiddenFee.hashCode ^
+      audited.hashCode ^
+      reference.hashCode ^
+      validUntilBlock.hashCode ^
+      envelope.hashCode ^
+      readWith.hashCode ^
+      readAgreed.hashCode ^
+      paidConfirmed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxPayment &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          batch == other.batch &&
+          keyVersion == other.keyVersion &&
+          payment == other.payment &&
+          pay == other.pay &&
+          hiddenFee == other.hiddenFee &&
+          audited == other.audited &&
+          reference == other.reference &&
+          validUntilBlock == other.validUntilBlock &&
+          envelope == other.envelope &&
+          readWith == other.readWith &&
+          readAgreed == other.readAgreed &&
+          paidConfirmed == other.paidConfirmed;
+}
+
+/// The seller's incoming taxed payments between two blocks.
+class PqzTaxReceivedRequest {
+  /// the seller's UA key
+  final KeyRef signer;
+  final String chain;
+  final String token;
+  final BigInt fromBlock;
+
+  /// `None`: the final block; at most 10,000 blocks from `from_block`
+  final BigInt? toBlock;
+
+  const PqzTaxReceivedRequest({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.fromBlock,
+    this.toBlock,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      fromBlock.hashCode ^
+      toBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxReceivedRequest &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          fromBlock == other.fromBlock &&
+          toBlock == other.toBlock;
+}
+
+/// The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
+/// `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+class PqzTaxReference {
+  /// `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+  final String? payNo;
+  final PqzTaxSeal seal;
+
+  /// no reference at all, which the chain shows as such
+  final bool without;
+
+  const PqzTaxReference({
+    this.payNo,
+    required this.seal,
+    required this.without,
+  });
+
+  static Future<PqzTaxReference> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialPqzTaxReferenceDefault();
+
+  @override
+  int get hashCode => payNo.hashCode ^ seal.hashCode ^ without.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxReference &&
+          runtimeType == other.runtimeType &&
+          payNo == other.payNo &&
+          seal == other.seal &&
+          without == other.without;
+}
+
+/// A new build read of a payment: what changed, and the word that confirms it.
+class PqzTaxReread {
+  /// empty: nothing changed, and there is nothing to confirm
+  final List<PqzTaxChange> changes;
+
+  /// what [`super::Confidential::pqz_tax_confirm`] takes once the person has seen `changes`
+  final String confirm;
+
+  const PqzTaxReread({required this.changes, required this.confirm});
+
+  @override
+  int get hashCode => changes.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxReread &&
+          runtimeType == other.runtimeType &&
+          changes == other.changes &&
+          confirm == other.confirm;
+}
+
+/// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+enum PqzTaxSeal {
+  /// not carried: the buyer hands `payNo` and the salt to the seller
+  handedOver,
+
+  /// in an envelope to the payee
+  payee,
+
+  /// in an envelope to the payee and one to its tax account
+  payeeAndTaxAccount;
+
+  static Future<PqzTaxSeal> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialPqzTaxSealDefault();
 }
 
 /// `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
