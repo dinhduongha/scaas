@@ -10,8 +10,8 @@
 /// Zether anonymity L4: the pool's calls into `scaas-ua`
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool;
-/// Zether anonymity L4 Task 8: `NAMED_ASP` lists
-#[cfg(feature = "zether-anon")]
+/// `NAMED_ASP` lists: Zether anonymity L4 Task 8, and a label's state over the window for both pools
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
 mod pool_asp;
 /// Zether anonymity L4 Task 27: the auditor's scan
 #[cfg(feature = "zether-anon")]
@@ -72,6 +72,11 @@ pub(crate) mod pqz;
 mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::scan::{
+    PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
+    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
+};
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "zether")]

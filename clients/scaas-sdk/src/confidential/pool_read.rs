@@ -28,6 +28,7 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use crate::line::{each, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
@@ -87,31 +88,6 @@ const RAGEQUIT_CREATOR: u64 = 1;
 /// requests (a public deposit) to about 60 (a hidden one, its entry in words), so a run is at most about 2^15 of them, in
 /// about 2^10 round trips at [`AHEAD`]: a count of leaves and never a time, so that every node ends a run at one leaf.
 pub(crate) const RUN: u64 = 1 << 9;
-/// The records a read asks for at once.
-const AHEAD: usize = 32;
-
-/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
-/// answers changes nothing that is asked.
-async fn each<X, T, F>(
-    items: impl IntoIterator<Item = X>,
-    f: impl Fn(X) -> F,
-) -> Result<Vec<T>, ReadError>
-where
-    F: std::future::Future<Output = Result<T, ReadError>>,
-{
-    let mut items = items.into_iter();
-    let mut out = vec![];
-    loop {
-        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
-        if group.is_empty() {
-            return Ok(out);
-        }
-        for one in scaas_rpc::join_all(group).await {
-            out.push(one?);
-        }
-    }
-}
-
 /// The positions from `at` that a read asks for together, below `end`.
 fn group(at: u64, end: u64) -> std::ops::Range<u64> {
     at..end.min(at.saturating_add(AHEAD as u64))

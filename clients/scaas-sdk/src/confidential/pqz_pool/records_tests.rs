@@ -5,12 +5,13 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::super::fixture::{vectors, watched, CHAIN, TOKEN};
 use super::*;
+use crate::confidential::pool_shelf::names;
 use crate::confidential::pool_shelf::testing::{holds, open as sdk_over, sec, Recording, PASS};
-use crate::confidential::pool_shelf::{commit, names, stored, Commit};
 use crate::vault::{ImportWords, OpenSeed, Unlock};
 use crate::Sdk;
 use scaas_ua::facade::pqz_pool::{POOL_ENTRY_HEAD, POOL_ENTRY_IMPORTED, POOL_ENTRY_REOPENABLE};
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -213,61 +214,15 @@ async fn families_never_share_an_index() {
     assert_ne!(ours.index.trim_start_matches('q'), theirs.index);
 }
 
-/// More entries than one command takes: the first and the last read back after a reopening; a call is handed only those at
-/// the identities it asks, at most the facade's count, the rest by a further call; one marked unused only on request.
-#[tokio::test(flavor = "multi_thread")]
-async fn only_requested_entries_per_call() {
-    let store = Arc::new(Recording::default());
-    let (sdk, seed) = with_seed(store.clone()).await;
-    let n = POOL_SCAN_MAX as u32 + 20;
-    let staged: Vec<(Name, String)> = (0..n)
-        .map(|i| (entry(Id::Leaf(i), POOL_ENTRY_REOPENABLE), format!("e{i}")))
-        .chain([(entry(Id::Deposit(3), POOL_ENTRY_IMPORTED), "d3".into())])
-        .collect();
-    let at = shelf(&sdk, &seed, &pool_scope());
-    let c = Commit {
-        tier: "spend",
-        base: stored(&at).await.unwrap().base,
-        staged: &staged,
-        removed: &[],
-        next: "a checkpoint",
-    };
-    commit(&at, c).await.unwrap();
-    drop(at);
-    drop(sdk);
-    let sdk = again(store, &seed).await;
-    let at = shelf(&sdk, &seed, &pool_scope());
-    let of = stored(&at).await.unwrap();
-    assert_eq!(of.checkpoint("spend"), Some("a checkpoint"));
-    for (n, v) in [&staged[0], &staged[n as usize - 1]] {
-        assert_eq!(of.get(n).await.unwrap().as_ref(), Some(v));
-    }
-    let ask = |l: &[Id]| l.iter().copied().collect::<BTreeSet<Id>>();
-    // the leaf 3 and the deposit 3 are two
-    let one = select(&of, &ask(&[Id::Leaf(3)]), false, None)
-        .await
-        .unwrap();
-    assert_eq!(one.entries, vec![staged[3].clone()]);
-    assert_eq!(one.next, None);
-    let leaves: Vec<Id> = (0..n).map(Id::Leaf).collect();
-    let first = select(&of, &ask(&leaves), false, None).await.unwrap();
-    assert_eq!(first.entries.len(), POOL_SCAN_MAX);
-    let rest = select(&of, &ask(&leaves), false, first.next.as_ref())
-        .await
-        .unwrap();
-    let got: BTreeSet<_> = first.entries.iter().chain(&rest.entries).cloned().collect();
-    assert_eq!(rest.next, None);
-    assert_eq!(got, staged[..n as usize].iter().cloned().collect());
-    let gone = Name::Unused {
-        of: Id::Deposit(3),
-        mark: POOL_ENTRY_IMPORTED,
-    };
-    put(&at, &gone, "").await.unwrap();
-    let of = stored(&at).await.unwrap();
-    for (unused, n) in [(false, 0), (true, 1)] {
-        let s = select(&of, &ask(&[Id::Deposit(3)]), unused, None).await;
-        assert_eq!(s.unwrap().entries.len(), n, "unused asked: {unused}");
-    }
+/// The records of the UA as a whole, and no others, are sealed under no pool (PQP-0117): one found under each of the UA's pools.
+#[test]
+fn records_of_the_ua() {
+    let of_the_ua: Vec<Kind> = Kind::ALL.into_iter().filter(|k| k.of_the_ua()).collect();
+    use Kind::*;
+    assert_eq!(
+        of_the_ua,
+        [Dedications, Attestation, ViewCheck, OwedStep, Payment]
+    );
 }
 
 /// CLI-SDK-0004: what a hidden set keeps rests in its session alone: no write while it keeps every kind, none at its lock, the
@@ -305,7 +260,7 @@ async fn hidden_set_keeps_in_the_session_alone() {
     assert!(names(&at).await.unwrap().is_empty());
     let before = writes();
     let at = shelf(&sdk, &seed, &pool_scope());
-    keep(&at, &handle(&sdk, &seed), &POOL, (Kind::Line, "h"), &1)
+    keep(&at, &handle(&sdk, &seed), &POOL, (Kind::Issued, "h"), &1)
         .await
         .unwrap();
     assert!(writes() > before);
@@ -318,20 +273,20 @@ fn names_read_back() {
     let all = [
         entry(Id::Deposit(u64::MAX), 1),
         entry(Id::Leaf(u32::MAX), 4),
-        Name::Unused {
-            of: Id::Leaf(0),
-            mark: 2,
-        },
-        record(Kind::Line, "l-7"),
+        Name::Used { version: 7, k: 9 },
+        record(Kind::Issued, "7-9"),
         Name::AspList {
             root: [3; 64],
             hash: [4; 32],
         },
-        Name::Excluded(hash.clone()),
-        Name::Key(hash.clone()),
+        Name::State(hash.clone()),
+        Name::Key {
+            ua: [9; 32],
+            version: 9,
+            hash: hash.clone(),
+        },
         Name::Code {
-            of: List::Deposits,
-            position: 9,
+            ptr: [9; 20],
             hash: hash.clone(),
         },
     ];
@@ -353,6 +308,6 @@ fn names_read_back() {
     ] {
         assert_eq!(Name::parse(s), None, "{s}");
     }
-    assert!(record(Kind::Line, "a.b").text().is_err());
+    assert!(record(Kind::Issued, "a.b").text().is_err());
     assert_eq!(hashed("INV-1").len(), 64, "a payment's id");
 }

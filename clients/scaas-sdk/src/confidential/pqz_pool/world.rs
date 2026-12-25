@@ -1,0 +1,849 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! A PQZ pool on fake nodes, for the scan's tests and the operations' (feature `vectors`): the scripted lines of `ua-rs`'s own
+//! recovery tests (`clients/ua-rs/tests/support`) as the views, storage words and codes a node answers, each node with its own
+//! state, its own faults and a log of what it was asked. UNAUDITED.
+#![allow(
+    dead_code,
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::arithmetic_side_effects
+)]
+
+#[allow(clippy::duplicate_mod)]
+#[path = "../../../tests/common/fake_chain.rs"]
+pub(super) mod fake_chain;
+
+use super::pages::abi::*;
+use super::pages::{el, sink_slot, El};
+use super::scan::{PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest};
+use crate::confidential::pqz::ns;
+use crate::confidential::words::{rec_slot, W};
+use crate::vault::store::{SecureStore, StoreError, StoreLock, StorePolicy, StoredItem};
+use crate::vault::{ImportWords, MemoryStore, Unlock};
+use crate::*;
+use alloy::hex;
+use alloy::primitives::{Address, B256, U256};
+use alloy::sol_types::SolCall;
+use fake_chain::{block, fake, serve, uid, Fake, CHAIN_ID};
+use scaas_rpc::{Class, Policy};
+use scaas_ua::facade::pqz_ffi::pool::hash as ph;
+use scaas_ua::facade::pqz_pool::{
+    Elem, Line, MemoId, Out, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolFull,
+    PqzPoolIssueRead, PqzPoolNote, PqzPoolOwnDeposit, PqzPoolPages, PqzPoolRequest,
+    PqzPoolRequestOrigin, PqzPoolSpend, PqzPoolSpendWords, PqzPoolToken, Spent,
+};
+use scaas_ua::facade::{pqz_ffi, pqz_pool::PqzPoolHandles};
+use scaas_ua::factory::{clone_runtime, ChainEnv};
+use scaas_ua::wallet::{SecretBytes, Wallet};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+
+pub(super) const OWNER: &str =
+    "legal winner thank year wave sausage worth useful legal winner thank yellow";
+pub(super) const OWNER_UA: W = [0x51; 32];
+const PASS: &str = "river-otter-7 ünï";
+pub(super) const REG: Address = Address::repeat_byte(0xe0);
+pub(super) const FACTORY: Address = Address::repeat_byte(0xf0);
+pub(super) const TOKEN: Address = Address::repeat_byte(0xc2);
+/// The other party of a deposit or a payout.
+pub(super) const OTHER: W = [0x99; 32];
+
+pub(super) fn wallet(words: &str) -> Wallet {
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    Wallet::from_mnemonic(words, "").unwrap()
+}
+
+include!("../../../../ua-rs/tests/support/pool_history.rs");
+include!("../../../../ua-rs/tests/support/pool_lines.rs");
+
+pub(super) fn digest(e: &Elem) -> PqzPoolDigest {
+    let w = |a: &[u64]| {
+        let b: Vec<u8> = a.iter().flat_map(|x| x.to_be_bytes()).collect();
+        U256::from_be_slice(&b)
+    };
+    PqzPoolDigest {
+        w0: w(&e[..4]),
+        w1: w(&e[4..]),
+    }
+}
+
+/// What a node answers of the pool.
+#[derive(Clone, Default)]
+pub(super) struct Served {
+    pub creator: bool,
+    /// `associationMode` and the form of its tree
+    pub association: u8,
+    pub step: u8,
+    pub leaves: Vec<PqzPoolDigest>,
+    pub deposits: Vec<PqzPoolDepositRecord>,
+    pub completions: Vec<u64>,
+    pub deliveries: Vec<PqzPoolDeliveryRecord>,
+    pub spends: Vec<PqzPoolSpendRecord>,
+    /// the reader's payment KEM versions
+    pub kems: Vec<(u64, W)>,
+    pub epoch: u64,
+    /// the ASP's posts, oldest first, and those only the head has
+    pub asp: Vec<El>,
+    pub asp_head: Vec<El>,
+    /// the root it names that is not its own: 1 the notes', 2 the association's
+    pub false_root: u8,
+    /// the spend log's pages lack their last record
+    pub short: bool,
+    /// the calls it answers before it serves no state, and whether it serves none
+    pub left: Option<usize>,
+    /// the blocks whose hash it names otherwise
+    pub reorged: BTreeSet<u64>,
+    /// the length of every blob's code; none: one byte
+    pub blob: Option<usize>,
+    /// the block of every state request
+    pub blocks: BTreeSet<u64>,
+}
+
+pub(super) type Log = Arc<Mutex<Vec<String>>>;
+pub(super) type Shared = Arc<Mutex<Served>>;
+
+/// A node over `s`: its chain, URL and log.
+#[derive(Clone)]
+pub(super) struct Node {
+    pub c: Fake,
+    pub url: String,
+    pub s: Shared,
+    pub log: Log,
+}
+
+pub(super) fn low(a: Address) -> String {
+    format!("{a:#x}")
+}
+
+fn token() -> PqzPoolToken {
+    PqzPoolToken {
+        chain_uid: hex::decode(uid()).unwrap().try_into().unwrap(),
+        token: TOKEN.into_array(),
+        set: ph::PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(),
+        matrix: ph::PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    }
+}
+
+pub(super) fn token_words() -> Value {
+    let t = token();
+    json!({"chainUid": hex::encode_prefixed(t.chain_uid), "token": low(TOKEN), "set": pqz_ffi::stmt::SET, "hashMatrix": 0,
+        "poolPsid": hex::encode_prefixed(t.pool_psid)})
+}
+
+fn free(cmd: &str, body: Value) -> Value {
+    super::door::free(cmd, &body, &PqzPoolHandles::default()).unwrap()
+}
+
+fn root_of(a: &Value) -> PqzPoolDigest {
+    let b = hex::decode(a["root"].as_str().unwrap()).unwrap();
+    PqzPoolDigest {
+        w0: U256::from_be_slice(&b[..32]),
+        w1: U256::from_be_slice(&b[32..]),
+    }
+}
+
+impl Served {
+    fn root(&self) -> PqzPoolDigest {
+        let l: Vec<String> = self
+            .leaves
+            .iter()
+            .map(|d| hex::encode_prefixed(el(d)))
+            .collect();
+        let pages: Vec<&[String]> = l.chunks(100).collect();
+        root_of(&free(
+            "poolLeafTree",
+            json!({"token": token_words(), "pages": pages}),
+        ))
+    }
+    /// The association tree's root by the token's own step (PQP-0014), its completions with it.
+    fn assoc(&self) -> PqzPoolDigest {
+        let public = |d: &PqzPoolDepositRecord| self.step == 1 || d.source == 2;
+        let l: Vec<Value> = self
+            .deposits
+            .iter()
+            .map(|d| json!({"public": public(d), "excluded": d.excluded}))
+            .collect();
+        let pages: Vec<&[Value]> = l.chunks(100).collect();
+        let done: Vec<Value> = match self.step {
+            1 => vec![],
+            _ => self
+                .completions
+                .iter()
+                .map(|n| json!({"depositNo": n, "excluded": self.deposits[*n as usize].excluded}))
+                .collect(),
+        };
+        let b =
+            json!({"token": token_words(), "step": self.step, "pages": pages, "completions": done});
+        root_of(&free("poolAssociationTree", b))
+    }
+    fn view(&self, d: &[u8], head: bool, note: &dyn Fn(String)) -> Option<Vec<u8>> {
+        let ring = |l: &[PqzPoolDigest]| {
+            let mut r: [PqzPoolDigest; 30] = Default::default();
+            for (i, x) in l.iter().enumerate() {
+                r[i % 30] = x.clone();
+            }
+            r
+        };
+        let run = |what: &str, from: u64, n: u64, len: usize| {
+            if n != 0 {
+                note(format!("{what} {from}+{n}"));
+            }
+            let from = from as usize;
+            from.min(len)..(from + n as usize).min(len)
+        };
+        let sel: [u8; 4] = d[..4].try_into().unwrap();
+        Some(match sel {
+            poolOnCall::SELECTOR => poolOnCall::abi_encode_returns(&true),
+            poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
+                ragequitMode: if self.creator { 1 } else { 2 },
+                associationMode: self.association,
+                ..Default::default()
+            }),
+            poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
+            poolAssocStepCall::SELECTOR => poolAssocStepCall::abi_encode_returns(&self.step),
+            poolRootsCall::SELECTOR => {
+                let mut r = self.root();
+                if self.false_root == 1 {
+                    r.w1 = U256::from(5);
+                }
+                poolRootsCall::abi_encode_returns(&poolRootsReturn {
+                    roots: ring(&[r]),
+                    rootCount: 1,
+                })
+            }
+            poolAssocRootsCall::SELECTOR => {
+                let on = self.association == 1;
+                let mut r: Vec<PqzPoolDigest> = on.then(|| self.assoc()).into_iter().collect();
+                if self.false_root == 2 {
+                    r[0].w1 = U256::from(5);
+                }
+                poolAssocRootsCall::abi_encode_returns(&poolAssocRootsReturn {
+                    roots: ring(&r),
+                    rootCount: r.len() as u64,
+                    assocEpoch: self.epoch,
+                })
+            }
+            poolAspRootsCall::SELECTOR => {
+                let late = self.asp_head.iter().filter(|_| head);
+                let l: Vec<PqzPoolDigest> = self
+                    .asp
+                    .iter()
+                    .chain(late)
+                    .map(|e| PqzPoolDigest {
+                        w0: U256::from_be_slice(&e[..32]),
+                        w1: U256::from_be_slice(&e[32..]),
+                    })
+                    .collect();
+                if head {
+                    note("asp head".into());
+                }
+                poolAspRootsCall::abi_encode_returns(&poolAspRootsReturn {
+                    roots: ring(&l),
+                    aspSeq: l.len() as u64,
+                })
+            }
+            poolNextIndexCall::SELECTOR => be(self.leaves.len()),
+            poolDepositCountCall::SELECTOR => be(self.deposits.len()),
+            poolDeliveryCountCall::SELECTOR => be(self.deliveries.len()),
+            poolLeavesCall::SELECTOR => {
+                let c = poolLeavesCall::abi_decode(d).unwrap();
+                let r = run("leaves", c.from, c.count, self.leaves.len());
+                poolLeavesCall::abi_encode_returns(&self.leaves[r].to_vec())
+            }
+            poolDepositsCall::SELECTOR => {
+                let c = poolDepositsCall::abi_decode(d).unwrap();
+                let r = run("deposits", c.from, c.count, self.deposits.len());
+                poolDepositsCall::abi_encode_returns(&self.deposits[r].to_vec())
+            }
+            poolDeliveriesCall::SELECTOR => {
+                let c = poolDeliveriesCall::abi_decode(d).unwrap();
+                let r = run("deliveries", c.from, c.count, self.deliveries.len());
+                poolDeliveriesCall::abi_encode_returns(&self.deliveries[r].to_vec())
+            }
+            poolCompletionsCall::SELECTOR => {
+                let c = poolCompletionsCall::abi_decode(d).unwrap();
+                let r = run("completions", c.from, c.count, self.completions.len());
+                poolCompletionsCall::abi_encode_returns(&poolCompletionsReturn {
+                    depositNos: self.completions[r].to_vec(),
+                    completionCount: self.completions.len() as u64,
+                })
+            }
+            poolSpendsCall::SELECTOR => {
+                let c = poolSpendsCall::abi_decode(d).unwrap();
+                let r = run("spends", c.from, c.count, self.spends.len());
+                poolSpendsCall::abi_encode_returns(&poolSpendsReturn {
+                    spends: self.spends[r.start..r.end - usize::from(self.short && !r.is_empty())]
+                        .to_vec(),
+                    spendCount: self.spends.len() as u64,
+                })
+            }
+            auditorUAOfCall::SELECTOR => vec![0; 32],
+            paymentKemCountCall::SELECTOR => be(self.kems.len()),
+            paymentKemVersionsCall::SELECTOR => {
+                let v = self.kems.iter().map(|k| k.0).collect();
+                paymentKemVersionsCall::abi_encode_returns(&v)
+            }
+            paymentKemAtCall::SELECTOR => {
+                let c = paymentKemAtCall::abi_decode(d).unwrap();
+                let k = self.kems.iter().find(|k| k.0 == c.version).unwrap();
+                paymentKemAtCall::abi_encode_returns(&paymentKemAtReturn {
+                    kem: KemKey {
+                        scheme: 0,
+                        mlkemEk: Default::default(),
+                        x25519: B256::ZERO,
+                    },
+                    kemPkHash: k.1.into(),
+                    sig: Default::default(),
+                })
+            }
+            pqzKeyLatestCall::SELECTOR => be(1),
+            pqzKeyAtCall::SELECTOR => pqzKeyAtCall::abi_encode_returns(&pqzKeyAtReturn {
+                ptr: KEY_PTR,
+                pqzPopHash: B256::ZERO,
+                proven: true,
+            }),
+            // the rotation lists: empty
+            _ if d
+                == &hex::decode(&fake_chain::keccak_hex(b"pqzRotationCount()")[..10]).unwrap()
+                    [..] =>
+            {
+                be(0)
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// Where every PQZ key of the fake registry is.
+pub(super) const KEY_PTR: Address = Address::repeat_byte(0x4b);
+/// Where the blob of a hidden deposit is.
+pub(super) fn blob_ptr(no: u64) -> Address {
+    let mut a = [0xb1; 20];
+    a[12..].copy_from_slice(&no.to_be_bytes());
+    a.into()
+}
+
+fn be(n: usize) -> Vec<u8> {
+    U256::from(n).to_be_bytes::<32>().to_vec()
+}
+
+pub(super) async fn node(s: Served) -> Node {
+    let (c, log, s) = (fake(), Log::default(), Arc::new(Mutex::new(s)));
+    let env = ChainEnv {
+        chain_uid: token().chain_uid,
+        registry: REG.into_array(),
+        gov_router: [0; 20],
+        smart_key_account_impl: [0; 20],
+        hedera: false,
+        deps: vec![],
+        params: vec![],
+    };
+    let mut rec = [0u8; 32];
+    (rec[29], rec[31]) = (4, 1);
+    {
+        let mut c = c.lock().unwrap();
+        let code = hex::encode_prefixed(clone_runtime(&[0xd0; 20], &env));
+        c.code.insert(low(TOKEN), code);
+        c.code.insert(low(REG), "0x01".into());
+        let slot = hex::encode_prefixed(rec_slot(&TOKEN.into_array()));
+        c.storage
+            .insert((low(FACTORY), slot), hex::encode_prefixed(rec));
+        let psid = hex::encode_prefixed(ns("psid"));
+        c.storage
+            .insert((low(TOKEN), psid), format!("0x{}", "5d".repeat(32)));
+        let (l, s) = (log.clone(), s.clone());
+        c.on_rpc = Some(Arc::new(move |c, r| {
+            let note = |t: String| l.lock().unwrap().push(t);
+            let p = &r["params"];
+            let mut s = s.lock().unwrap();
+            let method = r["method"].as_str().unwrap();
+            let state = ["eth_call", "eth_getCode", "eth_getStorageAt"].contains(&method);
+            if state {
+                if s.left == Some(0) {
+                    return Some(
+                        json!({"error": {"code": -32000, "message": "missing trie node"}}),
+                    );
+                }
+                s.left = s.left.map(|n| n - 1);
+                let at = p.as_array().unwrap().last().unwrap();
+                let at = at["blockHash"]
+                    .as_str()
+                    .and_then(fake_chain::number_of_hash);
+                s.blocks.extend(at);
+            }
+            let hash = |v: &Value| v["blockHash"].as_str().and_then(fake_chain::number_of_hash);
+            match method {
+                "eth_getBlockByNumber" => {
+                    let n = p[0].as_str()?.trim_start_matches("0x");
+                    let n = u64::from_str_radix(n, 16)
+                        .ok()
+                        .filter(|n| s.reorged.contains(n))?;
+                    let mut b = block(c, n);
+                    b["hash"] = json!(format!("0x{:064x}", 0xdead_0000u64 + n));
+                    Some(json!({ "result": b }))
+                }
+                "eth_getStorageAt" => {
+                    let slot = p[1].as_str()?.trim_start_matches("0x");
+                    let slot = hex::decode(format!("{slot:0>64}")).unwrap();
+                    let sunk = |n: &u64| sink_slot(*n)[..] == slot[..];
+                    let no = (0..s.deposits.len() as u64).find(sunk)?;
+                    note(format!("sink {no}"));
+                    let mut w = [0u8; 32];
+                    w[12..].copy_from_slice(blob_ptr(no).as_slice());
+                    Some(json!({"result": hex::encode_prefixed(w)}))
+                }
+                "eth_getCode" => {
+                    let a: Address = p[0].as_str()?.parse().ok()?;
+                    if ![TOKEN, REG].contains(&a) {
+                        note(format!("code {}", low(a)));
+                    }
+                    let code = c.code.get(&low(a)).cloned();
+                    let blob = || hex::encode_prefixed(vec![0; s.blob.unwrap_or(1)]);
+                    Some(json!({"result": code.unwrap_or_else(blob)}))
+                }
+                "eth_call" => {
+                    let d = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
+                    let d = hex::decode(d).unwrap();
+                    let Some(to) = p[0]["to"].as_str() else {
+                        // a batch of current-key words: no UA has a key
+                        let space = super::keys::KeySpace {
+                            registry: REG,
+                            scope: None,
+                            opening: false,
+                        };
+                        let n = (d.len() - space.code(&[], true).len()) / 32;
+                        note(format!("words of {n}"));
+                        return Some(
+                            json!({"result": hex::encode_prefixed(vec![0u8; 1 + 128 * n])}),
+                        );
+                    };
+                    let to: Address = to.parse().ok()?;
+                    let head = hash(&p[1]).is_some_and(|n| n > c.finalized);
+                    let a = ([TOKEN, REG].contains(&to))
+                        .then(|| s.view(&d, head, &note))
+                        .flatten()?;
+                    Some(json!({"result": hex::encode_prefixed(a)}))
+                }
+                _ => None,
+            }
+        }));
+    }
+    Node {
+        url: serve(c.clone()).await,
+        c,
+        s,
+        log,
+    }
+}
+
+/// The scripted pool, its reader and one node that serves it.
+pub(super) struct World {
+    pub sim: Sim,
+    pub node: Node,
+    pub sdk: Arc<Sdk>,
+    pub r: PqzAnonScanRequest,
+    pub store: Arc<dyn SecureStore>,
+    pub mem: Arc<MemoryStore>,
+    /// the spend log: a key and its event, and the step As consumed
+    pub spends: Vec<([u8; 32], u8)>,
+    pub excluded: BTreeSet<u64>,
+    /// the completion log
+    pub done: Vec<u64>,
+}
+
+fn sec(s: &str) -> Arc<SecretBytes> {
+    Arc::new(SecretBytes::from_zeroizing(s.as_bytes().to_vec().into()).unwrap())
+}
+
+pub(super) async fn sdk_of(
+    store: Arc<dyn SecureStore>,
+    urls: &[&str],
+    classes: &[Class],
+    policy: Policy,
+) -> Arc<Sdk> {
+    let endpoint = |(u, c): (&&str, &Class)| EndpointConfig {
+        url: (*u).into(),
+        class: *c,
+        label: None,
+        auth: None,
+    };
+    let p = ChainProfile {
+        key: "local".into(),
+        family: Family::Evm,
+        chain_id: Some(CHAIN_ID),
+        chain_uid: uid(),
+        rpc: urls
+            .iter()
+            .zip(classes.iter().cycle())
+            .map(endpoint)
+            .collect(),
+        rpc_policy: policy,
+        gateways: vec![],
+        registry: Some(low(REG)),
+        factory: Some(low(FACTORY)),
+        router: None,
+        finality: Finality::Finalized,
+        tx_gas_cap: Some(1 << 24),
+        gas: Default::default(),
+        max_valid_secs: None,
+        verifiers: vec![],
+        verifier_policy: Policy::Failover,
+        gas_opt_in: vec![],
+        dexes: vec![],
+        wrappers: vec![],
+        tokens: vec![],
+        l1_fee: None,
+        pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
+        disabled_kinds: vec![],
+        family_params: None,
+    };
+    Sdk::open(SdkConfig {
+        chain_profiles: vec![p],
+        store,
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap()
+}
+
+pub(super) async fn sdk_on(store: Arc<dyn SecureStore>, urls: &[&str]) -> Arc<Sdk> {
+    sdk_of(store, urls, &[Class::Named], Policy::Failover).await
+}
+
+/// The words' seed in `sdk`'s vault.
+pub(super) async fn words_in(sdk: &Arc<Sdk>, words: &str) -> String {
+    wallet(words);
+    let w = ImportWords {
+        label: "main".into(),
+        words: sec(words),
+        vault_passphrase: sec(PASS),
+    };
+    sdk.vault().import_words(w).await.unwrap().id
+}
+
+pub(super) fn request(seed: &str, ua: W) -> PqzAnonScanRequest {
+    PqzAnonScanRequest {
+        seed: seed.into(),
+        ua: hex::encode_prefixed(ua),
+        chain: "local".into(),
+        token: low(TOKEN),
+        signer: None,
+        asp: None,
+    }
+}
+
+impl World {
+    /// An empty pool, read by the owner of `words` and `ua`: `OWNER` the depositor, `PAYEE` the one paid.
+    pub(super) async fn new(creator: bool, (words, ua): (&str, W)) -> World {
+        let sim = sim_of(token(), creator);
+        let hash = |v: u64| {
+            let h = wallet(words);
+            let h = h.pqz_pool_spend(ua).unwrap();
+            h.payment_kem_key(v).unwrap().kem_pk_hash()
+        };
+        let node = node(Served {
+            creator,
+            association: 1,
+            step: 1,
+            kems: vec![(1, hash(1))],
+            ..Default::default()
+        })
+        .await;
+        let mem = MemoryStore::new();
+        let store: Arc<dyn SecureStore> = mem.clone();
+        let sdk = sdk_on(store.clone(), &[&node.url]).await;
+        let seed = words_in(&sdk, words).await;
+        World {
+            sim,
+            node,
+            sdk,
+            r: request(&seed, ua),
+            store,
+            mem,
+            spends: vec![],
+            excluded: BTreeSet::new(),
+            done: vec![],
+        }
+    }
+    pub(super) async fn owner(creator: bool) -> World {
+        World::new(creator, (OWNER, OWNER_UA)).await
+    }
+    pub(super) async fn payee(creator: bool) -> World {
+        World::new(creator, (PAYEE, PAYEE_UA)).await
+    }
+
+    /// The step A of the last spend is paid out.
+    pub(super) fn step_b(&mut self) {
+        self.step_b_of(self.sim.spends.last().unwrap().key);
+    }
+    pub(super) fn step_b_of(&mut self, key: [u8; 32]) {
+        self.logged();
+        self.spends.push((key, 5));
+    }
+    fn logged(&mut self) {
+        for s in &self.sim.spends {
+            if !self.spends.iter().any(|(k, _)| *k == s.key) {
+                self.spends.push((s.key, s.kind));
+            }
+        }
+    }
+
+    /// `s`'s lists as the scripted pool now stands.
+    pub(super) fn onto(&mut self, s: &mut Served) {
+        self.logged();
+        let h = &self.sim.hist;
+        s.leaves = h.leaves.values().map(digest).collect();
+        s.deposits = h
+            .deposits
+            .iter()
+            .map(|(no, d)| {
+                let own = self.sim.own.iter().find(|o| o.deposit_no == *no);
+                PqzPoolDepositRecord {
+                    depositor: own.map_or(OTHER, |_| OWNER_UA).into(),
+                    entryRef: scaas_ua::keccak256(&no.to_be_bytes()).into(),
+                    commitment: digest(&d.commitment),
+                    salt: own.map_or([0; 16], |o| o.salt).into(),
+                    sendCounter: 0,
+                    keyVersion: 1,
+                    denomination: own.map_or(0, |o| o.denomination),
+                    leafIndex: d.leaf_index,
+                    source: d.source,
+                    status: d.status,
+                    excluded: self.excluded.contains(no),
+                }
+            })
+            .collect();
+        let landed = h
+            .deposits
+            .iter()
+            .filter(|(_, d)| d.source == 1 && d.status == 2);
+        let landed: Vec<u64> = landed.map(|(n, _)| *n).collect();
+        self.done.retain(|n| landed.contains(n));
+        for n in landed {
+            if !self.done.contains(&n) {
+                self.done.push(n);
+            }
+        }
+        s.completions.clone_from(&self.done);
+        s.deliveries = h
+            .deliveries
+            .iter()
+            .map(|d| PqzPoolDeliveryRecord {
+                leafIndex: d.leaf_index,
+                depositNo: d.deposit_no,
+                delivery: PqzPoolDelivery {
+                    kemScheme: d.kem_scheme,
+                    kemCt: d.kem_ct.clone().into(),
+                    sealedNote: d.sealed_note.clone().into(),
+                    creatorMemo: d.creator_memo.clone().into(),
+                },
+            })
+            .collect();
+        s.spends = self
+            .spends
+            .iter()
+            .map(|(key, event)| {
+                let w = self.sim.spends.iter().find(|s| s.key == *key).unwrap();
+                let a = w.kind == 3;
+                PqzPoolSpendRecord {
+                    key: (*key).into(),
+                    spendEvent: *event,
+                    nullifier: PqzPoolNullifierRecord {
+                        w: w.w,
+                        salt: w.salt.into(),
+                        fee: w.fee,
+                        changeIndex: w.change_index,
+                        kind: w.kind,
+                        vMemo: w.v_memo,
+                        recipient: if a { [0; 32] } else { OTHER }.into(),
+                        ..Default::default()
+                    },
+                    stepA: PqzPoolStepARecord {
+                        cw: if a { digest(&w.cw) } else { Default::default() },
+                        recipient: if a { OTHER } else { [0; 32] }.into(),
+                        wMemo: w.w_memo.into(),
+                        feeB: w.fee_b,
+                        auditorEpoch: 0,
+                        consumed: self.spends.contains(&(*key, 5)),
+                    },
+                    link: Default::default(),
+                }
+            })
+            .collect();
+    }
+
+    /// The scripted pool as it stands is the chain's at a later final block.
+    pub(super) fn land(&mut self) {
+        let s = self.node.s.clone();
+        self.onto(&mut s.lock().unwrap());
+        self.later();
+    }
+    pub(super) fn later(&self) {
+        let mut c = self.node.c.lock().unwrap();
+        (c.finalized, c.head) = (c.finalized + 2, c.finalized + 4);
+    }
+
+    pub(super) async fn try_scan(&self) -> Result<PqzAnonNotes, SdkError> {
+        self.sdk.confidential().pqz_anon_scan(self.r.clone()).await
+    }
+    pub(super) async fn scan(&self) -> PqzAnonNotes {
+        self.try_scan().await.unwrap()
+    }
+    pub(super) async fn notes(&self) -> PqzAnonNotes {
+        self.sdk
+            .confidential()
+            .pqz_anon_notes(self.r.clone())
+            .await
+            .unwrap()
+    }
+    /// A wallet of the same words that kept nothing, over the same node: what a restore finds.
+    pub(super) async fn restored(&self, words: &str) -> PqzAnonNotes {
+        let sdk = sdk_on(MemoryStore::new(), &[&self.node.url]).await;
+        let seed = words_in(&sdk, words).await;
+        let r = PqzAnonScanRequest {
+            seed,
+            ..self.r.clone()
+        };
+        sdk.confidential().pqz_anon_scan(r).await.unwrap()
+    }
+    /// `sdk`'s scan for this world's reader, of `words`.
+    pub(super) async fn by(&self, sdk: &Arc<Sdk>, words: &str) -> Result<PqzAnonNotes, SdkError> {
+        let seed = words_in(sdk, words).await;
+        let r = PqzAnonScanRequest {
+            seed,
+            ..self.r.clone()
+        };
+        sdk.confidential().pqz_anon_scan(r).await
+    }
+    /// Another node of the same state.
+    pub(super) async fn second(&self) -> Node {
+        let s = self.node.s.lock().unwrap().clone();
+        let n = node(s).await;
+        let at = self.node.c.lock().unwrap().finalized;
+        let mut c = n.c.lock().unwrap();
+        (c.finalized, c.head) = (at, at + 2);
+        drop(c);
+        n
+    }
+    /// The same wallet's store under another SDK over `urls`.
+    pub(super) async fn reopen(&mut self, urls: &[&str], policy: Policy) {
+        self.sdk = sdk_of(self.store.clone(), urls, &[Class::Named], policy).await;
+        let pass = Unlock::Passphrase(sec(PASS));
+        self.sdk
+            .vault()
+            .unlock(self.r.seed.clone(), pass)
+            .await
+            .unwrap();
+    }
+    /// What the payer sends again of the delivery of `at` (PQP-0039), as the opening `pqz_anon_import_opening` takes.
+    pub(super) fn resend(&self, at: usize) -> String {
+        let (d, t) = (&self.sim.hist.deliveries[at], token());
+        let x = |b: &[u8]| hex::encode_prefixed(b);
+        json!({"chainUid": x(&t.chain_uid), "token": x(&t.token), "depositNo": x(&d.deposit_no.to_be_bytes()),
+            "leafIndex": x(&d.leaf_index.to_be_bytes()), "kemVersion": x(&1u64.to_be_bytes()), "kemCt": x(&d.kem_ct),
+            "sealedNote": x(&d.sealed_note)})
+        .to_string()
+    }
+    /// What a payer sends for the note `n` as the change at its leaf, whatever its deposit's own delivery is.
+    pub(super) fn sent_at_its_leaf(&self, n: &N, of: (u64, u32)) -> String {
+        let (q, t, h) = (self.sim.request(of.0, of.1), token(), self.sim.hist.hash());
+        let leaf = h.leaf(n.v, n.beta, n.no, &h.pre(&n.a, &n.rho));
+        let note = PqzPoolNote {
+            v: n.v,
+            beta: n.beta,
+            rho: n.rho,
+            deposit_no: n.no.into(),
+            seed_leg: [0; 32],
+        };
+        let id = MemoId::Deposit([9; 16]);
+        let d = self
+            .sim
+            .me
+            .vectors_seal_os(&q, &t, &note, &leaf, &id)
+            .unwrap();
+        let x = |b: &[u8]| hex::encode_prefixed(b);
+        json!({"chainUid": x(&t.chain_uid), "token": x(&t.token), "depositNo": x(&[0xff; 8]),
+            "leafIndex": x(&n.at.to_be_bytes()), "kemVersion": x(&of.0.to_be_bytes()), "kemCt": x(&d.kem_ct),
+            "sealedNote": x(&d.sealed_note)})
+        .to_string()
+    }
+    /// The delivery `at` on chain no longer opens.
+    pub(super) fn garbled(&mut self, at: usize) {
+        self.sim.hist.deliveries[at].sealed_note[0] ^= 1;
+    }
+    pub(super) async fn import_opening(&self, opening: String) -> Result<PqzAnonNote, SdkError> {
+        self.sdk
+            .confidential()
+            .pqz_anon_import_opening(self.r.clone(), opening)
+            .await
+    }
+
+    /// The names of the kept items.
+    pub(super) async fn names(&self) -> BTreeSet<super::records::Name> {
+        let h = super::scan::spend_handle(&self.sdk, &self.r).unwrap();
+        let on = super::scan::On::of(&self.sdk, &self.r, &h, super::door::Tier::Spend).unwrap();
+        let (_, _, pool) = crate::op::evm(&self.sdk, "local").unwrap();
+        super::kept::Kept::load(&on.at, &pool, true)
+            .await
+            .unwrap()
+            .0
+            .names
+    }
+
+    /// What the node was asked since the last call, sorted as asked.
+    pub(super) fn asked(&self) -> Vec<String> {
+        std::mem::take(&mut *self.node.log.lock().unwrap())
+    }
+}
+
+/// `inner`, which refuses the write that `left` more reach.
+pub(super) struct Failing {
+    pub inner: Arc<dyn SecureStore>,
+    pub left: Mutex<Option<usize>>,
+}
+
+#[async_trait::async_trait]
+impl SecureStore for Failing {
+    async fn get(&self, name: String, why: String) -> Result<Option<StoredItem>, StoreError> {
+        self.inner.get(name, why).await
+    }
+    async fn put_if(
+        &self,
+        name: String,
+        prev: Option<u64>,
+        b: Vec<u8>,
+        p: StorePolicy,
+    ) -> Result<(), StoreError> {
+        {
+            let mut left = self.left.lock().unwrap();
+            if *left == Some(0) {
+                *left = None;
+                return Err(StoreError::Io);
+            }
+            *left = left.map(|n| n - 1);
+        }
+        self.inner.put_if(name, prev, b, p).await
+    }
+    async fn delete(&self, name: String) -> Result<(), StoreError> {
+        self.inner.delete(name).await
+    }
+    async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
+        self.inner.lock(name).await
+    }
+}
+
+pub(super) fn one(n: &PqzAnonNotes) -> &PqzAnonNote {
+    assert_eq!(n.notes.len(), 1, "{n:?}");
+    &n.notes[0]
+}

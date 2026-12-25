@@ -1,0 +1,1246 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ pool L4 Tasks 7, 8, 10, 11 and 12: `pqz_anon_scan`, `pqz_anon_notes` and `pqz_anon_import_opening` over the fake nodes of
+//! [`super::super::world`]. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+use super::super::world::*;
+use super::*;
+use crate::confidential::pool_shelf::put;
+use crate::vault::MemoryStore;
+use scaas_rpc::{Class, Policy};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use PqzAnonNoteState as S;
+
+const V: u64 = 10_000_000_000_007;
+
+fn value(v: u64) -> PqzAnonAmount {
+    PqzAnonAmount::Value {
+        amount: v.to_string(),
+    }
+}
+fn deposit(deposit_no: u64) -> PqzAnonNoteId {
+    PqzAnonNoteId::Deposit { deposit_no }
+}
+fn trials(w: &World) -> u32 {
+    w.sdk.trials.swap(0, Ordering::SeqCst)
+}
+fn states(n: &PqzAnonNotes) -> Vec<(PqzAnonNoteId, S)> {
+    n.notes.iter().map(|n| (n.id, n.state)).collect()
+}
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.map_or_else(|e| e.code(), |_| "Ok")
+}
+
+// ------------------------------------------------------------------ Task 7: the reads
+
+/// PQP-0092 "Reads": two readers over one pool, one with matches and one with none, ask the same requests in the same order;
+/// every page is whole, every named pointer is fetched, and every request names the final block.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_wallets_with_different_matches_make_equal_reads() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(V, false, (1, 5));
+    w.sim.hidden(70);
+    w.sim.theirs(&a, 100);
+    let b = w.sim.paid(V, false, (1, 6));
+    w.sim.sunk(V, false, (1, 7));
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(got.notes.len(), 3);
+    let first = w.asked();
+    let fin = w.node.c.lock().unwrap().finalized;
+    assert_eq!(w.node.s.lock().unwrap().blocks, BTreeSet::from([fin]));
+    for page in [
+        "leaves 0+4",
+        "deposits 0+4",
+        "deliveries 0+3",
+        "spends 0+1",
+        "completions 0+1",
+    ] {
+        assert_eq!(
+            first.iter().filter(|l| *l == page).count(),
+            1,
+            "{page} in {first:?}"
+        );
+    }
+    for no in [1, 3] {
+        assert!(
+            first.contains(&format!("code {}", low(blob_ptr(no)))),
+            "{first:?}"
+        );
+    }
+    // another wallet and UA, none of whose notes is there
+    let sdk = sdk_on(MemoryStore::new(), &[&w.node.url]).await;
+    let mut other = w.r.clone();
+    other.seed = words_in(&sdk, OWNER).await;
+    other.ua = crate::text::hex(&[0x77; 32]);
+    let none = sdk.confidential().pqz_anon_scan(other).await.unwrap();
+    assert_eq!(none.notes, []);
+    // the requests of one unit run side by side, in no order
+    let sorted = |mut l: Vec<String>| {
+        l.sort();
+        l
+    };
+    assert_eq!(sorted(w.asked()), sorted(first));
+    // and once more, the spent note's line among what the first one holds
+    w.sim.theirs(&b, 100);
+    w.land();
+    w.scan().await;
+    let more = w.asked();
+    assert_eq!(more, ["leaves 4+1", "spends 1+1"]);
+}
+
+/// PKR-0006, ARCH-POS-0015: a node that loses its state at any request of the read hands over to the next one, and the answer is
+/// the whole read's; what it had answered is not asked again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_lost_at_any_request_hands_over() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(V, false, (1, 5));
+    w.sim.hidden(70);
+    w.sim.theirs(&a, 100);
+    w.land();
+    let want = w.scan().await;
+    let whole = w.node.s.lock().unwrap().clone();
+    let (first, second) = (w.second().await, w.second().await);
+    let mut handed = 0;
+    for left in (0..60).step_by(3) {
+        *first.s.lock().unwrap() = Served {
+            left: Some(left),
+            ..whole.clone()
+        };
+        let sdk = sdk_on(MemoryStore::new(), &[&first.url, &second.url]).await;
+        assert_eq!(w.by(&sdk, PAYEE).await.unwrap(), want, "lost after {left}");
+        let (a, b) = [&first, &second]
+            .map(|n| std::mem::take(&mut *n.log.lock().unwrap()))
+            .into();
+        for page in ["leaves", "deposits", "deliveries", "spends"] {
+            let of = |l: &[String]| l.iter().filter(|x| x.starts_with(page)).count();
+            assert!(of(&b) <= 1, "{page} again after {left}: {b:?}");
+            handed += usize::from(of(&a) == 1 && of(&b) == 0);
+        }
+    }
+    assert!(handed > 0, "no page of the first node was ever kept");
+}
+
+/// A pointer's code past the read's bound is the node's fault, refused before anything of it is kept; at the bound it is taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn pointer_one_byte_over_refused_and_failed_over() {
+    let mut w = World::payee(false).await;
+    w.sim.hidden(70);
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let max = crate::confidential::words::CODE_MAX;
+    w.node.s.lock().unwrap().blob = Some(max + 1);
+    assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
+    let good = w.second().await;
+    good.s.lock().unwrap().blob = Some(max);
+    let sdk = sdk_on(MemoryStore::new(), &[&w.node.url, &good.url]).await;
+    assert_eq!(w.by(&sdk, PAYEE).await.unwrap().notes.len(), 1);
+    assert_eq!(
+        good.log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|l| l.starts_with("code"))
+            .count(),
+        1
+    );
+    // at the bound, by the first node alone
+    w.node.s.lock().unwrap().blob = Some(max);
+    assert_eq!(w.scan().await.notes.len(), 1);
+}
+
+/// ARCH-POS-0015: discovered nodes feed no decryption but under the majority option of three, beside a trusted one.
+#[tokio::test(flavor = "multi_thread")]
+async fn discovered_nodes_need_a_majority_of_three() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let (b, c) = (w.second().await, w.second().await);
+    let urls = [&w.node.url[..], &b.url, &c.url];
+    let all = [Class::Discovered];
+    for policy in [Policy::Failover, Policy::StrictMajority] {
+        let sdk = sdk_of(MemoryStore::new(), &urls, &all, policy).await;
+        assert_eq!(code(w.by(&sdk, PAYEE).await), "NoTrustedEndpoint");
+    }
+    assert!(w.asked().is_empty());
+    let one = [Class::Named, Class::Discovered, Class::Discovered];
+    let sdk = sdk_of(MemoryStore::new(), &urls, &one, Policy::StrictMajority).await;
+    assert_eq!(w.by(&sdk, PAYEE).await.unwrap().notes.len(), 1);
+}
+
+// ------------------------------------------------------------------ Task 8: the kept read
+
+/// ARCH-POS-0031: a later scan goes on from its positions, tries nothing again, and answers the same; an exclusion reads every
+/// deposit page again, a completion its own page alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn incremental_read_at_one_block() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    let sunk = w.sim.sunk(V + 1, false, (1, 6));
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Spendable), (deposit(1), S::Pending)]
+    );
+    assert_eq!(
+        (got.notes[1].position, &got.notes[1].value),
+        (None, &value(V + 1))
+    );
+    assert_eq!(trials(&w), 2);
+    w.asked();
+    w.later();
+    let again = w.scan().await;
+    assert_eq!(again.notes, got.notes);
+    assert_eq!((w.asked(), trials(&w)), (vec![], 0), "a quiet scan");
+    // step 2 lands: its deposit's page, one leaf, one completion
+    let n = w.sim.completed(&sunk);
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(got.notes[1].position, Some(n.at));
+    assert_eq!(got.notes[1].state, S::Spendable);
+    assert_eq!(w.asked(), ["leaves 1+1", "completions 0+1", "deposits 0+2"]);
+    // an exclusion behind the cursor
+    w.excluded.insert(1);
+    w.node.s.lock().unwrap().epoch = 1;
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Spendable), (deposit(1), S::Excluded)]
+    );
+    assert_eq!(got.notes[1].exit, Some(PqzAnonExit::Cooperative));
+    assert_eq!(w.asked(), ["deposits 0+2"]);
+}
+
+/// PQP-0014: the association tree over a pool with pending, landed and excluded deposits, under both steps, is the block's.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_association_tree_under_both_steps() {
+    for step in [1, 2] {
+        let mut w = World::payee(false).await;
+        w.node.s.lock().unwrap().step = step;
+        w.sim.paid(V, false, (1, 5));
+        let (a, b) = (w.sim.sunk(V, false, (1, 6)), w.sim.sunk(V, false, (1, 7)));
+        w.sim.paid(V, false, (1, 8));
+        w.excluded.insert(1);
+        w.node.s.lock().unwrap().epoch = 1;
+        w.land();
+        assert_eq!(w.scan().await.notes.len(), 4, "step {step}");
+        for n in [&b, &a] {
+            w.sim.completed(n);
+            w.sim.public(9);
+            w.land();
+            assert_eq!(w.scan().await.notes.len(), 4, "step {step}");
+        }
+        w.excluded.insert(4);
+        w.node.s.lock().unwrap().epoch = 2;
+        w.land();
+        w.scan().await;
+    }
+}
+
+/// PQP-0092 (b): a pending deposit's page is read again once a day whatever the completions, and once in it.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_pages_swept_once_a_day() {
+    let mut w = World::payee(false).await;
+    for i in 0..201 {
+        match i % 100 {
+            0 => _ = w.sim.sunk(V, false, (1, 1 + i)),
+            _ => _ = w.sim.other_leaf(),
+        }
+        if i % 100 != 0 {
+            let c = [3; 8];
+            let at = w.sim.hist.leaves.len() as u32 - 1;
+            w.sim.hist.deposit(c, at, 2);
+        }
+    }
+    w.node.s.lock().unwrap().association = 0;
+    w.land();
+    w.scan().await;
+    w.asked();
+    let pages = |w: &World| {
+        let l = w.asked().into_iter();
+        l.filter(|l| l.starts_with("deposits")).collect::<Vec<_>>()
+    };
+    for _ in 0..5 {
+        w.later();
+        w.node.c.lock().unwrap().timestamp += 86_399 / 5;
+        w.scan().await;
+        assert_eq!(pages(&w), [""; 0], "within the day");
+    }
+    w.later();
+    w.node.c.lock().unwrap().timestamp += 5;
+    w.scan().await;
+    assert_eq!(
+        pages(&w),
+        ["deposits 0+100", "deposits 100+100", "deposits 200+1"]
+    );
+    w.later();
+    w.scan().await;
+    assert_eq!(pages(&w), [""; 0], "the next day has begun");
+}
+
+/// A node whose trees are not its roots': its read is dropped and the next node's taken; with no other, everything is read once
+/// more from position 0, and then refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn inconsistent_pages_discarded_and_failed_over() {
+    for root in [1, 2] {
+        let mut w = World::payee(false).await;
+        w.sim.paid(V, false, (1, 5));
+        w.land();
+        let good = w.second().await;
+        w.node.s.lock().unwrap().false_root = root;
+        let sdk = sdk_on(MemoryStore::new(), &[&w.node.url, &good.url]).await;
+        assert_eq!(w.by(&sdk, PAYEE).await.unwrap().notes.len(), 1);
+        w.asked();
+        assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
+        let of = |l: Vec<String>| l.iter().filter(|x| x.starts_with("leaves 0")).count();
+        assert_eq!(of(w.asked()), 1, "nothing kept to doubt");
+        // a kept read under a node that turned false: once from the kept state, once from 0
+        w.node.s.lock().unwrap().false_root = 0;
+        w.scan().await;
+        w.node.s.lock().unwrap().false_root = root;
+        w.later();
+        w.asked();
+        assert_eq!(code(w.try_scan().await), "EndpointAllFailed", "root {root}");
+        assert_eq!(of(w.asked()), 1);
+        w.node.s.lock().unwrap().false_root = 0;
+        assert_eq!(w.scan().await.notes.len(), 1);
+    }
+}
+
+/// The same leaves in another chain, one delivery other: no root tells it, the block's hash does.
+#[tokio::test(flavor = "multi_thread")]
+async fn reorged_delivery_read_again() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.garbled(0);
+    w.land();
+    assert_eq!(w.scan().await.notes, []);
+    w.garbled(0);
+    let last = w.node.c.lock().unwrap().finalized;
+    w.node.s.lock().unwrap().reorged.insert(last);
+    w.land();
+    assert_eq!(w.scan().await.notes.len(), 1, "the other chain's delivery");
+}
+
+/// ARCH-POS-0031 "Delivery replay": the block of the last read is gone. Everything is read again from position 0, codes too, and
+/// a note whose words are gone is not shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn reorg_rereads_from_position_zero() {
+    let mut w = World::payee(false).await;
+    w.sim.hidden(5);
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let was = w.sim.hist.clone();
+    w.sim.paid(V, false, (1, 6));
+    w.land();
+    assert_eq!(w.scan().await.notes.len(), 2);
+    let code = format!("code {}", low(blob_ptr(0)));
+    assert!(w.asked().contains(&code));
+    w.sim.other_leaf();
+    w.land();
+    w.scan().await;
+    assert!(
+        !w.asked().contains(&code),
+        "a canonical read keeps its codes"
+    );
+    let last = w.node.c.lock().unwrap().finalized;
+    w.sim.hist = was;
+    w.node.s.lock().unwrap().reorged.insert(last);
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(states(&got), [(deposit(1), S::Spendable)]);
+    assert!(w.asked().contains(&code), "the pointer's bytes again");
+    assert_eq!(w.notes().await, got);
+}
+
+/// The opening check (PKR-0003, ARCH-POS-0031): a kept answer the current policy would not take is not used, nor what rests on it.
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_reads_of_another_policy_not_used() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let got = w.scan().await;
+    let (b, c) = (w.second().await, w.second().await);
+    w.asked();
+    let urls = [&w.node.url[..], &b.url, &c.url].map(str::to_owned);
+    let urls: Vec<&str> = urls.iter().map(|u| &u[..]).collect();
+    w.reopen(&urls, Policy::StrictMajority).await;
+    assert_eq!(
+        w.notes().await.block,
+        None,
+        "nothing shown on one node's word"
+    );
+    assert_eq!(w.scan().await.notes, got.notes);
+    assert!(w.asked().contains(&"leaves 0+1".into()));
+    // back under one node: the majority's answers stand
+    w.reopen(&urls, Policy::Failover).await;
+    assert_eq!(w.notes().await.notes, got.notes);
+}
+
+/// A write that fails at any point leaves the last scan as it was, and the next scan completes.
+#[tokio::test(flavor = "multi_thread")]
+async fn checkpoint_survives_store_failure() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let store = Arc::new(Failing {
+        inner: MemoryStore::new(),
+        left: Mutex::new(None),
+    });
+    let sdk = sdk_on(store.clone(), &[&w.node.url]).await;
+    w.r.seed = words_in(&sdk, PAYEE).await;
+    (w.sdk, w.store) = (sdk, store.clone());
+    let mut before = w.scan().await;
+    let mut failed = 0;
+    for left in 0..40 {
+        w.sim.paid(V, false, (1, 6 + left as u32));
+        w.land();
+        *store.left.lock().unwrap() = Some(left);
+        let r = w.try_scan().await;
+        let hit = store.left.lock().unwrap().take().is_none();
+        if !hit {
+            break;
+        }
+        // a write past the commit's own only leaves an item for a later scan to take away
+        if r.is_err() {
+            failed += 1;
+            assert_eq!(w.notes().await.notes, before.notes, "after write {left}");
+        }
+        before = w.scan().await;
+        assert_eq!(before.notes.len(), left + 2);
+    }
+    assert!((2..40).contains(&failed), "{failed} writes failed");
+}
+
+/// PKR-0006: a scan's pins are bounded; where they are spent, what was read stays and the next scan goes on from it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_read_keeps_its_place() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    let leaves = "leaves 0+1".to_owned();
+    for left in 10.. {
+        w.node.s.lock().unwrap().left = Some(left);
+        assert_eq!(code(w.try_scan().await), "EndpointAllFailed", "{left}");
+        if w.asked().contains(&leaves) {
+            break;
+        }
+    }
+    assert_eq!(w.notes().await.block, None, "a stopped read shows nothing");
+    w.node.s.lock().unwrap().left = None;
+    assert_eq!(w.scan().await.notes.len(), 1);
+    assert!(!w.asked().contains(&leaves), "read twice");
+}
+
+// ------------------------------------------------------------------ Task 10: the notes
+
+/// PQP-0117's first row: a delivery to an issued request is found and shown, and `pqz_anon_notes` answers the same without a
+/// request.
+#[tokio::test(flavor = "multi_thread")]
+async fn delivered_note_found_and_shown() {
+    let mut w = World::payee(false).await;
+    let n = w.sim.paid(V, false, (1, 5));
+    w.sim.other_leaf();
+    w.land();
+    let mut events = w.sdk.events.subscribe();
+    let got = w.scan().await;
+    let note = one(&got);
+    assert_eq!(note.id, deposit(0));
+    assert_eq!((note.state, note.position), (S::Spendable, Some(n.at)));
+    assert_eq!((&note.value, &note.live_value), (&value(V), &value(V)));
+    assert_eq!((note.kem_version, note.k), (Some(1), Some(5)));
+    assert_eq!(note.depositor, crate::text::hex(&OWNER_UA));
+    assert_eq!((note.apart, note.exit), (None, None));
+    w.asked();
+    assert_eq!(w.notes().await, got);
+    assert!(w.asked().is_empty());
+    let e = events.try_recv().unwrap();
+    assert!(
+        matches!(&e, crate::Event::PqzAnonNoteChanged { note, change: PqzAnonNoteChange::Received, .. } if *note == deposit(0)),
+        "{e:?}"
+    );
+    assert_eq!(w.restored(PAYEE).await.notes, got.notes);
+    // the highest address number seen paid: none is issued again
+    assert!(w.names().await.contains(&Name::Used { version: 1, k: 5 }));
+}
+
+/// ARCH-POS-0013: a record that opens to nothing leaves no trace: the answer, the events and the requests are those of a pool
+/// whose record is another's.
+#[tokio::test(flavor = "multi_thread")]
+async fn unopenable_record_leaves_no_trace() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.garbled(0);
+    w.sim.paid(V, false, (1, 6));
+    w.land();
+    let mut events = w.sdk.events.subscribe();
+    let got = w.scan().await;
+    assert_eq!(one(&got).id, deposit(1));
+    let crate::Event::PqzAnonNoteChanged { note, .. } = events.try_recv().unwrap() else {
+        panic!("another event");
+    };
+    assert_eq!(note, deposit(1));
+    assert_eq!(trials(&w), 2);
+    w.later();
+    w.scan().await;
+    assert_eq!(trials(&w), 0, "tried again");
+}
+
+/// PQP-0126: a record is tried under every listed version, and a version registered later over the records already read.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_kem_version_tried() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (2, 5));
+    w.sim.paid(V, false, (1, 5));
+    w.land();
+    assert_eq!(states(&w.scan().await), [(deposit(1), S::Spendable)]);
+    trials(&w);
+    let hash = w.sim.payee.payment_kem_key(2).unwrap().kem_pk_hash();
+    w.node.s.lock().unwrap().kems.push((2, hash));
+    w.later();
+    let got = w.scan().await;
+    assert_eq!((got.notes.len(), got.notes[0].kem_version), (2, Some(2)));
+    assert_eq!(trials(&w), 1, "the matched one is not tried again");
+    // a version whose listed key is not this wallet's opens nothing and stops nothing
+    w.node.s.lock().unwrap().kems.push((3, [9; 32]));
+    w.later();
+    assert_eq!(w.scan().await.notes, got.notes);
+}
+
+/// ARCH-POS-0031 "Coverage": a record whose words changed is tried again, and all after it; none before it.
+#[tokio::test(flavor = "multi_thread")]
+async fn changed_words_tried_again_from_there() {
+    let mut w = World::payee(false).await;
+    for k in 0..4 {
+        w.sim.paid(V, false, (1, 5 + k));
+        w.garbled(k as usize);
+    }
+    w.land();
+    assert_eq!(w.scan().await.notes, []);
+    assert_eq!(trials(&w), 4);
+    // the kept evidence of the third is of other words
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let (_, _, pool) = evm(&w.sdk, "local").unwrap();
+    let (kept, mut st) = Kept::load(&on.at, &pool, true).await.unwrap();
+    assert_eq!(st.held.evidence.len(), 4);
+    st.held.evidence[2] = [1; 32];
+    kept.commit(&on.at, &st, None, vec![], BTreeSet::new())
+        .await
+        .unwrap();
+    w.later();
+    w.scan().await;
+    assert_eq!(trials(&w), 2);
+}
+
+/// A list of `labels` at `positions`, as a caller hands it, and its root.
+fn asp_list(l: &[(u32, El)]) -> (String, El) {
+    let b: Vec<u8> = l
+        .iter()
+        .flat_map(|(p, l)| [&p.to_be_bytes()[..], &l[..]].concat())
+        .collect();
+    let a = super::super::asp::parse(&token_words(), &b, u64::MAX).unwrap();
+    (crate::text::hex(&b), a.root)
+}
+fn label(w: &World, no: u32) -> El {
+    let l = w.sim.hist.hash().label(no);
+    El::from_slice(&l.iter().flat_map(|x| x.to_be_bytes()).collect::<Vec<u8>>())
+}
+fn hand(w: &mut World, lists: &[&str]) {
+    let lists = lists.iter().map(|l| (*l).to_owned()).collect();
+    w.r.asp = Some(PqzAnonAspLists {
+        limit: 1 << 20,
+        lists,
+    });
+}
+async fn named_asp() -> World {
+    let mut w = World::payee(false).await;
+    w.node.s.lock().unwrap().association = NAMED_ASP;
+    for k in [5, 6] {
+        w.sim.paid(V, false, (1, k));
+    }
+    w.land();
+    w
+}
+
+/// PQP-0038, PQP-0092: a list is used where its records rebuild a root of the window, whatever it says of the wallet's notes; one
+/// over the caller's limit, of no whole record, naming a position twice or of no root is refused, by its place, and used for
+/// nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn asp_lists_checked_against_the_window() {
+    let mut w = named_asp().await;
+    let (l0, l1) = (label(&w, 0), label(&w, 1));
+    let (good, root) = asp_list(&[(3, l0), (u32::MAX, l1)]);
+    let (other, _) = asp_list(&[(3, l0)]);
+    let twice = format!("{good}{}", &good[2..138]);
+    w.node.s.lock().unwrap().asp.push(root);
+    assert_eq!(
+        states(&w.scan().await),
+        [
+            (deposit(0), S::NoVerifiedWitness),
+            (deposit(1), S::NoVerifiedWitness)
+        ]
+    );
+    hand(
+        &mut w,
+        &[&other, &twice, &good[..good.len() - 2], "0x", "zz"],
+    );
+    let got = w.scan().await;
+    assert_eq!(got.asp_refused, [0, 1, 2, 3, 4]);
+    assert_eq!(got.notes[0].state, S::NoVerifiedWitness);
+    // the limit, one byte under the list's length and at it
+    let len = good.len() as u64 / 2 - 1;
+    hand(&mut w, &[&good]);
+    w.r.asp.as_mut().unwrap().limit = len - 1;
+    assert_eq!(w.scan().await.asp_refused, [0]);
+    w.r.asp.as_mut().unwrap().limit = len;
+    let got = w.scan().await;
+    assert_eq!(got.asp_refused, [0; 0]);
+    let open = [(deposit(0), S::Spendable), (deposit(1), S::Spendable)];
+    assert_eq!(states(&got), open);
+    // kept, and used by a scan that hands none and by the stored notes
+    w.r.asp = None;
+    assert_eq!(states(&w.scan().await), open);
+    assert_eq!(states(&w.notes().await), open);
+}
+
+/// PQP-0117: an older root's list includes the label and a newer one, held or not, does not: spendable by that root while it is in
+/// the window. Every list held and none with it: excluded.
+#[tokio::test(flavor = "multi_thread")]
+async fn label_states_over_the_window() {
+    let mut w = named_asp().await;
+    let (l0, l1) = (label(&w, 0), label(&w, 1));
+    let (both, r0) = asp_list(&[(0, l0), (1, l1)]);
+    let (first, r1) = asp_list(&[(0, l0)]);
+    w.node.s.lock().unwrap().asp = vec![r0, r1];
+    hand(&mut w, &[&both]);
+    let older = S::SpendableOlderRoot;
+    assert_eq!(
+        states(&w.scan().await),
+        [(deposit(0), older), (deposit(1), older)]
+    );
+    hand(&mut w, &[&first]);
+    assert_eq!(
+        states(&w.scan().await),
+        [(deposit(0), S::Spendable), (deposit(1), older)]
+    );
+    // thirty posts later the older root is out of the ring
+    {
+        let mut s = w.node.s.lock().unwrap();
+        s.asp.extend([r1; 29]);
+    }
+    w.later();
+    let got = w.scan().await;
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Spendable), (deposit(1), S::Excluded)]
+    );
+    assert_eq!(got.notes[1].exit, Some(PqzAnonExit::Cooperative));
+}
+
+/// PQP-0092: a list of a root only the head has is kept for a proof and changes no note's state; it goes once its root has left
+/// both rings.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_only_list_kept_for_the_proof_alone() {
+    let mut w = named_asp().await;
+    let (l0, l1) = (label(&w, 0), label(&w, 1));
+    let (one, r0) = asp_list(&[(0, l0)]);
+    let (both, r1) = asp_list(&[(0, l0), (1, l1)]);
+    {
+        let mut s = w.node.s.lock().unwrap();
+        (s.asp, s.asp_head) = (vec![r0], vec![r1]);
+    }
+    hand(&mut w, &[&one, &both]);
+    let got = w.scan().await;
+    assert_eq!(got.asp_refused, [0; 0]);
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Spendable), (deposit(1), S::Excluded)]
+    );
+    let kept = async |w: &World| {
+        let n = w.names().await;
+        n.iter()
+            .filter(|n| matches!(n, Name::AspList { .. }))
+            .count()
+    };
+    assert_eq!(kept(&w).await, 2);
+    // final now: the state follows with no list handed
+    w.r.asp = None;
+    {
+        let mut s = w.node.s.lock().unwrap();
+        (s.asp, s.asp_head) = (vec![r0, r1], vec![]);
+    }
+    w.later();
+    assert_eq!(w.scan().await.notes[1].state, S::Spendable);
+    w.node.s.lock().unwrap().asp = vec![r0];
+    w.later();
+    w.scan().await;
+    assert_eq!(kept(&w).await, 1, "a root of neither ring");
+}
+
+// ------------------------------------------------------------------ Task 11: the lines
+
+/// PQP-0091: 10 paid, 3 withdrawn: the live note is the change, in the same wallet and in one restored from its words, and the
+/// spent note is shown at no value of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn payee_restore_finds_the_change_after_a_withdraw() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.land();
+    w.scan().await;
+    let b = w.sim.theirs(&a, 300);
+    w.land();
+    let got = w.scan().await;
+    let n = one(&got);
+    assert_eq!(
+        (&n.value, &n.live_value, n.position),
+        (&value(1_000), &value(686), Some(b.at))
+    );
+    assert_eq!(n.spends.len(), 1);
+    assert_eq!(
+        (&n.spends[0].amount, n.spends[0].owes),
+        (&value(300), Some(PqzAnonOwes::StepB))
+    );
+    assert_eq!(w.restored(PAYEE).await.notes, got.notes);
+    w.step_b();
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(one(&got).spends[0].owes, None);
+    assert_eq!(one(&got).live_value, value(686));
+    assert_eq!(w.restored(PAYEE).await.notes, got.notes);
+}
+
+/// PQP-0091: an own deposit's line through public withdraws, a step A and a change of zero; what a step A owes outlives the zero
+/// change and the ragequit after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn obligation_kept_at_zero_change() {
+    let mut w = World::owner(false).await;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::Kept);
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        (one(&got).state, &one(&got).live_value),
+        (S::Spendable, &value(689))
+    );
+    assert_eq!(one(&got).kem_version, None);
+    let c = w.sim.mine(&b, 689 - 14, How::StepA, Change::Kept);
+    w.land();
+    let got = w.scan().await;
+    let n = one(&got);
+    assert_eq!(
+        (&n.live_value, n.position),
+        (&value(0), Some(c.at)),
+        "a zero change is the live note"
+    );
+    assert_eq!(
+        n.spends.iter().map(|s| s.owes).collect::<Vec<_>>(),
+        [None, Some(PqzAnonOwes::StepB)]
+    );
+    assert_eq!(n.spends[1].amount, value(675));
+    assert_eq!(w.restored(OWNER).await.notes, got.notes);
+    // the zero change ragequit: the line ends, the step B is still owed
+    let ragequit = w.sim.spends.last().unwrap().key;
+    w.sim.ragequit(&c);
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        (one(&got).state, one(&got).spends[1].owes),
+        (S::Ended, Some(PqzAnonOwes::StepB))
+    );
+    assert_eq!(one(&got).live_value, PqzAnonAmount::Unknown);
+    w.step_b_of(ragequit);
+    w.land();
+    assert_eq!(w.scan().await.notes, [], "nothing left to show");
+}
+
+/// PQP-0117 under `CREATOR`: a change passed on is outgoing to its depositor and revocable to its payee, over the payee's own
+/// hidden spend too, in both wallets and in restored ones.
+#[tokio::test(flavor = "multi_thread")]
+async fn creator_and_payee_after_a_hidden_spend_of_a_passed_note() {
+    let mut w = World::payee(true).await;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::Passed);
+    let c = w.sim.theirs(&b, 100);
+    w.land();
+    let got = w.scan().await;
+    let n = one(&got);
+    assert_eq!(
+        (n.id, n.state),
+        (PqzAnonNoteId::Leaf { index: b.at }, S::Revocable)
+    );
+    assert_eq!(
+        (n.deposit_no, &n.depositor[..]),
+        (0, &crate::text::hex(&OWNER_UA)[..])
+    );
+    assert_eq!(
+        (&n.value, &n.live_value, n.position),
+        (&value(689), &value(575), Some(c.at))
+    );
+    assert_eq!(w.restored(PAYEE).await.notes, got.notes);
+    let creator = World {
+        r: request("", OWNER_UA),
+        ..w
+    };
+    let got = creator.restored(OWNER).await;
+    let n = one(&got);
+    assert_eq!(
+        (n.id, n.state, n.exit),
+        (deposit(0), S::Outgoing, Some(PqzAnonExit::Ragequit))
+    );
+    assert_eq!(n.value, value(1_000));
+    assert_eq!(n.position, Some(c.at), "followed for the ragequit");
+}
+
+/// A deposit for another owner is outgoing, never a balance; under `CREATOR` with `β = 0` its payee sees it unpassed.
+#[tokio::test(flavor = "multi_thread")]
+async fn outgoing_and_unpassed() {
+    let mut w = World::owner(true).await;
+    w.sim.paid(V, true, (1, 5));
+    w.sim.paid(V, false, (1, 6));
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Outgoing), (deposit(1), S::Outgoing)]
+    );
+    let payee = World {
+        r: request("", PAYEE_UA),
+        ..w
+    };
+    let hash = payee.sim.payee.payment_kem_key(1).unwrap().kem_pk_hash();
+    payee.node.s.lock().unwrap().kems = vec![(1, hash)];
+    let got = payee.restored(PAYEE).await;
+    assert_eq!(
+        states(&got),
+        [(deposit(0), S::Revocable), (deposit(1), S::Unpassed)]
+    );
+}
+
+/// PQP-0117: a hidden own deposit whose amount no handle here reads is `unknown`; the line goes on, no value is counted. The spend
+/// handle holds a hidden amount spent from it to its commitment; to a full view handle it is `unverified`.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_own_deposit_unknown_and_its_spends_unverified() {
+    let mut w = World::owner(false).await;
+    let a = w.sim.hidden(1_000);
+    let b = w.sim.mine(&a, 300, How::StepA, Change::Kept);
+    w.land();
+    let got = w.scan().await;
+    let n = one(&got);
+    assert_eq!(
+        (&n.value, &n.live_value),
+        (&PqzAnonAmount::Unknown, &PqzAnonAmount::Unknown)
+    );
+    assert_eq!(n.position, Some(b.at));
+    assert_eq!(n.spends[0].amount, value(300));
+    let h = Handle::Full(opened(&w, OWNER_UA).full_view().unwrap());
+    let full = scan(&On::of(&w.sdk, &w.r, &h, Tier::Full).unwrap(), &w.r, None).await;
+    let full = full.unwrap().0;
+    let n = one(&full);
+    let want = PqzAnonAmount::Unverified {
+        amount: "300".into(),
+    };
+    assert_eq!(
+        (&n.value, &n.live_value, &n.spends[0].amount),
+        (&PqzAnonAmount::Unknown, &PqzAnonAmount::Unknown, &want)
+    );
+}
+
+/// A full view handle shows the notes watched, never spendable; an incoming one shows a received note received and nothing else of
+/// it: no position, no value past its root, no spend. Neither takes the wallet's key.
+#[tokio::test(flavor = "multi_thread")]
+async fn view_tiers_show_no_balance() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.sim.theirs(&a, 300);
+    w.sim.public(7);
+    w.land();
+    let of = |tier| {
+        let s = opened(&w, PAYEE_UA);
+        match tier {
+            Tier::Full => Handle::Full(s.full_view().unwrap()),
+            _ => Handle::Incoming(s.incoming_view(None).unwrap()),
+        }
+    };
+    let h = of(Tier::Full);
+    let (full, _) = scan(&On::of(&w.sdk, &w.r, &h, Tier::Full).unwrap(), &w.r, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        (one(&full).state, &one(&full).live_value),
+        (S::Watched, &value(686))
+    );
+    let h = of(Tier::Incoming);
+    let (inc, _) = scan(
+        &On::of(&w.sdk, &w.r, &h, Tier::Incoming).unwrap(),
+        &w.r,
+        None,
+    )
+    .await
+    .unwrap();
+    let n = one(&inc);
+    assert_eq!(
+        (n.state, &n.value, &n.live_value),
+        (S::Received, &value(1_000), &PqzAnonAmount::Unknown)
+    );
+    assert_eq!((n.position, n.spends.len()), (None, 0));
+    // each tier its own items
+    assert_eq!(one(&w.scan().await).state, S::Spendable);
+    let r = PqzAnonScanRequest {
+        signer: Some(KeyRef::Ua {
+            seed: w.r.seed.clone(),
+            kind: 0x0130,
+            account: 0,
+            index: 0,
+        }),
+        ..w.r.clone()
+    };
+    assert!(On::of(&w.sdk, &r, &h, Tier::Incoming).is_err());
+}
+fn opened(w: &World, ua: W) -> scaas_ua::facade::pqz_pool::PqzPoolSpend {
+    let seed = w.sdk.open_seed(&w.r.seed).unwrap();
+    seed.wallet.pqz_pool_spend(ua).unwrap()
+}
+
+// ------------------------------------------------------------------ Task 12: holding, importing
+
+/// PQP-0093: once this wallet is known to have issued all it answers for, a note paid to an address it did not issue is held
+/// apart; before that every delivery counts as asked for.
+#[tokio::test(flavor = "multi_thread")]
+async fn unrequested_note_held_apart() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(V, false, (1, 5));
+    w.sim.paid(V, false, (1, 6));
+    w.land();
+    let apart = |n: &PqzAnonNotes| n.notes.iter().map(|n| n.apart).collect::<Vec<_>>();
+    assert_eq!(apart(&w.scan().await), [None, None]);
+    let h = spend_handle(&w.sdk, &w.r).unwrap();
+    let on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
+    let made = Dedications::of_new_seed();
+    let of = (Kind::Dedications, DEDICATIONS);
+    let ua = on.of_ua.as_ref().unwrap();
+    super::super::records::keep(ua, &h, &PqzPoolRecordScope::Ua, of, &made)
+        .await
+        .unwrap();
+    let issued = super::super::records::record(Kind::Issued, "1-5");
+    put(&on.at, &issued, "sealed").await.unwrap();
+    assert_eq!(
+        apart(&w.scan().await),
+        [None, Some(PqzAnonApart::Unrequested)]
+    );
+    assert_eq!(
+        apart(&w.notes().await),
+        [None, Some(PqzAnonApart::Unrequested)]
+    );
+}
+
+/// PQP-0093: one leaf opened twice, as its deposit's and as a change's, has one nullifier: one of the two is shown apart.
+#[tokio::test(flavor = "multi_thread")]
+async fn duplicate_nullifier_note_kept_apart() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    let again = w.sent_at_its_leaf(&a, (1, 5));
+    w.land();
+    assert_eq!(one(&w.scan().await).apart, None);
+    let twice = Some(PqzAnonApart::DuplicateNullifier);
+    let n = w.import_opening(again).await.unwrap();
+    assert_eq!((n.id, n.apart), (PqzAnonNoteId::Leaf { index: 0 }, twice));
+    w.sim.theirs(&a, 300);
+    w.land();
+    let got = w.scan().await;
+    let of: Vec<_> = got
+        .notes
+        .iter()
+        .map(|n| (n.apart, n.live_value.clone()))
+        .collect();
+    assert_eq!(
+        of,
+        [(None, value(686)), (twice, value(686))],
+        "also once spent"
+    );
+}
+
+/// A change passed to this wallet's own request: outgoing on its deposit's line, this wallet's on the received one.
+#[tokio::test(flavor = "multi_thread")]
+async fn change_passed_to_oneself_is_received() {
+    let mut w = World::owner(true).await;
+    let me = Box::leak(Box::new(wallet(OWNER)))
+        .pqz_pool_spend(OWNER_UA)
+        .unwrap();
+    w.sim.payee = me;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::Passed);
+    w.land();
+    let got = w.scan().await;
+    let of: Vec<_> = got.notes.iter().map(|n| (n.id, n.state, n.apart)).collect();
+    let change = PqzAnonNoteId::Leaf { index: b.at };
+    assert_eq!(
+        of,
+        [
+            (deposit(0), S::Outgoing, None),
+            (change, S::Spendable, None)
+        ],
+        "{got:?}"
+    );
+}
+
+/// PQP-0092 "Importing a replacement opening": the payer's opening for a record that does not open is held to its place's words,
+/// merged and followed to its change; it makes no request a scan does not make.
+#[tokio::test(flavor = "multi_thread")]
+async fn replacement_opening_merged() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    let resend = w.resend(0);
+    w.garbled(0);
+    let b = w.sim.theirs(&a, 300);
+    w.sim.paid(V, false, (1, 6));
+    w.land();
+    let other = w.restored(PAYEE).await;
+    let scan = w.asked();
+    assert_eq!(states(&other), [(deposit(1), S::Spendable)]);
+    let n = w.import_opening(resend.clone()).await.unwrap();
+    assert_eq!(w.asked(), scan, "an import asks what a scan asks");
+    assert_eq!(
+        (n.id, &n.live_value, n.position),
+        (deposit(0), &value(686), Some(b.at))
+    );
+    let got = w.scan().await;
+    assert_eq!(got.notes.len(), 2);
+    assert_eq!(got.notes[0], n);
+    // a second time: the same note
+    assert_eq!(w.import_opening(resend).await.unwrap(), n);
+    assert_eq!(w.scan().await.notes, got.notes);
+}
+
+/// The import refuses, to its caller alone and keeping nothing, an opening of another place, another commitment, another pool, a
+/// malformed or an oversized one (before any request).
+#[tokio::test(flavor = "multi_thread")]
+async fn import_refused_locally() {
+    let mut w = World::payee(false).await;
+    w.sim.paid(1_000, false, (1, 5));
+    w.sim.paid(2_000, false, (1, 6));
+    let (a, b) = (w.resend(0), w.resend(1));
+    w.garbled(0);
+    w.land();
+    w.scan().await;
+    w.asked();
+    let long = format!("{a}{}", " ".repeat((8 << 10) + 1 - a.len()));
+    for bad in ["{", "[]", &long] {
+        assert_eq!(code(w.import_opening(bad.into()).await), "OpeningRefused");
+    }
+    let at = |s: &str, k: &str, x: &str| {
+        let mut v: Value = serde_json::from_str(s).unwrap();
+        v[k] = x.into();
+        v.to_string()
+    };
+    let zero = "0x0000000000000000";
+    let wrong = [
+        at(&b, "depositNo", zero),
+        at(&a, "depositNo", "0x0000000000000001"),
+        at(&a, "leafIndex", "0x00000001"),
+        at(&a, "token", &format!("0x{}", "22".repeat(20))),
+        at(&a, "kemVersion", "0x0000000000000002"),
+        at(&a, "depositNo", "0x0000000000000009"),
+    ];
+    let before = w.notes().await.notes;
+    for bad in wrong {
+        assert_eq!(
+            code(w.import_opening(bad.clone()).await),
+            "OpeningRefused",
+            "{bad}"
+        );
+        assert_eq!(w.notes().await.notes, before);
+    }
+    assert_eq!(
+        w.import_opening(long[..8 << 10].into())
+            .await
+            .unwrap()
+            .value,
+        value(1_000)
+    );
+}
+
+/// An opening of a note the depositor has revoked: refused, and no entry of it kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn import_of_a_revoked_note_refused() {
+    let mut w = World::payee(true).await;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::PassedBare);
+    let opening = w.sent_at_its_leaf(&b, (1, 5));
+    w.sim.ragequit(&b);
+    w.land();
+    assert_eq!(code(w.import_opening(opening).await), "OpeningRefused");
+    assert!(!w
+        .names()
+        .await
+        .iter()
+        .any(|n| matches!(n, Name::Entry { .. })));
+}
+
+/// Two deposits in the sink, their openings imported; step 2 of the later one first: each found at its own leaf by the entry of
+/// its own number.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_imports_complete_in_reverse_order() {
+    let mut w = World::payee(false).await;
+    let (a, b) = (
+        w.sim.sunk(1_000, false, (1, 5)),
+        w.sim.sunk(2_000, false, (1, 6)),
+    );
+    let again = [w.resend(0), w.resend(1)];
+    w.garbled(0);
+    w.garbled(1);
+    w.land();
+    assert_eq!(w.scan().await.notes, []);
+    for r in again {
+        assert_eq!(w.import_opening(r).await.unwrap().state, S::Pending);
+    }
+    for n in [&b, &a] {
+        w.sim.completed(n);
+        w.land();
+        w.scan().await;
+    }
+    let got = w.scan().await;
+    let of: Vec<_> = got
+        .notes
+        .iter()
+        .map(|n| (n.id, n.position, n.value.clone()))
+        .collect();
+    assert_eq!(
+        of,
+        [
+            (deposit(0), Some(1), value(1_000)),
+            (deposit(1), Some(0), value(2_000))
+        ]
+    );
+}
+
+/// The raw store holds nothing of a scan in clear but the pool's public words: no value, no address number, no position of a note.
+#[tokio::test(flavor = "multi_thread")]
+async fn raw_store_names_no_note() {
+    let mut w = World::payee(false).await;
+    let v = 7_654_321_987_654;
+    w.sim.paid(v, false, (1, 77_123));
+    w.land();
+    w.scan().await;
+    let names = w.mem.items().clone();
+    assert!(names.len() > 5);
+    for (name, bytes) in names {
+        let text = String::from_utf8_lossy(&bytes);
+        for secret in [
+            v.to_string(),
+            "77123".into(),
+            crate::text::hex(&PAYEE_UA)[2..].into(),
+        ] {
+            assert!(
+                !text.contains(&secret) && !name.contains(&secret),
+                "{name}: {secret}"
+            );
+        }
+    }
+}
+
+/// PQP-0117: the depositor's ragequit of a passed note: the payee's note goes, and an event says so once.
+#[tokio::test(flavor = "multi_thread")]
+async fn revoked_note_leaves_with_an_event() {
+    let mut w = World::payee(true).await;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::Passed);
+    w.land();
+    let id = one(&w.scan().await).id;
+    let mut events = w.sdk.events.subscribe();
+    w.sim.ragequit(&b);
+    w.land();
+    assert_eq!(w.scan().await.notes, []);
+    w.later();
+    w.scan().await;
+    let e = events.try_recv().unwrap();
+    assert!(
+        matches!(&e, crate::Event::PqzAnonNoteChanged { note, change: PqzAnonNoteChange::Revoked, .. } if *note == id),
+        "{e:?}"
+    );
+    assert!(events.try_recv().is_err(), "said once");
+}
+
+/// PQP-0092: a passed change whose delivery never came, by the payer's opening for its leaf: its depositor is the label's, and the
+/// label's exclusion is told.
+#[tokio::test(flavor = "multi_thread")]
+async fn imported_pass_names_its_depositor() {
+    let mut w = World::payee(true).await;
+    let a = w.sim.public(1_000);
+    let b = w.sim.mine(&a, 300, How::Public, Change::PassedBare);
+    let opening = w.sent_at_its_leaf(&b, (1, 5));
+    w.land();
+    assert_eq!(w.scan().await.notes, []);
+    let n = w.import_opening(opening).await.unwrap();
+    assert_eq!(
+        (n.id, n.state),
+        (PqzAnonNoteId::Leaf { index: b.at }, S::Revocable)
+    );
+    assert_eq!(
+        (n.deposit_no, &n.depositor[..]),
+        (0, &crate::text::hex(&OWNER_UA)[..])
+    );
+    w.excluded.insert(0);
+    w.node.s.lock().unwrap().epoch = 1;
+    w.land();
+    let got = w.scan().await;
+    assert_eq!(
+        (one(&got).state, one(&got).exit),
+        (S::Excluded, Some(PqzAnonExit::Depositor))
+    );
+}
+
+/// An imported opening whose place a reorganisation gave to another note: not shown, that note is; it is kept, and shown again
+/// where its own chain is back (owner 2026-12-22).
+#[tokio::test(flavor = "multi_thread")]
+async fn replacement_at_a_reused_position() {
+    let mut w = World::payee(false).await;
+    let empty = w.sim.hist.clone();
+    w.sim.paid(1_000, false, (1, 5));
+    let again = w.resend(0);
+    w.garbled(0);
+    w.land();
+    w.scan().await;
+    assert_eq!(w.import_opening(again).await.unwrap().value, value(1_000));
+    let was = std::mem::replace(&mut w.sim.hist, empty);
+    let reorg = |w: &mut World| {
+        let last = w.node.c.lock().unwrap().finalized;
+        w.node.s.lock().unwrap().reorged.insert(last);
+        w.land();
+    };
+    w.sim.paid(2_000, false, (1, 6));
+    reorg(&mut w);
+    let got = w.scan().await;
+    assert_eq!(
+        (one(&got).id, &one(&got).value),
+        (deposit(0), &value(2_000))
+    );
+    w.sim.hist = was;
+    reorg(&mut w);
+    let got = w.scan().await;
+    assert_eq!(
+        (one(&got).id, &one(&got).value),
+        (deposit(0), &value(1_000))
+    );
+}
+
+/// A page shorter than its count is the node's fault, whatever list it is of: no root tells a delivery or a spend left out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_short_page_is_the_nodes_fault() {
+    let mut w = World::payee(false).await;
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.sim.theirs(&a, 300);
+    w.land();
+    w.node.s.lock().unwrap().short = true;
+    assert_eq!(code(w.try_scan().await), "EndpointAllFailed");
+    w.node.s.lock().unwrap().short = false;
+    assert_eq!(one(&w.scan().await).live_value, value(686));
+}

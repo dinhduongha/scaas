@@ -33,6 +33,9 @@ impl Dedicated {
 pub(crate) struct Dedications {
     /// the user confirmed the list here, or this wallet made the seed; an import carries its exporter's
     pub confirmed: bool,
+    /// this wallet made the seed: what its records say it issued is all it ever did (PQP-0117)
+    #[serde(default)]
+    pub made_here: bool,
     /// the versions known: published here, covered by a confirmation, or an import's `knownVersions`
     pub known: BTreeSet<u64>,
     pub entries: Vec<Dedicated>,
@@ -51,6 +54,7 @@ impl Dedications {
     pub(crate) fn of_new_seed() -> Self {
         Dedications {
             confirmed: true,
+            made_here: true,
             ..Default::default()
         }
     }

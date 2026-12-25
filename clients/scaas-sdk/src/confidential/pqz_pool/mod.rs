@@ -5,6 +5,7 @@
 #![cfg_attr(not(test), allow(dead_code))]
 
 pub(crate) mod ask;
+pub(crate) mod asp;
 pub(crate) mod audit;
 pub(crate) mod carrier;
 pub(crate) mod custody;
@@ -13,14 +14,20 @@ pub(crate) mod door;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod gas;
+pub(crate) mod kept;
 pub(crate) mod keys;
+pub(crate) mod lines;
 pub(crate) mod ops;
+pub(crate) mod pages;
 pub(crate) mod price;
 pub(crate) mod ragequit;
 pub(crate) mod records;
 pub(crate) mod relay;
 pub(crate) mod request;
+pub(crate) mod scan;
 pub(crate) mod tax;
 pub(crate) mod verifier;
 pub(crate) mod viewkey;
 pub(crate) mod withdraw;
+#[cfg(all(test, feature = "vectors"))]
+mod world;

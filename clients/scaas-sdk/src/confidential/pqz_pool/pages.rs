@@ -1,0 +1,1079 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool's public state as a scan reads it (PQZ anonymity L4 Tasks 7 and 8 as changed by the key-refresh plan's Tasks 3 to
+//! 7; PQP-0092, PQP-0117 "Reads"; PKR-0003, PKR-0006; ARCH-POS-0031): every list of the pool from the reader's last position
+//! to its end in whole ordered pages, the bytes of every pointer a page names in position order, the keys its blobs name.
+//! What is asked is a function of the pin's public state, the kept public state, the reader's UA and the sources' answers.
+//! No request names a nullifier, a deposit number, a label, a leaf or a change index because it is the reader's.
+//!
+//! - **One source.** Each answer is one unit ([`Pin::read`]) of the node, or the agreeing group, that named the final block.
+//! - **A long read** goes on at a later final block of the same source, at most [`PINS`] in one scan. A source fails by a
+//!   failed answer at a block it still names as its last, by naming one below the last read, by a count below what it gave
+//!   itself, and by a tree that is not its own root.
+//! - **What moves behind a cursor**: a step 2 (the completion log names it, its deposit page is read again), an exclusion (a
+//!   new `assocEpoch`: every deposit page again), and once a day, for the display, the pages that hold a pending deposit.
+//! - **Roots.** The note tree and, under `CHAIN_DERIVED`, the association tree are rebuilt by `ua-rs` and held to the block's
+//!   newest roots before a scan matches anything.
+//!
+//! One read has no view: the step-1 credit's word (`sinkCredit[depositNo]`), taken as a storage word for every hidden deposit of
+//! a page. PQZ ≠ Zether. UNAUDITED.
+use super::door::{free, FAMILY};
+use super::keys::{lists, read_parts, read_words, KeySpace, Keys, Pin, Taken};
+use crate::confidential::pqz::{field, ns, PQZ_KINDS};
+use crate::confidential::words::{
+    add, be, class_kind, code_within, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
+};
+use crate::line::{each, malformed, view_at, At, Line};
+use crate::text::hex;
+use crate::SdkError;
+use alloy::primitives::{Address, B256, B512};
+use scaas_rpc::evm::{BatchCall, EvmPool};
+use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
+use scaas_ua::facade::pqz_pack::{PKP, VP};
+use scaas_ua::facade::pqz_pool::{
+    PqzPoolHandles, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(super) mod abi {
+    alloy::sol! {
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolDigest { uint256 w0; uint256 w1; }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolConfig {
+            uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;
+            bool auditorLink; uint64[] denominations; uint64 maxFee;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolDepositRecord {
+            bytes32 depositor; bytes32 entryRef; PqzPoolDigest commitment; bytes16 salt; uint64 sendCounter; uint64 keyVersion;
+            uint64 denomination; uint32 leafIndex; uint8 source; uint8 status; bool excluded;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolNullifierRecord {
+            address outBlob; uint32 auditorEpoch; uint64 w; bytes16 salt; uint64 fee; uint32 changeIndex; uint8 kind;
+            uint64[2] vMemo; bytes32 recipient; bytes32 feeRecipient;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolStepARecord {
+            PqzPoolDigest cw; bytes32 recipient; bytes8 wMemo; uint64 feeB; uint32 auditorEpoch; bool consumed;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolLinkRecord {
+            PqzPoolDigest linkCommit; address blob; uint64 feeL; uint32 auditorEpoch; bool linked; uint64 keyVersion;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolSpendRecord {
+            bytes32 key; uint8 spendEvent; PqzPoolNullifierRecord nullifier; PqzPoolStepARecord stepA; PqzPoolLinkRecord link;
+        }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolDeliveryRecord { uint32 leafIndex; uint64 depositNo; PqzPoolDelivery delivery; }
+        struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+
+        function poolOn() external view returns (bool);
+        function poolConfig() external view returns (PqzPoolConfig);
+        function poolPsid() external view returns (bytes32);
+        function poolAssocStep() external view returns (uint8);
+        function poolRoots() external view returns (PqzPoolDigest[30] roots, uint64 rootCount);
+        function poolAssocRoots() external view returns (PqzPoolDigest[30] roots, uint64 rootCount, uint64 assocEpoch);
+        function poolAspRoots() external view returns (PqzPoolDigest[30] roots, uint64 aspSeq);
+        function poolNextIndex() external view returns (uint64);
+        function poolDepositCount() external view returns (uint64);
+        function poolDeliveryCount() external view returns (uint64);
+        function poolLeaves(uint64 from, uint64 count) external view returns (PqzPoolDigest[]);
+        function poolDeposits(uint64 from, uint64 count) external view returns (PqzPoolDepositRecord[]);
+        function poolDeliveries(uint64 from, uint64 count) external view returns (PqzPoolDeliveryRecord[]);
+        function poolCompletions(uint64 from, uint64 count) external view returns (uint64[] depositNos, uint64 completionCount);
+        function poolSpends(uint64 from, uint64 count) external view returns (PqzPoolSpendRecord[] spends, uint64 spendCount);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+
+        function pqzKeyLatest(bytes32 ua) external view returns (uint64);
+        function pqzScopedKeyLatest(bytes32 ua, address scope) external view returns (uint64);
+        function pqzKeyAt(bytes32 ua, uint64 version) external view returns (address ptr, bytes32 pqzPopHash, bool proven);
+        function pqzScopedKeyAt(bytes32 ua, address scope, uint64 version) external view returns (address ptr, bytes32 pqzPopHash, bool proven);
+        function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (KemKey);
+        function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
+        function paymentKemVersions(bytes32 ua, uint8 family, uint256 from, uint256 n) external view returns (uint64[] versions);
+        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
+    }
+}
+use abi::*;
+pub(crate) use abi::{
+    PqzPoolDeliveryRecord as Delivery, PqzPoolDepositRecord as Deposit, PqzPoolDigest as Digest,
+    PqzPoolSpendRecord as Spend,
+};
+
+/// The records of one page (the views' `count` bound) and of one unit: the same for every reader.
+const PAGE: u64 = 100;
+pub(crate) const RUN: u64 = 5 * PAGE;
+/// The pins one scan takes at most, over all its sources (PKR-0006's B).
+pub(crate) const PINS: u32 = 16;
+/// The seconds of block time between two sweeps of the pending deposits' pages (PQP-0092 (b)).
+const SWEEP: u64 = 24 * 60 * 60;
+/// The payment KEM versions of a UA a scan takes (PQP-0126), and the PQZ key versions of one a list is read of.
+const VERSIONS_MAX: u64 = 2_048;
+/// The leaves of one tree call.
+pub(crate) const TREE_RUN: usize = 2_000;
+/// `associationMode`: 1 `CHAIN_DERIVED`, 2 `NAMED_ASP`; `ragequitMode` 1 `CREATOR`; `source` 1 hidden, 2 public; `status` 1 in
+/// the sink, 2 in the tree.
+pub(crate) const CHAIN_DERIVED: u8 = 1;
+pub(crate) const NAMED_ASP: u8 = 2;
+const CREATOR: u8 = 1;
+pub(crate) const HIDDEN: u8 = 1;
+pub(crate) const SUNK: u8 = 1;
+pub(crate) const LANDED: u8 = 2;
+/// The spend log's last event this SDK follows (6, a taxed step B): a later release may write one it would leave out of a balance.
+const EVENTS: u8 = 6;
+/// `scaas.pqz.pool`'s root and `sinkCredit`'s slot in it (`test/v2/layout/namespaces.json`).
+const POOL_ROOT: W =
+    alloy::primitives::b256!("0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100")
+        .0;
+const SINK_CREDIT: u64 = 332;
+
+/// A pool element's 64 bytes.
+pub(crate) type El = B512;
+
+pub(crate) fn el(d: &Digest) -> El {
+    El::from_slice(&[d.w0.to_be_bytes::<32>(), d.w1.to_be_bytes::<32>()].concat())
+}
+
+/// The slot of `sinkCredit[no]`.
+pub(crate) fn sink_slot(no: u64) -> W {
+    map_slot(&be(no), &add(&POOL_ROOT, SINK_CREDIT))
+}
+
+/// A hidden deposit's step-1 credit: its word as its page's read found it, and the UA of its entry's auditor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Sink {
+    pub no: u64,
+    pub word: W,
+    pub auditor: W,
+}
+
+impl Sink {
+    pub(crate) fn blob(&self) -> Address {
+        Address::from_slice(self.word.get(12..).unwrap_or_default())
+    }
+}
+
+/// A PQZ key at a version a blob of the pages records, as the registry holds it: public.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct KeyAt {
+    pub ptr: Address,
+    pub pop_hash: W,
+    pub proven: bool,
+    /// the key's bytes and, on an opening scope, its opening KEM key, as hex
+    pub key: String,
+    pub open_kem: Option<String>,
+}
+
+/// The pool's lists as read so far, each from position 0.
+// ponytail: whole in memory (a delivery about 1.9 kB); per page when a pool passes ~10^6 records
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Held {
+    pub leaves: Vec<El>,
+    pub deposits: Vec<Deposit>,
+    pub completions: Vec<u64>,
+    pub deliveries: Vec<Delivery>,
+    pub spends: Vec<Spend>,
+    pub sinks: Vec<Sink>,
+    /// what each delivery's last trial rested on, by position ([`super::scan`])
+    pub evidence: Vec<W>,
+    /// the code of each pointer and the key at each version the pages named, of this read; an earlier one's is in the store
+    pub codes: BTreeMap<Address, Vec<u8>>,
+    pub keys: BTreeMap<(W, u64), KeyAt>,
+    /// those the store has
+    pub stored: (BTreeSet<Address>, BTreeSet<(W, u64)>),
+}
+
+/// A final block as its source named it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Block {
+    pub number: u64,
+    pub hash: W,
+    pub time: u64,
+}
+
+/// Where the read stands: public, kept beside the lists.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Pos {
+    /// the last pin, and the source that gave it
+    pub at: Option<Block>,
+    pub source: Option<ReadBy>,
+    /// how every kept answer was read
+    pub by: BTreeSet<ReadBy>,
+    /// the association epoch the deposits' flags are of
+    pub epoch: Option<u64>,
+    /// the block time of the last sweep
+    pub swept: u64,
+    /// the completions applied
+    pub applied: usize,
+    /// the trees' states over the leaves and over the deposits settled for good
+    pub tree: Value,
+    pub assoc: Value,
+    /// the UAs the pages named whose key list is still to read, and the versions their blobs record, not read yet
+    pub named: BTreeSet<W>,
+    pub recorded: BTreeSet<(W, u64)>,
+    /// PKR-0005's round: the sources asked in it, by their places in the list, and the endpoint that did not answer
+    pub asked: Vec<Vec<usize>>,
+    pub silent: Option<usize>,
+    /// the reader's payment KEM versions every kept delivery was tried under
+    pub tried: Vec<(u64, W)>,
+}
+
+/// What a scan keeps of the public state.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct State {
+    pub held: Held,
+    pub keys: Keys,
+    pub pos: Pos,
+}
+
+/// What a pin's source says of the token at its block, beside the lists' lengths.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Facts {
+    pub time: u64,
+    /// the block of the read's last pin is still there
+    canonical: bool,
+    pub matrix: u8,
+    pub creator: bool,
+    pub association: u8,
+    step: u8,
+    pub psid: W,
+    /// the token's own PQZ proof system
+    pub system: W,
+    pub opening: bool,
+    pub space: KeySpace,
+    line: Vec<Address>,
+    /// the auditor's UA of every epoch, the last the active one's; none without an auditor
+    pub auditors: Vec<W>,
+    pub leaves: u64,
+    pub deposits: u64,
+    pub deliveries: u64,
+    pub completions: u64,
+    pub spends: u64,
+    root: El,
+    assoc_root: El,
+    pub epoch: u64,
+    /// the ASP's roots, newest first
+    pub asp: Vec<El>,
+    pub asp_seq: u64,
+    /// the reader's own payment KEM versions of this pool's family, each with its key's hash
+    pub versions: Vec<(u64, W)>,
+}
+
+/// A pin's answer to [`Reader::facts`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Told {
+    Facts(Box<Facts>),
+    /// what the token or its registry is: no source is asked again
+    Refused(Refusal),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Refusal {
+    Uncatalogued,
+    OtherChain,
+    NoPool,
+    ManyVersions,
+    /// a registry without the rotation lists' views (PKR-0003)
+    NoLists,
+}
+
+impl From<Refusal> for SdkError {
+    fn from(r: Refusal) -> SdkError {
+        match r {
+            Refusal::Uncatalogued => SdkError::TokenUncatalogued,
+            Refusal::OtherChain => SdkError::ChainProfileMismatch,
+            Refusal::NoPool | Refusal::ManyVersions => SdkError::Argument,
+            Refusal::NoLists => SdkError::AbiMismatch,
+        }
+    }
+}
+
+/// How one source ended.
+#[derive(Debug)]
+pub(crate) enum End {
+    /// everything read at one final block, the trees equal to its roots
+    Whole(Box<Facts>),
+    /// the scan's pins are spent
+    Spent(SdkError),
+    /// this source failed: the next one is taken, on what was read
+    Failed(SdkError),
+    /// what was read is no prefix of this source's canonical state: from position 0 at it
+    Fresh,
+    /// what was read gives another tree than the block's roots
+    Untrue,
+}
+
+/// One pool, read for one UA.
+#[derive(Clone, Copy)]
+pub(crate) struct Reader<'a> {
+    pub pool: &'a EvmPool,
+    pub factory: Address,
+    pub chain_uid: W,
+    pub token: Address,
+    pub ua: W,
+}
+
+/// The node answered words that do not hold together.
+pub(crate) fn node_fault() -> SdkError {
+    SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
+        last: None,
+        failover_revert: None,
+    })
+}
+
+/// The pages `(from, count)` of the positions `from..to`.
+fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
+    (from..to)
+        .step_by(PAGE as usize)
+        .map(move |f| (f, PAGE.min(to - f)))
+}
+
+/// `r` as a page of `n` records.
+fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> {
+    match r.len() as u64 == n {
+        true => Ok(r),
+        false => Err(malformed(at, "a pool page short of its count")),
+    }
+}
+
+/// The key versions an op blob records (its tail, op 1's layout): the recipient's, then the auditor's.
+pub(crate) fn blob_versions(code: &[u8]) -> Option<Vec<u64>> {
+    let n = usize::from(*code.last()?);
+    let from = code.len().checked_sub(1 + 8 * n)?;
+    let least = 1 + 16 + PKP + VP + 32;
+    ((1..=2).contains(&n) && from > least).then_some(())?;
+    let v = code.get(from..code.len() - 1)?;
+    Some(
+        v.as_chunks::<8>()
+            .0
+            .iter()
+            .map(|b| u64::from_be_bytes(*b))
+            .collect(),
+    )
+}
+
+/// The head's rings, each newest first: what a proof is made against, never a note shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Head {
+    pub number: u64,
+    pub roots: Vec<El>,
+    pub assoc: Vec<El>,
+    pub epoch: u64,
+    pub asp: Vec<El>,
+}
+
+/// The roots of a ring after `n` pushes, newest first.
+fn ring(r: &[Digest; 30], n: u64) -> Vec<El> {
+    let at = |i: u64| r.get(((n - 1 - i) % 30) as usize).map(el);
+    (0..n.min(30)).filter_map(at).collect()
+}
+
+impl Reader<'_> {
+    /// The rings at the head, one node's answer for all of them. The answer names no label and no leaf.
+    pub(crate) async fn head(&self) -> Result<Head, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let at = &at;
+            let notes = view_at(pool, at, token, poolRootsCall {}).await?;
+            let assoc = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+            let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
+            Ok(Head {
+                number: at.number,
+                roots: ring(&notes.roots, notes.rootCount),
+                assoc: ring(&assoc.roots, assoc.rootCount),
+                epoch: assoc.assocEpoch,
+                asp: ring(&asp.roots, asp.aspSeq),
+            })
+        });
+        Ok(a.await?.value)
+    }
+
+    /// The token, its registry and the lists' lengths at `at`'s block, in one unit.
+    async fn facts(&self, at: At, last: Option<Block>) -> Result<Told, ReadError> {
+        let (pool, token, at) = (self.pool, self.token, &at);
+        let refused = |r| Ok(Told::Refused(r));
+        let rec = word(pool, at, self.factory, &rec_slot(&token.into_array())).await?;
+        let code = pool.code_at(at, token).await?;
+        let (class, kind) = class_kind(&rec);
+        let Some((_, env)) = scaas_ua::factory::clone_env(&code)
+            .filter(|_| class == CLASS_TOKEN && PQZ_KINDS.contains(&kind))
+        else {
+            return refused(Refusal::Uncatalogued);
+        };
+        if env.chain_uid != self.chain_uid {
+            return refused(Refusal::OtherChain);
+        }
+        if !view_at(pool, at, token, poolOnCall {}).await? {
+            return refused(Refusal::NoPool);
+        }
+        let registry = Address::from(env.registry);
+        let config = view_at(pool, at, token, poolConfigCall {}).await?;
+        let slot0 = word(pool, at, token, &ns("disclosureMode")).await?;
+        let opening = field(&slot0, "pqzOpening") == 1;
+        let own = field(&slot0, "pqzOwnKey") == 1;
+        let scope = (field(&slot0, "pqzVerifyMode") == 1).then_some(match own {
+            true => token,
+            false => Address::ZERO,
+        });
+        let space = KeySpace {
+            registry,
+            scope,
+            opening,
+        };
+        let line = Line::read(pool, at, registry).await?.gens().to_vec();
+        for g in &line {
+            match super::keys::length(pool, at, &space, *g).await {
+                Err(ReadError::Revert { .. }) => return refused(Refusal::NoLists),
+                r => r?,
+            };
+        }
+        let mut auditors = vec![];
+        if field(&slot0, "auditorMode") != 0 {
+            let epoch = field(&slot0, "auditorEpoch");
+            let earlier = each(0..epoch, |e| async move {
+                word(pool, at, token, &map_slot(&be(e), &ns("auditorUAs[E]"))).await
+            });
+            auditors = earlier.await?;
+            auditors.push(word(pool, at, token, &ns("auditorUA")).await?);
+        }
+        let kems = paymentKemCountCall {
+            ua: self.ua.into(),
+            family: FAMILY,
+        };
+        let kems = view_at(pool, at, registry, kems).await?;
+        let Some(kems) = u64::try_from(kems).ok().filter(|n| *n <= VERSIONS_MAX) else {
+            return refused(Refusal::ManyVersions);
+        };
+        let versions = each(pages(0, kems), |(from, n)| async move {
+            let c = paymentKemVersionsCall {
+                ua: self.ua.into(),
+                family: FAMILY,
+                from: alloy::primitives::U256::from(from),
+                n: alloy::primitives::U256::from(n),
+            };
+            whole(at, view_at(pool, at, registry, c).await?, n)
+        });
+        let versions = each(versions.await?.concat(), |version| async move {
+            let c = paymentKemAtCall {
+                ua: self.ua.into(),
+                family: FAMILY,
+                version,
+            };
+            let k = view_at(pool, at, registry, c).await?;
+            Ok((version, k.kemPkHash.0))
+        });
+        let notes = view_at(pool, at, token, poolRootsCall {}).await?;
+        let assoc = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+        let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
+        let count = |from, count| poolSpendsCall { from, count };
+        let done = poolCompletionsCall { from: 0, count: 0 };
+        Ok(Told::Facts(Box::new(Facts {
+            time: pool.timestamp_at(at).await?,
+            canonical: match last {
+                Some(b) if b.number <= at.number => pool.hash_at(at, b.number).await?.0 == b.hash,
+                _ => true,
+            },
+            matrix: config.hashMatrix,
+            creator: config.ragequitMode == CREATOR,
+            association: config.associationMode,
+            step: view_at(pool, at, token, poolAssocStepCall {}).await?,
+            psid: view_at(pool, at, token, poolPsidCall {}).await?.0,
+            system: word(pool, at, token, &ns("psid")).await?,
+            opening,
+            space,
+            line,
+            auditors,
+            leaves: view_at(pool, at, token, poolNextIndexCall {}).await?,
+            deposits: view_at(pool, at, token, poolDepositCountCall {}).await?,
+            deliveries: view_at(pool, at, token, poolDeliveryCountCall {}).await?,
+            completions: view_at(pool, at, token, done).await?.completionCount,
+            spends: view_at(pool, at, token, count(0, 0)).await?.spendCount,
+            root: ring(&notes.roots, notes.rootCount)
+                .first()
+                .copied()
+                .ok_or_else(|| malformed(at, "a root ring with no root"))?,
+            assoc_root: ring(&assoc.roots, assoc.rootCount)
+                .first()
+                .copied()
+                .unwrap_or_default(),
+            epoch: assoc.assocEpoch,
+            asp: ring(&asp.roots, asp.aspSeq),
+            asp_seq: asp.aspSeq,
+            versions: versions.await?,
+        })))
+    }
+
+    /// `st` read on at the source `src`, to its end at one final block.
+    pub(crate) async fn at_source(
+        &self,
+        src: &[usize],
+        st: &mut State,
+        pins: &mut u32,
+    ) -> Result<End, SdkError> {
+        let mut lost: Option<(u64, SdkError)> = None;
+        loop {
+            if *pins == PINS {
+                return Ok(End::Spent(lost.map_or_else(node_fault, |(_, e)| e)));
+            }
+            *pins += 1;
+            let last = st.pos.at;
+            let told = self
+                .pool
+                .read_at_block_from(BlockChoice::Finalized, PURPOSE, Source::These(src), |at| {
+                    self.facts(at, last)
+                })
+                .await;
+            let a = match told {
+                Ok(a) => a,
+                Err(e) => return Ok(End::Failed(e.into())),
+            };
+            let f = match a.value {
+                Told::Facts(f) => *f,
+                Told::Refused(r) => return Err(r.into()),
+            };
+            // the block it failed at is still its last one: no state was lost, the source failed
+            if let Some((n, e)) = lost.take() {
+                if a.number <= n {
+                    return Ok(End::Failed(e));
+                }
+            }
+            if last.is_some_and(|b| a.number < b.number) {
+                return Ok(End::Failed(node_fault()));
+            }
+            let by = self.pool.read_by(&a.members);
+            let h = &st.held;
+            let short = f.leaves < h.leaves.len() as u64
+                || f.deposits < h.deposits.len() as u64
+                || f.deliveries < h.deliveries.len() as u64
+                || f.completions < h.completions.len() as u64
+                || f.spends < h.spends.len() as u64;
+            if short && st.pos.source.as_ref() == Some(&by) && f.canonical {
+                return Ok(End::Failed(node_fault()));
+            }
+            if short || !f.canonical {
+                return Ok(End::Fresh);
+            }
+            let pin = Pin {
+                pool: self.pool,
+                number: a.number,
+                hash: a.hash,
+                source: Source::These(src),
+            };
+            st.pos.source = Some(by.clone());
+            st.pos.by.insert(by.clone());
+            st.pos.at = Some(Block {
+                number: a.number,
+                hash: a.hash.0,
+                time: f.time,
+            });
+            match self.pin(&pin, &f, &by, st).await {
+                Ok(Taken::Whole) => {
+                    return Ok(match rooted(self, &f, st)? {
+                        true => End::Whole(Box::new(f)),
+                        false => End::Untrue,
+                    })
+                }
+                Ok(Taken::Restart) => return Ok(End::Fresh),
+                Ok(Taken::Failed) => return Ok(End::Failed(node_fault())),
+                Err(e @ SdkError::PoolReleaseUnsupported) => return Err(e),
+                Err(e) => lost = Some((a.number, e)),
+            }
+        }
+    }
+
+    /// Everything not read yet, at one pin. What was answered stands, also where the pin is lost.
+    async fn pin(
+        &self,
+        pin: &Pin<'_>,
+        f: &Facts,
+        by: &ReadBy,
+        st: &mut State,
+    ) -> Result<Taken, SdkError> {
+        let State { held: h, keys, pos } = st;
+        if h.deposits.is_empty() {
+            pos.swept = f.time;
+        }
+        pos.epoch.get_or_insert(f.epoch);
+        let next = |have: usize, end: u64| {
+            let from = have as u64;
+            (from < end).then(|| (from, end.min(from + RUN)))
+        };
+        while let Some(r) = next(h.leaves.len(), f.leaves) {
+            h.leaves.extend(self.leaves(pin, r).await?);
+        }
+        while let Some(r) = next(h.deposits.len(), f.deposits) {
+            let recs = self.deposits(pin, r).await?;
+            let (sinks, codes) = self.sinks(pin, r.0, &recs).await?;
+            for (s, code) in sinks.iter().zip(&codes) {
+                let auditor = blob_versions(code).and_then(|v| v.get(1).copied());
+                if let Some(v) = auditor.filter(|_| s.auditor != [0; 32]) {
+                    pos.named.insert(s.auditor);
+                    pos.recorded.insert((s.auditor, v));
+                }
+            }
+            // the reader's own step 1s, by the records' public depositor: what reads an amount of its own again
+            let own = recs
+                .iter()
+                .filter(|d| d.source == HIDDEN && d.depositor.0 == self.ua);
+            pos.recorded.extend(own.map(|d| (self.ua, d.keyVersion)));
+            h.codes.extend(sinks.iter().map(Sink::blob).zip(codes));
+            h.sinks.extend(sinks);
+            h.deposits.extend(recs);
+        }
+        while let Some(r) = next(h.completions.len(), f.completions) {
+            h.completions.extend(self.completions(pin, r).await?);
+        }
+        while let Some(r) = next(h.deliveries.len(), f.deliveries) {
+            h.deliveries.extend(self.deliveries(pin, r).await?);
+        }
+        while let Some(r) = next(h.spends.len(), f.spends) {
+            let (recs, codes) = self.spends(pin, r, h).await?;
+            if recs.iter().any(|s| !(1..=EVENTS).contains(&s.spendEvent)) {
+                return Err(SdkError::PoolReleaseUnsupported);
+            }
+            for s in recs.iter().filter(|s| !s.nullifier.outBlob.is_zero()) {
+                let n = &s.nullifier;
+                let auditor = f.auditors.get(n.auditorEpoch as usize).copied();
+                let uas = [Some(n.recipient.0), auditor].into_iter().flatten();
+                pos.named.extend(uas.clone());
+                let code = codes.get(&n.outBlob).or_else(|| h.codes.get(&n.outBlob));
+                let v = code.and_then(|c| blob_versions(c)).unwrap_or_default();
+                pos.recorded.extend(uas.zip(v));
+            }
+            h.codes.extend(codes);
+            h.spends.extend(recs);
+        }
+        self.moved(pin, f, h, pos).await?;
+        self.recorded(pin, f, h, pos).await?;
+        let followed = followed(h, f);
+        let (pool, space, line) = (self.pool, f.space, &f.line[..]);
+        // each pin takes its tails first, whatever is left of them
+        loop {
+            let (k, n) = (&*keys, followed.len());
+            let (l, _) = pin
+                .read(|at| async move { lists(pool, &at, &space, line, k, n, 1).await })
+                .await?;
+            let more = l.tails.is_some();
+            match keys.take(&l, &followed, by) {
+                Taken::Whole if more && !keys.at_the_ends() => continue,
+                Taken::Whole => break,
+                t => return Ok(t),
+            }
+        }
+        let (code, plain) = (
+            |uas: &[B256], words: bool| space.code(uas, words),
+            |ua: &B256| (space.registry, space.call(ua.0).into()),
+        );
+        read_words(pin, &BatchCall::new(&code, &plain, super::keys::WORD), keys).await?;
+        read_parts(pin, &space, keys).await?;
+        Ok(Taken::Whole)
+    }
+
+    async fn leaves(&self, pin: &Pin<'_>, (from, to): (u64, u64)) -> Result<Vec<El>, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(pages(from, to), |(from, count)| async move {
+                let c = poolLeavesCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?, count)
+            });
+            Ok(l.await?.concat().iter().map(el).collect())
+        });
+        Ok(unit.await?.0)
+    }
+
+    async fn deposits(
+        &self,
+        pin: &Pin<'_>,
+        (from, to): (u64, u64),
+    ) -> Result<Vec<Deposit>, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(pages(from, to), |(from, count)| async move {
+                let c = poolDepositsCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?, count)
+            });
+            Ok(l.await?.concat())
+        });
+        Ok(unit.await?.0)
+    }
+
+    /// The step-1 credits of the hidden deposits of `recs`, the first of them deposit `from`, each with its blob's code.
+    async fn sinks(
+        &self,
+        pin: &Pin<'_>,
+        from: u64,
+        recs: &[Deposit],
+    ) -> Result<(Vec<Sink>, Vec<Vec<u8>>), SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let hidden: Vec<(u64, B256)> = (from..)
+            .zip(recs)
+            .filter(|(_, d)| d.source == HIDDEN)
+            .map(|(no, d)| (no, d.entryRef))
+            .collect();
+        let hidden = &hidden;
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(hidden.iter().copied(), |(no, entry)| async move {
+                let sink = Sink {
+                    no,
+                    word: word(pool, at, token, &sink_slot(no)).await?,
+                    auditor: view_at(pool, at, token, auditorUAOfCall { entryRef: entry })
+                        .await?
+                        .0,
+                };
+                Ok((sink, code_within(pool, at, sink.blob(), CODE_MAX).await?))
+            });
+            l.await
+        });
+        Ok(unit.await?.0.into_iter().unzip())
+    }
+
+    async fn completions(
+        &self,
+        pin: &Pin<'_>,
+        (from, to): (u64, u64),
+    ) -> Result<Vec<u64>, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(pages(from, to), |(from, count)| async move {
+                let c = poolCompletionsCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?.depositNos, count)
+            });
+            Ok(l.await?.concat())
+        });
+        Ok(unit.await?.0)
+    }
+
+    async fn deliveries(
+        &self,
+        pin: &Pin<'_>,
+        (from, to): (u64, u64),
+    ) -> Result<Vec<Delivery>, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(pages(from, to), |(from, count)| async move {
+                let c = poolDeliveriesCall { from, count };
+                let page = whole(at, view_at(pool, at, token, c).await?, count)?;
+                let ok = page.iter().all(|d| {
+                    let d = &d.delivery;
+                    // an empty delivery leaves no record (PQP-0081)
+                    (d.kemCt.len(), d.sealedNote.len(), d.creatorMemo.len())
+                        == (POOL_KEM_CT, POOL_SEALED_NOTE, POOL_CREATOR_MEMO)
+                });
+                let short = || malformed(at, "a delivery record of another length");
+                ok.then_some(page).ok_or_else(short)
+            });
+            Ok(l.await?.concat())
+        });
+        Ok(unit.await?.0)
+    }
+
+    /// The spend log's records with the code of every pointer they name that is not held: a hidden payout's blob, a link's.
+    async fn spends(
+        &self,
+        pin: &Pin<'_>,
+        (from, to): (u64, u64),
+        held: &Held,
+    ) -> Result<(Vec<Spend>, BTreeMap<Address, Vec<u8>>), SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let l = each(pages(from, to), |(from, count)| async move {
+                let c = poolSpendsCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?.spends, count)
+            });
+            let recs = l.await?.concat();
+            let mut seen = BTreeSet::new();
+            let named = recs.iter().flat_map(|s| [s.nullifier.outBlob, s.link.blob]);
+            // an earlier entry of the same key named it too: held in memory, or read by an earlier scan and kept
+            let mut new: Vec<Address> = named
+                .filter(|a| !a.is_zero() && !held.names(a) && seen.insert(*a))
+                .collect();
+            new.dedup();
+            let codes = each(new, |a| async move {
+                Ok((a, code_within(pool, at, a, CODE_MAX).await?))
+            });
+            Ok((recs, codes.await?.into_iter().collect()))
+        });
+        Ok(unit.await?.0)
+    }
+
+    /// The deposit records that moved behind the cursor (module doc), each page of them read again whole at the pin.
+    async fn moved(
+        &self,
+        pin: &Pin<'_>,
+        f: &Facts,
+        h: &mut Held,
+        pos: &mut Pos,
+    ) -> Result<(), SdkError> {
+        let excluded = pos.epoch != Some(f.epoch);
+        let sweep = f.time >= pos.swept.saturating_add(SWEEP);
+        let done = h.completions.get(pos.applied..).unwrap_or_default();
+        let landed = |no: &u64| {
+            h.deposits
+                .get(*no as usize)
+                .is_some_and(|d| d.status == LANDED)
+        };
+        let pages: BTreeSet<u64> = if excluded {
+            (0..h.deposits.len() as u64).map(|n| n / PAGE).collect()
+        } else {
+            let sunk = (0..)
+                .zip(&h.deposits)
+                .filter(|(_, d)| sweep && d.status == SUNK);
+            let named = done.iter().copied().filter(|n| !landed(n));
+            named
+                .chain(sunk.map(|(n, _)| n))
+                .map(|n| n / PAGE)
+                .collect()
+        };
+        let last = h.deposits.len() as u64;
+        let mut fresh: Vec<(u64, Vec<Deposit>)> = vec![];
+        for p in pages {
+            let from = p * PAGE;
+            // a page past what was read names no deposit of it: the source's completion log is false
+            if from >= last {
+                return Err(node_fault());
+            }
+            fresh.push((
+                from,
+                self.deposits(pin, (from, last.min(from + PAGE))).await?,
+            ));
+        }
+        for (from, recs) in fresh {
+            for (old, new) in h.deposits.iter_mut().skip(from as usize).zip(recs) {
+                let same = Deposit {
+                    leafIndex: old.leafIndex,
+                    status: old.status,
+                    excluded: old.excluded,
+                    ..new.clone()
+                };
+                if same != *old || new.status < old.status {
+                    return Err(node_fault());
+                }
+                *old = new;
+            }
+        }
+        if !h.completions.iter().skip(pos.applied).all(|no| {
+            h.deposits
+                .get(*no as usize)
+                .is_some_and(|d| d.status == LANDED)
+        }) {
+            return Err(node_fault());
+        }
+        if excluded {
+            (pos.epoch, pos.assoc) = (Some(f.epoch), Value::Null);
+        }
+        if sweep || excluded {
+            pos.swept = f.time;
+        }
+        pos.applied = h.completions.len();
+        Ok(())
+    }
+
+    /// The key-version list of every UA the new pages named, and the key at every version their blobs record.
+    async fn recorded(
+        &self,
+        pin: &Pin<'_>,
+        f: &Facts,
+        h: &mut Held,
+        pos: &mut Pos,
+    ) -> Result<(), SdkError> {
+        let (pool, space) = (self.pool, f.space);
+        while let Some(ua) = pos.named.first().copied() {
+            let unit = pin.read(|at| async move {
+                let at = &at;
+                let latest = match space.scope {
+                    None => {
+                        view_at(pool, at, space.registry, pqzKeyLatestCall { ua: ua.into() })
+                            .await?
+                    }
+                    Some(scope) => {
+                        let c = pqzScopedKeyLatestCall {
+                            ua: ua.into(),
+                            scope,
+                        };
+                        view_at(pool, at, space.registry, c).await?
+                    }
+                };
+                let list = latest.saturating_sub(VERSIONS_MAX)..=latest;
+                each(
+                    list,
+                    |v| async move { key_word(pool, at, &space, ua, v).await },
+                )
+                .await
+            });
+            unit.await?;
+            pos.named.remove(&ua);
+        }
+        while let Some((ua, version)) = pos.recorded.first().copied() {
+            if !h.keys.contains_key(&(ua, version)) && !h.stored.1.contains(&(ua, version)) {
+                let unit = pin.read(|at| async move {
+                    let at = &at;
+                    let (ptr, pop_hash, proven) = key_word(pool, at, &space, ua, version).await?;
+                    let code = code_within(pool, at, ptr, CODE_MAX).await?;
+                    let open_kem = match space.opening {
+                        true => Some(super::keys::open_kem(pool, at, &space, ua, version).await?),
+                        false => None,
+                    };
+                    Ok(KeyAt {
+                        ptr,
+                        pop_hash,
+                        proven,
+                        key: hex(code.get(1..).unwrap_or_default()),
+                        open_kem: open_kem.map(|b| hex(&b)),
+                    })
+                });
+                h.keys.insert((ua, version), unit.await?.0);
+            }
+            pos.recorded.remove(&(ua, version));
+        }
+        Ok(())
+    }
+}
+
+/// `ua`'s key record at `version`: its pointer, its proof's hash, whether it is proven.
+async fn key_word(
+    pool: &EvmPool,
+    at: &At,
+    space: &KeySpace,
+    ua: W,
+    version: u64,
+) -> Result<(Address, W, bool), ReadError> {
+    let ua = ua.into();
+    Ok(match space.scope {
+        None => {
+            let k = view_at(pool, at, space.registry, pqzKeyAtCall { ua, version }).await?;
+            (k.ptr, k.pqzPopHash.0, k.proven)
+        }
+        Some(scope) => {
+            let c = pqzScopedKeyAtCall { ua, scope, version };
+            let k = view_at(pool, at, space.registry, c).await?;
+            (k.ptr, k.pqzPopHash.0, k.proven)
+        }
+    })
+}
+
+/// PKR-0002's followed set at the pin: the recipient of every pending step A, the active auditor, and the auditor of every epoch
+/// that a pending step A or an unlanded link names.
+pub(crate) fn followed(h: &Held, f: &Facts) -> BTreeSet<W> {
+    // the last entry of a key is its state
+    let last: BTreeMap<B256, &Spend> = h.spends.iter().map(|s| (s.key, s)).collect();
+    let mut uas: BTreeSet<W> = f.auditors.last().copied().into_iter().collect();
+    for s in last.values() {
+        let (a, l) = (&s.stepA, &s.link);
+        let mut epoch = |e: u32| uas.extend(f.auditors.get(e as usize));
+        let pending = !a.recipient.is_zero() && !a.consumed;
+        if pending {
+            epoch(a.auditorEpoch);
+        }
+        if l.linkCommit != Digest::default() && !l.linked {
+            epoch(l.auditorEpoch);
+        }
+        if pending {
+            uas.insert(a.recipient.0);
+        }
+    }
+    uas.remove(&[0; 32]);
+    uas
+}
+
+/// The token as the pool door takes it.
+pub(crate) fn token_json(r: &Reader<'_>, f: &Facts) -> Value {
+    super::door::Token {
+        pool: (r.chain_uid, r.token.into_array()),
+        set: scaas_ua::facade::pqz::pqz_set().name,
+        hash_matrix: f.matrix,
+        pool_psid: f.psid,
+    }
+    .json()
+}
+
+/// Whether the trees of what `st` holds are the block's: each state goes on from the last read's.
+fn rooted(r: &Reader<'_>, f: &Facts, st: &mut State) -> Result<bool, SdkError> {
+    let (token, State { held: h, pos, .. }) = (token_json(r, f), st);
+    let next = |state: &Value| -> usize {
+        let n = state.get("next").and_then(Value::as_str);
+        n.and_then(|n| n.parse().ok()).unwrap_or(0)
+    };
+    let run = |cmd: &str, body: Value| -> Result<(Value, Value), SdkError> {
+        let mut a = free(cmd, &body, &PqzPoolHandles::default())?;
+        let mut take = |k: &str| a.get_mut(k).map(Value::take).ok_or(SdkError::Internal);
+        Ok((take("state")?, take("root")?))
+    };
+    let left: Vec<String> = h
+        .leaves
+        .iter()
+        .skip(next(&pos.tree))
+        .map(|l| hex(l.as_slice()))
+        .collect();
+    // a call with no page at all gives the state's own root
+    let mut runs: Vec<&[String]> = left.chunks(TREE_RUN).collect();
+    if runs.is_empty() {
+        runs.push(&[]);
+    }
+    let (mut state, mut root) = (pos.tree.clone(), Value::Null);
+    for leaves in runs {
+        let pages: Vec<&[String]> = leaves.chunks(PAGE as usize).collect();
+        let mut body = json!({"token": token, "pages": pages});
+        if !state.is_null() {
+            super::door::set(&mut body, "from", state)?;
+        }
+        (state, root) = run("poolLeafTree", body)?;
+    }
+    if root != json!(hex(f.root.as_slice())) {
+        return Ok(false);
+    }
+    pos.tree = state;
+    if f.association != CHAIN_DERIVED {
+        return Ok(true);
+    }
+    // Under step 2 a pending deposit has no leaf: the empty one at its number, as an excluded one's under step 1. The state kept
+    // ends below the first of them, whose leaf is still to come.
+    // ponytail: a step 1 left pending for good keeps every later deposit in this run (one hash each); the stored form if it matters
+    let settled = |d: &Deposit| f.step != 2 || d.status == LANDED;
+    let from = next(pos.assoc.get("frontier").unwrap_or(&Value::Null));
+    let rest = h.deposits.get(from..).unwrap_or_default();
+    let first = rest.iter().take_while(|d| settled(d)).count();
+    let (closed, open) = rest.split_at(first);
+    let mut state = pos.assoc.clone();
+    let mut root = Value::Null;
+    for (part, keep) in [(closed, true), (open, false)] {
+        let rows: Vec<Value> = part
+            .iter()
+            .map(|d| json!({"public": true, "excluded": d.excluded || !settled(d)}))
+            .collect();
+        let mut runs: Vec<&[Value]> = rows.chunks(TREE_RUN).collect();
+        if runs.is_empty() {
+            runs.push(&[]);
+        }
+        for rows in runs {
+            let pages: Vec<&[Value]> = rows.chunks(PAGE as usize).collect();
+            let mut body = json!({"token": token, "step": 1, "pages": pages, "completions": []});
+            if !state.is_null() {
+                super::door::set(&mut body, "from", state)?;
+            }
+            (state, root) = run("poolAssociationTree", body)?;
+        }
+        if keep {
+            pos.assoc = state.clone();
+        }
+    }
+    Ok(root == json!(hex(f.assoc_root.as_slice())))
+}
+
+impl Held {
+    /// Whether the code of the pointer `a` was read.
+    fn names(&self, a: &Address) -> bool {
+        self.codes.contains_key(a) || self.stored.0.contains(a)
+    }
+}

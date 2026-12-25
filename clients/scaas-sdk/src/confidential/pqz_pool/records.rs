@@ -5,22 +5,19 @@
 //!
 //! - **An entry** is named by its delivery's public identity, a deposit by its number and a change by its leaf index, and its
 //!   mark: the two kinds never share a name, whatever leaf index a pending deposit's record shows.
-//! - **A record** is one of [`Kind`]'s, sealed under its pool's scope or, for the UA's own, the UA's. An unrequested note, a
-//!   payment that pays no request this handle issued, is a line record as every note, marked so in it.
+//! - **A record** is one of [`Kind`]'s, sealed under its pool's scope or, for the UA's own, the UA's. A note's line has none: the
+//!   public pages and the roots' entries are kept, and each scan follows every line over them again ([`super::lines`]).
 //! - **A record past the seal's bound** ([`POOL_RECORD_MAX`]) is refused by `ua-rs`, never cut.
 //!
 //! PQZ ≠ Zether. UNAUDITED.
 use super::door::Handle;
 use crate::confidential::pool_shelf::{
-    digits, field, get, json_bytes, put, Family, ItemName, ListOf, Scope, Shelf, Stored,
+    digits, field, get, json_bytes, put, Family, ItemName, ListOf, Scope, Shelf,
 };
 use crate::confidential::words::W;
 use crate::SdkError;
-use scaas_ua::facade::pqz_pool::{
-    PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolSpend, POOL_SCAN_MAX,
-};
+use scaas_ua::facade::pqz_pool::{PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolSpend};
 use scaas_ua::wallet::{Error, Wallet};
-use std::collections::BTreeSet;
 use zeroize::Zeroizing;
 
 /// The record types (PQP-0112: the value is the SDK's; 255 is the index's, which no record call takes).
@@ -33,8 +30,6 @@ pub(crate) enum Kind {
     Outgoing = 2,
     /// a change passed to a paid request
     Passed = 3,
-    /// a note's line
-    Line = 4,
     /// what a spend still owes, with what re-proving needs
     Owes = 5,
     /// a verifier request with its verified parts
@@ -58,11 +53,10 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(crate) const ALL: [Kind; 14] = [
+    pub(crate) const ALL: [Kind; 13] = [
         Kind::Deposit,
         Kind::Outgoing,
         Kind::Passed,
-        Kind::Line,
         Kind::Owes,
         Kind::Verifier,
         Kind::Link,
@@ -91,14 +85,14 @@ impl Kind {
 pub(crate) enum Name {
     /// a kept entry: its delivery's identity and its mark
     Entry { of: Id, mark: u8 },
-    /// the SDK's mark beside an imported or outgoing entry proven unmatched: unused, never deleted
-    Unused { of: Id, mark: u8 },
     /// a record of type `kind` under a key of its caller (ASCII letters, digits, `-`)
     Record { kind: u8, key: String },
     /// a posted ASP root's leaf list (public bytes), by its root and its content's hash
     AspList { root: [u8; 64], hash: W },
-    /// the excluded deposit numbers as of the checkpoint (public), by their content's hash
-    Excluded(String),
+    /// where the read of the pool stands, with the current keys (public), by its content's hash
+    State(String),
+    /// the highest address number `k` this wallet saw or issued under a payment KEM version, outliving the note it was seen on
+    Used { version: u64, k: u32 },
     /// kept pages of the list whose letter is `of`, its positions `from..to`, by their content's hash
     Pages {
         of: List,
@@ -106,44 +100,49 @@ pub(crate) enum Name {
         to: u64,
         hash: String,
     },
-    /// the code a pointer of the pages named (a step-1 credit's blob), by the position that named it and its content's hash:
-    /// public bytes
-    Code {
-        of: List,
-        position: u64,
-        hash: String,
-    },
-    /// a key part's bytes ([`super::keys::Part`]), by their hash as the registry computes it: public bytes
-    Key(String),
+    /// the code of a pointer the pages named (a step-1 credit's or a payout's blob), by its content's hash: public bytes
+    Code { ptr: [u8; 20], hash: String },
+    /// the PQZ key a blob of the pages records, by its UA, version and content's hash: public bytes
+    Key { ua: W, version: u64, hash: String },
 }
 
 /// A list whose pages below the checkpoint are kept, each position in words of 32 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum List {
-    /// each leaf
     Leaves,
-    /// each spend log entry: its key and the words a match and a continuation use
+    /// each spend log entry with the records under its key
     Spends,
-    /// each deposit record's words that never change
     Deposits,
-    /// each completion's deposit number with the leaf its step 2 made
+    /// each completion's deposit number
     Completions,
+    /// each delivery record, its bytes with it
+    Deliveries,
+    /// each hidden deposit's step-1 credit: its number, its word, its entry's auditor
+    Sinks,
+    /// what each delivery's trial rested on ([`super::scan`])
+    Evidence,
 }
 
 impl List {
-    pub(crate) const ALL: [List; 4] = [
+    pub(crate) const ALL: [List; 7] = [
         List::Leaves,
         List::Spends,
         List::Deposits,
         List::Completions,
+        List::Deliveries,
+        List::Sinks,
+        List::Evidence,
     ];
 
     pub(crate) fn of(self) -> ListOf {
         match self {
             List::Leaves => ("l", 2),
-            List::Spends => ("s", SPEND_WORDS),
-            List::Deposits => ("d", DEPOSIT_WORDS),
+            List::Spends => ("s", 27),
+            List::Deposits => ("d", 12),
             List::Completions => ("c", 1),
+            List::Deliveries => ("v", 58),
+            List::Sinks => ("w", 3),
+            List::Evidence => ("t", 1),
         }
     }
 
@@ -151,10 +150,6 @@ impl List {
         List::ALL.into_iter().find(|l| l.of().0 == letter)
     }
 }
-
-/// The words of one kept spend log entry and of one deposit record.
-pub(crate) const SPEND_WORDS: usize = 8;
-pub(crate) const DEPOSIT_WORDS: usize = 5;
 
 fn id_text(of: &Id) -> String {
     match of {
@@ -176,28 +171,28 @@ fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
 }
 
 impl ItemName for Name {
-    /// Every item but the records other calls keep: a line's and an own deposit's are a scan's.
+    /// Every item but the records other calls keep: an own deposit's is a scan's.
     fn scanned(&self) -> bool {
         let Name::Record { kind, .. } = self else {
             return true;
         };
-        [Kind::Deposit as u8, Kind::Line as u8].contains(kind)
+        *kind == Kind::Deposit as u8
     }
 
     fn text(&self) -> Result<String, SdkError> {
         Ok(match self {
             Name::Entry { of, mark } => format!("e.{}.{mark}", id_text(of)),
-            Name::Unused { of, mark } => format!("u.{}.{mark}", id_text(of)),
             Name::Record { kind, key } if field(key) => format!("r.{kind}.{key}"),
             Name::AspList { root, hash } => format!("a.{}.{}", digits(root), digits(hash)),
-            Name::Excluded(h) if field(h) => format!("x.{h}"),
+            Name::State(h) if field(h) => format!("x.{h}"),
+            Name::Used { version, k } => format!("m.{version}.{k}"),
             Name::Pages { of, from, to, hash } if field(hash) => {
                 format!("{}.{from}.{to}.{hash}", of.of().0)
             }
-            Name::Code { of, position, hash } if field(hash) => {
-                format!("b.{}.{position}.{hash}", of.of().0)
+            Name::Code { ptr, hash } if field(hash) => format!("b.{}.{hash}", digits(ptr)),
+            Name::Key { ua, version, hash } if field(hash) => {
+                format!("k.{}.{version}.{hash}", digits(ua))
             }
-            Name::Key(h) if field(h) => format!("k.{h}"),
             _ => return Err(SdkError::Argument),
         })
     }
@@ -209,10 +204,6 @@ impl ItemName for Name {
                 of: id_of(of)?,
                 mark: mark.parse().ok()?,
             },
-            ["u", of, mark] => Name::Unused {
-                of: id_of(of)?,
-                mark: mark.parse().ok()?,
-            },
             ["r", kind, key] => Name::Record {
                 kind: kind.parse().ok()?,
                 key: (*key).into(),
@@ -221,11 +212,18 @@ impl ItemName for Name {
                 root: unhex(root)?,
                 hash: unhex(hash)?,
             },
-            ["x", h] => Name::Excluded((*h).into()),
-            ["k", h] => Name::Key((*h).into()),
-            ["b", of, position, hash] => Name::Code {
-                of: List::parse(of)?,
-                position: position.parse().ok()?,
+            ["x", h] => Name::State((*h).into()),
+            ["m", version, k] => Name::Used {
+                version: version.parse().ok()?,
+                k: k.parse().ok()?,
+            },
+            ["b", ptr, hash] => Name::Code {
+                ptr: unhex(ptr)?,
+                hash: (*hash).into(),
+            },
+            ["k", ua, version, hash] => Name::Key {
+                ua: unhex(ua)?,
+                version: version.parse().ok()?,
                 hash: (*hash).into(),
             },
             [of, from, to, hash] => Name::Pages {
@@ -365,50 +363,6 @@ pub(crate) async fn kept<T: serde::de::DeserializeOwned>(
 ) -> Result<Option<T>, SdkError> {
     let sealed = get(at, &record(kind, key)).await?;
     sealed.map(|s| open(h, kind, pool, &s)).transpose()
-}
-
-/// One call's entries, at most [`POOL_SCAN_MAX`], in the order of their names; `next` where a further call over the same pages
-/// goes on (none: all given).
-#[derive(Debug, Default)]
-pub(crate) struct Selection {
-    pub entries: Vec<(Name, String)>,
-    pub next: Option<Name>,
-}
-
-/// The entries of `of` at the identities `ids`, after `after` (L3 controller call 11: only those, never the set). One marked
-/// unused is given to a reread from position 0 alone (`unused`).
-pub(crate) async fn select(
-    of: &Stored<'_, Pqz>,
-    ids: &BTreeSet<Id>,
-    unused: bool,
-    after: Option<&Name>,
-) -> Result<Selection, SdkError> {
-    let names: BTreeSet<Name> = of.names()?.into_iter().collect();
-    let asked = |n: &&Name| match n {
-        Name::Entry { of, mark } => {
-            let gone = Name::Unused {
-                of: *of,
-                mark: *mark,
-            };
-            ids.contains(of) && (unused || !names.contains(&gone))
-        }
-        _ => false,
-    };
-    let mut out = Selection::default();
-    for n in names
-        .iter()
-        .filter(asked)
-        .filter(|n| after.is_none_or(|a| *n > a))
-    {
-        if out.entries.len() == POOL_SCAN_MAX {
-            out.next = out.entries.last().map(|(n, _)| n.clone());
-            break;
-        }
-        if let Some(v) = of.get(n).await? {
-            out.entries.push((n.clone(), v));
-        }
-    }
-    Ok(out)
 }
 
 #[cfg(test)]

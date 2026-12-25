@@ -239,6 +239,33 @@ pub(crate) async fn call_at(
     pool.call_at(at, to, d.into()).await.map(|b| b.to_vec())
 }
 
+/// The records a read asks for at once.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) const AHEAD: usize = 32;
+
+/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
+/// answers changes nothing that is asked.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub(crate) async fn each<X, T, F>(
+    items: impl IntoIterator<Item = X>,
+    f: impl Fn(X) -> F,
+) -> Result<Vec<T>, ReadError>
+where
+    F: std::future::Future<Output = Result<T, ReadError>>,
+{
+    let mut items = items.into_iter();
+    let mut out = vec![];
+    loop {
+        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
+        if group.is_empty() {
+            return Ok(out);
+        }
+        for one in scaas_rpc::join_all(group).await {
+            out.push(one?);
+        }
+    }
+}
+
 /// One view call `c` on `to` at the read's block; an answer that does not decode is the endpoint's failure.
 pub(crate) async fn view_at<C: SolCall>(
     pool: &EvmPool,
@@ -290,6 +317,12 @@ impl Line {
         }
         gens.reverse();
         Ok(Line { gens })
+    }
+
+    /// The generations, oldest first.
+    #[cfg(all(feature = "pqz", feature = "wallet"))]
+    pub(crate) fn gens(&self) -> &[Address] {
+        &self.gens
     }
 
     /// The bound registry (the chain profile's).

@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! What a pool's scans keep between them, as items of its container (PQZ anonymity L4 Task 8; PQP-0092 "Checkpoints", "The
+//! cache"; PQP-0117 "Kept"; ARCH-POS-0031 "Delivery replay"; PKR-0003's opening check): the public lists and pointer bytes the
+//! read holds, each item named by its content's hash, and where the read stands. One commit writes a scan's items with its
+//! checkpoint. The index that names them is sealed, so what stands here is what a scan wrote.
+//!
+//! - **Used again** only whole and only while the chain profile's list and policy would take every answer of it now: else the next
+//!   scan reads from position 0.
+//! - **No line is kept**: the notes are followed again over these lists by each call ([`super::lines`]), so they are a fresh
+//!   wallet's over the same read, and no digest of them is needed.
+//!
+//! PQZ ≠ Zether. UNAUDITED.
+use super::pages::{Block, Delivery, Deposit, El, Facts, Held, KeyAt, Pos, Sink, Spend, State};
+use super::records::{List, Name, Pqz, PqzShelf};
+use crate::confidential::pool_shelf::{
+    commit, digits, kept_list, pages_item, stored, stored_for_scan, Commit, Stored, SEGMENT,
+};
+use crate::confidential::words::{PURPOSE, W};
+use crate::SdkError;
+use alloy::primitives::{Address, U256};
+use alloy::sol_types::SolValue;
+use base64::engine::{general_purpose::STANDARD_NO_PAD, Engine};
+use scaas_rpc::evm::EvmPool;
+use scaas_ua::facade::pqz_pool::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The checkpoint's name in the index: a scope has one handle, so one.
+const TIER: &str = "scan";
+
+/// The checkpoint: the name of the read's state and what its lists hold, which a stopped read moves; and the last whole scan.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ckpt {
+    state: String,
+    /// the positions kept of each list, by its letter
+    counts: BTreeMap<String, u64>,
+    seen: Option<Seen>,
+}
+
+/// The last whole scan: what `pqz_anon_notes` answers from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Seen {
+    pub facts: Facts,
+    pub block: Block,
+    /// the received notes shown, by identity, each with whether its label was excluded: what the next scan's events compare
+    pub received: BTreeMap<String, bool>,
+}
+
+/// The state's item: public.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Place {
+    pos: Pos,
+    keys: super::keys::Keys,
+}
+
+/// The items of a pool as one call found them.
+pub(crate) struct Kept<'a> {
+    of: Stored<'a, Pqz>,
+    pub names: BTreeSet<Name>,
+    pub seen: Option<Seen>,
+}
+
+fn hash(text: &str) -> String {
+    digits(&scaas_ua::keccak256(text.as_bytes()))
+}
+
+fn json<T: Serialize>(v: &T) -> Result<String, SdkError> {
+    serde_json::to_string(v).map_err(|_| SdkError::Internal)
+}
+
+fn word(n: u64) -> W {
+    U256::from(n).to_be_bytes()
+}
+
+fn number(w: &W) -> Option<u64> {
+    u64::try_from(U256::from_be_bytes(*w)).ok()
+}
+
+fn words(b: &[u8]) -> Vec<W> {
+    b.as_chunks::<32>().0.to_vec()
+}
+
+/// A record as its ABI words.
+fn rows<T: SolValue>(l: &[T]) -> Vec<W> {
+    l.iter().flat_map(|r| words(&r.abi_encode())).collect()
+}
+
+fn unrows<T>(w: &[W], n: usize) -> Option<Vec<T>>
+where
+    T: SolValue + From<<T::SolType as alloy::sol_types::SolType>::RustType>,
+{
+    w.chunks(n)
+        .map(|r| T::abi_decode(&r.concat()).ok())
+        .collect()
+}
+
+/// `leafIndex ‖ depositNo ‖ kemScheme`, then the three byte strings at their fixed lengths (the pages' check).
+fn delivery_words(d: &Delivery) -> Vec<W> {
+    let (r, mut head) = (&d.delivery, [0u8; 32]);
+    let named = [
+        &d.leafIndex.to_be_bytes()[..],
+        &d.depositNo.to_be_bytes(),
+        &[r.kemScheme],
+    ]
+    .concat();
+    head[..13].copy_from_slice(&named);
+    let mut b = [&head[..], &r.kemCt, &r.sealedNote, &r.creatorMemo].concat();
+    b.resize(List::Deliveries.of().1 * 32, 0);
+    words(&b)
+}
+
+fn delivery_of(w: &[W]) -> Option<Delivery> {
+    let b = w.concat();
+    let (head, b) = b.split_at_checked(32)?;
+    let (leaf, rest) = head.split_first_chunk::<4>()?;
+    let (no, rest) = rest.split_first_chunk::<8>()?;
+    let (ct, b) = b.split_at_checked(POOL_KEM_CT)?;
+    let (note, b) = b.split_at_checked(POOL_SEALED_NOTE)?;
+    let mut d = Delivery {
+        leafIndex: u32::from_be_bytes(*leaf),
+        depositNo: u64::from_be_bytes(*no),
+        ..Delivery::default()
+    };
+    d.delivery.kemScheme = *rest.first()?;
+    d.delivery.kemCt = ct.to_vec().into();
+    d.delivery.sealedNote = note.to_vec().into();
+    d.delivery.creatorMemo = b.get(..POOL_CREATOR_MEMO)?.to_vec().into();
+    Some(d)
+}
+
+/// The list `l` of `h` as the words its items keep.
+fn list_words(h: &Held, l: List) -> Vec<W> {
+    match l {
+        List::Leaves => h.leaves.iter().flat_map(|e| words(e.as_slice())).collect(),
+        List::Spends => rows::<Spend>(&h.spends),
+        List::Deposits => rows::<Deposit>(&h.deposits),
+        List::Completions => h.completions.iter().map(|n| word(*n)).collect(),
+        List::Deliveries => h.deliveries.iter().flat_map(delivery_words).collect(),
+        List::Sinks => h
+            .sinks
+            .iter()
+            .flat_map(|s| [word(s.no), s.word, s.auditor])
+            .collect(),
+        List::Evidence => h.evidence.clone(),
+    }
+}
+
+fn take_list(h: &mut Held, l: List, w: Vec<W>) -> Option<()> {
+    let n = l.of().1;
+    match l {
+        List::Leaves => h.leaves = w.chunks(n).map(|c| El::from_slice(&c.concat())).collect(),
+        List::Spends => h.spends = unrows::<Spend>(&w, n)?,
+        List::Deposits => h.deposits = unrows::<Deposit>(&w, n)?,
+        List::Completions => h.completions = w.iter().map(number).collect::<Option<_>>()?,
+        List::Deliveries => h.deliveries = w.chunks(n).map(delivery_of).collect::<Option<_>>()?,
+        List::Sinks => {
+            let sink = |c: &[W]| {
+                let [no, word, auditor] = *c else { return None };
+                Some(Sink {
+                    no: number(&no)?,
+                    word,
+                    auditor,
+                })
+            };
+            h.sinks = w.chunks(n).map(sink).collect::<Option<_>>()?;
+        }
+        List::Evidence => h.evidence = w,
+    }
+    Some(())
+}
+
+impl<'a> Kept<'a> {
+    /// The pool's items with the read they hold; an empty one where none serves ([module doc](self)). `scan`: a refused index is
+    /// empty too, and the scan's commit begins it again.
+    pub(crate) async fn load(
+        at: &'a PqzShelf<'a>,
+        pool: &EvmPool,
+        scan: bool,
+    ) -> Result<(Kept<'a>, State), SdkError> {
+        let of = match scan {
+            true => stored_for_scan(at).await?,
+            false => stored(at).await?,
+        };
+        let names = of.names()?.into_iter().collect();
+        let mut kept = Kept {
+            of,
+            names,
+            seen: None,
+        };
+        let st = match kept.read(pool).await? {
+            Some((st, seen)) => {
+                kept.seen = seen;
+                st
+            }
+            None => State::default(),
+        };
+        Ok((kept, st))
+    }
+
+    async fn read(&self, pool: &EvmPool) -> Result<Option<(State, Option<Seen>)>, SdkError> {
+        let Some(c) = self
+            .of
+            .checkpoint(TIER)
+            .and_then(|t| serde_json::from_str::<Ckpt>(t).ok())
+        else {
+            return Ok(None);
+        };
+        let name = Name::State(c.state.clone());
+        let Some(place) = self.of.get(&name).await?.filter(|t| hash(t) == c.state) else {
+            return Ok(None);
+        };
+        let Ok(Place { pos, keys }) = serde_json::from_str::<Place>(&place) else {
+            return Ok(None);
+        };
+        // one answer the current list and policy would not take: none of it is used (ARCH-POS-0031, PKR-0003)
+        if !pos
+            .by
+            .iter()
+            .chain(keys.reads())
+            .all(|by| pool.accepts(by, PURPOSE))
+        {
+            return Ok(None);
+        }
+        let mut held = Held::default();
+        let names: Vec<Name> = self.names.iter().cloned().collect();
+        for l in List::ALL {
+            let n = c.counts.get(l.of().0).copied().unwrap_or(0);
+            let w = kept_list(&self.of, &names, l.of(), n).await?;
+            if w.and_then(|w| take_list(&mut held, l, w)).is_none() {
+                return Ok(None);
+            }
+        }
+        for n in &self.names {
+            match n {
+                Name::Code { ptr, .. } => _ = held.stored.0.insert((*ptr).into()),
+                Name::Key { ua, version, .. } => _ = held.stored.1.insert((*ua, *version)),
+                _ => {}
+            }
+        }
+        Ok(Some((State { held, keys, pos }, c.seen)))
+    }
+
+    pub(crate) async fn get(&self, name: &Name) -> Result<Option<String>, SdkError> {
+        self.of.get(name).await
+    }
+
+    fn code_name(&self, a: &Address) -> Option<&Name> {
+        self.names
+            .iter()
+            .find(|n| matches!(n, Name::Code { ptr, .. } if *ptr == a.0 .0))
+    }
+
+    /// The code of a pointer the pages named, whose reads are these of the state [`Kept::load`] gave with it.
+    pub(crate) async fn code(&self, h: &Held, a: &Address) -> Result<Vec<u8>, SdkError> {
+        if let Some(c) = h.codes.get(a) {
+            return Ok(c.clone());
+        }
+        let name = self.code_name(a).ok_or(SdkError::VaultFormat)?;
+        let text = self.of.get(name).await?.ok_or(SdkError::VaultFormat)?;
+        STANDARD_NO_PAD
+            .decode(text)
+            .map_err(|_| SdkError::VaultFormat)
+    }
+
+    /// That code's content hash, its item's name's where the store has it.
+    pub(crate) fn code_hash(&self, h: &Held, a: &Address) -> Option<String> {
+        if let Some(c) = h.codes.get(a) {
+            return Some(hash(&STANDARD_NO_PAD.encode(c)));
+        }
+        match self.code_name(a)? {
+            Name::Code { hash, .. } => Some(hash.clone()),
+            _ => None,
+        }
+    }
+
+    /// `ua`'s key at a version the pages record.
+    pub(crate) async fn key(
+        &self,
+        h: &Held,
+        ua: &W,
+        version: u64,
+    ) -> Result<Option<KeyAt>, SdkError> {
+        if let Some(k) = h.keys.get(&(*ua, version)) {
+            return Ok(Some(k.clone()));
+        }
+        let of = |n: &&Name| matches!(n, Name::Key { ua: u, version: v, .. } if (u, *v) == (ua, version));
+        let Some(name) = self.names.iter().find(of) else {
+            return Ok(None);
+        };
+        let text = self.of.get(name).await?.ok_or(SdkError::VaultFormat)?;
+        parsed(&text).map(Some)
+    }
+
+    /// Writes `st` with `staged`, `removed` and the scan it completes, or for a stopped read (`seen` none) keeps the last one:
+    /// every item, then the checkpoint, in one commit. `StoreConflict`: another scan committed since [`Kept::load`].
+    pub(crate) async fn commit(
+        self,
+        at: &PqzShelf<'_>,
+        st: &State,
+        seen: Option<Seen>,
+        mut staged: Vec<(Name, String)>,
+        mut removed: BTreeSet<Name>,
+    ) -> Result<(), SdkError> {
+        let (h, mut keep) = (&st.held, BTreeSet::new());
+        let mut counts = BTreeMap::new();
+        for l in List::ALL {
+            let (of, w) = (l.of(), list_words(h, l));
+            counts.insert(of.0.to_owned(), (w.len() / of.1) as u64);
+            let run = (SEGMENT / of.1).max(1);
+            for (i, ws) in w.chunks(run * of.1).enumerate() {
+                staged.push(pages_item(of, (i * run) as u64, ws));
+            }
+        }
+        for (a, c) in &h.codes {
+            let text = STANDARD_NO_PAD.encode(c);
+            let (ptr, hash) = (a.0 .0, hash(&text));
+            staged.push((Name::Code { ptr, hash }, text));
+        }
+        for ((ua, version), k) in &h.keys {
+            let text = json(k)?;
+            let (ua, version, hash) = (*ua, *version, hash(&text));
+            staged.push((Name::Key { ua, version, hash }, text));
+        }
+        let place = json(&Place {
+            pos: st.pos.clone(),
+            keys: st.keys.clone(),
+        })?;
+        let state = hash(&place);
+        staged.push((Name::State(state.clone()), place));
+        keep.extend(staged.iter().map(|(n, _)| n.clone()));
+        removed.extend(
+            self.names
+                .iter()
+                .filter(|n| !keep.contains(n))
+                .filter(|n| match n {
+                    Name::Pages { .. } | Name::State(_) => true,
+                    // a pointer or a version this read had from the store stays; one it asked again is what it answered
+                    Name::Code { ptr, .. } => !h.stored.0.contains(&Address::from(*ptr)),
+                    Name::Key { ua, version, .. } => !h.stored.1.contains(&(*ua, *version)),
+                    _ => false,
+                })
+                .cloned(),
+        );
+        // an item of that name holds those bytes already, but an entry's or a record's
+        let same = |n: &Name| {
+            self.names.contains(n) && !matches!(n, Name::Entry { .. } | Name::Record { .. })
+        };
+        staged.retain(|(n, _)| !same(n));
+        let removed: Vec<Name> = removed.into_iter().filter(|n| !keep.contains(n)).collect();
+        let seen = seen.or(self.seen);
+        let next = json(&Ckpt {
+            state,
+            counts,
+            seen,
+        })?;
+        let base = self.of.base;
+        let c = Commit {
+            tier: TIER,
+            base,
+            staged: &staged,
+            removed: &removed,
+            next: &next,
+        };
+        commit(at, c).await
+    }
+}
+
+fn parsed<T: DeserializeOwned>(text: &str) -> Result<T, SdkError> {
+    serde_json::from_str(text).map_err(|_| SdkError::VaultFormat)
+}
