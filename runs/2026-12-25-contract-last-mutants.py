@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The mutants of the last contract PR before the freeze (branch contract-last): `RH2` (docs/superpowers/plans/
-2026-12-24-role-holder-level.md, CTR-GOV-0038: RH1's first mutant against RH2's tests), one list per task, chosen by
-LAST_TASK=<id>; record runs/2026-12-25-contract-last-<id>-mutants.txt (full output in the git-ignored .log beside it).
+2026-12-24-role-holder-level.md, CTR-GOV-0038: RH1's first mutant against RH2's tests) and `KEM` (CTR-UA-0079: each part of
+the public KEM key check, then each place that runs it), one list per task, chosen by LAST_TASK=<id>; record runs/2026-12-25-contract-last-<id>-mutants.txt (full output in the git-ignored .log beside it).
 runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test.
 Usage: LAST_TASK=<id> python3 runs/2026-12-25-contract-last-mutants.py check | run [name ...]
 Heavy commands run through scripts/capped. UNAUDITED tooling."""
@@ -20,12 +20,39 @@ def forge(path, test):
     return f"cd {EVM} && ../../scripts/capped forge test --match-path '{path}' --match-test '{test}'"
 
 
+def lone(path, test):
+    """`forge` in a project of one file, `contract Lone is <the test contract>`: a mutant then compiles that test's imports.
+    Under the work tree's own directories forge reads every test file's ABI first, so each mutant of UAKinds.sol, which nearly
+    every file imports, would compile them all."""
+    stem = Path(path).name.removesuffix(".t.sol")
+    d = f"cache/mutants/{stem}"
+    src = f'import {{{stem}Test}} from "../../../../{path}"; contract Lone is {stem}Test {{}}'
+    dirs = " ".join(f"FOUNDRY_{k}={d}/t" for k in ("SRC", "TEST", "SCRIPT"))
+    return (
+        f"cd {EVM} && mkdir -p {d}/t && printf '%s' 'pragma solidity ^0.8.24; {src}' > {d}/t/Lone.t.sol && "
+        f"{dirs} FOUNDRY_OUT={d}/out FOUNDRY_CACHE_PATH={d}/cache ../../scripts/capped forge test "
+        f"--match-contract '^Lone$' --match-test '{test}'"
+    )
+
+
 _GOV = f"{EVM}/src/governance/GovernanceLib.sol"
 _NO_LEVEL = [(_GOV, "uint8 level = levelOf(s);", "uint8 level = 0;")]
 
 
 def _level_dropped(name, path, test):
     return (name, _NO_LEVEL, forge(path, test), test)
+
+
+_KINDS = f"{EVM}/src/ua/UAKinds.sol"
+_ROWS = ("test/ua/UAKemAdmissible.t.sol", "test_admissionRowsMatchVectors")
+
+
+def _rule(name, old, new):
+    return (name, [(_KINDS, old, new)], lone(*_ROWS), _ROWS[1])
+
+
+def _site(name, file, old, new, path, test):
+    return (name, [(f"{EVM}/{file}", old, new)], lone(path, test), test)
 
 
 TASKS = {
@@ -39,6 +66,70 @@ TASKS = {
             "level-clause-dropped-bit34",
             "test/as/confidential/ZetherTaxConfig.t.sol",
             "test_bit34_msigHolder_kinds10_11",
+        ),
+    ],
+    "KEM": [
+        _rule("low-coefficient-unchecked", "iszero(lt(or(b0, shl(8, and(b1, 15))), 3329))", "0"),
+        _rule("high-coefficient-unchecked", "iszero(lt(or(shr(4, b1), shl(4, b2)), 3329))", "0"),
+        _rule("low-coefficient-bound-3330", "or(b0, shl(8, and(b1, 15))), 3329)", "or(b0, shl(8, and(b1, 15))), 3330)"),
+        _rule("high-coefficient-bound-3328", "or(shr(4, b1), shl(4, b2)), 3329)", "or(shr(4, b1), shl(4, b2)), 3328)"),
+        _rule("last-pair-skipped", "let e := add(p, 1536)", "let e := add(p, 1533)"),
+        _rule("rho-read-as-coefficients", "let e := add(p, 1536)", "let e := add(p, 1539)"),
+        _rule("scheme-byte-unchecked", " || pk[0] != 0x01) return false;", ") return false;"),
+        _rule("not-below-p-admitted", "return u < P25519 && ", "return u < 2 ** 255 && "),
+        _rule("bit-255-admitted", "return u < P25519 && ", "return (u < P25519 || u >> 255 == 1) && "),
+        _rule("zero-and-one-admitted", " && u > 1 && ", " && "),
+        _rule("one-admitted", " && u > 1 && ", " && u > 0 && "),
+        _rule("p-minus-1-admitted", " && u != P25519 - 1", ""),
+        _rule(
+            "order-8-first-admitted",
+            " && u != 325606250916557431795983626356110631294008115727848805560023387167927233504",
+            "",
+        ),
+        _rule(
+            "order-8-second-admitted",
+            " && u != 39382357235489614581723060781553021112529911719440698176882885853963445705823",
+            "",
+        ),
+        _site(
+            "registry-check-dropped-register",
+            "src/ua/UARegistryRegLib.sol",
+            "        if (!UAKinds.kemAdmissible(pk)) revert IUARegistry.UAKemCheck();\n",
+            "",
+            "test/ua/UAKemCheck.t.sol",
+            "test_register_fullKey",
+        ),
+        _site(
+            "check-dropped-setKemKey",
+            "src/ua/UARegistryAuxLib.sol",
+            "        UARegistryRegLib._checkKemPk(kemPk);\n",
+            "",
+            "test/ua/UAKemCheck.t.sol",
+            "test_setKemKey",
+        ),
+        _site(
+            "check-dropped-scoped-openKem",
+            "src/ua/UARegistryAuxLib.sol",
+            "        if (c.kemPk.length != 0) UARegistryRegLib._checkKemPk(c.kemPk);\n",
+            "",
+            "test/ua/UAKemCheck.t.sol",
+            "test_setPqzScopedKey_openKem",
+        ),
+        _site(
+            "check-dropped-payment-key",
+            "src/ua/UAPayKem.sol",
+            "        if (!UAKinds.kemAdmissible(kemPk)) revert IUARegistry.UAKemCheck();\n",
+            "",
+            "test/ua/UAKemCheck.t.sol",
+            "test_setPaymentKemKey_bothFamilies",
+        ),
+        _site(
+            "check-dropped-tree-leaf",
+            "src/pqgroup/PqGroupTree.sol",
+            "        if (!UAKinds.kemAdmissible(pk)) _treeFail(T_KEM_KEY, uint256(ua), keyId);\n",
+            "",
+            "test/pqchat/PqChatTree.t.sol",
+            "test_keyFailingTheCheckRefusedAtItsWrap",
         ),
     ],
 }
