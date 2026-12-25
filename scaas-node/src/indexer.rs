@@ -1263,15 +1263,15 @@ async fn entry_auditor(
 
 /// ABS-0012: the auditor index of blocks `from..=to` of every registered token. One read of the first endpoint, never failed over
 /// (ARCH-POS-0015): the logs, and each entry's record at block `state` (by its hash, at or after `to`: a node drops an old block's
-/// state, and a record never changes). `hash` is the agreed one of `to`; when `to` has another at the end, or a read fails, nothing is
-/// written and the range is read again.
+/// state, and a record never changes). `hash` is the one the quorum agreed on for block `agreed`, `to` or a later one; when it has
+/// another at the end, or a read fails, nothing is written and the range is read again.
 // ponytail: 2 to 4 reads an entry, one after the other; a multicall when a range holds thousands of entries
 async fn index_auditors(
     chain: &Chain,
     (store, chain_key): (&dyn Backend, &str),
     tokens: &[Address],
     (from, to): (u64, u64),
-    hash: B256,
+    (agreed, hash): (u64, B256),
     state: B256,
 ) -> anyhow::Result<()> {
     let p = chain.primary();
@@ -1300,13 +1300,46 @@ async fn index_auditors(
         }
     }
     anyhow::ensure!(
-        Chain::block_hash(p, to).await == Some(hash),
-        "block {to} is no longer {hash:#x}"
+        Chain::block_hash(p, agreed).await == Some(hash),
+        "block {agreed} is no longer {hash:#x}"
     );
     store
         .index_auditors(chain_key, from.try_into()?, to.try_into()?, &rows)
         .await?;
     Ok(())
+}
+
+/// ABS-0012: the auditor index up to the agreed block, for a feed about to deliver from `from` on. The index has a place of its own,
+/// each token's line: a read that failed is made again from there, at most [`MAX_SPAN`] blocks a round, and the feed never waits for
+/// it. A token's first range, or one set back below the line's end, first moves the line's end to just before it, so what was not
+/// read (again) is never answered as read.
+async fn follow_auditors(
+    chain: &Chain,
+    (store, chain_key): (&dyn Backend, &str),
+    tokens: &[Address],
+    from: u64,
+    agreed: (u64, B256),
+    state: B256,
+) -> anyhow::Result<()> {
+    let mut next = vec![];
+    for t in tokens {
+        let first = i64::try_from(from)?;
+        let at = match store.auditor_line(chain_key, &t[..]).await? {
+            Some((_, to)) if to < first => to + 1,
+            _ => {
+                let none = [(t.to_vec(), AuditorRows::default())];
+                store
+                    .index_auditors(chain_key, first, first - 1, &none)
+                    .await?;
+                first
+            }
+        };
+        next.push((u64::try_from(at)?, *t));
+    }
+    let start = next.iter().map(|n| n.0).min().unwrap_or(from);
+    let end = agreed.0.min(start.saturating_add(MAX_SPAN - 1));
+    let due: Vec<Address> = next.iter().filter(|n| n.0 <= end).map(|n| n.1).collect();
+    index_auditors(chain, (store, chain_key), &due, (start, end), agreed, state).await
 }
 
 /// [`step_with`] keeping the PQZ verifier state (group 3f, [`pqz_health`]) and the line's PQZ key owners ([`flag_duplicate_pqz`])
@@ -1370,8 +1403,14 @@ pub async fn step_health(
         } else {
             Chain::block_hash(chain.primary(), safe).await
         };
-        let state = state.ok_or_else(|| anyhow::anyhow!("block {safe}: no hash"))?;
-        index_auditors(chain, s, &addrs, (from, to), hash, state).await?;
+        let done = match state {
+            Some(state) => follow_auditors(chain, s, &addrs, from, (to, hash), state).await,
+            None => Err(anyhow::anyhow!("block {safe}: no hash")),
+        };
+        // an aid beside the feed: its failure stops no payment
+        if let Err(e) = done {
+            warn!(chain = chain.number, "auditor index, read again: {e:#}");
+        }
     }
     let mut events = pqz_key_origin(
         pay_events(
@@ -2554,9 +2593,14 @@ mod tests {
                 payId: B256::ZERO,
                 taxClass: 1,
             };
-            return json!({"result": [
+            let logs = json!([
                 listed,
-                log(PQZ, 12, 0, L::AuditorDisabled { auditor: A }.encode_log_data()),
+                log(
+                    PQZ,
+                    12,
+                    0,
+                    L::AuditorDisabled { auditor: A }.encode_log_data()
+                ),
                 log(PQZ, 13, 0, paid(1)),
                 log(PQZ, 13, 1, multi.encode_log_data()),
                 log(PQZ, 13, 2, paid(3)),
@@ -2564,7 +2608,14 @@ mod tests {
                 log(ZETHER, 14, 0, ztaxed.encode_log_data()),
                 log(ZETHER, 14, 1, paid(3)),
                 log(PLAIN, 15, 0, paid(3)),
-            ]});
+            ]);
+            let n = |v: &Value| {
+                u64::from_str_radix(v.as_str().unwrap().trim_start_matches("0x"), 16).unwrap()
+            };
+            let asked = n(&p["fromBlock"])..=n(&p["toBlock"]);
+            let logs = logs.as_array().unwrap().iter();
+            let logs = logs.filter(|l| asked.contains(&n(&l["blockNumber"])));
+            return json!({"result": logs.collect::<Vec<_>>()});
         }
         if r["method"] == "eth_getBlockByNumber" {
             return header(r);
@@ -2659,7 +2710,7 @@ mod tests {
                     .collect::<Vec<_>>()
             }
         };
-        index_auditors(&chain, (&st, "evm:296"), &tokens, (10, 19), TO, STATE)
+        index_auditors(&chain, (&st, "evm:296"), &tokens, (10, 19), (19, TO), STATE)
             .await
             .unwrap();
         let listed = || async {
@@ -2687,7 +2738,7 @@ mod tests {
             st.auditor_line("evm:296", &PLAIN[..]).await.unwrap(),
             Some((10, 19))
         );
-        index_auditors(&chain, (&st, "evm:296"), &tokens, (12, 19), TO, STATE)
+        index_auditors(&chain, (&st, "evm:296"), &tokens, (12, 19), (19, TO), STATE)
             .await
             .unwrap();
         assert_eq!(
@@ -2697,6 +2748,70 @@ mod tests {
         );
         assert!(of(PQZ, A).await.is_empty());
         assert_eq!(of(PQZ, SHARED).await, [(12, 0, true, 1, 4, true)]);
+    }
+
+    /// Review M-8: a read of the auditor index that fails stops no payment: the range is ingested and the client's cursor moves. The
+    /// index keeps its place and reads on from there in the next round, a range set back included.
+    #[tokio::test]
+    async fn auditor_index_failure_does_not_stop_the_feed() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        static BUSY: AtomicBool = AtomicBool::new(true);
+        let (url, _) = crate::chain::tests::fake_rpc(|r| match r["method"].as_str() {
+            Some("eth_blockNumber") => json!({"result": "0x28"}),
+            Some("eth_call") if BUSY.load(SeqCst) => {
+                json!({"error": {"code": -32000, "message": "busy"}})
+            }
+            _ => auditor_chain(r),
+        })
+        .await;
+        let chain = auditor_chain_of(vec![url]);
+        let (external_pull, o) = fake_external_pull(Fake {
+            tokens: json!([{"address": format!("{PQZ:#x}"), "decimals": 6}]),
+            ..Default::default()
+        })
+        .await;
+        let (_t, st) = crate::store::tests::scratch().await;
+        let line = || async { st.auditor_line("evm:296", &PQZ[..]).await.unwrap() };
+        let r = step_health(
+            &chain,
+            &external_pull,
+            None,
+            &Line::default(),
+            &mut PqzHealth::default(),
+            &mut PqzOwners::default(),
+            Some((&st, "evm:296")),
+        )
+        .await;
+        r.unwrap();
+        assert_eq!(o.lock().unwrap().ingests, 1, "the payments went on");
+        assert_eq!(line().await, Some((1, 0)), "nothing read, from block 1 on");
+        // the feed's next range starts at 30: the index still starts at 1
+        let follow = |from: u64| {
+            let (chain, st) = (&chain, &st);
+            async move {
+                follow_auditors(chain, (st, "evm:296"), &[PQZ], from, (40, STATE), STATE).await
+            }
+        };
+        follow(30).await.unwrap_err();
+        assert_eq!(line().await, Some((1, 0)));
+        BUSY.store(false, SeqCst);
+        follow(30).await.unwrap();
+        assert_eq!(line().await, Some((1, 40)));
+        let entries = || async {
+            st.auditor_entries("evm:296", &PQZ[..], &A[..], (-1, -1), 9)
+                .await
+                .unwrap()
+                .len()
+        };
+        assert_eq!(entries().await, 2);
+        // the cursor set back to 13, the read fails: nothing from 13 on is answered until it was read again
+        BUSY.store(true, SeqCst);
+        follow(13).await.unwrap_err();
+        assert_eq!((line().await, entries().await), (Some((1, 12)), 0));
+        BUSY.store(false, SeqCst);
+        follow(41).await.unwrap();
+        assert_eq!((line().await, entries().await), (Some((1, 40)), 2));
     }
 
     /// ABS-0008: `auditorList` is where the contracts' layout pin has it, for each family, and no other byte is read.
@@ -2747,7 +2862,8 @@ mod tests {
             let (b, asked) = crate::chain::tests::fake_rpc(auditor_chain).await;
             let chain = auditor_chain_of(vec![a, b]);
             let (_t, st) = crate::store::tests::scratch().await;
-            let r = index_auditors(&chain, (&st, "evm:296"), &[PQZ], (10, 19), TO, STATE).await;
+            let r =
+                index_auditors(&chain, (&st, "evm:296"), &[PQZ], (10, 19), (19, TO), STATE).await;
             assert_eq!(r.is_ok(), whole, "{r:?}");
             let line = st.auditor_line("evm:296", &PQZ[..]).await.unwrap();
             assert_eq!(line, whole.then_some((10, 19)));

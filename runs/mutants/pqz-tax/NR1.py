@@ -77,4 +77,10 @@ TASKS["NR1"] = [
         node("auditor_list_is_the_pinned_byte"),
         "auditor_list_is_the_pinned_byte",
     ),
+    (
+        "m8-the-index-follows-the-feeds-range",
+        [(f"{NODE}/indexer.rs", "Some((_, to)) if to < first => to + 1,", "Some((_, to)) if to < first => first,")],
+        node("auditor_index_failure_does_not_stop_the_feed"),
+        "auditor_index_failure_does_not_stop_the_feed",
+    ),
 ]
