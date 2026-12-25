@@ -487,6 +487,7 @@ contract ZetherAuditorTest is ZetherFixture {
             bytes memory y = vm.parseJsonBytes(j, string.concat(r, ".y"));
             assertEq(ZetherTypes.UA.unwrap(ZetherTypes.toUA(y)), vm.parseJsonBytes32(j, string.concat(r, ".auditor")));
             bytes32 d = vm.parseJsonBytes32(j, string.concat(r, ".d"));
+            assertEq(vm.parseJsonUint(j, string.concat(r, ".keyVersion")), 0, "Zether signs version 0");
             assertEq(_listVectorDigest(j, r), d, "the typed AuditorListConsent");
             assertTrue(h.holds(ver, y, vm.parseJsonBytes(j, string.concat(r, ".pop")), d), r);
         }

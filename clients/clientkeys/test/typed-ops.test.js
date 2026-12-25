@@ -366,6 +366,12 @@ test("hashTypedData(td) == row.digest; the builder rebuilds the wallet's JSON; t
   }
 });
 
+test("AuditorListConsent: Zether signs key version 0, PQZ the auditor's own (ABS-0006)", () => {
+  const { zether: z, pqz } = V.ops.AuditorListConsent.domains;
+  assert.equal(z.message.keyVersion, "0");
+  assert.notEqual(pqz.message.keyVersion, "0");
+});
+
 test("ZetherPoolPayWithTaxCtx: the second row, no envelope, differs from the first in its versions and envHash alone", () => {
   const r = V.ops.ZetherPoolPayWithTaxCtx;
   const d = r.domains.zether;

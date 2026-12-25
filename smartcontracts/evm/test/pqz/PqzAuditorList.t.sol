@@ -590,17 +590,22 @@ contract PqzAuditorListTest is PqzOffchainBase {
         _go(0, true);
         NormalPqzToken t2 = _newToken("list-2");
         bytes32 other = uid ^ bytes32(uint256(1));
-        bytes32[5] memory signed = [
+        uint256 chain = vm.getChainId();
+        vm.chainId(chain + 1);
+        bytes32 elsewhere = _listDigest(address(tok), a1, 0, uid);
+        vm.chainId(chain);
+        bytes32[6] memory signed = [
             _listDigest(address(tok), a2, 0, uid), // another auditor's
             _listDigest(address(t2), a1, 0, uid), // another token's
             _listDigest(address(tok), a1, 1, uid), // another key version's
             _listDigest(address(tok), a1, 0, other), // another chain word's
-            MessageHashUtils.toTypedDataHash( // the shared line's
+            elsewhere, // another chain id's
+            MessageHashUtils.toTypedDataHash( // the shared line's at epoch 0: the typehash alone differs
                 _sepOf(address(tok)),
-                keccak256(abi.encode(SHARED_CONSENT, address(tok), a1, uint32(1), uid))
+                keccak256(abi.encode(SHARED_CONSENT, address(tok), a1, uint32(0), uid))
             )
         ];
-        for (uint256 i; i < 5; ++i) {
+        for (uint256 i; i < 6; ++i) {
             _consentOnly(a1, signed[i]);
             _enrolRefused(a1, _noConsent(a1));
         }
@@ -691,7 +696,12 @@ contract PqzAuditorListTest is PqzOffchainBase {
         _disable(a1);
         _enrol(a1); // the control: the same bytes before the rotation
         _disable(a1);
-        _rotate(a1, 1, _pk(51));
+        bytes memory pop = abi.encodePacked("pqzver", a1, uint64(1));
+        reg.setPqzKey(a1, 1, _pk(51), keccak256(pop), UACall.sig(new bytes(ML65_SIG)));
+        assertEq(reg.pqzKeyLatest(a1), 1);
+        _enrol(a1); // key 1 waits for its proof: the current version is 0 still
+        _disable(a1);
+        reg.storePqzPop(a1, 1, pop);
         vm.prank(holder);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.AuditorConsentRequired.selector, a1));
         tok.enableAuditor(a1, uid);
@@ -962,5 +972,34 @@ contract PqzAuditorListTest is PqzOffchainBase {
         assertEq(
             tok.auditorUAOf(tok.mtxConfidentialTransferSingle(t, a1, 0, 0, VPROOF, _pqAuth(), "", _sv(tok, st))), a1
         );
+    }
+
+    /// ABS-0003, ABS-0006: the version is the scoped key's, not the registry key's (0 throughout): after a rotation of the scoped
+    /// key alone the old consent enrols nobody and the entry does not come back without a new one.
+    function test_offchainToken_scopedKeyRotated_needsConsent() public {
+        bit32 = true;
+        _offStack();
+        _auditors();
+        tok = _offToken("list-off", vA, false);
+        _after();
+        _scoped(a1, address(tok), _spk(++keySeed), false);
+        _consentOnly(a1, _listDigest(address(tok), a1, 0, uid));
+        _enrol(a1);
+        _disable(a1);
+        _enable(a1); // the controls: both ways back before the rotation
+        _disable(a1);
+        _enrol(a1);
+        _disable(a1);
+        assertEq(_scoped(a1, address(tok), _spk(++keySeed), false), 1);
+        (uint64 v,,,) = reg.pqzKeyOf(a1);
+        assertEq(v, 0, "the registry key stays");
+        vm.prank(holder);
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.AuditorConsentRequired.selector, a1));
+        tok.enableAuditor(a1, uid);
+        _enrolRefused(a1, _noConsent(a1));
+        _consentOnly(a1, _listDigest(address(tok), a1, 1, uid));
+        _enrol(a1);
+        (,, v) = tok.listedAuditor(a1);
+        assertEq(v, 1);
     }
 }
