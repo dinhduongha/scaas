@@ -793,7 +793,8 @@ but the rules both share (the payment KEM record, the published request, a group
   [OPL-0001](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0001)): `poolSignRagequitHandoff` takes the owner's `op` and
   `proof` and the depositor's reads (`token`, `creator`, `leaf`, `readsAgreed`), no statement: it rebuilds op 12's, verifies the proof
   over it and signs. In the Rust crate alone, `check_ragequit_handoff` is that check without a signer, for the prepare, and returns the
-  statement. Both answer `Argument` for another statement and for a proof that fails; the SDK names it `HandoffMismatch`.
+  statement. Both answer `Argument` for another statement and for a proof that fails. Nothing
+  calls `check_ragequit_handoff` yet: the SDK's prepare, which names that refusal `HandoffMismatch`, is L4's (SPECIFIED, PQP-0116).
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
   through the bounded reader (T22), ua-c, ua-py, ua-go, ua-cs, ua-cxx, ua-qt and ua-dart-frb over them (T23), all in `3d87329c1`;
   wasm32 and the CI cells per pool set (T24 `cc5e1ce0b`). A build at `n2816-kmax65536` (no pool) answers every pool command

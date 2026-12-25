@@ -308,12 +308,14 @@ fn own_signature_requests_have_an_id_and_an_abi_form() {
     assert_eq!(l.len(), 17);
 }
 
-/// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113).
+/// VS-0001: exactly the fields of `op` the entry names; and no `PqzVerifyRequest` for an entry with a signature of its own (PQP-0113);
+/// one for any other, of its entry's class alone, under the id its content gives.
 #[test]
 fn own_signature_requests_name_their_own_fields_and_are_never_signed() {
     let f = rows();
     let all = json!({"binding": hx(&[7; 32]), "amount": "1", "recipient": hx(&[7; 32]), "unwrap": {
         "underlying": hx(&[7; 20]), "recipient": hx(&[7; 32]), "amount": "1", "minOut": "1"}});
+    let mut signed = 0;
     for r in list(&f, "verifyWire") {
         let (name, q) = (r["name"].as_str().unwrap(), &r["request"]);
         assert!(pqz_request_id(q).is_ok(), "{name}: control");
@@ -328,15 +330,40 @@ fn own_signature_requests_name_their_own_fields_and_are_never_signed() {
                 assert_eq!(pqz_request_id(&x), Err(Error::Argument), "{name}: {k}");
             }
         }
-        if r["auth"] == "requestSig" {
-            continue;
-        }
+        let own = (r["auth"] == "requestSig").then(|| match q["op"]["entry"].as_str().unwrap() {
+            "mtxPoolDepositComplete" => "poolNoteIn",
+            "verifyTransferAmount" => "disclose",
+            _ => "poolNoteOut",
+        });
+        signed += usize::from(own.is_some());
         let d = domain_of(&f["verifyRequests"][0]["domain"]);
+        let id: Word = arr(&r["requestId"]);
         for c in ["poolNoteIn", "poolNoteOut", "disclose"] {
-            let td = verify_request_typed_data(&d, class(&c.into()), &arr(&r["requestId"]), q);
-            assert_eq!(td.err(), Some(Error::Argument), "{name} as {c}");
+            let made =
+                |id: &Word, q: &Value| verify_request_typed_data(&d, class(&c.into()), id, q).err();
+            let want = (own != Some(c)).then_some(Error::Argument);
+            assert_eq!(made(&id, q), want, "{name} as {c}");
+            // one byte of the id, of the statement or of the proof
+            let mut other = id;
+            other[31] ^= 1;
+            assert_eq!(
+                made(&other, q),
+                Some(Error::Argument),
+                "{name} as {c}: another id"
+            );
+            for k in ["statement", "proof"] {
+                let mut b = h(&q[k]);
+                b[0] ^= 1;
+                let x = merge(q.clone(), json!({k: hx(&b)}));
+                assert_eq!(
+                    made(&id, &x),
+                    Some(Error::Argument),
+                    "{name} as {c}: another {k}"
+                );
+            }
         }
     }
+    assert_eq!(signed, 8);
 }
 
 // ------------------------------------------------------------------------------------------------------------ live spends
