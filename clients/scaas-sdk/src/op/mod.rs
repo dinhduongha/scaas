@@ -22,6 +22,8 @@ pub use gas::{GasFrom, GasSources};
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
+#[cfg(feature = "pqz")]
+pub(crate) use prepared::Reads;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 pub use prepared::{Prepared, ReviewField, Source};
 pub use quote::{SubmitPath, SubmitQuote};
@@ -319,8 +321,7 @@ pub(crate) fn addr20(s: &str) -> Result<[u8; 20], SdkError> {
 /// router op of a derived id (G1, CTR-GOV-0033) `mtxNonceFor(address,bytes32,uint256)` with its `target`, the map of the
 /// registry the router checks it on.
 pub(crate) fn nonce_call(kind: &str, from: &[u8], batch: U256, target: Option<[u8; 20]>) -> Bytes {
-    let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
-    let router_target = target.filter(|_| kind == "gov_router" && derived);
+    let router_target = state::lane_target(kind, from, target);
     let sig: &[u8] = if kind == "account" {
         b"mtxNonce(address,uint256)"
     } else if router_target.is_some() {

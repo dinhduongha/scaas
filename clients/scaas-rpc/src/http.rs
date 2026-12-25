@@ -287,14 +287,14 @@ impl Http {
         .await
     }
 
-    /// GET `path` of endpoint `i` whose 2xx body must be exactly `len` bytes (CLI-RPC-0013): no `Range`; an announced length other
+    /// GET `path` of endpoint `i` (`None`: its own URL) whose 2xx body must be exactly `len` bytes (CLI-RPC-0013): no `Range`; an announced length other
     /// than `len` refused unread, a body longer than `len` refused as it arrives, a shorter one refused at its end; SHA-256
     /// computed as the bytes arrive. The bytes and their SHA-256.
     pub async fn get_exact(
         &self,
         list: &NodeList,
         i: usize,
-        path: &str,
+        path: Option<&str>,
         len: usize,
         deadline: Option<Instant>,
     ) -> Result<(Vec<u8>, [u8; 32]), EndpointFailure> {
@@ -303,7 +303,7 @@ impl Http {
             list,
             i,
             reqwest::Method::GET,
-            Some(path),
+            path,
             None,
             deadline,
             "application/octet-stream",

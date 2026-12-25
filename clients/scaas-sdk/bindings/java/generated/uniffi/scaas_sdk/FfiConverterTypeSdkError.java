@@ -117,8 +117,32 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 108 -> new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.read(buf));
             case 109 -> new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.read(buf));
             case 110 -> new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.read(buf));
-            case 111 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 112 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 111 -> new SdkException.LaneCommitted(FfiConverterString.INSTANCE.read(buf));
+            case 112 -> new SdkException.QrMalformed(FfiConverterString.INSTANCE.read(buf));
+            case 113 -> new SdkException.QrSignatureInvalid(FfiConverterString.INSTANCE.read(buf));
+            case 114 -> new SdkException.QrExpired(FfiConverterString.INSTANCE.read(buf));
+            case 115 -> new SdkException.QrPayerMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 116 -> new SdkException.QrTokenNotAllowed(FfiConverterString.INSTANCE.read(buf));
+            case 117 -> new SdkException.QrFieldUnknown(FfiConverterString.INSTANCE.read(buf));
+            case 118 -> new SdkException.QrAmountNotAllowed(FfiConverterString.INSTANCE.read(buf));
+            case 119 -> new SdkException.QrAmountNotScaled(FfiConverterString.INSTANCE.read(buf));
+            case 120 -> new SdkException.InvoiceUnsigned(FfiConverterString.INSTANCE.read(buf));
+            case 121 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
+            case 122 -> new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 123 -> new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.read(buf));
+            case 124 -> new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.read(buf));
+            case 125 -> new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 126 -> new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.read(buf));
+            case 127 -> new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 128 -> new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 129 -> new SdkException.NoFittingPath(FfiConverterString.INSTANCE.read(buf));
+            case 130 -> new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.read(buf));
+            case 131 -> new SdkException.ProofNotValid(FfiConverterString.INSTANCE.read(buf));
+            case 132 -> new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 133 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 134 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 135 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 136 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -461,11 +485,83 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.PublicWrapsUnfinished x -> {
                 buf.putInt(110);
             }
-            case SdkException.Ua x -> {
+            case SdkException.LaneCommitted x -> {
                 buf.putInt(111);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.QrMalformed x -> {
                 buf.putInt(112);
+            }
+            case SdkException.QrSignatureInvalid x -> {
+                buf.putInt(113);
+            }
+            case SdkException.QrExpired x -> {
+                buf.putInt(114);
+            }
+            case SdkException.QrPayerMismatch x -> {
+                buf.putInt(115);
+            }
+            case SdkException.QrTokenNotAllowed x -> {
+                buf.putInt(116);
+            }
+            case SdkException.QrFieldUnknown x -> {
+                buf.putInt(117);
+            }
+            case SdkException.QrAmountNotAllowed x -> {
+                buf.putInt(118);
+            }
+            case SdkException.QrAmountNotScaled x -> {
+                buf.putInt(119);
+            }
+            case SdkException.InvoiceUnsigned x -> {
+                buf.putInt(120);
+            }
+            case SdkException.PayIdPaid x -> {
+                buf.putInt(121);
+            }
+            case SdkException.TaxReadUnconfirmed x -> {
+                buf.putInt(122);
+            }
+            case SdkException.PoolSpendEventUnknown x -> {
+                buf.putInt(123);
+            }
+            case SdkException.AnonDepositUnavailable x -> {
+                buf.putInt(124);
+            }
+            case SdkException.AnonPayeeDepositUnfit x -> {
+                buf.putInt(125);
+            }
+            case SdkException.AnonBlockTooSmall x -> {
+                buf.putInt(126);
+            }
+            case SdkException.AnonContinuationUnfit x -> {
+                buf.putInt(127);
+            }
+            case SdkException.AnonExitUnfit x -> {
+                buf.putInt(128);
+            }
+            case SdkException.NoFittingPath x -> {
+                buf.putInt(129);
+            }
+            case SdkException.RecipientUnverified x -> {
+                buf.putInt(130);
+            }
+            case SdkException.ProofNotValid x -> {
+                buf.putInt(131);
+            }
+            case SdkException.HandoffMismatch x -> {
+                buf.putInt(132);
+            }
+            case SdkException.Tax x -> {
+                buf.putInt(133);
+            }
+            case SdkException.TxExceedsChainLimit x -> {
+                buf.putInt(134);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(135);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(136);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

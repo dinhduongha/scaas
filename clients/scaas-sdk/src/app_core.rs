@@ -14,7 +14,6 @@ use crate::vault::OpenSeed;
 use crate::Sdk;
 use alloy::primitives::{Address, Bytes};
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::{ReadAt, ReadError};
 use scaas_rpc::Purpose;
 use scaas_ua::ua_portable::{InnerSig, MemberSig, UASig};
 use scaas_ua::wallet::{
@@ -533,48 +532,7 @@ impl AppRelay {
     }
 }
 
-/// One registry record as [`AppCore::verify_app_record`] reads it: `(kind, keyData)` of `registrationOf`, an `msig`'s current
-/// structure with its `enabled` word (`None`: never updated) and `version`, the structures of the versions the record's tags
-/// name (`msigAt`, CTR-UA-0074: [`tagged_versions`]) and its accepted bits (`msigStateOf.accepted`: acceptance is per slot and
-/// permanent, CTR-UA-0037; each check masks them by the `enabled` word of the version it reads, the reader rule's step 4).
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Rec {
-    kind: u16,
-    key_data: Vec<u8>,
-    current: Option<(Vec<u8>, [u8; 32])>,
-    version: u64,
-    at: BTreeMap<u64, (Vec<u8>, [u8; 32])>,
-    active: [u8; 32],
-}
-
-/// The records [`AppCore::verify_app_record`] reads at most: a UA, its members and their members (two levels).
-// ponytail: a fixed cap of records per verification; past it the rest is unread and the verdict false (fail closed)
-const RECORDS_MAX: usize = 512;
-/// A registered key's data read from `registrationOf`, at most (an `msig` of 256 slots is 9,220 bytes).
-const KEY_DATA_MAX: u64 = 1 << 16;
-const MSIG: u16 = 0x0120;
 const KEM_EK: usize = 1568;
-
-fn word(out: &[u8], at: usize) -> Option<[u8; 32]> {
-    out.get(at..at.checked_add(32)?)?.try_into().ok()
-}
-
-/// A word that is a number at most `max`.
-fn small(out: &[u8], at: usize, max: u64) -> Option<usize> {
-    let w = word(out, at)?;
-    let (hi, lo) = w.split_at(24);
-    let n = u64::from_be_bytes(lo.try_into().ok()?);
-    (hi.iter().all(|b| *b == 0) && n <= max)
-        .then(|| usize::try_from(n).ok())
-        .flatten()
-}
-
-/// `bytes` at the head offset `head` of the tuple at `base`, at most `max` bytes.
-fn dyn_bytes(out: &[u8], base: usize, head: usize, max: u64) -> Option<Vec<u8>> {
-    let o = base.checked_add(small(out, head, 1 << 24)?)?;
-    let n = small(out, o, max)?;
-    out.get(o + 32..o + 32 + n).map(<[u8]>::to_vec)
-}
 
 /// `kemKeyAt(ua, v)`'s `(KemKey(uint8 scheme, bytes mlkemEk, bytes32 x25519) kem, bytes sig)` as the KEM key
 /// `scheme ‖ mlkemEk ‖ x25519`: scheme 1 only (`KemCheck` otherwise, none at that version included), an `mlkemEk` of exactly
@@ -601,131 +559,7 @@ fn sel(sig: &str) -> Vec<u8> {
 }
 
 use crate::line::call_at;
-
-fn bit(w: &[u8; 32], i: u16) -> bool {
-    let i = usize::from(i);
-    i < 256 && w.get(31 - i / 8).is_some_and(|b| b >> (i % 8) & 1 == 1)
-}
-
-/// The records of `ua`, its members and theirs (two levels, at most [`RECORDS_MAX`]) at the read's block, each read at the
-/// generation that holds it (F2, [`crate::line::Line`]): an unregistered id has none, a malformed answer is unread (the
-/// verdict false, never another endpoint's answer: R7 of spec §9.4).
-async fn records(
-    pool: &EvmPool,
-    at: &ReadAt<alloy::primitives::B256>,
-    line: &crate::line::Line,
-    ua: [u8; 32],
-) -> Result<BTreeMap<[u8; 32], Rec>, ReadError> {
-    let mut out = BTreeMap::new();
-    let mut todo = vec![(ua, 0u8)];
-    while let Some((id, depth)) = todo.pop() {
-        if out.len() >= RECORDS_MAX || out.contains_key(&id) || scaas_ua::in_native_space(&id) {
-            continue;
-        }
-        let Some(registry) = line.holder(pool, at, id).await? else {
-            continue;
-        };
-        let r = call_at(pool, at, registry, "registrationOf(bytes32)", &[id]).await?;
-        let Some(kind) = small(&r, 0, u64::from(u16::MAX)).and_then(|k| u16::try_from(k).ok())
-        else {
-            continue;
-        };
-        let Some(key_data) = dyn_bytes(&r, 0, 32, KEY_DATA_MAX) else {
-            continue;
-        };
-        if kind == 0 {
-            continue;
-        }
-        let mut rec = Rec {
-            kind,
-            key_data,
-            current: None,
-            version: 0,
-            at: BTreeMap::new(),
-            active: [0; 32],
-        };
-        if kind == MSIG {
-            let st = call_at(pool, at, registry, "msigStateOf(bytes32)", &[id]).await?;
-            let (Some(version), Some(enabled), Some(accepted)) =
-                (small(&st, 0, u64::MAX), word(&st, 32), word(&st, 64))
-            else {
-                continue;
-            };
-            let structure = if version != 0 {
-                let c = call_at(pool, at, registry, "msigOf(bytes32)", &[id]).await?;
-                let Some(c) = crate::account::msig::decode_structure(&c) else {
-                    continue;
-                };
-                rec.current = Some((c.clone(), enabled));
-                rec.version = version as u64;
-                c
-            } else {
-                rec.key_data.clone()
-            };
-            // CTR-UA-0074 step 4: the accepted bits as they are; the version a record names gives its `enabled` word
-            rec.active = accepted;
-            if depth < 2 {
-                if let Ok(m) = scaas_ua::ua_portable::MsigStructure::from_key_data(&structure) {
-                    todo.extend(m.members.iter().map(|x| (x.id, depth + 1)));
-                }
-            }
-        }
-        out.insert(id, rec);
-    }
-    Ok(out)
-}
-
-/// CTR-UA-0074 (the reader rule): `msigAt` of each version the tags of `sig` name, the signer `id`'s (`signature`) and each signing
-/// `msig` member slot's (`MemberSig.sig`, at most 16), into `recs`: a kept record is judged at the version it names, never the
-/// current one. A tag that does not decode or names version 0 reads nothing (version 0 is the registration's structure); an
-/// answer that does not decode is unread (the verdict false).
-async fn tagged_versions(
-    pool: &EvmPool,
-    at: &ReadAt<alloy::primitives::B256>,
-    line: &crate::line::Line,
-    id: [u8; 32],
-    sig: &UASig,
-    recs: &mut BTreeMap<[u8; 32], Rec>,
-) -> Result<(), ReadError> {
-    use scaas_ua::ua_portable::{tag_version, MsigStructure};
-    let Some(r) = recs.get(&id).filter(|r| r.kind == MSIG) else {
-        return Ok(());
-    };
-    let mut want = vec![(id, tag_version(&sig.signature))];
-    if let Ok(s) = MsigStructure::from_key_data(r.current.as_ref().map_or(&r.key_data, |c| &c.0)) {
-        for m in &sig.members {
-            if let Some(x) = s
-                .members
-                .get(usize::from(m.index))
-                .filter(|x| x.kind == MSIG)
-            {
-                want.push((x.id, tag_version(&m.sig)));
-            }
-        }
-    }
-    // a quorum names at most 16 slots (CTR-UA-0009): one read for each version named, at most 17
-    want.sort_unstable();
-    want.dedup();
-    for (x, v) in want.into_iter().take(17) {
-        let Some(v) = v.filter(|v| *v > 0) else {
-            continue;
-        };
-        let Some(registry) = line.holder(pool, at, x).await? else {
-            continue;
-        };
-        let mut w = [0u8; 32];
-        w[24..].copy_from_slice(&v.to_be_bytes());
-        let out = call_at(pool, at, registry, "msigAt(bytes32,uint64)", &[x, w]).await?;
-        if let (Some(d), Some(en), Some(r)) = (
-            crate::account::msig::decode_structure(&out),
-            word(&out, 32),
-            recs.get_mut(&x),
-        ) {
-            r.at.insert(v, (d, en));
-        }
-    }
-    Ok(())
-}
+use crate::records::{dyn_bytes, records, small, tagged_versions, word};
 
 /// CTR-UA-0074 step 6: the `(msig, version)`s `sig` of `id` names on `state` ([`scaas_ua::ua_portable::named_versions`]); none for
 /// a native id (no record); `None` when one does not decode.
@@ -1895,24 +1729,16 @@ impl AppCore {
             },
         )
         .await?;
-        let needs_domain = chain_bound
-            && (scaas_ua::in_native_space(&id) || recs.get(&id).is_some_and(|r| r.kind == MSIG));
+        let needs_domain = chain_bound && (scaas_ua::in_native_space(&id) || recs.is_msig(&id));
         // a native id's key signs in the bound registry's domain, an `msig`'s native members in its holder's
         let domain = needs_domain
             .then(|| -> Result<_, SdkError> {
                 Ok(line.domain(holder, chain_id, hex32(&chain_profile.chain_uid)?))
             })
             .transpose()?;
-        let members = |x: [u8; 32]| recs.get(&x).map(|r| (r.kind, r.key_data.clone()));
-        // CTR-UA-0074: `msigAt` of the versions read (`None`: the current one; version 0 the first structure, every slot)
-        let msig_at = |x: [u8; 32], v: Option<u64>| {
-            let r = recs.get(&x)?;
-            match v {
-                Some(v) if v != r.version => r.at.get(&v).map(|(d, en)| (d.clone(), *en, v)),
-                _ => r.current.clone().map(|(d, en)| (d, en, r.version)),
-            }
-        };
-        let accepted = |x: [u8; 32], i: u16| recs.get(&x).is_some_and(|r| bit(&r.active, i));
+        let members = |x: [u8; 32]| recs.members(x);
+        let msig_at = |x: [u8; 32], v: Option<u64>| recs.msig_at(x, v);
+        let accepted = |x: [u8; 32], i: u16| recs.accepted(x, i);
         Ok(f(&AppRecordState {
             members: &members,
             msig_at: &msig_at,
@@ -2041,6 +1867,7 @@ impl AppCore {
         let len = data.len();
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {
+            variant: None,
             len: &|i| (i == "calldata").then_some(len as u64),
             count: &counted,
             saves: false,

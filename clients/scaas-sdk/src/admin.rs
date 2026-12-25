@@ -12,6 +12,9 @@
 use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{draft, from_of, id32, ids, kind_of, put_envelope, Envelope};
 use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
+use scaas_rpc::Purpose;
 use scaas_ua::wallet::entries::{entry, entry_rows};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -230,6 +233,12 @@ UaGrantRole, admin_ua_grant_role, "UAGrantRole" { target: s => "target", bit: n 
     UaOperatorTransfer, admin_ua_operator_transfer, "UAOperatorTransfer" { target: s => "target", account: s => "account", to: s => "to", amount: s => "amount", ref_id: s => "ref" }
     UaSetTaxRate, admin_ua_set_tax_rate, "UASetTaxRate" { target: s => "target", rate_ppm: n => "ratePpm" }
     UaSetTaxRecipient, admin_ua_set_tax_recipient, "UASetTaxRecipient" { target: s => "target", tax_recipient: s => "taxRecipient" }
+    UaSetConfTaxClass, admin_ua_set_conf_tax_class, "UASetConfTaxClass" { target: s => "target", tax_class: n => "taxClass", tax_mode: n => "taxMode", rate_min_ppm: n => "rateMinPpm", rate_max_ppm: n => "rateMaxPpm", capped: b => "capped", floor: s => "floor" }
+    UaRetireConfTaxClass, admin_ua_retire_conf_tax_class, "UARetireConfTaxClass" { target: s => "target", tax_class: n => "taxClass" }
+    UaSetConfMinAmt, admin_ua_set_conf_min_amt, "UASetConfMinAmt" { target: s => "target", min_amt: s => "minAmt" }
+    UaSetConfFeeFloors, admin_ua_set_conf_fee_floors, "UASetConfFeeFloors" { target: s => "target", fee_rate_ppm: n => "feeRatePpm", fee_floor: s => "feeFloor" }
+    UaSetConfTaxAccount, admin_ua_set_conf_tax_account, "UASetConfTaxAccount" { target: s => "target", account: s => "account" }
+    UaSetTaxAccountOf, admin_ua_set_tax_account_of, "UASetTaxAccountOf" { target: s => "target", seller: s => "seller", account: s => "account" }
     UaPqzSetVerifier, admin_ua_pqz_set_verifier, "UAPqzSetVerifier" { target: s => "target", next: s => "next" }
     UaPqzCancelVerifier, admin_ua_pqz_cancel_verifier, "UAPqzCancelVerifier" { target: s => "target" }
     UaPqzRevokeVerifier, admin_ua_pqz_revoke_verifier, "UAPqzRevokeVerifier" { target: s => "target" }
@@ -319,6 +328,35 @@ pub struct AuditorConsent {
     pub epoch: u32,
 }
 
+/// The named warning of a `minAmt` that leaves an outsider one possible amount of a payment (PTX-0005), in the review the holder
+/// signs from.
+pub const MIN_AMT_LEAVES_ONE_AMOUNT: &str = "MIN_AMT_LEAVES_ONE_AMOUNT";
+/// What a wallet shows with it.
+pub const MIN_AMT_LEAVES_ONE_AMOUNT_TEXT: &str =
+    "with the token's ceiling and a tax class in force, this least amount leaves at most one \
+possible price: anyone can tell what every such payment is worth";
+
+/// Whether the `minAmt` of the message `m` leaves one amount on its target, by the target's ceiling and classes at the latest
+/// block. A read that fails is its error, never "no warning".
+async fn one_amount(sdk: &Sdk, chain: &str, m: &Map<String, Value>) -> Result<bool, SdkError> {
+    use crate::tax::terms;
+    use scaas_ua::tax::TaxClass;
+    let text = |k: &str| m.get(k).and_then(Value::as_str).ok_or(SdkError::Argument);
+    let target = Address::from(addr20(&text("target")?.to_ascii_lowercase())?);
+    let min: u64 = text("minAmt")?.parse().map_err(|_| SdkError::Argument)?;
+    let (_, _, pool) = evm(sdk, chain)?;
+    let p = &pool;
+    let (classes, max) =
+        crate::line::read_one(p, BlockChoice::Latest, Purpose::Plain, |at| async move {
+            let classes = terms::classes(p, &at, target).await?;
+            let classes: Vec<_> = classes.iter().map(TaxClass::from).collect();
+            let max = crate::line::view_at(p, &at, target, terms::maxShieldedCall {}).await?;
+            Ok((classes, max))
+        })
+        .await?;
+    Ok(terms::collapses(&classes, min, max.saturating_to()))
+}
+
 impl Admin {
     /// A router row: `from` the signer's id, `fields`, `chainUid` the chain profile's where the struct has one, the envelope; a
     /// creation's `initHash` the keccak of what `scaas-ua` encodes of its config or initializer call.
@@ -381,6 +419,11 @@ impl Admin {
                     (false, Some(_)) => return Err(SdkError::Argument),
                 }
                 put_envelope(&mut m, &batch, &env);
+                // PTX-0005: what the value leaves an outsider to guess, from the token's own terms, before anything is prepared
+                let one_amount = match name {
+                    "UASetConfMinAmt" => one_amount(&sdk, &chain, &m).await?,
+                    _ => false,
+                };
                 let extra = Value::Object(extra);
                 if row.plan.contains("init!") || row.plan.contains("initcall!") {
                     // the entry built once unsigned at nonce 0 names the initHash of the config it encodes
@@ -410,6 +453,14 @@ impl Admin {
                         name: "warning".into(),
                         value: pool::AUDITOR_BLIND_TO_POOL.into(),
                         display: pool::AUDITOR_BLIND_TO_POOL_TEXT.into(),
+                        source: Source::Derived,
+                    });
+                }
+                if one_amount {
+                    p.add_review(ReviewField {
+                        name: "warning".into(),
+                        value: MIN_AMT_LEAVES_ONE_AMOUNT.into(),
+                        display: MIN_AMT_LEAVES_ONE_AMOUNT_TEXT.into(),
                         source: Source::Derived,
                     });
                 }

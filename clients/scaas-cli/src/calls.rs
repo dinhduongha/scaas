@@ -16,6 +16,8 @@ use scaas_sdk::op::{
 };
 use scaas_sdk::pqchat_keys::*;
 use scaas_sdk::pqchat_records::*;
+use scaas_sdk::tax::invoice::TaxInvoice;
+use scaas_sdk::tax::seller::{TaxOpened, TaxReceived};
 use scaas_sdk::user_profile::{
     ConfirmDeleteProfile, ConfirmDeleteUnbacked, ConfirmDeleteUnreadable, ConfirmExportProfile,
     ConfirmMigratedSeeds, ConfirmPurgeTombstones, ConfirmRebuildIndex, ExportTarget, ImportChoices,
@@ -109,6 +111,18 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     (
         "PqPathlessCheck::form",
         "the path-less form's rule over a state the caller holds; no chain read",
+    ),
+    (
+        "invoice::invoice_offer",
+        "the rule behind `confidential pqz-invoice-offer`, over a build read; no chain read",
+    ),
+    (
+        "invoice::invoice_payment",
+        "the rule behind `confidential prepare-pqz-tax-payment` with an invoice; no chain read",
+    ),
+    (
+        "seller::seller_match",
+        "the rule behind `confidential pqz-tax-seller-match`; no chain read",
     ),
     (
         "pqchat_tree::adds_cap",
@@ -675,6 +689,7 @@ calls! { cx;
     // ---- op
     "op state" "Op::state" {op: String} => js(sdk(cx)?.op().state(op).await?);
     "op refusal" "Op::refusal" {op: String} => named("refusal", sdk(cx)?.op().refusal(op).await?);
+    "op deadline" "Op::deadline" {op: String} => named("deadline", sdk(cx)?.op().deadline(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
@@ -779,6 +794,13 @@ calls! { cx;
     "confidential zether-balance" "Confidential::zether_balance" (r: ZetherBalanceRequest) => js(sdk(cx)?.confidential().zether_balance(r).await?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
+    "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
+    "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
+    "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: TaxInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
+    "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {payment: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(payment, fee_payee).await?);
+    "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {payment: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(payment, confirm).await?);
+    "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzTaxReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
+    "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
     "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx)?.confidential().prepare_pqz_shield(r).await?;
     "confidential prepare-pqz-wrap-shield" "Confidential::prepare_pqz_wrap_shield" (r: PqzWrapShield) @op => sdk(cx)?.confidential().prepare_pqz_wrap_shield(r).await?;
@@ -896,6 +918,13 @@ calls! { cx;
     "admin ua-approve-dex-release" "Admin::admin_ua_approve_dex_release" (r: UaApproveDexRelease) @op => sdk(cx)?.admin().admin_ua_approve_dex_release(r).await?;
     "admin ua-approve-release" "Admin::admin_ua_approve_release" (r: UaApproveRelease) @op => sdk(cx)?.admin().admin_ua_approve_release(r).await?;
     "admin ua-revoke-approval" "Admin::admin_ua_revoke_approval" (r: UaRevokeApproval) @op => sdk(cx)?.admin().admin_ua_revoke_approval(r).await?;
+    "admin ua-set-conf-tax-class" "Admin::admin_ua_set_conf_tax_class" (r: UaSetConfTaxClass) @op => sdk(cx)?.admin().admin_ua_set_conf_tax_class(r).await?;
+    "admin ua-retire-conf-tax-class" "Admin::admin_ua_retire_conf_tax_class" (r: UaRetireConfTaxClass) @op => sdk(cx)?.admin().admin_ua_retire_conf_tax_class(r).await?;
+    "admin ua-set-conf-min-amt" "Admin::admin_ua_set_conf_min_amt" (r: UaSetConfMinAmt) @op => sdk(cx)?.admin().admin_ua_set_conf_min_amt(r).await?;
+    "admin ua-set-conf-fee-floors" "Admin::admin_ua_set_conf_fee_floors" (r: UaSetConfFeeFloors) @op => sdk(cx)?.admin().admin_ua_set_conf_fee_floors(r).await?;
+    "admin ua-set-conf-tax-account" "Admin::admin_ua_set_conf_tax_account" (r: UaSetConfTaxAccount) @op => sdk(cx)?.admin().admin_ua_set_conf_tax_account(r).await?;
+    "admin ua-set-tax-account-of" "Admin::admin_ua_set_tax_account_of" (r: UaSetTaxAccountOf) @op => sdk(cx)?.admin().admin_ua_set_tax_account_of(r).await?;
+    "admin power-sentences" "Admin::power_sentences" {bit: u16} => js(sdk(cx)?.admin().power_sentences(bit).await?);
     "admin ua-cancel-nonce" "Admin::admin_ua_cancel_nonce" (r: UaCancelNonce) @op => sdk(cx)?.admin().admin_ua_cancel_nonce(r).await?;
     "admin ua-cancel-nonce-for" "Admin::admin_ua_cancel_nonce_for" (r: UaCancelNonceFor) @op => sdk(cx)?.admin().admin_ua_cancel_nonce_for(r).await?;
 

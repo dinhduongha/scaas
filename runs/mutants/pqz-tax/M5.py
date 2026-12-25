@@ -38,7 +38,7 @@ TASKS["M5"] = [
     ),
     (
         "proposal-of-a-member-not-listed",
-        [(_PROPOSE, "listed(&g.in_force()?, &c.sender_ua)?;", "g.in_force()?;")],
+        [(_PROPOSE, "|| listed(&g.in_force()?, &c.sender_ua);", "|| g.in_force().map(|_| ());")],
         _m5("cosigner_recomputes_entries_hash"),
         "cosigner_recomputes_entries_hash",
     ),
@@ -47,8 +47,8 @@ TASKS["M5"] = [
         [
             (
                 _PROPOSE,
-                "if v != want {",
-                'if { let mut w = want.clone(); w["message"]["entriesHash"] = v["message"]["entriesHash"].clone(); v != w } {',
+                "if *v != want {",
+                'if { let mut w = want.clone(); w["message"]["entriesHash"] = v["message"]["entriesHash"].clone(); *v != w } {',
             )
         ],
         _m5("cosigner_recomputes_entries_hash"),

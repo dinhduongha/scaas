@@ -12,6 +12,25 @@
         "gas": 64,
         "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures"
       }
+    },
+    {
+      "entry": "transaction.standard",
+      "kind": "evm",
+      "fresh": false,
+      "gas": 21000,
+      "measured": 21000,
+      "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures",
+      "per_byte": {
+        "input": "calldata",
+        "gas": 16,
+        "source": "Ethereum's protocol figures: 16 gas a non-zero calldata byte on the standard side (EIP-2028), the state gas of a new storage slot (EIP-8037, 64 bytes at 1,530)"
+      },
+      "item": "slots",
+      "per_item": {
+        "gas": 97920,
+        "base_count": 0,
+        "source": "Ethereum's protocol figures: 16 gas a non-zero calldata byte on the standard side (EIP-2028), the state gas of a new storage slot (EIP-8037, 64 bytes at 1,530)"
+      }
     }
   ]
 }

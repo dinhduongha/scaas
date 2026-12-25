@@ -1,0 +1,7 @@
+# PE1 mutants at commit b68456ccc (name | outcome | test)
+auditor-of-the-landing-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- pool_tax_auditor_replaced_before_landing
+link-not-priced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- pool_tax_fit_link
+unmeasured-form-sent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- pool_tax_fit_before_step_a
+unknown-event-read-as-a-step-b | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- pool_scan_unknown_spend_event_refused
+fee-blobs-reads-left-out | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- pool_tax_reads_of_a_page
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

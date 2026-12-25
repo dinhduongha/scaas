@@ -834,6 +834,224 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+     * lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
+     */
+    public static class LaneCommitted extends SdkException {
+      public LaneCommitted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero
+     * expiry or reference salt
+     */
+    public static class QrMalformed extends SdkException {
+      public QrMalformed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request whose signature is wrong, or by another than its payee: nothing is built
+     */
+    public static class QrSignatureInvalid extends SdkException {
+      public QrSignatureInvalid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request past its expiry
+     */
+    public static class QrExpired extends SdkException {
+      public QrExpired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another payer
+     */
+    public static class QrPayerMismatch extends SdkException {
+      public QrPayerMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request that names another token or chain than the payment's
+     */
+    public static class QrTokenNotAllowed extends SdkException {
+      public QrTokenNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a tax field or a reference on a token that has no live tax class
+     */
+    public static class QrFieldUnknown extends SdkException {
+      public QrFieldUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * another price than the one a request with a tax amount fixes
+     */
+    public static class QrAmountNotAllowed extends SdkException {
+      public QrAmountNotAllowed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a price that is no whole number of the token's shielded units
+     */
+    public static class QrAmountNotScaled extends SdkException {
+      public QrAmountNotScaled(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment request without a signature this wallet could check: built only once the person has confirmed it
+     */
+    public static class InvoiceUnsigned extends SdkException {
+      public InvoiceUnsigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a payment under a reference this wallet has already paid: built only once the person has confirmed it
+     */
+    public static class PayIdPaid extends SdkException {
+      public PayIdPaid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
+     */
+    public static class TaxReadUnconfirmed extends SdkException {
+      public TaxReadUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
+     */
+    public static class PoolSpendEventUnknown extends SdkException {
+      public PoolSpendEventUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+    public static class AnonDepositUnavailable extends SdkException {
+      public AnonDepositUnavailable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+    public static class AnonPayeeDepositUnfit extends SdkException {
+      public AnonPayeeDepositUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+    public static class AnonBlockTooSmall extends SdkException {
+      public AnonBlockTooSmall(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+    public static class AnonContinuationUnfit extends SdkException {
+      public AnonContinuationUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     */
+    public static class AnonExitUnfit extends SdkException {
+      public AnonExitUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+    public static class NoFittingPath extends SdkException {
+      public NoFittingPath(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+    public static class RecipientUnverified extends SdkException {
+      public RecipientUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+    public static class ProofNotValid extends SdkException {
+      public ProofNotValid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class HandoffMismatch extends SdkException {
+      public HandoffMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A taxed payment that is not built, by the names of its rule (PTX-0012).
+     */
+    public static class Tax extends SdkException {
+      public Tax(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
+     * figures, the limits and what fits instead (PTX-0041).
+     */
+    public static class TxExceedsChainLimit extends SdkException {
+      public TxExceedsChainLimit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {

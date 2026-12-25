@@ -723,6 +723,7 @@ async fn pairs_setup_verify(
             .iter()
             .flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: (*e).into(),
                     kind: "zether".into(),
@@ -1475,6 +1476,7 @@ async fn zether_transfer_multi_pairs() {
         signed_by_zether(&c, 0, &p.id(), &k).await["op"]["entry"],
         "mtxConfidentialTransfer"
     );
+    c.lock().unwrap().nonces.insert(TOKEN.into(), 1); // it landed: the lane is free (OPL-0005)
     let p = s
         .confidential()
         .prepare_zether_transfer_compact(t(1))
@@ -1848,6 +1850,7 @@ async fn zether_decoy_list_at_kind_home() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
@@ -1999,6 +2002,7 @@ async fn zether_auditor_choice() {
         send(&s, p.clone()).await;
         let o = posted_c_aud_is_o(&c, sent, &p, &k).await;
         sent += 1;
+        c.lock().unwrap().nonces.insert(TOKEN.into(), sent as u64); // it landed: the lane is free (OPL-0005)
         assert_eq!(o, want == "omit", "{case}: C_aud = O exactly when omitted");
         // ABS-0001: the operation names the shared auditor's UA beside its copy, 0 without one
         let args = signed_by_zether(&c, sent - 1, &p.id(), &k).await["op"]["args"].clone();
