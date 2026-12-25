@@ -311,6 +311,7 @@ pub async fn world_with(
 /// A transaction's own gas.
 pub fn tx_row() -> scaas_sdk::GasBase {
     scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

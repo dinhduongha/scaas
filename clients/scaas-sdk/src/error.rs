@@ -256,10 +256,28 @@ own_codes! {
     TaxReadUnconfirmed,
     /// a pool's spend log holds an event this build does not know: the page stops, nothing of it is read as another event
     PoolSpendEventUnknown,
+    /// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+    /// was not read
+    AnonDepositUnavailable,
+    /// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+    AnonPayeeDepositUnfit,
+    /// a pool transaction whose regular and state gas together are above the chain's block gas limit
+    AnonBlockTooSmall,
+    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+    AnonContinuationUnfit,
+    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    AnonExitUnfit,
+    /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+    NoFittingPath,
+    /// the token's verifier could not be read from the chain: nothing asked
+    RecipientUnverified,
+    /// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+    ProofNotValid,
+    HandoffMismatch,
     /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
-    /// (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
-    /// `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
-    /// `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+    /// (each refused with nothing sent; their conditions are ZAP-0077's; `HandoffMismatch` is above); `AnonRequestForeign`,
+    /// `AnonRequestUnverified` and `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared;
+    /// `ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
     KemKeyNotOwn,
     KemVersionDedicated,
     KemDedicationsUnconfirmed,
@@ -267,7 +285,6 @@ own_codes! {
     AnonRequestNone,
     AnonRequestUnverified,
     KemHashMismatch,
-    HandoffMismatch,
     AspListRefused,
     OpeningRefused,
     CustodyAttestationRefused,
@@ -284,10 +301,6 @@ own_codes! {
     PayoutBundleRequired,
     /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
     PayoutBundleMismatch,
-    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
-    AnonContinuationUnfit,
-    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
-    AnonExitUnfit,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

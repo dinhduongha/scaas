@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The withdraw's forms and obligations (PQZ anonymity L4 Task 30; PQP-0116's withdraw row, PQP-0092 "A destination", "A stale
 //! bundle", PQP-0091 "Two traversals"): the transactions a payout takes, whom a hidden one may pay, what a landed spend still
-//! owes, what ends a first spend. The proofs are `scaas-ua`'s; the price of what is owed comes before the first of them. UNAUDITED.
+//! owes, what ends a first spend. The proofs are `scaas-ua`'s; the price of what is owed ([`super::price`]) comes before the first of
+//! them. UNAUDITED.
 use super::door::{free, Token, W};
 use super::ops::{Digest, Ends, Final, Tx};
 use super::relay::Priced;
@@ -62,17 +63,6 @@ impl Form {
             Form::TwoStep => 3,
         }
     }
-}
-
-/// `AnonContinuationUnfit`, with nothing proved or sent: `fits` has the answer for each transaction of [`Form::owed`] at its bound,
-/// and one is missing or does not fit.
-pub(crate) fn continuations_fit(
-    form: Form,
-    link: bool,
-    fits: impl Fn(Priced) -> Option<bool>,
-) -> Result<(), SdkError> {
-    let all = form.owed(link).iter().all(|(_, e)| fits(*e) == Some(true));
-    all.then_some(()).ok_or(SdkError::AnonContinuationUnfit)
 }
 
 /// The account a hidden payout goes to, as the token reads it.

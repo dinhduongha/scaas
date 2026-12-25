@@ -140,21 +140,26 @@ async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
             )
         })?
         .map_err(|_| refuse("BODY_TOO_LARGE", format!("over {limit} B")))?;
-    if !depth_ok(&bytes) {
+    decode_bytes(&bytes)
+}
+
+/// [`decode`]'s steps on a body already read: the depth, the named fields, the request.
+pub(crate) fn decode_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Refusal> {
+    if !depth_ok(bytes) {
         return Err(refuse(
             "JSON_TOO_DEEP",
             format!("nested over {MAX_DEPTH} below the request object"),
         ));
     }
     let bad = |e: serde_json::Error| refuse("BAD_REQUEST", e.to_string());
-    if !named(&serde_json::from_slice(&bytes).map_err(bad)?) {
+    if !named(&serde_json::from_slice(bytes).map_err(bad)?) {
         return Err(refuse(
             "BAD_REQUEST",
             "named fields only: a struct as an array, or a null",
         ));
     }
     // the bytes again, not the `Value`: it keeps the last of a field given twice
-    serde_json::from_slice(&bytes).map_err(bad)
+    serde_json::from_slice(bytes).map_err(bad)
 }
 
 async fn verdict(

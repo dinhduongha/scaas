@@ -453,6 +453,9 @@ pub struct PositionReader {
 pub struct GasBase {
     pub entry: String,
     pub kind: String,
+    /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+    /// order; `None`: an entry without one
+    pub variant: Option<String>,
     pub fresh: bool,
     pub gas: u64,
     /// the part that grows with an input's length (owner 2026-11-19, ruling B)
@@ -600,8 +603,9 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
 /// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
-/// argument, wave-2 review B-2).
-pub(crate) const GAS_ITEMS: [&str; 7] = [
+/// argument, wave-2 review B-2), `slots` (the new storage slots a pool entry may create beyond its measured run's: the pool's
+/// pricing counts them, `confidential::pqz_pool::price`).
+pub(crate) const GAS_ITEMS: [&str; 8] = [
     "legs",
     "accounts",
     "entries",
@@ -609,6 +613,7 @@ pub(crate) const GAS_ITEMS: [&str; 7] = [
     "env_items",
     "orders",
     "wraps",
+    "slots",
 ];
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
@@ -629,6 +634,7 @@ const GAS_TOP_KEYS: &[&str] = &[
 const GAS_BASE_KEYS: &[&str] = &[
     "entry",
     "kind",
+    "variant",
     "fresh",
     "gas",
     "measured",
@@ -776,6 +782,10 @@ impl GasTable {
             let row = GasBase {
                 entry: name(r, "entry")?,
                 kind: name(r, "kind")?,
+                variant: match r.get("variant") {
+                    None => None,
+                    Some(v) => Some(variant(v)?),
+                },
                 fresh: r.get("fresh")?.as_bool()?,
                 gas: figure(r).filter(|g| *g > 0)?,
                 save: match r.get("save") {
@@ -819,7 +829,11 @@ impl GasTable {
             {
                 return None;
             }
-            if rows.base.iter().any(|o| o.key() == row.key()) {
+            if rows
+                .base
+                .iter()
+                .any(|o| o.key() == row.key() && o.variant == row.variant)
+            {
                 return None;
             }
             rows.base.push(row);
@@ -895,6 +909,13 @@ impl GasTable {
         };
         Some((t, named))
     }
+}
+
+/// A row's `variant`: 1 to 128 characters of `[A-Za-z0-9_:.-]` and, of a column named by its value, `=` and `,`.
+fn variant(v: &serde_json::Value) -> Option<String> {
+    let s = v.as_str()?;
+    let known = |b: u8| b.is_ascii_alphanumeric() || b"_:.-=,".contains(&b);
+    ((1..=128).contains(&s.len()) && s.bytes().all(known)).then(|| s.to_owned())
 }
 
 /// A row's `item` and `per_item` (owner 2026-11-19, I1), together: `Some(None)` when the row has neither, or on a fault refused

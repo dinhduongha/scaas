@@ -9,6 +9,7 @@ const MLDSA87: u16 = 0x0134;
 
 fn base(kind: &str, regular: u64, state: u64) -> GasBase {
     GasBase {
+        variant: None,
         entry: ENTRY.into(),
         kind: kind.into(),
         fresh: true,

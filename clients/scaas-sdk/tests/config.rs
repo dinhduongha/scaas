@@ -209,6 +209,16 @@ fn profile_codes_appended() {
         "PayIdPaid",
         "TaxReadUnconfirmed",
         "PoolSpendEventUnknown",
+        // PQP-0116, PQP-0097, PQP-0098, PQP-0104 (PQZ pool L4 Tasks 19 to 24)
+        "AnonDepositUnavailable",
+        "AnonPayeeDepositUnfit",
+        "AnonBlockTooSmall",
+        "AnonContinuationUnfit",
+        "AnonExitUnfit",
+        "NoFittingPath",
+        "RecipientUnverified",
+        "ProofNotValid",
+        "HandoffMismatch",
         // ZAP-0077 and PQP-0116: the names both pools share
         "KemKeyNotOwn",
         "KemVersionDedicated",
@@ -217,7 +227,6 @@ fn profile_codes_appended() {
         "AnonRequestNone",
         "AnonRequestUnverified",
         "KemHashMismatch",
-        "HandoffMismatch",
         "AspListRefused",
         "OpeningRefused",
         "CustodyAttestationRefused",
@@ -226,12 +235,10 @@ fn profile_codes_appended() {
         "ViewKeyCheckUnconfirmed",
         "AnonRecipientKeyMismatch",
         "NoFreeRelayer",
-        // PQP-0116 (PQZ pool L4 Tasks 13, 30, 32)
+        // PQP-0116 (PQZ pool L4 Tasks 13, 30)
         "PayoutBundleNotCurrent",
         "PayoutBundleRequired",
         "PayoutBundleMismatch",
-        "AnonContinuationUnfit",
-        "AnonExitUnfit",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);

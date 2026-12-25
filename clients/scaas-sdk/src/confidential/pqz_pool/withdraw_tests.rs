@@ -33,21 +33,6 @@ fn a_form_commits_to_its_continuations() {
 }
 
 #[test]
-fn an_unfit_continuation_stops_the_first_spend() {
-    let go = |link, b: Option<bool>, l: Option<bool>| {
-        let fits = |e| if e == Priced::StepB { b } else { l };
-        code(continuations_fit(Form::TwoStep, link, fits))
-    };
-    let (yes, no) = (Some(true), Some(false));
-    assert_eq!(go(true, yes, yes), "ok");
-    assert_eq!(go(true, no, yes), "AnonContinuationUnfit");
-    assert_eq!(go(true, yes, no), "AnonContinuationUnfit");
-    // no price is no fit; what is not owed is not asked
-    assert_eq!(go(true, yes, None), "AnonContinuationUnfit");
-    assert_eq!(go(false, yes, None), "ok");
-}
-
-#[test]
 fn a_hidden_payout_asks_a_bundle_and_the_held_key() {
     let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
     let f = |n: &str| row(&all["requests"], n)["fields"].clone();

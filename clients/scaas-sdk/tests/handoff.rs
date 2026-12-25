@@ -86,6 +86,7 @@ fn gas_rows() -> GasRows {
         .chain(["mtxExecuteTransfer".to_string()])
         .flat_map(|entry| {
             [true, false].map(|fresh| GasBase {
+                variant: None,
                 per_item_also: None,
                 entry: entry.clone(),
                 kind: "token".into(),
@@ -656,6 +657,7 @@ async fn blob_bounds_and_the_cap() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

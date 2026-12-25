@@ -307,6 +307,15 @@ and the caller retries; this is liveness only, never a wrong acceptance (verific
 VS-0014). A possible later fix: return the agreeing group, median first, for the caller to verify in turn (a new
 `VerifierClient` surface, not built).
 
+**The lean routes and the stores** (`verify::VerifyClient`, `verify::VerifyStore`; **BUILT** on branch `pqz-pool-l4-build`,
+UNAUDITED, `tests/pqz_verify.rs` over the `lean` rows of `smartcontracts/vectors/pqz/verdict_wire.json`; the service's side is
+SPECIFIED, [VS-0020](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0020)). A request's bytes go to the endpoint the
+caller names, JSON or ABI as given; a result is read within 64 KiB (1 KiB of framing in an answer or a row), its JSON nesting at
+most 6 on the raw bytes, and only then parsed; a refusal keeps its status and code, whatever the status, for the caller's rule. An
+endpoint that is not HTTPS is `EndpointScheme`, a loopback one excepted; no redirect is followed. A store is an adapter of one
+trait, none named here: its collection reply is cut element by element, a row over its bound ends the reading, a disclosure's
+request is never put on one ([VS-0036](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0036)).
+
 ## 8. Errors
 
 Named, stable codes; the names shared with the app's endpoint lists are the same names.

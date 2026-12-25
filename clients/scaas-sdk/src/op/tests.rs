@@ -214,6 +214,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
