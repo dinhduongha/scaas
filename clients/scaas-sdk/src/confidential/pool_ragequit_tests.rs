@@ -8,16 +8,19 @@
     clippy::panic
 )]
 use super::*;
-use crate::confidential::pool_deposit::tests::D;
+use crate::confidential::pool::open_set;
+use crate::confidential::pool_deposit::tests::{hidden, with_field, zether_account, D};
 use crate::confidential::pool_notes::{scan, ZetherAnonNote};
 use crate::confidential::pool_read::tests::{
     chain_derived, forget, gateway_asked, get, keyed, log, pin_row, pin_slot, put as put_word,
-    token_slots,
+    token_slots, trace,
 };
+use crate::confidential::pool_read::zslot;
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
 use crate::confidential::ZETHER_KIND;
 use crate::op::{OpState, SubmitPath};
+use zether_prover::pool::DepositSource;
 
 const FAR: u64 = 1 << 40;
 
@@ -211,8 +214,7 @@ async fn cooperative_exit_across_two_wallets() {
         let r = api.zether_anon_ragequit_prove(q).await;
         assert_eq!(r.is_ok(), (value, root) == ("42", at));
         made.extend(r.ok());
-        let of = |x: &Value| json!([x["method"], x["params"]]);
-        asked.push(log(&d.r.c).iter().map(of).collect::<Vec<_>>());
+        asked.push(trace(&d.r.c));
     }
     // the first one also meets the chain
     assert!(!asked[1].is_empty() && asked[1..].iter().all(|a| *a == asked[1]));
@@ -234,6 +236,11 @@ async fn cooperative_exit_across_two_wallets() {
     };
     let other = note_at(&d.r.s, &d.zether_scan(), 0).await.label;
     let last = f.proof.len();
+    let (head, fin) = {
+        let c = d.r.c.lock().unwrap();
+        (c.head, c.finalized)
+    };
+    assert!(head > fin);
     let flip = |s: &str, i: usize| {
         let c = if s.as_bytes()[i] == b'0' { "1" } else { "0" };
         format!("{}{c}{}", &s[..i], &s[i + 1..])
@@ -270,11 +277,22 @@ async fn cooperative_exit_across_two_wallets() {
     let api = d.r.api();
     let r = api.zether_anon_ragequit_sign(sign(f.clone(), "41")).await;
     assert_eq!(code(r), "HandoffMismatch", "a value not confirmed");
+    // the owner's own proof for a bound above the scan's final block and passed at the head; the next block is the control
+    for (until, want) in [(head, "HandoffMismatch"), (head + 1, "Ok")] {
+        let q = ZetherAnonRagequitProve {
+            valid_until_block: until,
+            ..prove("42")
+        };
+        let h = owner.confidential().zether_anon_ragequit_prove(q).await;
+        let r = api.zether_anon_ragequit_sign(sign(h.unwrap(), "42")).await;
+        assert_eq!(code(r), want, "bound {until}, head {head}");
+    }
     assert_eq!((signs(), d.posts()), (before, 0));
     let p = d.r.api().zether_anon_ragequit_sign(sign(f, "42")).await;
     let p = p.unwrap();
-    assert_eq!(signs(), before + 1);
+    assert_eq!(signs(), before, "nothing signed before the submit");
     let op = d.send(&p).await;
+    assert_eq!(signs(), before + 1);
     assert_eq!(d.posts(), 1);
     d.land_exit(&p);
     assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
@@ -394,4 +412,115 @@ async fn received_note_events() {
     }
     scan(s, &own).await.unwrap();
     assert_eq!(told(&d.r.ua), []);
+    // ZAP-0077 "a restore never issues a paid `k` again": this store and one restored from the words know the `k` 3 it used
+    let (fresh, seed) = d.r.peer(|_| {}).await;
+    let again = ZetherAnonScanRequest { seed, ..theirs };
+    scan(&fresh, &again).await.unwrap();
+    for (sdk, seed) in [(s, &d.r.seed), (&fresh, &again.seed)] {
+        let set = open_set(sdk, seed).unwrap();
+        let shelf = At::of(sdk, "local", &d.r.token).unwrap();
+        let shelf = shelf.shelf(seed, &set, ua).unwrap();
+        let k = crate::confidential::pool_notes::scanned_k(&h, &shelf, 8, 1);
+        assert_eq!(k.await.unwrap(), 3);
+    }
+}
+
+/// The transfer of a hidden deposit as the token keeps it on `BUNDLE`: `entries[entryRef] = salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud ‖
+/// D_aud`, the deposit's `ref` that `entryRef`, the entry's auditor epoch the token's.
+fn land_entry(d: &D, p: &Arc<Prepared>, uid: &W) {
+    let t = &p.t.message["statement"]["transfer"];
+    let point = |v: &Value| -> Vec<u8> {
+        let limb = |k: &str| unhex(v[k].as_str().unwrap()).unwrap();
+        ["x0", "x1", "y0", "y1"]
+            .into_iter()
+            .flat_map(limb)
+            .collect()
+    };
+    let leg = &t["legs"][0];
+    let salt = unhex(t["salt"].as_str().unwrap()).unwrap();
+    let points = [
+        &leg["yTo"],
+        &leg["cOut"],
+        &t["dOut"],
+        &leg["cAud"],
+        &leg["dAud"],
+    ];
+    let record = [salt, points.into_iter().flat_map(point).collect()].concat();
+    let from = d.zether_scan().ua;
+    let from = word(&from).unwrap();
+    let counter = dec(&t["sendCounter"]).unwrap().to::<u64>();
+    let token = p.t.contract;
+    let entry = zether_prover::schnorr::entry_ref(31337, uid, &token, &from, counter);
+    let slot = zslot("entries[V]", Some(&entry)).unwrap();
+    let at = d.r.token.to_ascii_lowercase();
+    let label = zether_prover::pool::label(uid, &token, &from, DepositSource::Hidden, counter);
+    put_word(&d.r.c, &at, &keyed("deposits[V].ref", &label), &entry);
+    // `auditorEpoch`: 4 bytes at 22 from the low end of the modes' word
+    let modes = get(&d.r.c, &at, &zslot("auditorEpoch", None).unwrap());
+    let mut epoch = [0; 32];
+    epoch[28..].copy_from_slice(&modes[6..10]);
+    let of = zslot("entryAuditorEpoch[V]", Some(&entry)).unwrap();
+    put_word(&d.r.c, &at, &of, &epoch);
+    put_word(&d.r.c, &at, &slot, &be(2 * record.len() as u64 + 1));
+    let data = scaas_ua::keccak256(&slot);
+    for (i, x) in record.chunks(32).enumerate() {
+        let mut w = [0; 32];
+        w[..x.len()].copy_from_slice(x);
+        put_word(
+            &d.r.c,
+            &at,
+            &crate::confidential::words::add(&data, i as u64),
+            &w,
+        );
+    }
+}
+
+/// ZAP-0010, ZAP-0056: an account past 2^20 sends finds its next hidden deposit, whose record says its counter, and signs its
+/// exit; a record whose label another counter made is the node's fault, as a `poolNonce` above the pool's deposits.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_deposit_past_2_20_sends_is_found() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let (c, t) = (&d.r.c, d.r.token.to_ascii_lowercase());
+    let r = d.zether_scan();
+    let at_word = |h: &str| word(h).unwrap();
+    let sends = 1u64 << 21;
+    let row = |l: &str| {
+        *(zether_prover::state::LAYOUT
+            .iter()
+            .find(|r| r.0 == l)
+            .unwrap())
+    };
+    let f = row("acct[U].sendCounter");
+    let at = zslot("acct[U].sendCounter", Some(&at_word(&r.ua))).unwrap();
+    let mut x = get(c, &t, &at);
+    x[32 - f.3 - f.4..32 - f.3].copy_from_slice(&sends.to_be_bytes()[8 - f.4..]);
+    put_word(c, &t, &at, &x);
+    let (api, q) = (d.r.api(), hidden(&d, 100).await);
+    let p = api.zether_anon_deposit_hidden(q).await.unwrap();
+    let root = d.land(&p, None);
+    land_entry(&d, &p, &at_word(&d.r.uid));
+    let got = scan(&d.r.s, &r).await.unwrap().notes;
+    let n = got.iter().find(|n| n.root == root).expect("its deposit");
+    let q = d.exit(r.clone(), ZETHER_KIND, root);
+    d.r.api().zether_anon_ragequit(q).await.unwrap();
+    // read again by a wallet with nothing kept
+    let label = at_word(&n.label);
+    let slot = keyed("deposits[V].leafIndex", &label);
+    let honest = get(c, &t, &slot);
+    let (s, seed) = d.r.peer(|_| {}).await;
+    let r = ZetherAnonScanRequest { seed, ..r };
+    let bad = with_field(honest, "deposits[V].sendCounter", sends - 1);
+    put_word(c, &t, &slot, &bad);
+    let fault = super::super::pool_read::node_fault().code();
+    assert_eq!(code(scan(&s, &r).await), fault, "another counter's label");
+    put_word(c, &t, &slot, &honest);
+    let nonce = keyed("poolNonce[U]", &at_word(&r.ua));
+    let was = get(c, &t, &nonce);
+    let many = with_field([0; 32], "poolNonce[U]", 1 << 21);
+    put_word(c, &t, &nonce, &many);
+    assert_eq!(code(scan(&s, &r).await), fault, "above the deposits");
+    put_word(c, &t, &nonce, &was);
+    assert_eq!(code(scan(&s, &r).await), "Ok");
 }

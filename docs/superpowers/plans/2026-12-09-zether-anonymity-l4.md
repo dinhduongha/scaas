@@ -2386,7 +2386,11 @@ whose reads the current node list and agreement setting would not take is a disc
 ZAP-0078's cause (d). An agreed read names the nodes that agreed first, not every node that would have: taking one of
 those off the list may force a reread although another honest node stays (the safe direction, accepted). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
 
-## Open item: the versions a scan tries
+## Closed item: the versions a scan tries
+
+Closed: a scan reads the UA's published version list under the decryption-read rule and tries every version whose key the
+handle holds (`version_of_another_seed_skipped`, `version_list_above_the_bound_refused_before_any_element`). The text below
+is the item as it stood.
 
 Task 7 scans payment KEM version 1 alone (`VERSIONS` in `clients/scaas-sdk/src/confidential/pool_notes.rs`), so a delivery
 under a dedicated version is not found. Closing it needs the `UAStore` rows ZAP-0056 names (the version list, each

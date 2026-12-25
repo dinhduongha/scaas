@@ -124,6 +124,7 @@ impl Op {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)

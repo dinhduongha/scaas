@@ -8,7 +8,7 @@
     clippy::panic
 )]
 use super::*;
-use crate::confidential::pool_deposit::tests::{counted, relayer, D};
+use crate::confidential::pool_deposit::tests::{counted, relayer, zether_account, D};
 use crate::confidential::pool_notes::{
     scan, ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonNoteState,
 };
@@ -303,6 +303,67 @@ fn payer(d: &D) -> KeyRef {
     }
 }
 
+/// ZAP-0078, CLI-SDK-0004: a hidden set's withdraw is its session's alone. Prepared, sent and followed it writes nothing to
+/// the store and announces nothing, while its caller reads its state; the lock answers it and counts it, and drops it. The
+/// same withdraw of the main set writes its row and announces it (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_set_withdraw_stays_in_the_session() {
+    for hidden in [false, true] {
+        let s = Pass::new("lineage_bundle", &[2]).await;
+        let sdk = s.sdk().clone();
+        // the same wallet as a hidden set of its seed: the fixtures' notes are this one's
+        let set = open_set(&sdk, &s.d.r.seed).unwrap();
+        let of = (s.d.r.seed.clone(), set);
+        sdk.hidden.lock().unwrap().insert("h1".into(), of);
+        let seed = match hidden {
+            true => "h1".to_owned(),
+            false => s.d.r.seed.clone(),
+        };
+        let mut r = s.d.scan_of(&s.d.r.ua);
+        r.seed = seed.clone();
+        scan(&sdk, &r).await.unwrap();
+        let item = || async {
+            let i = sdk.store.get("sdk.state".into(), "".into()).await.unwrap();
+            i.map(|i| i.bytes)
+        };
+        let (before, mut rx) = (item().await, sdk.events.subscribe());
+        let p = s
+            .prepare_of(ask(false, 30), |r| r.scan.seed = seed.clone())
+            .await
+            .unwrap();
+        let op = s.send(&sdk, &p).await;
+        assert_eq!(s.posts(), [1], "it is sent");
+        let st = s.state(&op).await;
+        assert!(matches!(st.state, OpState::InFlight { .. }));
+        assert_eq!(st.attempts[0].amount.as_deref(), Some("30"));
+        assert_eq!(sdk.op().resume().await.unwrap(), 0, "sent already");
+        let told = std::iter::from_fn(|| rx.try_recv().ok()).count();
+        assert_eq!(item().await == before, hidden, "hidden {hidden}: the item");
+        assert_eq!(told == 0, hidden, "hidden {hidden}: {told} events");
+        // one a chain fact ended is not in flight: neither listed nor counted
+        let row = state::row(&sdk, &op).await.unwrap();
+        assert_eq!(row.hidden.is_some(), hidden);
+        let mut done = row.clone();
+        (done.op, done.state) = ("done".into(), "landed".into());
+        if hidden {
+            state::put(&sdk, &done).await.unwrap();
+        }
+        let ended = sdk.vault().lock(s.d.r.seed.clone()).await;
+        let count = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|e| match e {
+            crate::Event::HiddenOpsAbandoned { count } => Some(count),
+            _ => None,
+        });
+        assert_eq!(count, Some(u32::from(hidden)));
+        assert_eq!(ended, if hidden { vec![op.clone()] } else { vec![] });
+        assert_eq!(state::row(&sdk, &op).await.is_err(), hidden, "dropped");
+        if hidden {
+            let late = state::put(&sdk, &row).await;
+            assert_eq!(code(late), "WalletLocked", "a write after the lock");
+        }
+        assert_eq!(item().await == before, hidden, "hidden {hidden}: after");
+    }
+}
+
 /// ZAP-0077's withdraw row on each leg: proved for its gateway and posted there, in flight until its nullifier's record is
 /// there with every field of its own, then landed with the payout unproven; the wallet's scan finds the change. BCF-0003, the
 /// trace rule: what the prepare asks is the same for a note, an amount it does not cover and no note at all, none of it names
@@ -562,6 +623,137 @@ async fn hidden_withdraw_credits_its_recipient() {
     assert!(got.iter().any(|c| c.amount == thirty), "{got:?}");
 }
 
+/// ZAP-0040, ZAP-0077's hidden-amount row: the review says whether the auditor reads the amount, and the credit carries the
+/// copy as it says, at an auditor key replaced once (epoch 1); a choice the token's mode refuses proves nothing. A public
+/// amount has no such line.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_withdraw_shows_the_auditor_copy() {
+    use ZetherAuditorChoice::{Include, Omit};
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let (c, t) = (&s.d.r.c, s.d.r.token.to_ascii_lowercase());
+    let row = |l: &str| {
+        let x = zether_prover::state::LAYOUT.iter().find(|r| r.0 == l);
+        *x.unwrap()
+    };
+    let (recipient, y_rcpt) = s.account();
+    for (mode, auditor, want) in [
+        (1, None, Some("include")),
+        (2, Some(Include), Some("include")),
+        (2, Some(Omit), Some("omit")),
+        (1, Some(Omit), None),
+        (0, None, Some("omit")),
+        (0, Some(Include), None),
+    ] {
+        zether_account(&s.d, 1000, mode);
+        let e = row("auditorEpoch");
+        let at = crate::confidential::words::add(&zether_prover::state::ROOT, e.1);
+        let mut w = get(c, &t, &at);
+        w[31 - e.3] = 1;
+        put_word(c, &t, &at, &w);
+        let before = s.now().await;
+        let r = ZetherAnonWithdrawHidden {
+            scan: s.d.scan_of(&s.d.r.ua),
+            note: ZetherAnonNoteRef::Root { root: s.at },
+            recipient: recipient.clone(),
+            y_rcpt: y_rcpt.clone(),
+            amount: "30".into(),
+            relayers: vec![ZetherAnonRelayer {
+                gateway: 0,
+                relayer: format!("0x{}{}", "00".repeat(12), &relayer(0)[2..]),
+                fee: "2".into(),
+            }],
+            auditor,
+            payee: None,
+            confirmed: None,
+            change: None,
+            valid_blocks: OFFSET,
+        };
+        let r = s.d.r.api().zether_anon_withdraw_hidden(r).await;
+        let Some(want) = want else {
+            s.nothing(r, "Argument", &before, "mode and choice").await;
+            continue;
+        };
+        let p = r.unwrap();
+        assert_eq!(line(&p, "auditor").as_deref(), Some(want), "mode {mode}");
+        let sealed = unhex(p.t.extra["credit"]["cWa"]["x1"].as_str().unwrap()).unwrap();
+        let copied = sealed.iter().any(|b| *b != 0);
+        assert_eq!(copied, want == "include", "mode {mode}: the copy");
+        let proved = s.sdk().proved_auditor.lock().unwrap().clone();
+        assert_eq!(proved.is_null(), mode == 0, "mode {mode}");
+        if mode != 0 {
+            let of = (&proved["epoch"], &proved["full"]);
+            assert_eq!(of, (&json!(1), &json!(mode == 1)), "the token's words");
+        }
+    }
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    assert_eq!(line(&p, "auditor"), None);
+}
+
+/// ZAP-0078, CLI-UAL-0037: the head's read of a withdraw leaves before the scan's records are tried, so no request's moment
+/// tells what the wallet holds.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_read_leaves_before_anything_is_tried() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let sdk = s.sdk().clone();
+    let (was, seen) = (
+        sdk.trials.load(SeqCst),
+        Arc::new(std::sync::Mutex::new(vec![])),
+    );
+    let at = seen.clone();
+    s.d.r.c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+        if r["method"] == "eth_getStorageAt" {
+            at.lock().unwrap().push(sdk.trials.load(SeqCst));
+        }
+        None
+    }));
+    s.prepare(ask(false, 30)).await.unwrap();
+    let seen = seen.lock().unwrap();
+    assert!(!seen.is_empty() && seen.iter().all(|n| *n == was));
+    assert!(s.sdk().trials.load(SeqCst) > was, "control");
+}
+
+/// ZAP-0059: another operation of this wallet over the note, still able to land, is shown before this one is confirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_operation_over_the_note_is_shown() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    assert_eq!(line(&p, "live.other.0"), None);
+    s.send(s.sdk(), &p).await;
+    let p = s.prepare(ask(false, 31)).await.unwrap();
+    let shown = line(&p, "live.other.0").unwrap();
+    assert!(shown.contains("fee 2"), "{shown}");
+    assert_eq!(line(&p, "live.other.1"), None);
+}
+
+/// ZAP-0077: an attempt that lands after its own look and before the next one's ends the operation at that same look: the
+/// group is never answered with one attempt consumed and none landed.
+#[tokio::test(flavor = "multi_thread")]
+async fn landing_between_two_looks_is_seen() {
+    let s = Pass::new("lineage_bundle", &[2, 5]).await;
+    s.d.at(0).lock().unwrap().gw = Gw::Down;
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let one = s.send(s.sdk(), &p).await;
+    let two = s.next(&one).await.unwrap();
+    s.send(s.sdk(), &two).await;
+    let c = &s.d.r.c;
+    let before = c.lock().unwrap().storage.clone();
+    s.land(&p);
+    let after = std::mem::replace(&mut c.lock().unwrap().storage, before);
+    let looks = std::sync::atomic::AtomicU32::new(0);
+    c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+        let look = r["method"] == "eth_getBlockByNumber" && r["params"][0] == "finalized";
+        if look && looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+            cc.storage = after.clone();
+        }
+        None
+    }));
+    let st = s.state(&one).await;
+    assert!(matches!(st.attempts[1].state, OpState::Consumed { .. }));
+    assert!(matches!(st.state, OpState::Landed { .. }), "{:?}", st.state);
+    assert_eq!(st.landed, [one]);
+}
+
 /// ZAP-0044 over ZAP-0060: under each association mode the witness is the head's, more records behind the final block than a
 /// ring holds; a label with none there makes no proof and no post.
 #[tokio::test(flavor = "multi_thread")]
@@ -652,6 +844,7 @@ async fn next_relayer_takes_the_operation_on() {
         assert_eq!(line(&p, "payee.amount").as_deref(), Some("68"));
         assert_eq!(line(&p, "payee.k").as_deref(), Some("3"));
         assert!(line(&p, "payee.kemPkHash").is_some());
+        assert!(line(&p, "payee.rest").unwrap().contains("leaves the pool"));
         let one = s.send(s.sdk(), &p).await;
         assert!(matches!(
             s.state(&one).await.state,

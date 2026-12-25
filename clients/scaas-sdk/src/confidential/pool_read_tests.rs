@@ -431,6 +431,22 @@ pub(crate) fn log(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
+/// What a fake was asked, to compare two traces: the storage and code reads between two other requests in one order, since a
+/// read sends some of them together and they arrive as they may.
+pub(crate) fn trace(c: &Fake) -> Vec<Value> {
+    let mut all: Vec<Value> = log(c)
+        .iter()
+        .map(|x| json!([x["method"], x["params"]]))
+        .collect();
+    let read = |x: &Value| x[0] == "eth_getStorageAt" || x[0] == "eth_getCode";
+    for reads in all.chunk_by_mut(|a, b| read(a) == read(b)) {
+        if read(&reads[0]) {
+            reads.sort_by_cached_key(Value::to_string);
+        }
+    }
+    all
+}
+
 pub(crate) fn forget(c: &Fake) {
     let mut c = c.lock().unwrap();
     c.requests.clear();

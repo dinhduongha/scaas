@@ -47,16 +47,16 @@ TASKS["B"] = [
     ("token-code-unbounded", [(_W, "pub(crate) const CODE_MAX: usize = 1 << 17;", "pub(crate) const CODE_MAX: usize = usize::MAX;")], _LEN, "131073: TokenUncatalogued"),
     # the runs: their bounds, their one block, the records behind the checkpoint first, an ask in the run of its leaf
     ("leaves-in-one-run", [(_R, "                .min(from.tree.next.saturating_add(RUN))\n", "")], _HIST, "runs of"),
-    ("deposits-behind-in-one-run", [(_R, "if deposit_to - deposit_from == RUN {", "if deposit_to - deposit_from == u64::MAX {")], _BEHIND, "two runs"),
-    ("deliveries-behind-in-one-run", [(_R, "leaf < from.tree.next && deliveries.len() as u64 == RUN", "leaf < from.tree.next && deliveries.len() as u64 == u64::MAX")], _BEHIND, "delivery 4096"),
+    ("deposits-behind-in-one-run", [(_R, "deposit_from.max(behind.min(deposit_from.saturating_add(RUN)))", "deposit_from.max(behind)")], _BEHIND, "two runs"),
+    ("deliveries-behind-in-one-run", [(_R, "(deliveries.len() + taken.len()) as u64 == RUN {", "(deliveries.len() + taken.len()) as u64 == u64::MAX {")], _BEHIND, "delivery 512"),
     ("new-leaves-before-the-deposits-behind", [(_R, "        let end = match paused {", "        let end = match false {")], _BEHIND, "a new leaf before"),
     ("each-run-at-the-final-block", [(_R, "        (Some(a), _) if a.same => BlockChoice::Number(a.number),\n", "")], _ONE, "runs_stand_at_one_block"),
     ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()`"),
     ("evidence-restarts-each-run", [(_N, "    let mut at = p.from.delivery;\n    let mut e = match at {\n        0 => String::new(),", "    let mut at = p.from.delivery;\n    let mut e = match at % RUN {\n        0 => String::new(),")], _BEHIND, "records_behind_the_checkpoint_come_in_runs"),
     ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()`"),
     # a proof's path below the checkpoint: the kept leaves are the checkpoint's, every deposit read
-    ("leaves-below-not-compared", [(_R, "        if run.state != from.tree {\n            return Err(SdkError::VaultFormat);\n        }\n", "")], _HEAD, "head_root_is_not_shown"),
-    ("deposits-from-the-cursor-for-a-position", [(_R, "            Some(_) => TreeState::empty(),\n            None => from.assoc.clone(),", "            Some(_) | None => from.assoc.clone(),"), (_R, "deposit: if deposit.is_some() { 0 } else { from.deposit },", "deposit: from.deposit,")], _EPOCH, "head_epoch_rereads_from_zero"),
+    ("leaves-below-not-compared", [(_R, "                if run.state != self.base {\n                    return Err(SdkError::VaultFormat);\n                }\n", "")], _HEAD, "head_root_is_not_shown"),
+    ("deposits-from-the-cursor-for-a-position", [(_R, "        Some(_) => from.deposits_from_0(),\n        None => from.clone(),", "        Some(_) | None => from.clone(),")], _EPOCH, "head_epoch_rereads_from_zero"),
     # the pause: its control bit, a live root, an end
     ("pause-of-any-control", [(_R, "control[11] & CONTROL_PAUSE != 0", "control[11] != 0")], _PAUSE, "not a pause's control"),
     ("pause-without-a-root", [(_R, " && counts[..16] != [0; 16];", ";\n    let _ = counts;")], _PAUSE, "no live root"),

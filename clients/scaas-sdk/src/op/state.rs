@@ -107,6 +107,10 @@ pub(crate) struct Row {
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pool: Option<super::pool_door::PoolRow>,
+    /// the hidden set it is of, by session id (CLI-SDK-0004, ZAP-0078): the row lives in the session alone, never in the
+    /// item, announced by no event and listed when the set locks
+    #[serde(skip)]
+    pub hidden: Option<String>,
 }
 
 impl Row {
@@ -186,9 +190,33 @@ async fn load(sdk: &Sdk) -> Result<(Option<u64>, State), SdkError> {
     }
 }
 
-/// Every row.
+/// Every row: the item's, then those of the open hidden sets.
 pub(crate) async fn rows(sdk: &Sdk) -> Result<Vec<Row>, SdkError> {
-    Ok(load(sdk).await?.1.ops)
+    let mut all = load(sdk).await?.1.ops;
+    all.extend(session(sdk).iter().cloned());
+    Ok(all)
+}
+
+fn session(sdk: &Sdk) -> std::sync::MutexGuard<'_, Vec<Row>> {
+    sdk.session_ops
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Takes the rows of the hidden set `set` out of the session at its lock: the ids of those a chain fact has not ended. The
+/// caller holds `Sdk::hidden`, so no [`put`] comes between.
+pub(crate) fn abandon(sdk: &Sdk, set: &str) -> Vec<String> {
+    let mut all = session(sdk);
+    let gone = all.extract_if(.., |r| r.hidden.as_deref() == Some(set));
+    gone.filter(|r| !r.terminal()).map(|r| r.op).collect()
+}
+
+/// Announces the state of `row`'s operation; nothing of a hidden set's.
+pub(crate) fn announce(sdk: &Sdk, row: &Row, state: crate::events::OpState) {
+    if row.hidden.is_none() {
+        let op = row.op.clone();
+        sdk.emit(crate::events::Event::OpState { op, state });
+    }
 }
 
 /// The row of operation `op` (`Argument`: none).
@@ -202,7 +230,24 @@ pub(crate) async fn row(sdk: &Sdk, op: &str) -> Result<Row, SdkError> {
 
 /// Writes `row` (replacing the row of its `op`), under the lock at the read `rev`; the terminal rows past their retention are
 /// pruned in the same write, never a non-terminal one (T13b ruling 2).
+/// A hidden set's row stays in the session: `WalletLocked` once the set is locked, never the item.
 pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
+    if let Some(set) = &row.hidden {
+        // held to the end: a lock takes the rows under it
+        let open = sdk
+            .hidden
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !open.contains_key(set) {
+            return Err(SdkError::Ua(scaas_ua::wallet::Error::WalletLocked));
+        }
+        let mut all = session(sdk);
+        match all.iter_mut().find(|r| r.op == row.op) {
+            Some(r) => *r = row.clone(),
+            None => all.push(row.clone()),
+        }
+        return Ok(());
+    }
     update(sdk, |st| match st.ops.iter_mut().find(|r| r.op == row.op) {
         Some(r) => *r = row.clone(),
         None => st.ops.push(row.clone()),

@@ -123,6 +123,12 @@ fn checked(
     Ok(out)
 }
 
+/// The shared versions of `order` before `version`: what a token's earlier notes may have been sent under.
+fn shared_before(order: &[u64], version: u64, dedicated: &BTreeSet<u64>) -> Vec<u64> {
+    let before = order.iter().copied().take_while(|v| *v != version);
+    before.filter(|v| !dedicated.contains(v)).collect()
+}
+
 impl Held {
     /// This list after the user confirmed `entries` over `listed`, each chain's versions of the UA: the entries of versions
     /// not yet confirmed here added, every other listed version shared. A version confirmed as shared stays so.
@@ -150,13 +156,7 @@ impl Held {
         let dedicated: BTreeSet<u64> = out.rows.iter().map(|r| r.version).collect();
         for r in out.rows.iter_mut().skip(self.rows.len()) {
             if let Some(l) = listed.get(&r.chain_uid) {
-                r.earlier = l
-                    .versions
-                    .iter()
-                    .copied()
-                    .take_while(|v| *v != r.version)
-                    .filter(|v| !dedicated.contains(v))
-                    .collect();
+                r.earlier = shared_before(&l.versions, r.version, &dedicated);
             }
         }
         Ok(out)
@@ -165,12 +165,14 @@ impl Held {
     /// This list once this wallet publishes `version` dedicated to every pair of `pairs`, the pairs the user chose
     /// (ZAP-0077's payment KEM row), `listed` whether a registry the wallet uses holds the version. `KemVersionDedicated`:
     /// version 1 (the shared one); a version used already but by exactly these dedications; a pair whose token has another
-    /// version, or whose chain's version another token; a dedication the version has that `pairs` leaves out.
+    /// version, or whose chain's version another token; a dedication the version has that `pairs` leaves out. `orders`: each
+    /// chain's versions in the order of their publication.
     pub(crate) fn dedicate(
         &self,
         version: u64,
         pairs: &[(W, [u8; 20])],
         listed: bool,
+        orders: &BTreeMap<W, Vec<u64>>,
     ) -> Result<Held, SdkError> {
         let its: Vec<&Row> = self.rows.iter().filter(|r| r.version == version).collect();
         let used = listed || self.known.contains(&version);
@@ -179,6 +181,7 @@ impl Held {
             return Err(SdkError::KemVersionDedicated);
         }
         let mut out = self.clone();
+        let dedicated: BTreeSet<u64> = out.rows.iter().map(|r| r.version).collect();
         for (chain_uid, token) in pairs {
             let on = |r: &&Row| r.chain_uid == *chain_uid;
             if (out.rows.iter().filter(on)).any(|r| (r.token == *token) != (r.version == version)) {
@@ -190,7 +193,8 @@ impl Held {
                     token: *token,
                     version,
                     point: None,
-                    earlier: vec![],
+                    earlier: (orders.get(chain_uid))
+                        .map_or(vec![], |l| shared_before(l, version, &dedicated)),
                 });
             }
         }

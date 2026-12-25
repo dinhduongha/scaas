@@ -18,7 +18,7 @@ TASKS["7"] = [
     ),
     (
         "read-spends-from-zero",
-        [(_R, "for i in from.spend..spend_count {", "for i in 0..spend_count {")],
+        [(_R, "let mut spend_to = from.spend;", "let mut spend_to = 0;")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages", POOL),
         "assertion failed: q.deposits.is_empty() && q.spends.is_empty()",
     ),
@@ -171,7 +171,7 @@ TASKS["7"] = [
     (
         # a delivery record short of its count passed over
         "short-read-commits-a-waiting-line",
-        [(_R, 'if ptr.is_zero() || leaf >= next {', 'if leaf >= next {'), (_R, '        if c.len() != record_len {\n            return Err(short());\n        }', '        if ptr.is_zero() {\n            delivery_to += 1;\n            continue;\n        }')],
+        [(_R, "        if ptr.is_zero() || leaf >= next {", "        if leaf >= next {"), (_R, "            if c.len() != record_len {\n                return Err(short());\n            }\n", "")],
         sdk_test(f"{_NT}::short_delivery_pages_commit_nothing_for_every_reader", POOL),
         'deliveries[U].leafIndex',
     ),

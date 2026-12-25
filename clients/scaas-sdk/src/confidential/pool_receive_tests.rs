@@ -12,7 +12,8 @@ use crate::confidential::pool_read::tests::fake_chain::{
     checkpoints, fake, keccak_hex, uid_of, Fake, CHAIN_ID,
 };
 use crate::confidential::pool_read::tests::{
-    history, pool_fake, publish, put as put_word, register, serve, FACTORY, REGISTRY,
+    history, number_of_hash, pool_fake, publish, put as put_word, register, serve, FACTORY,
+    REGISTRY,
 };
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
@@ -33,6 +34,7 @@ pub(crate) fn code<T>(r: Result<T, SdkError>) -> &'static str {
 /// `pq_kat`'s main set over the chain "local" that holds the token, and "other", another chain of the same registry address.
 pub(crate) struct R {
     pub s: Arc<Sdk>,
+    store: Arc<MemoryStore>,
     pub c: Fake,
     other: Fake,
     pub token: String,
@@ -114,13 +116,14 @@ impl R {
         };
         let (url, url2) = (serve(c.clone()).await, serve(other.clone()).await);
         let uid = h["chainUid"].as_str().unwrap().to_owned();
+        let store = MemoryStore::new();
         let s = Sdk::open_with_checkpoints(
             SdkConfig {
                 chain_profiles: vec![
                     profile("local", &url, &uid, CHAIN_ID, gateways),
                     profile("other", &url2, &other_uid, id, vec![]),
                 ],
-                store: MemoryStore::new(),
+                store: store.clone(),
                 authenticator: None,
                 rp_id: None,
                 runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
@@ -148,6 +151,7 @@ impl R {
         }
         R {
             s,
+            store,
             c,
             other,
             token,
@@ -162,7 +166,7 @@ impl R {
     pub async fn peer(&self, edit: impl FnOnce(&mut crate::ChainProfile)) -> (Arc<Sdk>, String) {
         let mut chain = self.s.chain("local").unwrap().chain_profile.clone();
         edit(&mut chain);
-        let url = chain.rpc[0].url.clone();
+        let urls: Vec<String> = chain.rpc.iter().map(|e| e.url.clone()).collect();
         let config = SdkConfig {
             chain_profiles: vec![chain],
             store: MemoryStore::new(),
@@ -176,7 +180,8 @@ impl R {
             clock: None,
             gas_tables: vec![],
         };
-        let s = Sdk::open_with_checkpoints(config, checkpoints(&[&url])).await;
+        let urls: Vec<&str> = urls.iter().map(String::as_str).collect();
+        let s = Sdk::open_with_checkpoints(config, checkpoints(&urls)).await;
         let s = s.unwrap();
         let seed = pq_kat(&s).await;
         (s, seed)
@@ -294,6 +299,30 @@ impl R {
         }
         tokio::time::sleep(std::time::Duration::from_millis(60)).await;
         self.c.lock().unwrap().sent.clone()
+    }
+
+    /// The registry's views of the token's requests: `n` of them, the one asked for `(version, kemPkHash, k, aK)`.
+    fn request_views(&self, n: u64, (version, hash, k, a_k): (u64, &str, u32, &str)) {
+        let sel = |f: &str| keccak_hex(f.as_bytes())[..10].to_owned();
+        let one = (
+            version,
+            alloy::primitives::B256::try_from(&unhex(hash).unwrap()[..]).unwrap(),
+            k,
+            alloy::primitives::Bytes::from(unhex(a_k).unwrap()),
+            alloy::primitives::Bytes::from(vec![9; 65]),
+        );
+        use alloy::sol_types::SolValue;
+        for (f, out) in [
+            ("paymentRequestCount(bytes32,uint8,address)", be(n).to_vec()),
+            (
+                "paymentRequests(bytes32,uint8,address,uint256,uint256)",
+                (vec![one],).abi_encode_params(),
+            ),
+        ] {
+            let mut c = self.c.lock().unwrap();
+            c.answers.retain(|(_, s, _)| *s != sel(f));
+            c.answers.push((REGISTRY.into(), sel(f), hex(&out)));
+        }
     }
 
     async fn owed(&self) -> Vec<ZetherAnonOwed> {
@@ -680,4 +709,228 @@ async fn published_request_read_and_verified() {
     // the pointer list's length is held before a piece is read
     put_word(&t.c, REGISTRY, &map_slot(&be(1), &of), &be(1 << 40));
     assert_eq!(code(read().await), "AnonRequestUnverified");
+}
+
+/// OPL §4's registry row (ZAP-0054): a published request is landed by its own record at its `seq`; another device's request
+/// there consumes it, whatever its transaction does; another signature of the same request is the same request.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_request_at_the_seq_consumes_the_write() {
+    for own in [true, false] {
+        let t = R::new().await;
+        t.lists(&t.c, &[1]);
+        assert_eq!(t.confirm(vec![]).await, "Ok");
+        let p = t.api().zether_anon_publish_request(t.req(1)).await.unwrap();
+        let op = t.send(p).await.unwrap().op.unwrap();
+        t.sent(1).await;
+        let me_req = t.req(1);
+        let me = Me::of(&t.s, &me_req).await.unwrap();
+        let kept = me.pending(0).await.unwrap().remove(0);
+        let state = || async { t.s.op().state(op.clone()).await.unwrap() };
+        let k = if own { kept.k } else { kept.k + 1 };
+        let there = (kept.version, &kept.kem_pk_hash[..], k, &kept.a_k[..]);
+        t.request_views(0, there);
+        assert!(!state().await.is_terminal(), "none is there");
+        t.request_views(1, there);
+        let st = state().await;
+        match own {
+            true => assert!(matches!(st, crate::op::OpState::Landed { .. }), "{st:?}"),
+            false => assert!(matches!(st, crate::op::OpState::Consumed { .. }), "{st:?}"),
+        }
+    }
+}
+
+/// CLI-RPC-0009: under `strict_majority` another request at the place ends the write only once it stands at the `finalized`
+/// block; at the profile's own final block (a depth) alone the write may still take the place.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_request_consumes_at_the_finalized_block() {
+    let t = R::new().await;
+    t.lists(&t.c, &[1]);
+    assert_eq!(t.confirm(vec![]).await, "Ok");
+    let p = t.api().zether_anon_publish_request(t.req(1)).await.unwrap();
+    let op = t.send(p).await.unwrap().op.unwrap();
+    t.sent(1).await;
+    let me_req = t.req(1);
+    let me = Me::of(&t.s, &me_req).await.unwrap();
+    let kept = me.pending(0).await.unwrap().remove(0);
+    let row = crate::op::state::row(&t.s, &op).await.unwrap();
+    t.request_views(1, (kept.version, &kept.kem_pk_hash, kept.k + 1, &kept.a_k));
+    // the same operation followed by a wallet of two nodes and a depth
+    let two = |p: &mut ChainProfile| {
+        p.finality = Finality::Depth(1);
+        p.rpc.push(p.rpc[0].clone());
+        p.rpc[1].url.push_str("/second");
+        p.rpc_policy = scaas_rpc::Policy::StrictMajority;
+    };
+    let (s, _) = t.peer(two).await;
+    crate::op::state::put(&s, &row).await.unwrap();
+    // the count: 0 up to `none` blocks past the finalized one
+    let count = keccak_hex(b"paymentRequestCount(bytes32,uint8,address)")[..10].to_owned();
+    let state = |none: bool| {
+        let (s, op, count) = (s.clone(), op.clone(), count.clone());
+        t.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+            let p = &r["params"];
+            let call = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
+            let n = p[1]["blockHash"].as_str().and_then(number_of_hash)?;
+            let zero = none && call.starts_with(&count) && n <= cc.finalized;
+            zero.then(|| serde_json::json!({"result": hex(&[0; 32])}))
+        }));
+        async move { s.op().state(op).await.unwrap() }
+    };
+    let st = state(true).await;
+    assert!(!st.is_terminal(), "not there at `finalized`: {st:?}");
+    let basis = crate::events::Basis::Majority;
+    assert_eq!(
+        state(false).await,
+        crate::op::OpState::Consumed { basis },
+        "the control"
+    );
+}
+
+/// ZAP-0078's owed-step record over a stop between the last write's row and the record's removal: once the write landed the
+/// call is done, and the next look offers no second publication and drops the record.
+#[tokio::test(flavor = "multi_thread")]
+async fn finished_call_is_not_offered_again_after_a_stop() {
+    let t = R::new().await;
+    let api = t.api();
+    t.lists(&t.c, &[1]);
+    assert_eq!(t.confirm(vec![]).await, "Ok");
+    let p = api.zether_anon_publish_request(t.dedicated(7)).await;
+    let group = t.send(p.unwrap()).await.unwrap().owed.unwrap();
+    t.sent(1).await;
+    t.lists(&t.c, &[1, 7]);
+    let p = api.zether_anon_receive_next(t.req(1), group.clone()).await;
+    let p = p.unwrap().unwrap();
+    assert_eq!(kem(&p.steps()), ["publish 7/1"]);
+    // the store as each request of the last submit found it while the call was still owed
+    let mid = Arc::new(Mutex::new(None));
+    let (at, store) = (mid.clone(), t.store.clone());
+    t.c.lock().unwrap().on_rpc = Some(Arc::new(move |_, _| {
+        let items = store.items().clone();
+        let owed = |b: &Vec<u8>| b.windows(5).any(|w| w == b"owed-");
+        if items.values().any(owed) {
+            *at.lock().unwrap() = Some(items);
+        }
+        None
+    }));
+    assert!(t.send(p).await.unwrap().op.is_some());
+    t.sent(2).await;
+    t.c.lock().unwrap().on_rpc = None;
+    let mut held = mid.lock().unwrap().take().unwrap();
+    {
+        let mut now = t.store.items();
+        held.insert("sdk.state".into(), now["sdk.state"].clone());
+        *now = held;
+    }
+    assert_eq!(t.owed().await.len(), 1, "stopped before its removal");
+    // landed
+    let me_req = t.req(7);
+    let me = Me::of(&t.s, &me_req).await.unwrap();
+    let kept = me.pending(0).await.unwrap().remove(0);
+    t.requests(1, 7);
+    t.request_views(1, (7, &kept.kem_pk_hash, kept.k, &kept.a_k));
+    let again = api.zether_anon_receive_next(t.req(1), group).await;
+    assert!(again.unwrap().is_none(), "a second publication offered");
+    assert!(t.owed().await.is_empty());
+}
+
+/// The rows of `payment_request_state.json` read back through the chain: `edit` changes what node `i` of `n` serves.
+async fn payer_reads(
+    name: &str,
+    n: usize,
+    edit: impl Fn(usize, &mut Vec<(String, String)>),
+) -> &'static str {
+    let d = crate::confidential::pool::rows_tests::load("ua/payment_request_state.json");
+    let row = d["rows"].as_array().unwrap().iter();
+    let row = row.clone().find(|r| r["name"] == name).unwrap();
+    let pairs = |k: &str| -> Vec<(String, String)> {
+        let of = |p: &Value| {
+            let at = |i: usize| p[i].as_str().unwrap().to_owned();
+            (at(0), at(1))
+        };
+        row[k].as_array().unwrap().iter().map(of).collect()
+    };
+    let mut urls = vec![];
+    for i in 0..n {
+        let c = fake();
+        let mut code = pairs("code");
+        edit(i, &mut code);
+        for (s, w) in pairs("words") {
+            let of = |h: &str| -> W { unhex(h).unwrap().try_into().unwrap() };
+            put_word(&c, REGISTRY, &of(&s), &of(&w));
+        }
+        {
+            let mut c = c.lock().unwrap();
+            // the token's `chainUid` is not this chain's genesis
+            c.no_block_0 = true;
+            c.code.extend(code);
+        }
+        urls.push(serve(c).await);
+    }
+    let urls: Vec<&str> = urls.iter().map(String::as_str).collect();
+    let s = crate::confidential::pool_read::tests::sdk_over(
+        &urls,
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        d["chainUid"].as_str().unwrap(),
+    );
+    let of = |v: &Value| unhex(v.as_str().unwrap()).unwrap();
+    let payee: W = of(&row["payee"]).try_into().unwrap();
+    let token: [u8; 20] = of(&d["token"]).try_into().unwrap();
+    let s = s.await;
+    code(published(&s, "local", payee, token).await)
+}
+
+/// ZAP-0054's payer rule over several nodes: an `msig` payee's request is taken on three nodes' majority alone, its
+/// structures and members read; one node that serves another signature is outvoted, two that differ leave no majority.
+#[tokio::test(flavor = "multi_thread")]
+async fn published_request_over_several_nodes() {
+    let same = |_: usize, _: &mut Vec<(String, String)>| ();
+    // node `i` below `bad` serves its own change of every piece of code
+    let changed = |bad: usize| {
+        move |i: usize, code: &mut Vec<(String, String)>| {
+            for (_, c) in code.iter_mut().filter(|_| i < bad) {
+                let at = c.len() - 1;
+                let last = if c.ends_with('1') { "2" } else { "1" };
+                c.replace_range(at.., last);
+                c.push_str(&format!("{:02x}", i + 1));
+            }
+        }
+    };
+    for name in [
+        "msig/never-updated/agreed",
+        "msig/version-0-record-at-version-1/agreed",
+        "msig/derived-member/agreed",
+    ] {
+        assert_eq!(payer_reads(name, 3, same).await, "Ok", "{name}");
+        let one = payer_reads(name, 1, same).await;
+        assert_eq!(one, "AnonRequestUnverified", "{name}: one node");
+    }
+    let one = "secp256k1/honest";
+    assert_eq!(payer_reads(one, 1, same).await, "Ok");
+    assert_eq!(payer_reads(one, 3, changed(1)).await, "Ok", "outvoted");
+    let none = payer_reads(one, 3, changed(2)).await;
+    assert_eq!(none, "EndpointNoMajority");
+}
+
+/// ARCH-POS-0015: a node that serves an `msig` structure as its own predecessor ends the read by an error; the wallet's
+/// runtime is not held by it.
+#[test]
+fn msig_structure_cycle_ends_the_read() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    // its own thread: a read that never ends must not hold the test's end
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let own = |_: usize, code: &mut Vec<(String, String)>| {
+            // an `updateMsig` blob: the structure, its version, its predecessor
+            let (at, c) = (code.iter_mut())
+                .find(|(_, c)| c.len() == 2 + 2 * (1 + 4 + 72 + 60))
+                .unwrap();
+            let from = c.len() - 40;
+            c.replace_range(from.., at.trim_start_matches("0x"));
+        };
+        let name = "msig/version-0-record-at-version-1/agreed";
+        tx.send(rt.block_on(payer_reads(name, 3, own))).unwrap();
+    });
+    let got = rx.recv_timeout(std::time::Duration::from_secs(60));
+    assert_eq!(got.expect("the read never ends"), "EndpointNoMajority");
 }

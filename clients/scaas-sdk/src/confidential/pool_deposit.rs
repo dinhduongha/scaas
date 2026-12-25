@@ -223,23 +223,51 @@ enum Own {
     Zether(Arc<ZetherKey>),
 }
 
+/// The signature of the checked call `call` of `ua-rs` over `body` by the key `r`, which is opened again and reads nothing:
+/// at `submit`, once the person confirmed what `body` says (OPL §4 step 6).
+pub(crate) async fn sign_call(
+    sdk: &Sdk,
+    r: &KeyRef,
+    call: &str,
+    body: &[u8],
+) -> Result<Value, SdkError> {
+    let key = match zether_key_of(sdk, r)? {
+        Some(k) => Own::Zether(k),
+        None => Own::Key(crate::op::key_opened(sdk, r).await?),
+    };
+    let sig = key.sign(sdk, |k| {
+        Ok(scaas_ua::facade::zether_pool::cmd::pool_call(
+            call, body, k,
+        )?)
+    })?;
+    let sig: Value = serde_json::from_str(&sig).map_err(|_| SdkError::Internal)?;
+    sig.get("ua").cloned().ok_or(SdkError::Internal)
+}
+
+/// The Zether account's own key `r` names, a hidden deposit's signer.
+fn zether_key_of(sdk: &Sdk, r: &KeyRef) -> Result<Option<Arc<ZetherKey>>, SdkError> {
+    let KeyRef::Ua {
+        seed,
+        kind: ZETHER_KIND,
+        account,
+        ..
+    } = r
+    else {
+        return Ok(None);
+    };
+    Ok(Some(Arc::new(super::handle(sdk, seed, *account)?.1)))
+}
+
 impl Depositor {
     /// The signer `r` names; a native one's registry domain is read here, by nobody's name. `Argument`: a stored external key,
     /// for which `ua-rs` has no call of a pool struct.
     pub(crate) async fn of(at: &At<'_>, r: &KeyRef) -> Result<Depositor, SdkError> {
-        if let KeyRef::Ua {
-            seed,
-            kind: ZETHER_KIND,
-            account,
-            ..
-        } = r
-        {
-            let (_, key) = super::handle(at.sdk, seed, *account)?;
+        if let Some(key) = zether_key_of(at.sdk, r)? {
             return Ok(Depositor {
                 ua: key.ua(),
                 kind: ZETHER_KIND,
                 by: json!({"zether": {}}),
-                key: Own::Zether(Arc::new(key)),
+                key: Own::Zether(key),
             });
         }
         let key = crate::op::key_opened(at.sdk, r).await?;
@@ -272,15 +300,26 @@ impl Depositor {
         })
     }
 
-    /// `f` with this signer's handle, counted as one signature.
-    pub(crate) fn sign<T>(
+    /// [`Own::sign`] with this signer's key.
+    fn sign<T>(
+        &self,
+        sdk: &Sdk,
+        f: impl FnOnce(&PoolHandles<'_>) -> Result<T, SdkError>,
+    ) -> Result<T, SdkError> {
+        self.key.sign(sdk, f)
+    }
+}
+
+impl Own {
+    /// `f` with this key's handle, counted as one signature.
+    fn sign<T>(
         &self,
         #[cfg_attr(not(test), allow(unused_variables))] sdk: &Sdk,
         f: impl FnOnce(&PoolHandles<'_>) -> Result<T, SdkError>,
     ) -> Result<T, SdkError> {
         #[cfg(test)]
         sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        match &self.key {
+        match self {
             Own::Zether(k) => f(&PoolHandles {
                 zether: Some(k),
                 ..PoolHandles::default()

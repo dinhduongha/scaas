@@ -109,6 +109,10 @@ pub(crate) struct Typed {
     pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
+    /// the checked call of `ua-rs` that signs a pool entry, made at `submit` (OPL §4 step 6): its name and body; unset where
+    /// `signed` is the signature
+    #[cfg(feature = "zether-anon")]
+    pub signs: std::sync::OnceLock<(&'static str, zeroize::Zeroizing<Vec<u8>>)>,
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
@@ -944,6 +948,8 @@ impl Op {
                 verdict,
                 quote,
                 gas_variants: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                signs: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]

@@ -1,6 +1,6 @@
 # Zether anonymity: the SDK layer
 
-**Status:** partly BUILT on branch `zether-pool-l4-build` ([CLI-SDK-0039](../../clients/scaas-sdk.md#CLI-SDK-0039) says what; both withdraws not built); **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
+**Status:** partly BUILT on branch `zether-pool-l4-build` ([CLI-SDK-0039](../../clients/scaas-sdk.md#CLI-SDK-0039) says what); **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings,
 security, the privacy table (§12), the vectors, the node (§13) and the open questions. Rule ids and section numbers are
 the design's, unchanged. Zether ≠ PQZ.
@@ -33,8 +33,8 @@ else; a delivery record present or absent marks a deposit as a payment or a self
 dummy record at ≈ 2.7 M state gas, payload and its slot, a wallet option, not a rule).
 
 **Change (owner 2026-12-09).** (a) **Expiry:** the set of `validUntilBlock` offsets is a value of the SDK's
-configuration (`Limits`), not a constant of this spec; the SDK takes `validUntilBlock` from that set only. Its default
-is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
+configuration (`Limits`), not a constant of this spec; the SDK takes a withdraw's `validUntilBlock`, of either kind,
+from that set only. Its default is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
 withdraw and takes the amount the caller gives; it neither rounds nor splits, and the choice is the caller's.
 (c) **The dummy delivery record:** both deposit calls of ZAP-0077 take a named input the caller sets; when it is set
 on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule. The record is `ua-rs`'s to build
@@ -43,6 +43,12 @@ E-11), never bytes the SDK or its caller fills in.
 
 **Change (owner 2026-12-24).** The default set of `validUntilBlock` offsets is {256, 1024, 4096} blocks; a chain
 profile may override it.
+
+**Change (pre-merge review of L4, 2026-12-25; owner: no).** (a) **Which entries the set binds:** the two withdraws. Both
+deposits, the ragequit, the cooperative exit and the ASP root take the block their caller gives: each names its signer in
+clear, so a free value links nothing the entry does not show already. (b) **What the recipient warning compares:** the
+depositor's UA alone, on either kind of leg. The rule's other case, "a public account the depositor funded", is not
+detected (the SDK reads no history to find it); an app that knows the account says so itself.
 
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 
@@ -270,6 +276,25 @@ the scan ends by the reading layer's own refusal, `EndpointAllFailed`
 (7) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
 ZAP-0078) and (3)'s evidence records. What a dropped run opened is kept, uncommitted, until the whole is checked.
 
+**Change (pre-merge review of L4, 2026-12-25; owner: no, the owner may override): requests before trials, small runs.**
+BUILT on branch `zether-pool-l4-build`. (a) **Every request of a call is sent before anything is tried**
+([ZAP-0078](#ZAP-0078), "nor the time it sends them"): the runs, the final pass, under `NAMED_ASP` the window at the head,
+and a withdraw's roots at the head. The first decapsulation, match or read of a kept entry comes after the last answer, so
+the time between two requests tells nothing of what a run held. This replaces, for the Zether pool, (4)'s order (a run
+tried and then dropped) and (7)'s memory: the runs since the checkpoint are held in memory until the whole is read, about
+2 KB a delivery record. A first scan of a very large pool needs that memory; keeping the runs in the store until then is
+PLANNED. What stands of (4): no coverage of a version passes a page not tried under it. (b) **A run is 512 leaves** with
+their records (it was 4,096, read one word after another: at a usual round trip an honest node could not answer one within a
+strict majority's 60 s).
+Within a run the reads go out 32 at a time, each group waited for whole, so their number and order are a function of the
+public state alone and never of how fast an answer came. (c) **An operation's state** is read in looks of the same bound:
+one look takes at most a run of each list, and an operation not found in a look that is not the last is neither absent nor
+ended. (d) **Progress.** (6)'s third cause of a failed source, three pins without progress, is what the Zether pool's reader
+does. [ARCH-POS-0047](../../decisions/ARCH-POS-0047.md) (owner 2026-12-23) says a long read judges no progress and stops
+after a budget of pins; it takes precedence, and the reader follows it once a read stopped at the budget can keep its runs
+for the next scan (PLANNED: today nothing is kept before the whole is checked, so a budget would refuse a long history for
+ever). Until then the difference is a source left early for the next one, a wait of ARCH-POS-0047's kind.
+
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
 call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of
 [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009) included) is allowed on the user's explicit choice, after the
@@ -298,6 +323,11 @@ Codex L3L4 E-12; re-review 7, Z-23). Within one operation (its retries, rebuilds
 lands or each expires at its block bound (one nullifier, one counter: at most one lands), the earlier attempt shown as
 still live. A relayer-bound entry is never sent as the same bytes to another gateway (the exception to ZAP-0078's write
 rule).
+
+**Status of "another relayer" (2026-12-25).** For a withdraw: BUILT (`zether_anon_withdraw_next`, `Op::revise`). For a hidden
+deposit: PLANNED. Today the caller makes a new `zether_anon_deposit_hidden` call with the next relayer: the build takes the
+same `sendCounter` and a fresh salt, so on chain at most one of the two lands and the other reads `consumed`; but it is an
+operation of its own, not an attempt of the first, and its review does not list the first as still live.
 
 <a id="ZAP-0060"></a>**ZAP-0060 — The 30-root window's liveness.** A withdraw lands only if at most 29 inserts happen between its root and its
 inclusion; 30 cheap pool operations (≈ 30 × 3.18 M regular [estimate from measured]; one zero-value note reused for
@@ -731,6 +761,25 @@ The fetch and the two checks above are one public call of the SDK, made by the a
 No `prepare` and no proving call fetches: without the loaded string they answer a named refusal with zero sends,
 and a readiness query says beforehand whether it is loaded. The source, the bound and the checks are those of the
 Change of 2026-12-09 (b), unchanged.
+
+**Change (pre-merge review of L4, 2026-12-25; owner: no, the owner may override): what "never in clear" covers, hidden
+sets, and what is not built.** (a) **Contents, not names.** What is kept is sealed; the names of the items and their index are
+[ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s keys, made of public fields (kind, leaf position, label, version).
+A profile's store hides them behind an HMAC. A plain `SecureStore` (one opened without a user profile) shows them to whoever
+reads the locked device: that this device uses the pool, which deposit positions and labels are its own or paid for, and, by
+the position of the live opening beside its root's, that a deposit and a later change are one line. They show no value, no
+opening and no nullifier. An app whose users must hide this from a reader of the device opens the pool over a profile.
+(b) **Hidden sets** (BUILT on branch `zether-pool-l4-build`). A hidden set's withdraw, the one pool entry no key signs, has its row in the session: never
+written to `sdk.state`, no event, listed and counted by `HiddenOpsAbandoned` when the seed or the set is locked. After the lock
+the SDK follows it no more, and an attempt already sent may still land. A deposit, an exit and an ASP root need a key reference, which names a seed's main
+set alone: `WalletLocked` for a hidden set's. (c) **Highest paid `k`.** The highest `k` a received
+note used is kept per version with the checkpoint, so a note a ragequit ended still counts ("a restore never issues a paid `k`
+again", [ZAP-0077](#ZAP-0077)). (d) **A line's spends** rest in records of a fixed count beside the line record, which holds their
+count and the hash of them all, so `linesDigest` answers for them. (e) **A stated exception to (iv)'s one read:** a kept head
+the chain contradicts is found in the matching, after the call's requests; the scan then rereads from position 0, and that
+reread is seen by the node (the limit of review T1 above). (f) **PLANNED:** the read of a dedication's point (the
+`UAPaymentKemSet` event) after a restore, absent until then; the recheck of an outgoing entry at a reread, which waits for a
+group UA's deposits (refused today, so no such entry is kept).
 
 **Change (controller 2026-12-23; owner: no, the owner may override): "once per release" is once per process.** The
 SDK holds the loaded reference string in memory for the process and writes no copy of it: a stored public file

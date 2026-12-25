@@ -13,7 +13,7 @@ use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
     chain_derived, failed_read, forget, get as get_word, history, keyed, log, one, pin_row,
     pool_fake, positions, publish, put as put_word, register, sdk_over, sdk_with, set_words,
-    token_slots, FINAL,
+    token_slots, trace, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
 use crate::confidential::pool_store::by_id::{get, kept_pages, names, session};
@@ -256,7 +256,7 @@ impl W1 {
     fn put_back(&self, items: std::collections::BTreeMap<String, String>) {
         session(&self.s, &self.set, |m| *m = items)
     }
-    async fn ckpt(&self) -> (Checkpoint, Option<u64>) {
+    async fn ckpt(&self) -> (Checkpoint, u64) {
         let (set, h, _) = super::own(&self.s, &self.r).unwrap();
         let on = spending(&self.s, &self.r, &set, &h, None).unwrap();
         let of = stored(&on.at).await.unwrap();
@@ -310,12 +310,7 @@ impl W1 {
         let sealed: Vec<(Name, String)> = st
             .lines
             .iter()
-            .map(|(root, l)| {
-                (
-                    line_name(Tier::Spend, *root),
-                    seal(&self.spend(), LINE_RECORD, l).unwrap(),
-                )
-            })
+            .flat_map(|(root, l)| seal_line(&self.spend(), Tier::Spend, *root, l, None).unwrap())
             .collect();
         let mut st = st;
         for (n, t) in sealed {
@@ -350,10 +345,7 @@ impl W1 {
     async fn trace(&self) -> Vec<Value> {
         forget(&self.c);
         scan(&self.s, &self.r).await.unwrap();
-        log(&self.c)
-            .iter()
-            .map(|x| json!([x["method"], x["params"]]))
-            .collect()
+        trace(&self.c)
     }
     /// whether the last scan read `label` at position `i`
     fn read(&self, label: &str, i: u64) -> bool {
@@ -1217,10 +1209,7 @@ async fn full_view_handle_shows_the_lines_watched() {
 
 /// What a scan sent since the log was cleared.
 fn sends(w: &W1) -> Vec<Value> {
-    log(&w.c)
-        .iter()
-        .map(|x| json!([x["method"], x["params"]]))
-        .collect()
+    trace(&w.c)
 }
 
 /// The public Zether key of `w`'s account 0, whose UA its request names.
@@ -2166,3 +2155,51 @@ mod long;
 
 #[path = "pool_state_tests.rs"]
 mod state;
+
+/// ZAP-0078: a line of more spends than one record holds is kept in records of [`SPENDS_MAX`] of them, read back whole; a
+/// scan that adds one writes the line's record and the last of them alone; one of them missing or another's is a store fault.
+#[tokio::test(flavor = "multi_thread")]
+async fn line_of_many_spends_is_kept_in_records() {
+    let w = W1::over("import_lines", "full").await;
+    w.scan().await;
+    let mut st = w.state().await;
+    let (root, l) = st
+        .lines
+        .iter()
+        .find(|(_, l)| !spends(l).is_empty())
+        .expect("a line with a spend");
+    let (root, mut l) = (*root, l.clone());
+    let one = spends(&l)[0].clone();
+    let many = |n: usize| json!(vec![one.clone(); n]);
+    let n = 3 * SPENDS_MAX + 500;
+    super::super::set(&mut l.line, "spends", many(n)).unwrap();
+    let was = l.clone();
+    st.lines.insert(root, l.clone());
+    w.commit(st).await;
+    let of_line = |n: &Name| matches!(n, Name::Record { key, .. } if key.starts_with(&format!("spends-{root}-")));
+    assert_eq!(w.names().await.iter().filter(|n| of_line(n)).count(), 4);
+    let st = w.state().await;
+    assert!(spends(&st.lines[&root]) == spends(&was), "read back whole");
+    // one more
+    super::super::set(&mut l.line, "spends", many(n + 1)).unwrap();
+    let out = seal_line(&w.spend(), Tier::Spend, root, &l, Some(&was)).unwrap();
+    let names: Vec<Name> = out.into_iter().map(|(n, _)| n).collect();
+    let last = spends_name(Tier::Spend, root, 3);
+    assert_eq!(names, [last.clone(), line_name(Tier::Spend, root)]);
+    // the last with one spend that is not the line's, then missing
+    let (items, all) = (w.items(), w.names().await);
+    let scope = w.scope();
+    let mut other = vec![one.clone(); 500];
+    other[7]["nf"] = json!(crate::text::hex(&[7; 32]));
+    let other = seal(&w.spend(), LINE_RECORD, &other).unwrap();
+    crate::confidential::pool_store::by_id::put(&w.s, &w.set, &scope, &last, &other)
+        .await
+        .unwrap();
+    assert!(w.load(&all).await.unwrap().is_none(), "another's spends");
+    w.put_back(items);
+    assert!(w.load(&all).await.unwrap().is_some(), "control");
+    crate::confidential::pool_store::by_id::remove(&w.s, &w.set, &scope, &last)
+        .await
+        .unwrap();
+    assert!(w.load(&all).await.unwrap().is_none(), "a missing record");
+}

@@ -79,7 +79,7 @@ pub(crate) async fn checkpoint(
     id: &str,
     scope: &Scope,
     tier: &str,
-) -> Result<(Option<Checkpoint>, Option<u64>), SdkError> {
+) -> Result<(Option<Checkpoint>, u64), SdkError> {
     let at = shelf(sdk, id, scope).await;
     let of = stored(&at).await?;
     let c = of
@@ -91,7 +91,7 @@ pub(crate) async fn checkpoint(
 /// [`Commit`] with its checkpoint in clear.
 pub(crate) struct Clear<'a> {
     pub tier: &'a str,
-    pub base: Option<u64>,
+    pub base: u64,
     pub staged: &'a [(Name, String)],
     pub removed: &'a [Name],
     pub next: Checkpoint,
@@ -134,7 +134,7 @@ impl Kept {
         &mut self,
         leaves: &[W],
         spends: &[[W; 3]],
-        deposits: &[[W; 2]],
+        deposits: &[[W; 3]],
         names: &[Name],
     ) -> (Vec<(Name, String)>, Vec<Name>) {
         let before = self.counts();

@@ -81,8 +81,39 @@ fn pause_end([control, counts]: &[W; 2]) -> Option<u64> {
 /// `ragequitMode`: 0 `LINEAGE`, 1 `CREATOR` (ZAP-0055).
 const RAGEQUIT_CREATOR: u64 = 1;
 /// The leaves of one run (ZAP-0056's Change of 2026-12-23), and with them the records of those leaves; the same for every
-/// reader. A longer history takes more runs, each a read of its own under its own deadline.
-pub(crate) const RUN: u64 = 1 << 12;
+/// reader. A longer history takes more runs, each a read of its own under its own deadline. A leaf and its records take 5
+/// requests (a public deposit) to about 60 (a hidden one, its entry in words), so a run is at most about 2^15 of them, in
+/// about 2^10 round trips at [`AHEAD`]: a count of leaves and never a time, so that every node ends a run at one leaf.
+pub(crate) const RUN: u64 = 1 << 9;
+/// The records a read asks for at once.
+const AHEAD: usize = 32;
+
+/// `f` over `items` in their order, [`AHEAD`] at a time, each group waited for whole, a failed one too: how fast a node
+/// answers changes nothing that is asked.
+async fn each<X, T, F>(
+    items: impl IntoIterator<Item = X>,
+    f: impl Fn(X) -> F,
+) -> Result<Vec<T>, ReadError>
+where
+    F: std::future::Future<Output = Result<T, ReadError>>,
+{
+    let mut items = items.into_iter();
+    let mut out = vec![];
+    loop {
+        let group: Vec<F> = items.by_ref().take(AHEAD).map(&f).collect();
+        if group.is_empty() {
+            return Ok(out);
+        }
+        for one in scaas_rpc::join_all(group).await {
+            out.push(one?);
+        }
+    }
+}
+
+/// The positions from `at` that a read asks for together, below `end`.
+fn group(at: u64, end: u64) -> std::ops::Range<u64> {
+    at..end.min(at.saturating_add(AHEAD as u64))
+}
 /// The pins in a row under which what is left to read did not shrink, after which a source counts as failed (ZAP-0056's
 /// Change of 2026-12-23 (6)).
 const PINS: u32 = 3;
@@ -121,12 +152,21 @@ fn ns(label: &str) -> Result<W, SdkError> {
 }
 
 /// The byte field `label` of word `w` (its `width` bytes at `byte` from the low end).
-fn field(w: &W, label: &str) -> Result<u64, SdkError> {
+pub(super) fn field(w: &W, label: &str) -> Result<u64, SdkError> {
     let (_, _, byte, width) = lay(label)?;
     let b = w
         .get(32 - byte - width..32 - byte)
         .ok_or(SdkError::Internal)?;
     Ok(b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
+}
+
+/// `w` with its byte field `label` cleared.
+pub(super) fn without(w: &W, label: &str) -> Result<W, SdkError> {
+    let (_, _, byte, width) = lay(label)?;
+    let mut w = *w;
+    let b = w.get_mut(32 - byte - width..32 - byte);
+    b.ok_or(SdkError::Internal)?.fill(0);
+    Ok(w)
 }
 
 /// The slot of mapping `label` at `key`, `inner` slots into the value.
@@ -141,7 +181,7 @@ fn ring(label: &str) -> Result<Vec<W>, SdkError> {
 }
 
 /// The `scaas.zether` slot of `label` (zether-prover's [`ZETHER_LAYOUT`]), at `key` for a mapping.
-fn zslot(label: &str, key: Option<&W>) -> Result<W, SdkError> {
+pub(super) fn zslot(label: &str, key: Option<&W>) -> Result<W, SdkError> {
     let r = ZETHER_LAYOUT
         .iter()
         .find(|r| r.0 == label)
@@ -267,7 +307,6 @@ async fn link_at(
     modes: &W,
     nf: &W,
     credit: Option<&CreditWords>,
-    keys: &mut BTreeMap<Vec<u8>, Words>,
 ) -> Result<LinkWords, ReadError> {
     let s = slot_of("auditorLinks[V].pointer", nf).map_err(|_| malformed(at, "layout"))?;
     let w = word(pool, at, token, &s).await?;
@@ -280,12 +319,7 @@ async fn link_at(
     };
     let key = match of {
         None => None,
-        Some(e) => {
-            if !keys.contains_key(e) {
-                keys.insert(e.to_vec(), auditor_key(pool, at, token, modes, e).await?);
-            }
-            keys.get(e).cloned()
-        }
+        Some(e) => Some(auditor_key(pool, at, token, modes, e).await?),
     };
     Ok(LinkWords {
         link: (s, w),
@@ -367,6 +401,17 @@ pub(crate) struct Mark {
     pub cursor: Cursor,
 }
 
+impl Cursor {
+    /// This position with every deposit still to read: what a proof that asks for a deposit's path starts from.
+    pub(crate) fn deposits_from_0(&self) -> Cursor {
+        Cursor {
+            assoc: TreeState::empty(),
+            deposit: 0,
+            ..self.clone()
+        }
+    }
+}
+
 impl Default for Cursor {
     fn default() -> Self {
         Cursor {
@@ -416,6 +461,8 @@ struct Raw {
     delivery_from: u64,
     /// what the pool's counts leave to read, from where this run starts
     left: u64,
+    /// `depositLabels.length` at the block
+    deposit_count: u64,
 }
 
 /// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, and for an auditor its link.
@@ -677,18 +724,14 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         let w2 = w(slot_of("deposits[V].excluded", &label).map_err(internal)?).await?;
         Ok((label, w2))
     };
-    let mut deposit_to = deposit_from;
-    while deposit_to < from.deposit.min(deposit_count) {
-        if deposit_to - deposit_from == RUN {
-            paused = true;
-            break;
-        }
-        let (label, w2) = labelled(deposit_to).await?;
-        if final_read {
-            deposits.push(record(label, w2).await?);
-        }
-        labels.push((label, w2));
-        deposit_to += 1;
+    let behind = from.deposit.min(deposit_count);
+    let mut deposit_to = deposit_from.max(behind.min(deposit_from.saturating_add(RUN)));
+    if deposit_to < behind {
+        paused = true;
+    }
+    labels.extend(each(deposit_from..deposit_to, labelled).await?);
+    if final_read {
+        deposits.extend(each(labels.clone(), |(label, w2)| record(label, w2)).await?);
     }
     let creator = field(&modes, "ragequitMode").map_err(internal)? == RAGEQUIT_CREATOR;
     let record_len = DELIVERY_LEN + if creator { CREATOR_MEMO_LEN } else { 0 };
@@ -714,56 +757,88 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         if !final_read || delivery_to >= delivery_count {
             break end;
         }
-        let (r, ptr, leaf) = delivery(delivery_to).await?;
-        if leaf >= from.tree.next && leaf >= end {
+        let mut stop = None;
+        let mut taken = vec![];
+        // none past a run of the records behind but the one that says there are more
+        let room = match deliveries.len() as u64 {
+            RUN => 1,
+            n => RUN - n % RUN,
+        };
+        let asked = group(delivery_to, delivery_count.min(delivery_to + room));
+        for (r, ptr, leaf) in each(asked, delivery).await? {
+            if leaf >= from.tree.next && leaf >= end {
+                stop = Some(end);
+                break;
+            }
+            // one record per leaf at most, in rising leaf order (ZAP-0011)
+            if above.is_some_and(|a| leaf <= a) {
+                return Err(short());
+            }
+            if leaf < from.tree.next && (deliveries.len() + taken.len()) as u64 == RUN {
+                paused = true;
+                stop = Some(from.tree.next);
+                break;
+            }
+            above = Some(leaf);
+            taken.push((r, ptr));
+        }
+        delivery_to += taken.len() as u64;
+        let codes = each(taken, |(r, ptr)| async move {
+            let c = code_within(pool, at, ptr, record_len).await?;
+            if c.len() != record_len {
+                return Err(short());
+            }
+            Ok((r, c))
+        });
+        deliveries.extend(codes.await?);
+        if let Some(end) = stop {
             break end;
         }
-        // one record per leaf at most, in rising leaf order (ZAP-0011)
-        if above.is_some_and(|a| leaf <= a) {
-            return Err(short());
-        }
-        if leaf < from.tree.next && deliveries.len() as u64 == RUN {
-            paused = true;
-            break from.tree.next;
-        }
-        let c = code_within(pool, at, ptr, record_len).await?;
-        if c.len() != record_len {
-            return Err(short());
-        }
-        above = Some(leaf);
-        deliveries.push((r, c));
-        delivery_to += 1;
     };
-    let mut leaves = vec![];
-    for i in from.tree.next..leaf_end {
-        leaves.push(w(slot_of("leaves[U]", &be(i)).map_err(internal)?).await?);
-    }
+    let leaf_at = |i: u64| async move { w(slot_of("leaves[U]", &be(i)).map_err(internal)?).await };
+    let leaves = each(from.tree.next..leaf_end, leaf_at).await?;
     // ZAP-0056 "Privacy": every deposit record and every spend record of these leaves, whole
     let within = |leaf: u64| leaf < leaf_end || leaf_end == next;
     while !paused && deposit_to < deposit_count {
         // a head read takes no leaf order: its labels alone, a run of them at a time
-        if !final_read && labels.len() as u64 >= RUN {
+        let end = match final_read {
+            true => deposit_count,
+            false => deposit_count.min(deposit_from.saturating_add(RUN)),
+        };
+        let mut rows = each(group(deposit_to, end), labelled).await?;
+        let asked = rows.len();
+        if final_read {
+            let mut own = 0;
+            for (_, w2) in &rows {
+                if !within(field(w2, "deposits[V].leafIndex").map_err(internal)?) {
+                    break;
+                }
+                own += 1;
+            }
+            rows.truncate(own);
+            deposits.extend(each(rows.clone(), |(label, w2)| record(label, w2)).await?);
+        }
+        deposit_to += rows.len() as u64;
+        let last = asked == 0 || rows.len() < asked;
+        labels.extend(rows);
+        if last {
             break;
         }
-        let (label, w2) = labelled(deposit_to).await?;
-        if final_read {
-            if !within(field(&w2, "deposits[V].leafIndex").map_err(internal)?) {
-                break;
-            }
-            deposits.push(record(label, w2).await?);
-        }
-        labels.push((label, w2));
-        deposit_to += 1;
     }
     let mut spends = vec![];
     // the records a later change may still order after this run's leaves: a ragequit has no leaf of its own
-    // ponytail: ragequits between two changes have no bound of their own; a run holds them all (96 bytes each)
+    // ponytail: ragequits between two changes have no bound of their own; a run holds them all (96 bytes and 3 requests each)
     let mut settled = 0;
-    let mut keys = BTreeMap::new();
-    if final_read && !paused {
-        for i in from.spend..spend_count {
+    let mut spend_to = from.spend;
+    let mut last = !final_read || paused;
+    while !last && spend_to < spend_count {
+        let mut taken = vec![];
+        let heads = each(group(spend_to, spend_count), |i| async move {
             let nf = w(slot_of("spends[U]", &be(i)).map_err(internal)?).await?;
             let rec = w(slot_of("nullifiers[V]", &nf).map_err(internal)?).await?;
+            Ok((nf, rec))
+        });
+        for (nf, rec) in heads.await? {
             // its record written with it, its change's leaf in this read's tree (kind 2, a ragequit, has none)
             if nf == [0; 32]
                 || !(1..=3).contains(&rec[31])
@@ -772,8 +847,13 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
                 return Err(short());
             }
             if rec[31] != 2 && !within(change_index(&rec)) {
+                last = true;
                 break;
             }
+            taken.push((nf, rec));
+        }
+        spend_to += taken.len() as u64;
+        let rows = each(taken, |(nf, rec)| async move {
             let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
             // every hidden-amount withdraw's credit, whoever it pays (ZAP-0056 "Privacy")
             let audit = p.kind == Kind::Audit;
@@ -783,32 +863,30 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
                 None
             };
             let link = match audit {
-                true => {
-                    let c = credit.as_ref();
-                    Some(link_at(pool, at, p.token, &zmodes, &nf, c, &mut keys).await?)
-                }
+                true => Some(link_at(pool, at, p.token, &zmodes, &nf, credit.as_ref()).await?),
                 false => None,
             };
-            spends.push(([nf, rec, memo], credit, link));
-            if rec[31] != 2 || leaf_end == next {
+            Ok(([nf, rec, memo], credit, link))
+        });
+        for row in rows.await? {
+            let change = row.0[1][31] != 2;
+            spends.push(row);
+            if change || leaf_end == next {
                 settled = spends.len();
             }
         }
-        spends.truncate(settled);
     }
+    spends.truncate(settled);
     let more = paused
         || leaf_end < next
         || ((final_read || mode == CHAIN_DERIVED) && deposit_to < deposit_count);
     // the roots, at the block of the last run alone (ZAP-0056 (2)): the note tree's, the association
     // pages' at the head (a proof's root) and at the final block (a scan's `excluded` flags), the ASP's
     let ring_at = |label: &'static str| async move {
-        let mut out = Vec::with_capacity(RING as usize);
-        if !more {
-            for s in ring(label).map_err(internal)? {
-                out.push(w(s).await?);
-            }
+        match more {
+            true => Ok(vec![]),
+            false => each(ring(label).map_err(internal)?, w).await,
         }
-        Ok::<_, ReadError>(out)
     };
     let roots = ring_at("roots[0]").await?;
     let assoc = match aw {
@@ -860,6 +938,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         registered,
         delivery_from,
         left,
+        deposit_count,
     })))
 }
 
@@ -1010,6 +1089,16 @@ pub(crate) struct Since {
     pub changes: Vec<Change>,
     /// for a withdraw's look: each delivery record's leaf index and the hash of its bytes
     pub deliveries: Vec<(u64, W)>,
+    /// where the look goes on: the records past these [`RUN`] of each list; none: read to the end
+    pub next: Option<LookFrom>,
+}
+
+/// Where a look starts: the first deposit and spend record, and for a withdraw's the first delivery record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LookFrom {
+    pub deposit: u64,
+    pub spend: u64,
+    pub delivery: Option<u64>,
 }
 
 /// What a withdraw's record left beside its word.
@@ -1021,16 +1110,14 @@ pub(crate) struct Change {
     pub credit: Option<W>,
 }
 
-/// [`Since`] at `at`: nothing asked tells which record is the caller's. `deliveries`: a withdraw's look, from that delivery
-/// record on.
+/// [`Since`] at `at`, at most [`RUN`] records of each list: nothing asked tells which record is the caller's.
 // ponytail: every record since the prepare is read at each look; a kept position per row if a busy pool makes it long
 pub(crate) async fn since(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     token: [u8; 20],
     ua: &W,
-    from: (u64, u64),
-    deliveries: Option<u64>,
+    from: LookFrom,
 ) -> Result<Since, ReadError> {
     let t = Address::from(token);
     let w = |slot: Result<W, SdkError>| async move {
@@ -1042,50 +1129,66 @@ pub(crate) async fn since(
     let len = ns("depositLabels.length").map_err(|_| malformed(at, "layout"))?;
     let data = scaas_ua::keccak256(&len);
     let mut out = Since::default();
-    for i in from.0..count(w(Ok(len)).await?) {
+    let mut more = false;
+    let mut run = |from: u64, count: u64| {
+        let end = count.min(from.saturating_add(RUN));
+        more |= end < count;
+        from..end.max(from)
+    };
+    let deposits = run(from.deposit, count(w(Ok(len)).await?));
+    let counters = w(ns("nextIndex")).await?;
+    let spends = run(from.spend, of(&counters, "spendCount")?);
+    let deliveries = match from.delivery {
+        Some(first) => Some(run(first, of(&counters, "deliveryCount")?)),
+        None => None,
+    };
+    out.next = more.then_some(LookFrom {
+        deposit: deposits.end,
+        spend: spends.end,
+        delivery: deliveries.as_ref().map(|d| d.end),
+    });
+    let deposit = |i: u64| async move {
         let label = w(Ok(add(&data, i))).await?;
         let r = w(slot_of("deposits[V].leafIndex", &label)).await?;
         let i = of(&r, "deposits[V].leafIndex")?;
-        out.deposits
-            .push((label, w(slot_of("leaves[U]", &be(i))).await?));
-    }
-    let counters = w(ns("nextIndex")).await?;
-    for i in from.1..of(&counters, "spendCount")? {
+        Ok((label, w(slot_of("leaves[U]", &be(i))).await?))
+    };
+    out.deposits = each(deposits, deposit).await?;
+    let spend = |i: u64| async move {
         let nf = w(slot_of("spends[U]", &be(i))).await?;
-        out.spends
-            .push((nf, w(slot_of("nullifiers[V]", &nf)).await?));
-    }
-    if let Some(first) = deliveries {
-        for (nf, record) in &out.spends {
-            let leaf = slot_of("leaves[U]", &be(change_index(record)));
+        Ok((nf, w(slot_of("nullifiers[V]", &nf)).await?))
+    };
+    out.spends = each(spends, spend).await?;
+    if let Some(deliveries) = deliveries {
+        let change = |(nf, record): (W, W)| async move {
             let credit = match record[31] == KIND_CREDIT {
-                true => Some(credit_at(pool, at, t, nf).await?.hash()),
+                true => Some(credit_at(pool, at, t, &nf).await?.hash()),
                 false => None,
             };
-            out.changes.push(Change {
-                leaf: w(leaf).await?,
-                w_memo: w(slot_of("withdrawMemos[V]", nf)).await?,
+            Ok(Change {
+                leaf: w(slot_of("leaves[U]", &be(change_index(&record)))).await?,
+                w_memo: w(slot_of("withdrawMemos[V]", &nf)).await?,
                 credit,
-            });
-        }
-        for i in first..of(&counters, "deliveryCount")? {
+            })
+        };
+        out.changes = each(out.spends.clone(), change).await?;
+        let delivery = |i: u64| async move {
             let d = w(slot_of("deliveries[U].leafIndex", &be(i))).await?;
             // `leafIndex ‖ pointer` from the low end
             let mut who = [0u8; 32];
             who[12..].copy_from_slice(&d[8..28]);
             let code = pointed(pool, at, &who).await?.unwrap_or_default();
             let hash = scaas_ua::keccak256(code.get(1..).unwrap_or_default());
-            out.deliveries
-                .push((of(&d, "deliveries[U].leafIndex")?, hash));
-        }
+            Ok((of(&d, "deliveries[U].leafIndex")?, hash))
+        };
+        out.deliveries = each(deliveries, delivery).await?;
     }
     out.pool_nonce = of(&w(slot_of("poolNonce[U]", ua)).await?, "poolNonce[U]")?;
     let c = w(zslot("acct[U].sendCounter", Some(ua))).await?;
     out.send_counter = zfield(&c, "acct[U].sendCounter").map_err(|_| malformed(at, "layout"))?;
     out.asp_seq = of(&w(ns("aspSeq")).await?, "aspSeq")?;
-    for s in ring("aspRoots[0]").map_err(|_| malformed(at, "layout"))? {
-        out.asp_roots.push(w(Ok(s)).await?);
-    }
+    let ring = ring("aspRoots[0]").map_err(|_| malformed(at, "layout"))?;
+    out.asp_roots = each(ring, |s| w(Ok(s))).await?;
     Ok(out)
 }
 
@@ -1503,7 +1606,7 @@ fn pages(
     let assoc = match &r.assoc {
         None => None,
         Some(a) => {
-            let mut head = assoc_run(&from, a, None)?;
+            let mut head = assoc_run(&from, a)?;
             if !r.more && head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
                 return Err(node_fault());
             }
@@ -1548,6 +1651,11 @@ fn pages(
         })
         .collect();
     let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
+    let pool_nonce = r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?;
+    // each public deposit takes one
+    if pool_nonce.is_some_and(|n| n > r.deposit_count) {
+        return Err(node_fault());
+    }
     Ok(Pages {
         psid,
         zether_modes,
@@ -1560,7 +1668,7 @@ fn pages(
         creator: field(&r.modes, "ragequitMode")? == RAGEQUIT_CREATOR,
         mode: field(&r.modes, "associationMode")?,
         paused_until: r.pause.as_ref().and_then(pause_end),
-        pool_nonce: r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?,
+        pool_nonce,
         next_index: run.state.next,
         delivery_count: from.delivery + deliveries.len() as u64,
         from,
@@ -1654,9 +1762,12 @@ pub(crate) async fn final_scan(
 #[derive(Clone, Debug)]
 pub(crate) struct HeadRoots {
     pub block: u64,
-    /// the newest note root, and the followed leaf's path to it
+    /// the newest note root, and the leaf's path to it that [`HeadRoots::follow`] was asked for
     pub root: W,
     pub path: Option<[W; DEPTH]>,
+    /// the note tree the read went on from, and the leaves since
+    base: TreeState,
+    leaves: Vec<W>,
     /// the note roots and the association roots (`CHAIN_DERIVED`) the contract still takes
     pub roots: Vec<W>,
     pub assoc_roots: Vec<W>,
@@ -1675,6 +1786,42 @@ impl HeadRoots {
             None => Ok(vec![]),
         }
     }
+
+    /// The path of the leaf `note` and, under `CHAIN_DERIVED`, of the position `deposit`, over what was read: nothing asked. A
+    /// note below the read's start has its path from the kept leaves `below` it; the deposits must have been read from 0.
+    /// `Argument`: a note below the start without the leaves; `VaultFormat`: leaves that are not the start's.
+    pub(crate) fn follow(
+        &mut self,
+        below: &[W],
+        note: Option<u64>,
+        deposit: Option<u64>,
+    ) -> Result<(), SdkError> {
+        let at = |i: u64| {
+            u32::try_from(i)
+                .map(PathFollow::new)
+                .map_err(|_| SdkError::Argument)
+        };
+        if let Some(i) = note {
+            let mut follow = Some(at(i)?);
+            if i < self.base.next {
+                if below.len() as u64 != self.base.next {
+                    return Err(SdkError::Argument);
+                }
+                let run = note_run(&TreeState::empty(), below, follow)?;
+                if run.state != self.base {
+                    return Err(SdkError::VaultFormat);
+                }
+                follow = run.follow;
+            }
+            self.path = note_run(&self.base, &self.leaves, follow)?.path();
+        }
+        if let (Some(i), Some(a)) = (deposit, &mut self.assoc) {
+            let from = TreeState::empty();
+            let run = rebuild(&from, &a.positions, Some(at(i)?), association_tree)?;
+            a.path = run.path();
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1688,11 +1835,25 @@ pub(crate) struct HeadAssoc {
 }
 
 /// The pool's roots at the head for a proof from the final checkpoint `from` (ZAP-0056 "Which block"): the leaf pages
-/// since it, rebuilt and checked against the newest note root, with `note`'s path; under `CHAIN_DERIVED` the deposit
-/// pages since it (from 0 at another epoch), rebuilt and checked against the newest association root, with the path
-/// of position `deposit`. A note below the checkpoint has its path from the kept leaves `below` it; of the deposits below it
-/// no leaf is kept, so a proof that asks for a position reads them all, whichever it is. `Argument`: a note below the
-/// checkpoint without the leaves; `VaultFormat`: leaves that are not the checkpoint's. Refusals as [`Reader::next`]'s.
+/// since it, rebuilt and checked against the newest note root; under `CHAIN_DERIVED` the deposit pages since it (from 0 at
+/// another epoch), rebuilt and checked against the newest association root. The paths are [`HeadRoots::follow`]'s, which asks
+/// nothing: no request here depends on a note. Refusals as [`Reader::next`]'s.
+pub(crate) async fn head_read(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    from: &Cursor,
+) -> Result<HeadRoots, SdkError> {
+    let mut src = Sources::default();
+    loop {
+        if let Some(roots) = head_pass(sdk, chain, token, from, &mut src).await? {
+            return Ok(roots);
+        }
+    }
+}
+
+/// [`head_read`] and [`HeadRoots::follow`] as one call: with `deposit`, every deposit from 0.
+#[cfg(test)]
 pub(crate) async fn head_roots(
     sdk: &Sdk,
     chain: &str,
@@ -1702,46 +1863,21 @@ pub(crate) async fn head_roots(
     note: Option<u64>,
     deposit: Option<u64>,
 ) -> Result<HeadRoots, SdkError> {
-    let follow = |i: u64| {
-        u32::try_from(i)
-            .map(PathFollow::new)
-            .map_err(|_| SdkError::Argument)
+    let from = match deposit {
+        Some(_) => from.deposits_from_0(),
+        None => from.clone(),
     };
-    let mut follow = note.map(follow).transpose()?;
-    if note.is_some_and(|i| i < from.tree.next) {
-        if below.len() as u64 != from.tree.next {
-            return Err(SdkError::Argument);
-        }
-        let run = note_run(&TreeState::empty(), below, follow)?;
-        if run.state != from.tree {
-            return Err(SdkError::VaultFormat);
-        }
-        follow = run.follow;
-    }
-    let from = &Cursor {
-        assoc: match deposit {
-            Some(_) => TreeState::empty(),
-            None => from.assoc.clone(),
-        },
-        deposit: if deposit.is_some() { 0 } else { from.deposit },
-        ..from.clone()
-    };
-    let mut src = Sources::default();
-    loop {
-        if let Some(roots) = head_pass(sdk, chain, token, from, &follow, deposit, &mut src).await? {
-            return Ok(roots);
-        }
-    }
+    let mut roots = head_read(sdk, chain, token, &from).await?;
+    roots.follow(below, note, deposit)?;
+    Ok(roots)
 }
 
-/// One pass of [`head_roots`]' runs over the source `src` names. `None`: another pass is due.
+/// One pass of [`head_read`]'s runs over the source `src` names. `None`: another pass is due.
 async fn head_pass(
     sdk: &Sdk,
     chain: &str,
     token: &str,
     from: &Cursor,
-    follow: &Option<PathFollow>,
-    deposit: Option<u64>,
     src: &mut Sources,
 ) -> Result<Option<HeadRoots>, SdkError> {
     let mut reader = Reader {
@@ -1775,7 +1911,7 @@ async fn head_pass(
         }
     };
     let roots = || {
-        let run = note_run(&from.tree, &leaves, follow.clone())?;
+        let run = note_run(&from.tree, &leaves, None)?;
         let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
         if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
             return Err(node_fault());
@@ -1791,7 +1927,7 @@ async fn head_pass(
                     from: first.unwrap_or(0),
                     labels,
                 };
-                let head = assoc_run(from, &a, deposit)?;
+                let head = assoc_run(from, &a)?;
                 if head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
                     return Err(node_fault());
                 }
@@ -1805,7 +1941,9 @@ async fn head_pass(
         Ok(HeadRoots {
             block: number,
             root,
-            path: run.path(),
+            path: None,
+            base: from.tree.clone(),
+            leaves,
             roots: window(&r.roots, field(&r.counters, "rootCount")?)?,
             assoc_roots,
             assoc,
@@ -1825,26 +1963,19 @@ pub(crate) async fn exclusion_path(
     token: &str,
     label: &W,
 ) -> Result<[W; DEPTH], SdkError> {
-    let head = head_roots(sdk, chain, token, &Cursor::default(), &[], None, None).await?;
-    let assoc = head.assoc.ok_or(SdkError::Argument)?;
-    let at = assoc
-        .positions
-        .iter()
-        .position(|p| p.label == *label && !p.excluded);
-    let at = u32::try_from(at.ok_or(SdkError::Argument)?).map_err(|_| SdkError::Argument)?;
-    let follow = Some(PathFollow::new(at));
-    let run = rebuild(
-        &TreeState::empty(),
-        &assoc.positions,
-        follow,
-        association_tree,
-    )?;
-    run.path().ok_or(SdkError::Internal)
+    let mut head = head_read(sdk, chain, token, &Cursor::default()).await?;
+    let positions = head.assoc.iter().flat_map(|a| &a.positions);
+    let at = positions
+        .enumerate()
+        .find(|(_, p)| p.label == *label && !p.excluded);
+    let at = at.map(|(i, _)| i as u64).ok_or(SdkError::Argument)?;
+    head.follow(&[], None, Some(at))?;
+    let path = head.assoc.and_then(|a| a.path);
+    path.ok_or(SdkError::Internal)
 }
 
-/// The association pages `a` read from `from` (from 0 at another epoch), rebuilt; with `deposit`, that position's path. The
-/// root is the caller's to check.
-fn assoc_run(from: &Cursor, a: &Assoc, deposit: Option<u64>) -> Result<HeadAssoc, SdkError> {
+/// The association pages `a` read from `from` (from 0 at another epoch), rebuilt. The root is the caller's to check.
+fn assoc_run(from: &Cursor, a: &Assoc) -> Result<HeadAssoc, SdkError> {
     let epoch = u32::try_from(field(&a.word, "assocEpoch")?).map_err(|_| SdkError::Internal)?;
     let start = if a.from == 0 {
         TreeState::empty()
@@ -1861,16 +1992,10 @@ fn assoc_run(from: &Cursor, a: &Assoc, deposit: Option<u64>) -> Result<HeadAssoc
             })
         })
         .collect::<Result<Vec<_>, SdkError>>()?;
-    let follow = |i: u64| {
-        u32::try_from(i)
-            .map(PathFollow::new)
-            .map_err(|_| SdkError::Argument)
-    };
-    let follow = deposit.map(follow).transpose()?;
-    let run = rebuild(&start, &positions, follow, association_tree)?;
+    let run = rebuild(&start, &positions, None, association_tree)?;
     Ok(HeadAssoc {
         root: run.root,
-        path: run.path(),
+        path: None,
         tree: run.state,
         epoch,
         positions,

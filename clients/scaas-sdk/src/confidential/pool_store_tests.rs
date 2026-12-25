@@ -678,7 +678,7 @@ async fn hidden_pool_session() {
     let staged = [(e.clone(), "late".to_owned())];
     let late = Commit {
         tier: "spend",
-        base: None,
+        base: 0,
         staged: &staged,
         removed: &[],
         next: "a checkpoint",

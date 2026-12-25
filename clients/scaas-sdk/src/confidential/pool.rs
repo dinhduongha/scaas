@@ -76,6 +76,18 @@ pub(crate) fn open_set(sdk: &Sdk, id: &str) -> Result<Arc<OpenSeed>, SdkError> {
     })
 }
 
+/// The session id of the hidden set `id` names, none for a seed's main set. `WalletLocked`: neither is open.
+pub(crate) fn hidden_id(sdk: &Sdk, id: &str) -> Result<Option<String>, SdkError> {
+    let hidden = sdk
+        .hidden
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match hidden.contains_key(id) {
+        true => Ok(Some(id.to_owned())),
+        false => sdk.open_seed(id).map(|_| None),
+    }
+}
+
 /// The spend handle of `ua` on `(chain_uid, token)` from the open set `seed` (ZAP-0053), the set kept open beside it.
 /// `WalletLocked`.
 pub(crate) fn spend(

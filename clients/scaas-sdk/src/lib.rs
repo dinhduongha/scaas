@@ -372,6 +372,8 @@ pub struct Sdk {
     /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
     #[cfg(feature = "zether-anon")]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
+    /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
+    pub(crate) session_ops: Mutex<Vec<op::state::Row>>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
     pub(crate) store: Arc<dyn vault::SecureStore>,
@@ -416,6 +418,12 @@ pub struct Sdk {
     /// the tests' count of withdraw proofs asked of `ua-rs`
     #[cfg(all(test, feature = "zether-anon"))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
+    /// the tests' count of the pool scans that began to try and to match what they read
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) trials: std::sync::atomic::AtomicU32,
+    /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) proved_auditor: Mutex<serde_json::Value>,
     /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance
     /// lock with it), its core read by [`Sdk::secrets_allowed`]; unset for a plain [`Sdk::open`]
     #[cfg(feature = "user-profile")]
@@ -786,6 +794,7 @@ impl Sdk {
             pool_opened: Mutex::default(),
             #[cfg(feature = "zether-anon")]
             receives: Mutex::default(),
+            session_ops: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
             prepared: Mutex::new(HashMap::new()),
@@ -811,6 +820,10 @@ impl Sdk {
             signs: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, feature = "zether-anon"))]
             proofs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            trials: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            proved_auditor: Mutex::default(),
             #[cfg(feature = "user-profile")]
             profile: std::sync::OnceLock::new(),
             #[cfg(feature = "test-hooks")]

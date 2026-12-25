@@ -320,6 +320,12 @@ async fn asp_root_is_the_named_tokens() {
     };
     let got = api.zether_anon_set_asp_root(as_native).await;
     assert_eq!(code(got), "Argument", "the ASP is a registered UA");
+    // the first post is 1: the ring has no slot for a post 0
+    r.c.lock().unwrap().requests.clear();
+    let zero = ZetherAnonSetAspRoot { seq: 0, ..ask(&t1) };
+    let got = api.zether_anon_set_asp_root(zero).await;
+    assert_eq!(code(got), "Argument", "seq 0");
+    assert!(log(&r.c).is_empty(), "refused before a read");
     let mut ids = vec![];
     for (i, t) in [&t1, &t2].into_iter().enumerate() {
         let p = api.zether_anon_set_asp_root(ask(t)).await.unwrap();
@@ -330,6 +336,7 @@ async fn asp_root_is_the_named_tokens() {
         assert_eq!((shown("root"), shown("seq")), (hex(&be(77)), "1".into()));
         assert_eq!(hex(&p.t.contract), *t);
         assert_eq!(shown("contract"), *t);
+        assert_eq!(s.signs.load(SeqCst), i as u32, "signed at the submit");
         let q = s.op().quote(p.clone(), SubmitPath::Gateway).await.unwrap();
         assert_eq!(q.gateways, [i as u32]);
         let op = s.op().submit(p.clone(), q).await.unwrap();

@@ -170,7 +170,9 @@ impl MemoryStore {
     pub fn new() -> Arc<MemoryStore> {
         Arc::new(MemoryStore::default())
     }
-    fn items(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Vec<u8>>> {
+    pub(crate) fn items(
+        &self,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Vec<u8>>> {
         self.items
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

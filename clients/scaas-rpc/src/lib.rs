@@ -48,3 +48,6 @@ pub use endpoint::{
     Class, Endpoint, EndpointAuth, Fanout, Label, ListConfig, NodeList, Policy, Purpose, Secret,
 };
 pub use error::{EndpointFailure, FailureKind, RpcError};
+/// For the layer above, which keeps no dependency of its own for it: a read's independent requests, sent together.
+#[doc(hidden)]
+pub use futures::future::join_all;

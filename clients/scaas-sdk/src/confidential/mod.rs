@@ -339,21 +339,32 @@ mod order {
         out
     }
 
-    /// The Zether pool's prepares (Zether anonymity L4 Task 29): the facade's proof or signature, or the function that makes it.
-    const POOL_SOURCES: [(&str, &str); 2] = [
+    /// The Zether pool's prepares and its scan (Zether anonymity L4 Task 29; ZAP-0078 "What a scan may read"): the facade's proof,
+    /// signature or trial over the wallet's entries, or the function that makes it.
+    const POOL_SOURCES: [(&str, &str); 4] = [
+        ("pool_notes.rs", include_str!("pool_notes.rs")),
+        ("pool_withdraw.rs", include_str!("pool_withdraw.rs")),
         ("pool_deposit.rs", include_str!("pool_deposit.rs")),
         ("pool_ragequit.rs", include_str!("pool_ragequit.rs")),
     ];
-    const POOL_FACADE: [&str; 5] = [
+    const POOL_FACADE: [&str; 8] = [
+        "= roots_on(",
+        "match advance(",
+        "in credits_of(",
         ".door(\"",
         "by.sign(",
         "= prove(",
         "    prove(",
         "verify(&at,",
     ];
-    const POOL_REQUESTS: [&str; 12] = [
+    const POOL_REQUESTS: [&str; 17] = [
+        "reader.next(",
+        "head_read(",
+        "asp_window_at_head(",
+        "scanned_with_head(",
         "terms(sdk",
-        "read::",
+        " read::",
+        "::read::",
         "Op::reads",
         "with_quote(",
         "confirmed_door(",
@@ -407,9 +418,14 @@ mod order {
                 .iter()
                 .filter(|f| POOL_FACADE.iter().any(|c| f.contains(c)))
                 .count();
-            assert!(calls >= 2, "{name}: {calls} functions seen");
+            assert!(calls >= 1, "{name}: {calls} functions seen");
         }
         let src = "async fn f() {\n    let f = prove(&at).await?;\n    let t = terms(sdk, chain).await?;\n}\n";
+        assert_eq!(
+            after(&[("t.rs", src)], &POOL_FACADE, &POOL_REQUESTS).len(),
+            1
+        );
+        let src = "async fn f() {\n    let got = roots_on(&h)?;\n    let now = head_read(sdk).await?;\n}\n";
         assert_eq!(
             after(&[("t.rs", src)], &POOL_FACADE, &POOL_REQUESTS).len(),
             1

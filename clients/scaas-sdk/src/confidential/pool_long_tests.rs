@@ -140,11 +140,37 @@ async fn history_above_one_read_is_read_in_runs() {
     let (c, _) = w.ckpt().await;
     assert_eq!((c.next, c.number), (65_537, FINAL));
     assert_eq!((asked(&w, 0), asked(&w, 65_536)), (1, 1));
-    assert_eq!(times(&w, &slot("nextIndex")), 17, "runs of {RUN} leaves");
+    let runs = times(&w, &slot("nextIndex"));
+    assert_eq!(runs, 129, "runs of {RUN} leaves");
     advance(&w.c, 2);
     forget(&w.c);
     assert_eq!(w.scan().await.notes, want);
     assert!(!w.read("leaves[U]", 65_536), "from the checkpoint");
+}
+
+/// ZAP-0056 "a reader never refuses an honest history for its length": a run's words are asked for together, so it needs few
+/// round trips of its deadline. The node answers the first leaf at most; the leaves after it were on their way.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_runs_words_are_asked_for_together() {
+    let w = long("import_lines", "full", RUN).await;
+    let first = crate::text::hex(&keyed("leaves[U]", &be(0)));
+    w.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+        let at = r["params"][1].as_str()?.trim_start_matches("0x");
+        cc.stall |= format!("0x{:0>64}", at.to_ascii_lowercase()) == first;
+        None
+    }));
+    let asked = || (0..RUN).filter(|i| self::asked(&w, *i) > 0).count();
+    let ask = w.r.clone();
+    let s = w.s.clone();
+    let scan = tokio::spawn(async move { scan(&s, &ask).await.map(|_| ()) });
+    for _ in 0..1000 {
+        if asked() >= 32 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(asked(), 32);
+    scan.abort();
 }
 
 /// The pinned block pruned in the middle of the second run, and the newer one in the third: the runs already read stay (their
@@ -336,10 +362,7 @@ async fn runs_do_not_tell_what_the_wallet_holds() {
         prune_at(&w, RUN + 9, 1, |_| {});
         let got = w.scan().await.notes;
         assert_eq!(got.iter().any(|n| n.kem_version.is_some()), opens);
-        let all: Vec<Value> = log(&w.c)
-            .iter()
-            .map(|x| json!([x["method"], x["params"]]))
-            .collect();
+        let all: Vec<Value> = trace(&w.c);
         traces.push(all);
     }
     assert!(traces[0].len() as u64 > 2 * RUN);
@@ -800,4 +823,29 @@ async fn source_without_progress_over_three_pins_is_left() {
             assert_eq!(w.ckpt().await.0.next, 7 * RUN);
         }
     }
+}
+
+/// ZAP-0078 "What a scan may read": every request of a scan, a `NAMED_ASP` window's included, leaves before anything is
+/// tried or opened, however many runs the read takes: no request's moment tells what matched.
+#[tokio::test(flavor = "multi_thread")]
+async fn requests_leave_before_anything_is_tried() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let w = long("import_lines", "full", 2 * RUN + 1).await;
+    let m = slot("associationMode");
+    let named = with_field(get_word(&w.c, &token(&w), &m), "associationMode", 2);
+    put_word(&w.c, &token(&w), &m, &named);
+    let (s, seen) = (w.s.clone(), Arc::new(std::sync::Mutex::new(vec![])));
+    let at = seen.clone();
+    w.c.lock().unwrap().on_rpc = Some(Arc::new(move |_, r| {
+        let what = r["params"][1].as_str().unwrap_or_default().to_owned();
+        at.lock().unwrap().push((s.trials.load(SeqCst), what));
+        None
+    }));
+    assert!(!w.scan().await.notes.is_empty());
+    let seen = seen.lock().unwrap();
+    assert!(seen.len() as u64 > 2 * RUN);
+    let window = crate::text::hex(&slot("aspRoots[0]"));
+    assert!(seen.iter().any(|(_, s)| *s == window), "the window read");
+    assert!(seen.iter().all(|(n, _)| *n == 0), "a request after a trial");
+    assert!(w.s.trials.load(SeqCst) > 0, "control: they were tried");
 }
