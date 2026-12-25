@@ -28,10 +28,13 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 /// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
 /// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). The router's six
 /// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the taxed payments (PTX-0030, ZTX-0020) wait for the SDK
-/// part of their rounds; so do the router's six ops of the auditor list and its consent (ABS-0003 to ABS-0006).
+/// part of their rounds; so do its role-holder level (CTR-GOV-0038; plan 2026-12-24-role-holder-level, RH5), its seven ops of the
+/// auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan 2026-12-24-auditor-by-sender).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
+    ("AuditorListConsent", "pqz"),
     ("AuditorListConsent", "zether"),
+    ("UAEnrolAuditorUA", "gov_router"),
     ("UAEnrolAuditorKey", "gov_router"),
     ("UAEnableAuditor", "gov_router"),
     ("UADisableAuditor", "gov_router"),
@@ -46,6 +49,7 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetConfMinAmt", "gov_router"),
     ("UASetConfTaxAccount", "gov_router"),
     ("UASetConfTaxClass", "gov_router"),
+    ("UASetRoleHolderLevel", "gov_router"),
     ("UASetTaxAccountOf", "gov_router"),
     ("UAZetherPayWithTax", "zether"),
     ("UAZetherPoolExclude", "gov_router"),

@@ -189,7 +189,8 @@ impl Set {
             }
             assert!(m.w.manifest().pqz_held.is_empty(), "no secret of the group");
         }
-        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof()).unwrap();
+        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof(), b.auditor())
+            .unwrap();
         let td = scaas_typed_data("PqzAuth", None, &T1, 22779, &CU, &m).unwrap();
         let purpose = scaas_ua::purpose_tag("zether-auth").unwrap();
         assert!(authorized(&self.g, &purpose, &td.digest().unwrap(), &sigs));
@@ -558,7 +559,7 @@ fn leg_seed_sealed_to_inner_leaves() {
         .sign(&mut vec![], &shown, &first, &of_inner, &[], None, &mine[0])
         .unwrap();
     let all = msig_combine(&first, &|_, _| None, &[theirs, mine]).unwrap();
-    let m = scaas_ua::facade::pqz::pqz_auth_message(1, b.stmt(), b.proof()).unwrap();
+    let m = scaas_ua::facade::pqz::pqz_auth_message(1, b.stmt(), b.proof(), b.auditor()).unwrap();
     let td = scaas_typed_data("PqzAuth", None, &T1, 22779, &CU, &m).unwrap();
     let d = scaas_ua::Domain {
         generation: 1,
@@ -1419,7 +1420,7 @@ mod vectors {
             }
             let hx = |b: &[u8]| Value::from(format!("0x{}", hex::encode(b)));
             let mut v = honest.clone();
-            v["message"] = pqz_auth_message(1, &stmt, &proof).unwrap();
+            v["message"] = pqz_auth_message(1, &stmt, &proof, b.auditor()).unwrap();
             v["stmt"] = hx(&stmt);
             v["proof"] = hx(&proof);
             v["openings"] = openings.iter().map(|o| hx(o)).collect();
@@ -1521,7 +1522,7 @@ mod vectors {
                 let mut proof = b.proof().to_vec();
                 let at = proof.len() / 2;
                 proof[at] ^= 1;
-                v["message"] = pqz_auth_message(2, b.stmt(), &proof).unwrap();
+                v["message"] = pqz_auth_message(2, b.stmt(), &proof, b.auditor()).unwrap();
                 v["proof"] = format!("0x{}", hex::encode(&proof)).into();
                 let bad = a.sealed(&v);
                 assert_eq!(a.open(&bad, &g, &r).err(), Some(Refused::Proposal));

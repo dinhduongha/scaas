@@ -203,13 +203,14 @@ library PqzPoolDepositLib {
     }
 
     /// @dev `_receiver` with the sink (review A-13): no registration, kind or version of the receiver; `pk_t` the shared
-    ///      `pk_pool` pointer, read here only (PQP-0005), its version 0; the sender's version current (KV-8); the auditor's
-    ///      key when the leg carries `v_a`, neither party the auditor (F-4); the keys distinct (KV-9).
+    ///      `pk_pool` pointer, read here only (PQP-0005), its version 0; the sender's version current (KV-8); the shared
+    ///      auditor's key when the leg carries `v_a`, neither party the auditor (F-4); the keys distinct (KV-9).
     function _sink(PqzCore.Op memory o, PqzCore.Env memory e) private view {
         if (o.kv != o.cur) revert IPqzToken.StaleKeyVersion(o.from, o.kv, o.cur);
+        if (o.auditorOn == 1) o.auditorUA = PqzCore.$().auditorUA; // ABS-0009: a pool names none, the signed words stay 0
         PqzCore._noAuditorParty(o, o.from);
         o.keyT = PqzPoolStore.layout().sinkPointer;
-        if (o.auditorOn == 1) (o.keyA, o.verA) = PqzCore._keyPtrV(e.registry, PqzCore.$().auditorUA);
+        if (o.auditorOn == 1) (o.keyA, o.verA) = PqzCore._keyPtrV(e.registry, o.auditorUA);
         PqzCore._distinct(o);
     }
 

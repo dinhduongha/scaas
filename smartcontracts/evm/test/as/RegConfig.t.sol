@@ -113,22 +113,29 @@ abstract contract RegRows is Test {
             masked, fac, x, abi.encodeWithSelector(IGovernance.NoSuchRole.selector, GovernanceBits.WRAP_DISABLEABLE)
         );
         x.roles.guardian = 0;
-        x.features = 1 << GovernanceBits.MINTABLE; // contract-only on the masked kind: an EOA minter is refused
+        x.features = 1 << GovernanceBits.MINTABLE; // no mask names a holder's form: an EOA minter on both (CTR-GOV-0038)
         x.lockedFeatures = x.features;
         x.maxSupply = 1e30;
         x.roles.minter = nid(address(0xA11CE));
-        _init(real, fac, x);
-        _initRefused(
-            masked,
-            fac,
-            x,
-            abi.encodeWithSelector(IGovernance.RoleNotContract.selector, GovernanceBits.MINTABLE, nid(address(0xA11CE)))
-        );
+        x.admin = nid(address(this));
+        _eoaMinterByLevel(_init(real, fac, x));
+        _eoaMinterByLevel(_init(masked, fac, x));
+    }
+
+    /// The EOA minter holds bit 1 from `init`; the same grant is refused once the admin raises the level.
+    function _eoaMinterByLevel(address t) private {
+        IGovernance g = IGovernance(t);
+        bytes32 eoa = nid(address(0xA11CE));
+        bytes32 u = EnvKit.codeUidOf(t);
+        assertTrue(g.hasRole(GovernanceBits.MINTABLE, eoa));
+        g.setRoleHolderLevel(2, u);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, GovernanceBits.MINTABLE, eoa));
+        g.grantRole(GovernanceBits.MINTABLE, eoa, u);
     }
 }
 
 /// The masks a regulated wrapped kind passes differ from `WRAPPED_*`: here `PAYABLE` is not valid, `WRAP_DISABLEABLE` is
-/// no role, `MINTABLE` is contract-only, the kind id is 11. T66b: `initialize` runs in the kind's module A, so the stand-in
+/// no role, the kind id is 11. T66b: `initialize` runs in the kind's module A, so the stand-in
 /// is A's twin: a clone of it runs the init body under this kind id and these masks (`onlyDelegated` holds in a clone).
 contract MaskedWrappedZether is WrappedZetherTokenA {
     constructor(address f_, bytes memory a) WrappedZetherTokenA(f_, a) {}
@@ -143,10 +150,6 @@ contract MaskedWrappedZether is WrappedZetherTokenA {
 
     function _roleBits() internal pure override returns (uint256) {
         return GovernanceBits.WRAPPED_ROLES & ~(uint256(1) << GovernanceBits.WRAP_DISABLEABLE);
-    }
-
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | (uint256(1) << GovernanceBits.MINTABLE);
     }
 }
 
@@ -164,10 +167,6 @@ contract MaskedWrappedPqz is WrappedPqzTokenA {
 
     function _roleBits() internal pure override returns (uint256) {
         return GovernanceBits.WRAPPED_ROLES & ~(uint256(1) << GovernanceBits.WRAP_DISABLEABLE);
-    }
-
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | (uint256(1) << GovernanceBits.MINTABLE);
     }
 }
 

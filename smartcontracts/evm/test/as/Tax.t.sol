@@ -78,7 +78,7 @@ contract TaxTest is RegFixture {
     }
 
     /// `init` grants the issuer seat bit 23 (F-19); an EOA holder beside a contract issuer by `grantRole` after creation
-    /// (A-1); `TAX` is never contract-only (O9).
+    /// (A-1); `TAX` takes any holder (O9).
     function test_taxBit_eoaHolderGrantedAfterCreation() public {
         IFactoryToken.TokenConfig memory c = _taxCfg8(nid(taxTo));
         c.grantDelay = 0;

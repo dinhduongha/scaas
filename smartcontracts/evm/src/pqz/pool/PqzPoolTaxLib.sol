@@ -293,9 +293,9 @@ library PqzPoolTaxLib {
         _credits(b, f, r.recipient, main, feeBlob, ref);
         PqzCore.PqzStorage storage c = PqzCore.$();
         c.entryPtr[ref] = main;
-        if (f.aud && r.auditorEpoch != 0) c.entryAuditorEpoch[ref] = r.auditorEpoch;
+        if (f.aud) PqzCore._recordShared(ref, r.auditorEpoch, 0); // ABS-0009: the shared auditor of step A's epoch
         _records(b, out, f, r.auditorEpoch, main, feeBlob);
-        (l.spends[k].outBlob, l.spends[k].auditorEpoch) = (main, c.entryAuditorEpoch[ref]);
+        (l.spends[k].outBlob, l.spends[k].auditorEpoch) = (main, c.entryAuditorMeta[ref].epoch);
         r.consumed = true;
         l.spendKey.push(k);
         l.spendEvent.push(6);
@@ -335,11 +335,12 @@ library PqzPoolTaxLib {
         address main,
         address feeBlob
     ) private {
+        uint8 aud = f.aud && PqzCore.$().auditorList ? PqzCore.PART_SHARED : 0; // ABS-0010
         PqzCore.TaxedBlob memory r = PqzCore.TaxedBlob(
             feeBlob,
             f.aud ? epoch : 0,
             b.taxClass,
-            1 | PqzCore.PART_POOL | (f.shared ? PqzCore.PART_FEE_SHARED : 0),
+            1 | aud | PqzCore.PART_POOL | (f.shared ? PqzCore.PART_FEE_SHARED : 0),
             f.open,
             f.aud,
             f.feeLeg,
@@ -347,10 +348,10 @@ library PqzPoolTaxLib {
             o.envTax.length != 0,
             o.sealedRef.length != 0
         );
-        PqzCore.$().taxedBlobs[main] = r;
+        PqzCore.$().taxedBlobs[main].w = r;
         if (feeBlob == address(0)) return;
-        (r.other, r.part) = (main, 2 | PqzCore.PART_POOL);
-        PqzCore.$().taxedBlobs[feeBlob] = r;
+        (r.other, r.part) = (main, 2 | aud | PqzCore.PART_POOL);
+        PqzCore.$().taxedBlobs[feeBlob].w = r;
     }
 
     /// @dev `R ‖ [openings] ‖ ownTag (zero) ‖ kv ‖ u8(n)`, `R = salt ‖ P(u_pay) ‖ legs ‖ payId ‖ terms ‖ [envelopes] ‖
@@ -399,7 +400,7 @@ library PqzPoolTaxLib {
     ///         blob is no taxed pool payout's.
     function entryR(bytes32 ref) public view returns (bytes memory) {
         address p = PqzCore.$().entryPtr[ref];
-        PqzCore.TaxedBlob memory t = PqzCore.$().taxedBlobs[p];
+        PqzCore.TaxedBlob memory t = PqzCore.$().taxedBlobs[p].w;
         if (t.part & PqzCore.PART_POOL == 0) return "";
         uint256 leg = 32 + PqzCt.VP * (t.auditorOn ? 2 : 1);
         uint256 z = 16 + PqzCt.PKP + leg * (t.part & PqzCore.PART_FEE_SHARED != 0 ? 3 : 2) + 76;

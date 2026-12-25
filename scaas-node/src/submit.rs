@@ -3375,12 +3375,12 @@ pub(crate) mod tests {
         [0xdc, 0x59, 0xc6, 0x6e],
         [0x1f, 0x3b, 0x28, 0xf2],
         [0x35, 0xad, 0x08, 0xaa],
-        [0x50, 0xf9, 0xbe, 0x2f],
-        [0x8a, 0x21, 0x61, 0xba],
+        [0x42, 0x2d, 0x9e, 0xb6],
+        [0xd7, 0x02, 0x29, 0xff],
         [0xda, 0x8c, 0x9e, 0xed],
         [0x8e, 0x4c, 0xcf, 0x2e],
         [0xfe, 0x15, 0x70, 0x8b],
-        [0x44, 0xdf, 0x76, 0xd2],
+        [0x08, 0xa5, 0x1b, 0x58],
         crate::abi::IPqzToken::proofSystemIdTaxCall::SELECTOR,
     ];
     const PQZ_KEY0: Address = Address::repeat_byte(0xe0);
@@ -6317,10 +6317,10 @@ pub(crate) mod tests {
         // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
         // pqz-tax C7: -> 151, the router's six ops of the confidential tax configuration; C10: -> 152, `UAPqzPayWithTax`
         assert_eq!(
-            // zether-tax Z13: -> 153, `UAZetherPayWithTax`
-            // ABS-0003 to ABS-0006: -> 159, the router's six ops of the auditor list
+            // zether-tax Z13: -> 153, `UAZetherPayWithTax`; CTR-GOV-0038: -> 154, `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: -> 161, the router's seven ops of the auditor list
             n,
-            159,
+            161,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }
@@ -10833,10 +10833,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let st = e
             .views
             .iter()
-            .find(|i| i[..4] == [0x50, 0xf9, 0xbe, 0x2f])
+            .find(|i| i[..4] == [0x42, 0x2d, 0x9e, 0xb6])
             .expect("transferSingleStatement asked");
         let ty = alloy::dyn_abi::DynSolType::parse(&format!(
-            "({},bytes32)",
+            "({},bytes32,uint64,uint8,bytes32)",
             crate::typed::abi_of("PqzTransferArgs")
         ))
         .unwrap();
@@ -10844,8 +10844,19 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         let want =
             crate::typed::parse("PqzTransferArgs", &j["op"]["args"]["args"], "args").unwrap();
         assert_eq!(got.as_tuple().unwrap()[0], want, "the job's named args");
+        for (i, (ty, n)) in [
+            ("bytes32", "auditorUA"),
+            ("uint64", "auditorKeyVersion"),
+            ("uint8", "auditorCheck"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let want = crate::typed::parse(ty, &j["op"]["args"][n], n).unwrap();
+            assert_eq!(got.as_tuple().unwrap()[i + 1], want, "the job's {n}");
+        }
         assert_eq!(
-            got.as_tuple().unwrap()[1],
+            got.as_tuple().unwrap()[4],
             alloy::dyn_abi::DynSolValue::FixedBytes(BINDING, 32),
             "the envelope's binding"
         );
@@ -10959,7 +10970,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             json!(format!("0x{}", alloy::hex::encode(STATEMENT)))
         );
         assert_eq!(req["proof"], pqz_job(7)["op"]["args"]["proof"]);
-        // `op` as the reference verifier's `Op` reads it: the entry, the args struct (the sol types' serde form), the binding
+        // `op` as the reference verifier's `Op` reads it: the entry, the args struct (the sol types' serde form), the named auditor, the
+        // binding
         let op_keys: Vec<&str> = req["op"]
             .as_object()
             .unwrap()
@@ -10968,7 +10980,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             .collect();
         assert_eq!(
             op_keys,
-            ["args", "binding", "entry"],
+            [
+                "args",
+                "auditorCheck",
+                "auditorKeyVersion",
+                "auditorUA",
+                "binding",
+                "entry"
+            ],
             "the statement's inputs only: {}",
             req["op"]
         );

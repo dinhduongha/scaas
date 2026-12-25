@@ -29,7 +29,7 @@ import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {ChainEnvCode} from "../../src/factory/ChainEnvCode.sol";
 
-/// A contract id for the regulated contract-only bits (`_check` reads its code only).
+/// A contract holder for the regulated bits (`_check` reads its code only).
 contract IxHolder {}
 
 /// An unregistered implementation for the index's negatives (factory index spec §7): answers what the factory reads, its

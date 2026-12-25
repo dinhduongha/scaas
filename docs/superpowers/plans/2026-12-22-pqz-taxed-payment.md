@@ -1547,6 +1547,8 @@ read's value decides; the reorg and node cases in Task E1).
 
 ### Task D2: The taxed builder, forms without the opening
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** the spec's §6.4 (`ua-rs`: the witness check, the proof, the memo, the digest), PTX-0012
 (`BALANCE_BELOW_TOTAL`, `EQUAL_KEYS`, `AMOUNT_RANGE`), PTX-0022 (every build through the guard).
 
@@ -1567,6 +1569,8 @@ contract's view on the vector rows; `tax_balance_below_total`; `tax_equal_keys`;
 - [ ] **Commit** `pqz-tax D2: the taxed payment's builder in the PQZ facade`.
 
 ### Task D3: The builder on an opening token: openings and the sealed reference
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Closes** PTX-0020 (`S = 1`) in the signer, PTX-0016 (the builder), PTX-0012 (`EQUAL_OPENING_KEYS`,
 `PAY_ENVELOPE_OPENING_TOKEN`, `PAY_ENVELOPE_META`).
@@ -1609,6 +1613,8 @@ in Task E1).
 
 ### Task D6: `PqzTaxAuth` is signed by a checked call only
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** PTX-0032 (the signer), PTX-0042 (the digest routes, the typed routes, the checked call).
 
 **Required properties.** The payment's own signing call takes what Task D2 or D3 built, hashes the statement body
@@ -1648,6 +1654,8 @@ message).
 
 ### Task D8: Reading: the credit, the reference, the envelope, the sender's recovery
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** PTX-0016 ("Reading", "a failure to open changes nothing"), PTX-0011 ("Reading"), PTX-0022 (the holder
 check on the reader's own leg), PTX-0034 (the reader table; the tail reader), the spec's §7.2.
 
@@ -1672,6 +1680,8 @@ reading commands in `no_oracle.rs`.
 
 ### Task D9: Rebuilding a past taxed statement
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** PTX-0034 "Rebuilding a past taxed statement: the complete inputs", PTX-0035 (the two things not always
 in state), R28 (the reader names its source).
 
@@ -1694,6 +1704,8 @@ A task that adds an `SdkError` name regenerates `SDK/bindings/*/generated/` in i
 `SDK/bindings/langs` (CI's job `scaas-sdk-bindings` builds them; `SDK/tests/binding.rs` holds the list).
 
 ### Task E1: The build read (**generic**)
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Closes** PTX-0043 (the serving rule, once per payment, direct reads, the batch, the incomplete read), R24, R31,
 the node cases of PTX-0011's version rule.
@@ -1722,6 +1734,8 @@ The block is the RPC layer's built default depth.
 - [ ] **Commit** `pqz-tax E1: the one-block build read under the trusted-node or majority rule`.
 
 ### Task E2: The payment call
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Closes** the spec's §6.5 (the first call), PTX-0015 ("before it signs"), PTX-0004 (no leg for 0), PTX-0010 (the
 default for `payId`).
@@ -1775,6 +1789,8 @@ others wait, "What waits"), `tax_invoice_class_match`, `tax_invoice_price`, `tax
 
 ### Task E4: The seller's read
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** PTX-0015 ("The seller"), the spec's §6.5 (the third call), PTX-0035 (the tax words of the landing).
 
 **Required properties.** The call reads the seller's incoming taxed credits and compares each with an invoice: the
@@ -1824,6 +1840,8 @@ when the value leaves an outsider one possible amount against `maxShielded` and 
 
 ### Task E7: The `msig` path signs through the checked member call
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Closes** PTX-0044 (the SDK), CLI-SGN-0088's work (2) for the SDK.
 
 **Required properties.** An `msig` buyer's taxed payment, and the SDK's `msig` flow for its prepared operations,
@@ -1838,6 +1856,8 @@ sign each slot through Task D7's call; the opaque interfaces are called 0 times.
 ## Part F — the node
 
 ### Task F1: The row's job: named fields, bounds, the verdict under the tax id
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Closes** PTX-0040 ("Row"), PTX-0031 (node JSON), PTX-0021 (the node takes the id from the tax-id view).
 

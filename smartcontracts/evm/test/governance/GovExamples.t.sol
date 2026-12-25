@@ -14,7 +14,7 @@ abstract contract ExampleApp is GovernanceBase {
 
     function _initApp(address owner_, uint64 delay, uint256 bits) internal {
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(bits, 0, nid(owner_), delay, address(0), none, bits, bits, 0, address(0));
+        GovernanceLib.init(bits, 0, nid(owner_), delay, address(0), none, bits, bits);
     }
 
     function _guardIn() internal pure override returns (bool) {
@@ -31,8 +31,9 @@ abstract contract ExampleApp is GovernanceBase {
         return bytes32(0);
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return 0;
+    /// The delay of a lower of the role-holder level: an application with no notice period has its own `grantDelay`.
+    function _levelDelay() internal view override returns (uint64) {
+        return GovernanceLib.$().grantDelay;
     }
 }
 

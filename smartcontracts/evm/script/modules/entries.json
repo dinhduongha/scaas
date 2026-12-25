@@ -500,6 +500,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -521,7 +540,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -1554,7 +1574,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "5d64e3fb",
@@ -1750,6 +1771,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -2642,6 +2687,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -2663,7 +2727,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -3980,7 +4045,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -4342,6 +4408,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -5681,6 +5771,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -5702,7 +5811,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -7460,7 +7570,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ff52ec64",
@@ -8068,6 +8179,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -9618,6 +9753,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -9639,7 +9793,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -11790,7 +11945,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -12615,6 +12771,30 @@
     "group": "A"
    },
    {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
     "sel": "f52a536e",
     "sig": "setMaxSupply(uint256,bytes32)",
     "name": "setMaxSupply",
@@ -13930,24 +14110,6 @@
     "group": "Q"
    },
    {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
-    "ifaces": [
-     "IPqzToken"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
     "sel": "0b0425bd",
     "sig": "auditorUA()",
     "name": "auditorUA",
@@ -13959,28 +14121,6 @@
     "names": [],
     "returns": "bytes32 _p0",
     "ifaces": [],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
-    "sel": "c93622ee",
-    "sig": "auditorUAOf(bytes32)",
-    "name": "auditorUAOf",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes32 _p0",
-    "ifaces": [
-     "IPqzToken"
-    ],
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
@@ -14447,6 +14587,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -14468,7 +14627,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -14916,8 +15076,8 @@
     "group": "T"
    },
    {
-    "sel": "bec36771",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "b2dbe53f",
+    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -14926,6 +15086,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -14935,6 +15098,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -14948,8 +15114,8 @@
     "group": "Q"
    },
    {
-    "sel": "c62c8a3a",
-    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "94d32360",
+    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -14957,6 +15123,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -14964,6 +15133,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -14978,8 +15150,8 @@
     "group": "Q"
    },
    {
-    "sel": "06f77346",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2951762d",
+    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -14988,6 +15160,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -14997,6 +15172,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -15010,8 +15188,8 @@
     "group": "Q"
    },
    {
-    "sel": "46066652",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "fd98acef",
+    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -15019,6 +15197,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -15026,6 +15207,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -15040,8 +15224,8 @@
     "group": "Q"
    },
    {
-    "sel": "45285b7a",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "3e3c207f",
+    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -15050,6 +15234,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -15059,6 +15246,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -15072,8 +15262,8 @@
     "group": "Q"
    },
    {
-    "sel": "8f913be5",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2edeb298",
+    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -15081,6 +15271,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -15088,6 +15281,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -15102,8 +15298,8 @@
     "group": "Q"
    },
    {
-    "sel": "d099e806",
-    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "f65b4db1",
+    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -15112,6 +15308,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -15121,6 +15320,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -15134,8 +15336,8 @@
     "group": "Q"
    },
    {
-    "sel": "a4f6024d",
-    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "4479c18c",
+    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -15143,6 +15345,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -15150,6 +15355,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -16042,7 +16250,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "3a458107",
@@ -16532,7 +16741,7 @@
     "sel": "f6f32d5d",
     "sig": "setAuditorUA(bytes32,uint32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
     "name": "setAuditorUA",
-    "decl": "PqzLayer",
+    "decl": "PqzAuditorLib",
     "kept": false,
     "mut": "nonpayable",
     "guard": "nonReentrant",
@@ -16554,7 +16763,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
    },
    {
     "sel": "789a7b4b",
@@ -16574,6 +16785,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -16886,8 +17121,8 @@
     "group": "K"
    },
    {
-    "sel": "50f9be2f",
-    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "422d9eb6",
+    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "transferSingleStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -16895,10 +17130,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -16908,8 +17149,8 @@
     "group": "Q"
    },
    {
-    "sel": "8a2161ba",
-    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32)",
+    "sel": "d70229ff",
+    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes32)",
     "name": "transferStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -16917,10 +17158,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -18027,6 +18274,368 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "96e1fbda",
+    "sig": "enrolAuditorUA(bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
+    "name": "enrolAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditor",
+     "IUARegistry.UASig calldata consent",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditor",
+     "consent",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "c93622ee",
+    "sig": "auditorUAOf(bytes32)",
+    "name": "auditorUAOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
    }
   ],
   "WrappedPqzToken": [
@@ -18237,24 +18846,6 @@
     "group": "Q"
    },
    {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
-    "ifaces": [
-     "IPqzToken"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
     "sel": "0b0425bd",
     "sig": "auditorUA()",
     "name": "auditorUA",
@@ -18266,28 +18857,6 @@
     "names": [],
     "returns": "bytes32 _p0",
     "ifaces": [],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
-    "sel": "c93622ee",
-    "sig": "auditorUAOf(bytes32)",
-    "name": "auditorUAOf",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes32 _p0",
-    "ifaces": [
-     "IPqzToken"
-    ],
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
@@ -18822,6 +19391,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -18843,7 +19431,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -19371,8 +19960,8 @@
     "group": "T"
    },
    {
-    "sel": "bec36771",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "b2dbe53f",
+    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -19381,6 +19970,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19390,6 +19982,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19403,8 +19998,8 @@
     "group": "Q"
    },
    {
-    "sel": "c62c8a3a",
-    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "94d32360",
+    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -19412,6 +20007,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19419,6 +20017,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19433,8 +20034,8 @@
     "group": "Q"
    },
    {
-    "sel": "06f77346",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2951762d",
+    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -19443,6 +20044,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19452,6 +20056,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19465,8 +20072,8 @@
     "group": "Q"
    },
    {
-    "sel": "46066652",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "fd98acef",
+    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -19474,6 +20081,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19481,6 +20091,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19495,8 +20108,8 @@
     "group": "Q"
    },
    {
-    "sel": "45285b7a",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "3e3c207f",
+    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -19505,6 +20118,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19514,6 +20130,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19527,8 +20146,8 @@
     "group": "Q"
    },
    {
-    "sel": "8f913be5",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2edeb298",
+    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -19536,6 +20155,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19543,6 +20165,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19557,8 +20182,8 @@
     "group": "Q"
    },
    {
-    "sel": "d099e806",
-    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "f65b4db1",
+    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -19567,6 +20192,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19576,6 +20204,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -19589,8 +20220,8 @@
     "group": "Q"
    },
    {
-    "sel": "a4f6024d",
-    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "4479c18c",
+    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -19598,6 +20229,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -19605,6 +20239,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -20822,7 +21459,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -21518,7 +22156,7 @@
     "sel": "f6f32d5d",
     "sig": "setAuditorUA(bytes32,uint32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
     "name": "setAuditorUA",
-    "decl": "PqzLayer",
+    "decl": "PqzAuditorLib",
     "kept": false,
     "mut": "nonpayable",
     "guard": "nonReentrant",
@@ -21540,7 +22178,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
    },
    {
     "sel": "789a7b4b",
@@ -21560,6 +22200,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -21996,8 +22660,8 @@
     "group": "K"
    },
    {
-    "sel": "50f9be2f",
-    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "422d9eb6",
+    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "transferSingleStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -22005,10 +22669,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -22018,8 +22688,8 @@
     "group": "Q"
    },
    {
-    "sel": "8a2161ba",
-    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32)",
+    "sel": "d70229ff",
+    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes32)",
     "name": "transferStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -22027,10 +22697,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -23443,6 +24119,368 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "96e1fbda",
+    "sig": "enrolAuditorUA(bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
+    "name": "enrolAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditor",
+     "IUARegistry.UASig calldata consent",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditor",
+     "consent",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "c93622ee",
+    "sig": "auditorUAOf(bytes32)",
+    "name": "auditorUAOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
    }
   ],
   "NormalRegulatedToken": [
@@ -24082,6 +25120,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -24103,7 +25160,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -25320,7 +26378,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "5d64e3fb",
@@ -25646,6 +26705,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -26791,6 +27874,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -26812,7 +27914,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -28313,7 +29416,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -28805,6 +29909,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -30397,6 +31525,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -30418,7 +31565,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -32360,7 +33508,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ff52ec64",
@@ -33144,6 +34293,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -35499,6 +36672,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -35520,7 +36712,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -37855,7 +39048,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -38805,6 +39999,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -40814,24 +42032,6 @@
     "group": "Q"
    },
    {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
-    "ifaces": [
-     "IPqzToken"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
     "sel": "0b0425bd",
     "sig": "auditorUA()",
     "name": "auditorUA",
@@ -40843,28 +42043,6 @@
     "names": [],
     "returns": "bytes32 _p0",
     "ifaces": [],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
-    "sel": "c93622ee",
-    "sig": "auditorUAOf(bytes32)",
-    "name": "auditorUAOf",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes32 _p0",
-    "ifaces": [
-     "IPqzToken"
-    ],
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
@@ -41453,6 +42631,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -41474,7 +42671,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -41966,8 +43164,8 @@
     "group": "T"
    },
    {
-    "sel": "bec36771",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "b2dbe53f",
+    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -41976,6 +43174,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -41985,6 +43186,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -41998,8 +43202,8 @@
     "group": "Q"
    },
    {
-    "sel": "c62c8a3a",
-    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "94d32360",
+    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -42007,6 +43211,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42014,6 +43221,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42028,8 +43238,8 @@
     "group": "Q"
    },
    {
-    "sel": "06f77346",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2951762d",
+    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -42038,6 +43248,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42047,6 +43260,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42060,8 +43276,8 @@
     "group": "Q"
    },
    {
-    "sel": "46066652",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "fd98acef",
+    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -42069,6 +43285,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42076,6 +43295,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42090,8 +43312,8 @@
     "group": "Q"
    },
    {
-    "sel": "45285b7a",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "3e3c207f",
+    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -42100,6 +43322,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42109,6 +43334,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42122,8 +43350,8 @@
     "group": "Q"
    },
    {
-    "sel": "8f913be5",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2edeb298",
+    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -42131,6 +43359,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42138,6 +43369,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42152,8 +43386,8 @@
     "group": "Q"
    },
    {
-    "sel": "d099e806",
-    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "f65b4db1",
+    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -42162,6 +43396,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42171,6 +43408,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -42184,8 +43424,8 @@
     "group": "Q"
    },
    {
-    "sel": "a4f6024d",
-    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "4479c18c",
+    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -42193,6 +43433,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -42200,6 +43443,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -43232,7 +44478,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "3a458107",
@@ -43826,7 +45073,7 @@
     "sel": "f6f32d5d",
     "sig": "setAuditorUA(bytes32,uint32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
     "name": "setAuditorUA",
-    "decl": "PqzLayer",
+    "decl": "PqzAuditorLib",
     "kept": false,
     "mut": "nonpayable",
     "guard": "nonReentrant",
@@ -43848,7 +45095,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
    },
    {
     "sel": "095a70d0",
@@ -43894,6 +45143,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -44272,8 +45545,8 @@
     "group": "K"
    },
    {
-    "sel": "50f9be2f",
-    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "422d9eb6",
+    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "transferSingleStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -44281,10 +45554,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -44294,8 +45573,8 @@
     "group": "Q"
    },
    {
-    "sel": "8a2161ba",
-    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32)",
+    "sel": "d70229ff",
+    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes32)",
     "name": "transferStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -44303,10 +45582,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -45783,8 +47068,8 @@
     "group": "R"
    },
    {
-    "sel": "79133165",
-    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "e98154bb",
+    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialPayWithTax",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -45792,6 +47077,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -45799,6 +47087,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -45813,8 +47104,8 @@
     "group": "R"
    },
    {
-    "sel": "d512fa6b",
-    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "21aed76e",
+    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialPayWithTax",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -45823,6 +47114,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -45832,6 +47126,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -45845,8 +47142,8 @@
     "group": "R"
    },
    {
-    "sel": "44df76d2",
-    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "08a51b58",
+    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "taxStatement",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -45854,10 +47151,16 @@
     "guard": "",
     "params": [
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -46021,6 +47324,368 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "96e1fbda",
+    "sig": "enrolAuditorUA(bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
+    "name": "enrolAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditor",
+     "IUARegistry.UASig calldata consent",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditor",
+     "consent",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "c93622ee",
+    "sig": "auditorUAOf(bytes32)",
+    "name": "auditorUAOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -46246,24 +47911,6 @@
     "group": "Q"
    },
    {
-    "sel": "b5e09c0f",
-    "sig": "auditorState()",
-    "name": "auditorState",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [],
-    "names": [],
-    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
-    "ifaces": [
-     "IPqzToken"
-    ],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
     "sel": "0b0425bd",
     "sig": "auditorUA()",
     "name": "auditorUA",
@@ -46275,28 +47922,6 @@
     "names": [],
     "returns": "bytes32 _p0",
     "ifaces": [],
-    "vis": "external",
-    "domain": "pqz",
-    "group": "Q"
-   },
-   {
-    "sel": "c93622ee",
-    "sig": "auditorUAOf(bytes32)",
-    "name": "auditorUAOf",
-    "decl": "PqzLayer",
-    "kept": false,
-    "mut": "view",
-    "guard": "",
-    "params": [
-     "bytes32 entryRef"
-    ],
-    "names": [
-     "entryRef"
-    ],
-    "returns": "bytes32 _p0",
-    "ifaces": [
-     "IPqzToken"
-    ],
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
@@ -46953,6 +48578,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -46974,7 +48618,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -47546,8 +49191,8 @@
     "group": "T"
    },
    {
-    "sel": "bec36771",
-    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "b2dbe53f",
+    "sig": "mtxConfidentialTransfer((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -47556,6 +49201,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47565,6 +49213,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47578,8 +49229,8 @@
     "group": "Q"
    },
    {
-    "sel": "c62c8a3a",
-    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "94d32360",
+    "sig": "mtxConfidentialTransfer((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransfer",
     "decl": "PqzLayer",
     "kept": false,
@@ -47587,6 +49238,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47594,6 +49248,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47608,8 +49265,8 @@
     "group": "Q"
    },
    {
-    "sel": "06f77346",
-    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2951762d",
+    "sig": "mtxConfidentialTransferCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -47618,6 +49275,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47627,6 +49287,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47640,8 +49303,8 @@
     "group": "Q"
    },
    {
-    "sel": "46066652",
-    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "fd98acef",
+    "sig": "mtxConfidentialTransferCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -47649,6 +49312,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47656,6 +49322,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47670,8 +49339,8 @@
     "group": "Q"
    },
    {
-    "sel": "45285b7a",
-    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "3e3c207f",
+    "sig": "mtxConfidentialTransferSingle((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -47680,6 +49349,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47689,6 +49361,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47702,8 +49377,8 @@
     "group": "Q"
    },
    {
-    "sel": "8f913be5",
-    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "2edeb298",
+    "sig": "mtxConfidentialTransferSingle((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingle",
     "decl": "PqzLayer",
     "kept": false,
@@ -47711,6 +49386,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47718,6 +49396,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47732,8 +49413,8 @@
     "group": "Q"
    },
    {
-    "sel": "d099e806",
-    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "f65b4db1",
+    "sig": "mtxConfidentialTransferSingleCompact((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -47742,6 +49423,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47751,6 +49435,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -47764,8 +49451,8 @@
     "group": "Q"
    },
    {
-    "sel": "a4f6024d",
-    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "4479c18c",
+    "sig": "mtxConfidentialTransferSingleCompact((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialTransferSingleCompact",
     "decl": "PqzLayer",
     "kept": false,
@@ -47773,6 +49460,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -47780,6 +49470,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -49137,7 +50830,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -49897,7 +51591,7 @@
     "sel": "f6f32d5d",
     "sig": "setAuditorUA(bytes32,uint32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
     "name": "setAuditorUA",
-    "decl": "PqzLayer",
+    "decl": "PqzAuditorLib",
     "kept": false,
     "mut": "nonpayable",
     "guard": "nonReentrant",
@@ -49919,7 +51613,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
    },
    {
     "sel": "095a70d0",
@@ -49965,6 +51661,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -50467,8 +52187,8 @@
     "group": "K"
    },
    {
-    "sel": "50f9be2f",
-    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "422d9eb6",
+    "sig": "transferSingleStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "transferSingleStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -50476,10 +52196,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzTransferArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -50489,8 +52215,8 @@
     "group": "Q"
    },
    {
-    "sel": "8a2161ba",
-    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32)",
+    "sel": "d70229ff",
+    "sig": "transferStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),bytes32,uint64,uint8,bytes32)",
     "name": "transferStatement",
     "decl": "PqzLayer",
     "kept": false,
@@ -50498,10 +52224,16 @@
     "guard": "",
     "params": [
      "IPqzToken.PqzMultiArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -52284,8 +54016,8 @@
     "group": "R"
    },
    {
-    "sel": "79133165",
-    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "e98154bb",
+    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialPayWithTax",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -52293,6 +54025,9 @@
     "guard": "nonReentrant",
     "params": [
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -52300,6 +54035,9 @@
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -52314,8 +54052,8 @@
     "group": "R"
    },
    {
-    "sel": "d512fa6b",
-    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "sel": "21aed76e",
+    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
     "name": "mtxConfidentialPayWithTax",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -52324,6 +54062,9 @@
     "params": [
      "MetaTxLib.UAEnvelope calldata e",
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes calldata proof",
      "IUARegistry.UASig calldata pqzAuth",
      "bytes calldata accHint",
@@ -52333,6 +54074,9 @@
     "names": [
      "e",
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "proof",
      "pqzAuth",
      "accHint",
@@ -52346,8 +54090,8 @@
     "group": "R"
    },
    {
-    "sel": "44df76d2",
-    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "sel": "08a51b58",
+    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32,uint64,uint8,bytes32)",
     "name": "taxStatement",
     "decl": "PqzTaxLayer",
     "kept": false,
@@ -52355,10 +54099,16 @@
     "guard": "",
     "params": [
      "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 auditorUA",
+     "uint64 auditorKeyVersion",
+     "uint8 auditorCheck",
      "bytes32 binding"
     ],
     "names": [
      "t",
+     "auditorUA",
+     "auditorKeyVersion",
+     "auditorCheck",
      "binding"
     ],
     "returns": "bytes memory _p0",
@@ -52522,6 +54272,368 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "96e1fbda",
+    "sig": "enrolAuditorUA(bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes32)",
+    "name": "enrolAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditor",
+     "IUARegistry.UASig calldata consent",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditor",
+     "consent",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "10677ce6",
+    "sig": "enableAuditor(bytes32,bytes32)",
+    "name": "enableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f42ac68d",
+    "sig": "disableAuditor(bytes32,bytes32)",
+    "name": "disableAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "bc015e3a",
+    "sig": "setUaAuditor(bytes32,bytes32,bytes32)",
+    "name": "setUaAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "977cb6ce",
+    "sig": "setUaAuditorGroup(bytes32,uint32,bytes32)",
+    "name": "setUaAuditorGroup",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 ua",
+     "uint32 group",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "ua",
+     "group",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "af403aaa",
+    "sig": "setGroupAuditor(uint32,bytes32,bytes32)",
+    "name": "setGroupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 group",
+     "bytes32 auditorUA",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "group",
+     "auditorUA",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "b5e09c0f",
+    "sig": "auditorState()",
+    "name": "auditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "c93622ee",
+    "sig": "auditorUAOf(bytes32)",
+    "name": "auditorUAOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "f1b7768d",
+    "sig": "auditorListed(bytes32)",
+    "name": "auditorListed",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool listed, bool shared",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "69e426c5",
+    "sig": "listedAuditor(bytes32)",
+    "name": "listedAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 auditorUA"
+    ],
+    "names": [
+     "auditorUA"
+    ],
+    "returns": "bool enabled, uint64 eta, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e708a17c",
+    "sig": "auditorOf(bytes32)",
+    "name": "auditorOf",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "uint8 level, bytes32 auditorUA, uint64 keyVersion",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "49c64bca",
+    "sig": "uaAuditorState(bytes32)",
+    "name": "uaAuditorState",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua"
+    ],
+    "names": [
+     "ua"
+    ],
+    "returns": "bytes32 auditorUA, uint32 group",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "43ab370d",
+    "sig": "groupAuditor(uint32)",
+    "name": "groupAuditor",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 group"
+    ],
+    "names": [
+     "group"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "7047e0d0",
+    "sig": "entryAuditorUA(bytes32)",
+    "name": "entryAuditorUA",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bytes32 auditorUA",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "e6da7769",
+    "sig": "entryAuditorMeta(bytes32)",
+    "name": "entryAuditorMeta",
+    "decl": "PqzAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool shared, uint8 auditorCheck, uint32 epoch",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzAuditorLib"
    }
   ]
  },
@@ -52768,6 +54880,7 @@
   "ZetherAuditorLib": "src/zether/ZetherAuditorLib.sol",
   "IPqzPoolTax": "src/pqz/pool/IPqzPoolTax.sol",
   "PqzPoolPayWithTax": "src/pqz/pool/PqzPoolTypes.sol",
-  "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol"
+  "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzAuditorLib": "src/pqz/PqzAuditorLib.sol"
  }
 }

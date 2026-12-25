@@ -95,25 +95,34 @@ abstract contract ConfTaxSuite is Test {
 
     // ------------------------------------------------------------------ the bits (PTX-0008, CTR-GOV-0035, CTR-GOV-0036)
 
-    /// Bit 34 is contract-only and an `msig` UA counts; a single-key UA and an EOA do not. Bit 33 takes any holder.
-    function test_bit34_msigGrant() public {
-        bytes32 ms = _msig("34");
-        _grantTo(ACCOUNT, ms);
-        assertTrue(_gov().hasRole(ACCOUNT, ms), "an msig UA holds bit 34");
-        bytes32 h = nid(address(new Holder()));
-        _grantTo(ACCOUNT, h);
-        assertTrue(_gov().hasRole(ACCOUNT, h), "a contract holds bit 34");
-        bytes32[2] memory no = [_s.p[0], nid(address(0xE0A))];
+    function _level(uint8 l) internal {
         bytes32 c = _word();
-        for (uint256 i; i < 2; ++i) {
-            vm.prank(_s.admin);
-            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, no[i]));
-            _gov().grantRole(ACCOUNT, no[i], c);
-            _grantTo(FEE_MIN, no[i]);
-            assertTrue(_gov().hasRole(FEE_MIN, no[i]), "bit 33: any holder");
-        }
-        assertFalse(_gov().hasRole(FEE_MIN, nid(_s.issuer)), "bit 33 is not in the _s.issuer seat");
+        vm.prank(_s.admin);
+        _gov().setRoleHolderLevel(l, c);
+    }
+
+    /// Bit 34 follows the role-holder level (CTR-GOV-0038) as bit 33 does: at 0 an EOA, a single-key UA, an `msig` UA and a
+    /// contract hold it, at 1 the last two, at 2 the contract. None of the two is in the issuer seat.
+    function test_bit34_msigGrant() public {
+        bytes32[4] memory ids = [nid(address(0xE0A)), _s.p[0], _msig("34"), nid(address(new Holder()))];
+        assertFalse(_gov().hasRole(FEE_MIN, nid(_s.issuer)), "bit 33 is not in the issuer seat");
         assertFalse(_gov().hasRole(ACCOUNT, nid(_s.issuer)), "nor bit 34");
+        for (uint8 l; l < 3; ++l) {
+            if (l != 0) _level(l);
+            for (uint8 b = FEE_MIN; b <= ACCOUNT; ++b) {
+                for (uint256 i; i < 4; ++i) {
+                    if (l != 0 && i <= l) {
+                        bytes32 c = _word();
+                        vm.prank(_s.admin);
+                        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, b, ids[i]));
+                        _gov().grantRole(b, ids[i], c);
+                    } else {
+                        _grantTo(b, ids[i]);
+                    }
+                    assertTrue(_gov().hasRole(b, ids[i]), "a holder of level 0 keeps the bit");
+                }
+            }
+        }
     }
 
     /// Bits 33 and 34 are features of this kind and of no kind outside 10 to 13.
@@ -943,16 +952,20 @@ abstract contract ConfTaxSuite is Test {
         _grantTo(FEE_MIN, nid(h));
         _grantTo(TAX, nid(h));
         _mapRefused(abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(h)), h, _s.p[0], _s.p[3]);
-        // an EOA is refused at the grant, so it never holds the bit
-        vm.prank(_s.admin);
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, nid(address(0xE0A))));
-        _gov().grantRole(ACCOUNT, nid(address(0xE0A)), c);
         _mapRefused(
             abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(address(0xE0A))),
             address(0xE0A),
             _s.p[0],
             _s.p[3]
         );
+        // an EOA holds the bit at level 0 and still acts after a raise; the grant itself is then refused
+        _grantTo(ACCOUNT, nid(address(0xE0A)));
+        _level(2);
+        vm.prank(address(0xE0A));
+        _t().setTaxAccountOf(_s.p[0], _s.p[3], c);
+        vm.prank(_s.admin);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, nid(address(0xE0A))));
+        _gov().grantRole(ACCOUNT, nid(address(0xE0A)), c);
         _map(_s.p[0], _s.p[3]); // control: a contract holder, and an `msig` UA (`test_bit34_msigGrant`)
         vm.prank(mapHolder);
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(0)));

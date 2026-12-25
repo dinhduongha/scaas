@@ -9,6 +9,11 @@ import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UACall} from "../ua/UACall.sol";
+import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3h, T59 (spec 2026-11-06-pqz-proof-path §3, §11.1; CTR-PQZ-0034 draft): every own debit's blob ends `… ‖ P(v_f) ‖ ownTag ‖
 /// kv(8·n) ‖ u8(n)` (C5, R2), `rOf` the one reader of the tail, `memoHash = keccak256(memo ‖ ownTag)` (C3). The PQZ precompile is
@@ -197,8 +202,10 @@ contract PqzOwnTagTest is PqzFixture {
             tok.mtxConfidentialTransferSingle(_op1(alice, bob, 1, true, TAG, 5), PROOF, _pqAuth(), "", noVerdict());
         _rotate(aud, 1, _pk(36));
         _shield(alice, 3);
-        bytes32 r1 =
-            tok.mtxConfidentialTransferSingle(_op1(alice, bob, 2, true, TAG, 6), PROOF, _pqAuth(), "", noVerdict());
+        // the payment names the auditor's new key version (ABS-0002)
+        bytes32 r1 = tok.mtxConfidentialTransferSingle(
+            _op1(alice, bob, 2, true, TAG, 6), aud, 1, 0, PROOF, _pqAuth(), "", noVerdict()
+        );
         (, uint64[] memory k0,) = _tail(tok.pqzEntryBlob(r0));
         (, uint64[] memory k1,) = _tail(tok.pqzEntryBlob(r1));
         assertEq(abi.encode(k0), abi.encode(_kv2(0, 0)), "before the rotation");

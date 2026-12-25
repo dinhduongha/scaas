@@ -78,6 +78,9 @@ ORDER += ["M4", "M5", "M6", "M8"]  # the msig plan: M2 to M4, M5, M6, M7 and M8
 ORDER += ["PD0", "PD1"]  # Part PD
 ORDER += ["RV"]  # the fixes of the pre-merge review of pqz-opening-debits
 ORDER += ["PC6", "PC6b", "PC6c"]  # Tasks PC1 to PC6
+ORDER += ["RH1"]  # the role-holder level (plan 2026-12-24-role-holder-level)
+ORDER += ["ABS1"]  # the auditor the sender names, PQZ (plan 2026-12-24-auditor-by-sender Task 1)
+ORDER += ["RV2"]  # the fixes of the pre-merge review of pqz-tax-contract
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -285,7 +285,9 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
-    // the Zether token's auditor list (ABS-0003 to ABS-0006), no SDK entry point yet (`surface::PLANNED`)
+    // CTR-GOV-0038: the router's role-holder level, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxSetRoleHolderLevel", &["gov_router"]),
+    // the auditor list (ABS-0003 to ABS-0006), measured on a Zether token, no SDK entry point yet (`surface::PLANNED`)
     ("mtxDisableAuditor", &["gov_router"]),
     ("mtxEnableAuditor", &["gov_router"]),
     ("mtxEnrolAuditorKey", &["gov_router"]),
@@ -320,6 +322,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     // (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["zether"]),
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
+    ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -368,6 +372,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxEnableAuditor",
     "mtxEnableFeature",
     "mtxEnrolAuditorKey",
+    "mtxEnrolAuditorUA",
     "mtxExecute",
     "mtxExecuteRate",
     "mtxExecuteTransfer",
@@ -425,8 +430,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetExchangeTarget",
     "mtxSetFeeSplit",
     "mtxSetGrant",
-    "mtxSetGuardian",
     "mtxSetGroupAuditor",
+    "mtxSetGuardian",
     "mtxSetKycProvider",
     "mtxSetListedOnly",
     "mtxSetMandate",
@@ -435,6 +440,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetMaxWrapSupply",
     "mtxSetPayee",
     "mtxSetProofStore",
+    "mtxSetRoleHolderLevel",
     "mtxSetRollOverMode",
     "mtxSetTaxAccountOf",
     "mtxSetTaxRate",

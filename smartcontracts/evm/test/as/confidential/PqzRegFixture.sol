@@ -42,12 +42,16 @@ import {NormalPqzRegulatedToken} from "../../../src/regulated/NormalPqzRegulated
 import {WrappedPqzRegulatedToken} from "../../../src/regulated/WrappedPqzRegulatedToken.sol";
 import {ComplianceRegistry} from "../../../src/regulated/ComplianceRegistry.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed, T_NAMED} from "../../pqz/helpers/PqzNamed.sol";
 
 /// The signed PQZ entries alone (no overload), so `abi.encodeCall` can name each.
 interface IPqzSigned {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -57,6 +61,9 @@ interface IPqzSigned {
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -66,6 +73,9 @@ interface IPqzSigned {
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -75,6 +85,9 @@ interface IPqzSigned {
     function mtxConfidentialTransferSingleCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
@@ -347,20 +360,52 @@ abstract contract PqzRegFixture is PqzNamedBase {
             IPqzToken.PqzMultiArgs memory m = _multi(k == 1, _two(), ben, shieldIn, 70 + k);
             return k == 0
                 ? abi.encodeWithSelector(
-                    IPqzToken.mtxConfidentialTransfer.selector, m, PROOF, _pqAuth(), bytes(""), noVerdict()
+                    IPqzToken.mtxConfidentialTransfer.selector,
+                    m,
+                    PqzNamed.aud(address(tok), m),
+                    0,
+                    0,
+                    PROOF,
+                    _pqAuth(),
+                    bytes(""),
+                    noVerdict()
                 )
                 : abi.encodeWithSelector(
-                    IPqzToken.mtxConfidentialTransferCompact.selector, m, PROOF, _pqAuth(), bytes(""), noVerdict()
+                    IPqzToken.mtxConfidentialTransferCompact.selector,
+                    m,
+                    PqzNamed.aud(address(tok), m),
+                    0,
+                    0,
+                    PROOF,
+                    _pqAuth(),
+                    bytes(""),
+                    noVerdict()
                 );
         }
         if (k < 4) {
             IPqzToken.PqzTransferArgs memory t = _single(k == 3, bob, ben, shieldIn, 70 + k);
             return k == 2
                 ? abi.encodeWithSelector(
-                    IPqzToken.mtxConfidentialTransferSingle.selector, t, PROOF, _pqAuth(), bytes(""), noVerdict()
+                    IPqzToken.mtxConfidentialTransferSingle.selector,
+                    t,
+                    PqzNamed.aud(address(tok), t),
+                    0,
+                    0,
+                    PROOF,
+                    _pqAuth(),
+                    bytes(""),
+                    noVerdict()
                 )
                 : abi.encodeWithSelector(
-                    IPqzToken.mtxConfidentialTransferSingleCompact.selector, t, PROOF, _pqAuth(), bytes(""), noVerdict()
+                    IPqzToken.mtxConfidentialTransferSingleCompact.selector,
+                    t,
+                    PqzNamed.aud(address(tok), t),
+                    0,
+                    0,
+                    PROOF,
+                    _pqAuth(),
+                    bytes(""),
+                    noVerdict()
                 );
         }
         return abi.encodeWithSelector(
@@ -405,12 +450,12 @@ abstract contract PqzRegFixture is PqzNamedBase {
     function _signedCall(uint256 k, MetaTxLib.UAEnvelope memory u, bool bad) internal view returns (bytes memory) {
         if (k < 2) {
             IPqzToken.PqzMultiArgs memory m = _multi(k == 1, _two(), 0, 0, 80 + k);
-            string memory mm = _msgOf(u, _argMsg(multiJson(m), "", PROOF, ""));
+            string memory mm = _msgOf(u, _argMsg(multiJson(m), PqzNamed.json(PqzNamed.aud(address(tok), m)), PROOF, ""));
             IUARegistry.UASig memory s = _sig(
                 typedDigest(
                     address(tok),
                     k == 1 ? "UAPqzTransferCompact" : "UAPqzTransfer",
-                    _argFields(true, "PqzMultiArgs", ""),
+                    _argFields(true, "PqzMultiArgs", T_NAMED),
                     string.concat(",", T_LEG, ",", T_MULTI),
                     mm
                 ),
@@ -418,18 +463,23 @@ abstract contract PqzRegFixture is PqzNamedBase {
             );
             return k == 1
                 ? abi.encodeCall(
-                    IPqzSigned.mtxConfidentialTransferCompact, (u, m, PROOF, _pqAuth(), "", s, noVerdict())
+                    IPqzSigned.mtxConfidentialTransferCompact,
+                    (u, m, PqzNamed.aud(address(tok), m), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
                 )
-                : abi.encodeCall(IPqzSigned.mtxConfidentialTransfer, (u, m, PROOF, _pqAuth(), "", s, noVerdict()));
+                : abi.encodeCall(
+                    IPqzSigned.mtxConfidentialTransfer,
+                    (u, m, PqzNamed.aud(address(tok), m), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
+                );
         }
         if (k < 4) {
             IPqzToken.PqzTransferArgs memory t = _single(k == 3, bob, 0, 0, 80 + k);
-            string memory mt = _msgOf(u, _argMsg(transferJson(t), "", PROOF, ""));
+            string memory mt =
+                _msgOf(u, _argMsg(transferJson(t), PqzNamed.json(PqzNamed.aud(address(tok), t)), PROOF, ""));
             IUARegistry.UASig memory s = _sig(
                 typedDigest(
                     address(tok),
                     k == 3 ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
-                    _argFields(true, "PqzTransferArgs", ""),
+                    _argFields(true, "PqzTransferArgs", T_NAMED),
                     string.concat(",", T_TRANSFER),
                     mt
                 ),
@@ -437,9 +487,13 @@ abstract contract PqzRegFixture is PqzNamedBase {
             );
             return k == 3
                 ? abi.encodeCall(
-                    IPqzSigned.mtxConfidentialTransferSingleCompact, (u, t, PROOF, _pqAuth(), "", s, noVerdict())
+                    IPqzSigned.mtxConfidentialTransferSingleCompact,
+                    (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
                 )
-                : abi.encodeCall(IPqzSigned.mtxConfidentialTransferSingle, (u, t, PROOF, _pqAuth(), "", s, noVerdict()));
+                : abi.encodeCall(
+                    IPqzSigned.mtxConfidentialTransferSingle,
+                    (u, t, PqzNamed.aud(address(tok), t), 0, 0, PROOF, _pqAuth(), "", s, noVerdict())
+                );
         }
         IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 84);
         IPqzToken.Payout memory p = IPqzToken.Payout(5, MetaTxLib.pad(address(0xD00D)));

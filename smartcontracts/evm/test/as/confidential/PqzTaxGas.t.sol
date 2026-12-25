@@ -14,6 +14,12 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzTaxLib} from "../../../src/pqz/PqzTaxLib.sol";
 import {deployKindModules} from "../../../script/KindModules.sol";
 import {regArgs} from "../../helpers/Catalogue.sol";
+import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// @notice PTX-0041, the spec's §8: the taxed payment as a relayed full transaction (`mtxExecute`, an ECDSA envelope, outer fee 0,
 ///         the buyer's `mldsa65` authorization), regular and state gas apart, per form `(S, F, A)` with its envelopes or its
@@ -40,22 +46,24 @@ contract PqzTaxGasTest is PqzTaxFixture {
         return false;
     }
 
+    /// @dev ABS-0001, ABS-0010: the three signed words, their checks and the copies into the linked libraries, regular +6,144 to
+    ///      +15,897 (S0F0A0 7,667,434 -> 7,675,583, S0F1A1 with both envelopes 9,523,546 -> 9,539,443); state unmoved.
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_667_434, 22_200_300);
-        r[1] = Row(false, false, true, 0, 7_965_856, 22_494_060);
-        r[2] = Row(false, false, true, 1, 8_001_475, 25_076_700);
-        r[3] = Row(false, false, true, 2, 8_036_815, 27_659_340);
-        r[4] = Row(false, true, false, 0, 8_368_444, 43_152_120);
-        r[5] = Row(false, true, true, 0, 9_437_528, 43_598_880);
-        r[6] = Row(false, true, true, 1, 9_476_268, 46_181_520);
-        r[7] = Row(false, true, true, 2, 9_523_546, 48_764_160);
-        r[8] = Row(true, false, false, 0, 7_234_456, 47_512_620);
-        r[9] = Row(true, false, true, 0, 7_402_392, 50_327_820);
-        r[10] = Row(true, false, true, 1, 7_408_536, 50_450_220);
-        r[11] = Row(true, true, false, 0, 9_474_968, 70_985_880);
-        r[12] = Row(true, true, true, 0, 9_776_024, 76_475_520);
-        r[13] = Row(true, true, true, 1, 9_782_168, 76_597_920);
+        r[0] = Row(false, false, false, 0, 7_675_583, 22_200_300);
+        r[1] = Row(false, false, true, 0, 7_978_161, 22_494_060);
+        r[2] = Row(false, false, true, 1, 8_013_841, 25_076_700);
+        r[3] = Row(false, false, true, 2, 8_049_276, 27_659_340);
+        r[4] = Row(false, true, false, 0, 8_380_106, 43_152_120);
+        r[5] = Row(false, true, true, 0, 9_453_251, 43_598_880);
+        r[6] = Row(false, true, true, 1, 9_492_101, 46_181_520);
+        r[7] = Row(false, true, true, 2, 9_539_443, 48_764_160);
+        r[8] = Row(true, false, false, 0, 7_240_600, 47_512_620);
+        r[9] = Row(true, false, true, 0, 7_408_536, 50_327_820);
+        r[10] = Row(true, false, true, 1, 7_414_680, 50_450_220);
+        r[11] = Row(true, true, false, 0, 9_481_112, 70_985_880);
+        r[12] = Row(true, true, true, 0, 9_782_168, 76_475_520);
+        r[13] = Row(true, true, true, 1, 9_788_312, 76_597_920);
     }
 
     /// The registry-key token's forms.
@@ -111,7 +119,10 @@ contract PqzTaxGasTest is PqzTaxFixture {
             y.proofSystemId = PqzSet.PQZL_TAX_SPLIT_ID;
             v = _sign(tok, VKEY, y);
         }
-        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, proof, _sigBytes(), "", v));
+        m.data = abi.encodeCall(
+            IPqzTaxedPayment.mtxConfidentialPayWithTax,
+            (t, PqzNamed.aud(address(tok), t), 0, 0, proof, _sigBytes(), "", v)
+        );
         bytes memory call = abi.encodeCall(tok.mtxExecute, (m, _uaSig(ecdsa(PK, tok.mtxDigest(m)))));
         vm.clearMockedCalls();
         if (!x.s && x.env != 0) _envelopes(t, true, x.env == 2); // the registry's records only

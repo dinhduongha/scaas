@@ -9,7 +9,7 @@
 use super::super::ReaderKeys;
 use super::{may_credit, Debit, GroupRecord, GroupWrite, PqzKeyHandle, Refused, NOT_CHECKED};
 use crate::facade::pqz::opening::{self, Proven, Sender};
-use crate::facade::pqz::{Draw, Header, Mode};
+use crate::facade::pqz::{Draw, Header, Mode, NamedAuditor};
 use crate::wallet::Error;
 use pqz_ffi::stmt::Word;
 
@@ -86,9 +86,14 @@ pub struct ProvenDebit {
     pub(super) handle: [u8; 32],
     op: u8,
     pub(super) shown: DebitShown,
+    auditor: NamedAuditor,
     proven: Proven,
 }
 impl ProvenDebit {
+    /// The auditor the debit names (ABS-0001): the reader of the auditor's copy at its record's version, all 0 without one.
+    pub fn auditor(&self) -> &NamedAuditor {
+        &self.auditor
+    }
     pub fn op(&self) -> u8 {
         self.op
     }
@@ -121,6 +126,15 @@ impl core::fmt::Debug for ProvenDebit {
             .field("p", &self.shown.p)
             .finish_non_exhaustive()
     }
+}
+
+/// What a debit with `auditor`'s copy names: its UA at its record's version, the check flag 0.
+pub(super) fn named(auditor: Option<&ReaderKeys>) -> NamedAuditor {
+    auditor.map_or_else(NamedAuditor::default, |a| NamedAuditor {
+        ua: a.ua(),
+        key_version: a.version(),
+        check: 0,
+    })
 }
 
 impl PqzKeyHandle {
@@ -258,9 +272,10 @@ impl PqzKeyHandle {
             },
             None => Action::Refresh,
         };
-        Ok(self.proven(2, d, terms, p, action, proven))
+        Ok(self.proven(2, d, terms, p, action, NamedAuditor::default(), proven))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn proven(
         &self,
         op: u8,
@@ -268,6 +283,7 @@ impl PqzKeyHandle {
         terms: &DebitTerms,
         p: u64,
         action: Action,
+        auditor: NamedAuditor,
         proven: Proven,
     ) -> ProvenDebit {
         ProvenDebit {
@@ -280,6 +296,7 @@ impl PqzKeyHandle {
                 shield_in: d.shield_in,
                 action,
             },
+            auditor,
             proven,
         }
     }
@@ -348,7 +365,8 @@ impl PqzKeyHandle {
             mode,
             auditor_ua: auditor.map(ReaderKeys::ua),
         };
-        Ok(self.proven(1, d, terms, p, action, proven))
+        let named = named(auditor);
+        Ok(self.proven(1, d, terms, p, action, named, proven))
     }
 }
 

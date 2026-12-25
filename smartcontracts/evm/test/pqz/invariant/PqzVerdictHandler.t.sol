@@ -13,6 +13,10 @@ import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "../helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Group 3f, T49 (PQZ verifier mode spec §14): the handler of invariants I1-I6. Two tokens from the same state: `pre`
 /// (PRECOMPILE, the precompile mocked to accept) and `off` (OFFCHAIN, this handler its owner; the factory's notice period 0, so a
@@ -91,7 +95,9 @@ contract PqzVerdictHandler is PqzOffchainBase {
             IPqzToken.PqzTransferArgs memory a = _ts(_payload(p, 0, alice, bob, bytes32(0), _out(seed, false), ""));
             st = t.transferSingleStatement(a, 0);
             if (withVerdict) sv = _sign(t, keyNow, _verdict(t, st, VPROOF));
-            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, VPROOF, _pqAuth(), "", sv));
+            cd = abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, VPROOF, _pqAuth(), "", sv)
+            );
         } else if (kind == 1) {
             bytes32[] memory legs = new bytes32[](2);
             (legs[0], legs[1]) = (bob, carol);
@@ -99,7 +105,7 @@ contract PqzVerdictHandler is PqzOffchainBase {
                 _ms(_mpayload(p, 0, alice, bytes32(0), legs, _blob(seed, _outLen(2, false)), ""));
             st = t.transferStatement(m, 0);
             if (withVerdict) sv = _sign(t, keyNow, _verdict(t, st, VPROOF));
-            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, VPROOF, _pqAuth(), "", sv));
+            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, VPROOF, _pqAuth(), "", sv));
         } else {
             (uint256 amt, bytes32 rcp) = kind == 2 ? (uint256(1), bytes32(uint256(0xD00D))) : (uint256(0), bytes32(0));
             IPqzToken.PqzBurnArgs memory b = _bs(
@@ -118,13 +124,15 @@ contract PqzVerdictHandler is PqzOffchainBase {
         bytes memory other = hex"c0df";
         if (kind == 0) {
             IPqzToken.PqzTransferArgs memory a = _ts(_payload(p, 0, alice, bob, bytes32(0), _out(seed, false), ""));
-            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, other, _pqAuth(), "", sv));
+            cd = abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, other, _pqAuth(), "", sv)
+            );
         } else if (kind == 1) {
             bytes32[] memory legs = new bytes32[](2);
             (legs[0], legs[1]) = (bob, carol);
             IPqzToken.PqzMultiArgs memory m =
                 _ms(_mpayload(p, 0, alice, bytes32(0), legs, _blob(seed, _outLen(2, false)), ""));
-            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, other, _pqAuth(), "", sv));
+            cd = abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, other, _pqAuth(), "", sv));
         } else {
             (uint256 amt, bytes32 rcp) = kind == 2 ? (uint256(1), bytes32(uint256(0xD00D))) : (uint256(0), bytes32(0));
             IPqzToken.PqzBurnArgs memory b = _bs(

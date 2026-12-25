@@ -248,7 +248,7 @@ contract OperatorTransferTest is RegFixture {
         }
     }
 
-    /// Bit 21 `MODERATE` keeps its name and its contract-only rule and has no body (owner 2026-11-05): a contract holding
+    /// Bit 21 `MODERATE` keeps its name and its role and has no body (owner 2026-11-05): a contract holding
     /// bit 21 moves nothing through `operatorTransfer` (bit 22's), and no `moderatedTransfer` entry exists.
     function test_moderateHasNoBody() public {
         address mod = address(new Holder());

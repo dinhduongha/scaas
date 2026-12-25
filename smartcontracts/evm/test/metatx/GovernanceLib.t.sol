@@ -109,11 +109,11 @@ contract GovernanceLibTest is Test {
         h.init(TokenStore.KIND_NORMAL, 0, 0, bytes32(0), r);
     }
 
-    function test_rateAdminMustBeAContract() public {
+    function test_rateAdminAnyHolderAtInit() public {
         GovernanceLib.Roles memory r;
         r.rateAdmin = nid(address(0xEE));
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), address(0xEE)));
-        h.init(TokenStore.KIND_WRAPPED, RATE, RATE, bytes32(0), r); // no owner: locked, so the holder survives (B-06)
+        h.init(TokenStore.KIND_WRAPPED, RATE, RATE, bytes32(0), r); // level 0 at creation (CTR-GOV-0038): an EOA holds it
+        assertTrue(h.hasRole(3, r.rateAdmin));
         r.rateAdmin = nid(address(new Puller()));
         h.init(TokenStore.KIND_WRAPPED, RATE, RATE, bytes32(0), r); // no owner: locked, so the holder survives (B-06)
         assertTrue(h.hasRole(3, r.rateAdmin));
@@ -303,8 +303,15 @@ contract GovernanceLibTest is Test {
     function test_ownerGrantRateAdminToEoaRefused() public {
         h.init(TokenStore.KIND_WRAPPED, RATE, 0, nid(ownerA), none);
         address eoa = address(0xEE);
+        for (uint8 l = 1; l < 3; ++l) {
+            h.setLevel(l);
+            vm.prank(ownerA);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), eoa));
+            h.grantRole(3, nid(eoa));
+        }
+        h.setLevel(0);
         vm.prank(ownerA);
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), eoa));
-        h.grantRole(3, nid(eoa));
+        h.grantRole(3, nid(eoa)); // level 0
+        assertTrue(h.hasRole(3, nid(eoa)));
     }
 }

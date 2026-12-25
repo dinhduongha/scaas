@@ -17,6 +17,10 @@ import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice The measurement of `REST` and `REST_FLOOR` (CTR-PQZ-0028's Change of 2026-12-16 (2), ruling R1, controller calls
 ///         T24c-1 (1), (3) and T24c-2)
@@ -242,8 +246,14 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
             _sign(t, VKEY, _verdict(t, t.transferSingleStatement(a, _b(address(t))), proof));
         if (kindSig != 0) sv.sig.signature = new bytes(kindSig);
         bytes memory data = compact
-            ? abi.encodeCall(IPqzToken.mtxConfidentialTransferSingleCompact, (a, proof, _pqAuth(), "", sv))
-            : abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, _pqAuth(), "", sv));
+            ? abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingleCompact,
+                (a, PqzNamed.aud(address(t), a), 0, 0, proof, _pqAuth(), "", sv)
+            )
+            : abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferSingle,
+                (a, PqzNamed.aud(address(t), a), 0, 0, proof, _pqAuth(), "", sv)
+            );
         _relayed(
             address(t),
             data,
@@ -269,8 +279,13 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         IPqzToken.PqzSignedVerdict memory sv =
             _sign(t, VKEY, _verdict(t, t.transferStatement(m, _b(address(t))), proof));
         bytes memory data = compact
-            ? abi.encodeCall(IPqzToken.mtxConfidentialTransferCompact, (m, proof, _pqAuth(), "", sv))
-            : abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, proof, _pqAuth(), "", sv));
+            ? abi.encodeCall(
+                IPqzToken.mtxConfidentialTransferCompact,
+                (m, PqzNamed.aud(address(t), m), 0, 0, proof, _pqAuth(), "", sv)
+            )
+            : abi.encodeCall(
+                IPqzToken.mtxConfidentialTransfer, (m, PqzNamed.aud(address(t), m), 0, 0, proof, _pqAuth(), "", sv)
+            );
         _relayed(
             address(t),
             data,

@@ -387,8 +387,9 @@ pub const COMMANDS: &[&str] = &[
 ///   `ptr(160) ‖ proven(8) ‖ added(8)`), the holder's; `keyVersions`: the registry's `pqzVersions[ua]` (slot 17,
 ///   `keccak256(ua ‖ 17)`: `latest(64) ‖ current(64) ‖ listed(8)`); `keyVersion` the `v` read;
 /// - `psid`: slot 2; `auditorMode`: slot 0 (`pqz(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ pqzVerifyMode(8) ‖ proofStore(8) ‖
-///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32)`); `auditorUA`: slot 7, an earlier epoch's `auditorUAs[e]` slot 25
-///   (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043);
+///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32) ‖ auditorList(8)`); `auditorUA`: slot 7, an earlier epoch's
+///   `auditorUAs[e]` slot 25 (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043), the contract's
+///   `entryAuditorMeta` (ABS-0008): `epoch(32) ‖ auditorCheck(8) ‖ shared(8)`;
 ///   `entryPtr`: `entryPtr[entryRef]` (slot 9); `memo`: the bytes of `memos[entryRef]` (slot 10).
 pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
@@ -899,22 +900,48 @@ pub fn unwrap_envelope(binding: &Word, underlying: &[u8; 20], min_out: u64) -> W
     }
 }
 
+/// The auditor a payment names (ABS-0001): its UA, its key version (the one the statement's `pk_a` is) and the check flag. The
+/// default, all 0, is what a debit without the auditor's copy signs, and a burn, a refresh and a pool deposit always.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NamedAuditor {
+    pub ua: Word,
+    pub key_version: u64,
+    pub check: u8,
+}
+
 /// The typed `PqzAuth` message of a debit statement (`PqzCore.authDigest`; plan T16): `op` and the 20 header words by name,
 /// `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)` (ARCH-POS-0033: signed after proving, the one signature
-/// binds the proof the token hashes from calldata); signed by the holder under `zether-auth` in the token's domain (the
-/// header's chainId, token, chainUid). `Argument`: a statement shorter than its header or an `op` other than 1, 2, 7.
-pub fn pqz_auth_message(op: u8, stmt: &[u8], proof: &[u8]) -> Result<Value> {
+/// binds the proof the token hashes from calldata), then the payment's named `auditor` (ABS-0001); signed by the holder under
+/// `zether-auth` in the token's domain (the header's chainId, token, chainUid). `Argument`: a statement shorter than its header,
+/// an `op` other than 1, 2, 7, or an auditor named without its copy (the token's `AuditorForbidden`).
+pub fn pqz_auth_message(
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
-    auth_message(op, stmt, 640, proof)
+    auth_message(op, stmt, 640, proof, auditor)
 }
 
 /// The typed `PqzTaxAuth` message of a taxed statement (PTX-0032): [`pqz_auth_message`]'s fields, the rule block's twelve words by
 /// name, the class, and `bodyHash` over the statement after header and block.
-pub(crate) fn pqz_tax_auth_message(stmt: &[u8], tax_class: u8, proof: &[u8]) -> Result<Value> {
+pub(crate) fn pqz_tax_auth_message(
+    stmt: &[u8],
+    tax_class: u8,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     let head = 640 + pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
-    let mut m = auth_message(pqz_ffi::stmt::tax::OP_TRANSFER_TAX, stmt, head, proof)?;
+    let mut m = auth_message(
+        pqz_ffi::stmt::tax::OP_TRANSFER_TAX,
+        stmt,
+        head,
+        proof,
+        auditor,
+    )?;
     let words = stmt.get(640..head).ok_or(Error::Argument)?.as_chunks().0;
     let o = m.as_object_mut().ok_or(Error::InternalFault)?;
     for (i, (name, w)) in TAX_BLOCK_NAMES.iter().zip(words).enumerate() {
@@ -945,8 +972,14 @@ const TAX_BLOCK_NAMES: [&str; 12] = [
     "envHash",
 ];
 
-/// The header's words by name; `bodyHash` over the statement from byte `body_at`.
-fn auth_message(op: u8, stmt: &[u8], body_at: usize, proof: &[u8]) -> Result<Value> {
+/// The header's words by name; `bodyHash` over the statement from byte `body_at`; the named `auditor`.
+fn auth_message(
+    op: u8,
+    stmt: &[u8],
+    body_at: usize,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     let body = stmt.get(body_at..).ok_or(Error::Argument)?;
     let words: Vec<Word> = stmt
         .get(..640)
@@ -958,12 +991,17 @@ fn auth_message(op: u8, stmt: &[u8], body_at: usize, proof: &[u8]) -> Result<Val
     let n = |i: usize| crate::wallet::u256_to_dec(&w(i));
     let a = |i: usize| to_hex(w(i).get(12..).unwrap_or_default());
     let x = |i: usize| to_hex(&w(i));
+    let auditor_on = w(14).iter().any(|b| *b != 0);
+    if !auditor_on && *auditor != NamedAuditor::default() {
+        return Err(Error::Argument);
+    }
     Ok(
         json!({"op": op, "opTag": x(0), "psid": x(1), "chainId": n(2), "token": a(3), "registry": a(4), "from": x(5),
         "to": x(6), "beneficiary": x(7), "fee": n(8), "amount": n(9), "recipient": x(10), "sendCounter": n(11), "p": n(12),
-        "validUntilBlock": n(13), "auditorOn": w(14).iter().any(|b| *b != 0), "shieldIn": n(15), "chainUid": x(16),
+        "validUntilBlock": n(13), "auditorOn": auditor_on, "shieldIn": n(15), "chainUid": x(16),
         "binding": x(17), "salt": n(18), "memoHash": x(19), "bodyHash": to_hex(&crate::keccak256(body)),
-        "proofHash": to_hex(&crate::keccak256(proof))}),
+        "proofHash": to_hex(&crate::keccak256(proof)), "auditorUA": to_hex(&auditor.ua),
+        "auditorKeyVersion": auditor.key_version.to_string(), "auditorCheck": auditor.check}),
     )
 }
 
@@ -1409,9 +1447,9 @@ pub(crate) struct TokenModes {
 }
 
 impl TokenModes {
-    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorEpoch` is set.
+    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorList` is set.
     pub(crate) fn of(slot0: &Word) -> Result<Self> {
-        only_low(slot0, 30)?;
+        only_low(slot0, 31)?;
         let flag = |at| match lo_u64(slot0, at, 1)? {
             0 => Ok(false),
             1 => Ok(true),
@@ -1426,8 +1464,10 @@ impl TokenModes {
 }
 
 /// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
-/// `auditorEpoch`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
-/// `entryAuditorEpoch` (the word of `entryAuditorEpoch[entryRef]`, 0 when absent) at most the token's `auditorEpoch`, then
+/// `auditorList`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
+/// `entryAuditorEpoch` (the word of `entryAuditorMeta[entryRef]`, 0 when absent; ABS-0008: `epoch(32) ‖ auditorCheck(8) ‖
+/// shared(8)`, `shared` set exactly on a token with `auditorList`, so an entry of a listed auditor is refused here) with an
+/// epoch at most the token's `auditorEpoch`, then
 /// `auditorUA` read at `auditorUASlot`, which must be that epoch's slot (7 for the current epoch, `auditorUAs[epoch]` at 25
 /// otherwise), and `keyVersion` the auditor's version in the entry's tail (`kv_a`). Public data: no key is used.
 fn auditor(f: &Fields<'_>, e: &Entry) -> Result<Word> {
@@ -1445,10 +1485,14 @@ fn auditor(f: &Fields<'_>, e: &Entry) -> Result<Word> {
 /// same way. The proven path (no-oracle §4.14.4) resolves each audited credit's and the own debit's auditor by it (Fable C1).
 fn entry_auditor(f: &Fields<'_>) -> Result<Word> {
     let ew = f.word("entryAuditorEpoch")?;
-    only_low(&ew, 4)?;
+    only_low(&ew, 6)?;
+    if lo_u64(&ew, 4, 1)? > 2 || lo_u64(&ew, 5, 1)? != lo_u64(&f.word("auditorMode")?, 30, 1)? {
+        return Err(Error::Argument);
+    }
     auditor_at(f, lo_u64(&ew, 0, 4)?)
 }
 
+/// The shared auditor of epoch `at`; a pool payout's on every token (ABS-0009).
 fn auditor_at(f: &Fields<'_>, at: u64) -> Result<Word> {
     if f.word("auditorUASlot")? != auditor_slot(&f.word("auditorMode")?, at)? {
         return Err(Error::Argument);
@@ -1456,9 +1500,9 @@ fn auditor_at(f: &Fields<'_>, at: u64) -> Result<Word> {
     f.word("auditorUA")
 }
 
-/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w`.
+/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w` (nothing above `auditorList`).
 pub(super) fn auditor_slot(w: &Word, at: u64) -> Result<Word> {
-    only_low(w, 30)?;
+    only_low(w, 31)?;
     if !matches!(lo_u64(w, 21, 1)?, 1 | 2) {
         return Err(Error::Argument);
     }
@@ -1500,7 +1544,7 @@ impl PaidLeg {
             Some((0, d)) if ptr != [0; 32] => d,
             _ => return Err(Error::Argument),
         };
-        only_low(mode, 30)?;
+        only_low(mode, 31)?;
         let flag = |i| match lo_u64(mode, i, 1)? {
             0 => Ok(false),
             1 => Ok(true),

@@ -21,7 +21,7 @@
 // each form of signer signs, whole rows computed here and held to typed.json's and auth.json's; and (Task 9, PQP-0112) the
 // custody attestation's rows, each with the record it attests. UNAUDITED.
 //   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
-// (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
+// (`signed` with `--set` writes that set alone; auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -1796,6 +1796,10 @@ function custodyRows(set) {
         memoHash: foldMemoHash(opMemoHash, commitment, delivery),
         bodyHash: hex(ctag("bodyHash")),
         proofHash: hex(ctag("proofHash")),
+        // a pool deposit names no auditor (ABS-0010): the copies are the token's shared auditor's
+        auditorUA: hex(fill(32, 0)),
+        auditorKeyVersion: "0",
+        auditorCheck: 0,
       };
       const td = OP_BUILDERS.pqzAuthTypedData({ name: "SCaaS PqzToken", ...domain, message: value });
       const struct = "PqzAuth";
@@ -2335,7 +2339,8 @@ if (args[0] === "derive") {
     console.log(`wrote ${set}/${TREES_FILE}`);
   }
 } else if (args[0] === "signed") {
-  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/auth.json`))) {
+  const one = args.includes("--set") ? expected() : sets();
+  for (const set of one.filter((s) => existsSync(`${DIR}/${s}/auth.json`))) {
     writeFileSync(`${DIR}/${set}/${SIGNED_FILE}`, signedRows(set));
     console.log(`wrote ${set}/${SIGNED_FILE}`);
   }

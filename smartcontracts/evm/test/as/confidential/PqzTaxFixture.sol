@@ -23,6 +23,11 @@ import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {IPqzTaxedPayment} from "../../../src/pqz/IPqzTaxedPayment.sol";
 import {IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
+using PqzNamed for IPqzTaxedPayment;
 
 /// @notice The taxed confidential payment (spec 2026-12-22-pqz-taxed-payment.md §4, §5) on a token of kind 12 or 13 with
 ///         features 23, 33 and 34: class 1 `T1` 8 %, class 2 `T3` 5 units, `minAmt` 10, the fee floors (1 %, 0), the tax account
@@ -374,8 +379,15 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
 
     /// The digest of the buyer's `PqzTaxAuth` over statement `st`, class `cls`: the struct's words one by one.
     function _authRef(bytes memory st, uint8 cls) internal view returns (bytes32) {
+        return _authRef(st, cls, 0, 0);
+    }
+
+    /// The same under the named auditor's key version `v` and the flag `check`.
+    function _authRef(bytes memory st, uint8 cls, uint64 v, uint8 check) internal view returns (bytes32) {
         bytes memory words = abi.encodePacked(PqzTaxLib.TAX_AUTH_TYPEHASH, uint256(16), _slice(st, 0, 1_024));
         words = abi.encodePacked(words, uint256(cls), keccak256(_slice(st, 1_024, st.length - 1_024)), keccak256(PROOF));
+        bool on = uint256(_wordOf(st, 14)) != 0; // `auditorOn`
+        words = abi.encodePacked(words, PqzNamed.shared(address(tok), on), uint256(v), uint256(check));
         return MessageHashUtils.toTypedDataHash(_sepOf(address(tok)), keccak256(words));
     }
 

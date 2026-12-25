@@ -24,7 +24,8 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
     /// Row 0's whole call (`gasTotalUsed`; `FULL` with the copy, `BUNDLE`, a relayer fee), measured.
     // 4,123,945 -> 4,123,857 (the registry's dispatch with CTR-UA-0078's views, four reads)
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 4,123,857 -> 4,123,922.
-    uint256 constant GAS_HIDDEN = 4_123_922;
+    /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 4,123,922 -> 4,123,900.
+    uint256 constant GAS_HIDDEN = 4_123_900;
 
     function setUp() public {
         _hiddenScenario();

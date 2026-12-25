@@ -234,6 +234,13 @@ GOV_P31_ERRORS = ["    error ChainUidMismatch(bytes32 expected, bytes32 got);"]
 # Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §1, §3.6; CTR-GOV-0029, CTR-GOV-0030): `GovernanceLib.init`'s exclusivity
 # refusal on every kind; the supply caps' events and errors (`WrappedLib`) on the wrapped kinds
 B3ZB_ERRORS = ["    error FeatureConflict(uint8 bit, uint8 other);"]
+# The role-holder level (CTR-GOV-0038; `RoleHolderLevelLib`) on every kind
+LEVEL_EVENTS = [
+    "    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);",
+    "    event RoleHolderLevelScheduled(uint8 level, uint64 eta);",
+    "    event RoleHolderLevelCancelled(uint8 level, uint64 eta);",
+]
+LEVEL_ERRORS = ["    error RoleHolderLevelInvalid(uint8 level);"]
 W3ZC_EVENTS = [
     "    event MaxSupplyProposed(bytes32 indexed by, uint256 maxSupply, uint64 eta);",
     "    event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);",
@@ -311,7 +318,7 @@ PQZ_TAX_EVENTS = [
     "    event PoolPaidWithTax(PqzPoolDigest nf, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, uint64 feeB, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
 ]
 
-# Owner 2026-12-24: what `FaceLedgerLib` raises and emits for a Zether face since the ledger's bodies moved there; the face no
+# Owner 2026-12-24: what `FaceLedgerLib` raises and emits for a face since the ledger's bodies moved there; the face no
 # longer names it itself (metatx-split R4: a client still decodes it from the token's ABI)
 FACE_LEDGER_ERRORS = [
     "PayToZero()",
@@ -356,7 +363,8 @@ def abi_iface(k):
     if k.startswith("Wrapped"):  # group 3l (wrap limits spec §7): what `WrappedLib` raises and emits since the split
         ev += W3L_EVENTS + W3ZC_EVENTS
         er += W3L_ERRORS + W3ZC_ERRORS
-    er += GOV_P31_ERRORS + B3ZB_ERRORS
+    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS
+    ev += LEVEL_EVENTS
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS
         ev += REG3S_EVENTS
@@ -368,14 +376,14 @@ def abi_iface(k):
     if k in ZETHER_TAX:
         er += ZETHER_TAX_ERRORS
         ev += ZETHER_TAX_EVENTS
-    if "Zether" in k:
+    if ledger(k):
         moved = list(FACE_LEDGER_ERRORS)
-        if k != "NormalZetherRegulatedToken":  # its own moves stay in the face
+        if k in LEDGER:  # kind 10's own moves stay in the face
             moved += FACE_LEDGER_MOVE_ERRORS
             ev += ["    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);"]
         if REG(k):
             moved += FACE_LEDGER_REG_ERRORS
-        if k == "WrappedZetherRegulatedToken":
+        if k in LIB_ALLOWANCE:
             moved += FACE_LEDGER_ALLOWANCE_ERRORS
         er += [f"    error {e};" for e in moved]
     return (
@@ -389,12 +397,26 @@ interface I{k}Abi {{
     )
 
 
-# Owner 2026-12-24 (ARCH-POS-0029): a face over its size line gives functions to a linked library. What the Zether faces' own
-# ERC-20 and UA-ledger entries run before and in a move is `FaceLedgerLib`'s: the moves on kinds 2, 3 and 11, the allowance on 11, the checks on 10
-# and 11, the receiver check on all four. Their modules keep the inlined bodies: the paths they run pay no library call.
-LEDGER = ("NormalZetherToken", "WrappedZetherToken", "WrappedZetherRegulatedToken")
-LIB_CHECKS = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
-BY_POS = ("WrappedZetherRegulatedToken",)
+# Never reached: every `_forward*` ends in RETURN or REVERT. It tells the compiler so, and the encoder of the stub's declared
+# return values, dead code, leaves the face. Not on the two via-IR faces (`script/release.sh`), which gain nothing by it.
+VIA_IR = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+
+
+def in_lib(k, e):
+    """A row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
+    functions carry the entries' own selectors; `add_holder_level.py`, `add_auditor_list.py`, `add_auditor_list_pqz.py`). The
+    governance libraries' rows stay in module A on the two via-IR faces, whose lines have no room for their stubs."""
+    return bool(e.get("lib")) and (k not in VIA_IR or e["lib"] == "PqzAuditorLib")
+
+
+# Owner 2026-12-24 (ARCH-POS-0029): a face over its size line gives functions to a linked library. What the faces' own ERC-20
+# and UA-ledger entries run before and in a move is `FaceLedgerLib`'s: the moves on kinds 2, 3, 5, 11 and 13, the allowance on
+# 11, the checks on 10, 11 and 13, the receiver check on all six. Their modules keep the inlined bodies: the paths they run pay
+# no library call.
+LEDGER = ("NormalZetherToken", "WrappedZetherToken", "WrappedZetherRegulatedToken") + VIA_IR
+LIB_ALLOWANCE = ("WrappedZetherRegulatedToken",)
+LIB_CHECKS = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken")
+BY_POS = ("WrappedZetherRegulatedToken",) + VIA_IR
 LEDGER_MOVES = """
     function _update(address from, address to, uint256 value) internal override {{
         FaceLedgerLib.{update}(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
@@ -437,10 +459,13 @@ def ledger(k):
     return (
         "\n    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)"
         + (LEDGER_MOVES.format(update="updateRegulated" if REG(k) else "update") if k in LEDGER else "")
-        + (LEDGER_ALLOWANCE if k in LEDGER and REG(k) else "")
+        + (LEDGER_ALLOWANCE if k in LIB_ALLOWANCE else "")
         + (LEDGER_CHECKS if k in LIB_CHECKS else "")
         + LEDGER_RECEIVER
     )
+
+
+END = '\n        assembly ("memory-safe") { revert(0, 0) }'
 
 
 def face(k):
@@ -470,9 +495,9 @@ def face(k):
                 )
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
-        # a row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
-        # functions carry the entries' own selectors; `add_auditor_list.py`)
-        if e.get("lib"):
+        if e.get("libsel"):  # its struct parameter: the library's own selector of the same function
+            body = f"_forwardAs(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
+        elif in_lib(k, e):
             body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
         elif e["guard"]:
             body = f"_forward(_M{e['group']});"
@@ -482,7 +507,9 @@ def face(k):
             body = f"_forwardPure(_modulePure({gs.index(e['group']) if by_pos else GROUP_ID[e['group']]}));"
         else:
             body = f"_forwardRaw(_M{e['group']});"
-        stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
+        stubs.append(
+            f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}{END if e['returns'] and k not in VIA_IR else ''}\n    }}"
+        )
     n = len(gs)
     chain = (
         "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
@@ -500,7 +527,12 @@ def face(k):
         + imports(
             k,
             path,
-            ("src/governance/IGovernance.sol", "src/zether/ZetherTypes.sol")
+            (
+                "src/governance/GovernanceLib.sol",
+                "src/governance/IGovernance.sol",
+                "src/governance/RoleHolderLevelLib.sol",
+                "src/zether/ZetherTypes.sol",
+            )
             + WRAPPED_IMPORT(k)
             + (("src/metatx/FaceLedgerLib.sol",) if ledger(k) else ()),
         )
@@ -565,7 +597,7 @@ def modules(k):
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
-            if e["kept"] or e["group"] != g or e.get("lib"):
+            if e["kept"] or e["group"] != g or in_lib(k, e):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"

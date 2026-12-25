@@ -460,7 +460,18 @@ const asTradeOrder = ({ wrappedToken, minMinted, ...o }) => ({
 // The parameters after the envelope where they are not the struct's own fields in order (Appendix X.3). `pqzAuth` and
 // `ownerSig` are signatures of their own, so never inside a signed struct (Appendix X.1).
 const pqzAuthOf = (x) => ["UASig", uaSigOf(x.pqzAuth, "pqzAuth")];
-const pqzOp = (args) => (m, x) => [[args, m.args], ["bytes", m.proof], pqzAuthOf(x), ["bytes", m.accHint]];
+// ABS-0010: a confidential payment names its auditor (0 for none), that auditor's key version and which side's assignment the token
+// checks it against
+const PQZ_AUDITOR_WORDS = "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+const pqzPayOp = (args) => (m, x) => [
+  [args, m.args],
+  ["bytes32", m.auditorUA],
+  ["uint64", m.auditorKeyVersion],
+  ["uint8", m.auditorCheck],
+  ["bytes", m.proof],
+  pqzAuthOf(x),
+  ["bytes", m.accHint],
+];
 const pqzUnshield = (m, x) => [
   ["PqzBurnArgs", m.args],
   ["Payout", m],
@@ -564,17 +575,17 @@ const OPS = {
   Execute: { fields: "address target,uint256 value,bytes data", on: ACCOUNT, accountSig: true },
   // PQZ (Appendix X.3; `Payout` as C0 found: the flat `amount, recipient` does not compile there, evm-size-levers.md §7)
   UAPqzTransferSingle: {
-    fields: `PqzTransferArgs args,${PQZ_TAIL}`,
+    fields: `PqzTransferArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferSingle",
-    args: pqzOp("PqzTransferArgs"),
+    args: pqzPayOp("PqzTransferArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransferSingleCompact: {
-    fields: `PqzTransferArgs args,${PQZ_TAIL}`,
+    fields: `PqzTransferArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferSingleCompact",
-    args: pqzOp("PqzTransferArgs"),
+    args: pqzPayOp("PqzTransferArgs"),
     tail: pqzVerdictTail,
   },
   // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1: op 1 to `POOL_SINK` with the note's commitment and its
@@ -595,24 +606,24 @@ const OPS = {
   },
   // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
   UAPqzPayWithTax: {
-    fields: `PqzPayWithTaxArgs args,${PQZ_TAIL}`,
+    fields: `PqzPayWithTaxArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ_REGULATED,
     entry: "ConfidentialPayWithTax",
-    args: pqzOp("PqzPayWithTaxArgs"),
+    args: pqzPayOp("PqzPayWithTaxArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransfer: {
-    fields: `PqzMultiArgs args,${PQZ_TAIL}`,
+    fields: `PqzMultiArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransfer",
-    args: pqzOp("PqzMultiArgs"),
+    args: pqzPayOp("PqzMultiArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransferCompact: {
-    fields: `PqzMultiArgs args,${PQZ_TAIL}`,
+    fields: `PqzMultiArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferCompact",
-    args: pqzOp("PqzMultiArgs"),
+    args: pqzPayOp("PqzMultiArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzUnshield: {
@@ -901,6 +912,8 @@ const OPS = {
   UASetGrant: { fields: "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", on: ROUTER },
   UACancelGrant: { fields: "address target,uint8 bit,bytes32 account,bytes32 chainUid", on: ROUTER },
   UADisableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
+  // CTR-GOV-0038: who may be granted a role from now on
+  UASetRoleHolderLevel: { fields: "address target,uint8 level,bytes32 chainUid", on: ROUTER },
   UATransferAdmin: { fields: "address target,bytes32 newAdmin,bytes32 chainUid", on: ROUTER },
   UAAcceptAdmin: { fields: "address target", on: ROUTER },
   UARenounceAdmin: { fields: "address target,bytes32 chainUid", on: ROUTER },
@@ -1016,8 +1029,19 @@ const OPS = {
       ["bytes32", m.chainUid],
     ],
   },
-  // the auditor list (ABS-0003 to ABS-0006), bit 32 too: enrolment signs the key, its proof over `AuditorListConsent` beside it;
-  // enable, disable and the three assignments name UAs and a group only
+  // the auditor list (ABS-0003 to ABS-0006), bit 32 too: a PQZ enrolment names the auditor's UA, its consent over `AuditorListConsent`
+  // beside it; a Zether one signs the key, its proof over `AuditorListConsent` beside it; enable, disable and the three assignments
+  // name UAs and a group only
+  UAEnrolAuditorUA: {
+    fields: "address target,bytes32 auditor,bytes32 chainUid",
+    on: ROUTER,
+    args: (m, x) => [
+      ["address", m.target],
+      ["bytes32", m.auditor],
+      ["UASig", uaSigOf(consentOf(x, "consent"), "consent")],
+      ["bytes32", m.chainUid],
+    ],
+  },
   UAEnrolAuditorKey: {
     fields: "address target,bytes key,bytes32 chainUid",
     on: ROUTER,
@@ -1124,16 +1148,17 @@ const OPS = {
   },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
   // ABS-0006: the consent of an auditor to a token's list, likewise
-  AuditorListConsent: { raw: "address token,bytes32 auditor,bytes32 chainUid", on: ZETHER },
+  AuditorListConsent: { raw: "address token,bytes32 auditor,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
   PqzAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
       "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
-      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash",
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash," +
+      PQZ_AUDITOR_WORDS,
     on: PQZ,
   },
   // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`, `pqzAuth` of `UAPqzPayWithTax`): the header
-  // words, the twelve words of the rule block, the class, the body and the proof by hash; no entry of its own
+  // words, the twelve words of the rule block, the class, the body and the proof by hash, the named auditor (ABS-0010); no entry of its own
   PqzTaxAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from," +
@@ -1141,7 +1166,8 @@ const OPS = {
       "uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt," +
       "bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor," +
       "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
-      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash",
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
+      PQZ_AUDITOR_WORDS,
     on: PQZ_REGULATED,
   },
 };

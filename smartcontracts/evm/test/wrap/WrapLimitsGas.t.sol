@@ -62,14 +62,16 @@ contract WrapLimitsGasTest is WrapLimitsBase {
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0 codegen): wrap 129,361 -> 129,185, unwrap
         // 125,927 -> 125,758, tracked 150,249 -> 150,072, 150,386 -> 150,209, 152,462 -> 152,292, 152,876 -> 152,706;
         // core-l0 T2d (CTR-TOK-0004 Change, owner 2026-12-04: a wrap pulls only the multiple, `WrappedLib._used`): a wrap
-        // +1,113, the unwrap unchanged: wrap 129,185 -> 130,298, tracked 150,072 -> 151,185, 150,209 -> 151,322
+        // +1,113, the unwrap unchanged: wrap 129,185 -> 130,298, tracked 150,072 -> 151,185, 150,209 -> 151,322;
+        // the role-holder level (CTR-GOV-0038: its entries in the dispatch tree, nothing in the wrap path): the unwrap alone +22,
+        // 125,758 -> 125,780, tracked 152,292 -> 152,314, 152,706 -> 152,728
         assertEq(a1, 130_298, "off wrap");
-        assertEq(a3, 125_758, "off unwrap");
+        assertEq(a3, 125_780, "off unwrap");
         assertEq(b1, 130_298, "unconfigured wrap");
-        assertEq(b3, 125_758, "unconfigured unwrap");
+        assertEq(b3, 125_780, "unconfigured unwrap");
         assertEq(c1, 151_185, "tracked wrap first");
         assertEq(c2, 151_322, "tracked wrap later");
-        assertEq(c3, 152_292, "tracked unwrap first");
-        assertEq(c4, 152_706, "tracked unwrap later");
+        assertEq(c3, 152_314, "tracked unwrap first");
+        assertEq(c4, 152_728, "tracked unwrap later");
     }
 }

@@ -12,6 +12,10 @@ import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Storage helpers over the ERC-7201 namespace `scaas.pqz` (plan 5h D2 / D3 layout).
 abstract contract PqzSlots is PqzFixture {
