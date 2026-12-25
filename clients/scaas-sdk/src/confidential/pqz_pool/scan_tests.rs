@@ -1314,6 +1314,7 @@ async fn view_keys_exported_imported_and_scanned_with() {
         (Incoming, Some(1), S::Received),
     ] {
         let s = view_scope(&w, tier, version);
+        kem_reads(&w);
         let t = c.pqz_anon_view_key_terms(s.clone(), None).await.unwrap();
         assert_eq!(t.lines.len(), 1, "version 1 is known");
         let reads = kem_reads(&w);
