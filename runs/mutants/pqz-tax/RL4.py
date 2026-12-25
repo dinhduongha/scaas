@@ -35,7 +35,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_warns_a_payment_on_its_way",
-            [(_P, '|| ((r.state != "signed" || r.detail != "SimRefused")', '|| (r.state == "landed"')],
+            [(_P, '(r.may_land() && (r.state != "signed" || r.detail != "SimRefused"))', 'r.op.is_empty()')],
         ),
     ),
     (
@@ -118,7 +118,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--lib",
             "a_paid_payments_salts_outlive_the_unused_reads",
-            [(_O, "free(&all).or_else(", "free(&[]).or_else(")],
+            [(_O, "free(true).or_else(|| free(false))", "free(true).filter(|_| false).or_else(|| self.tax.keys().next().cloned())")],
         ),
     ),
     (

@@ -71,8 +71,8 @@ TASKS["P13"] = [
         [
             (
                 TAX,
-                "                p.fits(&at)?;\n                Box::pin(prove(",
-                "                Box::pin(prove(",
+                "                p.fits(&at)?;\n                // a hidden set's",
+                "                // a hidden set's",
             )
         ],
         sdk("pay::zpool_tax_fit_block_read"),
