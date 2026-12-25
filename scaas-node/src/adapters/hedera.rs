@@ -490,6 +490,8 @@ mod tests {
         receipt_late: u32,
         /// The relay refuses this many transfers with no calldata first.
         fill_refused: u32,
+        /// The relay takes a first transfer, which lands just before its resend: "nonce too low", its receipt later still (F-1).
+        fill_races: bool,
         /// The gas price above `GAS_PRICE`, by this much after a refused transfer.
         dearer: u128,
         /// A relay before EIP-1898's `requireCanonical` (v0.79 and older): a state read by block hash is refused.
@@ -608,11 +610,18 @@ mod tests {
                 if tx.input().is_empty() {
                     if n.fill_refused > 0 {
                         n.fill_refused -= 1;
-                        n.dearer = GAS_PRICE;
+                        n.dearer += GAS_PRICE;
                         return axum::Json(json!({"jsonrpc": "2.0", "id": id, "error":
-                            {"code": -32009, "message": "Gas price below configured minimum"}}));
+                            {"code": -32009, "message": format!("[Request ID: {}] Gas price below configured minimum", n.dearer)}}));
                     }
-                    if n.fill_lands.is_some() {
+                    if n.fill_races && n.filled.is_none() {
+                        n.filled = Some(format!("{:#x}", tx.tx_hash()));
+                        n.receipt_late = u32::MAX;
+                    } else if n.fill_races {
+                        (n.count, n.receipt_late) = (Some(tx.nonce() + 1), n.receipt_reads + 12);
+                        return axum::Json(json!({"jsonrpc": "2.0", "id": id, "error":
+                            {"code": -32000, "message": "nonce too low"}}));
+                    } else if n.fill_lands.is_some() {
                         n.filled = Some(format!("{:#x}", tx.tx_hash()));
                         n.count = Some(tx.nonce() + 1);
                     }
@@ -990,12 +999,12 @@ mod tests {
     }
 
     /// RC-2: a transfer the relay refuses, or a lane without HBAR (the build's own rule), leaves the job `broadcast` under
-    /// `GAP_FILL_WAITS`, said once, and is tried again; once the relay takes it the job is back in the queue.
+    /// `GAP_FILL_WAITS`, said once whatever the relay's text (F-2: it names each request), and is tried again; once the relay takes it the job is back in the queue.
     #[tokio::test]
     async fn a_refused_hedera_filler_leaves_the_job_broadcast_by_name() {
         let t = now() - 600;
         for (balance, refused, sends, states) in [
-            ("0x1", 1, 2, &["broadcast", "queued"][..]),
+            ("0x1", 2, 3, &["broadcast", "queued"][..]),
             ("0x0", 0, 0, &["broadcast"][..]),
         ] {
             let net = Net {
@@ -1009,7 +1018,7 @@ mod tests {
             assert_eq!(of, states, "{got:?}");
             assert!(got[0].1.starts_with("GAP_FILL_WAITS"), "{got:?}");
             assert_eq!(sent.len(), sends, "{got:?}");
-            if let [first, second] = &sent[..] {
+            if let [first, second, _] = &sent[..] {
                 use alloy::consensus::Transaction;
                 let fee = |raw: &str| sent_tx(raw).max_fee_per_gas();
                 assert_eq!(
@@ -1019,6 +1028,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// F-1: a transfer the relay took is not sent again at once. The relay then refuses its resend, since it landed in between. The hash it took is still asked for its
+    /// receipt, so a job with no consumption read is back in the queue, never `consumed` "unknown".
+    #[tokio::test]
+    async fn a_refused_resend_keeps_the_hedera_filler_sent_before() {
+        let net = || Net {
+            balance: "0x1",
+            fill_lands: Some("0x1"),
+            fill_races: true,
+            ..Default::default()
+        };
+        let (_, _, sent) = recovered(open_job(now() - 600), net(), 2_500).await;
+        assert_eq!(sent.len(), 1, "not each round");
+        let (ended, got, sent) = recovered(open_job(now() - 600), net(), 15_000).await;
+        let last = got.last().expect("a report");
+        assert!(ended && last.0 == "queued", "{got:?}");
+        assert!(last.1.contains("gap-filled"), "{got:?}");
+        assert_eq!(sent.len(), 2, "one resend");
     }
 
     /// RC-1: a job in flight at a restart whose payload this build cannot read (an upgrade that changed a job shape) is not `dead`

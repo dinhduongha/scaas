@@ -883,9 +883,9 @@ if any receipt among s.hashes:                       # an EARLIER hash of ours m
 if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used, no receipt of a hash we hold
-    ask every hash of s for its receipt once more; one found: settle from it; continue      # SPECIFIED
+    ask every hash of s for its receipt once more; one found: settle from it; continue      # BUILT
     remove; if meta: subject nonce spent ⇒ consumed, unspent ⇒ queued     # unreadable: no verdict, next round
-    else: report consumed, kind unknown, with the hashes sent                # SPECIFIED; never dropped unreported
+    else: report consumed, kind unknown, with the hashes sent                # BUILT; never dropped unreported
     continue
     # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-0030's winner
     # (its kept hashes, else the lane's address and nonce), read under the finality quorum; a winner whose hash

@@ -213,8 +213,10 @@ transaction settles the job as ever; the fill's receipt, whatever its status, pu
 [NODE-LANE-0009](../node/submit-lanes.md#expiry-deadline) ends it. The job is not `dead` before the slot is taken, no fill is sent before
 the deadline of a job the lane can read (the runner's grace of 30 s after it), and a subject nonce read as spent ends the job `consumed` with no fill. The fill is a send of the lane's own key under its
 usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a relay that refuses it) leaves the job
-`broadcast` under `GAP_FILL_WAITS` with the cause, reported once per cause and tried again after 1 s, then twice as long
-each time, to a cap of 60 s. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
+`broadcast` under `GAP_FILL_WAITS` with the cause, reported once per slot (each later refusal is in the log) and tried again after 1 s, then twice as long
+each time, to a cap of 60 s. A fill the relay took and nothing shows for 5 s is sent again, signed at the current price; every hash
+sent stays asked for its receipt, also when the relay refuses the second send. A PQZ debit's deadline here is its verdict's `validUntil`, when sooner than its
+envelope's: its slot is filled then, and the job is sent again under a new verdict. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
 the lane can read: as built its slot is filled at once when its transaction is not seen, so a transaction of it still on
 its way loses the slot to the fill; the job stays `broadcast` until one of the two receipts settles it. A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
@@ -223,9 +225,10 @@ and 0.83.2) and was not tested live. Tests:
 `hedera::tests::an_unseen_hedera_transaction_gives_its_slot_to_a_filler` (a hash returned, no receipt, the job's
 `validUntil` passed: one 0-value self-transfer at the slot; its receipt: the job `queued` and the lane leases the next
 one; before the deadline: no fill), `a_refused_hedera_filler_leaves_the_job_broadcast_by_name`,
+`a_refused_resend_keeps_the_hedera_filler_sent_before`,
 `an_unreadable_hedera_job_in_flight_waits_for_its_slot` (with the job's own receipt first: settled by it),
 `a_used_hedera_slot_is_judged_by_the_subject_nonce`; mutants `hedera-fill-before-the-deadline`,
-`hedera-slot-never-filled`.
+`hedera-slot-never-filled`, `hedera-a-refused-resend-drops-the-sent-fill`.
 
 The subject has no sequence on the path: the
 meta-tx lane is `batch = H(entryRef)` inside each contract, so an op held back on contract 1 does not block the same

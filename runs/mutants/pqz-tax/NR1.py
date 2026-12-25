@@ -427,25 +427,43 @@ TASKS["NR1"] = [
     ),
     (
         "hedera-a-refused-fill-unsaid",
-        [(f"{NODE}/adapter.rs", "if refused.as_ref() != Some(&why) {", "if false {")],
+        [(f"{NODE}/adapter.rs", "if !std::mem::replace(&mut waits, true) {", "if false {")],
         node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
         "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
     ),
     (
-        "hedera-a-refused-fill-sent-again-as-it-was",
-        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if true {")],
+        "hedera-a-refused-fill-said-each-time",
+        [(f"{NODE}/adapter.rs", "if !std::mem::replace(&mut waits, true) {", "if true {")],
         node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
-        "signed anew at the current price",
+        "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
+    ),
+    (
+        "hedera-a-refused-resend-drops-the-sent-fill",
+        [
+            (
+                f"{NODE}/adapter.rs",
+                "    *unseen = 0;",
+                "    if refused {\n        sent.clear();\n    }\n    *unseen = 0;",
+            )
+        ],
+        node("a_refused_resend_keeps_the_hedera_filler_sent_before"),
+        "a_refused_resend_keeps_the_hedera_filler_sent_before",
+    ),
+    (
+        "hedera-a-fill-sent-each-round",
+        [(f"{NODE}/adapter.rs", "!sent.is_empty() && *unseen < FILL_RESEND", "false")],
+        node("a_refused_resend_keeps_the_hedera_filler_sent_before"),
+        "not each round",
     ),
     (
         "hedera-a-sent-fill-forgotten",
-        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if false {")],
+        [(f"{NODE}/adapter.rs", "if !refused && !sent.contains(&s.tx_id) {", "if false {")],
         node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
         "an_unseen_hedera_transaction_gives_its_slot_to_a_filler",
     ),
     (
         "hedera-a-sent-fill-read-as-another",
-        [(f"{NODE}/adapter.rs", "_ if filler.is_some() && used < FILL_ROUNDS => None,", "_ if false => None,")],
+        [(f"{NODE}/adapter.rs", "_ if !fills.is_empty() && used < FILL_ROUNDS => None,", "_ if false => None,")],
         node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
         "receipt behind",
     ),

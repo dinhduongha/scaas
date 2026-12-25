@@ -471,6 +471,8 @@ const FILLED: &str = "expired while unseen; its slot gap-filled";
 const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
 /// Rounds a used slot waits for the receipt of the transfer sent for it (a minute), before its user counts as another.
 const FILL_ROUNDS: u32 = 120;
+/// Rounds a sent transfer stays unseen before it is sent again (5 s: consensus takes 3 to 5).
+const FILL_RESEND: u32 = 10;
 
 /// Tx chỉ vào được đúng slot sequence của nó. Slot đã bị dùng mà hỏi lại vẫn không thấy tx ⇒ nó không bao giờ vào sổ nữa.
 /// Hedera's committed nonce only grows, so an endpoint that answers a lower one is behind (RC-5); Solana's sequence is a hash.
@@ -501,26 +503,28 @@ async fn lost_end(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> Option<(&'sta
     }
 }
 
-/// One round of the transfer for `f`'s slot: signed and sent while the slot is free, the same bytes again while it is not seen.
-/// `Ok(true)`: its receipt is there, so nothing else can land at the slot. `Err`: not sent, by whom and why.
+/// One round of the transfer for `f`'s slot: sent while the slot is free, and again, signed at the current price, after
+/// [`FILL_RESEND`] rounds unseen. `sent` keeps every hash the relay may have taken (F-1): a refused resend drops none, since one
+/// of them may be why. `Ok(true)`: a receipt is there, so nothing else can land at the slot. `Err`: not sent, by whom and why.
 async fn fill(
     adapter: &dyn ChainAdapter,
     f: &InFlight<'_>,
     built: Built,
-    sent: &mut Option<Signed>,
+    sent: &mut Vec<String>,
+    unseen: &mut u32,
     breaker: Option<&Mutex<Breaker>>,
 ) -> Result<bool> {
-    if let Some(s) = sent {
-        match adapter.tx_status(&s.tx_id).await {
+    for tx in sent.clone() {
+        match adapter.tx_status(&tx).await {
             Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => {
-                meter(adapter, breaker, &s.tx_id).await;
+                meter(adapter, breaker, &tx).await;
                 return Ok(true);
             }
             Ok(TxStatus::Pending) => return Ok(false),
             Ok(TxStatus::Unknown) => {}
-            // refused without running: signed anew at the current price
+            // the network refused it without running it: it never lands
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
-                *sent = None;
+                sent.retain(|t| *t != tx);
                 return Err(e);
             }
             Err(e) => {
@@ -529,20 +533,23 @@ async fn fill(
             }
         }
     }
+    *unseen += 1;
+    if !sent.is_empty() && *unseen < FILL_RESEND {
+        return Ok(false);
+    }
     let Some(n) = f.nonce else {
         bail!("the slot of its transaction is not known");
     };
     if adapter.sequence(f.lane).await? != n {
         return Ok(false); // used (`lost` decides), or an endpoint behind
     }
-    let s = match sent.take() {
-        Some(s) => s,
-        None => adapter.sign(built, f.lane, n).await?,
-    };
+    let s = adapter.sign(built, f.lane, n).await?;
     let r = adapter.submit(&s).await;
-    if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {
-        *sent = Some(s);
+    let refused = matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some());
+    if !refused && !sent.contains(&s.tx_id) {
+        sent.push(s.tx_id);
     }
+    *unseen = 0;
     r.map(|()| false)
 }
 
@@ -568,8 +575,8 @@ async fn follow(
 ) -> Option<String> {
     let job = f.job.id;
     let (mut consumed, mut metered) = (false, false);
-    // rounds in a row that saw the slot used; the transfer sent for it, and why it was last refused
-    let (mut used, mut filler, mut refused) = (0, None, None::<String>);
+    // rounds in a row that saw the slot used; the transfers sent for it, the rounds since the last one, a refusal reported
+    let (mut used, mut fills, mut unseen, mut waits) = (0, vec![], 0, false);
     let mut pause = STATUS_POLL;
     loop {
         match adapter.tx_status(f.tx_id).await {
@@ -720,7 +727,7 @@ async fn follow(
                     // transfer's receipt puts it back in the queue, where its next look ends it
                     let filled = match built {
                         None => Ok(false),
-                        Some(Ok(b)) => fill(adapter, &f, b, &mut filler, breaker).await,
+                        Some(Ok(b)) => fill(adapter, &f, b, &mut fills, &mut unseen, breaker).await,
                         Some(Err(e)) => Err(e),
                     };
                     match filled {
@@ -739,14 +746,14 @@ async fn follow(
                         Err(e) => {
                             pause = (pause * 2).min(BACKOFF_MAX);
                             let why = format!("{GAP_FILL_WAITS}: {e:#}");
-                            if refused.as_ref() != Some(&why) {
-                                warn!(chain = %adapter.chain_key(), job, "{why}");
+                            warn!(chain = %adapter.chain_key(), job, "{why}");
+                            // once a slot: the relay's text may name each request (F-2)
+                            if !std::mem::replace(&mut waits, true) {
                                 let r = Report {
-                                    error: Some(why.clone()),
+                                    error: Some(why),
                                     ..rep(job, "broadcast")
                                 };
                                 report(external_pull, r).await;
-                                refused = Some(why);
                             }
                         }
                     }
@@ -804,7 +811,7 @@ async fn follow(
                         // seen on two rounds: a receipt may lag the nonce (RC-5)
                         let end = match used {
                             0 | 1 => None,
-                            _ if filler.is_some() && used < FILL_ROUNDS => None,
+                            _ if !fills.is_empty() && used < FILL_ROUNDS => None,
                             _ => lost_end(adapter, &f).await,
                         };
                         if let Some((state, why)) = end {
