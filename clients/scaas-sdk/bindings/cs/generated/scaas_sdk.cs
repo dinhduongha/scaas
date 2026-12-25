@@ -25365,6 +25365,10 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 /// contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
 /// is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
 /// </summary>
+/// <param name="Variant">
+/// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+/// order; `None`: an entry without one
+/// </param>
 /// <param name="PerByte">
 /// the part that grows with an input's length (owner 2026-11-19, ruling B)
 /// </param>
@@ -25393,6 +25397,11 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 internal record GasBase (
     string Entry, 
     string Kind, 
+    /// <summary>
+    /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+    /// order; `None`: an entry without one
+    /// </summary>
+    string? Variant, 
     bool Fresh, 
     ulong Gas, 
     /// <summary>
@@ -25437,6 +25446,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
         return new GasBase(
             Entry: FfiConverterString.INSTANCE.Read(stream),
             Kind: FfiConverterString.INSTANCE.Read(stream),
+            Variant: FfiConverterOptionalString.INSTANCE.Read(stream),
             Fresh: FfiConverterBoolean.INSTANCE.Read(stream),
             Gas: FfiConverterUInt64.INSTANCE.Read(stream),
             PerByte: FfiConverterOptionalTypeGasPerByte.INSTANCE.Read(stream),
@@ -25453,6 +25463,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
             + FfiConverterString.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Variant)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Fresh)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas)
             + FfiConverterOptionalTypeGasPerByte.INSTANCE.AllocationSize(value.PerByte)
@@ -25467,6 +25478,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
     public override void Write(GasBase value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Entry, stream);
             FfiConverterString.INSTANCE.Write(value.Kind, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Variant, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Fresh, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Gas, stream);
             FfiConverterOptionalTypeGasPerByte.INSTANCE.Write(value.PerByte, stream);
@@ -42812,6 +42824,67 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+    /// was not read
+    /// </summary>
+    public class AnonDepositUnavailable: SdkException {
+        public AnonDepositUnavailable(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+    /// </summary>
+    public class AnonPayeeDepositUnfit: SdkException {
+        public AnonPayeeDepositUnfit(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a pool transaction whose regular and state gas together are above the chain's block gas limit
+    /// </summary>
+    public class AnonBlockTooSmall: SdkException {
+        public AnonBlockTooSmall(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+    /// </summary>
+    public class AnonContinuationUnfit: SdkException {
+        public AnonContinuationUnfit(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    /// </summary>
+    public class AnonExitUnfit: SdkException {
+        public AnonExitUnfit(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+    /// </summary>
+    public class NoFittingPath: SdkException {
+        public NoFittingPath(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// the token's verifier could not be read from the chain: nothing asked
+    /// </summary>
+    public class RecipientUnverified: SdkException {
+        public RecipientUnverified(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+    /// </summary>
+    public class ProofNotValid: SdkException {
+        public ProofNotValid(string message): base(message) {}
+    }
+    
+    public class HandoffMismatch: SdkException {
+        public HandoffMismatch(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A taxed payment that is not built, by the names of its rule (PTX-0012).
     /// </summary>
     public class Tax: SdkException {
@@ -42971,10 +43044,19 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 121: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
             case 122: return new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
             case 123: return new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.Read(stream));
-            case 124: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 125: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 126: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 127: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 124: return new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.Read(stream));
+            case 125: return new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 126: return new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.Read(stream));
+            case 127: return new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 128: return new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 129: return new SdkException.NoFittingPath(FfiConverterString.INSTANCE.Read(stream));
+            case 130: return new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.Read(stream));
+            case 131: return new SdkException.ProofNotValid(FfiConverterString.INSTANCE.Read(stream));
+            case 132: return new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 133: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 134: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 135: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 136: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -43355,17 +43437,44 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.PoolSpendEventUnknown:
                 stream.WriteInt(123);
                 break;
-            case SdkException.Tax:
+            case SdkException.AnonDepositUnavailable:
                 stream.WriteInt(124);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.AnonPayeeDepositUnfit:
                 stream.WriteInt(125);
                 break;
-            case SdkException.Ua:
+            case SdkException.AnonBlockTooSmall:
                 stream.WriteInt(126);
                 break;
-            case SdkException.Rpc:
+            case SdkException.AnonContinuationUnfit:
                 stream.WriteInt(127);
+                break;
+            case SdkException.AnonExitUnfit:
+                stream.WriteInt(128);
+                break;
+            case SdkException.NoFittingPath:
+                stream.WriteInt(129);
+                break;
+            case SdkException.RecipientUnverified:
+                stream.WriteInt(130);
+                break;
+            case SdkException.ProofNotValid:
+                stream.WriteInt(131);
+                break;
+            case SdkException.HandoffMismatch:
+                stream.WriteInt(132);
+                break;
+            case SdkException.Tax:
+                stream.WriteInt(133);
+                break;
+            case SdkException.TxExceedsChainLimit:
+                stream.WriteInt(134);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(135);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(136);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));

@@ -7958,6 +7958,7 @@ GasBase FfiConverterTypeGasBase::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterOptionalTypeGasPerByte::read(stream),
@@ -7973,6 +7974,7 @@ GasBase FfiConverterTypeGasBase::read(RustStream &stream) {
 void FfiConverterTypeGasBase::write(RustStream &stream, const GasBase &val) {
     FfiConverterString::write(stream, val.entry);
     FfiConverterString::write(stream, val.kind);
+    FfiConverterOptionalString::write(stream, val.variant);
     FfiConverterBool::write(stream, val.fresh);
     FfiConverterUInt64::write(stream, val.gas);
     FfiConverterOptionalTypeGasPerByte::write(stream, val.per_byte);
@@ -7989,6 +7991,7 @@ uint64_t FfiConverterTypeGasBase::allocation_size(const GasBase &val) {
     return 
         FfiConverterString::allocation_size(val.entry) +
         FfiConverterString::allocation_size(val.kind) +
+        FfiConverterOptionalString::allocation_size(val.variant) +
         FfiConverterBool::allocation_size(val.fresh) +
         FfiConverterUInt64::allocation_size(val.gas) +
         FfiConverterOptionalTypeGasPerByte::allocation_size(val.per_byte) +
@@ -23187,15 +23190,42 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::PoolSpendEventUnknown>(FfiConverterString::read(stream));
     
     case 124:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonDepositUnavailable>(FfiConverterString::read(stream));
     
     case 125:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonPayeeDepositUnfit>(FfiConverterString::read(stream));
     
     case 126:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonBlockTooSmall>(FfiConverterString::read(stream));
     
     case 127:
+        return std::make_shared<sdk_error::AnonContinuationUnfit>(FfiConverterString::read(stream));
+    
+    case 128:
+        return std::make_shared<sdk_error::AnonExitUnfit>(FfiConverterString::read(stream));
+    
+    case 129:
+        return std::make_shared<sdk_error::NoFittingPath>(FfiConverterString::read(stream));
+    
+    case 130:
+        return std::make_shared<sdk_error::RecipientUnverified>(FfiConverterString::read(stream));
+    
+    case 131:
+        return std::make_shared<sdk_error::ProofNotValid>(FfiConverterString::read(stream));
+    
+    case 132:
+        return std::make_shared<sdk_error::HandoffMismatch>(FfiConverterString::read(stream));
+    
+    case 133:
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+    
+    case 134:
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+    
+    case 135:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 136:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

@@ -22230,6 +22230,7 @@ const _: fn() = || {
         let GasBase = None::<scaas_sdk::config::GasBase>.unwrap();
         let _: String = GasBase.entry;
         let _: String = GasBase.kind;
+        let _: Option<String> = GasBase.variant;
         let _: bool = GasBase.fresh;
         let _: u64 = GasBase.gas;
         let _: Option<scaas_sdk::config::GasPerByte> = GasBase.per_byte;
@@ -26690,6 +26691,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_entry = <String>::sse_decode(deserializer);
         let mut var_kind = <String>::sse_decode(deserializer);
+        let mut var_variant = <Option<String>>::sse_decode(deserializer);
         let mut var_fresh = <bool>::sse_decode(deserializer);
         let mut var_gas = <u64>::sse_decode(deserializer);
         let mut var_perByte = <Option<scaas_sdk::config::GasPerByte>>::sse_decode(deserializer);
@@ -26702,6 +26704,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
         return scaas_sdk::config::GasBase {
             entry: var_entry,
             kind: var_kind,
+            variant: var_variant,
             fresh: var_fresh,
             gas: var_gas,
             per_byte: var_perByte,
@@ -36761,6 +36764,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::GasBase> {
         [
             self.0.entry.into_into_dart().into_dart(),
             self.0.kind.into_into_dart().into_dart(),
+            self.0.variant.into_into_dart().into_dart(),
             self.0.fresh.into_into_dart().into_dart(),
             self.0.gas.into_into_dart().into_dart(),
             self.0.per_byte.into_into_dart().into_dart(),
@@ -44597,6 +44601,7 @@ impl SseEncode for scaas_sdk::config::GasBase {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.entry, serializer);
         <String>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.variant, serializer);
         <bool>::sse_encode(self.fresh, serializer);
         <u64>::sse_encode(self.gas, serializer);
         <Option<scaas_sdk::config::GasPerByte>>::sse_encode(self.per_byte, serializer);

@@ -312,6 +312,10 @@ sealed class Finality with _$Finality {
 class GasBase {
   final String entry;
   final String kind;
+
+  /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+  /// order; `None`: an entry without one
+  final String? variant;
   final bool fresh;
   final BigInt gas;
 
@@ -343,6 +347,7 @@ class GasBase {
   const GasBase({
     required this.entry,
     required this.kind,
+    this.variant,
     required this.fresh,
     required this.gas,
     this.perByte,
@@ -358,6 +363,7 @@ class GasBase {
   int get hashCode =>
       entry.hashCode ^
       kind.hashCode ^
+      variant.hashCode ^
       fresh.hashCode ^
       gas.hashCode ^
       perByte.hashCode ^
@@ -375,6 +381,7 @@ class GasBase {
           runtimeType == other.runtimeType &&
           entry == other.entry &&
           kind == other.kind &&
+          variant == other.variant &&
           fresh == other.fresh &&
           gas == other.gas &&
           perByte == other.perByte &&

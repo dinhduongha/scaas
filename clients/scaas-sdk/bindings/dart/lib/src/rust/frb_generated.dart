@@ -21528,20 +21528,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   GasBase dco_decode_gas_base(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return GasBase(
       entry: dco_decode_String(arr[0]),
       kind: dco_decode_String(arr[1]),
-      fresh: dco_decode_bool(arr[2]),
-      gas: dco_decode_u_64(arr[3]),
-      perByte: dco_decode_opt_box_autoadd_gas_per_byte(arr[4]),
-      save: dco_decode_opt_box_autoadd_u_64(arr[5]),
-      feeExtra: dco_decode_opt_box_autoadd_u_64(arr[6]),
-      uaExtra: dco_decode_opt_box_autoadd_u_64(arr[7]),
-      perItem: dco_decode_opt_box_autoadd_gas_per_item(arr[8]),
-      perItemAlso: dco_decode_opt_box_autoadd_gas_per_item(arr[9]),
-      regular: dco_decode_opt_box_autoadd_u_64(arr[10]),
+      variant: dco_decode_opt_String(arr[2]),
+      fresh: dco_decode_bool(arr[3]),
+      gas: dco_decode_u_64(arr[4]),
+      perByte: dco_decode_opt_box_autoadd_gas_per_byte(arr[5]),
+      save: dco_decode_opt_box_autoadd_u_64(arr[6]),
+      feeExtra: dco_decode_opt_box_autoadd_u_64(arr[7]),
+      uaExtra: dco_decode_opt_box_autoadd_u_64(arr[8]),
+      perItem: dco_decode_opt_box_autoadd_gas_per_item(arr[9]),
+      perItemAlso: dco_decode_opt_box_autoadd_gas_per_item(arr[10]),
+      regular: dco_decode_opt_box_autoadd_u_64(arr[11]),
     );
   }
 
@@ -29725,6 +29726,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_entry = sse_decode_String(deserializer);
     var var_kind = sse_decode_String(deserializer);
+    var var_variant = sse_decode_opt_String(deserializer);
     var var_fresh = sse_decode_bool(deserializer);
     var var_gas = sse_decode_u_64(deserializer);
     var var_perByte = sse_decode_opt_box_autoadd_gas_per_byte(deserializer);
@@ -29737,6 +29739,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     return GasBase(
       entry: var_entry,
       kind: var_kind,
+      variant: var_variant,
       fresh: var_fresh,
       gas: var_gas,
       perByte: var_perByte,
@@ -39569,6 +39572,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.entry, serializer);
     sse_encode_String(self.kind, serializer);
+    sse_encode_opt_String(self.variant, serializer);
     sse_encode_bool(self.fresh, serializer);
     sse_encode_u_64(self.gas, serializer);
     sse_encode_opt_box_autoadd_gas_per_byte(self.perByte, serializer);

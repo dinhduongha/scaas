@@ -12508,6 +12508,11 @@ public func FfiConverterTypeExecute_lower(_ value: Execute) -> RustBuffer {
 public struct GasBase: Equatable, Hashable {
     public var entry: String
     public var kind: String
+    /**
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
+     */
+    public var variant: String?
     public var fresh: Bool
     public var gas: UInt64
     /**
@@ -12545,7 +12550,11 @@ public struct GasBase: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(entry: String, kind: String, fresh: Bool, gas: UInt64, 
+    public init(entry: String, kind: String, 
+        /**
+         * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+         * order; `None`: an entry without one
+         */variant: String?, fresh: Bool, gas: UInt64, 
         /**
          * the part that grows with an input's length (owner 2026-11-19, ruling B)
          */perByte: GasPerByte?, 
@@ -12573,6 +12582,7 @@ public struct GasBase: Equatable, Hashable {
          */regular: UInt64?) {
         self.entry = entry
         self.kind = kind
+        self.variant = variant
         self.fresh = fresh
         self.gas = gas
         self.perByte = perByte
@@ -12602,6 +12612,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
             try GasBase(
                 entry: FfiConverterString.read(from: &buf), 
                 kind: FfiConverterString.read(from: &buf), 
+                variant: FfiConverterOptionString.read(from: &buf), 
                 fresh: FfiConverterBool.read(from: &buf), 
                 gas: FfiConverterUInt64.read(from: &buf), 
                 perByte: FfiConverterOptionTypeGasPerByte.read(from: &buf), 
@@ -12617,6 +12628,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
     public static func write(_ value: GasBase, into buf: inout [UInt8]) {
         FfiConverterString.write(value.entry, into: &buf)
         FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.variant, into: &buf)
         FfiConverterBool.write(value.fresh, into: &buf)
         FfiConverterUInt64.write(value.gas, into: &buf)
         FfiConverterOptionTypeGasPerByte.write(value.perByte, into: &buf)
@@ -34969,6 +34981,49 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case PoolSpendEventUnknown(message: String)
     
     /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+    case AnonDepositUnavailable(message: String)
+    
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+    case AnonPayeeDepositUnfit(message: String)
+    
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+    case AnonBlockTooSmall(message: String)
+    
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+    case AnonContinuationUnfit(message: String)
+    
+    /**
+     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     */
+    case AnonExitUnfit(message: String)
+    
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+    case NoFittingPath(message: String)
+    
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+    case RecipientUnverified(message: String)
+    
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+    case ProofNotValid(message: String)
+    
+    case HandoffMismatch(message: String)
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     case Tax(message: String)
@@ -35510,19 +35565,55 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 124: return .Tax(
+        case 124: return .AnonDepositUnavailable(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 125: return .TxExceedsChainLimit(
+        case 125: return .AnonPayeeDepositUnfit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 126: return .Ua(
+        case 126: return .AnonBlockTooSmall(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 127: return .Rpc(
+        case 127: return .AnonContinuationUnfit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 128: return .AnonExitUnfit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 129: return .NoFittingPath(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 130: return .RecipientUnverified(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 131: return .ProofNotValid(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 132: return .HandoffMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 133: return .Tax(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 134: return .TxExceedsChainLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 135: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 136: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -35783,14 +35874,32 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(122))
         case .PoolSpendEventUnknown(_ /* message is ignored*/):
             writeInt(&buf, Int32(123))
-        case .Tax(_ /* message is ignored*/):
+        case .AnonDepositUnavailable(_ /* message is ignored*/):
             writeInt(&buf, Int32(124))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .AnonPayeeDepositUnfit(_ /* message is ignored*/):
             writeInt(&buf, Int32(125))
-        case .Ua(_ /* message is ignored*/):
+        case .AnonBlockTooSmall(_ /* message is ignored*/):
             writeInt(&buf, Int32(126))
-        case .Rpc(_ /* message is ignored*/):
+        case .AnonContinuationUnfit(_ /* message is ignored*/):
             writeInt(&buf, Int32(127))
+        case .AnonExitUnfit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(128))
+        case .NoFittingPath(_ /* message is ignored*/):
+            writeInt(&buf, Int32(129))
+        case .RecipientUnverified(_ /* message is ignored*/):
+            writeInt(&buf, Int32(130))
+        case .ProofNotValid(_ /* message is ignored*/):
+            writeInt(&buf, Int32(131))
+        case .HandoffMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(132))
+        case .Tax(_ /* message is ignored*/):
+            writeInt(&buf, Int32(133))
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(134))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(135))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(136))
 
         
         }

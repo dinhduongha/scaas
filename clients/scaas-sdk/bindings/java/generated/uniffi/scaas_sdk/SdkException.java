@@ -954,6 +954,85 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * PQZ anonymity L4 (PQP-0116's last column), nothing sent: a hidden deposit whose step 2 fits no path at its bound, or whose fit
+     * was not read
+     */
+    public static class AnonDepositUnavailable extends SdkException {
+      public AnonDepositUnavailable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden deposit for another owner whose own transaction does not fit; a deposit for oneself carries no delivery
+     */
+    public static class AnonPayeeDepositUnfit extends SdkException {
+      public AnonPayeeDepositUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool transaction whose regular and state gas together are above the chain's block gas limit
+     */
+    public static class AnonBlockTooSmall extends SdkException {
+      public AnonBlockTooSmall(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
+     */
+    public static class AnonContinuationUnfit extends SdkException {
+      public AnonContinuationUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     */
+    public static class AnonExitUnfit extends SdkException {
+      public AnonExitUnfit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
+     */
+    public static class NoFittingPath extends SdkException {
+      public NoFittingPath(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token's verifier could not be read from the chain: nothing asked
+     */
+    public static class RecipientUnverified extends SdkException {
+      public RecipientUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a proof handed to this wallet that does not verify, or is longer than its relation's longest: nothing signed
+     */
+    public static class ProofNotValid extends SdkException {
+      public ProofNotValid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class HandoffMismatch extends SdkException {
+      public HandoffMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {
