@@ -176,11 +176,11 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration; the
-        // auditor list's six have one, their command and binding rows planned); and
+        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration, a PQZ
+        // token's `UAEnrolAuditorUA`; the auditor list's other six have one, their command and binding rows planned); and
         // CTR-GOV-0034: the Zether pool's exclusion takes the SDK's own path, never a request's (`admin::zether_anon`)
         if (crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
-            && !name.contains("Auditor"))
+            && (!name.contains("Auditor") || name == "UAEnrolAuditorUA"))
             || name == "UAZetherPoolExclude"
         {
             continue;
