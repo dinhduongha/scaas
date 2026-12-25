@@ -4800,3 +4800,7 @@ async fn refused_cells_write_and_request_nothing() {
     t.sdk.op().drop_unsent("row".into()).await.unwrap();
     assert_eq!(code(state::row(&t.sdk, "row").await), "Argument");
 }
+
+#[cfg(feature = "pqz")]
+#[path = "committed_tests.rs"]
+mod committed;

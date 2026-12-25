@@ -3,7 +3,7 @@
 //! times and its life across a restart; what each answer makes the client do; the verdict it expects, rebuilt from its own request and
 //! never taken from the answer; the parts of an `msig` assembled by `scaas-ua` and checked by the chain before use. A refusal never makes
 //! the client prove again. The operations and the sealed store that keeps a [`Life`] call these. UNAUDITED.
-use super::price::{lists, Admission, Cost, Reach, Signer, Verifier};
+use super::price::{lists, Admission, Cost, Encoding, Reach, Signer, Verifier};
 use crate::confidential::verdict::{holds, slot_of};
 use crate::confidential::words::word;
 use crate::line::{call_at, read_line, Line};
@@ -17,7 +17,9 @@ use scaas_rpc::pool::ReadError;
 use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAnswer};
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
-use scaas_ua::facade::pqz_pool::{assemble_verdict, pqz_request_id, PqzPoolDomain};
+use scaas_ua::facade::pqz_pool::{
+    assemble_verdict, pqz_request_abi, pqz_request_id, PqzPoolDomain,
+};
 use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -133,6 +135,24 @@ const POOL_PROOFS: [&str; 7] = [
     "mtxPoolLink",
 ];
 
+/// The entries of VS-0003's map a verifier is asked about here, a disclosure apart.
+pub(super) const ENTRIES: [&str; 14] = [
+    "mtxConfidentialTransferSingle",
+    "mtxConfidentialTransferSingleCompact",
+    "mtxConfidentialTransfer",
+    "mtxConfidentialTransferCompact",
+    "mtxUnshield",
+    "mtxUnshieldUnwrap",
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositComplete",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawStepB",
+    "mtxPoolRagequit",
+    "mtxPoolLink",
+];
+
 /// What a request asks about.
 #[derive(Clone)]
 pub(crate) struct About {
@@ -202,6 +222,8 @@ pub(crate) fn times(
 pub(crate) struct AskedOf {
     pub ua: W,
     pub index: u16,
+    /// what it is asked in: ABI where its result fits no JSON answer (PQP-0098), at an endpoint alone, no store row
+    pub encoding: Encoding,
     /// the endpoint in turn
     endpoint: usize,
     /// the endpoints that answered that they do not serve the request. By their places in this session's list, so not kept across a
@@ -300,13 +322,16 @@ const LIST_MAX: usize = 16;
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Life {
-    request: Value,
+    pub(super) request: Value,
     entry: String,
-    id: W,
+    pub(super) id: W,
+    /// `{envelope, auth}` beside the request on a store, for a carrier (VS-0032; [`super::carrier::signed_form`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) signed_form: Option<Value>,
     /// the verifier asked, its epoch in the verdict expected
     verifier: W,
-    expected: Verdict,
-    expires_at: u64,
+    pub(super) expected: Verdict,
+    pub(super) expires_at: u64,
     asked: Vec<AskedOf>,
     /// `(slot, signature)`, verified
     parts: Vec<(u16, Vec<u8>)>,
@@ -405,29 +430,42 @@ impl Life {
         auth: (&str, &UASig),
         admitted: &Admission,
     ) -> Result<Self, SdkError> {
+        Self::with_auth(a, side, t, (auth.0, sig_json(auth.1)), admitted)
+    }
+
+    /// [`Life::new`] with the `UASig` in its named form, as an operation holds its own.
+    pub(crate) fn with_auth(
+        a: &About,
+        side: &Side,
+        t: Times,
+        auth: (&str, Value),
+        admitted: &Admission,
+    ) -> Result<Self, SdkError> {
         let mut request = request(a, side, t);
         let id = pqz_request_id(&request)?;
         let fields = request.as_object_mut().ok_or(SdkError::Internal)?;
-        fields.insert(auth.0.into(), sig_json(auth.1));
-        let counted = |s: &&Signer| admitted.signers.iter().any(|(i, _)| *i == s.index);
-        let signers = side.verifier.signers().iter().filter(counted);
+        fields.insert(auth.0.into(), auth.1);
+        let counted = |s: &Signer| {
+            let of = admitted.signers.iter().find(|(i, _)| *i == s.index)?;
+            Some(AskedOf {
+                ua: s.ua,
+                index: s.index,
+                encoding: of.1,
+                endpoint: 0,
+                not_served: BTreeSet::new(),
+                posted: false,
+                state: State::Due,
+                put_at: None,
+            })
+        };
         Ok(Life {
             entry: a.entry.into(),
             id,
+            signed_form: None,
             verifier: side.ua,
             expected: Verdict::expected(a, side, t.valid_until),
             expires_at: t.expires_at,
-            asked: signers
-                .map(|s| AskedOf {
-                    ua: s.ua,
-                    index: s.index,
-                    endpoint: 0,
-                    not_served: BTreeSet::new(),
-                    posted: false,
-                    state: State::Due,
-                    put_at: None,
-                })
-                .collect(),
+            asked: side.verifier.signers().iter().filter_map(counted).collect(),
             parts: vec![],
             verdicts: vec![],
             request,
@@ -504,9 +542,32 @@ impl Life {
     fn row(&self) -> Vec<u8> {
         // VS-0032: the verifier and the expiry copied beside the request, so that a store can list and expire it
         let r = &self.request;
-        json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r})
-            .to_string()
-            .into_bytes()
+        let mut row =
+            json!({"v": 1, "verifier": r["verifier"], "expiresAt": r["expiresAt"], "request": r});
+        if let (Some(f), Some(o)) = (&self.signed_form, row.as_object_mut()) {
+            o.insert("signedForm".into(), f.clone());
+        }
+        row.to_string().into_bytes()
+    }
+
+    /// Reads on as a carrier does: the request is on its way already, so nothing is put or posted before a signer says that it does not
+    /// hold it.
+    pub(super) fn sent(mut self) -> Self {
+        for a in &mut self.asked {
+            (a.state, a.put_at) = (State::Taken, Some(0));
+        }
+        self
+    }
+
+    /// Whether some signer may still answer this request.
+    pub(super) fn goes_on(&self) -> bool {
+        let ended = |a: &AskedOf| matches!(a.state, State::Held | State::Ended);
+        !self.asked.iter().all(ended)
+    }
+
+    /// What the signer `ua` was asked in.
+    pub(super) fn encoding(&self, ua: &W) -> Option<Encoding> {
+        self.asked.iter().find(|a| a.ua == *ua).map(|a| a.encoding)
     }
 
     /// One round with every signer that has not answered: the request sent where it is due and the head's time `head` allows, a taken one's
@@ -530,7 +591,9 @@ impl Life {
             }
             let open = head < self.expires_at;
             let stores = paths.stores.get(&a.ua).map_or(&[][..], Vec::as_slice);
-            if a.put_at.is_none() && open && a.state != State::Ended {
+            // no JSON row for a signer asked in ABI: its result would fit no JSON row either
+            let json = a.encoding == Encoding::Json;
+            if json && a.put_at.is_none() && open && a.state != State::Ended {
                 let row = self.row();
                 let mut put = false;
                 for s in stores {
@@ -571,8 +634,19 @@ impl Life {
             let answer = match a.state {
                 State::Taken => c.fetch(n, &self.id).await,
                 _ if open => {
+                    let sent = match a.encoding {
+                        Encoding::Json => Ok((body.clone(), verify::Encoding::Json)),
+                        Encoding::Abi => {
+                            pqz_request_abi(&self.request).map(|b| (b, verify::Encoding::Abi))
+                        }
+                    };
+                    let Ok((body, encoding)) = sent else {
+                        self.set(i, |a| a.state = State::Ended);
+                        out.push((a.ua, Action::FixRequest));
+                        continue;
+                    };
                     self.set(i, |a| a.posted = true);
-                    c.post(n, &body, verify::Encoding::Json).await
+                    c.post(n, &body, encoding).await
                 }
                 _ if a.posted => c.fetch(n, &self.id).await,
                 _ => continue,
@@ -800,6 +874,22 @@ impl On<'_> {
         Ok(None)
     }
 
+    /// The verdict `lives` hold, once the chain takes it: `{pqzVerdict, sig}`, as an entry takes it last. `None`: none yet.
+    pub(crate) async fn usable(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        lives: &[Life],
+    ) -> Result<Option<Value>, SdkError> {
+        let Some((v, sig)) = self.verdict(lives, None, |_| true)? else {
+            return Ok(None);
+        };
+        let of = lives.iter().find(|l| l.expected.json() == v);
+        let of = of.ok_or(SdkError::Internal)?;
+        let ok = self.authorized(sdk, chain, of, &sig).await?;
+        Ok(ok.then(|| signed(v, &sig)))
+    }
+
     /// Whether the chain itself takes `sig` over the expected verdict of `life`: `requireAuthorized(verifier, pqz-verdict, digest, sig)` on
     /// the bound registry at the latest block. Asked of every verdict before its use, whoever it came from.
     pub(crate) async fn authorized(
@@ -877,6 +967,14 @@ pub(crate) fn renewal(entry: &str) -> Result<Renewal, SdkError> {
     })
 }
 
+/// The field of a request of `entry` its authentication is under (VS-0003).
+pub(super) fn sig_field(entry: &str) -> Result<&'static str, SdkError> {
+    Ok(match renewal(entry)? {
+        Renewal::Own(f) => f,
+        Renewal::RelayerOrRecipient | Renewal::Depositor => "requestSig",
+    })
+}
+
 /// The verification of proofs this wallet did not make, each outcome kept: a proof is checked once, by what was checked (its system, its
 /// op, its statement, itself), whatever is sent again.
 #[derive(Default)]
@@ -946,6 +1044,8 @@ pub(crate) fn reach(
         Reach {
             ua: s.ua,
             path: store || paths.endpoints.contains_key(&s.ua),
+            // `scaas-ua` encodes a request, not a store's row of one
+            abi: paths.endpoints.contains_key(&s.ua),
             sig_max,
             request_max_secs,
             valid_max_secs,

@@ -96,7 +96,8 @@ pub(crate) struct Row {
     /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-0081, CLI-SDK-0010): `{request, sig, extra, quote}`, the
     /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
     /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
-    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
+    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent. An `at-request` one's
+    /// `request` names its `commitment`, and `asked` holds what was asked of whom (PQP-0105)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Value>,
 }
@@ -110,13 +111,20 @@ impl Row {
         )
     }
 
-    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK.
+    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK. Never one whose
+    /// verdict request is authenticated: it is Committed from its write on (OPL-0005 (b)).
     pub(crate) fn pending(&self) -> bool {
         self.state == "signed"
+            && !self.at_request()
             && self
                 .verdict
                 .as_ref()
                 .is_some_and(|v| v.get("attached").is_none())
+    }
+
+    /// Whether its verdict request carries its own signature, so that a verifier or a store may land it (`commitment` `at-request`).
+    pub(crate) fn at_request(&self) -> bool {
+        self.verdict.as_ref().is_some_and(at_request)
     }
 
     /// The `target` its lane is read with ([`lane_target`]).
@@ -149,6 +157,12 @@ impl Row {
 pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Option<T> {
     let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
     target.filter(|_| kind == "gov_router" && derived)
+}
+
+/// [`Row::at_request`] of a row's `verdict`.
+pub(crate) fn at_request(verdict: &Value) -> bool {
+    let c = verdict.pointer("/request/commitment");
+    c.and_then(Value::as_str) == Some("at-request")
 }
 
 /// What became of a write over a row read earlier ([`put_held`]).

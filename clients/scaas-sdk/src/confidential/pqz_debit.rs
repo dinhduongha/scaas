@@ -570,14 +570,28 @@ impl super::Confidential {
                         vop.insert(k.into(), message.get(k).cloned().unwrap_or_default());
                     }
                 }
-                let vop = super::verdict::verifier_op(entry, &hex(&binding), args, vop)?;
+                let at_request = offchain && super::pqz_pool::ask::at_request(&sdk, &d.chain, entry);
+                let vop = if at_request {
+                    // VS-0007: every integer of 64 bits a decimal string, as the job names them
+                    vop.insert("entry".into(), json!(entry));
+                    vop.insert("binding".into(), json!(hex(&binding)));
+                    vop.insert("args".into(), Value::Object(args));
+                    Value::Object(vop)
+                } else {
+                    super::verdict::verifier_op(entry, &hex(&binding), args, vop)?
+                };
                 message.insert("proof".into(), json!(proof));
                 message.insert("accHint".into(), json!("0x"));
                 put_envelope(&mut message, &d.batch, e);
                 message.insert("nonce".into(), json!(nonce.to_string()));
                 // the verdict on an `OFFCHAIN` token: `submit`'s, after the holder signed (CTR-PQZ-0081); the request kept, no
                 // request made here
-                let verdict = if offchain {
+                let verdict = if at_request {
+                    // OPL-0005 (b): the request carries `pqzAuth`, so what lands the debit leaves with it
+                    d.review.push(field("commitment", "at-request", "at-request", Source::Derived));
+                    let of = (d.chain.as_str(), d.token.as_str());
+                    Some(super::pqz_pool::ask::stored(of, vop, (&stmt, &proof), &ua))
+                } else if offchain {
                     let q = PqzVerdictRequest {
                         chain: d.chain.clone(),
                         token: d.token.clone(),
@@ -585,7 +599,7 @@ impl super::Confidential {
                         statement: hex(&stmt),
                         proof: proof.clone(),
                     };
-                    // the one transport built: the verifier's direct endpoint, nothing that lands leaving before the send
+                    // the verifier's direct endpoint, nothing that lands leaving before the send
                     d.review.push(field("commitment", "at-send", "at-send", Source::Derived));
                     Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)
                 } else {

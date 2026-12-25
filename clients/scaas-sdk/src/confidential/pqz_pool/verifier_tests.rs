@@ -1392,3 +1392,6 @@ async fn an_msig_verifier_is_read_by_its_accepted_slots() {
     let all = q.side.verifier.signers();
     assert_eq!(slots, [all[0].clone(), all[2].clone()]);
 }
+
+#[path = "carrier_tests.rs"]
+mod carrier;

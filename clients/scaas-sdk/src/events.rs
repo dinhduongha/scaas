@@ -157,6 +157,10 @@ pub enum InFlight {
     /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
     /// `resend` asks again, `Op::drop_unsent` ends it
     VerdictPending,
+    /// an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+    /// ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+    /// it holds its nonce until a chain fact; `resume` or `resend` asks on
+    VerdictCommitted,
 }
 
 /// One subscriber's queue.

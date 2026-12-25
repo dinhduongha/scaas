@@ -135,13 +135,16 @@ pub(crate) struct Reach {
     pub ua: [u8; 32],
     /// an endpoint or a store of it is configured
     pub path: bool,
+    /// it takes a request in ABI (VS-0007): an endpoint does; without it a signer whose result fits no JSON answer is not counted,
+    /// before anything is sent
+    pub abi: bool,
     pub sig_max: usize,
     pub request_max_secs: u64,
     pub valid_max_secs: u64,
 }
 
 /// VS-0007's encodings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Encoding {
     Json,
     Abi,
@@ -157,9 +160,6 @@ pub(crate) struct Asked<'a> {
     pub auth: &'a [usize],
     /// `Limits::verdict_margin_secs`
     pub margin: u64,
-    /// this build sends a request in ABI (`scaas-ua` encodes one, `pqz_request_abi`; nothing here sends it yet); without it a signer whose
-    /// result fits no JSON answer is not counted, before anything is sent
-    pub abi: bool,
 }
 
 /// The bytes of a signer's result (VS-0010's fixed JSON form, VS-0007's ABI form) at a signature of `sig` bytes.
@@ -203,7 +203,7 @@ pub(crate) fn counted(s: &Signer, member: bool, reach: &[Reach], a: &Asked) -> O
         return None;
     }
     let e = [Encoding::Json, Encoding::Abi].into_iter().find(fits)?;
-    (a.abi || e == Encoding::Json).then_some(e)
+    (r.abi || e == Encoding::Json).then_some(e)
 }
 
 /// The chain's figures a transaction is priced by, and its two limits.

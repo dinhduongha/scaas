@@ -17,7 +17,7 @@ pub const OP_BODY_MAX: usize = 1_310_720;
 
 /// The body cap of `route`.
 fn cap_of(route: &str) -> usize {
-    if route == "/v1/op" {
+    if matches!(route, "/v1/op" | "/v1/jobs") {
         OP_BODY_MAX
     } else {
         BODY_MAX
@@ -121,6 +121,82 @@ impl NodeClient {
         self.submit_at(i, "/v1/op", body).await
     }
 
+    /// `POST /v1/jobs` of the one job `job` to node `i` under its credential (job-api.md §5.1): the `uid` to follow, this job's, or that of
+    /// the namespace's live job of the same operation (`DUPLICATE_DIGEST`). `NodeRefused`: any other refusal, of the request or the item.
+    pub async fn submit_job_at(&self, i: usize, job: &Value) -> Result<u64, RpcError> {
+        object(job, "a job")?;
+        let body = format!(r#"{{"jobs":[{job}]}}"#).into_bytes();
+        let cap = cap_of("/v1/jobs");
+        if body.len() > cap {
+            let len = body.len();
+            return Err(RpcError::BodyTooLarge { len, cap });
+        }
+        let post = reqwest::Method::POST;
+        let r = self
+            .http
+            .request(
+                &self.list,
+                i,
+                post,
+                "/v1/jobs",
+                Some(body),
+                ANSWER_MAX,
+                None,
+            )
+            .await;
+        let (status, v) = r.map_err(failed)?;
+        let item = if (200..300).contains(&status) {
+            v["results"][0].clone()
+        } else {
+            v
+        };
+        let code = item["code"].as_str().or(item["error"].as_str());
+        match (code, item["uid"].as_u64()) {
+            (None | Some("DUPLICATE_DIGEST"), Some(uid)) => Ok(uid),
+            (Some(_), _) => Err(match answer(i, status.max(400), item) {
+                NodeOutcome::Refused(e) => e,
+                NodeOutcome::Unreachable(f) => failed(f),
+                NodeOutcome::Queued { .. } => RpcError::argument("not a refusal"),
+            }),
+            (None, None) => Err(failed(EndpointFailure::new(
+                i,
+                crate::FailureKind::AnswerMalformed,
+                "a job's answer without its uid",
+            ))),
+        }
+    }
+
+    /// `GET /v1/jobs/{uid}` of node `i`: the job's `state`, its word (a hint that ends nothing); `None`: none of this namespace.
+    pub async fn job_at(&self, i: usize, uid: u64) -> Result<Option<String>, RpcError> {
+        let (get, path) = (reqwest::Method::GET, format!("/v1/jobs/{uid}"));
+        let r = self
+            .http
+            .request(&self.list, i, get, &path, None, ANSWER_MAX, None)
+            .await;
+        let malformed = || {
+            let why = "a job without its state, or another job";
+            failed(EndpointFailure::new(
+                i,
+                crate::FailureKind::AnswerMalformed,
+                why,
+            ))
+        };
+        match r.map_err(failed)? {
+            (404, _) => Ok(None),
+            (s, v) if (200..300).contains(&s) => match v["state"].as_str() {
+                Some(state) if v["uid"].as_u64() == Some(uid) => {
+                    Ok(Some(crate::error::endpoint_text(state)))
+                }
+                _ => Err(malformed()),
+            },
+            (s, v) => Err(match answer(i, s, v) {
+                NodeOutcome::Refused(e) => e,
+                NodeOutcome::Unreachable(f) => failed(f),
+                NodeOutcome::Queued { .. } => malformed(),
+            }),
+        }
+    }
+
     /// `POST /v1/ops {chain, op}` to gateway `i` (plan T28): `chain` a family chain key (`sui:testnet`), `op` the family's
     /// `signed_op` payload, serialised once, byte for byte.
     pub async fn submit_ops_at(
@@ -217,10 +293,6 @@ impl NodeClient {
     /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-0005): what it announces, never another gateway's answer (a client checks
     /// each gateway's `chain_uid` against its own pinned chain profile before it posts there).
     pub async fn gateway_at(&self, i: usize) -> Result<Value, RpcError> {
-        let failed = |f| RpcError::EndpointAllFailed {
-            last: Some(f),
-            failover_revert: None,
-        };
         match self
             .http
             .request(
@@ -402,6 +474,14 @@ impl NodeClient {
             last,
             failover_revert: None,
         })
+    }
+}
+
+/// One endpoint's failure as the call's.
+fn failed(f: EndpointFailure) -> RpcError {
+    RpcError::EndpointAllFailed {
+        last: Some(f),
+        failover_revert: None,
     }
 }
 
@@ -632,10 +712,6 @@ impl NodeClient {
         intent_id: &str,
     ) -> Result<Option<IntentStatus>, RpcError> {
         intent_form(intent_id)?;
-        let failed = |f| RpcError::EndpointAllFailed {
-            last: Some(f),
-            failover_revert: None,
-        };
         let path = format!("/v1/intents/{intent_id}");
         let get = reqwest::Method::GET;
         let r = self

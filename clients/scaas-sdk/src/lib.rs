@@ -387,6 +387,9 @@ pub struct Sdk {
     /// such a row's `resend` can meet its nonce taken by a later write)
     #[cfg(feature = "evm")]
     pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
+    /// where each chain's signers take an authenticated verdict request, by chain key
+    #[cfg(feature = "pqz")]
+    pub(crate) lean: Mutex<HashMap<String, Arc<confidential::pqz_pool::ask::Lean>>>,
     /// held from the payer nonce an attach takes to the write of its row, so that of two calls attaching one row the second
     /// finds it written and takes none (OPL-0004)
     // ponytail: one lock for every payer; one a payer if a slow endpoint of one ever holds up another
@@ -451,6 +454,22 @@ impl Sdk {
         checkpoints: HashMap<String, (u64, [u8; 32])>,
     ) -> Result<Arc<Sdk>, SdkError> {
         Self::open_at(config, &|u| checkpoints.get(u).copied()).await
+    }
+
+    /// Test-only (feature `test-fixtures`; PQZ pool L4 Task 25): the verifier `ua` of chain `chain` takes authenticated requests at
+    /// `url`, until the chain profile names it (Task 35).
+    #[cfg(all(feature = "test-fixtures", feature = "pqz"))]
+    #[doc(hidden)]
+    pub fn verify_at(&self, chain: &str, ua: [u8; 32], url: &str) -> Result<(), SdkError> {
+        let e = scaas_rpc::Endpoint::new(url, scaas_rpc::Class::Named, None, None)?;
+        let policy = scaas_rpc::Policy::Failover;
+        let list = scaas_rpc::NodeList::new(vec![e], policy, 5_000, 5_000, 10_000)?;
+        let mut lean = confidential::pqz_pool::ask::Lean::default();
+        let client = scaas_rpc::verify::VerifyClient::new(list)?;
+        lean.paths.endpoints.insert(ua, client);
+        let mut l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.insert(chain.into(), Arc::new(lean));
+        Ok(())
     }
 
     async fn open_at(
@@ -778,6 +797,8 @@ impl Sdk {
             sent_nonces: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             given_back: Mutex::default(),
+            #[cfg(feature = "pqz")]
+            lean: Mutex::default(),
             #[cfg(feature = "evm")]
             attaching: tokio::sync::Mutex::default(),
             #[cfg(feature = "evm")]
@@ -1007,6 +1028,13 @@ impl Sdk {
             .ok()
             .and_then(|c| c.chain_profile.max_valid_secs)
             .unwrap_or(self.limits.max_valid_secs)
+    }
+
+    /// Where the signers of chain `chain`'s tokens are asked by authenticated requests; `None`: not configured.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn lean(&self, chain: &str) -> Option<Arc<confidential::pqz_pool::ask::Lean>> {
+        let l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.get(chain).cloned()
     }
 
     /// The verifier client of chain `chain`'s PQZ verifiers (`ChainUnknown`; `VerdictRefused`: the chain profile lists none).

@@ -2356,6 +2356,82 @@ fn verdict_pending() -> scaas_sdk::op::OpState {
     }
 }
 
+/// OPL-0005 (b) (PQZ pool L4 Task 25): where the verifier takes authenticated requests, a burn reviews `at-request`, asks nothing in
+/// `prepare`, and its request is the one `scaas-ua` names from the operation's own fields, with its `pqzAuth`; the row is Committed
+/// and not dropped. The control: a payment, whose request names no auditor yet, stays `at-send` on the same configuration.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_burn_with_an_authenticated_request_is_committed() {
+    use alloy::sol_types::SolValue;
+    use scaas_sdk::confidential::PqzUnshield;
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let (_w, k) = verifier_key(7);
+    let ua = k.ua().unwrap();
+    let url = serve(c.clone()).await;
+    s.verify_at("local", ua, &url).unwrap();
+    {
+        let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+        let key = alloy::primitives::Bytes::from(k.key_data());
+        let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
+        let mut c = c.lock().unwrap();
+        c.answers
+            .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
+        let rec = (0x0108u16, key).abi_encode_params();
+        c.answers.push((REGISTRY.into(), call, hx(&rec)));
+    }
+    let commitment = |p: &scaas_sdk::op::Prepared| {
+        let r = p.review();
+        r.iter()
+            .find(|f| f.name == "commitment")
+            .unwrap()
+            .value
+            .clone()
+    };
+    let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    assert_eq!(commitment(&pay), "at-send");
+    let p = s
+        .confidential()
+        .prepare_pqz_unshield(PqzUnshield {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            recipient: hx(&[3u8; 32]),
+            amount: "7".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(commitment(&p), "at-request");
+    let asked = |c: &Fake| -> Vec<Value> {
+        let r = c.lock().unwrap().requests.clone();
+        let of = r.iter().filter_map(|b| serde_json::from_str(b).ok());
+        of.filter(|b: &Value| b["op"]["entry"] == "mtxUnshield")
+            .collect()
+    };
+    assert!(asked(&c).is_empty(), "none in prepare");
+    let path = scaas_sdk::op::SubmitPath::Gateway;
+    let q = s.op().quote(p.clone(), path).await.unwrap();
+    let op = s.op().submit(p.clone(), q).await.unwrap();
+    let sent = asked(&c);
+    assert_eq!(sent.len(), 1);
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    assert_eq!(sent[0]["pqzAuth"], r["verdict"]["extra"]["pqzAuth"]);
+    assert_eq!(sent[0]["op"]["amount"], "7");
+    assert_eq!(
+        sent[0]["op"]["args"], r["message"]["args"],
+        "the operation's own fields"
+    );
+    assert_eq!(sent[0]["proof"], r["message"]["proof"]);
+    assert!(
+        c.lock().unwrap().verdict_bodies.is_empty(),
+        "not the other route"
+    );
+    assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+}
+
 /// G-1 (+ codex D-4): a refused verdict at `submit` answers the written-ahead row's id, its state `VerdictPending`, nothing
 /// sent; an explicit `resend` while the verifier still refuses is `VerdictRefused` by name (never `Ok` with zero sends);
 /// `Op::drop_unsent` ends the never-sent row, and a later `resume` sends nothing; a sent row is not dropped (`Argument`).

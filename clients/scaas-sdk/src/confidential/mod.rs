@@ -22,7 +22,7 @@ mod tax_read;
 #[cfg(feature = "pqz")]
 mod tax_seller;
 #[cfg(feature = "pqz")]
-mod verdict;
+pub(crate) mod verdict;
 pub(crate) mod words;
 #[cfg(feature = "zether")]
 mod zether;

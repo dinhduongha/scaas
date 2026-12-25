@@ -25,7 +25,6 @@ const ASKED: Asked = Asked {
     valid_until: 1_800_000_000,
     auth: &[],
     margin: 180,
-    abi: true,
 };
 
 fn step2(proof: usize) -> Tx {
@@ -60,6 +59,7 @@ fn reach_of(v: &Verifier) -> Vec<Reach> {
     let r = |s: &Signer| Reach {
         ua: s.ua,
         path: true,
+        abi: true,
         sig_max: SIG_MAX_FLOOR,
         request_max_secs: 600,
         valid_max_secs: 3_600,
@@ -506,12 +506,10 @@ fn result_sizes_at_the_64_kib_bound() {
         counted(&v.signers()[0], false, &reach_of(&v), &ASKED),
         Some(Abi)
     );
-    // a build that makes no ABI request counts it nowhere
-    let json = Asked {
-        abi: false,
-        ..ASKED
-    };
-    let at = |i: usize| counted(&v.signers()[i], true, &reach_of(&v), &json);
+    // one reached through a store alone takes no ABI request: not counted
+    let store = |r: Reach| Reach { abi: false, ..r };
+    let store: Vec<Reach> = reach_of(&v).into_iter().map(store).collect();
+    let at = |i: usize| counted(&v.signers()[i], true, &store, &ASKED);
     assert_eq!((at(0), at(1)), (None, Some(Json)));
 }
 
