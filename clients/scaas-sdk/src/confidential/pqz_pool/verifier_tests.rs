@@ -1000,6 +1000,29 @@ async fn a_busy_endpoint_is_no_endpoint_that_refused() {
     assert_eq!(ended, [(ua, Action::NextEndpoint)]);
 }
 
+/// What an endpoint said it does not serve is this session's: after a restart with another list of endpoints the one now at its place is
+/// asked.
+#[tokio::test]
+async fn an_endpoint_ruled_out_is_not_another_after_a_restart() {
+    let q = Quorum::new(1, &[1], 0, 1);
+    let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
+    let ua = uas(&l)[0];
+    let not = vec![code("NOT_THIS_VERIFIER")];
+    let [(a, _, _), (b, _, _)] = [endpoint(not).await, endpoint(vec![code("BUSY")]).await];
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 0)).await, []);
+    let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
+    let (new, _, _) = endpoint(vec![good]).await;
+    let p = paths(vec![(ua, client(&[&new]))], vec![]);
+    // the control: in the same session the place stays ruled out
+    let mut same = l.clone();
+    assert_eq!(q.round(&mut same, &p, at(12, 1, 1)).await, []);
+    assert_eq!(same.parts.len(), 0);
+    let mut l = restarted(&l);
+    assert_eq!(q.round(&mut l, &p, at(12, 1, 1)).await, []);
+    assert_eq!(l.parts.len(), 1);
+}
+
 /// PQP-0105: a request that was sent and whose answer was lost is fetched by its id once expired, at each endpoint; one never sent is not.
 #[tokio::test]
 async fn a_lost_answer_is_fetched_after_the_expiry() {

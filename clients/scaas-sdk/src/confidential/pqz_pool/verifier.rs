@@ -201,7 +201,9 @@ pub(crate) struct AskedOf {
     pub index: u16,
     /// the endpoint in turn
     endpoint: usize,
-    /// the endpoints that answered that they do not serve the request
+    /// the endpoints that answered that they do not serve the request. By their places in this session's list, so not kept across a
+    /// restart, which may bring another; `endpoint` rules none out, it is only where the asking starts
+    #[serde(skip)]
     not_served: BTreeSet<usize>,
     /// sent to an endpoint, whose answer may have been lost: its result is fetched by id, after the expiry too
     posted: bool,
