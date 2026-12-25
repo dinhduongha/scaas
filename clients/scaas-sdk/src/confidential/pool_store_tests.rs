@@ -32,6 +32,8 @@ pub(crate) struct Recording {
     writes: AtomicUsize,
     written: Mutex<Vec<(String, Vec<u8>)>>,
     rival: Mutex<Option<Vec<u8>>>,
+    /// how many more writes and deletions there are before the process is gone (none: no such stop)
+    left: Mutex<Option<usize>>,
 }
 
 impl Recording {
@@ -41,7 +43,18 @@ impl Recording {
             writes: AtomicUsize::default(),
             written: Mutex::default(),
             rival: Mutex::default(),
+            left: Mutex::default(),
         }
+    }
+
+    fn step(&self) -> Result<(), StoreError> {
+        let mut left = self.left.lock().unwrap();
+        match left.as_mut() {
+            Some(0) => return Err(StoreError::Io),
+            Some(n) => *n -= 1,
+            None => {}
+        }
+        Ok(())
     }
 }
 
@@ -71,6 +84,7 @@ impl SecureStore for Recording {
             self.inner.put_if(name, prev, theirs, policy).await?;
             return Err(StoreError::Conflict);
         }
+        self.step()?;
         self.writes.fetch_add(1, Ordering::SeqCst);
         self.written
             .lock()
@@ -79,6 +93,7 @@ impl SecureStore for Recording {
         self.inner.put_if(name, prev, bytes, policy).await
     }
     async fn delete(&self, name: String) -> Result<(), StoreError> {
+        self.step()?;
         self.writes.fetch_add(1, Ordering::SeqCst);
         self.inner.delete(name).await
     }
@@ -476,7 +491,7 @@ async fn conflicting_write_retried() {
         let item = "another writer's item".to_owned();
         ix.names.insert("r.1.other".into(), item);
     };
-    let [(_, theirs), _] = edited(&at, other).await;
+    let (_, theirs) = edited(&at, other).await.swap_remove(0);
     *store.rival.lock().unwrap() = Some(theirs);
     put(
         &sdk,
@@ -1169,4 +1184,250 @@ async fn longest_names_kept_by_a_file_store() {
     }
     drop(written);
     std::fs::remove_dir_all(&dir).ok();
+}
+
+fn asp(i: usize) -> Name {
+    let hash = scaas_ua::keccak256(&i.to_be_bytes());
+    Name::AspList {
+        root: [0xab; 32],
+        hash,
+    }
+}
+
+/// `names` kept on `at` by one scan's commit, each as its own text.
+async fn scanned(at: &Shelf<'_>, base: u64, names: &[Name]) -> Result<(), SdkError> {
+    let texts = |n: &Name| (n.clone(), n.text().unwrap());
+    let staged: Vec<_> = names.iter().map(texts).collect();
+    let c = Commit {
+        tier: "spend",
+        base,
+        staged: &staged,
+        removed: &[],
+        next: "a checkpoint",
+    };
+    commit(at, c).await
+}
+
+/// The items written since the first `from` writes that hold ranges of `at`'s names and are still there: neither an index, a
+/// head nor an item a name has.
+async fn ranges(store: &Recording, at: &Shelf<'_>, from: usize) -> Vec<String> {
+    let named: BTreeSet<String> = stored(at).await.unwrap().items.into_values().collect();
+    let since: BTreeSet<String> = {
+        let all = store.written.lock().unwrap();
+        all[from..].iter().map(|(n, _)| n.clone()).collect()
+    };
+    let mut out = vec![];
+    for n in since
+        .into_iter()
+        .filter(|n| is_item(n) && !named.contains(n))
+    {
+        let there = store.inner.get(n.clone(), String::new()).await.unwrap();
+        out.extend(there.map(|_| n));
+    }
+    out
+}
+
+/// ZAP-0078's Change of 2026-12-14 (3): the kept entries have no count limit. More names than one sealed index of 11 MiB holds
+/// are kept by a scan's commit and read back by an SDK opened again; every piece written stays small, whatever the count;
+/// a name kept again or removed writes its own range alone and leaves no old one; and nothing written tells a name.
+#[tokio::test(flavor = "multi_thread")]
+async fn names_have_no_count_limit() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let scope = scope_for(false);
+    let n = 75_000;
+    let all: Vec<Name> = (0..n).map(asp).collect();
+    let at = shelf(&sdk, &seed, &scope).await;
+    scanned(&at, 0, &all).await.unwrap();
+    drop(at);
+    drop(sdk);
+    let sdk = open(store.clone()).await;
+    let at = shelf(&sdk, &seed, &scope).await;
+    let texts = |s: &Stored<'_>| s.items.keys().cloned().collect::<BTreeSet<_>>();
+    let mut want: BTreeSet<String> = all.iter().map(|n| n.text().unwrap()).collect();
+    assert_eq!(texts(&stored(&at).await.unwrap()), want);
+    let count = ranges(&store, &at, 0).await.len();
+    assert!(count > 1, "the names in ranges");
+    for i in [0, n / 2, n - 1] {
+        let writes = store.writes.load(Ordering::SeqCst);
+        super::put(&at, &all[i], "again").await.unwrap();
+        let writes = store.writes.load(Ordering::SeqCst) - writes;
+        // the item, its range, the index and its head; the old item and the old range deleted
+        assert!(writes <= 6, "{writes} writes for one name");
+        let got = super::get(&at, &all[i]).await.unwrap();
+        assert_eq!(got.as_deref(), Some("again"));
+    }
+    super::remove(&at, &all[1]).await.unwrap();
+    want.remove(&all[1].text().unwrap());
+    assert_eq!(texts(&stored(&at).await.unwrap()), want);
+    assert_eq!(
+        ranges(&store, &at, 0).await.len(),
+        count,
+        "no old range left"
+    );
+    // a range whose every name goes
+    let c = Commit {
+        tier: "spend",
+        base: stored(&at).await.unwrap().base,
+        staged: &[],
+        removed: &all[2..],
+        next: "a checkpoint",
+    };
+    commit(&at, c).await.unwrap();
+    let left = texts(&stored(&at).await.unwrap());
+    assert_eq!(
+        left.into_iter().collect::<Vec<_>>(),
+        [asp(0).text().unwrap()]
+    );
+    assert!(
+        ranges(&store, &at, 0).await.len() <= 1,
+        "an empty range kept"
+    );
+    let written = store.written.lock().unwrap();
+    for (name, b) in written.iter().filter(|(n, _)| is_item(n) || is_index(n)) {
+        assert!(b.len() < 2 << 20, "{name}: {} bytes", b.len());
+    }
+    let pieces = written.iter().filter(|(_, b)| b.len() > 1_024);
+    for (name, b) in pieces.filter(|(n, _)| is_item(n) || is_index(n)) {
+        assert!(!holds(b, b"a.abab"), "a name in clear in {name}");
+    }
+}
+
+/// The process gone after any one write or deletion of a change to an index in ranges: opened again, the store holds what it held
+/// before or what the change made of it, whole, and the next change goes through.
+#[tokio::test(flavor = "multi_thread")]
+async fn index_in_ranges_survives_a_stop_at_every_write() {
+    let mem = MemoryStore::new();
+    let store = Arc::new(Recording::over(mem.clone()));
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let scope = scope_for(false);
+    let all: Vec<Name> = (0..9_000).map(asp).collect();
+    let at = shelf(&sdk, &seed, &scope).await;
+    scanned(&at, 0, &all).await.unwrap();
+    assert!(
+        !ranges(&store, &at, 0).await.is_empty(),
+        "the names in ranges"
+    );
+    let base = stored(&at).await.unwrap().base;
+    let good = mem.items().clone();
+    let read = || async {
+        let s = stored(&at).await.unwrap();
+        let mut texts = BTreeMap::new();
+        for i in [0, 4_500, 8_999, 9_000, 9_001] {
+            texts.insert(i, s.get(&asp(i)).await.unwrap());
+        }
+        (s.items.len(), texts)
+    };
+    let before = read().await;
+    let names = [asp(9_000), asp(9_001), asp(4_500)];
+    let mut seen = BTreeSet::new();
+    for scan in [true, false] {
+        for left in 0.. {
+            *mem.items() = good.clone();
+            *store.left.lock().unwrap() = Some(left);
+            let _ = match scan {
+                true => scanned(&at, base, &names).await,
+                false => super::put(&at, &names[0], "one").await,
+            };
+            let done = store.left.lock().unwrap().take() != Some(0);
+            let now = read().await;
+            let new = if scan { 9_002 } else { 9_001 };
+            let whole = now == before || (now.0 == new && now.1[&9_000].is_some());
+            assert!(whole, "stopped after {left} writes: {now:?}");
+            assert!(now.1[&4_500].is_some() && now.1[&0] == before.1[&0]);
+            seen.insert((scan, now == before));
+            super::put(&at, &names[1], "next").await.unwrap();
+            let next = super::get(&at, &names[1]).await.unwrap();
+            assert_eq!(next.as_deref(), Some("next"), "after {left} writes");
+            if done {
+                break;
+            }
+        }
+    }
+    assert_eq!(seen.len(), 4, "a stop on either side of the publication");
+}
+
+/// A range that is not the one its index names is `PoolIndexRefused` to every read and write, never read as fewer names: lost,
+/// changed, an earlier one, another range of the same index, another scope's or another wallet's in its place. A scan then
+/// begins the index again. The control: the untouched one.
+#[tokio::test(flavor = "multi_thread")]
+async fn range_that_is_not_the_indexs_is_refused() {
+    let mem = MemoryStore::new();
+    let store = Arc::new(Recording::over(mem.clone()));
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let (ua, uid, token) = pool_of();
+    let all: Vec<Name> = (0..9_000).map(asp).collect();
+    let view = Scope::View {
+        chain_uid: uid,
+        ua,
+        token,
+        tier: 1,
+        version: None,
+    };
+    let at = shelf(&sdk, &seed, &pool_scope(uid, ua, token)).await;
+    let beside = shelf(&sdk, &seed, &view).await;
+    let wallet = Wallet::generate().unwrap().0;
+    let foreign = Shelf::with(&sdk, None, &wallet, &pool_scope(uid, ua, token)).unwrap();
+    let (mut range, mut earlier) = (vec![], None);
+    // `at` twice: every range written anew
+    for of in [&beside, &foreign, &at, &at] {
+        let from = store.written.lock().unwrap().len();
+        let base = stored(of).await.unwrap().base;
+        scanned(of, base, &all).await.unwrap();
+        let names = ranges(&store, of, from).await;
+        earlier = range.last().map(|(_, b): &(_, Vec<u8>)| b.clone());
+        let first = mem.items()[&names[0]].clone();
+        range.push((names, first));
+    }
+    let [(others, _), (theirs, _), _, (ours, _)] = &range[..] else {
+        panic!()
+    };
+    let good = mem.items().clone();
+    let one = &ours[0];
+    let mut flipped: Item = serde_json::from_slice(&good[one]).unwrap();
+    let c = if flipped.v.as_bytes()[30] == b'A' {
+        "B"
+    } else {
+        "A"
+    };
+    flipped.v.replace_range(30..31, c);
+    for (what, put, refused) in [
+        ("untouched", Some(good[one].clone()), false),
+        ("lost", None, true),
+        ("changed", Some(serde_json::to_vec(&flipped).unwrap()), true),
+        ("an earlier one", earlier.clone(), true),
+        ("another range", Some(good[&ours[1]].clone()), true),
+        ("another scope's", Some(good[&others[0]].clone()), true),
+        ("another wallet's", Some(good[&theirs[0]].clone()), true),
+    ] {
+        let mut now = good.clone();
+        now.remove(one);
+        now.extend(put.map(|b| (one.clone(), b)));
+        *mem.items() = now.clone();
+        let want = if refused { "PoolIndexRefused" } else { "Ok" };
+        let code = |r: Result<(), SdkError>| r.map_or_else(|e| e.code(), |()| "Ok");
+        for n in [&all[0], &all[4_500]] {
+            assert_eq!(
+                code(super::get(&at, n).await.map(drop)),
+                want,
+                "{what}: get"
+            );
+        }
+        assert_eq!(
+            code(super::names(&at).await.map(drop)),
+            want,
+            "{what}: names"
+        );
+        assert_eq!(
+            code(super::put(&at, &asp(9_000), "x").await),
+            want,
+            "{what}: put"
+        );
+        assert_eq!(*mem.items() == now, refused, "{what}: the store");
+        if refused {
+            let base = stored_for_scan(&at).await.unwrap().base;
+            scanned(&at, base, &all[..5_000]).await.unwrap();
+            assert_eq!(super::names(&at).await.unwrap().len(), 5_000, "{what}");
+        }
+    }
 }

@@ -35,13 +35,16 @@ fn fixture() -> &'static Wallet {
     })
 }
 
-/// The next revision of `at`'s index and its head with `f` done to it, as stored: what another writer would publish.
-pub(super) async fn edited(at: &Shelf<'_>, f: impl FnOnce(&mut Index)) -> [(String, Vec<u8>); 2] {
+/// The next revision of `at`'s index with `f` done to it, its head and its ranges, as stored: what another writer would publish.
+pub(super) async fn edited(at: &Shelf<'_>, f: impl FnOnce(&mut Index)) -> Vec<(String, Vec<u8>)> {
     let mut o = index(at).await.unwrap();
     f(&mut o.ix);
-    let n = next(at, &o).unwrap();
-    [(&at.index, n.index), (&at.head, n.head)]
-        .map(|(name, i)| (name.clone(), serde_json::to_vec(&i).unwrap()))
+    let n = next(at, &mut o).unwrap();
+    [(at.index.clone(), n.index), (at.head.clone(), n.head)]
+        .into_iter()
+        .chain(n.fresh)
+        .map(|(name, i)| (name, serde_json::to_vec(&i).unwrap()))
+        .collect()
 }
 
 /// What `at`'s index as stored holds in clear, for a hook that outlives `at`.

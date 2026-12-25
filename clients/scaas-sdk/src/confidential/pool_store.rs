@@ -17,6 +17,11 @@
 //!   than the head or without one is `PoolIndexRefused`, never used and never taken as empty. What the chain gives, the
 //!   next scan writes again from position 0 under a new index; the UA's own list begins again with the confirmation. A
 //!   store put back whole, the head with it, is not told from itself: that needs a profile's anchor.
+//! - **Its ranges.** The index holds the lowest [`RANGE`] names itself; the others rest in sealed items of their own, each a
+//!   range of the names in order, that the index names. A range is written once: one whose names changed goes to a new item
+//!   under a new random name before the index that names it, and the old one is deleted after, so a stop between any two
+//!   writes leaves the index before or the one after, whole. A range lost or not the one named is the index refused. A
+//!   reader of the device sees more items, about one for each 2,048 to 4,096 names, and which are written together.
 //! - **Scope.** One pool of one UA (`chainUid`, UA, token), or the UA as a whole (the dedication list, a cosigner's
 //!   role-2 attestations: ZAP-0074's record scope 1, the spend handle's only, no chain and no token); two tokens of a
 //!   chain and two chains of one chain id are two scopes.
@@ -407,8 +412,11 @@ struct Bound<T> {
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Index {
-    /// each name and the item that holds it
+    /// each name below the ranges and the item that holds it
     names: BTreeMap<String, String>,
+    /// the items that hold the ranges above
+    #[serde(default)]
+    ranges: Vec<String>,
     /// each handle tier's checkpoint (ZAP-0056: one; a discarded one rereads from position 0) as its handle sealed it,
     /// published with the names it covers
     #[serde(default)]
@@ -619,13 +627,84 @@ async fn write<T: serde::Serialize>(
         .await
 }
 
+/// The most names of the index's own record and of each range: under 1 MiB sealed.
+// ponytail: the index lists its ranges in 35 bytes each, so its own 11 MiB is met at about 3 * 10^5 ranges, some 6 * 10^8 names
+// of ranges half full, each name an item of the store (terabytes); a second level of ranges if a store ever holds that
+const RANGE: usize = 4_096;
+
+/// A range of a scope's names above the index's own.
+struct Range {
+    /// the item that holds it as it is; none: changed since it was read
+    item: Option<String>,
+    names: BTreeMap<String, String>,
+}
+
 /// The scope's index as stored, its revision, the store's id and the head's revision (none, empty: none yet).
 #[derive(Default)]
 struct Held {
     ix: Index,
+    /// its ranges, each by a bound no name of it is below and every name before it is
+    ranges: BTreeMap<String, Range>,
+    /// the items of ranges changed since they were read
+    gone: Vec<String>,
     prev: Option<u64>,
     store: String,
     head: Option<u64>,
+}
+
+impl Held {
+    /// The names `t` is or would be among, about to change.
+    fn among(&mut self, t: &str) -> &mut BTreeMap<String, String> {
+        use std::ops::Bound::{Included, Unbounded};
+        let mut above = self.ranges.range_mut::<str, _>((Unbounded, Included(t)));
+        match above.next_back() {
+            Some((_, r)) => {
+                self.gone.extend(r.item.take());
+                &mut r.names
+            }
+            None => &mut self.ix.names,
+        }
+    }
+
+    fn insert(&mut self, t: String, item: String) -> Option<String> {
+        self.among(&t).insert(t, item)
+    }
+
+    fn remove(&mut self, t: &str) -> Option<String> {
+        self.among(t).remove(t)
+    }
+
+    /// Every name and its item.
+    fn names(&mut self) -> BTreeMap<String, String> {
+        let mut all = std::mem::take(&mut self.ix.names);
+        for (_, mut r) in std::mem::take(&mut self.ranges) {
+            all.append(&mut r.names);
+        }
+        all
+    }
+
+    /// No range over [`RANGE`] names, none empty.
+    fn settle(&mut self) {
+        self.ranges.retain(|_, r| !r.names.is_empty());
+        loop {
+            let over = self.ranges.values_mut().find(|r| r.names.len() > RANGE);
+            let names = match over {
+                Some(r) => {
+                    self.gone.extend(r.item.take());
+                    &mut r.names
+                }
+                None => &mut self.ix.names,
+            };
+            if names.len() <= RANGE {
+                return;
+            }
+            let Some(mid) = names.keys().nth(names.len() / 2).cloned() else {
+                return;
+            };
+            let names = names.split_off(&mid);
+            self.ranges.insert(mid, Range { item: None, names });
+        }
+    }
 }
 
 fn hash(sealed: &str) -> String {
@@ -649,8 +728,21 @@ async fn index(at: &Shelf<'_>) -> Result<Held, SdkError> {
             if b.store == h.store
                 && (b.rev > h.rev || (b.rev == h.rev && h.v == hash(&sealed))) =>
         {
+            let mut ranges = BTreeMap::new();
+            for item in &b.v.ranges {
+                let r = at.bound::<BTreeMap<String, String>>(item).await?;
+                let names = r.ok_or(SdkError::PoolIndexRefused)?.0.v;
+                let from = names.keys().next().cloned();
+                let item = Some(item.clone());
+                ranges.insert(
+                    from.ok_or(SdkError::PoolIndexRefused)?,
+                    Range { item, names },
+                );
+            }
             Ok(Held {
                 ix: b.v,
+                ranges,
+                gone: vec![],
                 prev: Some(b.rev),
                 store: h.store,
                 head: Some(h.rev),
@@ -668,9 +760,13 @@ struct Next {
     prev: Option<u64>,
     head: Item,
     head_prev: Option<u64>,
+    /// the items the index names that are to be written before it: its changed ranges, and what the caller adds
+    fresh: Vec<(String, Item)>,
+    /// the items of the ranges these replace, deleted after
+    gone: Vec<String>,
 }
 
-fn next(at: &Shelf<'_>, o: &Held) -> Result<Next, SdkError> {
+fn next(at: &Shelf<'_>, o: &mut Held) -> Result<Next, SdkError> {
     let store = match o.head {
         Some(_) => o.store.clone(),
         None => random()?,
@@ -681,6 +777,19 @@ fn next(at: &Shelf<'_>, o: &Held) -> Result<Next, SdkError> {
     };
     let rev = o.prev.unwrap_or(0).checked_add(1);
     let rev = rev.ok_or(SdkError::Internal)?;
+    o.settle();
+    let (mut fresh, mut ranges) = (vec![], vec![]);
+    for r in o.ranges.values() {
+        ranges.push(match &r.item {
+            Some(item) => item.clone(),
+            None => {
+                let item = random()?;
+                fresh.push((item.clone(), at.bind(&item, 1, &store, &r.names)?));
+                item
+            }
+        });
+    }
+    o.ix.ranges = ranges;
     let index = at.bind(&at.index, rev, &store, &o.ix)?;
     let head = at.bind(&at.head, rev, &store, hash(&index.v))?;
     Ok(Next {
@@ -689,17 +798,37 @@ fn next(at: &Shelf<'_>, o: &Held) -> Result<Next, SdkError> {
         prev: o.prev,
         head,
         head_prev: Some(o.head.unwrap_or(0)),
+        fresh,
+        gone: std::mem::take(&mut o.gone),
     })
 }
 
-/// `n` in the stored index's place, under its lock; the head follows, best effort: until the next write brings it on, the
-/// index before this one passes too.
+/// `n` in the stored index's place, under its lock: every item it names first, none left when one fails or another index
+/// came before; then the index; the head follows, best effort: until the next write brings it on, the index before this one
+/// passes too, unless a range of it went.
 async fn publish(at: &Shelf<'_>, n: &Next) -> Result<(), StoreError> {
-    if let Some(first) = &n.first {
-        write(at.sdk, &at.head, None, first).await?;
+    let fresh = async {
+        for (item, i) in &n.fresh {
+            write(at.sdk, item, None, i).await?;
+        }
+        match &n.first {
+            Some(first) => write(at.sdk, &at.head, None, first).await,
+            None => Ok(()),
+        }
+    };
+    let ready = fresh.await;
+    let r = match ready {
+        Ok(()) => write(at.sdk, &at.index, n.prev, &n.index).await,
+        _ => ready,
+    };
+    // an index whose write failed otherwise may stand: what it names stays
+    if ready.is_err() || r == Err(StoreError::Conflict) {
+        let all: Vec<String> = n.fresh.iter().map(|(i, _)| i.clone()).collect();
+        discard(at.sdk, &all).await;
     }
-    write(at.sdk, &at.index, n.prev, &n.index).await?;
+    r?;
     let _ = write(at.sdk, &at.head, n.head_prev, &n.head).await;
+    discard(at.sdk, &n.gone).await;
     Ok(())
 }
 
@@ -764,20 +893,18 @@ pub(crate) async fn replace<T>(
     let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
     for _ in 0..RETRIES {
         let mut o = index(at).await?;
-        let was = match o.ix.names.get(&text) {
+        let was = match o.among(&text).get(&text) {
             Some(i) => read::<Item>(at.sdk, i).await?,
             None => None,
         };
         let (v, out) = f(was.as_ref().map(|(i, _)| i.v.as_str()))?;
         let item = random()?;
-        let old = o.ix.names.insert(text.clone(), item.clone());
+        let old = o.insert(text.clone(), item.clone());
         o.ix.scans += u64::from(name.scanned());
-        let n = next(at, &o)?;
-        write(at.sdk, &item, None, &Item { rev: 1, v })
-            .await
-            .map_err(io)?;
+        let mut n = next(at, &mut o)?;
+        n.fresh.push((item, Item { rev: 1, v }));
         match publish(at, &n).await {
-            Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,
+            Err(StoreError::Conflict) => continue,
             r => {
                 r.map_err(io)?;
                 if let Some(old) = old {
@@ -806,11 +933,11 @@ pub(crate) async fn remove(at: &Shelf<'_>, name: &Name) -> Result<(), SdkError> 
     let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
     for _ in 0..RETRIES {
         let mut o = index(at).await?;
-        let Some(item) = o.ix.names.remove(&text) else {
+        let Some(item) = o.remove(&text) else {
             return Ok(());
         };
         o.ix.scans += u64::from(name.scanned());
-        match publish(at, &next(at, &o)?).await {
+        match publish(at, &next(at, &mut o)?).await {
             Err(StoreError::Conflict) => continue,
             r => r.map_err(io)?,
         }
@@ -865,10 +992,10 @@ pub(crate) async fn stored<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError
     at.sdk.store.settle().await.map_err(io)?;
     // the index and its head of one write
     let _held = at.sdk.store.lock(at.index.clone()).await.map_err(io)?;
-    let o = index(at).await?;
+    let mut o = index(at).await?;
     Ok(Stored {
         at,
-        items: o.ix.names,
+        items: o.names(),
         ckpts: o.ix.ckpts,
         base: o.ix.scans,
         #[cfg(test)]
@@ -993,29 +1120,17 @@ pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError
     let (mut fresh, mut old) = (vec![], vec![]);
     for (t, v) in staged {
         let item = random()?;
-        old.extend(o.ix.names.insert(t, item.clone()));
-        fresh.push((item, v));
+        old.extend(o.insert(t, item.clone()));
+        let v = v.clone();
+        fresh.push((item, Item { rev: 1, v }));
     }
-    old.extend(removed.iter().filter_map(|t| o.ix.names.remove(t)));
+    old.extend(removed.iter().filter_map(|t| o.remove(t)));
     o.ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
     o.ix.scans += 1;
-    let n = next(at, &o)?;
-    let all: Vec<String> = fresh.iter().map(|(i, _)| i.clone()).collect();
-    for (item, v) in fresh {
-        let it = Item {
-            rev: 1,
-            v: v.clone(),
-        };
-        if let Err(e) = write(at.sdk, &item, None, &it).await {
-            discard(at.sdk, &all).await;
-            return Err(io(e));
-        }
-    }
+    let mut n = next(at, &mut o)?;
+    n.fresh.extend(fresh);
     match publish(at, &n).await {
-        Err(StoreError::Conflict) => {
-            discard(at.sdk, &all).await;
-            return Err(SdkError::StoreConflict);
-        }
+        Err(StoreError::Conflict) => return Err(SdkError::StoreConflict),
         r => r.map_err(io)?,
     }
     // published: an item no index names any more, whose deletion failing takes nothing back

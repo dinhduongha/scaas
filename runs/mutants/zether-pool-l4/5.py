@@ -6,8 +6,8 @@ _T5 = "--lib confidential::pool_store::tests"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
 _U = "clients/scaas-sdk/src/vault/unlock.rs"
 _POOL_KEY = '            } => b.extend([&[1u8][..], chain_uid, ua, token].concat()),'
-_INDEX_ADD = "        let old = o.ix.names.insert(text.clone(), item.clone());\n"
-_PUT_HEAD = "        write(at.sdk, &item, None, &Item { rev: 1, v })\n"
+_INDEX_ADD = "        let old = o.insert(text.clone(), item.clone());\n"
+_PUT_HEAD = "        n.fresh.push((item, Item { rev: 1, v }));\n"
 _STATE = (
     '    let cur = at.sdk.store.get("sdk.state".into(), String::new()).await.ok().flatten().map(|i| i.rev);\n'
     '    let _ = at.sdk.store.put_if("sdk.state".into(), cur, format!("{{\\"rev\\":7,\\"pool\\":\\"{v}\\"}}").into_bytes(), StorePolicy::default()).await;\n'
@@ -63,7 +63,7 @@ TASKS["5"] = [
     ),
     (
         "conflict-not-retried",
-        [(_S, "            Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,", "            Err(StoreError::Conflict) => return Err(SdkError::StoreConflict),")],
+        [(_S, "            Err(StoreError::Conflict) => continue,\n            r => {", "            Err(StoreError::Conflict) => return Err(SdkError::StoreConflict),\n            r => {")],
         sdk_test(f"{_T5}::conflicting_write_retried", POOL),
         "StoreConflict",
     ),
