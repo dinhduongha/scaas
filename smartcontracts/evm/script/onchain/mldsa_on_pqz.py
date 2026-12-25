@@ -451,9 +451,9 @@ def stmt(t, kind, a, bnd=None):
     return E.dec_bytes(E.call(t, E.cd(E.API["burnStmt"], [E.BURN_T, "w", "w", "w"], a[0], a[1], a[2], b)))
 
 
-def auth(pq, h, op, st, aud=K.NO_AUDITOR):
-    # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-0033)
-    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF, aud))
+def auth(pq, h, op, st, aud=None):
+    # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-0033); `K` is bound at run time (`_bind`)
+    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF, aud or K.NO_AUDITOR))
 
 
 def send1(pq, sr, t, frm, a, compact, what):
