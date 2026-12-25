@@ -858,6 +858,7 @@ sol! {
         event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
         error MissingRole(uint8 bit, bytes32 account);
         error RoleNotContract(uint8 bit, bytes32 account);
+        error RoleHolderLevelInvalid(uint8 level);
         error RoleConflict(uint8 bit, bytes32 account);
         error GrantTermsMismatch(uint8 bit, bytes32 account);
         error GrantNotReady(uint8 bit, bytes32 account, uint64 eta);
@@ -1173,6 +1174,68 @@ mod tests {
     use super::*;
     use alloy::primitives::U256;
     use alloy::sol_types::SolError;
+
+    /// The refusals the node decodes by name for a taxed payment, the auditor list and the role-holder level are the contracts' own: each
+    /// error's selector is one declared in the interfaces' sources (an error of another shape would reach a job undecoded).
+    #[test]
+    fn error_signatures_are_the_contracts() {
+        use alloy::sol_types::SolInterface;
+        let mut declared = std::collections::HashSet::new();
+        for f in [
+            "confidential/IConfidentialToken",
+            "pqz/IPqzToken",
+            "pqz/IPqzTaxedPayment",
+            "zether/IZetherToken",
+            "regulated/IRegulatedToken",
+            "governance/IGovernance",
+        ] {
+            let p = format!(
+                "{}/../smartcontracts/evm/src/{f}.sol",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let src = std::fs::read_to_string(&p).unwrap();
+            for l in src
+                .split(';')
+                .filter_map(|x| x.rsplit_once("\n").map_or(Some(x), |l| Some(l.1)))
+            {
+                let Some((name, args)) = l
+                    .trim()
+                    .strip_prefix("error ")
+                    .and_then(|e| e.split_once('('))
+                else {
+                    continue;
+                };
+                let types: Vec<&str> = args
+                    .trim_end_matches(')')
+                    .split(',')
+                    .filter_map(|a| a.split_whitespace().next())
+                    .collect();
+                let sig = format!("{name}({})", types.join(","));
+                declared.insert(alloy::primitives::keccak256(sig)[..4].to_vec());
+            }
+        }
+        assert!(declared.len() > 60, "{}", declared.len());
+        fn undeclared<I: SolInterface>(
+            of: &str,
+            name: fn([u8; 4]) -> Option<&'static str>,
+            declared: &std::collections::HashSet<Vec<u8>>,
+        ) -> Vec<String> {
+            I::selectors()
+                .filter(|s| !declared.contains(&s[..]))
+                .map(|s| format!("{of}::{}", name(s).unwrap_or("?")))
+                .collect()
+        }
+        use IAuditorSetter::IAuditorSetterErrors as A;
+        use IConfidentialTax::IConfidentialTaxErrors as T;
+        use IGovernance::IGovernanceErrors as G;
+        let bad = [
+            undeclared::<A>("IAuditorSetter", A::name_by_selector, &declared),
+            undeclared::<T>("IConfidentialTax", T::name_by_selector, &declared),
+            undeclared::<G>("IGovernance", G::name_by_selector, &declared),
+        ]
+        .concat();
+        assert!(bad.is_empty(), "{bad:?}");
+    }
 
     /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
     /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
