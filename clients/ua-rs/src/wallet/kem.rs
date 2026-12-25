@@ -82,8 +82,6 @@ pub fn x25519(k: &[u8; 32], u: &[u8; 32]) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(MontgomeryPoint(*u).mul_clamped(*k).to_bytes())
 }
 
-pub use crate::ua_portable::ek_modulus_ok;
-
 /// FIPS 203 §7.3 decapsulation-key check of an expanded `dk`: its length, and `H(dk[384k : 768k + 32]) == dk[768k + 32 :
 /// 768k + 64]`.
 pub fn dk_check_ok(dk: &[u8]) -> bool {
@@ -112,7 +110,9 @@ fn combine(ss_m: &[u8], ss_x: &[u8; 32], e: &[u8; 32], pk_x: &[u8]) -> Zeroizing
 }
 
 pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encapsulated> {
-    super::tree_public::admit_kem_key(kem_pk)?;
+    if crate::ua_portable::kem_admission(kem_pk).is_some() {
+        return Err(Error::KemCheck);
+    }
     let (ek, pk_x) = kem_pk
         .get(1..)
         .and_then(|b| b.split_at_checked(EK))
