@@ -362,7 +362,9 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   rebuilds from the record. A new read that changes nothing of the record but its block ends the retries:
   the refusal is
   reported and the same values are not proven again. It ends no attempt: the refusal may be a relayer's word,
-  the signed bytes may still land, and only the chain decides that they cannot (OPL-0010, 2).
+  the signed bytes may still land, and only the chain decides that they cannot. While one may land the review
+  names it (`warning.live`) and a prepare of those values is `LaneCommitted`; `TaxRefusalStands` is answered
+  only once none may (OPL-0010, 2).
 - **What a reused record cannot notice:** PTX-0043's two stated limits, cited and not restated. On this route:
   a seller that must cut an old KEM key off asks its buyers for a new payment, not a retry. After a
   reorganisation replaced the record at the read's version (the retry sealed to `A`, state holds `B`), the
