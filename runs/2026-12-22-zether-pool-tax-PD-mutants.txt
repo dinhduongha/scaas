@@ -1,0 +1,8 @@
+# PD mutants at commit 7490ece8c (name | outcome | test)
+leg-key-not-its-uas | killed | cargo test --locked --features vectors --test zpool_tax_build -- --exact zpool_tax_envelope_kem_record_checked
+first-class-taken | killed | cargo test --locked --features vectors --test zpool_tax_build -- --exact ztax_invoice_class_match
+sum-shown-as-the-leg | killed | cargo test --locked --features vectors --test zpool_tax_read -- --exact zpool_tax_recovery_pages_only
+one-copy-for-every-leg | killed | cargo test --locked --features vectors --test zpool_tax_read -- --exact zpool_tax_auditor_reads_every_leg
+every-receiver-given-the-net | killed | cargo test --locked --features vectors --test zpool_tax_read -- --exact zpool_tax_recovery_pages_only
+credit-record-not-the-tax-records | killed | cargo test --locked --features vectors --test zpool_tax_read -- --exact zpool_tax_words_refused
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

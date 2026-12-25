@@ -377,6 +377,11 @@ fn ztax_envelope_latest_version() {
     r.payment_kem[0].latest = Some(KemLatest::Version(2));
     let e = tax(TaxRefusal::PayEnvelopeKeyUnverified);
     x.refuses(&r, &p, e, "the record of another version than the latest");
+    // the latest version's own bytes under another version's number
+    r.payment_kem[0] = x.bob.read(2);
+    assert!(x.pay(&r, &p).is_ok(), "control");
+    r.payment_kem[0].record.as_mut().unwrap().version = 1;
+    x.refuses(&r, &p, e, "a record that names another version");
     r.payment_kem[0].latest = Some(KemLatest::NonePublished);
     x.refuses(&r, &p, tax(TaxRefusal::PayEnvelopeNoKey), "none");
     p.reference = sealed(SealTo::PaymentGroup);

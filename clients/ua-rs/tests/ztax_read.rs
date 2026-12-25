@@ -168,6 +168,14 @@ fn ztax_read_words_refused() {
     let mut none = good.clone();
     none.as_object_mut().unwrap().remove("envelopeBlob");
     refused(k, &none, "no envelope blob");
+    // the index and the tax record name another entry than the one the record's own buyer and counter derive
+    let other: Word = [0x0E; 32];
+    let mut moved = good.clone();
+    moved["indexWords"][0]["word"] = json!(hw(&other));
+    for i in 0..3 {
+        moved["taxWords"][i]["slot"] = json!(hw(&slot_at(&other, 18, i as u8)));
+    }
+    refused(k, &moved, "another payment's entry");
     // a payment this key has no leg of, at its own index
     let fake = credit_words(&x, &x.auditor.k, 7, &l);
     refused(&x.auditor.k, &fake, "no leg of this key");
