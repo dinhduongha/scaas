@@ -2511,6 +2511,7 @@ async fn e2e_pqz_debit_on_a_node() {
             amount: "30".into(),
             valid_until_block: block + 200,
             envelope: envelope(),
+            rebuilds: None,
         })
         .await
         .unwrap();

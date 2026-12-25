@@ -9,15 +9,14 @@
 //! from the kept record only what the word names, and answers a prepared operation as every other Zether debit.
 //!
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
-use super::zether::{
-    attempt, binding, payment_words, reopened, ZetherAuditorChoice, ZetherAuditorOf,
-};
+use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{refresh, sealer, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
 use super::{call, handle, read, set, ZETHER_KIND};
+use crate::op::rebuild::{self, attempt, payment_words, reopened};
 use crate::op::state::{self, Row};
 use crate::op::{
-    dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
+    dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
 use crate::tax::invoice::{fields, invoice_payment};
 use crate::tax::invoice::{InvoiceChoice, InvoicePayment, InvoiceToken, TaxInvoice};
@@ -723,7 +722,8 @@ async fn prepare(
     let (reads, beside) = match &earlier {
         Some(e) => {
             let holds = |r: &Row| p.record.proof_holds(r);
-            reopened(sdk, e, &key.1, reads, &what, holds).await?
+            let same = |t: &[u8]| Ok(key.1.is_payment_tag(t, &what)?);
+            reopened(sdk, e, reads, same, holds).await?
         }
         None => (reads, vec![]),
     };
