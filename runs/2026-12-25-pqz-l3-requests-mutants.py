@@ -59,4 +59,4 @@ MUTANTS = [
 ]
 
 if __name__ == "__main__":
-    main("mutants", MUTANTS, prefix="2026-12-25-pqz-l3-requests")
+    main("requests", MUTANTS, prefix="2026-12-25-pqz-l3")
