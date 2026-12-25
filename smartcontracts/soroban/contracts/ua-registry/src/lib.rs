@@ -26,7 +26,8 @@ use digest::*;
 
 /// SOR-D16, U8S-D5, TS-D5. A host crypto failure (ed25519 / P-256 / ML-DSA verify) is a host error, not `Pop` or
 /// `Unauthorized` (plan finding F1). `Attrs` is unused since UA-8 attributes register; it keeps its code point.
-/// `KemKeyHash`: EVM `UAKemKeyHash`, `set_kem_key(ua, 0, …)` with a key that is not the `register` commit.
+/// `KemKeyHash`: EVM `UAKemKeyHash`, `set_kem_key(ua, 0, …)` with a key that is not the `register` commit. `KemCheck`: EVM
+/// `UAKemCheck`, a KEM key that fails the public key check (CTR-UA-0079).
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -52,6 +53,7 @@ pub enum Error {
     PqzKeySet = 19,
     KindUnknown = 20,
     KemKeyHash = 21,
+    KemCheck = 22,
 }
 
 const DAY: u32 = 17_280;
@@ -196,6 +198,15 @@ const EMPTY_HASH: [u8; 32] =
 /// CTR-UA-0032: scheme 1 = ML-KEM-1024 + X25519, `scheme ‖ ek ‖ x25519` (2 is reserved).
 const KEM_SCHEME: u32 = 1;
 const KEM_PK_LENGTH: u32 = 1_601;
+/// CTR-UA-0079: ML-KEM's modulus; the last canonical X25519 `u`, `2^255 − 20` = `p − 1`, itself of small order; the other
+/// small-order values but 0 and 1, the two of order 8. Big-endian, as `kem_admissible` compares.
+const ML_KEM_Q: u16 = 3_329;
+const X25519_P_MINUS_1: [u8; 32] =
+    h32("7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffec");
+const X25519_ORDER_8: [[u8; 32]; 2] = [
+    h32("00b8495f16056286fdb1329ceb8d09da6ac49ff1fae35616aeb8413b7c7aebe0"),
+    h32("57119fd0dd4e22d8868e1c58c45c44045bef839c55b1d0b1248c50a3bc959c5f"),
+];
 
 type PqzEntry = (Bytes, Bytes, Checked, BytesN<32>);
 type KemEntry = (Bytes, Bytes, Checked);
@@ -676,14 +687,34 @@ fn check_pqz_key(env: &Env, key: &Bytes) {
     }
 }
 
+/// The public key check of a scheme-1 `kem_pk` of its length (EVM `UAKinds.kemAdmissible`, CTR-UA-0079): every 12-bit
+/// coefficient of the first 1,536 B of `ek` below 3,329 (FIPS 203 §7.2; the last 32 B are any bytes), `pk_X` (little-endian)
+/// canonical and none of the five small-order values. A rule on public bytes.
+fn kem_admissible(pk: &[u8; KEM_PK_LENGTH as usize]) -> bool {
+    let coefficients = pk[1..1_537].chunks_exact(3).all(|b| {
+        let [b0, b1, b2] = [b[0] as u16, b[1] as u16, b[2] as u16];
+        (b0 | (b1 & 15) << 8) < ML_KEM_Q && (b1 >> 4 | b2 << 4) < ML_KEM_Q
+    });
+    let mut u = [0u8; 32];
+    u.copy_from_slice(&pk[1_569..]);
+    u.reverse();
+    let small = u[..31] == [0; 31] && u[31] < 2 || X25519_ORDER_8.contains(&u);
+    coefficients && u < X25519_P_MINUS_1 && !small
+}
+
 /// EVM `_checkKemPk` on a key that is not empty: scheme 1 (`scheme` is a `u32` here, so the field and not `pk`'s first
-/// byte), 1,601 B.
+/// byte), 1,601 B, the public key check. Every write that stores a KEM key comes here, before any signature.
 fn check_kem_pk(env: &Env, scheme: u32, pk: &Bytes) {
     if scheme != KEM_SCHEME {
         fail(env, Error::KemScheme);
     }
     if pk.len() != KEM_PK_LENGTH {
         fail(env, Error::KemKeyLength);
+    }
+    let mut b = [0; KEM_PK_LENGTH as usize];
+    pk.copy_into_slice(&mut b);
+    if !kem_admissible(&b) {
+        fail(env, Error::KemCheck);
     }
 }
 
@@ -1306,9 +1337,9 @@ impl UaRegistry {
     /// EVM `setKemKey`, anyone (P4, CTR-UA-0032), every version write-once in any order, no owner check. Version ≥ 1: `sig`
     /// over `ua_message(kind, PURPOSE_KEM, kem_record_digest(ua, version, pk))`. Version 0 only fills the key `register`
     /// committed by hash, with no `sig` (the `pop` signed it): a key given in whole is not refillable (TS-D9). Check order:
-    /// `NotRegistered` → `KemHolder` → `KemVersion` → the key (`KemScheme`, `KemKeyLength`) → signature (`Unauthorized`) /
-    /// the commit (`KemKeyHash`). `relayer` as in `register`; a filled commit keeps `pop_checked`: the chain compares the
-    /// hash, the `pop` signed it. `KemHolder` for any `msig` (CTR-UA-0032: a sender seals to each accepted member's own key).
+    /// `NotRegistered` → `KemHolder` → `KemVersion` → the key (`KemScheme`, `KemKeyLength`, `KemCheck`) → signature
+    /// (`Unauthorized`) / the commit (`KemKeyHash`). `relayer` as in `register`; a filled commit keeps `pop_checked`: the chain
+    /// compares the hash, the `pop` signed it. `KemHolder` for any `msig` (CTR-UA-0032: a sender seals to each accepted member's own key).
     pub fn set_kem_key(
         env: Env,
         ua: BytesN<32>,
