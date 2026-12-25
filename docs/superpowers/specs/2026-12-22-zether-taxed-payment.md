@@ -308,7 +308,9 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   latest.
 - **One read for a payment, kept with the pending operation** (owner 2026-12-22). The build read is made once,
   before the first build, and PTX-0043's one-block read is the rule for it. The wallet keeps its whole answer
-  with the pending operation in its sealed store. **What the kept record contains** (the one list; both routes
+  with the pending operation in its sealed store (on this route a sealed record in `sdk.state`,
+  [ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s record form under the UA's scope; on the pool route
+  in the pool's store). **What the kept record contains** (the one list; both routes
   and every layer cite it, and part 2 adds its deposit data to it, §6.2 there): the read block; the seller and
   its tax account; the auditor's mode, epoch and key; each leg's Zether key; **each fee payee the read covered,
   with its key**: the hidden-fee UA of the relayer the first build goes through and of every other relayer the
