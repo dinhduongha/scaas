@@ -145,6 +145,7 @@ CREATE TABLE namespace (
   state         TEXT NOT NULL CHECK (state IN ('active', 'suspended')),
   allow_call    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0009
   max_live_jobs INTEGER NOT NULL DEFAULT 10000,
+  pool_work_per_minute INTEGER NOT NULL DEFAULT 6,                -- proof-work budget, ~gateway's row too (NODE-JOB-0030; SPECIFIED)
   all_tokens    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0012; 1 only by admin, audited
   max_tombstones INTEGER NOT NULL DEFAULT 1000,                   -- NODE-JOB-0011
   created_at    INTEGER NOT NULL, updated_at INTEGER NOT NULL);   -- updated_at bumped by every authority change (NODE-JOB-0014)
@@ -174,6 +175,9 @@ CREATE TABLE chain (
   dex TEXT, updated_at INTEGER NOT NULL,
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-0024, PLANNED)
+  pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; SPECIFIED, pool round)
+  pool_release_margin_blocks INTEGER,                             -- PQZ pool groups (NODE-JOB-0032); no default: required on a
+                                                                  --   chain that serves a PQZ pool token (SPECIFIED, pool round)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
   chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-0022's word. EVM/Hedera: derived from block 0 and the chain id and
                            -- checked against the RPC (BUILT 2026-12-02). Other families:
@@ -661,7 +665,8 @@ an RPC, provider URLs often embed keys, and two places holding one list would be
 
 **Hot (≤ 2 s)**: chain
 state, tokens (incl. `active`, `features`), `fee_recipient`, breaker, `max_valid_for_secs`, `max_attempts`,
-`max_value_out`, `max_deposit_per_job`, `grief_cost_cap`, policy, peers, namespaces, keys, watch lists, namespace
+`max_value_out`, `max_deposit_per_job`, `grief_cost_cap`, `pool_max_valid_for_secs`, `pool_release_margin_blocks`,
+`pool_work_per_minute` (the pool settings, [below](#pool-settings)), policy, peers, namespaces, keys, watch lists, namespace
 token subsets, DEX markets, deny list, sponsor policies, chain contracts, per-chain/per-policy/per-market `gossip`
 switches, `exclusive_ms`, `gossip_trusted`, bans. **Restart**: lane index list, finality, family params,
 `ua_registry`, `chain_uid`. **Token subsets per namespace are client state** (`PUT /v1/tokens/{chain}`), intersected
@@ -696,6 +701,22 @@ must have `max_valid_for_secs ≤ LANE_HORIZON` — `max_valid_for_secs ≤ H` w
 [CTR-MTX-0004](../contracts/metatx.md#CTR-MTX-0004)); the node refuses `max_valid_for_secs > LANE_HORIZON`, because pay-once then no longer
 holds ([NET-ALL-0001](../networks/README.md#NET-ALL-0001)). The constants are pinned equal in tests (GRAM `LANE_TTL`,
 Aptos/Solana `PRUNE_DELAY_S`, Sui `LANE_HORIZON_S`, node `LANE_TTL_S`, the issuer's `LANE_HORIZON_S`).
+
+<a id="pool-settings"></a>**The pool's settings** (Change 2026-12-25; the pool node specs' PQP-0135 and ZAP-0093;
+**SPECIFIED**, the node's pool round). Three settings of the store, each read by the rule named:
+
+| Setting | Where | Default | Rule that reads it |
+|---|---|---|---|
+| `pool_max_valid_for_secs` | the chain's row; one value for both pools of a chain | 2,592,000 | [NODE-JOB-0030](job-api.md#NODE-JOB-0030) |
+| `pool_work_per_minute` | the namespace's row, `~gateway`'s included; one budget for every chain and both pools the namespace uses | 6 | NODE-JOB-0030 |
+| `pool_release_margin_blocks` | the chain's row; the PQZ pool's, not read by the Zether pool | none | [NODE-JOB-0032](job-api.md#NODE-JOB-0032) |
+
+A chain that serves a PQZ pool token without `pool_release_margin_blocks` is refused at start, never defaulted. The rates
+behind a pool entry's minimum fee are the fee file's `functions` entries of the token
+([NODE-JOB-0037](job-api.md#NODE-JOB-0037), [the pool's table](job-api.md#pool-fee-rule)); the verifier's paths and
+caps stay in `node.toml` `[pqz_verifier]`. In the pool round the three settings are set by `node.toml`'s import and
+the store's rows; their edit and validation through the admin API come with the admin API, a round of its own (owner
+2026-12-25). Pin: a chain with a PQZ pool token and no `pool_release_margin_blocks`: the node refuses to start, by name.
 
 <a id="NODE-STO-0010"></a>**NODE-STO-0010** — `max_gas_per_tx` keeps its default of 3 000 000; registering a confidential
 token (classical Zether or post-quantum Zether) on a chain whose `max_gas_per_tx` is below that token kind's per-chain
