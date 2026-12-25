@@ -13280,6 +13280,7 @@ TaxClassView FfiConverterTypeTaxClassView::read(RustStream &stream) {
     return {
         FfiConverterUInt8::read(stream),
         FfiConverterBool::read(stream),
+        FfiConverterOptionalUInt8::read(stream),
         FfiConverterUInt32::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterUInt32::read(stream),
@@ -13290,6 +13291,7 @@ TaxClassView FfiConverterTypeTaxClassView::read(RustStream &stream) {
 void FfiConverterTypeTaxClassView::write(RustStream &stream, const TaxClassView &val) {
     FfiConverterUInt8::write(stream, val.id);
     FfiConverterBool::write(stream, val.retired);
+    FfiConverterOptionalUInt8::write(stream, val.mode);
     FfiConverterUInt32::write(stream, val.rate_min_ppm);
     FfiConverterUInt64::write(stream, val.floor);
     FfiConverterUInt32::write(stream, val.rate_max_ppm);
@@ -13301,6 +13303,7 @@ uint64_t FfiConverterTypeTaxClassView::allocation_size(const TaxClassView &val) 
     return 
         FfiConverterUInt8::allocation_size(val.id) +
         FfiConverterBool::allocation_size(val.retired) +
+        FfiConverterOptionalUInt8::allocation_size(val.mode) +
         FfiConverterUInt32::allocation_size(val.rate_min_ppm) +
         FfiConverterUInt64::allocation_size(val.floor) +
         FfiConverterUInt32::allocation_size(val.rate_max_ppm) +

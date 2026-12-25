@@ -166,7 +166,7 @@ class TaxSellerMatch {
   final String? invoicePayId;
   final BigInt? net;
 
-  /// the invoice's price in shielded units
+  /// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
   final BigInt? invoiceNet;
   final int taxClass;
   final TaxClassView? terms;
