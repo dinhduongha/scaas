@@ -229,20 +229,9 @@ library UAKinds {
 
     // ----- names, tags, groups -----
 
+    /// The derived kinds first (owner 2026-12-04): every derived `tag()` runs the comparisons before its own, on each registry
+    /// call of a derived signer; a native kind's name is a view's only.
     function name(uint16 kind) internal pure returns (string memory) {
-        if (kind == 0x0001) return "evm-eoa";
-        if (kind == 0x0002) return "evm-contract";
-        if (kind == 0x0003) return "hedera-native";
-        if (kind == 0x0010) return "solana-ed25519";
-        if (kind == 0x0011) return "stellar-account";
-        if (kind == 0x0012) return "soroban-contract";
-        if (kind == 0x0013) return "aptos-account";
-        if (kind == 0x0014) return "sui-address";
-        if (kind == 0x0015) return "cosmos-account";
-        if (kind == 0x0016) return "ton-wallet";
-        if (kind == 0x0017) return "near-account";
-        if (kind == 0x0018) return "algorand-address";
-        if (kind == 0x0019) return "icp-principal";
         if (kind == 0x0100) return "webauthn-p256";
         if (kind == 0x0101) return "p256";
         if (kind == 0x0102) return "ed25519";
@@ -266,6 +255,19 @@ library UAKinds {
         if (kind == 0x0135) return "fndsa1024";
         if (kind == 0x0141) return "zether-bls12381";
         if (kind == 0x0142) return "pqz-mlwe";
+        if (kind == 0x0001) return "evm-eoa";
+        if (kind == 0x0002) return "evm-contract";
+        if (kind == 0x0003) return "hedera-native";
+        if (kind == 0x0010) return "solana-ed25519";
+        if (kind == 0x0011) return "stellar-account";
+        if (kind == 0x0012) return "soroban-contract";
+        if (kind == 0x0013) return "aptos-account";
+        if (kind == 0x0014) return "sui-address";
+        if (kind == 0x0015) return "cosmos-account";
+        if (kind == 0x0016) return "ton-wallet";
+        if (kind == 0x0017) return "near-account";
+        if (kind == 0x0018) return "algorand-address";
+        if (kind == 0x0019) return "icp-principal";
         revert UAKindUnknown(kind);
     }
 
