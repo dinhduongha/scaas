@@ -928,6 +928,14 @@ refuse_shield_when_unserved = false                # opt-in
     chain). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
     `BODY_TIMEOUT` (408: the body not read within 15 s; read before a queue place is taken), `KEY_RECORD_FULL` (503: the
     in-memory key ownership record holds 2^18 keys; a restart empties it).
+    <a id="pqz-verifier-auditor-refusals"></a>**A payment that names its auditor** (ABS-0001, ABS-0007; BUILT, `tests/service.rs`
+    `named_auditor_refusals`; UNAUDITED) has two refusals of its own, both 422 before any proof is run, `detail` the contract's error:
+    `AUDITOR_REFUSED` (`AuditorNotListed`, `AuditorNotAssigned`) is not final: ask again, the list or the assignment may flip back;
+    `AUDITOR_KEY_MOVED` (`AuditorKeyMoved`) is final when `signedVersion` is below `currentVersion` (sign again), and is asked again
+    when it is above. The node's lane has the same two classes ([the table](submit-lanes.md#NODE-LANE-0009)). An auditor whose key
+    is not usable (`AccountNotRegistered`) and an auditor that is a party of the payment stay `STATEMENT_VIEW_REVERTED`. **Update
+    the service together with the token's auditor list**: a service from before it checks the key of the token's shared
+    `auditorUA()` and refuses every payment that names an auditor of the list (`KEY_MISMATCH`).
   - **Paid on the token** (group 3t): an `OFFCHAIN` token with `verifierFee ≠ 0` pays the verifier UA `verifierFee ·
     shieldScale` per debit from `SHIELD_POOL`: a native verifier's ERC-20 balance, a derived one's UA-ledger balance (its first
     payout creates the slot); the verifier spends it with its own key, as any holder. An operator's price floor is not specified. Open (owner): the request body limit (built
