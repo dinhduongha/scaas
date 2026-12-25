@@ -1,15 +1,19 @@
-# kem mutants at commit 2abbd602b (name | outcome | test)
+# kem mutants at commit 111e414cb (name | outcome | test)
 modulus-half-removed | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 x25519-half-removed | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 low-coefficient-q-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 high-coefficient-q-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 low-coefficient-unchecked | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 high-coefficient-unchecked | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
+coefficient-only-not-q | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
+only-first-and-last-pair | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 last-pair-left-out | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 first-pair-left-out | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
-seed-read-as-coefficients | killed elsewhere | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
+seed-read-as-coefficients | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 p-minus-1-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 canonical-bound-removed | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
+u-2-refused | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
+p-minus-2-refused | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 u-0-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 u-1-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 order-8-a-admitted | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
@@ -23,6 +27,8 @@ version-0-fill-unchecked | killed | ../../scripts/capped cargo test --locked -p 
 relayer-register-unchecked | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 relayer-set-kem-key-unchecked | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
 register-check-after-the-pop | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_check_order
+register-check-before-the-holder | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_check_order
+register-check-before-the-proof-hash | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_check_order
 set-kem-key-check-after-the-signature | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_check_order
 fill-check-after-the-commit | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_check_order
 contract-code-renumbered | killed | ../scripts/capped cargo test --locked --lib -- adapters::soroban::tests::registry_errors_are
@@ -30,7 +36,4 @@ node-names-swapped | killed | ../scripts/capped cargo test --locked --lib -- ada
 node-refusal-unnamed | killed | ../scripts/capped cargo test --locked --lib -- adapters::soroban::tests::registry_
 node-names-any-contract | killed | ../scripts/capped cargo test --locked --lib -- adapters::soroban::tests::registry_
 node-refusal-requeued | killed | ../scripts/capped cargo test --locked --lib -- adapters::soroban::tests::registry_
-31 mutants, 30 killed, 1 survived (1 killed elsewhere), 0 not loaded
-# kem mutants at commit 2abbd602b (name | outcome | test)
-seed-read-as-coefficients | killed | ../../scripts/capped cargo test --locked -p scaas-ua-registry -- ua_portable_kem_admission_rows_on_every_write
-1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+37 mutants, 37 killed, 0 survived (0 killed elsewhere), 0 not loaded

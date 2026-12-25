@@ -3,10 +3,21 @@ step | commit | rc | counts
 red: the row and order tests with the error code added and no check | before 2abbd602b | 101 | 2 failed ("register: a coefficient at 3,329": None, wanted KemCheck)
 build.sh soroban, check-registry-interface.sh | 2abbd602b | 0 | ua_registry Wasm 61,224 -> 61,860 B of 131,072
 test.sh soroban | 2abbd602b | 0 | 284 passed, ua-registry 183 of them, 2 ignored (they need the Wasm)
-ua_portable_kem_writes_cost_wasm (by hand) | 2abbd602b | 0 | the figures of NET-SOR-0024
+ua_portable_kem_writes_cost_wasm (by hand) | 2abbd602b | 0 | the seven writes below
 scaas-node cargo test --lib -- soroban | 2abbd602b | 0 | 133 passed
 scaas-node clippy --all-targets -D warnings | 2abbd602b | 0 | clean
-mutants, runs/2026-12-26-soroban-kem-mutants.txt | 2abbd602b | 0 | 31, 31 killed
+mutants, runs/2026-12-26-soroban-kem-mutants.txt | 111e414cb | 0 | 37, 37 killed (31 at 2abbd602b, six more with the rows of 7f3d08ef7)
+
+ua_portable_kem_writes_cost_wasm, before -> after (instructions of 400,000,000; memory of 41,943,040 B). Before: the release
+Wasm of the contract at 28f316f59, the parent of 2abbd602b (61,224 B), under the test of 2abbd602b, which reads a built Wasm;
+after: the release Wasm of 2abbd602b (61,860 B). Each line + 118,308 instructions, + 3,246 B:
+register mldsa65/n2048-kmax1024: 6,991,466 -> 7,109,774; memory 1,934,369 -> 1,937,615
+register mldsa87: 6,453,816 -> 6,572,124; memory 1,761,005 -> 1,764,251
+register fndsa512 (relayer): 2,168,084 -> 2,286,392; memory 1,692,342 -> 1,695,588
+set_kem_key 1 mldsa65: 4,133,523 -> 4,251,831; memory 1,665,563 -> 1,668,809
+register mldsa87 + n2816-kmax65536 + proof + KEM key: 9,520,039 -> 9,638,347; memory 2,074,708 -> 2,077,954
+set_kem_key 1 mldsa87: 5,811,388 -> 5,929,696; memory 1,715,707 -> 1,718,953
+set_kem_key 0 mldsa65: 1,079,333 -> 1,197,641; memory 1,586,519 -> 1,589,765
 
 Local Protocol 30 quickstart, scaas-node/tests/e2e_ua_portable_soroban.rs, the release Wasm of 2abbd602b:
 ua_portable_relayer_table | 2abbd602b | 0 | the contract refuses pk_X 0 as Error(Contract, #22), its twin lands, at the four sets
@@ -14,4 +25,20 @@ ua_portable_network_fit | 2abbd602b | 0 | mldsa65 + n2816-kmax65536 + proof + KE
 ua_portable_attestation_binds | 2abbd602b | 101 | its changed mlkem_ek had a coefficient over 3,328: refused KemCheck, not Error(Auth)
 ua_portable_attestation_binds | this commit | 0 | the change moved to the ek's last byte, which may be any byte
 ua_portable_spend_stop, ua_portable_tx_size_limit | this commit | 0 | a first run of the binds and spend tests stopped on the RPC's "could not query captive core"; the next run passed
-not run: the tests that need two anvil chains (copy_evm_soroban_evm, relayer_checked_msig_slot), the other single tests, any public network
+e2e-ua-portable-local.sh, six named tests | e827deedd | 0 | fork_gate_refuses_osaka, copy_evm_soroban_evm and relayer_checked_msig_slot (two anvil chains), simulation_auth_mode, unused_source_account_entry, frost_every_size: 6 passed; with the rows above, all 11 of the file
+e2e_soroban_ua | 111e414cb | 0 | 10 passed; at e827deedd e2e_soroban_dex_both_native stopped on the quickstart's friendbot (HTTP 500), 9 passed
+e2e_soroban (e2e-local.sh) | e827deedd | 101 | its replay of a paid job wants `dead`; the node answers `consumed` since 1fec12cfb (NET-SOR-0012): the test's line 188 is stale on dev too, not edited here. With `consumed` there, uncommitted, it passed
+not run: any public network
+
+The shared rows of 7f3d08ef7 (admission: 7 accepted, 17 refused) and each reader of vectors/pqchat/tree.json, the default set:
+ua-registry, test.sh soroban | 111e414cb | 0 | 284 passed, 2 ignored
+clientkeys kem-admission, pqchat-tree, pqchat; pqchat-vectors.mjs --check | 7f3d08ef7 | 0 | 68 passed; ok
+EVM UAKemCheck, UAKemAdmissible, PqChatTree, PqChatTypes, PqChatTreeCommit; script/onchain/test_mldsa_on.py | 7f3d08ef7 | 0 | 78 passed; 0 failures
+ua-rs tree, ua_portable, wallet_kem | 7f3d08ef7 | 0 | 27, 40, 16 passed
+zether-prover tax_build | 7f3d08ef7 | 0 | 8 passed
+ua-c, ua-py (test_vectors) | 7f3d08ef7 | 0 | 167, 38 passed
+ua-go; ua-cs VectorTests | 7f3d08ef7 | 0 | 2 packages ok; 34 passed
+ua-dart, ua-dart-frb (vectors_test) | 7f3d08ef7 | 0 | 35, 25 passed
+ua-cxx, ua-qt (ctest) | 7f3d08ef7 | 0 | 80, 19 passed
+scaas-node --lib (tree_set, typed); families_vectors, mesh_vectors | 7f3d08ef7 | 0 | 985 passed; 5, 1 passed, 1 ignored
+pqchat-core tree_scenarios | 7f3d08ef7 | 0 | 34 passed
