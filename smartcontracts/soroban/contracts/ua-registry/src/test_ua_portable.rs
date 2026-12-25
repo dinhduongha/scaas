@@ -4774,7 +4774,8 @@ fn whole(env: &Env, kem: &KemKey) -> UaAttrs {
     }
 }
 
-/// `tree.json`'s `admission` rows: `(name, kemPk, None)` accepted, `(name, kemPk, Some(refusal))` refused.
+/// `tree.json`'s `admission` rows: `(name, kemPk, None)` accepted, `(name, kemPk, Some(refusal))` refused. The two keys of
+/// `related.shifted` (the base's point moved by a torsion point) are accepted: the check does not see the move.
 fn admission_rows() -> StdVec<(std::string::String, StdVec<u8>, Option<Error>)> {
     let t = json(TREE);
     let rows = |k: &str| t["admission"][k].as_array().unwrap().clone();
@@ -4789,7 +4790,16 @@ fn admission_rows() -> StdVec<(std::string::String, StdVec<u8>, Option<Error>)> 
         of(r, Some(e))
     });
     let good = rows("accepted");
-    good.iter().map(|r| of(r, None)).chain(bad).collect()
+    let shifted = t["admission"]["related"]["shifted"].as_array().unwrap();
+    let shifted = shifted.iter().map(|r| {
+        let name = std::format!("the base key shifted by order {}", r["order"]);
+        (name, hx(&r["kemPk"]), None)
+    });
+    good.iter()
+        .map(|r| of(r, None))
+        .chain(shifted)
+        .chain(bad)
+        .collect()
 }
 
 /// Every shared `admission` row on every write that stores a KEM key: `register` with the whole key, `set_kem_key` at a
@@ -4850,11 +4860,12 @@ fn ua_portable_kem_admission_rows_on_every_write() {
         accepted += want.is_none() as u32;
         checked += (*want == Some(Error::KemCheck)) as u32;
     }
-    assert_eq!((rows.len(), accepted, checked), (20, 5, 12));
+    assert_eq!((rows.len(), accepted, checked), (26, 9, 14));
 }
 
-/// `KemCheck`'s place (CTR-UA-0079): after the holder, the version, the scheme and the length, before any signature, the
-/// relayer's word and the commit's hash; a commit to a refused key registers and is never filled.
+/// `KemCheck`'s place (CTR-UA-0079): after the holder, the version, the scheme and the length (at `register` after the PQZ
+/// proof's hash rule too, as EVM's `_attrs`), before any signature, the relayer's word and the commit's hash; a commit to a
+/// refused key registers and is never filled.
 #[test]
 fn ua_portable_kem_check_order() {
     let (env, c, _) = relayed();
@@ -4870,6 +4881,19 @@ fn ua_portable_kem_check_order() {
     expect("the good key: the `pop` refuses", "UAPoP", r.tried(&c));
     r.attrs.kem = bad.clone();
     assert_eq!(r.refused(&c), Error::KemCheck, "before the `pop`");
+    r.attrs.pqz_pop_hash = n(&env, [7; 32]);
+    assert_eq!(
+        r.refused(&c),
+        Error::PqzPopHash,
+        "after the proof's hash rule"
+    );
+    let r = signed_reg(
+        &env,
+        &test::Sk::P256(test::p256k(44)),
+        whole(&env, &bad),
+        Bytes::new(&env),
+    );
+    assert_eq!(r.refused(&c), Error::KemHolder, "after the holder");
     let mut r = portable(&env, "fndsa512");
     assert_eq!(r.refused(&c), Error::NotVerifiable);
     r.attrs.kem = bad.clone();

@@ -726,7 +726,7 @@ fn portable_vectors() {
 fn kem_admission_rows() {
     let a = load("../pqchat/tree.json")["admission"].clone();
     let (accepted, refused) = (arr(&a, "accepted"), arr(&a, "refused"));
-    assert!(accepted.len() >= 5 && refused.len() >= 15);
+    assert!(accepted.len() >= 7 && refused.len() >= 17);
     for r in accepted {
         let pk = bytes(&r["kemPk"]);
         assert_eq!(ua_portable::kem_admission(&pk), None, "{}", r["name"]);

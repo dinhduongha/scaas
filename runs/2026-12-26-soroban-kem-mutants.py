@@ -22,6 +22,9 @@ HIGH = "(b1 >> 4 | b2 << 4) < ML_KEM_Q"
 RESULT = "coefficients && u < X25519_P_MINUS_1 && !small"
 IN_REGISTER = "            check_kem_pk(env, attrs.kem.scheme, &pk);\n"
 IN_SET = "        check_kem_pk(&env, kem.scheme, &pk);\n"
+EARLY = "    if !pk.is_empty() {\n        check_kem_pk(env, attrs.kem.scheme, &pk);\n    }\n"
+HOLDER = "    if (commit || !pk.is_empty()) && !kem_holder(kind) {\n"
+PROOF = "    if pqz != (attrs.pqz_pop_hash != none) || attrs.pqz_pop_hash.to_array() == EMPTY_HASH {\n"
 SKIPPED = "        if {} {{\n            check_kem_pk(&env, kem.scheme, &pk);\n        }}\n"
 
 
@@ -41,12 +44,16 @@ MUTANTS = [
     row("high-coefficient-q-admitted", HIGH, HIGH.replace(") < ", ") <= "), "register: a high coefficient at 3,329"),
     row("low-coefficient-unchecked", f"{LOW} && ", "", Q),
     row("high-coefficient-unchecked", f" && {HIGH}", "", "register: a high coefficient at 3,329"),
+    row("coefficient-only-not-q", LOW, LOW.replace(") < ", ") != "), "register: a coefficient at 4,095"),
+    row("only-first-and-last-pair", "chunks_exact(3).all", "chunks_exact(3).step_by(511).all", "register: a middle pair's"),
     row("last-pair-left-out", "pk[1..1_537]", "pk[1..1_534]", "register: the last pair's high coefficient at 3,329"),
     row("first-pair-left-out", "pk[1..1_537]", "pk[4..1_537]", Q),
     # the base key's own seed holds a word at or above 3,329, so it falls before the all-0xff row
     row("seed-read-as-coefficients", "pk[1..1_537]", "pk[1..1_569]", "register: base"),
     row("p-minus-1-admitted", "u < X25519_P_MINUS_1", "u <= X25519_P_MINUS_1", "register: small-order pk_X p - 1"),
     row("canonical-bound-removed", " && u < X25519_P_MINUS_1", "", "register: small-order pk_X p - 1"),
+    row("u-2-refused", "u[31] < 2", "u[31] < 3", "register: pk_X = 2"),
+    row("p-minus-2-refused", "ffffffffec\")", "ffffffffeb\")", "register: pk_X = p - 2"),
     row("u-0-admitted", "u[31] < 2", "u[31] == 1", "register: small-order pk_X 0"),
     row("u-1-admitted", "u[31] < 2", "u[31] < 1", "register: small-order pk_X 1"),
     row(
@@ -87,6 +94,8 @@ MUTANTS = [
             "    if !pk.is_empty() {\n        check_kem_pk(env, attrs.kem.scheme, &pk);\n    }\n    let pop = if kind == MSIG {\n",
         ),
     ),
+    order("register-check-before-the-holder", (IN_REGISTER, ""), (HOLDER, EARLY + HOLDER)),
+    order("register-check-before-the-proof-hash", (IN_REGISTER, ""), (PROOF, EARLY + PROOF)),
     order(
         "set-kem-key-check-after-the-signature",
         (IN_SET, ""),

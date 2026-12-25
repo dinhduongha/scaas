@@ -17,14 +17,14 @@ contract UAKemAdmissibleTest is Test {
     /// Spec §8 (C19, C32): every `admission` row, accepted and refused, as clientkeys' `kemAdmission`.
     function test_admissionRowsMatchVectors() public view {
         string memory tj = tree();
-        for (uint256 i; i < 5; ++i) {
+        for (uint256 i; i < 7; ++i) {
             string memory row = string.concat(".admission.accepted[", vm.toString(i), "]");
             assertTrue(
                 UAKinds.kemAdmissible(tj.readBytes(string.concat(row, ".kemPk"))),
                 tj.readString(string.concat(row, ".name"))
             );
         }
-        for (uint256 i; i < 15; ++i) {
+        for (uint256 i; i < 17; ++i) {
             string memory row = string.concat(".admission.refused[", vm.toString(i), "]");
             assertFalse(
                 UAKinds.kemAdmissible(tj.readBytes(string.concat(row, ".kemPk"))),

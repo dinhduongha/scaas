@@ -65,12 +65,12 @@ def admissible(k):
 
 
 def t_admissible():
-    """True iff `admissible` answers every row of the vectors (5 accepted, 15 refused)."""
+    """True iff `admissible` answers every row of the vectors (7 accepted, 17 refused)."""
     path = os.path.join(Q.E.ROOT, "smartcontracts/vectors/pqchat/tree.json")
     with open(path, encoding="utf-8") as f:
         a = json.load(f)["admission"]
     ok, no = ([admissible(Q.E.hb(r["kemPk"])) for r in a[k]] for k in ("accepted", "refused"))
-    return (len(ok), len(no)) == (5, 15) and all(ok) and not any(no)
+    return (len(ok), len(no)) == (7, 17) and all(ok) and not any(no)
 
 
 def t_admitted(admitted):

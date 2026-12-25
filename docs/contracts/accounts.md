@@ -651,7 +651,7 @@ the node's `tree_set::admissible` is `ua-rs`'s `kem_admission`
   `encaps` of `pqz-core/ffi/src/opening.rs` checks the scheme, the length and the modulus and refuses an all-zero
   X25519 output, but takes a `pk_X` that is not canonical. It relies on its caller: whoever calls the ffi's seals runs
   the check first, as `ua-rs` does (`kem_pk_check`); the core is not edited for it.
-- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (5 accepted, 15
+- **Vectors.** The rule's rows are the `admission` rows of `smartcontracts/vectors/pqchat/tree.json` (7 accepted, 17
   refused, each refused key with one fault and its accepted twin), from their generator; the registry's tests and every
   library read them, with no second set. Among them: the high coefficient of a pair at 3,329 with its twin at 3,328,
   the last pair at 3,329, and an accepted key whose last 32 B of `ek` are all `0xff`. A row maps to `UAKemScheme` (wrong

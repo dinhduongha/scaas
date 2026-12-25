@@ -689,7 +689,8 @@ fn check_pqz_key(env: &Env, key: &Bytes) {
 
 /// The public key check of a scheme-1 `kem_pk` of its length (EVM `UAKinds.kemAdmissible`, CTR-UA-0079): every 12-bit
 /// coefficient of the first 1,536 B of `ek` below 3,329 (FIPS 203 §7.2; the last 32 B are any bytes), `pk_X` (little-endian)
-/// canonical and none of the five small-order values. A rule on public bytes.
+/// canonical and none of the five small-order values. A rule on public bytes. Unlike EVM's it reads neither the scheme nor the
+/// length: those are `check_kem_pk`'s, the one caller.
 fn kem_admissible(pk: &[u8; KEM_PK_LENGTH as usize]) -> bool {
     let coefficients = pk[1..1_537].chunks_exact(3).all(|b| {
         let [b0, b1, b2] = [b[0] as u16, b[1] as u16, b[2] as u16];
