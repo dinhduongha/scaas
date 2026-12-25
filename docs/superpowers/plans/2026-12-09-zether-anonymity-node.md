@@ -286,6 +286,13 @@ and sentences to the same places. Each line is one amendment with the Change it 
 | `D/threat-model.md` §2 | the rows both specs hold: junk proofs at an unauthenticated door; a stranger's job blocking a holder's; a lying RPC node; the node as an observer; the node withholding or delaying; a decryption oracle; oversized or deep input | PQP-0137, ZAP-0095 |
 | `D/gateway.md`, the Transitional note of the EVM doors | written 2026-12-25: [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011), what is stored and under which key, the commit before the answer, deduplication, the bound of the queue, the journal, a restart, expiry and cancel, the routes that change (open point 1, its first row) | the specs' §7 |
 
+**Written on 2026-12-25** (by document, before any pool code; each amended section stays SPECIFIED): the rows of
+NODE-GW-0003's `intent_id`, of NODE-JOB-0022, of `GET /v1/intents/{intent_id}`, of `D/store.md`, of the payment table, of
+`D/ops.md`, of `D/threat-model.md` and of the durable EVM door. **Not written, with the part they belong to** (owner
+2026-12-25, a round of its own each): the first row, `pool_tokens` on `GET /v1/gateway` (announce); the second row,
+`GET /v1/info` (job API); in the `D/store.md` row the settings' edit and validation through the admin API (admin API).
+The review of the written text by a fresh Fable agent (Task 1's Step 4) is still owed.
+
 ### SH-1: the durable EVM door
 
 **Files:** Modify `N/gateway.rs` (`post_op`, `post_ua_metatx`, `enqueue`, `get_intent`, `gateway_origin`),
@@ -630,6 +637,15 @@ an amendment replaces.
 | ZAP-0094 | `D/ops.md` §4, §8, §10 | SH-D's text; nothing of this pool's own |
 | ZAP-0095 | `D/threat-model.md` §2 | beside SH-D's: a junk signed entry; the window passing a queued withdraw; another relayer taking the fee |
 | ZAP-0120 | NODE-GW-0003 ("the node pre-checks no Zether signature", controller call 69) | a signed entry's `auth` checked at door A over the typed digest, as the token does, by the UA record cache's path, before any proof work: a cheap kind after the parse, no work unit and nothing simulated; any other kind at the budget step, the unit reserved (`QUOTA` when none is left, nothing simulated), the simulated registry check, then the intake simulation on that unit (`BAD_SIGNATURE`, zero sends); the pins (owner 2026-12-13; round-2 reread Z2-1) |
+
+**Written on 2026-12-25** (each with the Change in its rule's `docs/decisions/` entry): ZAP-0090, ZAP-0091 and ZAP-0120
+in `D/gateway.md` (NODE-GW-0003: [the id](../../node/gateway.md#pool-door-id),
+[the status](../../node/gateway.md#pool-door-status), [the signed entries](../../node/gateway.md#pool-door-signed));
+ZAP-0093 in `D/store.md`; ZAP-0094 in `D/ops.md`; ZAP-0095 in `D/threat-model.md`; SH-D as its note says. **Not
+written:** ZAP-0089 (the announce object and `GET /v1/info`: the announce and the job API are rounds of their own, owner
+2026-12-25; what the intake applies of it is [the payment table](../../node/job-api.md#pool-fee-rule)); ZAP-0092 (the
+pool read route is a job API route and its rows are the events feed's: both rounds of their own). Step 4, the review,
+is still owed.
 
 `D/submit-lanes.md`: no rule of the spec's §3 to §6 amends it; the task checks that its two pool rules
 (NODE-LANE-0004, NODE-LANE-0009) still agree with the amended job-api.md text ("a withdraw sent from any lane")

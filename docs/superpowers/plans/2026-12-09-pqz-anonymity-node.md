@@ -301,6 +301,13 @@ and sentences to the same places. Each line is one amendment with the Change it 
 | `D/threat-model.md` §2 | the rows both specs hold: junk proofs at an unauthenticated door; a stranger's job blocking a holder's; a lying RPC node; the node as an observer; the node withholding or delaying; a decryption oracle; oversized or deep input | PQP-0137, ZAP-0095 |
 | `D/gateway.md`, the Transitional note of the EVM doors | written 2026-12-25: [NODE-GW-0011](../../node/gateway.md#NODE-GW-0011), what is stored and under which key, the commit before the answer, deduplication, the bound of the queue, the journal, a restart, expiry and cancel, the routes that change (open point 1, its first row) | the specs' §7 |
 
+**Written on 2026-12-25** (by document, before any pool code; each amended section stays SPECIFIED): the rows of
+NODE-GW-0003's `intent_id`, of NODE-JOB-0022, of `GET /v1/intents/{intent_id}`, of `D/store.md`, of the payment table, of
+`D/ops.md`, of `D/threat-model.md` and of the durable EVM door. **Not written, with the part they belong to** (owner
+2026-12-25, a round of its own each): the first row, `pool_tokens` on `GET /v1/gateway` (announce); the second row,
+`GET /v1/info` (job API); in the `D/store.md` row the settings' edit and validation through the admin API (admin API).
+The review of the written text by a fresh Fable agent (Task 1's Step 4) is still owed.
+
 ### SH-1: the durable EVM door
 
 **Files:** Modify `N/gateway.rs` (`post_op`, `post_ua_metatx`, `enqueue`, `get_intent`, `gateway_origin`),
@@ -647,6 +654,19 @@ an amendment replaces.
 | PQP-0135 | `D/store.md` §4, §6, §7; NODE-JOB-0030; NODE-JOB-0037's status line | `pool_release_margin_blocks` in the chain's row, no default, refused when a chain serves a pool token without it; the rest is SH-D's |
 | PQP-0136 | `D/ops.md` §4, §8, §10 | beside SH-D's: verdict requests by outcome class; the alert on any job under `POOL_QUORUM_UNFIT` |
 | PQP-0137 | `D/threat-model.md` §2 | beside SH-D's: a lying or slow verifier; request forgery through verifier paths; the store's readers; the group cap and the result bound |
+
+**Written on 2026-12-25** (each with the Change in its rule's `docs/decisions/` entry): PQP-0129, PQP-0131, PQP-0169 and
+PQP-0170 in `D/gateway.md` (NODE-GW-0003: [the id](../../node/gateway.md#pool-door-id),
+[the status](../../node/gateway.md#pool-door-status), [the signed entries](../../node/gateway.md#pool-door-signed),
+[no verdict](../../node/gateway.md#pool-door-no-verdict)); PQP-0135 in `D/store.md`; PQP-0136 in `D/ops.md`; PQP-0137 in
+`D/threat-model.md`; SH-D as its note says. **Not written:** PQP-0128 (the announce object and `GET /v1/info`: the
+announce and the job API are rounds of their own, owner 2026-12-25; what the intake applies of it is
+[the payment table](../../node/job-api.md#pool-fee-rule)); PQP-0130, §4's preamble, PQP-0132, PQP-0133 and PQP-0134 (the
+verdict rules NODE-JOB-0034 to NODE-JOB-0036 and NODE-STO-0011, Part F's, which waits for the lean verifier service's
+client, controller call 7; of them the attachment route's text, NODE-JOB-0035 and NODE-JOB-0036's fetch, is the job
+API's). Step 1's checks for `sealed`, `reply_master`, `resultId`, `retryable`, the descriptor and
+`PQZ_VERIFIER_UNREACHABLE` therefore still find the old text; they pass with the verdict amendments. Step 4, the review,
+is still owed.
 
 `D/submit-lanes.md`: no rule of the spec's §3 to §6 amends it; the task checks that its two pool rules
 (NODE-LANE-0004, NODE-LANE-0009) still agree with the amended job-api.md text and changes nothing else. Every
