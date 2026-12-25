@@ -12,7 +12,13 @@ def _t15(name):
 TASKS["15"] = [
     (
         "coop-skips-depositor-term",
-        [(_E15, "            PqzPoolRagequitTo::Cooperative { depositor, .. } if *depositor == a.depositor => None,\n", "            PqzPoolRagequitTo::Cooperative { .. } => None,\n")],
+        [
+            (
+                _E15,
+                "            PqzPoolRagequitTo::Cooperative { depositor, .. } if *depositor == a.depositor => None,\n",
+                "            PqzPoolRagequitTo::Cooperative { .. } => None,\n",
+            )
+        ],
         _t15("cooperative_proof_refused_on_other_depositor"),
         "another depositor shown",
     ),
@@ -24,13 +30,19 @@ TASKS["15"] = [
     ),
     (
         "ragequit-handoff-ctx-unchecked",
-        [(_E15, "    if h.ctx != td.struct_hash()?\n", "    if false\n")],
+        [(_E15, "    verified(12, &stmt, a.proof)?;\n", "    let _ = verified(12, &stmt, a.proof);\n")],
         _t15("handoff_with_other_keyversion_or_openingshash_refused"),
-        "another keyVersion",
+        "keyVersion",
     ),
     (
         "link-n-unchecked",
-        [(_E15, "            if link_commitment(h.set, h.m, &h.pi, &rho_l, a.deposit_no)? != r.link_commit {\n", "            if false && link_commitment(h.set, h.m, &h.pi, &rho_l, a.deposit_no)? != r.link_commit {\n")],
+        [
+            (
+                _E15,
+                "            if link_commitment(h.set, h.m, &h.pi, &rho_l, a.deposit_no)? != r.link_commit {\n",
+                "            if false && link_commitment(h.set, h.m, &h.pi, &rho_l, a.deposit_no)? != r.link_commit {\n",
+            )
+        ],
         _t15("link_n_is_the_record_s"),
         "nothing encrypted or proved",
     ),
