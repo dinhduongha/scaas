@@ -505,6 +505,24 @@ only if it is still in the store. Two Pending rows of one lane and nonce never e
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
 
+**Change (controller call, 2026-12-25; owner: no, the owner may override; SPECIFIED for PQZ, and for Zether until its
+L4 branch lands): a rebuild after the token's auditor refusal is an attempt of the same operation.**
+[ABS-0007](2026-12-24-auditor-by-sender.md#ABS-0007) has the sender read and prove again on the same nonce after the
+token refused the auditor it signed (that spec's §7 "SDK", §8 item 16). A rebuild that names the refused operation is
+another attempt of it, not another operation: a row of its own in that operation's group (OPL-0001's Change of
+2026-12-09, "the rows of one operation carry the same group id", so far used by the pools alone), so the hold above
+does not refuse it. Every other `prepare` on that lane and nonce stays refused. Its conditions, on both families:
+(1) the chain, the contract, `from`, `batch`, the nonce, the recipients, the amounts, the tax terms and `payId` are
+the refused operation's; only the auditor, its key version (PQZ), the check flag, the proof, the ciphertexts and
+`validUntil` change. (2) It opens only after `AuditorNotListed`, `AuditorNotAssigned` or `AuditorKeyMoved` (PQZ) was
+named for that operation, with zero sends in between; an answer that is pending, lost or unknown opens nothing.
+(3) The earlier attempt stays followed in its own row and is never reported dead before its `validUntil` passed or
+the nonce is spent, and which attempt landed is read from the chain
+([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)). (4) One rebuild is open at a time, and no verdict and no
+request of the earlier attempt is used for the new one. (a) stands and comes first: a Pending row that a verifier
+refused by one of these names has sent no signed byte, holds nothing and is removed by the next `submit`; it is no
+earlier attempt of this Change.
+
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
 `resume`, and asserts the requests made and the row's state. The built tests cover a row cut before its send and a
