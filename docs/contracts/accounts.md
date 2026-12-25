@@ -663,8 +663,9 @@ BUILT, UNAUDITED: `PqGroupTree` and `PqChatTree` call `UAKinds.kemAdmissible`, c
   ([NET-SOR-0027](../networks/soroban.md#NET-SOR-0027)) refuses a key that fails the rule and that the Soroban
   contract would still store: a relayer's extra refusal, never the rule's guard. No other
   family's contracts in the tree store a KEM record; a family takes the rule with its first one.
-- **Gas and size.** Measured: about 105,132 regular gas a checked key and no state gas (at `n2304-kmax4096`, the pins
-  moved old → new in `19351cb3c`). The build measures both: the gas of each covered write, where the check runs once per key, and the
+- **Gas and size.** Measured: about 85,994 regular gas a checked key and no state gas (at `n2304-kmax4096`; 105,132
+  before the check's tighter form, which `UARegistryAuxLib` needed to stay under its line). The loop over `ek` has no
+  early exit. The build measures both: the gas of each covered write, where the check runs once per key, and the
   bytes of each library that compiles it (`UARegistryRegLib`, `UARegistryAuxLib`, `UARegistryPayLib`), with every pin
   that moves old → new in the commit. A library that would pass its line gives functions to another linked library
   ([CTR-UA-0078](#CTR-UA-0078)).

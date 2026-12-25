@@ -135,9 +135,11 @@ contract PqChatGasTest is PqTopicsBase {
     // ARCH-POS-0033 (`addPathList` in pages): PqChatTree 34,436 -> 35,280 B, regular 2,272,849 -> 2,326,942, state 52,870,680
     // -> 54,162,000 (+844 x 1,530), asked x 1.05 59,313,389 of 60 M; PqChatTreeViews (`pathListOf` across the pages) 9,761
     // -> 9,962 B, 666,697 -> 681,260, 15,117,930 -> 15,425,460 (+201 x 1,530), asked x 1.05 16,912,056
-    uint256 internal constant TREE_RUNTIME = 35_280;
-    uint256 internal constant TREE_REGULAR = 2_326_942;
-    uint256 internal constant TREE_STATE = 54_162_000; // asked x 1.05 59,313,389
+    // CTR-UA-0079 (`UAKinds.kemAdmissible` in its tighter form): PqChatTree 35,280 -> 35,167 B, regular 2,326,942 -> 2,318,620,
+    // state 54,162,000 -> 53,989,110 (-113 x 1,530), asked x 1.05 59,123,116
+    uint256 internal constant TREE_RUNTIME = 35_167;
+    uint256 internal constant TREE_REGULAR = 2_318_620;
+    uint256 internal constant TREE_STATE = 53_989_110; // asked x 1.05 59,123,116
     uint256 internal constant VIEWS_RUNTIME = 9_962;
     uint256 internal constant VIEWS_REGULAR = 681_260;
     uint256 internal constant VIEWS_STATE = 15_425_460; // asked x 1.05 16,912,056

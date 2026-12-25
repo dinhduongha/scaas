@@ -1166,10 +1166,10 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   32, `TREE_INFO_MAX` = 4,124 B (at creation too), 64 leaves per `treeLeaves` call, at most 8 keys per UA. The contract enforces no minimum size; "useful from about 7 keys, where
   several members commit" is a client hint. **Measured at 512 and 20 changes (plan T3d's harness, `test/pqchat/PqChatTreeGas.t.sol`, forge, the verify's gas
   added from [accounts.md](accounts.md): `mldsa65` 5,950,000, `mldsa87` 8,860,000; asked = (regular + state) x 1.05):** the
-  completion at its bounds with the held ciphertext 7.96 M regular, 28.66 M state, 38.4 M asked, 264 new slots and the
-  ciphertext's own (pinned; 10.66 M, 37.27 M, 352 at 256 and 32 changes); codex-r3-6's fixture, 20 Adds, 5.29 M, 17.00 M,
-  145 + 1 (pinned); the record at its bounds on a tree of 512 10.69 M / 13.64 M regular with the verify (ML-DSA-65 / -87),
-  33.7 M / 38.9 M asked; the last live leaf's commit at the spec's bounds (20 Removes evicting 20 UAs by the commit alone,
+  completion at its bounds with the held ciphertext 7.59 M regular, 28.66 M state, 38.1 M asked, 264 new slots and the
+  ciphertext's own (pinned; 10.66 M, 37.27 M, 352 at 256 and 32 changes); codex-r3-6's fixture, 20 Adds, 4.91 M, 17.00 M,
+  145 + 1 (pinned); the record at its bounds on a tree of 512 10.32 M / 13.26 M regular with the verify (ML-DSA-65 / -87),
+  33.4 M / 38.6 M asked; the last live leaf's commit at the spec's bounds (20 Removes evicting 20 UAs by the commit alone,
   the admins 1 -> 32, 4,124 B of info; the code review's A-8, `test_lastLiveLeafAtTheSpecBound`, on a tree of 512, pinned),
   one transaction, 12.83 M / 15.78 M regular with the verify, 0.99 M under 2^24 with ML-DSA-87 on that test's head; **on the
   worst head (A-17 of the re-review, `test_lastLiveLeafOnTheWorstHead`, pinned: the head's 32 admins replaced, the live
@@ -1179,9 +1179,9 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   18.09 M at 512 and 17.32 M on a tree of 256; the first pin, 15.59 M, was on a tree of 64); the lighter last leaf, five UAs
   of 4 keys evicted and one admin, 10.19 M / 13.14 M; acceptance and completion in one transaction over 2^24, so the
   record goes alone; the list of 511 targets in four pages (ARCH-POS-0033), a full page of 128 8.4 M asked (the whole list
-  was 32.2 M asked before the pages), the node keys of depth 9 24.9 M; the node keys as the last
-  piece at the bound 52.1 M asked (over a 60 M block at 32 changes; C37's order kept); the session record at 64 / 128 /
-  192 keys 22.9 / 37.8 / 59.5 M asked with the verify, 257 and 512 over, as the spec says; 15 genesis wraps 53.3 M; a
+  was 32.2 M asked before the pages), the node keys of depth 9 24.6 M; the node keys as the last
+  piece at the bound 51.5 M asked (over a 60 M block at 32 changes; C37's order kept); the session record at 64 / 128 /
+  192 keys 22.9 / 37.8 / 59.5 M asked with the verify, 257 and 512 over, as the spec says; 15 genesis wraps 53.0 M; a
   `treeLeaves` page of 64 1.62 M (an `eth_call` well under 2^24; the full tree 12.95 M in eight calls). On a Nethermind
   copy with 2^24 enforced the completion and A-8 with both signers are included (the spec's §13). Every other row fits;
   the spec's estimates are its §13 ("Measured at 512 and 20 changes"). The dearest transaction of a commit is the

@@ -393,29 +393,27 @@ library UAKinds {
     /// writes and PqChat's trees, as clientkeys' `kemAdmission` and `ua-rs`: 1,601 B, scheme byte 1; every 12-bit coefficient of
     /// the first 1,536 B of `ek` below 3,329 (FIPS 203 §7.2); `pk_X` (little-endian) canonical, bit 255 clear and below `p`,
     /// and none of the five small-order values (0, 1, the two of order 8, `p − 1`). A rule on bytes: it does not make a key
-    /// the only one its secret opens.
-    function kemAdmissible(bytes memory pk) internal pure returns (bool ok) {
-        if (pk.length != KEM_PK_LENGTH || pk[0] != 0x01) return false;
+    /// the only one its secret opens. The loop has no early exit: a refused pair stays in `bad`.
+    function kemAdmissible(bytes memory pk) internal pure returns (bool) {
+        if (pk.length != KEM_PK_LENGTH) return false;
+        bool bad;
+        uint256 u;
         assembly ("memory-safe") {
-            ok := 1
+            bad := iszero(eq(byte(0, mload(add(pk, 32))), 1)) // the scheme
             let p := add(pk, 33) // ek
             for { let e := add(p, 1536) } lt(p, e) { p := add(p, 3) } {
                 let w := shr(232, mload(p)) // b0 b1 b2, big-endian
-                let b0 := shr(16, w)
                 let b1 := and(shr(8, w), 0xff)
-                let b2 := and(w, 0xff)
-                if or(iszero(lt(or(b0, shl(8, and(b1, 15))), 3329)), iszero(lt(or(shr(4, b1), shl(4, b2)), 3329))) {
-                    ok := 0
-                    break
-                }
+                // b0 | (b1 & 15) << 8 and b1 >> 4 | b2 << 4
+                bad := or(
+                    bad,
+                    or(gt(or(shr(16, w), shl(8, and(b1, 15))), 3328), gt(or(shr(4, b1), shl(4, and(w, 0xff))), 3328))
+                )
             }
+            let x := mload(add(pk, 1601)) // pk_X, little-endian
+            for { let i := 0 } lt(i, 32) { i := add(i, 1) } { u := or(u, shl(shl(3, i), byte(i, x))) }
         }
-        if (!ok) return false;
-        uint256 u;
-        for (uint256 j; j < 32; ++j) {
-            u |= uint256(uint8(pk[1569 + j])) << (8 * j);
-        }
-        return u < P25519 && u > 1 && u != P25519 - 1
+        return !bad && u > 1 && u < P25519 - 1
             && u != 325606250916557431795983626356110631294008115727848805560023387167927233504
             && u != 39382357235489614581723060781553021112529911719440698176882885853963445705823;
     }

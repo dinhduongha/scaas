@@ -281,12 +281,12 @@
       "entry": "register",
       "kind": "kem",
       "fresh": true,
-      "gas": 2994000,
-      "measured": 2993377,
+      "gas": 2975000,
+      "measured": 2974239,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_register_fresh_commit,kem_register_fresh_full",
       "regular": {
-        "gas": 163000,
-        "measured": 162877,
+        "gas": 144000,
+        "measured": 143739,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_register_fresh_commit_regular,kem_register_fresh_full_regular"
       }
     },
@@ -294,12 +294,12 @@
       "entry": "setKemKey",
       "kind": "kem",
       "fresh": true,
-      "gas": 3027000,
-      "measured": 3026497,
+      "gas": 3008000,
+      "measured": 3007359,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_setKemKey_fresh_commit",
       "regular": {
-        "gas": 196000,
-        "measured": 195997,
+        "gas": 177000,
+        "measured": 176859,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_setKemKey_fresh_commit_regular"
       }
     },
@@ -307,12 +307,12 @@
       "entry": "register",
       "kind": "payment-kem-one",
       "fresh": true,
-      "gas": 10635000,
-      "measured": 10634626,
+      "gas": 10616000,
+      "measured": 10615488,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one_register_fresh_mldsa87",
       "regular": {
-        "gas": 432000,
-        "measured": 431056,
+        "gas": 412000,
+        "measured": 411918,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-one_register_fresh_mldsa87_regular"
       }
     },
@@ -320,12 +320,12 @@
       "entry": "register",
       "kind": "payment-kem-two",
       "fresh": true,
-      "gas": 21278000,
-      "measured": 21277335,
+      "gas": 21240000,
+      "measured": 21239059,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two_register_fresh_mldsa87",
       "regular": {
-        "gas": 871000,
-        "measured": 870195,
+        "gas": 832000,
+        "measured": 831919,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-two_register_fresh_mldsa87_regular"
       }
     },
@@ -333,12 +333,12 @@
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-family1",
       "fresh": true,
-      "gas": 10666000,
-      "measured": 10665071,
+      "gas": 10646000,
+      "measured": 10645933,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_fresh_mldsa87,payment-kem-family1_setPaymentKemKey_fresh_zether-bls12381",
       "regular": {
-        "gas": 462000,
-        "measured": 461501,
+        "gas": 443000,
+        "measured": 442363,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_fresh_mldsa87_regular,payment-kem-family1_setPaymentKemKey_fresh_zether-bls12381_regular"
       }
     },
@@ -346,12 +346,12 @@
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-family1",
       "fresh": false,
-      "gas": 10568000,
-      "measured": 10567151,
+      "gas": 10549000,
+      "measured": 10548013,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_used_mldsa87,payment-kem-family1_setPaymentKemKey_used_zether-bls12381",
       "regular": {
-        "gas": 462000,
-        "measured": 461501,
+        "gas": 443000,
+        "measured": 442363,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_used_mldsa87_regular,payment-kem-family1_setPaymentKemKey_used_zether-bls12381_regular"
       }
     },
@@ -359,12 +359,12 @@
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-family2",
       "fresh": true,
-      "gas": 10666000,
-      "measured": 10665071,
+      "gas": 10646000,
+      "measured": 10645933,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_fresh_mldsa87,payment-kem-family2_setPaymentKemKey_fresh_zether-bls12381",
       "regular": {
-        "gas": 462000,
-        "measured": 461501,
+        "gas": 443000,
+        "measured": 442363,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_fresh_mldsa87_regular,payment-kem-family2_setPaymentKemKey_fresh_zether-bls12381_regular"
       }
     },
@@ -372,12 +372,12 @@
       "entry": "setPaymentKemKey",
       "kind": "payment-kem-family2",
       "fresh": false,
-      "gas": 10568000,
-      "measured": 10567151,
+      "gas": 10549000,
+      "measured": 10548013,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_used_mldsa87,payment-kem-family2_setPaymentKemKey_used_zether-bls12381",
       "regular": {
-        "gas": 462000,
-        "measured": 461501,
+        "gas": 443000,
+        "measured": 442363,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_used_mldsa87_regular,payment-kem-family2_setPaymentKemKey_used_zether-bls12381_regular"
       }
     },

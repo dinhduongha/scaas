@@ -339,7 +339,7 @@ contract PaymentKemRegisterTest is UARegistryBase {
 
     /// Review E-1 (CTR-UA-0079): the registration with the most payment entries, two (one per family), of the widest structure
     /// a registration takes, 16 `mldsa65` slots: regular gas with intrinsic and calldata, a verifier that costs nothing (a real
-    /// one adds one verification a signature: the `pop`'s and each entry's). Two entries: 1,208,755 with 1 signer (555,311
+    /// one adds one verification a signature: the `pop`'s and each entry's). Two entries: 1,170,479 with 1 signer (555,311
     /// without them), 3,120,024 with 4, 11,230,104 with 16 (from 4 signers on, EIP-7976's calldata floor). `MSIG_REGISTER_GAS` is a
     /// registration without attributes and without a `pop`; only a PQ-eligible `msig` holds an entry, and there `_hard` takes
     /// `PQZ_KEY_WRITE_GAS` instead. `_hard` counts one authorization, never the entries' own: a structure near `txGasCap`
