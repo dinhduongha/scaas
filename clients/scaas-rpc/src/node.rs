@@ -767,6 +767,16 @@ pub fn zether_pool_token(
     chain: &Value,
     token: &[u8; 20],
 ) -> Result<Option<ZetherPoolToken>, crate::FailureKind> {
+    // the other pool design's objects have their own fields
+    pool_object(chain, token, |d| d.is_none_or(|d| d == "zether"))
+}
+
+/// The one object of `token` under the announce's `pool_tokens` whose `design` is `of`.
+fn pool_object<T: serde::de::DeserializeOwned>(
+    chain: &Value,
+    token: &[u8; 20],
+    of: impl Fn(Option<&str>) -> bool,
+) -> Result<Option<T>, crate::FailureKind> {
     let malformed = crate::FailureKind::AnswerMalformed;
     let Some(list) = chain.get("pool_tokens") else {
         return Ok(None);
@@ -779,8 +789,7 @@ pub fn zether_pool_token(
         o["token"]
             .as_str()
             .is_some_and(|t| t.eq_ignore_ascii_case(&want))
-            // the other pool design's objects have their own fields
-            && o["design"].as_str().is_none_or(|d| d == "zether")
+            && of(o["design"].as_str())
     });
     match (own.next(), own.next()) {
         (None, _) => Ok(None),
@@ -789,6 +798,69 @@ pub fn zether_pool_token(
             .map_err(|_| malformed),
         _ => Err(malformed),
     }
+}
+
+// ---------------------------------------------------------------- the PQZ pool's announce (PQP-0128)
+
+/// The least fee a gateway takes of each priced PQZ pool entry, in token units (PQP-0128, controller call 302); `None`: the entry
+/// is no fee token there, and this gateway is no path for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzPoolFeeMin {
+    /// the public withdraw's
+    #[serde(default, deserialize_with = "minimum")]
+    pub fee: Option<u64>,
+    /// the merged hidden withdraw's
+    #[serde(default, rename = "feeHidden", deserialize_with = "minimum")]
+    pub fee_hidden: Option<u64>,
+    /// step A's
+    #[serde(default, rename = "feeA", deserialize_with = "minimum")]
+    pub fee_a: Option<u64>,
+    /// step B's
+    #[serde(default, rename = "feeB", deserialize_with = "minimum")]
+    pub fee_b: Option<u64>,
+    /// the link's
+    #[serde(default, rename = "feeL", deserialize_with = "minimum")]
+    pub fee_l: Option<u64>,
+}
+
+/// A PQZ pool token as one gateway announces it (PQP-0128): what the intake applies when it answers, authenticated by nothing
+/// beyond the transport.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzPoolToken {
+    pub token: String,
+    pub design: String,
+    /// the chain's lane addresses: a relayer-bound entry names one of them
+    #[serde(deserialize_with = "addresses")]
+    pub relayers: Vec<[u8; 20]>,
+    pub fee_min: PqzPoolFeeMin,
+    pub release_margin_blocks: u64,
+    pub fee0_entries: Vec<String>,
+}
+
+fn addresses<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<[u8; 20]>, D::Error> {
+    let l: Vec<Value> = serde::Deserialize::deserialize(d)?;
+    let one = |v: &Value| {
+        let h = v.as_str().filter(|_| is_hex(Some(v), Some(40)))?;
+        let mut a = [0u8; 20];
+        for (i, b) in a.iter_mut().enumerate() {
+            *b = u8::from_str_radix(h.get(2 + 2 * i..4 + 2 * i)?, 16).ok()?;
+        }
+        (a != [0; 20]).then_some(a)
+    };
+    l.iter()
+        .map(|v| one(v).ok_or_else(|| serde::de::Error::custom("not a lane address")))
+        .collect()
+}
+
+/// The PQZ object of `token` in the chain object `chain` of a gateway's announce; `None`: the gateway lists no such pool token.
+/// `AnswerMalformed`: a missing or unknown field, a value out of form, the token listed twice.
+pub fn pqz_pool_token(
+    chain: &Value,
+    token: &[u8; 20],
+) -> Result<Option<PqzPoolToken>, crate::FailureKind> {
+    pool_object(chain, token, |d| d == Some("pqz"))
 }
 
 // ---------------------------------------------------------------- the PQZ verifier client (spec §6.1; owner 2026-11-19, C1)

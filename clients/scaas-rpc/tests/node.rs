@@ -2,8 +2,8 @@
 //! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
 use scaas_rpc::node::{
-    zether_pool_token, IntentStatus, NodeClient, NodeOutcome, UaMetaTxReq, ANSWER_MAX, BODY_MAX,
-    OP_BODY_MAX,
+    pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, NodeOutcome, UaMetaTxReq,
+    ANSWER_MAX, BODY_MAX, OP_BODY_MAX,
 };
 use scaas_rpc::{Class, Endpoint, EndpointAuth, FailureKind, NodeList, Policy, RpcError, Secret};
 use serde_json::{json, Value};
@@ -1169,6 +1169,73 @@ fn pool_announce_refuses_a_malformed_object() {
         zether_pool_token(&announced(json!({})), &POOL),
         Err(FailureKind::AnswerMalformed),
         "no list"
+    );
+}
+
+fn pqz_object() -> Value {
+    json!({"token": format!("0x{}", "aa".repeat(20)), "design": "pqz",
+        "relayers": [format!("0x{}", "11".repeat(20)), format!("0x{}", "12".repeat(20))],
+        "fee_min": {"fee": "2", "feeHidden": "5", "feeA": "3", "feeB": "1", "feeL": "4"},
+        "release_margin_blocks": 6, "fee0_entries": ["mtxPoolDepositComplete"]})
+}
+
+/// PQP-0128: every field by its name, beside the other design's object of the same token; each fault alone refused.
+#[test]
+fn pqz_pool_announce_read_by_name_or_refused() {
+    let read = |o: Value| pqz_pool_token(&announced(json!([pool_object(), o])), &POOL);
+    let t = read(pqz_object()).unwrap().unwrap();
+    assert_eq!(t.relayers, [[0x11; 20], [0x12; 20]]);
+    let m = t.fee_min;
+    assert_eq!(
+        [m.fee, m.fee_hidden, m.fee_a, m.fee_b, m.fee_l],
+        [Some(2), Some(5), Some(3), Some(1), Some(4)]
+    );
+    assert_eq!(t.release_margin_blocks, 6);
+    assert_eq!(t.fee0_entries, ["mtxPoolDepositComplete"]);
+    let mut one = pqz_object();
+    one["fee_min"].as_object_mut().unwrap().remove("feeB");
+    assert_eq!(read(one).unwrap().unwrap().fee_min.fee_b, None);
+    // the other design's object alone, and none named
+    let other = announced(json!([pool_object()]));
+    assert_eq!(pqz_pool_token(&other, &POOL), Ok(None));
+    for k in [
+        "relayers",
+        "fee_min",
+        "release_margin_blocks",
+        "fee0_entries",
+    ] {
+        let mut o = pqz_object();
+        o.as_object_mut().unwrap().remove(k);
+        assert_eq!(read(o), Err(FailureKind::AnswerMalformed), "without {k}");
+    }
+    type Edit<'a> = (&'a str, &'a dyn Fn(&mut Value));
+    let bad: [Edit; 6] = [
+        ("an unknown field", &|o| o["relayer"] = json!("0x01")),
+        ("an unknown minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("1")
+        }),
+        ("a minimum as a number", &|o| {
+            o["fee_min"]["feeL"] = json!(4)
+        }),
+        ("a relayer of 32 bytes", &|o| {
+            o["relayers"] = json!([format!("0x{}", "11".repeat(32))])
+        }),
+        ("the zero relayer", &|o| {
+            o["relayers"] = json!([format!("0x{}", "00".repeat(20))])
+        }),
+        ("a negative margin", &|o| {
+            o["release_margin_blocks"] = json!(-1)
+        }),
+    ];
+    for (what, f) in bad {
+        let mut o = pqz_object();
+        f(&mut o);
+        assert_eq!(read(o), Err(FailureKind::AnswerMalformed), "{what}");
+    }
+    let twice = announced(json!([pqz_object(), pqz_object()]));
+    assert_eq!(
+        pqz_pool_token(&twice, &POOL),
+        Err(FailureKind::AnswerMalformed)
     );
 }
 
