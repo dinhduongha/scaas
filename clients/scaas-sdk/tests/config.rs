@@ -196,6 +196,29 @@ fn profile_codes_appended() {
         "PublicWrapsUnfinished",
         // OPL-0005 (PQZ pool L4 Task 4)
         "LaneCommitted",
+        // the taxed payment (pqz-tax E1 to E7, PE1 to PE3)
+        "QrMalformed",
+        "QrSignatureInvalid",
+        "QrExpired",
+        "QrPayerMismatch",
+        "QrTokenNotAllowed",
+        "QrFieldUnknown",
+        "QrAmountNotAllowed",
+        "QrAmountNotScaled",
+        "InvoiceUnsigned",
+        "PayIdPaid",
+        "TaxReadUnconfirmed",
+        "PoolSpendEventUnknown",
+        // PQP-0116, PQP-0097, PQP-0098, PQP-0104 (PQZ pool L4 Tasks 19 to 24)
+        "AnonDepositUnavailable",
+        "AnonPayeeDepositUnfit",
+        "AnonBlockTooSmall",
+        "AnonContinuationUnfit",
+        "AnonExitUnfit",
+        "NoFittingPath",
+        "RecipientUnverified",
+        "ProofNotValid",
+        "HandoffMismatch",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);

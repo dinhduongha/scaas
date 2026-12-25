@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The pool taxed payment's rules over rows, blobs and records of the tests' own.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+#[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/common/fake_chain.rs"]
 mod fake_chain;
 
@@ -11,6 +12,7 @@ use scaas_ua::facade::pqz_pack::{PKP, VP};
 
 fn row(entry: &str, kind: &str, regular: u64, state: u64) -> GasBase {
     GasBase {
+        variant: None,
         entry: entry.into(),
         kind: kind.into(),
         fresh: true,

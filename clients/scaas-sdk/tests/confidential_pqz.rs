@@ -701,6 +701,7 @@ async fn pqz_plain_pairs() {
             .iter()
             .flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: (*e).into(),
                     kind: "pqz".into(),
@@ -900,6 +901,7 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
             .iter()
             .flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: (*e).into(),
                     kind: "pqz".into(),
@@ -1936,6 +1938,7 @@ async fn offchain_holder_key_need_not_be_proven() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

@@ -102,6 +102,7 @@ async fn measured() -> World {
 
 fn row(kind: &str, regular: u64, state: u64) -> scaas_sdk::GasBase {
     scaas_sdk::GasBase {
+        variant: None,
         entry: "mtxConfidentialPayWithTax".into(),
         kind: kind.into(),
         fresh: true,

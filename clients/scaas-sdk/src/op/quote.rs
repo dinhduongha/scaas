@@ -610,6 +610,7 @@ pub(crate) fn figure(
     precompiled: &[u16],
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
+        variant: None,
         len: &|input| super::gas::input_len(extra, message, input),
         // I1: the count a per-item part names; a group signer's n (bls-multi plan Task 17: `members`, from its key data)
         count: &|item| match (item, members) {

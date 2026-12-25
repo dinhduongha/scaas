@@ -120,6 +120,7 @@ mod chain {
                 f.signer,
                 self.registry,
                 self.precompiled,
+                true,
             )
             .ok_or(SdkError::GasUnquoted)?;
             add((v, v), 1);

@@ -317,13 +317,16 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolRagequit", &["zether"]),
     // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
     ("mtxPoolSetAspRoot", &["zether"]),
-    // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
-    ("mtxPoolDepositHidden", &["pqz"]),
     // zether-tax Z13 (ZTX-0020): Zether's taxed payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["zether"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
 ];
+
+/// The pools' entries whose reference rows are keyed by variant (PQP-0118 "The row's key"), each a fresh lane's alone: a pool's
+/// nonce is no envelope lane. `confidential::pqz_pool::gas` picks the variant.
+#[cfg(test)] // the coverage test's
+pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[("mtxPoolDepositHidden", &["pqz"])];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
 /// `UnderlyingFeeOnTop` on the client's record before anything is read or built. Test-only, beside [`NOT_DEPOSIT`]: every
@@ -955,7 +958,10 @@ mod deposit_tests {
 
     #[test]
     fn every_entry_is_classified_deposit_or_not() {
-        assert_eq!(deposit_classification(&[QUOTABLE, UNMEASURED]), Ok(()));
+        assert_eq!(
+            deposit_classification(&[QUOTABLE, UNMEASURED, BY_VARIANT]),
+            Ok(())
+        );
         // positive controls: an unclassified row and a row in both fail
         let fresh: &[(&str, &[&str])] = &[("mtxNewEntry", &["token"])];
         assert!(deposit_classification(&[QUOTABLE, fresh]).is_err());

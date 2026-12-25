@@ -157,10 +157,70 @@ pub(crate) fn tx_gas(chain: &GasRows, opt_in: &[String], tables: &[GasTable]) ->
     })
 }
 
+/// The transaction's other figures, beside [`TX_ENTRY`]'s: `per_byte` (input `calldata`) what a calldata byte costs on the standard
+/// side, which EIP-7976's floor is compared with, and `per_item` (`slots`) the state gas of a new storage slot (EIP-8037).
+pub(crate) const TX_STANDARD: &str = "transaction.standard";
+
+/// [`TX_STANDARD`]'s `(a calldata byte, a new slot)`; `None`: no table carries it.
+#[cfg(feature = "pqz")]
+pub(crate) fn tx_standard(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+) -> Option<(u64, u64)> {
+    part(chain, opt_in, tables, |r| {
+        let named = |b: &&crate::GasBase| b.key() == (TX_STANDARD, TX_KIND, false);
+        let b = r.base.iter().find(named)?;
+        let byte = b.per_byte.as_ref().filter(|p| p.input == TX_INPUT)?;
+        let slot = b.per_item.as_ref().filter(|p| p.item == "slots")?;
+        Some((byte.gas, slot.gas))
+    })
+    .map(|(x, _)| x)
+}
+
+/// Whether the row variant `v` is one of `like`'s: the same columns with the same values, a column `<name>=*` any of its values
+/// (PQP-0118: a column the quote may not read).
+#[cfg(feature = "pqz")]
+fn like_variant(like: &str, v: &str) -> bool {
+    let (mut a, mut b) = (like.split(','), v.split(','));
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) => {
+                if x != y && !x.strip_suffix('*').is_some_and(|n| y.starts_with(n)) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// The execution gas `(regular, regular + state)` of a pool entry's variant and its source: the dearest row where `like` leaves a
+/// column open ([`like_variant`]), each side by its own largest. `None`: not measured.
+#[cfg(feature = "pqz")]
+pub(crate) fn variant_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    (entry, kind): (&str, &str),
+    like: &str,
+) -> Option<((u64, u64), GasFrom)> {
+    part(chain, opt_in, tables, |r| {
+        r.base
+            .iter()
+            .filter(|b| b.key() == (entry, kind, true))
+            .filter(|b| b.variant.as_deref().is_some_and(|v| like_variant(like, v)))
+            .map(|b| (b.regular.unwrap_or(b.gas), b.gas))
+            .reduce(|a, b| (a.0.max(b.0), a.1.max(b.1)))
+    })
+}
+
 /// The transaction row at Ethereum's figures (21,000; EIP-7976's 64 gas a byte), for the crate's tests: data a test owns.
 #[cfg(test)]
 pub(crate) fn tx_row() -> crate::GasBase {
     crate::GasBase {
+        variant: None,
         per_item_also: None,
         entry: TX_ENTRY.into(),
         kind: TX_KIND.into(),
@@ -299,12 +359,15 @@ pub(crate) struct OpGas<'a> {
     /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
     /// ([`verify_row`])
     pub precompiled: &'a [u16],
+    /// a pool entry's variant (PQP-0118)
+    pub variant: Option<&'a str>,
 }
 
 impl OpGas<'_> {
     /// An operation without a variable-length input, a saved record, a fee or a second signature.
     #[cfg(test)]
     pub(crate) const PLAIN: OpGas<'static> = OpGas {
+        variant: None,
         len: &|_| Some(0),
         count: &|_| None,
         saves: false,
@@ -442,7 +505,7 @@ fn verify_part(
     })
 }
 
-/// The verify part of signer kind `signer` alone, its signature's bytes counted ([`verify_part`]); `None`: no row, or one that
+/// The verify part of signer kind `signer` alone, its signature's bytes counted where `bytes` ([`verify_part`]); `None`: no row, or one that
 /// counts something of the signer.
 #[cfg(feature = "pqz")]
 pub(crate) fn signature_gas(
@@ -452,6 +515,7 @@ pub(crate) fn signature_gas(
     signer: u16,
     registry: Option<&str>,
     precompiled: &[u16],
+    bytes: bool,
 ) -> Option<u64> {
     let uncounted = |p: &Option<GasPerItem>| p.is_none().then_some(0);
     verify_part(
@@ -461,7 +525,7 @@ pub(crate) fn signature_gas(
         signer,
         registry,
         precompiled,
-        true,
+        bytes,
         &uncounted,
     )
     .map(|v| v.0)
@@ -524,7 +588,10 @@ fn lookup_in(
     let own = |p: &Option<GasPerItem>| items(p, false, op.count);
     let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None);
     let base = part(chain, opt_in, tables, |r| {
-        let b = r.base.iter().find(|b| b.key() == (entry, kind, fresh))?;
+        let b = r
+            .base
+            .iter()
+            .find(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)?;
         let reg = regular && b.regular.is_some();
         let mut g = b.regular.filter(|_| reg).unwrap_or(b.gas);
         if let Some(p) = &b.per_byte {
@@ -641,7 +708,8 @@ pub(crate) fn base_gas(
     // the figure, or with `regular` its regular bound (the row's `regular` and slope where it has them)
     let find = |regular: bool| {
         part(chain, opt_in, tables, |r| {
-            let b = r.base.iter().find(|b| b.key() == (entry, kind, true))?;
+            let named = |b: &&crate::GasBase| b.key() == (entry, kind, true) && b.variant.is_none();
+            let b = r.base.iter().find(named)?;
             let reg = regular && b.regular.is_some();
             // a registry write reads one count, `members` (review B-2's second count is an app call's)
             if b.per_item_also.is_some() {
@@ -1067,6 +1135,7 @@ mod tests {
         GasRows {
             base: vec![
                 GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: "mtxPay".into(),
                     kind: "token".into(),
@@ -1162,6 +1231,7 @@ mod tests {
         let at = |m: u64, w: u64, regular: bool| {
             let c = count(m, w);
             let op = OpGas {
+                variant: None,
                 count: &c,
                 ..OpGas::PLAIN
             };
@@ -1222,6 +1292,7 @@ mod tests {
                 _ => None,
             };
             let op = OpGas {
+                variant: None,
                 count: &c,
                 ..OpGas::PLAIN
             };
@@ -1340,6 +1411,7 @@ mod tests {
             measured_max: None,
         });
         let op = OpGas {
+            variant: None,
             count: &|i| (i == "members").then_some(5),
             ..OpGas::PLAIN
         };
@@ -1562,6 +1634,7 @@ mod tests {
         ];
         let at = |r: &GasRows, reg: Option<&'static str>| {
             let op = OpGas {
+                variant: None,
                 registry: reg,
                 ..OpGas::PLAIN
             };
@@ -1598,6 +1671,7 @@ mod tests {
         );
         let chain = base_only(1_000);
         let op = OpGas {
+            variant: None,
             registry: Some(REG_B),
             ..OpGas::PLAIN
         };
@@ -1855,11 +1929,20 @@ mod tests {
         let mut line = 0;
         for r in rows {
             // T26 B2-1: the transaction row is the inputs' protocol figures, not a measurement
-            if r["entry"] == TX_ENTRY {
+            if [TX_ENTRY, TX_STANDARD].iter().any(|e| r["entry"] == *e) {
                 let tx = &inputs["transaction"];
+                let byte = match r["entry"] == TX_STANDARD {
+                    true => &tx["standard"]["per_byte"],
+                    false => &tx["per_byte"],
+                };
                 assert_eq!(
                     (&r["gas"], &r["per_byte"]["gas"]),
-                    (&tx["gas"], &tx["per_byte"]),
+                    (&tx["gas"], byte),
+                    "{r}"
+                );
+                assert_eq!(
+                    r["per_item"]["gas"].is_null(),
+                    r["entry"] == TX_ENTRY,
                     "{r}"
                 );
                 assert_eq!(
@@ -2051,7 +2134,13 @@ mod tests {
                 .any(|v| v == x)
         };
         let base = t["base"].as_array().unwrap();
-        for r in base.iter().filter(|r| r["entry"] != TX_ENTRY) {
+        let tx = |r: &&serde_json::Value| ![TX_ENTRY, TX_STANDARD].iter().any(|e| r["entry"] == *e);
+        for r in base.iter().filter(tx) {
+            // PQP-0118: a pool entry's row by variant; a derived depositor's debit is not measured, nothing stands for it
+            if r.get("variant").is_some() {
+                assert!(r.get("ua_extra").is_none(), "{r}");
+                continue;
+            }
             let (kind, entry) = (r["kind"].as_str().unwrap(), r["entry"].as_str().unwrap());
             let fresh = vars(&format!("{kind}_{entry}_fresh_"));
             let ua = vars(&format!("{kind}_{entry}_ua_"));
@@ -2276,6 +2365,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     len: &len,
                     ..OpGas::PLAIN
                 },
@@ -2334,6 +2424,7 @@ mod tests {
                 app,
                 K,
                 &OpGas {
+                    variant: None,
                     count: &count,
                     attached,
                     ..OpGas::PLAIN
@@ -2579,6 +2670,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     count: &count,
                     ..OpGas::PLAIN
                 },
@@ -2823,6 +2915,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     saves,
                     fee,
                     ..OpGas::PLAIN
@@ -2867,6 +2960,7 @@ mod tests {
             per_item: None,
         });
         let op = OpGas {
+            variant: None,
             attached: Some(Some(0x0102)),
             ..OpGas::PLAIN
         };
@@ -2934,6 +3028,7 @@ mod tests {
         // payer (or one of unknown kind) under a native payee adds it; native both: not; derived both: once
         let with = |signer: u16, attached| {
             let op = OpGas {
+                variant: None,
                 attached: Some(attached),
                 ..OpGas::PLAIN
             };
@@ -2982,6 +3077,7 @@ mod tests {
         });
         let by = |signer: u16, holder: bool| {
             let op = OpGas {
+                variant: None,
                 holder,
                 ..OpGas::PLAIN
             };
@@ -3056,6 +3152,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     attached,
                     ..OpGas::PLAIN
                 },
@@ -3333,7 +3430,7 @@ mod tests {
     /// `sig_bytes` (ruling 2).
     #[test]
     fn reference_table_covers_every_quotable_key() {
-        use super::super::prepared::{QUOTABLE, UNMEASURED};
+        use super::super::prepared::{BY_VARIANT, QUOTABLE, UNMEASURED};
         use scaas_ua::wallet::entries::entry_rows;
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
@@ -3352,8 +3449,8 @@ mod tests {
                 .flat_map(|(e, ks)| ks.iter().map(|k| (e.to_string(), k.to_string())))
                 .collect()
         };
-        let (q, u) = (pairs(QUOTABLE), pairs(UNMEASURED));
-        let mut both: Vec<_> = q.iter().chain(&u).cloned().collect();
+        let (q, u, v) = (pairs(QUOTABLE), pairs(UNMEASURED), pairs(BY_VARIANT));
+        let mut both: Vec<_> = q.iter().chain(&u).chain(&v).cloned().collect();
         both.sort();
         let n = both.len();
         both.dedup();
@@ -3372,6 +3469,13 @@ mod tests {
                     "{e} {k} {fresh}"
                 );
             }
+        }
+        for (e, k) in &v {
+            let mut rows = t.rows.base.iter().filter(|b| b.entry == *e && b.kind == *k);
+            assert!(
+                rows.clone().count() > 0 && rows.all(|b| b.fresh && b.variant.is_some()),
+                "{e} {k}"
+            );
         }
         for (e, k) in &u {
             assert!(
@@ -3529,6 +3633,7 @@ mod tests {
                 None,
                 K,
                 &OpGas {
+                    variant: None,
                     attached,
                     ..OpGas::PLAIN
                 },
@@ -3594,6 +3699,7 @@ mod tests {
         let chain = base_only(1_000);
         let quote = |signer: u16, attached: Option<Option<u16>>, pre: &[u16]| {
             let op = OpGas {
+                variant: None,
                 attached,
                 precompiled: pre,
                 ..OpGas::PLAIN
@@ -3648,6 +3754,7 @@ mod tests {
             ..base_only(1_000)
         };
         let op = OpGas {
+            variant: None,
             precompiled: &[],
             ..OpGas::PLAIN
         };
@@ -3798,6 +3905,7 @@ mod tests {
         // a quote of both kinds through the tables, each on its own path
         let tables = vec![table(REFERENCE, data.clone())];
         let op = OpGas {
+            variant: None,
             attached: Some(Some(0x0135)),
             precompiled: pre,
             ..OpGas::PLAIN

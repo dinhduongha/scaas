@@ -4,5 +4,7 @@
 // the scan (Task 10) and the operation call these; until they land only their tests do
 #![cfg_attr(not(test), allow(dead_code))]
 
+pub(crate) mod gas;
 pub(crate) mod keys;
+pub(crate) mod price;
 pub(crate) mod tax;
