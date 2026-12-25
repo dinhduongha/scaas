@@ -361,17 +361,23 @@ generator, `.github/ci_changes.py`, `smartcontracts/vectors/README.md`.
   token's `PqzCore.authDigest` (the op byte from the map, the 20 header words, `bodyHash`, `proofHash`) in the
   token's domain; `requestDigest` of `PqzVerifyRequest` with `PURPOSE_PQZ_VERIFY_REQUEST`, its typehash pinned by a
   literal; rows for the debit entries and the disclosure: the request's named fields, its JSON body, its ABI
-  bytes, `requestId`, and for each the digest its authentication field signs; a refusal list in S6's form (an ABI
+  bytes, `requestId`, and for each the digest its authentication field signs; one row per payment op (1, 7, 16)
+  with its three auditor fields, whose `<Args>` is the statement view's tuple without `binding` (VS-0007's Change of
+  2026-12-26), read by `clientkeys`, `ua-rs` and the service; a refusal list in S6's form (an ABI
   form that does not re-encode, an unknown entry), each boundary row with its twin.
 
 - [ ] **Step 1: Write the failing tests:** `request_id_equal_in_json_and_abi`;
   `request_id_ignores_the_authentication_field`; `request_id_moves_with_<field>` for `expiresAt`,
-  `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` and a field of `op`; `pqz_auth_digest_equals_forges_row` per
+  `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` and a field of `op`; `request_id_moves_with_each_auditor_field`
+  (each of the three fields, each of op 1, 7 and 16, JSON and ABI); `payment_request_rows_agree` (the same test name in
+  `clientkeys` and `ua-rs`, over the same rows); `payment_without_an_auditor_field_is_bad_request`;
+  `auditor_field_on_another_entry_is_bad_request`; `pqz_auth_digest_equals_forges_row` per
   debit entry with its op byte (gas-8037's row); `single_transfer_auth_over_op_byte_7_is_another_digest`;
   `verify_request_typehash_is_pinned`; `disclosure_request_digest_row`; `rows_and_counts_read_back`;
   `check_refuses_a_stale_file`.
 - [ ] **Steps 2–4:** red; implement; G-svc, G-fix.
 - [ ] **Step 5: Mutants** (`VS_TASK=3`): `request-id-covers-auth-field`, `request-id-drops-expires-at`,
+  `request-id-drops-an-auditor-field` (one mutant per field), `payment-args-without-the-auditor`,
   `auth-digest-drops-proof-hash`, `auth-digest-fixed-op-byte`, `request-digest-drops-verifier` each killed by its
   test.
 - [ ] **Step 6: Commit** `pqz-verifier T3: requestId, request digests, verify_request.json (VS-0002, 0003, 0080)`.
