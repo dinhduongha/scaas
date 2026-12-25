@@ -29,6 +29,8 @@ pub(super) fn row<'a>(rows: &'a Value, name: &str) -> &'a Value {
 }
 /// Never dropped: a pool handle is revoked with its wallet.
 pub(super) fn wallet(id: &str) -> &'static Wallet {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let k = vectors("ua/keys.json");
     let mut l = k["mnemonics"].as_array().unwrap().iter();
     let m = l.find(|m| m["id"] == id).unwrap();

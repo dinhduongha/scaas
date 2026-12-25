@@ -30,4 +30,5 @@ pub(crate) mod verifier;
 pub(crate) mod viewkey;
 pub(crate) mod withdraw;
 #[cfg(all(test, feature = "vectors"))]
+#[path = "world_tests.rs"]
 mod world;

@@ -10,7 +10,7 @@
 //!   item, and the index written by revision (`put_if`) puts it in place: until then, and after a write that failed, the
 //!   earlier bytes stand. A hidden set (CLI-SDK-0004): the session only, dropped when its seed locks, refused
 //!   (`WalletLocked`) from then on: no item, no index, no `sdk.state` write.
-//! - **An item's name** is 32 hex digits, a PQZ pool's after a `q` (the profile's tree it goes to; a plain store shows as much by
+//! - **An item's name** is 32 hex digits, a PQZ pool's after a `q` (the user profile's tree it goes to; a plain store shows as much by
 //!   an item's length), and says nothing else (owner 2026-12-25): random, or for the two items found without an
 //!   index, a scope's index and its head, given by the wallet's key.
 //! - **The index** is one record, sealed by `ua-rs` under the spend handle of the wallet that opened the set: the names (a
