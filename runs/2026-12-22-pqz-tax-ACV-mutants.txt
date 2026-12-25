@@ -1,0 +1,8 @@
+# ACV mutants at commit ddf1a70be (name | outcome | test)
+consent-with-a-fixed-version | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_enable_keyChanged_needsConsent'
+entry-with-a-fixed-version | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_enable_keyChanged_needsConsent'
+typehash-of-the-old-struct | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovRouterTypehash.t.sol' --match-test 'test_auditorListTypehashesArePinned'
+zether-consent-of-version-1 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/zether/ZetherAuditorList.t.sol' --match-test 'test_enrol_refusals'
+prover-signs-version-1 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features hazmat --test auditor_named the_list_consent_has_its_own_proof_of_possession
+clientkeys-old-struct | killed | node --test --test-name-pattern='.' test/typed-ops.test.js
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

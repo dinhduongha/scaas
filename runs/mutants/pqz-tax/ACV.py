@@ -54,7 +54,7 @@ TASKS["ACV"] = [
     (
         "clientkeys-old-struct",
         [(f"{CK}/src/evm.js", f'raw: "address token,{_NEW}"', f'raw: "address token,{_OLD}"')],
-        ck("typed-ops.test.js", ""),
+        ck("typed-ops.test.js", "."),
         "AuditorListConsent",
     ),
 ]
