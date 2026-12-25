@@ -471,7 +471,7 @@ listed auditors none rebuilds a whole balance, accepted.
 **Controller calls, the owner may override:** the names and widths of the fields, entries and errors; the fields
 in `PqzAuth` and, on a Zether direct call, in a tagged `envelopeBinding`; on a relayed Zether payment the flag
 bound by the envelope's signature alone, with no change of the binding's format (ABS-0011, 2026-12-25); no key
-version field on Zether; the
+version field on Zether payments; the
 delay `D` on enrolment and on enabling again, none on an assignment; the consent at enrolment only, bound to
 the key by `keyVersion` in `AuditorListConsent` (PQZ; 0 on Zether, where the UA and the proof of possession hold
 the key; ABS-0006, 2026-12-25); `KeyReused`
