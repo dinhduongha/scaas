@@ -44197,8 +44197,8 @@ class VaultImpl extends RustOpaque implements Vault {
   Future<bool> keystoreRollback() =>
       ScaasSdk.instance.api.scaasSdkVaultSeedsVaultKeystoreRollback(that: this);
 
-  /// Locks the seed (and its hidden sets): every handle revoked, new calls refused at once; the hidden sets' operations not yet
-  /// terminal come back (a pool withdraw's; a sent one may still land).
+  /// Locks the seed (and its hidden sets), or the one hidden set of that `SessionSet::id`: every handle revoked, new calls
+  /// refused at once; the hidden sets' operations not yet terminal come back (a pool withdraw's; a sent one may still land).
   Future<List<String>> lock({required String seed}) =>
       ScaasSdk.instance.api.scaasSdkVaultSeedsVaultLock(that: this, seed: seed);
 
