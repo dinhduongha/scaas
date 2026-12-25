@@ -378,7 +378,7 @@ JSON; the struct names are the vector file's keys.
 | `args` | The struct's other fields under their struct names, plus what the entry takes unsigned; exactly these keys, nested structs as objects, arrays as arrays. An entry with no envelope has its whole struct here |
 | `signature` | Hex, an address entry that takes `bytes` (the wraps, `SmartKeyAccount`'s `mtxCancelNonce`, the DEX's outside-leg cancel and invalidation) |
 | `auth` | The object: `UASig` `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}` on a merged entry and the Zether owner statements ([below](#member-sig-shape)), `AccountSig` `{keyIndex, proof, signature}` on the account's own entries; a `bls12381-multi` group's `UASig` `{signature, signers}` ([below](#bls-multi-sig-shape)) |
-| `validUntil` | Job deadline, decimal string: required when nothing else gives one (an owner rollover, `mtxCancelOrders`, a plain entry without its own). It narrows a deadline the chain enforces, never extends it: the job's deadline is the minimum. A cancel has none, so there it stands alone (else the order's) |
+| `validUntil` | Job deadline, decimal string: required when nothing else gives one (an owner rollover, `mtxCancelOrders`, a plain entry without its own). It narrows a deadline the chain enforces, never extends it: the node sends the job until the minimum. Past it the job is sent no more; it ends as expired only by the deadline the chain enforces on its bytes, and bytes with none end `dead` `SEND_WINDOW_CLOSED` at this field ([NODE-LANE-0009](submit-lanes.md#expiry-deadline), SPECIFIED; as built the minimum ends the job as expired). A cancel has none, so there it stands alone (else the order's) |
 
 <a id="member-sig-shape"></a>**A slot of `MemberSig` (operators: the job shape changed, EVM, branch `msig-nested`, [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038)).** An `msig` slot in EVM job JSON, `pop`, `sig`, `auth`, `pqzAuth`, `ownerSig`, `memberSig`, is
 `{index, members, sig}`, no longer `{index, keyData, sig}`: a signing member `{"index": 1, "members": [], "sig": "0x…"}`, an `msig` member `{"index": 0, "members": [{"index": 0, "sig": "0x…"}], "sig": "0x"}`.
@@ -2014,7 +2014,7 @@ so a job of an exit whose simulation is refused by a state a later head clears (
 `PqVaultIncomplete`) stays `queued` under `EXIT_WAITING` and is retried; it is `dead` on a refusal that cannot clear
 (`PqChatExitLag` / `PqVaultExitLag` once the lag has passed, which the contract checks before the leaves owed, a bad
 signature, `PqChatNotMember`, `PqChatNonceUsed`) or at the job's own `validUntil` (a named epoch that never completes, a lost
-commit, keeps the job queued until then).
+commit, keeps the job queued until then; by [NODE-LANE-0009](submit-lanes.md#expiry-deadline), SPECIFIED, that end is `SEND_WINDOW_CLOSED`, not an expiry: the exit's bytes stay valid).
 
 <a id="pqvault-calls"></a>**PqVault calls** (PqVault plan V8, [CTR-PQV-0011](../contracts/pqvault.md#CTR-PQV-0011),
 [CTR-PQV-0013](../contracts/pqvault.md#CTR-PQV-0013); BUILT, branch `pqvault-v`, UNAUDITED). `PqVault` is a factory kind (class 4, kind 0 on

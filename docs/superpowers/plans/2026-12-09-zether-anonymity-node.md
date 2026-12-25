@@ -328,8 +328,10 @@ its paragraphs, and a property it states that is not repeated here is required t
   a row put back goes behind the rows that entered before it; a row whose digest or call key is in flight is skipped
   before the claim, with no write, and the lane reads past it; at lease the consumption read comes first;
 - the expiry step: each round, whatever its breaker and its room in flight, a lane ends the expired `queued` rows it
-  may lease, after the consumption read, taken at a block whose own timestamp is past the row's `valid_until`
-  ([NODE-LANE-0009](../../node/submit-lanes.md#expiry-read); no such block yet, the row waits a round), and **through
+  may lease, after the consumption read, taken at a block past the deadline the chain enforces on the row's bytes
+  ([NODE-LANE-0009](../../node/submit-lanes.md#expiry-deadline): the row's `valid_until`, when sooner, only stops
+  its sends; no such block yet, or the read refused, the row is held with the time of its next check and skipped
+  until then; bytes with no signed deadline end at the row's `valid_until`, `dead` `SEND_WINDOW_CLOSED`), and **through
   a lease** (`queued → leased → consumed` or `dead`): the store's
   transition table and `tests/api/transitions.json` do not change; rows that stay unreadable do not hold the step (of
   *k* expired rows each is read within ⌈*k* / window⌉ rounds); a row with no consumption read, or whose work cannot be
@@ -371,6 +373,10 @@ its paragraphs, and a property it states that is not repeated here is required t
   `queued` with no write; `tests/api/transitions.json` byte-identical);
   `expired_row_is_read_at_a_block_past_its_deadline` (the node's clock past `valid_until`, the chain's newest block
   not: no write; a block past it, unspent: `dead`; spent in that block: `consumed`);
+  `row_past_its_own_valid_until_is_held_to_the_signed_deadline` (a named entry whose envelope outlives the row's
+  `valid_until`, a block past the row's: zero sends, the row held and not read again before its time; a block past
+  the envelope's, unspent: `dead`); `row_without_a_signed_deadline_ends_send_window_closed` (never "expired before
+  submit"); `held_rows_beyond_the_window_do_not_hold_a_fresh_row`;
   `expiry_step_runs_with_the_breaker_open_and_no_room` (the EVM lane and a family lane);
   `unreadable_expired_rows_do_not_hold_the_expiry_step` (a window of unreadable rows, one readable behind them: it ends
   within two rounds); `expired_row_without_a_consumption_read_or_buildable_work_is_dead`;
@@ -391,7 +397,8 @@ its paragraphs, and a property it states that is not repeated here is required t
   `intents-serves-foreign-origin`; `door-insert-past-the-cap`; `signed-row-dead-by-the-clock`;
   `queue-query-without-the-hint`; `queue-ordered-by-uid`; `expired-row-dead-without-the-consumption-read`;
   `cap-counted-over-all-chains`; `expiry-step-behind-the-breaker`; `row-queued-before-the-gap-filler-receipt`;
-  `replacement-hash-not-kept`; `attempt-counted-at-lease`; `expiry-read-by-the-node-clock`; each killed by its test.
+  `replacement-hash-not-kept`; `attempt-counted-at-lease`; `expiry-read-by-the-node-clock`; `expiry-read-at-the-job-deadline`;
+    `no-deadline-row-dead-as-expired`; `held-row-in-the-window`; each killed by its test.
 - [ ] **Step 6a:** the note for clients and operators in `D/ops.md` §14, written by the code's writer with this
   commit: `202` gains `intent_id`; a repeat is `200` with the row's state, a `dead` or `reverted` row included, until
   the row is purged; a wallet whose row ended so signs again; `429 QUOTA` is per chain, on `/v1/ops` too, and the

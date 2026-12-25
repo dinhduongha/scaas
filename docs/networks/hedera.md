@@ -199,6 +199,10 @@ node; it reaches consensus in seconds or is refused at precheck. So there is no 
 gap-fill (a nonce never hangs in a mempool), and pipelining several nonces in one lane is dangerous: nonce N+1 can
 reach consensus (through another node) before N ⇒ `WRONG_NONCE`, and the relayer still pays the node fee — so Hedera does not run the EVM runner (`submit.rs`). The runner
 reads the committed nonce before each job; lanes run in parallel. The lane checks `chain_uid` at start (a mismatch stops it), refreshes the token list every 15 s and reports a `MinNonceNotIncreasing` revert on an invalidation already in force as consumed `already_invalidated` (P5).
+The expiry read ([NODE-LANE-0009](../node/submit-lanes.md#expiry-read)) is an `eth_call` at a block named by hash
+(`{blockHash, requireCanonical}`), which the JSON-RPC relay answers from version 0.80 on: the relay must be 0.80 or
+newer. An older one refuses the read, and the job waits under `EXPIRY_UNREAD`, [held](../node/submit-lanes.md#expiry-hold),
+never `dead` (SPECIFIED). The version is from the relay's public source and was not tested live.
 
 The subject has no sequence on the path: the
 meta-tx lane is `batch = H(entryRef)` inside each contract, so an op held back on contract 1 does not block the same

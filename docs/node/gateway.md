@@ -274,10 +274,13 @@ second mechanism, and the in-memory queue leaves the build.
     `consumed`; an unreadable one puts the row back, no verdict), the deadline, the guard, the simulation.
   - *A row never leased still ends.* Each round a lane takes the chain's `queued` `~gateway` rows whose `valid_until`
     passed and that it may lease (not held, the hint empty or its own label), oldest first, and ends each **through
-    a lease**, after the consumption read, taken at a block whose own timestamp is past the row's `valid_until`
-    ([NODE-LANE-0009](submit-lanes.md#expiry-read): unspent there, the bytes cannot land): spent, `queued → leased →
-    consumed`; not spent, `queued → leased → dead` "expired before submit"; unreadable, or no such block yet, no
-    write, and the row is left for a later round. The store has no step from
+    a lease**, after the consumption read, taken at a block past the deadline the chain enforces on the row's bytes
+    ([NODE-LANE-0009](submit-lanes.md#expiry-read): unspent there, the bytes cannot land; the row's `valid_until`,
+    when sooner, only [stops its sends](submit-lanes.md#expiry-deadline)): spent, `queued → leased → consumed`; not
+    spent, `queued → leased → dead` "expired before submit"; unreadable, or no such block yet, no write, and the row
+    is [held](submit-lanes.md#expiry-hold) with the time of its next check, which the step and the lease skip it
+    until. A row whose bytes carry no signed deadline ends by the same lease at its own `valid_until`, `dead` with
+    `SEND_WINDOW_CLOSED`, after the consumption read where its entry has one. The store has no step from
     `queued` to `consumed` for these rows and gets none: the transitions the clients share
     ([job-api.md](job-api.md#states)) stay as they are, and the `queued → leased` compare-and-set makes two lanes
     end one row once. The step sends nothing, so it runs whatever the lane's breaker and its room in flight, apart
@@ -285,7 +288,8 @@ second mechanism, and the in-memory queue leaves the build.
     stopped, so rows that stay unreadable do not hold the step: of *k* expired rows each is read within
     ⌈*k* / window⌉ rounds. Two rows end with no read: one whose work cannot be built from its payload is `dead`
     "bad payload", and one that has no consumption read (no subject nonce the node reads: a `PqChat` topic record,
-    a family operation whose adapter names none) is `dead` "expired before submit". A row hinted to a lane the node
+    a family operation whose adapter names none) is `dead` on the block alone: "expired before submit" past its signed
+    deadline, `SEND_WINDOW_CLOSED` when it has none. A row hinted to a lane the node
     does not run waits for that lane, since only it may lease the row. No other row stays live past its deadline for
     want of a lease, so expired rows do not fill the cap.
   - *Waiting is not an attempt.* A row put back with zero sends is not counted against the attempt cap
@@ -325,8 +329,9 @@ second mechanism, and the in-memory queue leaves the build.
 - **Expiry and cancel.** No gateway route cancels a door row, and none is specified: the door knows no caller to cancel for.
   The subject's cancel is the contract's (`cancelMetaNonce`, [job-api.md](job-api.md#cancel)), and the lane's consumption
   check then ends the row ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)). A `queued` or `leased` row whose `valid_until`
-  passed is `dead`, "expired before submit", after the consumption read at a block past that deadline
-  ([NODE-LANE-0009](submit-lanes.md#expiry-read); a spent nonce is `consumed`, [the lease](#door-lease)):
+  passed is sent no more, and is `dead`, "expired before submit", after the consumption read at a block past the
+  deadline the chain enforces on its bytes, or `dead` `SEND_WINDOW_CLOSED` when they carry none
+  ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a spent nonce is `consumed`, [the lease](#door-lease)):
   no transaction of this node can land for it, since it was never journaled or a receipt took its outer nonce
   ([in flight](#door-in-flight)). A
   `signed` or `broadcast` row is never `dead` by the clock: its nonce is gap-filled and the row stays `broadcast`; it is

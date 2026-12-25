@@ -605,7 +605,7 @@ round. <a id="expiry-read"></a>**An expired job's end is read past its deadline*
 the EVM and Hedera lanes: `Chain::spent_past`, one read on one endpoint, its latest block named by hash, that block's own
 timestamp and the nonce in its state; **SPECIFIED** for door rows, with [NODE-GW-0011](gateway.md#door-lease), and for the
 other families, whose lanes still compare the deadline with their own clock and read at the latest block): a job is ended `dead` for expiry only after a
-consumption read answered at a block whose own timestamp is past the job's `validUntil`. The contract refuses the bytes
+consumption read answered at a block whose own timestamp is past the job's deadline ([which one](#expiry-deadline)), and where a record can be removed, inside its retention ([below](#expiry-retention)). The contract refuses the bytes
 in every later block, so a nonce unspent at that block cannot be spent by them: `dead` is then true, and a nonce spent
 there is `consumed`. While the chain has no such block the job waits a round, whatever the node's clock says. As built: a job not yet
 sent goes back to `queued` ("no block past the deadline"), one whose simulation the contract refuses with `MetaTxExpired`
@@ -615,7 +615,109 @@ again; a `call` job has no nonce, so the block's time alone ends it, and a direc
 simulation, at a block past the deadline. Tests `chain::tests::an_expiry_read_is_one_block_of_one_endpoint`,
 `submit::tests::{an_expired_job_ends_on_a_block_past_its_deadline, an_expired_stuck_job_waits_for_its_nonce,
 an_expired_public_wraps_job_ends_on_a_block_past_its_deadline}`, `a_hedera_job_expires_on_a_block_past_its_deadline`. A
-reorganisation past that block is the chain's finality rule, not this one. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
+reorganisation past that block is the chain's finality rule, not this one.
+
+<a id="expiry-deadline"></a>**Which deadline** (controller calls 2026-12-26; **SPECIFIED**: at `e7923badb` the read takes a
+named entry's deadline already narrowed by the job's `validUntil`, so a job can end `dead` as expired while its signed
+bytes are still valid). The deadline of the expiry read is the one **the chain enforces on the job's bytes as the node
+rebuilt them**, read from their named fields: the signed deadline. The job's own `validUntil` (the field of
+[job-api.md](job-api.md)), when sooner, only closes the job's **send window**: past it the node signs nothing new for
+the job (no first send, no bump of the operation; a nonce already journaled gets gap-fillers only,
+[NODE-LANE-0004](#NODE-LANE-0004)), and a transaction already sent is followed to its end as ever. Three classes:
+
+1. **A signed time** (`validUntil` in seconds): the expiry read, at a block whose timestamp is past it. A job whose
+   own `validUntil` passed first is [held](#expiry-hold) until then.
+2. **A signed block number** (`validUntilBlock`): judged on a block's number, never on a time: the read is at a block
+   whose number is past it. Bytes that carry a time and a block number end at the first the chain reaches.
+3. **No signed deadline**: the job ends at its own `validUntil`, and not as a chain expiry. Once a block is past it,
+   every transaction of the node's own for the job is settled (its outer nonce spent by a receipt, or never journaled)
+   and the job's consumption was read and is not there (spent: `consumed`), the job is `dead` with
+   `SEND_WINDOW_CLOSED`. The reason says what an expiry does not: this node sends the job no more, and the signed bytes
+   stay valid until their nonce or record is spent, so the subject signs again on the same nonce or cancels it, never
+   on a new one. Bytes another sender lands later show in a read of the job's consumption and in the event feed; the
+   node's end claimed nothing else. Only a read the node has is a condition of this end: where an entry has none, the
+   settled outer nonce alone decides.
+
+| Bytes | Class | Deadline, and what is read |
+|---|---|---|
+| A struct job (`MetaTx`, a `ua_metatx`) | 1 | its `validUntil`, the job names no other; `mtxNonce` |
+| An entry with an envelope, or a plain entry that names its own `validUntil` (`mtxExecuteAsOwner`) | 1 | the soonest time its call checks: the entry's `validUntil`, a nested `payment.validUntil`, a liquidity plan's `p.order.validUntil`; `mtxNonce` of its lane, or with no lane the block's time alone |
+| A PQZ debit | 1 | its envelope's, as the row above; a verdict's `validUntil` is no deadline of the bytes (`PQZ_VERDICT_EXPIRED` requeues, BUILT) |
+| A pool entry | 2 | its `validUntilBlock`, with the pool job's own rule: a final block, and its own record (a nullifier, a deposit record) as the consumption ([NODE-JOB-0030](job-api.md#NODE-JOB-0030), [NODE-JOB-0031](job-api.md#NODE-JOB-0031)) |
+| `updateMsig`, `setPqzScopedKey` | 2 | the registry's `validUntilBlock` (`UAMsigExpired`, `UAPqzRecordExpired`); no record is read: the block alone. Any other bytes that sign a `validUntilBlock` (a PQZ or Zether statement, an owner rollover) are judged the same way, beside their envelope's time where they have one |
+| `mtxHybrid`, `mtxHybridVia` | 1, once read; until then 3 | the earliest `validUntil` of the plan's legs (the taker's and every maker's order): one atomic call, and every pull of a leg refuses an order past it (`OrderExpired`: the token's `mtxTrade`, `TradeLib.precheck` for an outside token). No read: the block's time alone |
+| `mtxSettle` | 1, once read; until then 3 | a settlement is atomic, so its deadline is the earliest of its legs'; the call is refused only when no settlement lands (`NothingSettled`), so a job of several settlements ends at the latest of those. No read |
+| `mtxExchange`, `mtxExchangeVia`, `mtxExchangeBatch` | 3 | their plan's order is pulled under the same check, but the node reads no deadline from it today; no read: the settled outer nonce alone |
+| The order cancels: `mtxCancelOrder`, `mtxCancelOrders` | 3 | the chain enforces no deadline on a cancel; no read (the cancel has no lane of its own): the settled outer nonce alone |
+| The registry's writes: `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`, `setKemKey`, `setPqzKey`, `storePqzPop`, `storePqzScopedPop`, `acceptMembership`, `cacheExpandedKey` | 3 | no read (the node reads no record, version or slot of the registry): the settled outer nonce alone |
+| The payment writes `setPaymentKemKey`, `setPaymentRequest` | 3 | as the registry's; their refusals keep waiting until the job's `validUntil` ([NODE-LANE-0023](#NODE-LANE-0023)), which then ends the job by this class |
+| PqChat and PqVault writes | 3 | no read; a write that already landed shows as the contract's own refusal in the simulation (`PqChatNonceUsed`), `dead` by name before any deadline; otherwise the settled outer nonce alone |
+| `deploy`, a direct `createPublicWraps`: no subject signature | 3 | `createPublicWraps`: its own simulation at a block past the job's `validUntil` (BUILT); `deploy`: no read |
+| A family operation | 1 | the signed op's `valid_until`, the field the contract compares with its clock; Soroban: a `ua_metatx`'s `valid_until` argument, a `signed_op`'s root argument (seconds) and its auth entry's `signatureExpirationLedger`, a ledger number judged as class 2, whichever the chain reaches first. Never the time bound of the node's own transaction; a family job names no second deadline |
+
+An entry with no subject signature at all (a registration, a proof-only entry) is class 3 like the others: anyone may
+send the same bytes. A class is a property of the bytes, so an entry the table does not name takes the class of the
+deadline its call checks.
+
+<a id="expiry-hold"></a>**A job that waits for its end is held.** A job whose own `validUntil` passed before its signed
+deadline ("no block past the deadline <the signed one> yet"), and a job whose expiry read failed (`EXPIRY_UNREAD`: an
+endpoint that refuses a state read by block hash), stays `queued` **with the time of its next check**, and the lane's
+poll skips it until then. Held jobs take none of the poll's places (the EVM lane's poll takes 10 a round, oldest
+first), so no number of them keeps a fresh job from being leased. The next check is not before the signed deadline
+for the first, and after the lane's retry delay for the second; at it the job's consumption is read as any job's
+(spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)).
+
+Tests (to write): `submit::tests::a_job_past_its_own_deadline_waits_for_the_signed_one` (the job's `validUntil`
+passed in a mined block, the signed one not: zero sends, held; then a block past the signed one, unspent: `dead`
+"expired before submit"; spent at either time: `consumed`), `submit::tests::a_job_without_a_signed_deadline_ends_send_window_closed`
+(an order cancel past its own `validUntil`: `dead` `SEND_WINDOW_CLOSED`, never the expiry's reason; with a transaction
+of its own unsettled, no end before the receipt at its outer nonce; an entry with a lane, spent: `consumed`),
+`submit::tests::a_block_number_deadline_is_judged_on_the_block_number` (the block's time far past, its number not: the
+job waits; the number past: it ends), `submit::tests::a_plan_ends_on_the_earliest_deadline_of_its_legs` (with the read
+of the legs), `submit::tests::held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting` (more held jobs than the poll's
+size, their next check ahead, one fresh job behind them: the fresh job is leased in the first round, and a held job is
+read again at its time, not before; once for a later signed deadline, once for `EXPIRY_UNREAD`),
+`soroban::tests::an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound`;
+`typed::tests::a_job_deadline_never_outlives_the_signed_one` keeps holding for the send window. Mutants
+`expiry-read-at-the-job-deadline`, `send-past-the-job-deadline`, `no-deadline-job-dead-as-expired`,
+`no-deadline-job-ended-with-a-transaction-unsettled`, `block-number-deadline-judged-on-time`, `held-job-in-the-poll`.
+
+<a id="expiry-retention"></a>**A removed record is not "not spent"** (controller call 2026-12-26; **SPECIFIED**: as built
+every family's `op_consumed` reads an absent lane as nonce 0 at any time, and the generic lane ends a job `dead` on it).
+Where a contract or a host may remove a spent record, a "not spent" answer counts only when read at a block **inside the
+time the chain keeps the record these bytes would have written**; a "spent" answer counts at any block. Outside that
+time, or when the record cannot be read (an archived entry that needs a restore), the lane is **out of reach** and the
+job is never `dead` on it: a transaction of the node's own for the job that the chain still shows settles it as ever;
+otherwise the job ends `consumed` with kind `unknown`. The bytes cannot land any more, the block read being past their
+deadline; whether they landed is in the event feed, which the client reads at finality (the classification table
+below). An adapter therefore tells apart, at expiry: spent; not spent inside the window; out of reach; and no
+consumption read for this kind (the block's time alone, above). Per family, from the contract sources at `e7923badb`
+(`smartcontracts/<family>`); `D` is the signed deadline, `t` the time of the block the answer is read at. Which API field
+gives `t` is each adapter's to settle with the expiry read and was not verified here:
+
+| Family | Spent record | What removes it | "Not spent" counts when |
+|---|---|---|---|
+| EVM, Hedera | `mtxNonce` | nothing | `t > D` |
+| Algorand, Cosmos, NEAR | the lane nonce (Algorand: a box of the token) | no entry of the contract deletes one | at the expiry read's block |
+| Aptos (`move/aptos/sources/meta.move`) | `Account.lanes[lane] = {next, valid_until}`, `valid_until` the latest deadline of the ops that ran on the lane; an `Account` is never removed | `prune`, anyone, once `valid_until + PRUNE_DELAY_S < now` (2,592,000 s) | `D < t ≤ D + PRUNE_DELAY_S`: had the op run, the lane's `valid_until` would be `D` or later |
+| Solana (`solana/programs/scaas/src/account.rs`) | the lane PDA `{next, valid_until, rent_payer}`, the same `valid_until` | `prune` closes it once `now > valid_until + PRUNE_DELAY_S` (2,592,000 s) | `D < t ≤ D + PRUNE_DELAY_S` |
+| Sui (`move/sui/sources/meta.move`) | `Account.lanes[lane]`, the next nonce | nothing as built; with [NET-SUI-0012](../networks/sui.md#NET-SUI-0012) (SPECIFIED) `prune` once `now > valid_until + LANE_HORIZON_S` | as built `t > D`; with NET-SUI-0012 `D < t ≤ D + LANE_HORIZON_S` |
+| GRAM (`ton/contracts/jetton-wallet.tolk`) | the wallet's two lane generations, read by `get_lane_nonce` as a rotation at the read's time would leave them. The wallet refuses `validUntil ≤ now` and `validUntil > now + LANE_TTL` | the rotation, every `LANE_TTL` (2,592,000 s): an entry written at `x` is kept to `x + LANE_TTL`, no longer promised. The Mandate's lanes never rotate | `D ≤ t ≤ c + LANE_TTL`, `c` the block time of an earlier read of this job's lane that answered "not spent" (the build's), kept with the job across a restart: the op ran after `c` if at all. No such read kept: out of reach. The getter's own `now` stands for `t` when it is later (which clock a get-method runs under was not verified here) |
+| Soroban `signed_op` | the host's nonce entry of the signer, temporary, kept to the auth entry's `signatureExpirationLedger` (the host's rule, not this repository's: confirmed on a local network before the node relies on it); for a payment root also `ref_used` on the token, persistent | the ledger after `signatureExpirationLedger` | an absent nonce entry counts only in an answer whose `latestLedger` is no later than that ledger and at which the bytes are already refused (its close time past the root's `valid_until`) or after which they are (that ledger itself). Later only a ref read answers (one that needs a restore: out of reach); a root with none is out of reach |
+| Soroban `ua_metatx` | persistent entries of the contract (`ua_ref_used`, `paid`, `ua_nonce`, `member_accepted`) | archival, not deletion: the view then needs a restore | a view that needs a restore is out of reach (as built "unknown", which the generic lane ends `dead` at expiry) |
+
+A record with the same retention that no consumption read uses today (a mandate payment's ref on Aptos and Solana)
+takes the same window when one does; Solana's `Fill` is prunable from its own `valid_until` with no delay, so a read of
+it never counts "not spent" past the deadline. The node's copy of a contract constant (`PRUNE_DELAY_S`,
+`LANE_HORIZON_S`, `LANE_TTL`) is pinned to the contract's by a test. Tests (to write):
+`adapter::tests::an_expired_job_with_its_lane_out_of_reach_is_consumed_unknown_never_dead`,
+`aptos::tests::an_absent_lane_past_the_prune_delay_is_out_of_reach`, `solana::tests::a_closed_lane_past_the_prune_delay_is_out_of_reach`,
+`ton::tests::a_zero_lane_counts_only_inside_the_window_of_the_first_read`,
+`soroban::tests::{an_absent_host_nonce_past_its_expiration_ledger_is_out_of_reach, a_view_that_needs_a_restore_is_out_of_reach_at_expiry}`,
+each with its control (the same read inside the window: `dead`). Mutants `absent-lane-unspent-past-the-window`,
+`out-of-reach-ended-dead`.
+
+The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
 intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per reverted receipt. An unsigned pool job has no
@@ -665,8 +767,9 @@ runner for every EVM-contract family (Hedera), so one rule on every chain (BUILT
 | EVM/Hedera | `eth_getLogs` on `token`, topic0 `MetaTransactionExecuted`, topic1 `from`, topic3 `batch`, from the row's `from_block` (mesh) or the block at job claim (kept with the `Sent`) to `latest`; pick the log with `nonce == m.nonce` | `digest == intent_id` and `relayer` ∈ our lanes ⇒ `landed` (an earlier hash of ours); `digest == intent_id` otherwise ⇒ `landed_elsewhere`; different digest ⇒ `superseded`; no log yet (lagging RPC) ⇒ `unknown` |
 | others | `unknown` in v1 (the adapter `events()` scan is per block range and belongs to the indexer) | resolved at finality from the event feed |
 
-After `valid_until` the subject nonce of GRAM/Solana/Aptos/Sui lanes may be pruned (Sui: permissionless `prune`) and read as 0; consumption checks are
-only made while `now ≤ valid_until + clock_skew_secs`, and expiry decides after that.
+After its deadline a lane's record may be removed (Aptos and Solana `prune`, GRAM's rotation, Sui with NET-SUI-0012; a Soroban entry
+expires or is archived) and then reads as 0 or absent: [a removed record is not "not spent"](#expiry-retention). The reads are not
+limited to a clock skew after the deadline: the expiry read is made past it, inside the record's retention.
 
 EVM view names (BUILT, P5): `mtxNonce(from, batch)` (a `GovernanceRouter` op of a derived subject: `mtxNonceFor(target, from, batch)`, the map of the registry the router checks it on, [CTR-GOV-0033](../contracts/token-wrappers.md#CTR-GOV-0033); BUILT on branch `router-g1`; the keyed cancel `UACancelNonceFor`, a row with `target` like every router row, reads it too, branch `router-cancel`), `mtxDigest(m)` / `mtxTransferDigest(t)`; the views stay on the contracts, but since typed-signing N1 the node reads no digest view: it relays the named entries of its own table ([NODE-JOB-0020](job-api.md#NODE-JOB-0020)) and computes the typed digest locally (`mtxExecuteTransfer` for a `MetaTransfer`; `executeMetaTransaction` and the generic entries stay on the contracts, [contracts/metatx.md](../contracts/metatx.md)).
 
