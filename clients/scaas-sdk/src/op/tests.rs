@@ -5060,6 +5060,31 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
     }
 }
 
+/// Review E-10: a copy of a row read before a request was made never takes a later state back, whoever writes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_copy_never_takes_a_state_back() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    for (now, late, stays) in [
+        ("landed", "sent", true),
+        ("landed", "expired", true),
+        ("consumed", "sent", true),
+        ("reverted", "signed", true),
+        ("sent", "signed", true),
+        ("reverted", "landed", false),
+        ("sent", "landed", false),
+    ] {
+        let mut r = base.clone();
+        (r.op, r.state) = (format!("{now} {late}"), now.into());
+        state::put(&t.sdk, &r).await.unwrap();
+        r.state = late.into();
+        state::put(&t.sdk, &r).await.unwrap();
+        let kept = state::row(&t.sdk, &r.op).await.unwrap().state;
+        assert_eq!(kept, if stays { now } else { late }, "{}", r.op);
+    }
+}
+
 /// PTX-0015's own record of what is paid: past the most kept build reads, one that no kept row was built from gives way, never the
 /// first by name.
 #[cfg(feature = "pqz")]

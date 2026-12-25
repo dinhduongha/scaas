@@ -77,6 +77,33 @@ async fn tried(w: &World, op: &str) -> Value {
     panic!("{op} was never tried");
 }
 
+/// The operations' item changed by `f` as another process or damage would.
+async fn edit(w: &World, f: impl FnOnce(&mut Value)) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let name = || "sdk.state".to_owned();
+    let i = w.store.get(name(), "test".into()).await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    f(&mut v);
+    v["rev"] = json!(i.rev + 1);
+    let b = serde_json::to_vec(&v).unwrap();
+    let put = w
+        .store
+        .put_if(name(), Some(i.rev), b, StorePolicy::default());
+    put.await.unwrap();
+}
+
+/// `p` sent through the gateway: its operation.
+async fn sent(w: &World, p: Arc<Prepared>) -> String {
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    let op = w.s.op().submit(p, q).await.unwrap();
+    assert_eq!(tried(w, &op).await["state"], "sent");
+    op
+}
+
 /// `p` sent by the holder's own transaction.
 async fn relay_own(w: &World, p: Arc<Prepared>) -> String {
     let payer = KeyRef::Native {
@@ -703,6 +730,61 @@ async fn tax_warns_a_payment_on_its_way() {
     let mut other = w.pay("b");
     other.batch = "1".into();
     pay(&w, other).await.unwrap();
+}
+
+/// OPL-0010, 3: of two builds of one id prepared before either was sent, on two lanes, one is sent; the other is stale and leaves
+/// nothing. Prepared again it waits for the person, as a payment on its way does.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_two_prepares_one_payment() {
+    let w = one_node().await;
+    let one = pay(&w, w.pay("a")).await.unwrap();
+    let two = pay(&w, again(&w)).await.unwrap();
+    let q =
+        w.s.op()
+            .quote(two.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    sent(&w, one).await;
+    assert_eq!(code(w.s.op().submit(two, q).await), "PreparedStale");
+    assert_eq!(w.nodes[0].lock().unwrap().bodies.len(), 1);
+    assert_eq!(code(pay(&w, again(&w)).await), "PayIdPaid");
+}
+
+/// OPL-0010, 2, 4 and 5: the rows say that a payment is made or may still be, and after them the stub: with the record lost, with the
+/// row reverted, and once it is pruned. The control: an id of no row and no landing in its stub is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_rows_bind_without_the_record() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    sent(&w, p).await;
+    let mut row = Value::Null;
+    edit(&w, |v| row = v["ops"][0].clone()).await;
+    assert_eq!(row["payment"], "pqz:a");
+    for (what, rows, stub, want) in [
+        ("sent", Some("sent"), None, "PayIdPaid"),
+        ("imported", Some("imported"), None, "PayIdPaid"),
+        ("reverted", Some("reverted"), None, "PayIdPaid"),
+        ("landed", Some("landed"), None, "PayIdPaid"),
+        ("pruned, landed", None, Some("l"), "PayIdPaid"),
+        ("pruned, expired", None, Some("e"), "Ok"),
+        ("expired", Some("expired"), None, "Ok"),
+    ] {
+        edit(&w, |v| {
+            v.as_object_mut().unwrap().remove("tax");
+            v["ops"] = json!([]);
+            if let Some(s) = rows {
+                let mut r = row.clone();
+                r["state"] = json!(s);
+                v["ops"] = json!([r]);
+            }
+            v["payments"] = stub.map_or(json!({}), |s| json!({"pqz:a": s}));
+        })
+        .await;
+        assert_eq!(code(pay(&w, again(&w)).await), want, "{what}");
+        let mut r = again(&w);
+        r.paid_confirmed = true;
+        assert_eq!(code(pay(&w, r).await), "Ok", "{what}, confirmed");
+    }
 }
 
 /// A token of the off-chain verifier: refused by name, nothing proven.

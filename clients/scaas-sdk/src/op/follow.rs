@@ -127,8 +127,8 @@ impl Op {
     }
 
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-    /// `InFlight { Imported }`. `Argument`: no such operation.
+    /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+    /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

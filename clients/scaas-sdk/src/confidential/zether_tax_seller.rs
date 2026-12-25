@@ -403,8 +403,9 @@ impl super::Confidential {
     }
 
     /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
-    /// states no class. It says of itself that it is not signed: only its check says otherwise. Signed with the account's Zether key where asked: an invoice without a signature is as good, the
-    /// buyer's wallet shows that it is not signed. `QrMalformed`: fields no invoice has.
+    /// states no class. It says of itself that it is not signed: only its check says otherwise. Signed with the account's Zether key
+    /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
+    /// no invoice has.
     pub async fn zether_tax_invoice(
         &self,
         r: ZetherTaxInvoiceRequest,

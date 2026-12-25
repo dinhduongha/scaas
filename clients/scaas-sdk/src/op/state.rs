@@ -490,11 +490,12 @@ async fn among<T>(
 /// A hidden set's row stays in the session: `WalletLocked` once the set is locked, never the item.
 ///
 /// `row` may be a copy read before a request was made, and a state only goes forward: `false`, nothing written, where the stored
-/// row ended since and `row` did not; a stored `sent` stays over a `signed` of the same transaction.
+/// row ended since and `row` did not, or landed and `row` says another end; a stored `sent` stays over a `signed` of the same transaction.
 pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
     let done = among(sdk, row, |ops| {
         match ops.iter_mut().find(|r| r.op == row.op) {
             Some(r) if r.terminal() && !row.terminal() => return None,
+            Some(r) if r.state == "landed" && row.state != "landed" => return None,
             Some(r) => {
                 let sent = r.state == "sent" && row.state == "signed" && r.raw == row.raw;
                 *r = row.clone();
