@@ -2787,10 +2787,11 @@ async fn zether_rebuild_beside_a_live_cancel() {
     let first = sent_op(&s, p).await;
     refusal(&s, &first, "AuditorNotListed").await;
     c.lock().unwrap().gw = fake_chain::Gw::Queue;
+    let cf = s.confidential();
     let again = || {
         let mut r = single(&seed, &k2);
         r.rebuilds = Some(first.clone());
-        s.confidential().prepare_zether_transfer(r)
+        cf.prepare_zether_transfer(r)
     };
     assert_eq!(code(again().await), "Ok", "control");
     let cancel = scaas_sdk::wallet::CancelNonce {

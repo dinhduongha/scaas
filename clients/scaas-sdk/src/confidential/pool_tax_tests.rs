@@ -424,7 +424,9 @@ impl T {
         self.put(&keyed("poolTaxCredits[V].pointer", &p.nf), &w);
         let mut head = [0u8; 32];
         (head[31], head[30]) = (p.class, flags);
-        head[10..30].copy_from_slice(&env);
+        if !p.envelopes.is_empty() {
+            head[10..30].copy_from_slice(&env);
+        }
         let mut memo = [0u8; 32];
         memo[8..].copy_from_slice(&p.split);
         for (label, w) in [

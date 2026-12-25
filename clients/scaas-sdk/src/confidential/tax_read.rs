@@ -32,6 +32,7 @@ use scaas_ua::facade::pqz::{
 use scaas_ua::tax::TaxClass;
 use scaas_ua::ua_portable::{Accepted, Members, MsigAt, UASig};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 mod abi {

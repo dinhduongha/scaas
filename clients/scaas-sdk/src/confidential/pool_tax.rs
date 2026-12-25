@@ -429,7 +429,15 @@ async fn plan(
         (k.meta, k.deposits) = (known, Some(counts.clone()));
         slot.keep(&k).await?;
     }
-    let last = last_account(sdk, &set, Some((&shelf, &h)), &slot.name, &k.read).await?;
+    let last = last_account(
+        sdk,
+        &set,
+        Some((&shelf, &h)),
+        &slot.name,
+        &k.read,
+        &tries.rows,
+    )
+    .await?;
     let of = Paying {
         record: &k,
         tries: &tries,

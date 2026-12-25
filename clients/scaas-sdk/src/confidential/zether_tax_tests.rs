@@ -96,7 +96,8 @@ fn ua(a: u32) -> W {
 /// `invoice` signed by the Zether key of account `a`.
 fn issued(a: u32, invoice: TaxInvoice) -> IssuedInvoice {
     let q = request(&invoice, CHAIN_ID).unwrap();
-    let k = wallet().zether_key(60, a, USE_CONF).unwrap();
+    let w = wallet();
+    let k = w.zether_key(60, a, USE_CONF).unwrap();
     let signed = InvoiceSigned {
         kind: 0x0141,
         key: hex(&k.y()),
@@ -257,6 +258,76 @@ fn publish(c: &Fake, a: u32, versions: &[u64], signer: u32) {
         paymentKemLatestCall { ua: id, family },
         Some(last),
     );
+}
+
+/// A holder with a key of its own that published version 1 of its payment KEM key under its signature.
+pub(in crate::confidential) struct KemHolder {
+    pub ua: W,
+    pub y: Vec<u8>,
+    /// the registry's views of the key: a call and its answer
+    pub views: [(String, String); 3],
+}
+
+/// `bad`: coefficient 0 of the ML-KEM key is `q`, which the public check refuses (CTR-UA-0079); the signature holds.
+pub(in crate::confidential) fn kem_holder(bad: bool) -> KemHolder {
+    use zether_prover::curve::{
+        decode_scalar, encode_point, encode_scalar, generator, keccak256, Bls12381 as C,
+    };
+    use zether_prover::{keys::ZetherKey, schnorr::ua_message, transcript::hash_to_scalar};
+    let [x, k] = [7, 9].map(|n| decode_scalar::<C>(&be(n)).unwrap());
+    let key = ZetherKey::<C>::from_secret(x).unwrap();
+    let (ua, y) = (key.ua(), key.encoded_y());
+    let mut pk = wallet().payment_kem_key(ua, 1, 1).unwrap().kem_pk();
+    if bad {
+        (pk[1], pk[2]) = (0x01, pk[2] & 0xf0 | 0x0d);
+    }
+    // `UAPaymentKemRecord`'s digest by hand: the wallet's own call refuses such a key
+    use scaas_ua::ua_portable::{PAYMENT_KEM_RECORD_TYPE, PORTABLE_DOMAIN_SEPARATOR};
+    let words = [
+        keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
+        ua,
+        be(1),
+        be(1),
+        be(pk[0].into()),
+        keccak256(&pk),
+    ];
+    let of = keccak256(&words.concat());
+    let d = keccak256(&[&[0x19, 0x01], &PORTABLE_DOMAIN_SEPARATOR[..], &of].concat());
+    let m = ua_message::<C>(&scaas_ua::ua_portable::purpose_payment_kem(), &d);
+    let r = encode_point::<C>(&(generator::<C>() * k));
+    let e = [&b"SCAAS-ZETHER-SCHNORR-V1"[..], &r, &y, &m].concat();
+    let z = k + hash_to_scalar::<C>(&keccak256(&e)) * x;
+    let sig = [r, encode_scalar::<C>(&z).to_vec()].concat();
+    let kem = KemKey {
+        scheme: pk[0],
+        mlkemEk: pk[1..1569].to_vec().into(),
+        x25519: B256::from_slice(&pk[1569..]),
+    };
+    let (id, family, version) = (B256::from(ua), 1, 1u64);
+    let at = paymentKemAtCall {
+        ua: id,
+        family,
+        version,
+    };
+    let views = [
+        (
+            at.abi_encode(),
+            (kem, B256::ZERO, alloy::primitives::Bytes::from(sig)).abi_encode_params(),
+        ),
+        (
+            paymentKemCountCall { ua: id, family }.abi_encode(),
+            alloy::primitives::U256::from(1).abi_encode(),
+        ),
+        (
+            paymentKemLatestCall { ua: id, family }.abi_encode(),
+            version.abi_encode(),
+        ),
+    ];
+    KemHolder {
+        ua,
+        y,
+        views: views.map(|(q, a)| (hex(&q), hex(&a))),
+    }
 }
 
 /// `auditorMode` and the shared auditor's key; `list`: the token has an auditor list.
@@ -771,6 +842,40 @@ fn unsigned_len(p: &Prepared) -> usize {
     crate::op::submit::unsigned(p).unwrap().calldata.len()
 }
 
+/// CTR-UA-0079: a registry's payment KEM key with a coefficient of `q`, signed by its holder, is refused by its name. That check
+/// comes before the key is used, with nothing drawn (`scaas-ua`'s `ztax_envelope_kem_record_checked`).
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_unusable_kem_key_is_refused() {
+    for (bad, want) in [(true, "PAY_ENVELOPE_KEY_UNVERIFIED"), (false, "Ok")] {
+        let t = T::one().await;
+        let h = kem_holder(bad);
+        t.all(|c| {
+            let ptr = [0xa1; 20];
+            let mut r = [0u8; 32];
+            r[5..25].copy_from_slice(&ptr);
+            (r[30], r[31]) = (0x01, 0x41);
+            put(c, REGISTRY, &map_slot(&h.ua, &be(0)), &r);
+            let seller = h.ua.into();
+            let to = B256::from(ua(TAX)).abi_encode();
+            answer(c, TOKEN, taxAccountOfCall { seller }, Some(to));
+            let mut c = c.lock().unwrap();
+            c.code.insert(hex(&ptr), hex(&[&[0u8][..], &h.y].concat()));
+            for (q, a) in &h.views {
+                c.answers.push((REGISTRY.into(), q.clone(), a.clone()));
+            }
+        });
+        let mut r = t.pay("a");
+        let ZetherTaxPay::Amounts { payee, .. } = &mut r.pay else {
+            panic!()
+        };
+        *payee = hex(&h.ua);
+        r.reference = sealed(ZetherTaxSeal::Payee);
+        assert_eq!(code(t.both(&r).await), want, "bad: {bad}");
+        assert_eq!(t.sends(), 0);
+        assert!(state::rows(&t.s).await.unwrap().is_empty());
+    }
+}
+
 /// ZTX-0005's serving rule: a node alone where the user or the wallet named it, three discovered
 /// ones where two agree; what a lying one substitutes is outvoted.
 #[tokio::test(flavor = "multi_thread")]
@@ -901,6 +1006,9 @@ async fn ztax_pending_record_reused() {
     assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED, "declined");
     let p = t.prepare(&r, &again.confirm).await.unwrap();
     assert_eq!(arg(&p, "args.kemVersionPayee"), "2");
+    // kept as confirmed with the operation it was built for, at its `submit`
+    assert!(!t.review(&r).await.unwrap().changes.is_empty());
+    t.submit(p).await;
     assert!(t.review(&r).await.unwrap().changes.is_empty(), "confirmed");
     // another payment reads for itself; its record is not the first one's
     t.review(&t.pay("b")).await.unwrap();
@@ -1161,14 +1269,15 @@ async fn ztax_changed_account_needs_approval() {
     t.refused(&op, "TaxAccountMismatch(bytes32,bytes32)").await;
     let sent = t.sends();
     let now = t.review(&a).await.unwrap();
-    assert_eq!(of(&now, "warning.taxAccount"), Some(hex(&ua(TAX))));
+    assert!(now.changes.iter().any(|c| c.item == "tax_account"));
     assert_eq!(code(t.prepare(&a, &v.confirm).await), CHANGED, "declined");
     assert_eq!(
         (t.sends(), state::rows(&t.s).await.unwrap().len()),
         (sent, 1)
     );
     let p = t.prepare(&a, &now.confirm).await.unwrap();
-    assert_eq!(arg(&p, "args.taxAccount"), hex(&ua(RELAYER2)));
+    let to = &p.t.message["args"]["tax"]["yTo"]["x0"];
+    assert_eq!(*to, json!(hex(&who(RELAYER2).1[..32])));
 }
 
 /// ABS-0007: a payment that may have landed is built again on its own nonce, `PaymentLanded` once that is spent, after a restart
@@ -1580,6 +1689,8 @@ async fn ztax_batch_read_hides_the_payee() {
             publish(c, a, &[1], a);
         }
     });
+    // an endpoint is asked its chain once, whatever the first read is
+    t.review(&t.pay("warm")).await.unwrap();
     for from in [Some(ua(BUYER)), None] {
         let mut asked = vec![];
         for paid in batch {
@@ -1610,7 +1721,11 @@ async fn ztax_batch_read_hides_the_payee() {
             asked.push(all.collect::<Vec<_>>());
         }
         assert!(!asked[0].is_empty());
-        assert!(asked.iter().all(|a| *a == asked[0]), "the read tells");
+        for (i, a) in asked.iter().enumerate() {
+            let at = a.iter().zip(&asked[0]).position(|(x, y)| x != y);
+            let at = at.map(|n| (n, &a[n], &asked[0][n]));
+            assert_eq!((a.len(), at), (asked[0].len(), None), "{i}: the read tells");
+        }
     }
 }
 
@@ -2161,7 +2276,8 @@ async fn taxpay_reported_refusal_ends_nothing() {
         for r in [&r, &other] {
             assert_eq!(code(t.prepare(r, &v.confirm).await), "LaneCommitted");
         }
-        // another payment to the same payee names it too
+        // another payment to the same payee names it too, once the relayer's own job says it
+        t.refused(&op, "TaxTermsMismatch()").await;
         assert!(of(&t.review(&t.pay("b")).await.unwrap(), "warning.live").is_some());
         match lands {
             true => t.execute(&d),

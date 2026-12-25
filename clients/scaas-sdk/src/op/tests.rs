@@ -5114,9 +5114,9 @@ async fn a_live_payments_record_never_gives_way() {
     let (op, _) = sent_op(&t).await;
     let base = state::row(&t.sdk, &op).await.unwrap();
     let names: Vec<String> = (0..64).map(|i| format!("b{i:02}")).collect();
-    let put = |name: String| async {
-        let v = json!({"salts": [&name]});
-        state::keep_tax(&t.sdk, &name, None, &v).await.unwrap();
+    let put = async |name: &str| {
+        let v = json!({"salts": [name]});
+        state::keep_tax(&t.sdk, name, None, &v).await.unwrap();
     };
     for name in &names {
         let mut r = base.clone();
@@ -5125,17 +5125,17 @@ async fn a_live_payments_record_never_gives_way() {
             r.state = "landed".into();
         }
         state::put(&t.sdk, &r).await.unwrap();
-        put(name.clone()).await;
+        put(name).await;
     }
-    put("c0".into()).await;
-    let kept = |name: &str| state::kept_tax(&t.sdk, name.to_owned().leak());
+    put("c0").await;
+    let kept = async |name: &str| state::kept_tax(&t.sdk, name).await;
     assert!(kept("b40").await.unwrap().is_none(), "decided");
-    put("c1".into()).await;
+    put("c1").await;
     assert!(kept("c0").await.unwrap().is_none(), "of no row");
     let mut r = base.clone();
     (r.op, r.payment) = ("c1".into(), Some("c1".into()));
     state::put(&t.sdk, &r).await.unwrap();
-    put("c2".into()).await;
+    put("c2").await;
     for name in names.iter().map(String::as_str).chain(["c1", "c2"]) {
         let want = name != "b40";
         assert_eq!(kept(name).await.unwrap().is_some(), want, "{name}");
@@ -5167,7 +5167,7 @@ async fn refused_cells_write_and_request_nothing() {
         if attached {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
-        state::put(&t.sdk, &r).await.unwrap();
+        state::force(&t.sdk, &r).await.unwrap();
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {

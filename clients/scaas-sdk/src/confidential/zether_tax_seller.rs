@@ -13,7 +13,7 @@ use super::words::{
 use super::zether_tax::{num, w32};
 use super::{handle, set, ZETHER_KIND};
 use crate::line::{malformed, At};
-use crate::op::{addr20, evm, final_block, hex, unhex};
+use crate::op::{addr20, evm, final_block, hex};
 use crate::tax::invoice::{
     request, InvoiceReference, InvoiceSignature, InvoiceSigned, IssuedInvoice, TaxInvoice,
 };

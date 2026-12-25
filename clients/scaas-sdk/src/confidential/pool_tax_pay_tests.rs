@@ -4,9 +4,13 @@
 //! figures are this file's own. UNAUDITED.
 use super::*;
 use crate::confidential::pool_deposit::tests::{relayer, with_field, zether_account};
-use crate::confidential::pool_read::tests::{chain_derived, fake_chain::Fake};
+use crate::confidential::pool_read::tests::{
+    chain_derived,
+    fake_chain::{Fake, CHAIN_ID},
+};
 use crate::confidential::pool_store::{names, remove};
 use crate::confidential::words::map_slot;
+use crate::confidential::zether_tax::tests::kem_holder;
 use crate::confidential::{ZetherTaxPayment as BalancePayment, ZetherTaxReview, ZetherTaxSeal};
 use crate::op::{ConfirmPayerLink, OpState, SubmitPath};
 use crate::tax::fit::{TaxFit, TaxFitOffer};
@@ -888,15 +892,55 @@ async fn zpool_tax_read_trace() {
     assert_eq!(s.now().await.1, before.1);
 }
 
+/// CTR-UA-0079: as `ztax_unusable_kem_key_is_refused`, from a note.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_unusable_kem_key_is_refused() {
+    for (bad, want) in [(true, "PAY_ENVELOPE_KEY_UNVERIFIED"), (false, "Ok")] {
+        let s = S::new(1).await;
+        s.takes(0, 0, None);
+        let h = kem_holder(bad);
+        let ptr = [0xa1; 20];
+        let mut w = [0u8; 32];
+        w[5..25].copy_from_slice(&ptr);
+        (w[30], w[31]) = (0x01, 0x41);
+        put_word(s.c(), REGISTRY, &map_slot(&h.ua, &be(0)), &w);
+        let to = B256::from(s.ua(TAX)).abi_encode();
+        s.answer(
+            abi::taxAccountOfCall {
+                seller: h.ua.into(),
+            },
+            to,
+        );
+        {
+            let mut c = s.c().lock().unwrap();
+            c.code.insert(hex(&ptr), hex(&[&[0u8][..], &h.y].concat()));
+            for (q, a) in &h.views {
+                c.answers.insert(0, (REGISTRY.into(), q.clone(), a.clone()));
+            }
+        }
+        let at = s.note(V).await;
+        let mut r = s.ask("a", at);
+        let ZetherTaxPay::Amounts { payee, .. } = &mut r.pay else {
+            panic!()
+        };
+        *payee = hex(&h.ua);
+        r.reference.seal = ZetherTaxSeal::Payee;
+        let before = s.now().await;
+        assert_eq!(code(s.both(&r).await), want, "bad: {bad}");
+        let after = s.now().await;
+        assert_eq!((after.1, after.2), (before.1, before.2), "sent or kept");
+    }
+}
+
 /// The refresh rule on this route (ZTX-0005, ZPX §6.2): a retry through another gateway asks nothing about the seller and counts the
 /// first build's deposits under the present terms; a refusal that shows a value changed is one new read, shown and confirmed before
 /// the next proof; a lost record is read again.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_pending_record_reused() {
-    let s = S::new(3).await;
+    let s = S::new(4).await;
     s.terms(100, class(100_000, 100_000), (0, 0));
     s.kem(PAYEE, 1, |v| v);
-    (0..3).for_each(|i| s.takes(i, 0, None));
+    (0..4).for_each(|i| s.takes(i, 0, None));
     s.note(110).await;
     let at = s.note(200).await;
     let mut r = s.amounts("a", at, (100, 10));
@@ -1567,19 +1611,19 @@ async fn taxpay_reverted_row_binds() {
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_last_account_of_either_route() {
     for (first_from_note, then_from_note) in [(false, true), (true, false), (true, true)] {
-        let s = S::both_routes().await;
+        let s = &S::both_routes().await;
         let (a, b) = (s.note(V).await, s.note(V).await);
         match first_from_note {
             true => drop(s.t.d.send(&s.both(&s.ask("a", a)).await.unwrap()).await),
             false => drop(s.balance_sent(&s.balance("a")).await),
         }
-        let (s, next) = (&s, |id: &'static str| async move {
+        let next = |id: &'static str| async move {
             let v = match then_from_note {
                 true => s.review(&s.ask(id, b)).await,
                 false => s.balance_review(&s.balance(id)).await,
             };
             of(&v.unwrap(), "warning.taxAccount")
-        });
+        };
         let what = format!("{first_from_note} {then_from_note}");
         assert_eq!(next("b").await, None, "{what}: the same account");
         s.tax_account(FEE);

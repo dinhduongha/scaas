@@ -444,6 +444,22 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
         "AnonRequestForeign",
     ));
     cases.push(("key", with(&|v| flip(v, "kemPk")), "KemHashMismatch"));
+    // the payee's own request over an ML-KEM key whose coefficient 0 is `q` (CTR-UA-0079)
+    let over_q = with(&|v| {
+        let mut b = unhex(v["kemPk"].as_str().unwrap()).unwrap();
+        (b[1], b[2]) = (0x01, b[2] & 0xf0 | 0x0d);
+        (v["kemPk"], v["kemPkHash"]) = (json!(hx(&b)), json!(hx(&scaas_ua::keccak256(&b))));
+    });
+    let mut shown = over_q.confirmed.clone().unwrap();
+    let ZetherAnonPayee::Request { request } = over_q.payee.as_ref().unwrap() else {
+        panic!()
+    };
+    let v: Value = serde_json::from_str(request).unwrap();
+    shown.kem_pk_hash = v["kemPkHash"].as_str().unwrap().to_owned();
+    let over_q = ZetherAnonDepositPublic {
+        confirmed: Some(shown),
+        ..over_q
+    };
     cases.push((
         "none published",
         ZetherAnonDepositPublic {
@@ -460,6 +476,10 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
         );
     }
     assert_eq!((signs(), d.posts()), (before, 0), "signed or sent");
+    // by the encapsulation, which the signed leaf waits for
+    let refused = api.zether_anon_deposit_public(over_q).await;
+    assert_eq!((code(refused), d.posts()), ("KemCheck", 0));
+    let before = signs();
     api.zether_anon_deposit_public(good).await.unwrap();
     assert_eq!(signs(), before + 1, "control");
 }

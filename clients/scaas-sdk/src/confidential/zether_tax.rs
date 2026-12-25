@@ -328,7 +328,8 @@ impl Tries {
             past,
         };
         let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from);
-        match t.live().any(other) {
+        let taken = t.live().any(other);
+        match taken {
             true => Err(SdkError::LaneCommitted),
             false => Ok(t),
         }
@@ -344,9 +345,10 @@ impl Tries {
     }
 
     /// The reference `now` of a payment whose record holds `held`. `LaneCommitted`: another one than that of an operation which
-    /// may still land.
+    /// may still land. A record read anew after a loss is no such operation's, and fixes none.
     pub(super) fn keeps(&self, held: Option<&Record>, now: Option<(W, W)>) -> Result<(), SdkError> {
-        match held.is_some_and(|k| k.meta != now) && self.live().next().is_some() {
+        let fixed = |k: &&Record| k.rows(&self.rows).iter().any(|(_, r)| r.may_land());
+        match held.filter(fixed).is_some_and(|k| k.meta != now) {
             true => Err(SdkError::LaneCommitted),
             false => Ok(()),
         }
@@ -375,10 +377,20 @@ pub(super) fn own(k: &str, v: String) -> ReviewField {
 }
 
 /// The word `k` of the terms a taxed payment's row carries, from either route.
-fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
+pub(super) fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
     let m = &r.message;
     let at = [Some(m), m.get("args"), m.get("terms"), m.get("p")];
     at.into_iter().flatten().find_map(|v| v.get(k)?.as_str())
+}
+
+/// Whether `r` pays `payee`: a payment from a note names its UA, one from a balance the key that the UA is the hash of.
+fn is_to(r: &Row, payee: &W) -> bool {
+    if let Some(p) = term(r, "payee") {
+        return p.eq_ignore_ascii_case(&hex(payee));
+    }
+    let y = |k| unhex(r.message.pointer(&format!("/args/net/yTo/{k}"))?.as_str()?).ok();
+    let y: Option<Vec<Vec<u8>>> = ["x0", "x1", "y0", "y1"].map(y).into_iter().collect();
+    y.and_then(|y| scaas_ua::derive_ua(ZETHER_KIND, &y.concat(), false).ok()) == Some(*payee)
 }
 
 /// Whether another payment than `name` of this wallet on `token` has landed or may still under the reference `id`.
@@ -552,15 +564,17 @@ impl Paying<'_> {
     /// another payment's, and this one's where the refusal stands. A second payment beside one may be one too many.
     fn refused_and_live(&self, token: &str) -> Option<String> {
         let (r, t) = (&self.record.read, self.tries);
-        let payee = hex(&r.payee);
         let own = |x: &Row| x.pays(&t.name);
         let of: Vec<String> = t
             .rows
             .iter()
             .filter(|x| x.chain == r.chain && x.contract.eq_ignore_ascii_case(token))
-            .filter(|x| x.payment.is_some() && x.refusal.is_some() && x.may_land())
-            .filter(|x| !own(x) || self.record.stands())
-            .filter(|x| term(x, "payee").is_some_and(|p| p.eq_ignore_ascii_case(&payee)))
+            .filter(|x| x.payment.is_some() && x.may_land())
+            // the caller may have reported it: then the record says so and the row does not
+            .filter(|x| match own(x) {
+                true => self.record.stands(),
+                false => x.refusal.is_some() && is_to(x, &r.payee),
+            })
             .map(|x| match &x.pool {
                 Some(p) => format!("{} until block {}", x.op, p.until),
                 None => format!("{} until {}", x.op, x.valid_until),
@@ -745,10 +759,18 @@ async fn plan(
         let at = super::pool_deposit::At::of(sdk, &r.chain, &r.token)?;
         let (set, h) = super::pool::spend(sdk, &r.seed, from, at.chain_uid, at.token)?;
         let shelf = at.shelf(&r.seed, &set, from)?;
-        last_account(sdk, &seed, Some((&shelf, &h)), &slot.name, &k.read).await?
+        last_account(
+            sdk,
+            &seed,
+            Some((&shelf, &h)),
+            &slot.name,
+            &k.read,
+            &tries.rows,
+        )
+        .await?
     };
     #[cfg(not(feature = "zether-anon"))]
-    let last = last_account(sdk, &seed, &slot.name, &k.read).await?;
+    let last = last_account(sdk, &seed, &slot.name, &k.read, &tries.rows).await?;
     let at = (chain_profile.chain_uid.as_str(), sdk.now());
     k.meta = meta;
     r.plan(k, (from, fee), at, tries, last)
@@ -1014,4 +1036,4 @@ async fn covered(
 
 #[cfg(test)]
 #[path = "zether_tax_tests.rs"]
-mod tests;
+pub(super) mod tests;
