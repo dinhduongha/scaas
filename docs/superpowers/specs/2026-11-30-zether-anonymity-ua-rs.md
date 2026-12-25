@@ -652,8 +652,8 @@ scope. The scope is one pool (`chainUid`, `token`, as above) or the UA as a whol
 zero in the key and the associated data (on the spend handle; a view handle is per pool, ZAP-0087, and keeps its
 records under its pool): a dedication list spans chains and tokens, and a role-2 attestation names a
 payment KEM version, which is per UA (ZAP-0054). A taxed payment from the balance names no pool either: what its
-payer keeps of it ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s kept record, and the payment's
-reference with it, whose salt and `payNo` are the payee's alone) is record type 2 under the UA's scope, the type a
+payer keeps of it ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s kept record, the payment's
+reference among it, whose salt and `payNo` are the payee's alone) is record type 2 under the UA's scope, the type a
 note's payment has under its pool's; it is sealed as the pool's records are, and the SDK stores it in `sdk.state`
 beside the payment's operations, where the payer's UA, the statement salts of those operations and a hash of the
 caller's id stay in clear to find it.

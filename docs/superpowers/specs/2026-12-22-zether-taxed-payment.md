@@ -317,7 +317,9 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   wallet chose to ask about in that read; per envelope the latest version and its KEM record with the result of
   its check (and the `msig` state it was checked against, where PTX-0043 checks one; a Zether UA has one key);
   the class's words, `minAmt` and the floors; and **for each credited account the occupancy of the slots its
-  credit writes** ([ZTX-0030](#ZTX-0030)). **A retry or a rebuild of that payment** (a new fee quote, another
+  credit writes** ([ZTX-0030](#ZTX-0030)); and, where the payment has one, **its reference: the salt and
+  `payNo`**, which §7.1 denies to everyone but the payee, so the record is sealed wherever it is kept and never
+  held in clear. **A retry or a rebuild of that payment** (a new fee quote, another
   relayer, a passed bound) **uses this record and asks a node nothing about the seller.**
 - **One refresh rule, for both routes** (the SDK texts of §6.5 and of part 2 cite it and list nothing of their
   own). The wallet reads again, this same one-block read, directly and under the same rule, only in these
@@ -332,7 +334,18 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      (`BadAuditorLink`, `BadTaxSigma`). The auditor key is the one value of the record a verifier takes from
      state, so such a refusal means it was replaced; and the node's `TX_EXCEEDS_CHAIN_LIMIT` for a payment
      that fits by the record's occupancy (ZTX-0030).
-  2. The landed state shows a change, or the record is lost.
+  2. The landed state shows a change, or the record is lost. **A record that does not open is a lost record**
+     (changed, sealed by another key, or kept under another payment's id), never an unchecked build: nothing is
+     built from it, the whole is read again and the person confirms it; the record of another account under
+     the same id is refused, `Argument`, and stays. **A lost record has lost the reference's salt.** On this
+     route a record that does not open still stands beside the statement salts of its operations, in clear, so
+     the payment stays the payment of those operations and no build of it takes another nonce; and the keyed
+     tag of [OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change is over the payment id, so
+     where the salt was the wallet's own draw the wallet can no longer show the same payment: the new build has
+     a new salt and another `payId`, and it is refused, `LaneCommitted`, while a refused attempt may still
+     land. Where the invoice carries the reference, or the payment has none, the id is rebuilt equal and the
+     rebuild opens as that Change says, except after `ProofRejected`: the statement the wallet's own verifier
+     would check went with the record.
   3. **A fee payee that is not in the record**: a retry through a relayer whose hidden-fee UA the first read
      did not cover. The wallet reads that UA's key and nothing else (`keyOf`, keyed by the relayer's UA and not
      by the seller, and checked locally against the UA as every leg's key), adds it to the record with no
@@ -482,8 +495,10 @@ length    = 928 + 6P + 4P·M  =  2,720 B at M = 2,  3,232 B at M = 3
 
 - **Header:** the common header of [zether.md §7](../../contracts/zether.md#statement-byte-layout) with word 0 the
   op tag and word 1 the id of ZTX-0010; `chainId`, `chainUid`, the token; `bindingTag` and `envelopeBinding` as
-  every Zether debit (CTR-ZTH-0006, CTR-ZTH-0034: `ZTX_V1_DIRECT` with 0, or `ZTX_V1_RELAYED` with the envelope's
-  binding); `sendCounter`, `accSeq`; `fee` the public inner fee (`confidentialFee` with a beneficiary, else 0);
+  every Zether debit (CTR-ZTH-0006, CTR-ZTH-0034): `ZTX_V1_DIRECT` with 0 where the payment has no auditor copy
+  and, where it has one, with the digest of the two auditor fields, `auditorUA` and `auditorCheck`
+  ([ABS-0011](2026-12-24-auditor-by-sender.md#ABS-0011)), or `ZTX_V1_RELAYED` with the envelope's binding;
+  `sendCounter`, `accSeq`; `fee` the public inner fee (`confidentialFee` with a beneficiary, else 0);
   `beneficiary`; `amount = 0`, `recipient = 0`; the build salt; `memoHash`; `validUntilBlock`.
 - **Block:** words 0 to 2 are computed by the token from the keys the call carries, `payee = toUA(Y_0)`,
   `taxAccount = toUA(Y_1)`, `feePayee = toUA(Y_2)` or 0; words 3 to 9 are the call's terms after they were
