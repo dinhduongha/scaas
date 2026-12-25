@@ -3216,6 +3216,89 @@ async fn resume_holding_a_removed_row_neither_writes_nor_sends() {
     assert_eq!(tx_nonces(&c), vec![0]);
 }
 
+/// [`debit_setup`] of an `OFFCHAIN` token whose verifier is a server of its own, so that one of its answers holds up nothing else.
+async fn slow_verifier(
+    answers: fake_chain::VerdictFn,
+) -> (Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    let (c, mut pr) = debit_chain(true, None).await;
+    let v = fake();
+    v.lock().unwrap().verdict_fn = Some(answers);
+    pr.verifiers = vec![endpoint(&serve(v).await)];
+    let (s, seed, c, a, _, store) = debit_on(c, pr, true).await;
+    (s, seed, c, a, store)
+}
+
+async fn asked(n: &std::sync::atomic::AtomicUsize, times: usize) {
+    while n.load(std::sync::atomic::Ordering::SeqCst) < times {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+}
+
+/// OPL-0005 (a), OPL-0008: `submit` and a `resume` ask over the same Pending row; the first answer attaches and is sent, and the
+/// second's refusal, which comes later, does not write the row back as one that nothing left for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_refusal_never_covers_a_sent_row() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    fn answers(b: &Value) -> (u16, Value) {
+        let first = N.fetch_add(1, Ordering::SeqCst) == 0;
+        std::thread::sleep(std::time::Duration::from_millis(if first {
+            600
+        } else {
+            1_500
+        }));
+        if first {
+            verifier_answers(b)
+        } else {
+            fake_chain::fake_verifier::error("RATE_LIMITED")
+        }
+    }
+    let (s, seed, c, a, store) = slow_verifier(answers).await;
+    let p = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let s2 = s.clone();
+    let submitted = tokio::spawn(async move { s2.op().submit(p, q).await });
+    asked(&N, 1).await;
+    assert_eq!(s.op().resume().await.unwrap(), 0, "refused");
+    assert_eq!(N.load(Ordering::SeqCst), 2, "both asked");
+    let op = submitted.await.unwrap().unwrap();
+    row_at(&store, &op, "sent", "Queued").await;
+    assert_eq!(code(s.op().drop_unsent(op).await), "Argument");
+    assert_eq!(c.lock().unwrap().bodies.len(), 1);
+}
+
+/// OPL-0005 (a): a `resume` whose ask is refused after another operation's `submit` removed the row does not bring it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_refusal_never_brings_a_removed_row_back() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    fn answers(b: &Value) -> (u16, Value) {
+        match N.fetch_add(1, Ordering::SeqCst) {
+            0 => fake_chain::fake_verifier::error("BUSY"),
+            1 => {
+                std::thread::sleep(std::time::Duration::from_millis(2_500));
+                fake_chain::fake_verifier::error("RATE_LIMITED")
+            }
+            _ => verifier_answers(b),
+        }
+    }
+    let (s, seed, _, a, store) = slow_verifier(answers).await;
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(
+        s.op().state(first.clone()).await.unwrap(),
+        verdict_pending()
+    );
+    let p = on_lane(&s, &seed, &a, "0").await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let s2 = s.clone();
+    let resumed = tokio::spawn(async move { s2.op().resume().await });
+    asked(&N, 2).await;
+    let second = s.op().submit(p, q).await.unwrap();
+    resumed.await.unwrap().unwrap();
+    assert!(row_of(&store, &first).await.is_none(), "not written again");
+    row_at(&store, &second, "sent", "Queued").await;
+}
+
 /// OPL-0005: from its commitment point until a chain fact ends an operation, no other is prepared on its lane and nonce, on a
 /// `PRECOMPILE` and an `OFFCHAIN` token; another lane is free, and the lane is once the nonce moved.
 #[tokio::test(flavor = "multi_thread")]

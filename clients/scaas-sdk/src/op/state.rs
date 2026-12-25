@@ -119,8 +119,15 @@ impl Row {
                 .is_some_and(|v| v.get("attached").is_none())
     }
 
+    /// The `target` its lane is read with ([`lane_target`]).
+    pub(crate) fn lane_target(&self) -> Option<String> {
+        let t = self.message.get("target").and_then(Value::as_str);
+        let from = crate::text::unhex(&self.from).unwrap_or_default();
+        lane_target(&self.kind, &from, t.map(str::to_ascii_lowercase))
+    }
+
     /// Whether `self` and `o` are on one lane and nonce (OPL-0005): what the nonce view is read with, the chain, the contract,
-    /// `from`, `batch` and `target`. A row without a lane is on none.
+    /// `from`, `batch` and, where the view takes one, `target`. A row without a lane is on none.
     fn same_nonce(&self, o: &Row) -> bool {
         !self.from.is_empty()
             && self.chain == o.chain
@@ -128,14 +135,29 @@ impl Row {
             && self.from.eq_ignore_ascii_case(&o.from)
             && self.batch == o.batch
             && self.nonce == o.nonce
-            && target(&self.message) == target(&o.message)
+            && self.lane_target() == o.lane_target()
+    }
+
+    /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
+    fn unmoved(&self, now: &Row) -> bool {
+        (&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)
     }
 }
 
-/// A governance message's `target`, part of its lane.
-fn target(message: &Value) -> Option<String> {
-    let t = message.get("target").and_then(Value::as_str)?;
-    Some(t.to_ascii_lowercase())
+/// `target` where the nonce view takes one (CTR-GOV-0033): a router's operation of a derived id. Another struct's `target` (a
+/// `UARelayFee`'s names the call it pays for) is no part of its lane.
+pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Option<T> {
+    let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
+    target.filter(|_| kind == "gov_router" && derived)
+}
+
+/// What became of a write over a row read earlier ([`put_held`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Held {
+    Written,
+    /// another call moved the row on meanwhile: nothing written, its copy stands
+    Moved,
+    Gone,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -156,7 +178,7 @@ struct State {
     tax: std::collections::BTreeMap<String, Value>,
 }
 
-/// The most kept build reads: past it the first by id gives way, and is read again at its next build.
+/// The most kept build reads: past it one gives way, and is read again at its next build.
 #[cfg(feature = "pqz")]
 const TAX_MAX: usize = 64;
 
@@ -218,14 +240,21 @@ pub(crate) async fn put_new(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
     .await
 }
 
-/// Writes `row` over the row of its `op` if the store still holds one, and says whether it did (OPL-0005 (a): a call that held a
-/// removed row in memory neither writes nor sends it).
-pub(crate) async fn put_held(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+/// Writes `row` over the row of its `op` if the store holds it where this call read it, `read` (OPL-0005 (a), OPL-0008: a call that
+/// held a removed row, or one another call attached or sent meanwhile, neither writes nor sends it).
+pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, SdkError> {
+    let mut gone = true;
     let done = update_if(sdk, |st| {
-        *st.ops.iter_mut().find(|r| r.op == row.op)? = row.clone();
+        let now = st.ops.iter_mut().find(|r| r.op == row.op);
+        gone = now.is_none();
+        *now.filter(|now| read.unmoved(now))? = row.clone();
         Some(())
     });
-    Ok(done.await?.is_some())
+    Ok(match done.await? {
+        Some(()) => Held::Written,
+        None if gone => Held::Gone,
+        None => Held::Moved,
+    })
 }
 
 /// Removes the row of `op` if it is Pending now (core-l0 G-1: [`super::Op::drop_unsent`]); whether it was.
@@ -280,7 +309,21 @@ pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, 
 pub(crate) async fn keep_tax(sdk: &Sdk, payment: &str, read: &Value) -> Result<(), SdkError> {
     update(sdk, |st| {
         while st.tax.len() >= TAX_MAX && !st.tax.contains_key(payment) {
-            st.tax.pop_first();
+            // one no kept row was built from goes first: the others' salts say that their payment is paid or on its way
+            let of_a_row = |v: &Value| {
+                let salts = v.get("salts").and_then(Value::as_array);
+                let salt = |r: &Row| r.message.get("args").and_then(|a| a.get("salt")).cloned();
+                salts.is_some_and(|s| st.ops.iter().filter_map(salt).any(|x| s.contains(&x)))
+            };
+            let free = st
+                .tax
+                .iter()
+                .find(|(_, v)| !of_a_row(v))
+                .map(|x| x.0.clone());
+            match free {
+                Some(id) => drop(st.tax.remove(&id)),
+                None => drop(st.tax.pop_first()),
+            }
         }
         st.tax.insert(payment.to_owned(), read.clone());
     })
@@ -305,7 +348,7 @@ async fn update(sdk: &Sdk, f: impl Fn(&mut State)) -> Result<(), SdkError> {
 /// [`update`] by an `f` that answers `None` where nothing is to be written.
 async fn update_if<T>(
     sdk: &Sdk,
-    f: impl Fn(&mut State) -> Option<T>,
+    mut f: impl FnMut(&mut State) -> Option<T>,
 ) -> Result<Option<T>, SdkError> {
     for _ in 0..TRIES {
         let _lock = sdk.store.lock(STATE.into()).await.map_err(io)?;

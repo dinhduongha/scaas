@@ -228,7 +228,7 @@ own_codes! {
     PublicWrapsUnfinished,
     /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
     /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
-    /// lane's nonce ends it
+    /// lane's nonce ends it. An imported operation holds it until `Op::follow_imported` and then `Op::state` read its end
     LaneCommitted,
     // the taxed confidential payment (PTX-0015; the names of the QR format's `pay-request`)
     /// a payment request whose fields contradict each other: both tax fields, a tax amount without a price, a present zero

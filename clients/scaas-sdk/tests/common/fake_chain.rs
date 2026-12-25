@@ -61,6 +61,8 @@ pub struct Chain {
     pub receipts: HashMap<String, bool>,
     pub sent: Vec<String>,
     pub gw: Gw,
+    /// what [`Gw::Refuse`] answers `/v1/op` with
+    pub gw_refusal: (u16, Value),
     pub bodies: Vec<String>,
     /// called with each gateway body before the answer (a test's chain logic)
     pub on_body: Option<fn(&mut Chain, &Value)>,
@@ -160,6 +162,7 @@ impl Default for Chain {
             receipts: HashMap::new(),
             sent: vec![],
             gw: Gw::Queue,
+            gw_refusal: (409, json!({"code": "NONCE_USED", "detail": "dead"})),
             bodies: vec![],
             on_body: None,
             gw_info: json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337", "chain_uid": uid(),
@@ -788,9 +791,7 @@ pub async fn serve(c: Fake) -> String {
                                 ),
                                 Gw::Queue => (202, json!({"status": "queued", "intent_id": "i1"})),
                                 Gw::Down => (503, json!({"error": "BUSY"})),
-                                Gw::Refuse => {
-                                    (409, json!({"code": "NONCE_USED", "detail": "dead"}))
-                                }
+                                Gw::Refuse => c.gw_refusal.clone(),
                             }
                         } else {
                             c.requests.push(String::from_utf8_lossy(&body).to_string());

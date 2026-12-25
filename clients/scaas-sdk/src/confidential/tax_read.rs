@@ -57,14 +57,15 @@ const ALSO_MAX: usize = 32;
 /// A UA as an ABI word.
 type Id = alloy::primitives::B256;
 
-/// What a build read asks.
-#[derive(Clone, Debug, Default)]
+/// What a build read asks. Kept with the read, so that a later whole read asks the same.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Ask {
     pub payee: W,
     pub fee_payee: Option<W>,
     /// an envelope to the payee, one to the tax account
     pub envelopes: [bool; 2],
-    /// accounts asked about in the same read that are no party: nothing of them is kept
+    /// sellers asked about in the same read as the payee is: no answer about one that is no party is kept
     pub also: Vec<W>,
     /// the read by agreement even where a named node could serve it (an `msig`'s payment key needs it)
     pub majority: bool,
@@ -291,10 +292,20 @@ async fn fetch(
     let classes = classes(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
-    let seller = Id::from(ask.payee);
-    let tax_account = view_at(pool, at, token, taxAccountOfCall { seller })
-        .await?
-        .0;
+    // PTX-0043's batch: every seller by one order that names none of them as the payee, and below every account's keys by one too
+    let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
+    let mut accounts = sellers.clone();
+    let mut tax_account = [0; 32];
+    for s in sellers {
+        let seller = Id::from(s);
+        let account = view_at(pool, at, token, taxAccountOfCall { seller })
+            .await?
+            .0;
+        accounts.insert(account);
+        if s == ask.payee {
+            tax_account = account;
+        }
+    }
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
     let scope = (verify_mode == 1).then_some(if own_key { token } else { Address::ZERO });
@@ -308,11 +319,13 @@ async fn fetch(
     .flatten()
     .filter(|u| *u != [0; 32])
     .collect();
+    accounts.extend(&of_payment);
+    accounts.remove(&[0; 32]);
     let mut parties = vec![];
-    for ua in of_payment.iter().chain(&ask.also) {
-        let p = party(pool, at, reg, scope, opening, *ua).await?;
+    for ua in accounts {
+        let p = party(pool, at, reg, scope, opening, ua).await?;
         // PTX-0043: an account that is no party leaves the read with the answer that carried it
-        if of_payment.contains(ua) {
+        if of_payment.contains(&ua) {
             parties.push(p);
         }
     }
@@ -342,7 +355,7 @@ async fn fetch(
         auditor,
         auditor_epoch: f("auditorEpoch"),
         proof_store: small("proofStore")?,
-        classes: classes.iter().map(TaxClassView::from).collect(),
+        classes,
         min_amt: min.minAmt,
         fee_rate_lo: floors.feeRateLo,
         fee_floor: floors.feeFloor,
@@ -360,7 +373,7 @@ async fn fetch(
 /// `f`'s answer of one block behind the head under the serving rule, and how it was served: the agreement of three nodes or
 /// more may include discovered ones; anything less is one node the user or the wallet named, which the pool's rule for a read
 /// that feeds a decryption already says. `Tax(ReadUnverified)`: no node the rule admits gave the whole of it; nothing is taken
-/// from a second node to complete it.
+/// from a second node to complete it, and an agreement asked of fewer than three nodes is refused before any read.
 async fn serve<T, F, Fut>(pool: &EvmPool, majority: bool, f: F) -> Result<(T, ServedBy), SdkError>
 where
     T: Clone + PartialEq,
@@ -370,6 +383,9 @@ where
     let block = BlockChoice::Depth(1);
     let nodes = pool.list().endpoints().len();
     let count = |n: usize| u32::try_from(n).map_err(|_| SdkError::Internal);
+    if majority && nodes < 3 {
+        return Err(TaxRefusal::ReadUnverified.into());
+    }
     if nodes >= 3 && (majority || pool.pool().policy() == Policy::StrictMajority) {
         let a = pool
             .read_at_block_agreed(block, Purpose::Plain, f)
@@ -534,11 +550,12 @@ impl Kept {
         }
     }
 
-    /// Whether the read holds the payment's hidden-fee payee and the payment keys its envelopes need.
+    /// Whether the read holds the payment's hidden-fee payee and the payment keys its envelopes need, by the agreement it asks.
     pub(crate) fn holds(&self, ask: &Ask) -> bool {
         let party = |ua: &W| self.parties.iter().any(|p| p.ua == *ua);
         let kem = |ua: &W| self.kems.iter().any(|k| k.ua == *ua);
-        ask.fee_payee.as_ref().is_none_or(party)
+        (!ask.majority || self.served != ServedBy::NamedOrDefault)
+            && ask.fee_payee.as_ref().is_none_or(party)
             && (!ask.envelopes[0] || kem(&self.payee))
             && (!ask.envelopes[1] || self.tax_account == [0; 32] || kem(&self.tax_account))
     }
@@ -640,6 +657,8 @@ fn bytes(s: &str) -> Result<Vec<u8>, SdkError> {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Record {
     pub read: Kept,
+    /// what the payment's last build asked
+    pub ask: Ask,
     /// a later read whose changes the person has not confirmed: nothing is built meanwhile
     pub proposed: Option<Kept>,
     /// the statement salts of the payments built from this record, public once sent: which operations are this payment's
@@ -662,9 +681,10 @@ impl Record {
         state::keep_tax(sdk, payment, &v).await
     }
 
-    pub(crate) fn new(read: Kept) -> Self {
+    pub(crate) fn new(read: Kept, ask: Ask) -> Self {
         Self {
             read,
+            ask,
             proposed: None,
             salts: vec![],
             answered: 0,
@@ -702,9 +722,9 @@ fn confirm_word(k: &Kept) -> Result<String, SdkError> {
 }
 
 impl super::Confidential {
-    /// Reads anew what the taxed payment `payment` is built from, after a refusal that named a changed value, after a landed
-    /// state showed one, or for a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of
-    /// the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
+    /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
+    /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
+    /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
     /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
     pub async fn pqz_tax_reread(
         &self,
@@ -733,25 +753,11 @@ impl super::Confidential {
                         let ua: W = unhex(&ua.to_ascii_lowercase())?
                             .try_into()
                             .map_err(|_| SdkError::Argument)?;
+                        r.ask.fee_payee = Some(ua);
                         let p = party_read(&sdk, &held, ua).await?;
                         held.clone().with_party(p)
                     }
-                    None => {
-                        let known = [held.payee, held.tax_account, held.auditor];
-                        let ask = Ask {
-                            payee: held.payee,
-                            fee_payee: held
-                                .parties
-                                .iter()
-                                .map(|p| p.ua)
-                                .find(|u| !known.contains(u)),
-                            envelopes: [held.payee, held.tax_account]
-                                .map(|u| held.kems.iter().any(|k| k.ua == u)),
-                            also: vec![],
-                            majority: held.served != ServedBy::NamedOrDefault,
-                        };
-                        build_read(&sdk, &held.chain, &token, &ask).await?
-                    }
+                    None => build_read(&sdk, &held.chain, &token, &r.ask).await?,
                 };
                 let changes = r.read.changes(&now);
                 let confirm = if changes.is_empty() {

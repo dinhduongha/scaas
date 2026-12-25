@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A token's tax terms in force, by its views at one block of one endpoint (PTX-0003, PTX-0005 to PTX-0008): each view folds a
 //! matured pending change itself, so what it answers as the value is the value in force at that block. UNAUDITED.
+use super::TaxClassView;
 use crate::line::{malformed, view_at, At};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
@@ -24,12 +25,12 @@ pub(crate) use abi::*;
 /// The most classes a token has (`ConfTaxLib.MAX_TAX_CLASSES`).
 const MAX_CLASSES: usize = 16;
 
-/// The words in force of every class of `token`, a retired one named as retired.
+/// The mode and the words in force of every class of `token`, a retired one named as retired.
 pub(crate) async fn classes(
     pool: &EvmPool,
     at: &At,
     token: Address,
-) -> Result<Vec<TaxClass>, ReadError> {
+) -> Result<Vec<TaxClassView>, ReadError> {
     let now = pool.timestamp_at(at).await?;
     let all = view_at(pool, at, token, confTaxClassesCall {}).await?;
     let mut ids: Vec<u8> = all.iter().map(|c| c.taxClass).collect();
@@ -40,15 +41,14 @@ pub(crate) async fn classes(
     }
     Ok(all
         .iter()
-        .map(|c| TaxClass {
+        .map(|c| TaxClassView {
             id: c.taxClass,
             retired: c.retiresAt != 0 && now >= c.retiresAt,
-            words: TaxWords {
-                rate_lo: c.terms.taxRateLo,
-                floor: c.terms.taxFloor,
-                rate_hi: c.terms.taxRateHi,
-                cap: c.terms.taxCap,
-            },
+            mode: Some(c.terms.mode),
+            rate_min_ppm: c.terms.taxRateLo,
+            floor: c.terms.taxFloor,
+            rate_max_ppm: c.terms.taxRateHi,
+            cap: c.terms.taxCap,
         })
         .collect())
 }

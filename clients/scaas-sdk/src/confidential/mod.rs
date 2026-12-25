@@ -230,8 +230,8 @@ impl Confidential {
 }
 
 /// T5a property 5 (CLI-SDK-0010, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
-/// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`) or is a `PqzKeyHandle` gate
-/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3); a request is a pool read, a lane or head read, a `prepare` that reads, or a
+/// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`), is a `PqzKeyHandle` gate
+/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3) or opens a payment's envelope (`open_pay_envelope(`); a request is a pool read, a lane or head read, a `prepare` that reads, or a
 /// verdict request.
 #[cfg(test)]
 mod order {
@@ -247,13 +247,14 @@ mod order {
         ("words.rs", include_str!("words.rs")),
         ("zether.rs", include_str!("zether.rs")),
     ];
-    const FACADE: [&str; 6] = [
+    const FACADE: [&str; 7] = [
         "call(&sdk, key",
         "call(sdk, key",
         "decrypt(",
         ".check(",
         "open_debit(",
         ".prove_",
+        "open_pay_envelope(",
     ];
     const REQUESTS: [&str; 16] = [
         "read(",

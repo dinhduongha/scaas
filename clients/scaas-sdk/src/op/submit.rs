@@ -379,13 +379,15 @@ const CONFIDENTIAL: [&str; 6] = [
 ];
 
 /// OPL-0005: the confidential operation past its commitment point on `lane` and `nonce` that no chain fact has ended (followed
-/// once, as [`earlier_on_lane`] does): its struct and message. A Pending row holds nothing.
+/// once, as [`earlier_on_lane`] does): its struct and message. A Pending row holds nothing. An `imported` row is not read before
+/// [`Op::follow_imported`], so it holds its nonce until then.
 pub(crate) async fn committed(
     sdk: &Arc<Sdk>,
     chain: &str,
     (contract, from, batch, target): super::prepared::Lane<'_>,
     nonce: U256,
 ) -> Result<Option<(String, Value)>, SdkError> {
+    let target = |kind: &str| state::lane_target(kind, from, target).map(|t| hex(&t));
     let (contract, from) = (hex(&contract), hex(from));
     let (batch, nonce) = (batch.to_string(), nonce.to_string());
     for row in state::rows(sdk).await? {
@@ -397,7 +399,7 @@ pub(crate) async fn committed(
             && row.from.eq_ignore_ascii_case(&from)
             && row.batch == batch
             && row.nonce == nonce
-            && super::gov_target(&row.message) == target;
+            && row.lane_target() == target(&row.kind);
         if !held {
             continue;
         }
@@ -644,12 +646,13 @@ impl Op {
                 // state `VerdictPending` (core-l0 G-1)
                 let mut row = row;
                 if row.verdict.is_some() {
+                    let read = row.clone();
                     if let Err(e) = ensure(&sdk, &mut row, false).await {
                         pending_refused(&sdk, &mut row, &e).await?;
                         return Ok(op);
                     }
-                    // removed meanwhile, or the write failed (the row Pending on disk): not sent
-                    if !keep(&sdk, &row, true).await.unwrap_or(false) {
+                    // removed or attached by another call meanwhile, or the write failed (the row Pending on disk): not sent
+                    if !keep(&sdk, &row, &read).await.unwrap_or(false) {
                         return Ok(op);
                     }
                 }
@@ -682,18 +685,18 @@ impl Op {
                             if !live(&sdk, &row).await.unwrap_or(false) {
                                 continue;
                             }
-                            let was_pending = awaiting(&row);
+                            let read = row.clone();
                             if let Err(e) = ensure(&sdk, &mut row, false).await {
-                                if was_pending {
+                                if awaiting(&read) {
                                     let _ = pending_refused(&sdk, &mut row, &e).await;
                                 } else {
                                     // OPL-0008: a Ready row stays Ready, the reason recorded
                                     row.refusal = Some(e.code().into());
-                                    let _ = state::put_held(&sdk, &row).await;
+                                    let _ = state::put_held(&sdk, &row, &read).await;
                                 }
                                 continue;
                             }
-                            if !keep(&sdk, &row, was_pending).await.unwrap_or(false) {
+                            if !keep(&sdk, &row, &read).await.unwrap_or(false) {
                                 continue;
                             }
                         }
@@ -753,9 +756,9 @@ impl Op {
                 }
                 check_quote(&sdk, None, &quote).await?;
                 if row.verdict.is_some() {
-                    let was_pending = awaiting(&row);
+                    let read = row.clone();
                     resend_debit(&sdk, &mut row, quote, confirm.as_ref()).await?;
-                    if !keep(&sdk, &row, was_pending).await? {
+                    if !keep(&sdk, &row, &read).await? {
                         return Err(SdkError::Argument);
                     }
                     send(&sdk, row).await;
@@ -919,24 +922,25 @@ fn awaiting(row: &Row) -> bool {
         .is_some_and(|v| v.get("attached").is_none())
 }
 
-/// Writes `row`, its verdict attached, before its send; `false`: it was removed meanwhile (OPL-0005 (a)), and is not to be sent.
-/// The payer's nonce the first attach of a Pending row's self-relay took goes back where the row was not written: that
-/// transaction reached no endpoint.
-async fn keep(sdk: &Sdk, row: &Row, was_pending: bool) -> Result<bool, SdkError> {
-    let kept = state::put_held(sdk, row).await;
-    if !matches!(kept, Ok(true)) && was_pending {
+/// Writes `row`, its verdict attached, before its send; `false`: it was removed (OPL-0005 (a)) or attached or sent by another call
+/// since this one read it as `read`, and is not to be sent by this one. The payer's nonce the first attach of a Pending row's
+/// self-relay took goes back where the row was not written: that transaction reached no endpoint.
+async fn keep(sdk: &Sdk, row: &Row, read: &Row) -> Result<bool, SdkError> {
+    let kept = state::put_held(sdk, row, read).await;
+    if !matches!(kept, Ok(state::Held::Written)) && awaiting(read) {
         move_floor(sdk, row, InFlight::SimRefused);
     }
-    kept
+    Ok(kept? == state::Held::Written)
 }
 
 /// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending`, the reason's
 /// code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
+    let read = row.clone();
     row.detail = format!("{:?}", InFlight::VerdictPending);
     row.refusal = Some(e.code().into());
-    if !state::put_held(sdk, row).await? {
-        return Ok(()); // removed meanwhile (OPL-0005 (a))
+    if state::put_held(sdk, row, &read).await? != state::Held::Written {
+        return Ok(()); // removed (OPL-0005 (a)), or attached by another call, meanwhile
     }
     sdk.emit(Event::OpState {
         op: row.op.clone(),
@@ -1164,8 +1168,8 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
         .await
         .unwrap_or((InFlight::Signed, None));
     move_floor(sdk, &row, detail);
-    if detail == InFlight::SimRefused {
-        // EXTRA (i): the reason kept, bounded, for `Op::refusal`
+    if detail != InFlight::Signed {
+        // EXTRA (i): the reason kept, bounded, for `Op::refusal`; a send that was taken leaves none
         row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());
     }
     if detail != InFlight::SimRefused && detail != InFlight::Signed {
@@ -1236,7 +1240,25 @@ fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
             .is_some_and(|f| *f > n)
 }
 
-/// One send's detail, with a refused simulation's reason (EXTRA (i)).
+/// The first refusal of gateways that all refused: its code, detail and revert data (its first bytes name the contract's error).
+fn refused(outcomes: &[(usize, scaas_rpc::node::NodeOutcome)]) -> Option<String> {
+    outcomes.iter().find_map(|(_, o)| match o {
+        scaas_rpc::node::NodeOutcome::Refused(scaas_rpc::RpcError::NodeRefused {
+            code,
+            detail,
+            revert_data,
+            ..
+        }) => {
+            // the data before the text, which alone may fill the row's bound
+            let data = revert_data.as_deref().and_then(|d| d.get(..10));
+            let all = [Some(code.as_str()), data, detail.as_deref()];
+            Some(all.into_iter().flatten().collect::<Vec<_>>().join(" "))
+        }
+        _ => None,
+    })
+}
+
+/// One send's detail, with a refused simulation's reason (EXTRA (i)) or that of gateways which all refused.
 async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
     // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-0081)
     if awaiting(row) {
@@ -1304,7 +1326,9 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), S
         {
             InFlight::Signed
         }
-        SubmitOutcome::NotQueued { .. } => InFlight::GivenUpByEveryNode,
+        SubmitOutcome::NotQueued { outcomes } => {
+            return Ok((InFlight::GivenUpByEveryNode, refused(&outcomes)))
+        }
     };
     Ok((detail, None))
 }

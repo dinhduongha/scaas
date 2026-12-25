@@ -113,7 +113,7 @@ mod chain {
                 }
             }
             // the buyer's signature, all of it regular (as the quote holds a verify row)
-            let v = gas::signature_gas(
+            let (v, _) = gas::signature_gas(
                 self.rows,
                 self.opt_in,
                 self.tables,

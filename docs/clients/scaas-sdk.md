@@ -397,9 +397,12 @@ holder signature.
 head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). After every attach
 the row's payer transaction is the one over the row's calldata, and a row moved to the gateways keeps none (OPL-0004). A row waiting
 for its verdict holds nothing: the write of another operation on its lane and nonce (`submit`, `hand_off`) removes it, as
-`Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it (OPL-0005 (a)). A confidential operation past
+`Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it, nor does one that held it while another call
+attached its verdict and sent it (OPL-0005 (a)). A lane is what the nonce view is read with: a `target` is part of it for a
+router's operation of a derived id alone. A confidential operation past
 its commitment point holds its lane and nonce until a chain fact ends it: another prepare there, but its own retry or a cancel of
-the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
+the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. An `imported` one holds it unread: `Op::follow_imported`,
+then `Op::state`, is the way out. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
 `Op::deadline` until when the operation may land (OPL-0008). A profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
@@ -474,16 +477,20 @@ precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethe
 [PTX-0044](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0044); BUILT for a holder of a registry key by plan tasks
 E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `tests/confidential_tax*.rs`; UNAUDITED).
 - **The read.** Every rule word, class, account and key a payment is built from is read at one block, by one node the user or
-  the wallet named, or by the agreement of three nodes or more. The first read is kept with the payment; a rebuild after a
-  refusal reads again only through `pqz_tax_reread`, which names every change, and builds only after `pqz_tax_confirm`.
-- **The payment.** `prepare_pqz_tax_payment` shows the class, the tax, the fee, the payee and the tax account before the
-  signature; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  the wallet named, or by the agreement of three nodes or more, which `read_agreed` asks and which is refused with fewer. The first
+  read, `pqz_tax_fit`'s included, is kept with the payment; a rebuild after a refusal that named a changed value or may stand for
+  one (`AuthRejected`), by a simulation or a gateway, reads again only through `pqz_tax_reread`, which asks what the payment asks
+  now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
+  node learns and guarantee nothing.
+- **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee and the tax
+  account before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
 - **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
   refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
-  record and the tax words of the landed call; `pqz_tax_seller_match` compares one with the invoice. Without the landed
-  call the terms are not read and nothing matches.
+  record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
+  whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
+  base units. Without the landed call the terms are not read and nothing matches.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
@@ -498,17 +505,20 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 **The PQZ pool's pricing and its client of a token's verifier** (BUILT on branch `pqz-pool-l4-build`, UNAUDITED; internal,
 the pool's calls are PLANNED and none calls them yet). `src/confidential/pqz_pool/gas.rs`: the measured row of a pool
 entry by its `variant` ([PQP-0118](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0118)), a column the quote may
-not read taking the dearest row, an unmeasured variant (a populated delivery, an opening payout) the app's figure by name.
+not read taking the dearest row (none where one of its values is not measured), an unmeasured variant (a populated delivery, an
+opening payout) the app's figure by name, each part of a quote its own source.
 `price.rs`: every transaction still to come priced before the first one is sent, at its relation's longest proof and at
 the dearest list of signers the registry accepts, on both gas sides and against the block with the slots it may create;
 only signers this configuration reaches count
 ([PQP-0098](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). `verifier.rs`: the verifier read from the
-chain at one block, a request's times and life, the action per answer, the verdict expected from the client's own request,
-the assembly of an `msig`'s parts, `requireAuthorized` asked before use
+chain at one block, a request's times and life, the action per answer, the verdict expected from the client's own request, a
+result held only once its signature verifies (a part here, a single key's verdict by `requireAuthorized`), the assembly of an
+`msig`'s parts, `requireAuthorized` asked before use
 ([PQP-0097](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0097) to
 [PQP-0105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0105)). Not built: a request in ABI and the
 `requestId` of an entry its own `pqzAuth` or `poolAuth` authenticates (`ua-rs` offers neither, so such a request is
-refused and a signer whose result fits no JSON answer is not counted), the signers' configuration in the chain profile.
+refused and a signer whose result fits no JSON answer is not counted), the verdict of a taxed payment (its id is the token's tax
+id, which the client does not read yet), the signers' configuration in the chain profile.
 
 **Deposits into a wrap and the fee-on-top record** (BUILT on branch `public-wraps-build` by public wraps plan B2;
 UNAUDITED): the requests of the wrap operations (`Wrap`, `WrapLeg`, `WrapToUa`, `AddReserve`, `ZetherWrapShield`,

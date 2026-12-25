@@ -110,7 +110,7 @@ async fn tax_envelope_msig_record_majority() {
     for (n, agreed, version, want) in [
         (3, true, 1, "Ok"),
         (3, false, 1, "PAY_ENVELOPE_KEY_UNVERIFIED"),
-        (1, true, 1, "PAY_ENVELOPE_KEY_UNVERIFIED"),
+        (1, true, 1, UNVERIFIED),
         (3, true, 2, "PAY_ENVELOPE_KEY_UNVERIFIED"),
     ] {
         let w = world(n, Class::Named, Policy::Failover).await;
@@ -146,8 +146,61 @@ async fn tax_envelope_msig_record_majority() {
         }
         r.reference = sealed(PqzTaxSeal::Payee);
         r.read_agreed = agreed;
-        assert_eq!(code(pay(&w, r).await), want, "{n} {agreed} {version}");
+        let got = code(pay(&w, r.clone()).await);
+        assert_eq!(got, want, "{n} {agreed} {version}");
+        if !agreed {
+            // the same payment with the agreement: read again by it, and nothing changed
+            r.read_agreed = true;
+            assert_eq!(code(pay(&w, r.clone()).await), "TaxReadUnconfirmed");
+            let cf = w.s.confidential();
+            let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+            assert!(n.changes.is_empty(), "{:?}", n.changes);
+            pay(&w, r).await.unwrap();
+        }
     }
+}
+
+/// ARCH-POS-0015: a read by agreement is refused where fewer than three nodes are listed, before anything is asked, for any payee; a
+/// record one node served is no answer to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_agreement_needs_three_nodes() {
+    let w = world(2, Class::Named, Policy::Failover).await;
+    let mut r = w.pay("a");
+    r.read_agreed = true;
+    assert_eq!(code(pay(&w, r.clone()).await), UNVERIFIED);
+    assert_eq!(w.asked::<confTaxClassesCall>(), 0);
+    pay(&w, w.pay("a")).await.unwrap();
+    assert_eq!(code(pay(&w, r).await), "TaxReadUnconfirmed");
+    let cf = w.s.confidential();
+    assert_eq!(code(cf.pqz_tax_reread("a".into(), None).await), UNVERIFIED);
+}
+
+/// A whole read again asks what the payment asks now: an envelope added by a retry, and the relayer named last, not the first one.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_reread_asks_what_the_payment_asks_now() {
+    let w = one_node().await;
+    w.all(|c| publish_kem(c, 0, 1));
+    let cf = w.s.confidential();
+    let mut r = w.pay("a");
+    r.hidden_fee = fee(3, "5");
+    pay(&w, r.clone()).await.unwrap();
+    r.reference = sealed(PqzTaxSeal::Payee);
+    r.hidden_fee = fee(4, "5");
+    assert_eq!(code(pay(&w, r.clone()).await), "TaxReadUnconfirmed");
+    let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    let mut items: Vec<_> = n.changes.iter().map(|c| c.item.clone()).collect();
+    items.sort();
+    let mut want = vec![
+        format!("key {}", hx(&ua(3))),
+        format!("key {}", hx(&ua(4))),
+        format!("payment key {}", hx(&ua(0))),
+    ];
+    want.sort();
+    assert_eq!(items, want);
+    cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+    let p = pay(&w, r).await.unwrap();
+    assert_eq!(of(&p, "payment.hiddenFeePayee"), hx(&ua(4)));
+    assert_ne!(of(&p, "args.envelopePayee"), "0x");
 }
 
 /// An envelope is sealed to the version published last, and only where it was asked for.
@@ -288,14 +341,31 @@ async fn tax_read_incomplete() {
     assert_eq!(code(pay(&w, w.pay("a")).await), UNVERIFIED);
 }
 
-/// Accounts asked about beside the payment's own are read as it is, and nothing of them is kept.
+/// Sellers asked about beside the payee are read as it is, in one order that names none of them, a party among them once, and again at
+/// a whole read; no answer about one that is no party is kept.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_read_batch() {
     let w = one_node().await;
+    w.all(|c| {
+        set_tax_account(c, &ua(3), &ua(2));
+        set_tax_account(c, &ua(4), &ua(3));
+    });
     let mut r = w.pay("a");
-    r.read_with = vec![hx(&ua(3)), hx(&ua(4))];
+    r.read_with = vec![hx(&ua(4)), hx(&ua(0)), hx(&ua(3))];
     pay(&w, r).await.unwrap();
-    assert_eq!(w.asked::<pqzKeyOfCall>(), 4);
+    let sorted = |of: &[u32]| {
+        let mut v: Vec<_> = of.iter().map(|i| hx(&ua(*i))[2..].to_string()).collect();
+        v.sort();
+        v
+    };
+    let (sellers, keys) = (sorted(&[0, 3, 4]), sorted(&[0, 2, 3, 4]));
+    assert_eq!(w.args::<taxAccountOfCall>(), sellers);
+    assert_eq!(w.args::<pqzKeyOfCall>(), keys);
+    let cf = w.s.confidential();
+    let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    assert!(n.changes.is_empty(), "{:?}", n.changes);
+    assert_eq!(w.args::<taxAccountOfCall>()[3..], sellers);
+    assert_eq!(w.args::<pqzKeyOfCall>()[4..], keys);
     let k = kept(&w, "a").await.unwrap();
     let kept: Vec<String> = k["read"]["parties"]
         .as_array()

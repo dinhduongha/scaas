@@ -340,6 +340,7 @@ possible price: anyone can tell what every such payment is worth";
 /// block. A read that fails is its error, never "no warning".
 async fn one_amount(sdk: &Sdk, chain: &str, m: &Map<String, Value>) -> Result<bool, SdkError> {
     use crate::tax::terms;
+    use scaas_ua::tax::TaxClass;
     let text = |k: &str| m.get(k).and_then(Value::as_str).ok_or(SdkError::Argument);
     let target = Address::from(addr20(&text("target")?.to_ascii_lowercase())?);
     let min: u64 = text("minAmt")?.parse().map_err(|_| SdkError::Argument)?;
@@ -348,6 +349,7 @@ async fn one_amount(sdk: &Sdk, chain: &str, m: &Map<String, Value>) -> Result<bo
     let (classes, max) =
         crate::line::read_one(p, BlockChoice::Latest, Purpose::Plain, |at| async move {
             let classes = terms::classes(p, &at, target).await?;
+            let classes: Vec<_> = classes.iter().map(TaxClass::from).collect();
             let max = crate::line::view_at(p, &at, target, terms::maxShieldedCall {}).await?;
             Ok((classes, max))
         })

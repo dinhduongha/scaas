@@ -5,6 +5,7 @@
 use super::invoice::{fields, same, shielded, uint, InvoiceReference, Stated, TaxInvoice};
 use super::TaxClassView;
 use crate::SdkError;
+use alloy::primitives::U256;
 use scaas_ua::tax::{matching_classes, public_fee_floor, StatedTax, TaxClass, TaxWords};
 
 /// A taxed payment to the seller as the chain holds it.
@@ -31,7 +32,7 @@ pub struct TaxReceived {
 }
 
 /// What the seller's own key opened of the payment, in shielded units.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxOpened {
@@ -39,6 +40,8 @@ pub struct TaxOpened {
     /// on a token with the opening alone
     pub tax: Option<u64>,
 }
+
+crate::text::name_only!(TaxOpened);
 
 /// What the seller knows of the tax paid, in shielded units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -85,7 +88,7 @@ pub struct TaxSellerMatch {
     /// the commitment of the invoice's reference
     pub invoice_pay_id: Option<String>,
     pub net: Option<u64>,
-    /// the invoice's price in shielded units
+    /// the invoice's price in shielded units; `None` too where it is no whole number of them (a suggestion a buyer rounds)
     pub invoice_net: Option<u64>,
     pub tax_class: u8,
     pub terms: Option<TaxClassView>,
@@ -114,7 +117,6 @@ pub fn seller_match(
     // the expiry ends the offer, not a payment that landed: it is not compared
     let (stated, price, invoice_pay_id) = fields(invoice, 0)?;
     let scale = uint(&received.shield_scale)?;
-    let price = price.map(|p| shielded(p, scale)).transpose()?;
     let net = opened.map(|o| o.net);
     let words = received.terms.as_ref().map(|t| TaxClass::from(t).words);
     let part = |rate: u32, amount: u64, net: u64| {
@@ -138,7 +140,10 @@ pub fn seller_match(
     }
     match (net, price) {
         (None, _) => differences.push(TaxDifference::AmountNotOpened),
-        (Some(n), Some(p)) if n != p => differences.push(TaxDifference::Amount),
+        // in public base units: beside a rate the price is a suggestion, which need not be a whole number of shielded units
+        (Some(n), Some(p)) if U256::from(n).checked_mul(scale) != Some(p) => {
+            differences.push(TaxDifference::Amount)
+        }
         _ => {}
     }
     match (words, asked) {
@@ -176,7 +181,7 @@ pub fn seller_match(
         pay_id: received.pay_id.clone(),
         invoice_pay_id,
         net,
-        invoice_net: price,
+        invoice_net: price.and_then(|p| shielded(p, scale).ok()),
         tax_class: received.tax_class,
         terms: received.terms.clone(),
         tax,
