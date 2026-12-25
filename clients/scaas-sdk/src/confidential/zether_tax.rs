@@ -13,7 +13,10 @@ use super::zether::{
     attempt, binding, payment_words, reopened, ZetherAuditorChoice, ZetherAuditorOf,
 };
 use super::zether_tax_fit::{bounds, TaxForm};
-use super::zether_tax_read::{refresh, sealer, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
+use super::zether_tax_read::{
+    last_account, pay_name, refresh, sealed, sealer, Ask, Built, Chosen, Place, Record, Slot,
+    ZetherTaxChange,
+};
 use super::{call, handle, read, set, ZETHER_KIND};
 use crate::op::state::{self, Row};
 use crate::op::{
@@ -273,30 +276,111 @@ struct Plan {
     form: TaxForm,
     fields: Vec<ReviewField>,
     confirm: String,
+    tries: Tries,
+}
+
+/// What this wallet has sent of one payment, by either route and from every account of the seed, as its rows and the chain have it.
+/// The rows say it, never the record, which may be lost.
+pub(super) struct Tries {
+    pub name: String,
+    pub rows: Vec<Row>,
+    pub past: state::Past,
+}
+
+impl Tries {
+    /// The operations of the payment `name` on the route of the struct `route`, from the account `from` (`0x` hex; empty: from a
+    /// note), `hidden` the set it is made in (none: a main one), each as the chain has it now. `PaymentLanded`: one of them
+    /// landed; `LaneCommitted`: one of the other route or of another account may still land, and what is built beside it could
+    /// land too.
+    pub(super) async fn read(
+        sdk: &Arc<Sdk>,
+        name: &str,
+        (route, from): (&str, &str),
+        hidden: Option<&str>,
+    ) -> Result<Tries, SdkError> {
+        let (rows, _) = state::rows_and_past(sdk, name, hidden).await?;
+        let op = Op { sdk: sdk.clone() };
+        // the attempts from a note are read as their group is (`pool_withdraw::Group`)
+        let grouped = |r: &Row| r.name == route && r.pool.is_some();
+        for r in rows.iter().filter(|r| r.pays(name) && !grouped(r)) {
+            op.state(r.op.clone()).await?;
+        }
+        let (mut rows, past) = state::rows_and_past(sdk, name, hidden).await?;
+        if past.landed() {
+            return Err(SdkError::PaymentLanded);
+        }
+        seen(&mut rows, hidden);
+        let t = Tries {
+            name: name.to_owned(),
+            rows,
+            past,
+        };
+        let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from);
+        match t.live().any(other) {
+            true => Err(SdkError::LaneCommitted),
+            false => Ok(t),
+        }
+    }
+
+    pub(super) fn own(&self) -> impl Iterator<Item = &Row> {
+        self.rows.iter().filter(|r| r.pays(&self.name))
+    }
+
+    /// Those that may still land.
+    pub(super) fn live(&self) -> impl Iterator<Item = &Row> {
+        self.own().filter(|r| r.may_land())
+    }
+
+    /// The reference `now` of a payment whose record holds `held`. `LaneCommitted`: another one than that of an operation which
+    /// may still land.
+    pub(super) fn keeps(&self, held: Option<&Record>, now: Option<(W, W)>) -> Result<(), SdkError> {
+        match held.is_some_and(|k| k.meta != now) && self.live().next().is_some() {
+            true => Err(SdkError::LaneCommitted),
+            false => Ok(()),
+        }
+    }
+
+    /// Whether an operation that may still land is not in the record `k`: the one it was built from is lost.
+    pub(super) fn lost(&self, k: &Record) -> bool {
+        let known = k.rows(&self.rows);
+        self.live()
+            .any(|x| !known.iter().any(|(_, y)| y.op == x.op))
+    }
+
+    /// Where a refusal stands that a new read did not explain: `TaxRefusalStands` once nothing of the payment may land. Until then
+    /// the review (`fresh`) goes on and names what may, and a build of the same values is `LaneCommitted`.
+    pub(super) fn standing(&self, k: &Record, fresh: bool) -> Result<(), SdkError> {
+        match (k.stands(), self.live().next()) {
+            (true, None) => Err(SdkError::TaxRefusalStands),
+            (true, Some(_)) if !fresh => Err(SdkError::LaneCommitted),
+            _ => Ok(()),
+        }
+    }
 }
 
 pub(super) fn own(k: &str, v: String) -> ReviewField {
     field(k, &v, &v, Source::Derived)
 }
 
-/// The commitment of the reference a taxed payment's row carries, from either route.
-fn pay_id(r: &Row) -> Option<&str> {
+/// The word `k` of the terms a taxed payment's row carries, from either route.
+fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
     let m = &r.message;
     let at = [Some(m), m.get("args"), m.get("terms"), m.get("p")];
-    at.into_iter()
-        .flatten()
-        .find_map(|v| v.get("payId")?.as_str())
+    at.into_iter().flatten().find_map(|v| v.get(k)?.as_str())
 }
 
-/// Whether another payment of this wallet on `token` has landed or is on its way under `id`.
-fn paid(rows: &[Row], own: &[(usize, &Row)], chain: &str, token: &str, id: &str) -> bool {
+/// Whether another payment than `name` of this wallet on `token` has landed or may still under the reference `id`.
+fn paid(rows: &[Row], name: &str, chain: &str, token: &str, id: &str) -> bool {
     id != hex(&[0; 32])
         && rows
             .iter()
             .filter(|r| r.chain == chain && r.contract.eq_ignore_ascii_case(token))
-            .filter(|r| matches!(r.state.as_str(), "landed" | "sent" | "signed"))
-            .filter(|r| !own.iter().any(|(_, o)| o.op == r.op))
-            .any(|r| pay_id(r) == Some(id))
+            .filter(|r| {
+                let s = r.state.as_str();
+                matches!(s, "landed" | "sent" | "signed" | "imported")
+            })
+            .filter(|r| r.payment.as_deref() != Some(name))
+            .any(|r| term(r, "payId") == Some(id))
 }
 
 /// The word for what the person is shown: over all of it, the changes too.
@@ -347,6 +431,7 @@ pub(super) fn envelopes(r: &ZetherTaxReference) -> [bool; 2] {
 /// What is paid on either route, once the record names every party.
 pub(super) struct Paying<'a> {
     pub record: &'a Record,
+    pub tries: &'a Tries,
     pub pay: &'a Pay,
     /// the hidden fee
     pub leg: Option<HiddenFee>,
@@ -360,7 +445,7 @@ pub(super) struct Paying<'a> {
 
 impl Paying<'_> {
     /// The rule over the amounts, the reference to build with, and what both routes show of the payment.
-    pub(super) fn side(&self, rows: &[Row]) -> Result<(PayReference, Vec<ReviewField>), SdkError> {
+    pub(super) fn side(&self) -> Result<(PayReference, Vec<ReviewField>), SdkError> {
         let (k, pay, r) = (self.record, self.pay, &self.record.read);
         TaxedAmounts {
             net: pay.net.into(),
@@ -436,14 +521,46 @@ impl Paying<'_> {
             fields.push(own("reference.salt", hex(&salt)));
         }
         let token = hex(&r.token);
-        if paid(rows, &k.rows(rows), &r.chain, &token, &hex(&id)) {
+        let t = self.tries;
+        if paid(&t.rows, &t.name, &r.chain, &token, &hex(&id)) {
             let v = "a payment of this wallet already carries this reference";
             fields.push(own("warning.paid", v.into()));
+        }
+        if let Some(v) = self.refused_and_live(&token) {
+            fields.push(own("warning.live", v));
+        }
+        if t.lost(k) {
+            let v = "what this payment was built from was lost and is read anew; an operation of it may still land";
+            fields.push(own("warning.record", v.into()));
         }
         if let Some(last) = self.last_account.filter(|a| *a != r.tax_account) {
             fields.push(own("warning.taxAccount", hex(&last)));
         }
         Ok((reference, fields))
+    }
+
+    /// The operations of this wallet to the same payee that a relayer refused and the chain may still take, with their last moment:
+    /// another payment's, and this one's where the refusal stands. A second payment beside one may be one too many.
+    fn refused_and_live(&self, token: &str) -> Option<String> {
+        let (r, t) = (&self.record.read, self.tries);
+        let payee = hex(&r.payee);
+        let own = |x: &Row| x.pays(&t.name);
+        let of: Vec<String> = t
+            .rows
+            .iter()
+            .filter(|x| x.chain == r.chain && x.contract.eq_ignore_ascii_case(token))
+            .filter(|x| x.payment.is_some() && x.refusal.is_some() && x.may_land())
+            .filter(|x| !own(x) || self.record.stands())
+            .filter(|x| term(x, "payee").is_some_and(|p| p.eq_ignore_ascii_case(&payee)))
+            .map(|x| match &x.pool {
+                Some(p) => format!("{} until block {}", x.op, p.until),
+                None => format!("{} until {}", x.op, x.valid_until),
+            })
+            .collect();
+        (!of.is_empty()).then(|| {
+            let of = of.join(", ");
+            format!("refused by a relayer and still able to land: {of}")
+        })
     }
 
     pub(super) fn payment(&self, reference: PayReference) -> TaxPayment {
@@ -519,7 +636,7 @@ impl ZetherTaxPayment {
         k: Record,
         (from, fee): (W, Option<HiddenFee>),
         (uid, now): (&str, u64),
-        rows: &[Row],
+        tries: Tries,
         last_account: Option<W>,
     ) -> Result<Plan, SdkError> {
         let pay = self.pay.amounts(&k, &from, uid, now)?;
@@ -528,6 +645,7 @@ impl ZetherTaxPayment {
         let auditor = r.auditor(&of, self.auditor_check, self.auditor)?;
         let of = Paying {
             record: &k,
+            tries: &tries,
             pay: &pay,
             leg: fee,
             fee: 0,
@@ -536,7 +654,7 @@ impl ZetherTaxPayment {
             seal: self.reference.seal,
             last_account,
         };
-        let (reference, fields) = of.side(rows)?;
+        let (reference, fields) = of.side()?;
         let form = of.form(TaxForm {
             entry: ENTRY,
             envelopes: envelopes(&self.reference).map(u8::from).iter().sum(),
@@ -558,6 +676,7 @@ impl ZetherTaxPayment {
             form,
             fields,
             confirm,
+            tries,
         })
     }
 }
@@ -579,44 +698,62 @@ async fn plan(
     let h = sealer(&seed, from)?;
     let payee = r.pay.payee(sdk.now())?;
     let (ask, fee) = r.ask(from, payee)?;
-    let place = Place::State(sdk, &h);
-    let mut rows = state::rows(sdk).await?;
-    if let (Some(why), Some(k)) = (reported, Record::load(place, &r.payment).await?) {
-        k.report(sdk, &rows, why).await?;
-        rows = state::rows(sdk).await?;
+    // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
+    let name = pay_name(&seed, &r.payment)?;
+    let (mut slot, held) = Slot::load(Place::State(sdk, &h), name).await?;
+    let own = hex(&from);
+    let mut tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
+    if slot.foreign {
+        return Err(SdkError::Argument);
     }
-    seen(&mut rows, None);
-    let mut k = match fresh {
-        true => {
-            let at = (r.chain.as_str(), r.token.as_str());
-            refresh(sdk, place, &r.payment, at, &ask, &rows).await?
-        }
-        false => Record::held(place, &r.payment, (&r.chain, &r.token), &ask, &rows).await?,
-    };
+    // as its rows would answer it, had they not been pruned
+    if tries.past.spent() {
+        return Err(SdkError::PaymentNonceSpent);
+    }
+    if let (Some(why), Some(k)) = (reported, &held) {
+        k.report(sdk, &tries.rows, why).await?;
+        tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
+    }
     // the word below is over the reference too: a build takes the one that was shown
-    let meta = meta(&r.pay, &r.reference, k.meta)?;
+    let meta = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;
+    tries.keeps(held.as_ref(), meta)?;
+    let at = (r.chain.as_str(), r.token.as_str());
+    let mut k = match fresh {
+        true => refresh(sdk, &mut slot, held, at, &ask, &tries.rows).await?,
+        false => Record::held(held, at, &ask, &tries.rows)?,
+    };
+    tries.standing(&k, fresh)?;
     if fresh && meta != k.meta {
         k.meta = meta;
-        k.keep(place, &r.payment).await?;
+        slot.keep(&k).await?;
     }
-    if k.rows(&rows).iter().any(|(_, x)| x.state == "landed") {
-        return Err(SdkError::PaymentLanded);
-    }
-    let last = super::zether_tax_read::last_account(sdk, &seed, &r.payment, &k.read).await?;
+    #[cfg(feature = "zether-anon")]
+    let last = {
+        let at = super::pool_deposit::At::of(sdk, &r.chain, &r.token)?;
+        let (set, h) = super::pool::spend(sdk, &r.seed, from, at.chain_uid, at.token)?;
+        let shelf = at.shelf(&r.seed, &set, from)?;
+        last_account(sdk, &seed, Some((&shelf, &h)), &slot.name, &k.read).await?
+    };
+    #[cfg(not(feature = "zether-anon"))]
+    let last = last_account(sdk, &seed, &slot.name, &k.read).await?;
     let at = (chain_profile.chain_uid.as_str(), sdk.now());
     k.meta = meta;
-    r.plan(k, (from, fee), at, &rows, last)
+    r.plan(k, (from, fee), at, tries, last)
 }
 
 impl super::Confidential {
     /// Everything the taxed payment `r` will do, before anything of it is proven: the net, the tax and its class, the hidden
     /// fee, the tax account, the auditor, who can read the reference and under which key version, and what to be wary of (a
-    /// reference already paid, another tax account than the seller's last). The first call of a payment id reads what it is
+    /// reference already paid, an operation to this payee that a relayer refused and the chain may still take, a lost record,
+    /// another tax account than the seller's last). The first call of a payment id reads what it is
     /// built from and keeps it; a later one reads again only where a refusal showed a value changed, the record is lost, or
     /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
     /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit; the names of
     /// the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
-    /// very values and a new read shows no other; `PaymentLanded`; `AuditorNotListed`, `AuditorNotAssigned`;
+    /// very values, a new read shows no other and nothing sent of the payment may still land; `PaymentLanded`, by either route;
+    /// `LaneCommitted`: what was sent of it from a note may still land, or another reference than that of an operation that may;
+    /// `PaymentNonceSpent`: all that was sent of it is over and long gone; `PreparedStale`: another call changed the payment
+    /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;
     /// `TokenUncatalogued`: no token with tax classes.
     pub async fn zether_tax_review(
         &self,
@@ -682,19 +819,22 @@ async fn prepare(
     if p.confirm != confirm {
         return Err(SdkError::TaxReadUnconfirmed);
     }
+    // its reference and what its proof was checked against are gone with the record: it is waited for (OPL-0010, 5)
+    if p.tries.lost(&p.record) {
+        return Err(SdkError::LaneCommitted);
+    }
     let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     let t = p.record.read.token;
     let batch = dec(&json!(r.batch))?;
     let key = handle(sdk, &r.seed, r.account)?;
     let (y, ua) = (key.1.y(), key.1.ua());
     // ABS-0007: a payment built before is built on its own nonce
-    let rows = state::rows(sdk).await?;
-    let earlier = match p.record.rows(&rows).last() {
-        Some((_, x)) => {
-            Some(rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &[NAME]).await?)
-        }
+    // (one whose attempts are all past their deadline holds none: it is a first one again)
+    let earlier = match p.tries.own().filter(|x| x.state != "expired").last() {
+        Some(x) => Some(rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &[NAME]).await?),
         None => None,
     };
+    state::room(sdk, state::row_room(p.form.calldata())).await?;
     // the holder's own words, then the lane's nonce, the chain's time and its limits: the last requests before the proof
     let mut words = read::zether(sdk, &r.chain, &r.token, Some(&y), ua, &[])
         .await?
@@ -827,7 +967,13 @@ async fn prepare(
         statement: hex(proven.statement()),
         note: None,
     });
-    record.keep(Place::State(sdk, &by), &r.payment).await?;
+    let paying = state::Paying {
+        record: Some(sealed(&by, &p.tries.name, &record)?),
+        name: p.tries.name,
+        seen: p.tries.past,
+    };
+    let set = out.t.paying.set(paying);
+    set.map_err(|_| SdkError::Internal)?;
     Ok(out)
 }
 

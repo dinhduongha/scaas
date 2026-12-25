@@ -121,6 +121,8 @@ pub(crate) struct Typed {
     pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
+    /// of a taxed payment: what `submit` checks and writes in one step with its row
+    pub paying: std::sync::OnceLock<super::state::Paying>,
     /// the checked call of `ua-rs` that signs a pool entry, made at `submit` (OPL §4 step 6): its name and body; unset where
     /// `signed` is the signature
     #[cfg(feature = "zether-anon")]
@@ -1062,6 +1064,7 @@ impl Op {
                 listing,
                 pool: std::sync::OnceLock::new(),
                 attempt: std::sync::OnceLock::new(),
+                paying: std::sync::OnceLock::new(),
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

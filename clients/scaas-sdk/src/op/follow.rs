@@ -84,7 +84,7 @@ impl Op {
                 }
                 row.state = "sent".into();
                 row.imported = true;
-                state::put(&sdk, &row).await
+                state::put(&sdk, &row).await.map(drop)
             })
             .await
     }
@@ -127,7 +127,7 @@ impl Op {
     }
 
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+    /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
     /// `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
@@ -136,7 +136,9 @@ impl Op {
                 let mut row = state::row(&sdk, &op).await?;
                 let held = row.clone();
                 let was = stored(&row);
-                if was.is_terminal() || row.state == "imported" {
+                // of a taxed payment a revert decides nothing: its bytes may be sent again (OPL-0010)
+                let reverted = row.state == "reverted" && row.payment.is_some();
+                if (was.is_terminal() && !reverted) || row.state == "imported" {
                     return Ok(was);
                 }
                 let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
@@ -273,6 +275,9 @@ impl Op {
                         },
                     }
                 };
+                if reverted && !now.is_terminal() {
+                    return Ok(was);
+                }
                 if now != was {
                     if now.is_terminal() {
                         row.ended_at = Some(sdk.now());

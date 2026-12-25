@@ -160,7 +160,8 @@ impl Wallet {
                 // the caller's record is checked as `prepare` checks the request (T26 B-16)
                 let data = unhex(&q.data)?;
                 native_args(chain_id, &data)?;
-                let (raw, id) = sign_tx(&sdk, chain_id, &q.quote, addr20(&q.to)?, value, data)?;
+                let (raw, id, taken) =
+                    sign_tx(&sdk, chain_id, &q.quote, addr20(&q.to)?, value, data)?;
                 let row = Row {
                     refusal: None,
                     op: crate::vault::uuid4()?,
@@ -187,6 +188,7 @@ impl Wallet {
                     landed: None,
                     imported: false,
                     attempt: None,
+                    payment: None,
                     hidden: None,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,
@@ -203,6 +205,7 @@ impl Wallet {
                     message: serde_json::Value::Null,
                 };
                 state::put(&sdk, &row).await?;
+                taken.keep();
                 let (s2, op) = (sdk.clone(), row.op.clone());
                 detach(&sdk, async move { send(&s2, row).await });
                 Ok(op)

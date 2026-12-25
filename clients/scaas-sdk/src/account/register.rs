@@ -1538,7 +1538,7 @@ impl Account {
                 // one submit of a write: taken out of the table before it is signed, put back when the signing fails (owner
                 // 2026-11-19, R4: as `Op::submit`)
                 take(&sdk, &write)?;
-                let (raw, id) = match sign_tx(
+                let (raw, id, taken) = match sign_tx(
                     &sdk,
                     chain_id,
                     &quote,
@@ -1583,6 +1583,7 @@ impl Account {
                     landed: None,
                     imported: false,
                     attempt: None,
+                    payment: None,
                     hidden: None,
                     relayer_bound: false,
                     gas_limit: Some(quote.gas_limit),
@@ -1598,6 +1599,7 @@ impl Account {
                     extra: Value::Null,
                 };
                 state::put(&sdk, &row).await?;
+                taken.keep();
                 let (s2, op) = (sdk.clone(), row.op.clone());
                 detach(&sdk, async move { send(&s2, row).await });
                 Ok(op)

@@ -23,7 +23,7 @@ use super::pool_read::{audited, terms, Audited, HeadRoots, HIDDEN};
 use super::pool_store::{get, put, Name, Scope, Shelf};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
-use super::zether_tax_read::{Built as TaxBuilt, Record};
+use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::op::pool_door::{
@@ -184,8 +184,8 @@ pub(crate) struct Kept {
     pub(super) ua: W,
     /// the change paid to another owner, by its leaf
     pub(super) paid: Option<(String, Paid)>,
-    /// a taxed payment's id, its record as the build took it and the build
-    pub(super) tax: Option<(String, Record, TaxBuilt)>,
+    /// a taxed payment's record with this build in it
+    pub(super) tax: Option<Building>,
 }
 
 fn choice_name(op: &str) -> Name {
@@ -204,8 +204,8 @@ pub(crate) async fn keep(sdk: &Arc<Sdk>, p: &Prepared, op: &str) -> Result<(), S
     let at = At::of(sdk, &scan.chain, &scan.token)?;
     let (set, h) = spend(sdk, &scan.seed, k.ua, at.chain_uid, at.token)?;
     let shelf = at.shelf(&scan.seed, &set, k.ua)?;
-    if let Some((id, taken, built)) = &k.tax {
-        Record::built_on(&shelf, &h, id, taken, built).await?;
+    if let Some(b) = &k.tax {
+        b.keep(&shelf, &h).await?;
     }
     if let Some((leaf, paid)) = &k.paid {
         keep_paid(&h, &shelf, leaf, paid.clone()).await?;

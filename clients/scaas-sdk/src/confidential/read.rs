@@ -159,7 +159,6 @@ impl Auditors {
         self.shared.as_ref().map(|a| a.y.as_slice())
     }
 
-    #[cfg(feature = "zether-anon")]
     pub(super) fn shared(&self) -> Option<&Auditor> {
         self.shared.as_ref()
     }

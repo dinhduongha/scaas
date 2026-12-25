@@ -549,7 +549,7 @@ pub(super) fn payment_words(
 }
 
 /// `reads` with the nonce that the refused attempts of the payment `what` hold taken as its own, and their ids; as they were
-/// where anything else holds it. `holds`: the wallet's own verifier accepts the proof of a row the token refused for it.
+/// where another payment holds it. `LaneCommitted`: another operation does. `holds`: the wallet's own verifier accepts the proof of a row the token refused for it.
 pub(super) async fn reopened(
     sdk: &Arc<Sdk>,
     e: &rebuild::Earlier,
@@ -562,6 +562,7 @@ pub(super) async fn reopened(
         .await?;
     let same = |tag: &str| Ok(key.is_payment_tag(&unhex(tag)?, what)?);
     Ok(match e.opens(reads.held(), same, holds)? {
+        Some(beside) if !e.alone(sdk, &beside).await? => return Err(SdkError::LaneCommitted),
         Some(beside) => (reads.opened(), beside),
         None => (reads, vec![]),
     })

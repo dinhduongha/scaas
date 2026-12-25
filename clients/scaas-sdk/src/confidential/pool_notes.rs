@@ -1497,6 +1497,8 @@ pub(super) struct Now {
 pub(super) struct Live {
     pub position: u64,
     pub label: W,
+    /// secret-derived until it is spent: in no log, event or request
+    pub nf: Option<W>,
     pub openings: Vec<(Value, u64)>,
 }
 
@@ -1620,6 +1622,7 @@ impl Now {
         Some(Live {
             position,
             label,
+            nf: l.nullifier(),
             openings,
         })
     }

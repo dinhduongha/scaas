@@ -606,16 +606,42 @@ pub(crate) struct Record {
     pub answers: usize,
 }
 
-impl Record {
-    pub(crate) async fn load(sdk: &Sdk, payment: &str) -> Result<Option<Record>, SdkError> {
-        let v = state::kept_tax(sdk, payment).await?;
-        // one that does not parse is a lost record: read again
-        Ok(v.and_then(|v| serde_json::from_value(v).ok()))
+/// The name of the caller's payment `payment` on its record and on each of its operations: a Zether payment of the same id is
+/// another payment.
+// the id in clear until the PQZ pool's branch brings the seed's own name for it
+pub(crate) fn pay_name(payment: &str) -> String {
+    format!("pqz:{payment}")
+}
+
+/// The place of one payment's record and the text it held when it was read: every write of it is against that text, under the
+/// store's lock, so of two calls that read the same one the second to write is refused.
+pub(crate) struct Slot {
+    pub name: String,
+    was: Option<String>,
+}
+
+impl Slot {
+    /// The slot of the payment `payment` and the record in it; one that does not parse is a lost record: read again.
+    pub(crate) async fn load(sdk: &Sdk, payment: &str) -> Result<(Slot, Option<Record>), SdkError> {
+        let name = pay_name(payment);
+        let v = state::kept_tax(sdk, &name).await?;
+        let was = v.as_ref().map(Value::to_string);
+        let r = v.and_then(|v| serde_json::from_value(v).ok());
+        Ok((Slot { name, was }, r))
     }
 
-    pub(crate) async fn keep(&self, sdk: &Sdk, payment: &str) -> Result<(), SdkError> {
-        let v = serde_json::to_value(self).map_err(|_| SdkError::Internal)?;
-        state::keep_tax(sdk, payment, &v).await
+    /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.
+    pub(crate) async fn keep(&mut self, sdk: &Sdk, r: &Record) -> Result<(), SdkError> {
+        let v = r.value()?;
+        state::keep_tax(sdk, &self.name, self.was.as_deref(), &v).await?;
+        self.was = Some(v.to_string());
+        Ok(())
+    }
+}
+
+impl Record {
+    pub(crate) fn value(&self) -> Result<Value, SdkError> {
+        serde_json::to_value(self).map_err(|_| SdkError::Internal)
     }
 
     pub(crate) fn new(read: Kept, ask: Ask) -> Self {
@@ -671,9 +697,8 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let mut r = Record::load(&sdk, &payment)
-                    .await?
-                    .ok_or(SdkError::Argument)?;
+                let (mut slot, r) = Slot::load(&sdk, &payment).await?;
+                let mut r = r.ok_or(SdkError::Argument)?;
                 // a relayer's keys join what already waits, and answer for no refusal
                 let held = match &fee_payee {
                     Some(_) => r.proposed.clone().unwrap_or_else(|| r.read.clone()),
@@ -708,7 +733,7 @@ impl super::Confidential {
                     r.answers = answers;
                     c
                 };
-                r.keep(&sdk, &payment).await?;
+                slot.keep(&sdk, &r).await?;
                 Ok(PqzTaxReread { changes, confirm })
             })
             .await
@@ -720,16 +745,15 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let mut r = Record::load(&sdk, &payment)
-                    .await?
-                    .ok_or(SdkError::Argument)?;
+                let (mut slot, r) = Slot::load(&sdk, &payment).await?;
+                let mut r = r.ok_or(SdkError::Argument)?;
                 let now = r.proposed.take().ok_or(SdkError::Argument)?;
                 if confirm_word(&now)? != confirm {
                     return Err(SdkError::Argument);
                 }
                 r.read = now;
                 r.answered = r.answers;
-                r.keep(&sdk, &payment).await
+                slot.keep(&sdk, &r).await
             })
             .await
     }

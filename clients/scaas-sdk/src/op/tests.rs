@@ -4378,7 +4378,7 @@ fn reads(t: &T) -> usize {
 async fn mark(t: &T, op: &str, s: &str) {
     let mut r = state::row(&t.sdk, op).await.unwrap();
     r.state = s.into();
-    state::put(&t.sdk, &r).await.unwrap();
+    state::force(&t.sdk, &r).await.unwrap();
 }
 
 /// A gateway operation submitted and `sent`, with its quote.
@@ -4930,7 +4930,7 @@ async fn a_target_is_of_the_lane_on_a_router_alone() {
         let mut p = pending(&new, "held");
         p.message["target"] = json!(OTHER);
         state::put(&t.sdk, &p).await.unwrap();
-        state::put_new(&t.sdk, &new, None).await.unwrap();
+        state::put_new(&t.sdk, &new, None, None).await.unwrap();
         let held = state::row(&t.sdk, "held").await.is_ok();
         assert_eq!(held, kept, "{kind} {}", new.from);
     }
@@ -4996,9 +4996,7 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
 async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
     let t = setup(1, |_, _| {}).await;
     let (done, _) = sent_op(&t).await;
-    let read = pending(&state::row(&t.sdk, &done).await.unwrap(), "p");
-    let mut mine = read.clone();
-    mine.refusal = Some("VerdictRefused".into());
+    let base = state::row(&t.sdk, &done).await.unwrap();
     type Edit = fn(&mut state::Row);
     let edits: [(&str, Edit, state::Held); 4] = [
         (
@@ -5019,12 +5017,16 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
         ),
     ];
     for (what, edit, want) in edits {
+        // one row each: a state never goes back
+        let read = pending(&base, what);
+        let mut mine = read.clone();
+        mine.refusal = Some("VerdictRefused".into());
         let mut now = read.clone();
         edit(&mut now);
         state::put(&t.sdk, &now).await.unwrap();
         let got = state::put_held(&t.sdk, &mine, &read).await.unwrap();
         assert_eq!(got, want, "{what}");
-        let stored = state::row(&t.sdk, "p").await.unwrap();
+        let stored = state::row(&t.sdk, what).await.unwrap();
         let kept = if want == state::Held::Written {
             &mine
         } else {
@@ -5042,16 +5044,12 @@ async fn a_paid_payments_salts_outlive_the_unused_reads() {
     let t = setup(1, |_, _| {}).await;
     let (op, _) = sent_op(&t).await;
     let mut r = state::row(&t.sdk, &op).await.unwrap();
-    r.message = json!({"args": {"salt": "0x5a"}});
+    r.payment = Some("a".into());
     state::put(&t.sdk, &r).await.unwrap();
-    state::keep_tax(&t.sdk, "a", &json!({"salts": ["0x5a"]}))
-        .await
-        .unwrap();
-    for i in 0..70 {
-        let v = json!({"salts": [format!("0x{i}")]});
-        state::keep_tax(&t.sdk, &format!("b{i:02}"), &v)
-            .await
-            .unwrap();
+    let names = (0..70).map(|i| format!("b{i:02}"));
+    for name in ["a".to_owned()].into_iter().chain(names) {
+        let v = json!({"salts": [&name]});
+        state::keep_tax(&t.sdk, &name, None, &v).await.unwrap();
     }
     assert!(state::kept_tax(&t.sdk, "a").await.unwrap().is_some());
     assert!(state::kept_tax(&t.sdk, "b00").await.unwrap().is_none());
@@ -5093,10 +5091,10 @@ async fn refused_cells_write_and_request_nothing() {
         assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
     }
     assert_eq!(reads(&t), before, "no request");
-    let p = pending(&base, "row");
+    let p = pending(&base, "waits");
     state::put(&t.sdk, &p).await.unwrap();
-    t.sdk.op().drop_unsent("row".into()).await.unwrap();
-    assert_eq!(code(state::row(&t.sdk, "row").await), "Argument");
+    t.sdk.op().drop_unsent("waits".into()).await.unwrap();
+    assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
 }
 
 /// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.

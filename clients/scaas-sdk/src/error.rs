@@ -316,6 +316,9 @@ own_codes! {
     /// The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
     /// took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
     PaymentNonceSpent,
+    /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+    /// `limits.state_retention_secs`.
+    StateFull,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

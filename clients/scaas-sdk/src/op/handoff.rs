@@ -125,6 +125,7 @@ impl Op {
                     landed: None,
                     imported: false,
                     attempt: None,
+                    payment: None,
                     hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
@@ -146,7 +147,7 @@ impl Op {
                 };
                 // the write ahead: the signature leaves the SDK only in the blob returned after it
                 // (a Pending row of its lane and nonce ends in the same write: OPL-0005 (a))
-                state::put_new(&sdk, &row, None).await?;
+                state::put_new(&sdk, &row, None, None).await?;
                 Ok(SignedOpBlob {
                     v: 1,
                     chain_uid: chain_profile.chain_uid.to_ascii_lowercase(),

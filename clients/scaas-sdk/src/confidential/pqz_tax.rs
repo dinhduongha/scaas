@@ -10,7 +10,7 @@
 //! Built for the tokens whose keys the registry checks (`PRECOMPILE`). A token of the off-chain verifier takes the payer's
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
-use super::tax_read::{build_read, Ask, Record};
+use super::tax_read::{build_read, Ask, Record, Slot};
 use crate::op::{dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, Source};
 use crate::tax::invoice::{fields, invoice_offer, invoice_payment};
 use crate::tax::invoice::{InvoiceChoice, InvoiceOffer, InvoicePayment, InvoiceToken, TaxInvoice};
@@ -30,6 +30,8 @@ use std::sync::Arc;
 type W = [u8; 32];
 const NAME: &str = "UAPqzPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
+/// Above the bytes of any payment's calldata: a proof of at most 98,304 beside its ciphertexts and envelopes.
+const CALLDATA: usize = 160 * 1024;
 /// The longest id a caller gives a payment.
 const PAYMENT_MAX: usize = 128;
 
@@ -159,35 +161,48 @@ fn salt32() -> Result<W, SdkError> {
 }
 
 /// Whether an operation of the taxed payment among the SDK's own rows says this payment, or its reference, is paid or on its
-/// way: `payId` of a sent message, or a statement salt built from the payment's record (`salts`). A row that may still land counts
-/// whatever a gateway said of it; one its simulation refused, never sent, is no try of the payment.
-fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, salts: &[String]) -> bool {
+/// way: `payId` of a sent message, or the payment's own name (`name`), whatever became of its record. A row that may still land
+/// counts whatever a gateway said of it, an imported one too; one its simulation refused, never sent, is no try of the payment.
+fn paid(rows: &[state::Row], chain: &str, token: &str, pay_id: &str, name: &str) -> bool {
     let zero = hex(&[0; 32]);
+    let own = |r: &state::Row| {
+        r.pays(name)
+            && (r.state == "landed"
+                || (r.may_land() && (r.state != "signed" || r.detail != "SimRefused")))
+    };
+    if rows.iter().any(own) {
+        return true;
+    }
     rows.iter()
         .filter(|r| r.entry == ENTRY && r.chain == chain && r.contract.eq_ignore_ascii_case(token))
         .filter(|r| match r.state.as_str() {
-            "landed" | "sent" => true,
+            "landed" | "sent" | "imported" => true,
             "signed" => !changed(r),
             _ => false,
         })
         .any(|r| {
             let arg = |k: &str| r.message.get("args").and_then(|a| a.get(k)?.as_str());
             arg("payId").is_some_and(|p| p == pay_id && p != zero)
-                || ((r.state != "signed" || r.detail != "SimRefused")
-                    && arg("salt").is_some_and(|s| salts.iter().any(|x| x == s)))
         })
 }
 
 /// The token's refusals that name a value of the build read as no longer the token's, or may stand for one: an auditor or its key
 /// replaced since is refused by name, another party's key as a statement the buyer did not sign, and so is a debit that landed in
 /// between.
-const CHANGED: [&str; 11] = [
+const CHANGED: [&str; 15] = [
     "AuthRejected()",
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
     "FeeFloorMismatch()",
     "ConfTaxClassRetired(uint8)",
     "ConfTaxClassUnknown(uint8)",
+    // the last live class retired
+    "ConfTaxNotConfigured()",
+    // a reorganisation removed a key the read saw
+    "AccountNotRegistered(bytes32)",
+    "PayEnvelopeNoKey(bytes32,uint64)",
+    // a party's new key is another party's
+    "KeyReused(bytes32)",
     "StaleKeyVersion(bytes32,uint64,uint64)",
     "AuditorForbidden()",
     "AuditorRequired()",
@@ -281,6 +296,9 @@ impl super::Confidential {
 /// Everything of a payment that is decided before its proof.
 struct Ready {
     record: Record,
+    /// the payment's name, and its operations as this build saw them
+    name: String,
+    past: state::Past,
     pay: Pay,
     reference: PayReference,
     /// `(salt, payNo)`
@@ -384,8 +402,10 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
             .collect::<Result<_, _>>()?,
         majority: r.read_agreed,
     };
-    let rows = state::rows(sdk).await?;
-    let record = match Record::load(sdk, &r.payment).await? {
+    // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
+    let (mut slot, held) = Slot::load(sdk, &r.payment).await?;
+    let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;
+    let record = match held {
         Some(mut k) => {
             if (k.read.chain.as_str(), k.read.token, k.read.payee) != (r.chain.as_str(), t, payee) {
                 // another payment's record under this id
@@ -394,7 +414,7 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
             if k.ask != ask {
                 // what a whole reread asks: this call's, never an earlier one's
                 k.ask = ask.clone();
-                k.keep(sdk, &r.payment).await?;
+                slot.keep(sdk, &k).await?;
             }
             let since = k.salts.get(k.answered..).unwrap_or_default();
             let refused = rows.iter().any(|row| {
@@ -415,7 +435,7 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         None => {
             let read = build_read(sdk, &r.chain, &r.token, &ask).await?;
             let k = Record::new(read, ask.clone());
-            k.keep(sdk, &r.payment).await?;
+            slot.keep(sdk, &k).await?;
             k
         }
     };
@@ -445,7 +465,9 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         Some(m) => meta_pay_id_v3(&meta_of(m)).map_err(|_| SdkError::Argument)?,
         None => [0; 32],
     };
-    if !r.paid_confirmed && paid(&rows, &r.chain, &hex(&t), &hex(&pay_id), &record.salts) {
+    let token = hex(&t);
+    let own = || paid(&rows, &r.chain, &token, &hex(&pay_id), &slot.name);
+    if !r.paid_confirmed && (past.landed() || own()) {
         return Err(SdkError::PayIdPaid);
     }
     let reference = match (meta, r.reference.seal) {
@@ -491,8 +513,11 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
         verdicts: 0,
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;
+    state::room(sdk, state::row_room(CALLDATA)).await?;
     Ok(Ready {
         record,
+        name: slot.name,
+        past,
         pay,
         reference,
         meta,
@@ -506,7 +531,9 @@ async fn before_proof(sdk: &Arc<Sdk>, r: &PqzTaxPayment) -> Result<Ready, SdkErr
 
 async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
     let Ready {
-        mut record,
+        record,
+        name,
+        past,
         pay,
         reference,
         meta,
@@ -581,16 +608,25 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
             Ok(p?)
         })
         .await?;
-    build(sdk, r, &mut record, pay, meta, proven, nonce, reads).await
+    build(
+        sdk,
+        r,
+        (record, name, past),
+        pay,
+        meta,
+        proven,
+        nonce,
+        reads,
+    )
 }
 
 /// The prepared operation of a proven payment: its named arguments, the buyer's statement with the terms it is checked against,
 /// and the review.
 #[allow(clippy::too_many_arguments)]
-async fn build(
+fn build(
     sdk: &Arc<Sdk>,
     r: PqzTaxPayment,
-    record: &mut Record,
+    (mut record, name, seen): (Record, String, state::Past),
     pay: Pay,
     meta: Option<(W, W)>,
     proven: ProvenTax,
@@ -687,6 +723,8 @@ async fn build(
     // the one route that signs this statement is the builder's own, over exactly the terms shown (PTX-0042)
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;
     record.salts.push(salt);
-    record.keep(sdk, &r.payment).await?;
+    let record = Some(record.value()?);
+    let paying = state::Paying { name, seen, record };
+    p.t.paying.set(paying).map_err(|_| SdkError::Internal)?;
     Ok(p)
 }
