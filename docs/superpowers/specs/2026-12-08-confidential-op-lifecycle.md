@@ -657,6 +657,33 @@ only if it is still in the store. Two Pending rows of one lane and nonce never e
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
 
+**Change (controller call, 2026-12-25; owner: no, the owner may override; SPECIFIED for PQZ, and for Zether until its
+L4 branch lands): a rebuild after a refusal the token names is an attempt of the same operation.**
+[ABS-0007](2026-12-24-auditor-by-sender.md#ABS-0007) has the sender read and prove again on the same nonce after the
+token refused the auditor it signed (that spec's §7 "SDK", §8 item 16), and the taxed payments build again a payment
+whose terms moved ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005),
+[PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) "Once per payment"). A rebuild that names the refused operation
+is another attempt of it, not another operation: a row of its own in that operation's group (OPL-0001's Change of
+2026-12-09, "the rows of one operation carry the same group id", so far used by the pools alone), so the hold above
+does not refuse it. Every other `prepare` on that lane and nonce stays refused. Its conditions, on both families: (1)
+**The payment stays, its terms may move.** Fixed: the chain, the contract, `from`, `batch`, the nonce, the payees,
+what each is owed before tax and fee, and `payId`. Free: the auditor's words (the auditor, on PQZ its key version, the
+check flag), the tax terms, the tax account and the tax amount, the fee, the relayer, the proof, the ciphertexts and
+`validUntil`; a changed amount the payer pays, relayer or tax account is shown and confirmed again before anything is
+signed. The fixed part is compared through a keyed tag kept in the local store with the refused row, never read back
+from a ciphertext, which would be a decryption; the tag's key is separated by domain and the tag is never sent. (2) It
+opens only after a refusal the token names for that operation that spent neither the nonce nor a counter: ABS-0007's
+three (`AuditorKeyMoved` is PQZ's alone), and those after which the taxed payments build again, each under its rule's
+own limits: on Zether ZTX-0005's refresh rule and its retries from the kept record (the names are
+[ZTX-0022](2026-12-22-zether-taxed-payment.md#ZTX-0022)'s, `StaleSendCounter` among them), on PQZ PTX-0043's
+([PTX-0009](2026-12-22-pqz-taxed-payment.md#PTX-0009)'s names). Zero sends lie in between; an answer that is pending,
+lost or unnamed opens nothing. (3) The earlier attempt stays followed in its own row and is never reported dead before
+its `validUntil` passed or the nonce is spent, and which attempt landed is read from the chain
+([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)): a spent nonce alone does not say one did, a cancelled nonce
+lands neither. (4) One rebuild is open at a time, and no verdict and no request of the earlier attempt is used for the
+new one. (a) stands and comes first: a Pending row that a verifier refused by one of these names has sent no signed
+byte, holds nothing and is removed by the next `submit`; it is no earlier attempt of this Change.
+
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
 `resume`, and asserts the requests made and the row's state. The built tests cover a row cut before its send and a
