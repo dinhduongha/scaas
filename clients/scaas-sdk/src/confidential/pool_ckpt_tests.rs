@@ -958,8 +958,8 @@ async fn replaced_item_stands_until_the_publication() {
         let items = || async { stored(&at).await.unwrap().items };
         let before = items().await;
         let texts = || async {
-            let l = get(&s, "main", &scope, &line).await.unwrap().unwrap();
-            (l, get(&s, "main", &scope, e).await.unwrap().unwrap())
+            let l = get(&s, "main", &scope, &line).await.unwrap();
+            (l, get(&s, "main", &scope, e).await.unwrap())
         };
         let was = texts().await;
         let commit_on = |base, t: &str| {
@@ -986,7 +986,10 @@ async fn replaced_item_stands_until_the_publication() {
             continue;
         }
         commit_on(base, "b").await.unwrap();
-        assert_eq!(texts().await, ("line b".into(), "entry b".into()));
+        assert_eq!(
+            texts().await,
+            (Some("line b".into()), Some("entry b".into()))
+        );
         for i in before.values() {
             assert!(
                 f.get(i.clone(), String::new()).await.unwrap().is_none(),
@@ -1001,7 +1004,7 @@ async fn replaced_item_stands_until_the_publication() {
         );
         assert_eq!(
             texts().await,
-            ("line b".into(), "entry b".into()),
+            (Some("line b".into()), Some("entry b".into())),
             "the winner's"
         );
         assert_eq!(f.entries.load(Ordering::SeqCst), 0, "a loser wrote");
