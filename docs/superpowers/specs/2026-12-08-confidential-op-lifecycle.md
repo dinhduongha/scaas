@@ -518,11 +518,12 @@ does not refuse it. Every other `prepare` on that lane and nonce stays refused. 
 what each is owed before tax and fee, and `payId`. Free: the auditor's words (the auditor, on PQZ its key version, the
 check flag), the tax terms, the tax account and the tax amount, the fee, the relayer, the proof, the ciphertexts and
 `validUntil`; a changed amount the payer pays, relayer or tax account is shown and confirmed again before anything is
-signed. The fixed part is compared through a keyed tag kept in the local store with the refused row, never read back
-from a ciphertext, which would be a decryption; the tag's key is separated by domain and the tag is never sent. (2) It
-opens only after a refusal the token names for that operation that spent neither the nonce nor a counter: ABS-0007's
-three (`AuditorKeyMoved` is PQZ's alone), and those after which the taxed payments build again, each under its rule's
-own limits: on Zether ZTX-0005's refresh rule and its retries from the kept record (the names are
+signed. The fixed part is compared through a keyed tag that stands in each attempt's own row under a fresh random
+prefix, so that two tags of one payment show no tie (controller call 2026-12-26); it is never read back from a
+ciphertext, which would be a decryption; the tag's key is separated by domain and the tag is never sent. (2) It opens
+only after a refusal the token names for that operation that spent neither the nonce nor a counter: ABS-0007's three
+(`AuditorKeyMoved` is PQZ's alone), and those after which the taxed payments build again, each under its rule's own
+limits: on Zether ZTX-0005's refresh rule and its retries from the kept record (the names are
 [ZTX-0022](2026-12-22-zether-taxed-payment.md#ZTX-0022)'s, `StaleSendCounter` among them), on PQZ PTX-0043's
 ([PTX-0009](2026-12-22-pqz-taxed-payment.md#PTX-0009)'s names). Zero sends lie in between; an answer that is pending,
 lost or unnamed opens nothing. (3) The earlier attempt stays followed in its own row and is never reported dead before
