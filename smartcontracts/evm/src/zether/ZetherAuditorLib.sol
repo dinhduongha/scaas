@@ -94,7 +94,7 @@ library ZetherAuditorLib {
         bytes32 a = _uaOfKey(key);
         ZetherLib.ListedAuditor storage l = s.listedAuditors[a];
         if (l.enabled) revert IConfidentialToken.AuditorAlreadyListed(a);
-        _requirePop(s.p, key, pop, AuditorRules.listConsentDigest(_domain(chainUid_), a, chainUid_));
+        _requirePop(s.p, key, pop, AuditorRules.listConsentDigest(_domain(chainUid_), a, 0, chainUid_));
         l.key = key;
         emit IConfidentialToken.AuditorEnrolled(a, _enable(l));
     }

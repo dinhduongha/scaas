@@ -428,7 +428,8 @@ interface IPqzToken is IConfidentialToken {
     // The token's auditor list and its assignments (ABS-0003 to ABS-0006): a holder of bit 32, its chain word, one use a call.
     /// @notice `auditor` joins the list after the same delay as `setAuditorUA`, or comes back with a new consent. `consent` is its
     ///         signature (purpose `PURPOSE_AUDITOR_CONSENT`) over the typed `AuditorListConsent(address token,bytes32
-    ///         auditor,bytes32 chainUid)` of this token; its key as at `setAuditorUA`, no other auditor's (`KeyReused`).
+    ///         auditor,uint64 keyVersion,bytes32 chainUid)` of this token, `keyVersion` its current one; its key as at
+    ///         `setAuditorUA`, no other auditor's (`KeyReused`).
     function enrolAuditorUA(bytes32 auditor, IUARegistry.UASig calldata consent, bytes32 chainUid_) external;
     /// @notice A disabled entry back on the list after the delay, its key unchanged (`AuditorConsentRequired`).
     function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;

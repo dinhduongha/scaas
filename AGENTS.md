@@ -224,8 +224,10 @@ Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with i
 - A fresh worktree takes `vendor/` by `scripts/vendor.sh link <main checkout> core kat research`, then `check`: each package
   whose pin equals the main checkout's becomes a link to it, any other (a branch that moves a pin) a real copy here; `check`
   reads through the links, `install` never writes through one. Every crate over `ua-rs` and forge need it
-  (`smartcontracts/evm/lib/<name>` are links `install` / `link` write). The other git-ignored inputs stay real directories,
-  never a symlink into another checkout: `clients/clientkeys/node_modules`, `smartcontracts/algorand/out`.
+  (`smartcontracts/evm/lib/<name>` are links `install` / `link` write). `link` also copies the
+  main checkout's `smartcontracts/algorand/out` when it matches this branch's `artifacts.json` (the node's Algorand tests read
+  it; else `smartcontracts/scripts/build.sh algorand`). The other git-ignored inputs stay real directories, never a symlink into
+  another checkout: `clients/clientkeys/node_modules`, `smartcontracts/algorand/out`.
 
 ## Traps
 

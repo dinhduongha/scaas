@@ -52,7 +52,7 @@ fn committed_rows_are_current_and_verify() {
         let t = zether_prover::api::call(
             "typedDigest",
             &serde_json::json!({"op": "AuditorListConsent", "chainId": r["chainId"], "chainUid": r["chainUid"],
-                "token": r["token"], "message": {"token": r["token"], "auditor": r["auditor"], "chainUid": r["chainUid"]}})
+                "token": r["token"], "message": {"token": r["token"], "auditor": r["auditor"], "keyVersion": r["keyVersion"], "chainUid": r["chainUid"]}})
             .to_string(),
         )
         .unwrap();

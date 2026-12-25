@@ -86,7 +86,7 @@ const PLAN = {
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
   AuditorConsent: "0x74198684…7494ca32",
   // ABS-0006: an auditor's consent to a token's list, AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
-  AuditorListConsent: "0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03",
+  AuditorListConsent: "0x30c4858d0ba5000573165e457adb06088ff5df50a1141fea10cb642b2f2fe681",
   // ZAP-0017 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
   ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
   // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, PqzPoolTyped.DEPOSIT_HIDDEN_TYPEHASH (pqz-pool/typed.json)
@@ -364,6 +364,12 @@ test("hashTypedData(td) == row.digest; the builder rebuilds the wallet's JSON; t
       assert.equal(hex(rec.recoverPublicKey(digest).toBytes(false)), hex(pub), `${name} ${kind}`);
     }
   }
+});
+
+test("AuditorListConsent: Zether signs key version 0, PQZ the auditor's own (ABS-0006)", () => {
+  const { zether: z, pqz } = V.ops.AuditorListConsent.domains;
+  assert.equal(z.message.keyVersion, "0");
+  assert.notEqual(pqz.message.keyVersion, "0");
 });
 
 test("ZetherPoolPayWithTaxCtx: the second row, no envelope, differs from the first in its versions and envHash alone", () => {
