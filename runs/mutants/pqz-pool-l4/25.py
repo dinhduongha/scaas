@@ -92,8 +92,8 @@ TASKS["25"] = [
     _t25(
         "carrier-signed-form-of-a-pool-entry",
         _C,
-        'if r.signed_form.is_some() && renewal(entry)? != Renewal::Own("pqzAuth") {',
-        "if r.signed_form.is_some() && renewal(entry).is_err() {",
+        'if r.signed_form.is_some() && class(entry)? != Renewal::Own("pqzAuth") {',
+        "if r.signed_form.is_some() && class(entry).is_err() {",
         "carrier_recomputes_the_id",
     ),
     _t25(
