@@ -668,9 +668,13 @@ later change with no key. So the caller's index (which stored item holds which n
 [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of this day (a)) is sealed by `ua-rs` too, on the spend
 handle: the record form above with the spend handle's record key and record type 10 in the associated data, under the
 pool's scope or the UA's. Type 10 has its own two calls (`seal_index`, `open_index`), which return and take the plaintext as
-a record call does; no record call seals or opens it, and the index calls open no record of types 1 to 9. Its length bound
-is its own, 11 MiB of plaintext, so that the sealed text fits one item of the caller's store: a longer one is `Argument`
-before any seal. An index of another wallet, UA, pool or scope, or one changed, is `Aead`; another shape is `Argument`.
+a record call does; no record call seals or opens it, and the index calls open no record of types 1 to 9. Type 10 seals
+each piece of that index: its own record, its head, and each range of names that the caller rests in an item of its own
+(ZAP-0078's Change, "The index in ranges"; no call, byte or vector of `ua-rs` moves). `ua-rs` does not tell one piece from
+another: the caller puts each piece's item name in its plaintext and compares it at the open. The length bound is type
+10's own, 11 MiB of plaintext, so that the sealed text fits one item of the caller's store: a longer one is `Argument`
+before any seal. It bounds each sealed piece, not the count of names an index holds over its pieces. An index of another
+wallet, UA, pool or scope, or one changed, is `Aead`; another shape is `Argument`.
 **The two names found without an index** (the index's item and its head's): `store_name(of)` returns 16 bytes,
 `HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-ZAP-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, L = 16)`, `of` the
 caller's bytes (which item, of which scope). The same seed derives them again after a restore; without the seed they tell
