@@ -539,6 +539,27 @@ async fn hidden_set_wrong_passphrase_is_another_set() {
     );
 }
 
+/// Spec §6.5 (`lock` takes a `SessionSet`'s id): a hidden set locked by its own id alone, once; the other hidden set and the
+/// seed stay open until the seed's lock.
+#[tokio::test]
+async fn hidden_set_is_locked_by_its_own_id() {
+    let (s, _) = sdk().await;
+    let id = import(&s, "Main", REPO).await.unwrap();
+    let v = s.vault();
+    let open = |h: &'static str| v.open_hidden(id.clone(), Unlock::Passphrase(sec(PASS)), sec(h));
+    let (a, _b) = (open("one").await.unwrap(), open("two").await.unwrap());
+    let ev = s.subscribe();
+    let gone = Some(Event::HiddenOpsAbandoned { count: 0 });
+    assert_eq!(v.lock(a.id.clone()).await, Vec::<String>::new());
+    assert_eq!(ev.next(1000).await, gone, "the set is locked");
+    assert!(v.seed(id.clone()).await.unwrap().unlocked, "not its seed");
+    v.lock(a.id).await;
+    assert_eq!(ev.next(200).await, None, "locked once");
+    v.lock(id.clone()).await;
+    assert_eq!(ev.next(1000).await, gone, "the other set was open");
+    assert_eq!(ev.next(1000).await, Some(Event::SeedLocked { seed: id }));
+}
+
 #[tokio::test]
 async fn vault_never_formatted() {
     // nothing in the SDK logs yet: no `tracing` call, so no `Vault` can reach a log line; a `{:?}` of a vault would need one

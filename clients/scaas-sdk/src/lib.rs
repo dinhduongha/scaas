@@ -373,6 +373,7 @@ pub struct Sdk {
     #[cfg(feature = "zether-anon")]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
     /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
+    #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
     pub(crate) session_ops: Mutex<Vec<op::state::Row>>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
@@ -794,6 +795,7 @@ impl Sdk {
             pool_opened: Mutex::default(),
             #[cfg(feature = "zether-anon")]
             receives: Mutex::default(),
+            #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
             session_ops: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]

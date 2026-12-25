@@ -443,8 +443,8 @@ pub(crate) struct Checkpoint {
     pub account: bool,
     /// `family:version:kemPkHash` -> the delivery prefix processed under that key
     pub coverage: BTreeMap<String, u64>,
-    /// the delivery records tried, as a chain (ARCH-POS-0031): after how many of them -> its value there, at every
-    /// [`super::pool_read::RUN`]-th and at each prefix `coverage` names, so a changed record is told within a run of it
+    /// the delivery records tried, as a chain (ARCH-POS-0031): after how many of them -> its value there, at the last of them
+    /// and at each prefix `coverage` names: as many as the versions, never as the records
     pub evidence: BTreeMap<u64, String>,
     /// `family:version:kemPkHash` of the listed versions whose key is not this handle's (another seed's of a group UA)
     pub skipped: BTreeSet<String>,

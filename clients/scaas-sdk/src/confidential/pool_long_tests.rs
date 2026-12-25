@@ -483,12 +483,30 @@ async fn records_behind_the_checkpoint_come_in_runs() {
         }
         assert_eq!(d.evidence, c.evidence);
         let at: Vec<u64> = c.evidence.keys().copied().collect();
-        assert_eq!(at, [RUN, c.delivery], "one value a run, one at the end");
+        assert_eq!(at, [c.delivery], "one value a covered prefix, however long");
         // the deposits read again behind the cursor are kept once
         let all: Vec<Name> = w.names().await.into_iter().collect();
         let k = kept_pages(&w.s, &w.set, &w.scope(), &all, [d.next, d.spend, d.deposit]).await;
         assert!(k.unwrap().is_some(), "the kept pages' counts");
     }
+}
+
+/// ARCH-POS-0031 over more leaves than a run: a record of the first run whose bytes changed is told by the evidence at the end
+/// of the prefix, runs later, and still before any run's trial is skipped: its note is found.
+#[tokio::test(flavor = "multi_thread")]
+async fn bytes_changed_in_an_earlier_run_are_tried_again() {
+    let w = long("import_lines", "unspent", RUN + 60).await;
+    crowd(&w, 10, RUN + 60);
+    let (ptr, root, _) = delivery(&w, 0);
+    assert!(root < RUN);
+    let genuine = w.c.lock().unwrap().code[&ptr].clone();
+    lost(&w, 0);
+    let there = |n: &[ZetherAnonNote]| n.iter().any(|n| n.root == root);
+    assert!(!there(&w.scan().await.notes), "missed");
+    w.c.lock().unwrap().code.insert(ptr, genuine);
+    published(&w.s, &w.c, &w.r, &[1, 2]);
+    advance(&w.c, 4);
+    assert!(there(&w.scan().await.notes), "not tried again");
 }
 
 /// An opening of a note whose leaf the second run holds, imported by a wallet's first read of the pool: taken in that run.

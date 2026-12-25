@@ -791,6 +791,19 @@ async fn another_request_consumes_at_the_finalized_block() {
 /// call is done, and the next look offers no second publication and drops the record.
 #[tokio::test(flavor = "multi_thread")]
 async fn finished_call_is_not_offered_again_after_a_stop() {
+    stopped(|_| ()).await;
+}
+
+/// The same stop, its write's row never made: a landed row of that name of another UA or another chain ends nothing, and the
+/// step is offered again.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_accounts_row_ends_no_owed_call() {
+    stopped(|r| r.from = hex(&[9; 32])).await;
+    stopped(|r| r.chain = "other".into()).await;
+}
+
+/// A call stopped after its last write's row, `edit` made to that row; edited, the row is landed and another's.
+async fn stopped(edit: impl Fn(&mut crate::op::state::Row)) {
     let t = R::new().await;
     let api = t.api();
     t.lists(&t.c, &[1]);
@@ -824,6 +837,19 @@ async fn finished_call_is_not_offered_again_after_a_stop() {
         *now = held;
     }
     assert_eq!(t.owed().await.len(), 1, "stopped before its removal");
+    let rows = crate::op::state::rows(&t.s).await.unwrap();
+    let was = rows.iter().find(|r| r.batch.starts_with("paymentRequest"));
+    let was = was.unwrap().clone();
+    let mut row = was.clone();
+    edit(&mut row);
+    if (&row.from, &row.chain) != (&was.from, &was.chain) {
+        (row.state, row.landed) = ("landed".into(), Some((1, hex(&[1; 32]))));
+        crate::op::state::put(&t.s, &row).await.unwrap();
+        let again = api.zether_anon_receive_next(t.req(1), group).await;
+        assert!(again.unwrap().is_some(), "ended by another's row");
+        assert_eq!(t.owed().await.len(), 1);
+        return;
+    }
     // landed
     let me_req = t.req(7);
     let me = Me::of(&t.s, &me_req).await.unwrap();
