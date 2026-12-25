@@ -36633,6 +36633,13 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class NoFreeRelayer(message: String) : SdkException(message)
         
     /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+        class PoolIndexRefused(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -36781,8 +36788,9 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             124 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
             125 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
             126 -> SdkException.NoFreeRelayer(FfiConverterString.read(buf))
-            127 -> SdkException.Ua(FfiConverterString.read(buf))
-            128 -> SdkException.Rpc(FfiConverterString.read(buf))
+            127 -> SdkException.PoolIndexRefused(FfiConverterString.read(buf))
+            128 -> SdkException.Ua(FfiConverterString.read(buf))
+            129 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -37298,12 +37306,16 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(126)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.PoolIndexRefused -> {
                 buf.putInt(127)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.Ua -> {
                 buf.putInt(128)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(129)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

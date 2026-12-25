@@ -114,7 +114,7 @@ abstract class Vault implements RustOpaqueInterface {
   Future<bool> keystoreRollback();
 
   /// Locks the seed (and its hidden sets): every handle revoked, new calls refused at once; the hidden sets' operations not yet
-  /// terminal come back (none are followed in memory before plan T10).
+  /// terminal come back (a pool withdraw's; a sent one may still land).
   Future<List<String>> lock({required String seed});
 
   /// Locks every seed: each seed with an open main set or a hidden set (one `lock` each), so a hidden set opened on a locked

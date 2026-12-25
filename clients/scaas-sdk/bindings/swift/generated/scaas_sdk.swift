@@ -32814,6 +32814,13 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case NoFreeRelayer(message: String)
     
     /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+    case PoolIndexRefused(message: String)
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     case Ua(message: String)
@@ -33356,11 +33363,15 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 127: return .Ua(
+        case 127: return .PoolIndexRefused(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 128: return .Rpc(
+        case 128: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 129: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -33627,10 +33638,12 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(125))
         case .NoFreeRelayer(_ /* message is ignored*/):
             writeInt(&buf, Int32(126))
-        case .Ua(_ /* message is ignored*/):
+        case .PoolIndexRefused(_ /* message is ignored*/):
             writeInt(&buf, Int32(127))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(128))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(129))
 
         
         }

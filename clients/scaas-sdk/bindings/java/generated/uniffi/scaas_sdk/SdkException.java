@@ -939,6 +939,17 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+    public static class PoolIndexRefused extends SdkException {
+      public PoolIndexRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {

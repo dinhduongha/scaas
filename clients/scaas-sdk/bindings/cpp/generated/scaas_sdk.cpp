@@ -21797,9 +21797,12 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::NoFreeRelayer>(FfiConverterString::read(stream));
     
     case 127:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PoolIndexRefused>(FfiConverterString::read(stream));
     
     case 128:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 129:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

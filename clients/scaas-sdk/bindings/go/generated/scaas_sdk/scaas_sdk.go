@@ -33903,6 +33903,7 @@ var ErrSdkErrorRegistryReleaseUnsupported = fmt.Errorf("SdkErrorRegistryReleaseU
 var ErrSdkErrorViewKeyCheckUnconfirmed = fmt.Errorf("SdkErrorViewKeyCheckUnconfirmed")
 var ErrSdkErrorAnonRecipientKeyMismatch = fmt.Errorf("SdkErrorAnonRecipientKeyMismatch")
 var ErrSdkErrorNoFreeRelayer = fmt.Errorf("SdkErrorNoFreeRelayer")
+var ErrSdkErrorPoolIndexRefused = fmt.Errorf("SdkErrorPoolIndexRefused")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -36447,6 +36448,31 @@ func (self SdkErrorNoFreeRelayer) Is(target error) bool {
 	return target == ErrSdkErrorNoFreeRelayer
 }
 
+// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+// confirmation of the dedications the UA's
+type SdkErrorPoolIndexRefused struct {
+	message string
+}
+
+// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+// confirmation of the dedications the UA's
+func NewSdkErrorPoolIndexRefused() *SdkError {
+	return &SdkError{err: &SdkErrorPoolIndexRefused{}}
+}
+
+func (e SdkErrorPoolIndexRefused) destroy() {
+}
+
+func (err SdkErrorPoolIndexRefused) Error() string {
+	return fmt.Sprintf("PoolIndexRefused: %s", err.message)
+}
+
+func (self SdkErrorPoolIndexRefused) Is(target error) bool {
+	return target == ErrSdkErrorPoolIndexRefused
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -36763,8 +36789,10 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 126:
 		return &SdkError{&SdkErrorNoFreeRelayer{message}}
 	case 127:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorPoolIndexRefused{message}}
 	case 128:
+		return &SdkError{&SdkErrorUa{message}}
+	case 129:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -37026,10 +37054,12 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 125)
 	case *SdkErrorNoFreeRelayer:
 		writeInt32(writer, 126)
-	case *SdkErrorUa:
+	case *SdkErrorPoolIndexRefused:
 		writeInt32(writer, 127)
-	case *SdkErrorRpc:
+	case *SdkErrorUa:
 		writeInt32(writer, 128)
+	case *SdkErrorRpc:
+		writeInt32(writer, 129)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -37291,6 +37321,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorAnonRecipientKeyMismatch:
 		variantValue.destroy()
 	case SdkErrorNoFreeRelayer:
+		variantValue.destroy()
+	case SdkErrorPoolIndexRefused:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()

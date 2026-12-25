@@ -40906,6 +40906,15 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+    /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+    /// confirmation of the dedications the UA's
+    /// </summary>
+    public class PoolIndexRefused: SdkException {
+        public PoolIndexRefused(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -41053,8 +41062,9 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 124: return new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
             case 125: return new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.Read(stream));
             case 126: return new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.Read(stream));
-            case 127: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 128: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 127: return new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 128: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 129: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -41444,11 +41454,14 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.NoFreeRelayer:
                 stream.WriteInt(126);
                 break;
-            case SdkException.Ua:
+            case SdkException.PoolIndexRefused:
                 stream.WriteInt(127);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(128);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(129);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));

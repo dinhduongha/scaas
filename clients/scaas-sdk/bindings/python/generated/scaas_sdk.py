@@ -14879,6 +14879,15 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.NoFreeRelayer({})".format(repr(str(self)))
     _UniffiTempSdkError.NoFreeRelayer = NoFreeRelayer # type: ignore
+    class PoolIndexRefused(_UniffiTempSdkError):
+        """
+        ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+        store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+        confirmation of the dedications the UA's
+"""
+        def __repr__(self):
+            return "SdkError.PoolIndexRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.PoolIndexRefused = PoolIndexRefused # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -15407,10 +15416,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 127:
-            return SdkError.Ua(
+            return SdkError.PoolIndexRefused(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 128:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 129:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -15669,6 +15682,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.AnonRecipientKeyMismatch):
             return
         if isinstance(value, SdkError.NoFreeRelayer):
+            return
+        if isinstance(value, SdkError.PoolIndexRefused):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -15929,10 +15944,12 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(125)
         if isinstance(value, SdkError.NoFreeRelayer):
             buf.write_i32(126)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.PoolIndexRefused):
             buf.write_i32(127)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(128)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(129)
 
 
 class SeedBackupProtocol(typing.Protocol):
