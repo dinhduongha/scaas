@@ -655,8 +655,8 @@ payment KEM version, which is per UA (ZAP-0054). A taxed payment from the balanc
 payer keeps of it ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s kept record, the payment's
 reference among it, whose salt and `payNo` are the payee's alone) is record type 2 under the UA's scope, the type a
 note's payment has under its pool's; it is sealed as the pool's records are, and the SDK stores it in `sdk.state`
-beside the payment's operations, where the payer's UA, the statement salts of those operations and a hash of the
-caller's id stay in clear to find it.
+beside the payment's operations, under the payment's keyed name
+([OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010)), the caller's id inside the seal.
 The type encoding is the plan's. The record call returns the plaintext to the SDK, which a
 kept entry's never does, and the two forms never cross: each of these is one refusal (`Aead` or `Argument`),
 nothing returned: a kept entry handed to the record call, a record handed to a pool call as an entry, a record of

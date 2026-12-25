@@ -34,7 +34,7 @@ the core L0 audit found about ten P2 faults in the transitions between those rul
    rule);
 2. adds the rules the machine lacked (§6, ids `OPL-n`): OPL-0002 to OPL-0009 are BUILT for the token debits
    ([scaas-sdk.md](../../clients/scaas-sdk.md#CLI-SDK-0010)) but for the wasm32 pause of OPL-0007; OPL-0001, the state
-   Committed and the pools' classes are SPECIFIED.
+   Committed, the pools' classes and OPL-0010 are SPECIFIED.
 
 **Rule ids.** `OPL-n`, local to this spec. When built, each moves into
 [scaas-sdk.md](../../clients/scaas-sdk.md) under a `CLI-SDK` id with its `docs/decisions/<ID>.md` entry.
@@ -578,6 +578,96 @@ no signed byte ever left, `drop_unsent` then refuses it, and a `resend` sends it
 first device dropped it. Each of those steps needs the holder's word on the second device, so nothing is sent
 unattended; the fault is that the row's state there is false.
 
+<a id="OPL-0010"></a>**OPL-0010 — A taxed payment is bound by its rows; its kept record is no evidence** (controller
+call 2026-12-26; owner: no, the owner may override; SPECIFIED; both families: the Zether balance and pool routes, the
+PQZ balance route, and the PQZ pool's with its build). The record a wallet keeps of a taxed payment
+([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005), [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) "Once per
+payment") saves a read and holds what the person confirmed. It can be lost, dropped or written by two calls at once, so
+it never says whether a payment was made: the payment's operation rows say it, and after a row is pruned its stub.
+**Guarantee:** under one seed a caller's payment id is paid at most once, and never from a build the person did not
+confirm, across retries, restarts, routes, accounts, calls made at the same time and other processes on the same store,
+within the limits stated at the end. Zether ≠ PQZ: a Zether payment and a PQZ payment of one id are two payments, each
+under its family's name.
+
+1. **One keyed name for an id.** The wallet names a payment by a keyed name of the caller's id: the family's keyed store
+   name ([ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s form, on PQZ
+   [PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s), under a key of the seed alone and with an input kind of
+   its own. So it is equal for the balance and the pool route and for every account, chain and token of the seed, it
+   differs under another seed, and no id gives the name of another stored item. Without the seed it tells nothing of the
+   id, which may be the seller's number. Every row of a taxed payment carries the name, a public field as the group id
+   is (§3); the record is kept under it; the stub holds it. Neither the id nor an unkeyed hash of it stands in a row, in
+   a record's name or in a stub. The sealed record names the caller's id inside the seal, on both routes, so a record
+   moved under another name is no record of that payment.
+2. **The rows decide, at the review and at the prepare.** Of the rows and the stub of the name: (a) *one landed* (a row
+   Ended `landed`, or a stub that says so): the payment is made. Zether answers `PaymentLanded`; PQZ answers `PayIdPaid`
+   until the person confirms, as it does today for a payment that is paid or on its way. (b) *One may still land* (a row
+   past its commitment point and not Ended, an `imported` one included; a Pending row has sent no signed byte and binds
+   nothing, OPL-0005 (a)): only a further attempt of that payment is built. From a balance that is its rebuild on that
+   row's lane and nonce, under [OPL-0005](#OPL-0005)'s Change; from the pool, a build that spends the same note, the
+   rows' nullifier compared. The other route, another account and another note are refused, `LaneCommitted`. Its
+   reference is fixed: a review that names another one is refused by name and writes nothing, so the kept reference of a
+   payment that may land is never replaced. **Only the chain ends an attempt**
+   ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)), on both routes: a refusal that a gateway, a relayer or a
+   simulation reports ends no row and no payment, whatever it names, because the signed job may be kept and landed
+   later. Such a refusal can make a read (ZTX-0005) and, on a balance, open a rebuild (OPL-0005's Change); a refusal
+   that stands after a new read (`TaxRefusalStands`) stops the retries of those values and frees nothing. Until the
+   chain decided that the attempt cannot land, a further attempt keeps the same nonce (balance) or the same note (pool).
+   (c) *All ended, none landed:* what follows is what the rows' ends say (OPL-0005's Change, condition (3)). A stub
+   alone does not tell an attempt that expired from a nonce that was spent: on it a balance answers `PaymentNonceSpent`
+   and builds nothing, and the pool may build.
+3. **Nothing is written at the prepare; every write compares.** A `prepare` writes no row, record or stub. The `submit`
+   that writes the row (§4, step 7) writes it only if the rows and the stub of the name are exactly those the `prepare`
+   read, else `PreparedStale`, with nothing written and nothing sent. The balance route's record, as the build took it,
+   goes in that same write. The pool route's record is put in the pool's store just before it; a stop between the two
+   leaves a record that no row names, and it binds nothing. Every other write of a record (a review's, a new read's), on
+   both routes, is made only if the stored record is the one the call loaded, else `PreparedStale` with nothing written.
+   Each compare and its write are one operation under the store's lock: it holds between two calls, across a restart and
+   between two processes on the same store.
+4. **What is kept.** A taxed row is pruned only after the chain decided it
+   ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018): it landed, or it can never land) and its retention time
+   passed; a row the chain has not decided, or whose end could not be read, is never pruned, whatever its age. A pruned
+   row leaves its stub for good: the name and whether the payment landed, nothing else. The record of a payment with a
+   row that may still land is never dropped; any other record may be, at the cost of one read (5). The bound is the
+   state item's own size: a store that cannot take what a payment will write refuses by name before anything is proven,
+   nothing is dropped to make room, and a write that fails sends nothing.
+5. **A lost record** (one that does not open, was moved or was dropped). It is read again and the person confirms it, as
+   ZTX-0005's refresh rule and PTX-0043 say, and the review says that the record was lost. The rows still bind the
+   payment (2). What the lost record held of an attempt is gone with it, the reference's salt and the statement of a
+   refused proof among it: an attempt that may still land is waited for, and no rebuild of it is made from a balance.
+6. **The review checks the invoice itself.** A payment by invoice takes the invoice as it was issued, the seller's
+   signature with it or none, and the review verifies it before any read
+   ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015), ZTX-0003: `QrSignatureInvalid` and nothing built; an unsigned
+   one is shown as unsigned). No field a caller hands over says that a signature is valid, and the invoice a seller's
+   own call returns claims no check.
+
+**Limits, stated.** (i) The whole of `sdk.state` lost: the rows and the stubs are gone. A pool payment keeps its record
+in the pool's store, which still names its note; a balance payment has nothing left, and a retry of its id is a new
+payment. (ii) The same id under another seed has another name: nothing ties the two. (iii) A hidden set writes nothing
+about itself ([ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)): its rows, records and stubs last for its
+session, its attempts in flight are listed at its lock, and after the lock nothing binds its ids.
+
+**Tests** (on each route of each family the property covers; each with its positive control, and §7's rows shown red
+once). `taxpay_two_prepares_one_payment`: two prepares of one id, both confirmed, the second `submit` is `PreparedStale`
+with zero sends; the same for two first attempts on two `batch` values, for a review that ends after a `submit`, and
+with two SDK instances on one store. `taxpay_retry_after_prune`: a landed payment whose row passed its retention answers
+`PaymentLanded` (PQZ: `PayIdPaid`) from its stub, also after more records were kept than the store holds; a row not
+decided, and one whose read failed, are still there at any age; a stub that says not landed gives `PaymentNonceSpent`
+from a balance and a build from the pool. `taxpay_lost_record_rows_bind`: the record deleted, changed in one byte and
+exchanged with another payment's, each with an attempt sent: from a balance `LaneCommitted` while it may land and
+`PaymentLanded` once it landed, never a build on another nonce; from the pool another note refused and the same note
+built; the review says the record was lost. `taxpay_reference_fixed`: with an attempt refused by name, a review of
+another number is refused and the stored record is byte-equal after it; the first number given again, the rebuild opens,
+across a restart. `taxpay_one_id_one_route`: while a balance attempt may land, the pool's review of the id and another
+account's are `LaneCommitted`, and the reverse. `taxpay_name_keyed`: no row, record name or stub holds the id or its
+hash (a clear write as control); the name is equal on both routes and after a restore from the seed, and differs under
+another seed. `taxpay_full_store`: at the store's bound a payment is refused by name with zero proofs and zero sends,
+and no row, record or stub was dropped. `taxpay_hidden_set_writes_nothing`: a hidden set's taxed payment leaves no name,
+record or stub in the store. `taxpay_reported_refusal_ends_nothing`: a gateway that keeps a valid job answers a refusal
+for it, by its job's reason and by the caller's report; the new read changes nothing and the refusal stands; the row is
+not Ended, a build from another note (pool) and one on another nonce (balance) are refused, and once the gateway lands
+the job the id answers `PaymentLanded`. `taxpay_invoice_checked_by_review`: an invoice with `to` changed and a caller's
+word that it is valid is `QrSignatureInvalid` before any read.
+
 ## 7. Tests that can fail
 
 Each new test of §6 is shown red once through `scripts/mutant_guard.py`
@@ -598,6 +688,12 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
 | a `resume` holding a Pending row writes or sends it after a `submit` or a `drop_unsent` removed it | OPL-0005 (a) |
 | an `at-request` row is written Pending at step 7 | OPL-0005 (b), OPL-0006: `drop_unsent` removes it |
 | an export keeps a Pending row | OPL-0009 |
+| the `submit` of a taxed payment writes its row without comparing the rows of the payment's name | OPL-0010: two prepares of one id both land |
+| a taxed row is pruned without a stub, or before the chain decided it | OPL-0010: a retry after the retention time pays again |
+| a record that does not open is read as a payment never built | OPL-0010: a retry is built from another note, or on another nonce |
+| a review that names another reference writes it over the kept one | OPL-0010: the first payment's rebuild is refused |
+| a payment's name is its id, or an unkeyed hash of it | OPL-0010: the id is found in `sdk.state` by trying |
+| a refusal that a gateway reports ends the row, or frees its note or its nonce | OPL-0010: the kept job lands beside a second attempt |
 | `resume` records nothing for a Ready row whose new verdict request is refused | OPL-0008 |
 
 ## 8. Out of scope

@@ -310,7 +310,9 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   before the first build, and PTX-0043's one-block read is the rule for it. The wallet keeps its whole answer
   with the pending operation in its sealed store (on this route a sealed record in `sdk.state`,
   [ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s record form under the UA's scope; on the pool route
-  in the pool's store). **What the kept record contains** (the one list; both routes
+  in the pool's store), under the payment's keyed name; what the record and the payment's rows guarantee is
+  [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010). **What the kept record contains** (the one list;
+  both routes
   and every layer cite it, and part 2 adds its deposit data to it, §6.2 there): the read block; the seller and
   its tax account; the auditor's mode, epoch and key; each leg's Zether key; **each fee payee the read covered,
   with its key**: the hidden-fee UA of the relayer the first build goes through and of every other relayer the
@@ -328,24 +330,25 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      reports it: `TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`; a class no longer live
      (PTX-0012's names); `PayEnvelopeNoKey` or `AccountNotRegistered` for a party of the record (a
      reorganisation removed what the read saw); `AuditorKeyAsParty` (the auditor key was replaced by a party's;
-     nothing is proven again while a party holds it); **a verifier's refusal of a proof that the wallet's own
+     nothing is proven again while a party holds it); `AuditorNotListed` and `AuditorNotAssigned`
+     ([ABS-0007](2026-12-24-auditor-by-sender.md#ABS-0007)), for which the new read is compared in the auditor
+     that the payment's check flag resolves to, as well as in the listed auditors: an assignment moved to
+     another listed auditor is a changed value, shown and confirmed, and no refusal that stands (controller
+     call 2026-12-26; review row E-4; test: under flags 1 and 2 an own and a group auditor moved to another
+     listed one, the review shows the change and the rebuild opens, flag 0 the control); **a verifier's refusal
+     of a proof that the wallet's own
      reference verifier accepts against the record and its own current account or note**: `ProofRejected` on
      this route, and on the pool route the refusal of whichever check takes the auditor key first
      (`BadAuditorLink`, `BadTaxSigma`). The auditor key is the one value of the record a verifier takes from
      state, so such a refusal means it was replaced; and the node's `TX_EXCEEDS_CHAIN_LIMIT` for a payment
      that fits by the record's occupancy (ZTX-0030).
   2. The landed state shows a change, or the record is lost. **A record that does not open is a lost record**
-     (changed, sealed by another key, or kept under another payment's id), never an unchecked build: nothing is
-     built from it, the whole is read again and the person confirms it; the record of another account under
-     the same id is refused, `Argument`, and stays. **A lost record has lost the reference's salt.** On this
-     route a record that does not open still stands beside the statement salts of its operations, in clear, so
-     the payment stays the payment of those operations and no build of it takes another nonce; and the keyed
-     tag of [OPL-0005](2026-12-08-confidential-op-lifecycle.md#OPL-0005)'s Change is over the payment id, so
-     where the salt was the wallet's own draw the wallet can no longer show the same payment: the new build has
-     a new salt and another `payId`, and it is refused, `LaneCommitted`, while a refused attempt may still
-     land. Where the invoice carries the reference, or the payment has none, the id is rebuilt equal and the
-     rebuild opens as that Change says, except after `ProofRejected`: the statement the wallet's own verifier
-     would check went with the record.
+     (changed, sealed by another key, or kept under another payment's name), never an unchecked build: nothing
+     is built from it, the whole is read again and the person confirms it; the record of another account under
+     the same id is refused, `Argument`, and stays. **A lost record has lost the reference's salt**, and what
+     follows is [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010)'s (controller call 2026-12-26): the
+     payment's rows still bind it, the review says that the record was lost, and an attempt that may still land
+     is waited for and not built again.
   3. **A fee payee that is not in the record**: a retry through a relayer whose hidden-fee UA the first read
      did not cover. The wallet reads that UA's key and nothing else (`keyOf`, keyed by the relayer's UA and not
      by the seller, and checked locally against the UA as every leg's key), adds it to the record with no
@@ -358,7 +361,8 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   A retry for any other reason (a passed bound, a new quote, a stale root, the sender's own account moved)
   rebuilds from the record. A new read that changes nothing of the record but its block ends the retries:
   the refusal is
-  reported and the same values are not proven again.
+  reported and the same values are not proven again. It ends no attempt: the refusal may be a relayer's word,
+  the signed bytes may still land, and only the chain decides that they cannot (OPL-0010, 2).
 - **What a reused record cannot notice:** PTX-0043's two stated limits, cited and not restated. On this route:
   a seller that must cut an old KEM key off asks its buyers for a new payment, not a retry. After a
   reorganisation replaced the record at the read's version (the retry sealed to `A`, state holds `B`), the
@@ -367,7 +371,12 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   every amount, party, class and `payId` from state and reports the reference as unavailable.
 - **A read, the first or a repeated one, may ask about several accounts in one batch**, as an option of the
   wallet (PTX-0043, owner 2026-12-22): nothing is built until every item of the batch is there, and a batch
-  with an item missing or refused is `TAX_READ_UNVERIFIED` for the payment.
+  with an item missing or refused is `TAX_READ_UNVERIFIED` for the payment. **Every account of the batch is
+  asked the same views, in one sorted order of the accounts** (controller call 2026-12-26; review row A-2): its
+  tax account and that account's key, the auditor's words for it, and the payment KEM views where an envelope
+  is asked, the paid account at its sorted place and not first. The requests are then equal whichever account
+  of the batch is paid; as PTX-0043 says of the option, this may reduce what the node learns and guarantees
+  nothing. Test: the request trace of a batch of three is equal whichever of the three is paid, on both routes.
 - **No mutable selection from a cache, and a cached key only after the fresh evidence.** Across payments
   nothing mutable is carried over: the assignment, the
   auditor key and epoch, the latest version and the terms are read anew for every payment, in its build read.
@@ -383,7 +392,10 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   one that fails is `PAY_ENVELOPE_KEY_UNVERIFIED`, and the entry is replaced only after the check passed.
 - **The wallet shows what it resolved** before it proves: the tax account, whether the auditor reads, each
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
-  to that seller is shown as changed and waits for the user (§6.5).
+  to that seller is shown as changed and waits for the user (§6.5). **The last payment is looked for on both
+  routes** (controller call 2026-12-26; review row A-4): among the kept records of the payments from a balance
+  and of those from this token's pool. A payment whose record is no longer kept does not count (a limit,
+  OPL-0010, 4). Test: the warning after balance then note, note then balance, and note then note.
 - **Residual, stated.** A named or a default node is trusted by ARCH-POS-0015 and a lie of one is not detected
   here: it can make a wallet encrypt the tax leg, and the second envelope when one is asked for, to another
   registered account, or the auditor copies to another key. The chain refuses the payment, and the holder of
