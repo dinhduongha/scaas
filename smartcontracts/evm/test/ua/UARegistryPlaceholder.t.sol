@@ -95,10 +95,9 @@ contract UARegistryPlaceholderTest is UARegistryBase {
         }
     }
 
+    /// A key the registry's own check admits: that one comes before the signature's (CTR-UA-0079).
     function _kem(uint256 seed) internal pure returns (IUARegistry.KemKey memory) {
-        bytes memory pk = _random(seed, UAKinds.KEM_PK_LENGTH);
-        pk[0] = bytes1(UAKinds.KEM_SCHEME_MLKEM1024_X25519);
-        return UACall.kem(pk);
+        return UACall.kem(UACall.admitted(_random(seed, UAKinds.KEM_PK_LENGTH)));
     }
 
     /// Each kind's row: refused with a placeholder in both writes, taken with the vector's own PoP.
