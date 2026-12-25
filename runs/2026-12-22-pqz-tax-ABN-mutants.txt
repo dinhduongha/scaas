@@ -1,0 +1,11 @@
+# ABN mutants at commit e3ea63234 (name | outcome | test)
+3p-old-shape-pqz-job-accepted | killed | ../scripts/capped cargo test --lib -- auditor_job_shape_pqz
+3z-old-shape-zether-job-accepted | killed | ../scripts/capped cargo test --lib -- auditor_job_shape_zether
+3p-not-assigned-made-final | killed | ../scripts/capped cargo test --lib -- auditor_payment_verdicts_pqz
+3p-a-version-above-the-current-made-final | killed | ../scripts/capped cargo test --lib -- auditor_payment_verdicts_pqz
+3p-the-shared-auditor-asked | killed | ../scripts/capped cargo test --lib -- auditor_checks_ask_for_the_named_auditor
+3p-index-keeps-a-reorganised-event | killed | ../scripts/capped cargo test --lib -- auditor_index_answers_after_changes_and_a_reorg
+3p-index-an-entry-without-an-auditor-given-one | killed | ../scripts/capped cargo test --lib -- auditor_index_reads_the_entries_records
+rh4-out-of-range-level-undecoded | killed | ../scripts/capped cargo test --lib -- error_signatures_are_the_contracts
+rh4-consumption-check-skipped | killed | ../scripts/capped cargo test --lib -- role_holder_level_verdicts
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
