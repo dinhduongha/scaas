@@ -834,6 +834,35 @@ pub async fn serve(c: Fake) -> String {
     url
 }
 
+/// `to` answers as `from` does now: its words, views, code, nonce and domain, and each word of `slots` (one of `from`'s, one of
+/// `to`'s) at that contract: a second token.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn twin(c: &Fake, from: &str, to: &str, (at, slots): (&str, [String; 2])) {
+    let mut c = c.lock().unwrap();
+    let words: Vec<_> = c.storage.iter().filter(|(k, _)| k.0 == from).collect();
+    let words = words
+        .into_iter()
+        .map(|(k, v)| ((to.into(), k.1.clone()), v.clone()));
+    let words: Vec<_> = words.collect();
+    c.storage.extend(words);
+    let [one, two] = slots;
+    if let Some(v) = c.storage.get(&(at.into(), one)).cloned() {
+        c.storage.insert((at.into(), two), v);
+    }
+    let views: Vec<_> = c.answers.iter().filter(|a| a.0 == from).cloned().collect();
+    c.answers
+        .extend(views.into_iter().map(|(_, d, r)| (to.into(), d, r)));
+    if let Some(v) = c.code.get(from).cloned() {
+        c.code.insert(to.into(), v);
+    }
+    if let Some(v) = c.nonces.get(from).copied() {
+        c.nonces.insert(to.into(), v);
+    }
+    if let Some(v) = c.domains.get(from).cloned() {
+        c.domains.insert(to.into(), v);
+    }
+}
+
 pub fn fake() -> Fake {
     Arc::new(Mutex::new(Chain::default()))
 }

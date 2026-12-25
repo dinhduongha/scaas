@@ -426,6 +426,10 @@ async fn before_proof(
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let (mut slot, held) = Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?;
+    // one of another token or chain is a lost one: what was sent there answers below, by its rows
+    let kept = held.is_some();
+    let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
+    let other = kept && held.is_none();
     let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
@@ -454,10 +458,6 @@ async fn before_proof(
     }
     let record = match held {
         Some(mut k) => {
-            if (k.read.chain.as_str(), k.read.token, k.read.payee) != (r.chain.as_str(), t, payee) {
-                // another payment's record under this id
-                return Err(SdkError::Argument);
-            }
             if k.ask != ask {
                 if !fresh {
                     return Err(SdkError::TaxReadUnconfirmed);
@@ -494,7 +494,7 @@ async fn before_proof(
     let known = |x: &state::Row| salt(x).is_some_and(|s| record.salts.contains(&s));
     let own = hex(&ua);
     let ours = |x: &state::Row| x.pays(&slot.name) && x.from.eq_ignore_ascii_case(&own);
-    if rows.iter().any(|x| ours(x) && !known(x)) {
+    if other || rows.iter().any(|x| ours(x) && !known(x)) {
         let v = "what this payment was built from was lost and is read anew";
         warn("warning.record", v);
     }

@@ -726,14 +726,17 @@ pub(crate) struct Slot<'a> {
     place: Place<'a>,
     pub name: String,
     pub was: Option<String>,
+    /// its record is of another token or chain, so a lost one
+    pub other: bool,
 }
 
 impl<'a> Slot<'a> {
-    /// The slot of the payment `name` and the record in it; `None`: none, or a lost one, which a later write replaces: another
-    /// account's too, whose operations bind the payment by their rows alone.
+    /// The slot of the payment `name` on (chain, token) and the record in it; `None`: none, or a lost one, which a later write
+    /// replaces: another account's, token's or chain's too, whose operations bind the payment by their rows alone.
     pub(crate) async fn load(
         place: Place<'a>,
         name: String,
+        (chain, token): (&str, &str),
     ) -> Result<(Slot<'a>, Option<Record>), SdkError> {
         let (was, record) = match place {
             Place::State(sdk, h) => match state::kept_tax(sdk, &name).await? {
@@ -747,7 +750,16 @@ impl<'a> Slot<'a> {
                 (v, r)
             }
         };
-        Ok((Slot { place, name, was }, record))
+        let t = addr20(&token.to_ascii_lowercase())?;
+        let here = |r: &Record| (r.read.chain.as_str(), r.read.token) == (chain, t);
+        let other = record.as_ref().is_some_and(|r| !here(r));
+        let slot = Slot {
+            place,
+            name,
+            was,
+            other,
+        };
+        Ok((slot, record.filter(here)))
     }
 
     /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.
@@ -872,30 +884,18 @@ impl Record {
     }
 
     /// `held` for a build that asks a node nothing. `TaxReadUnconfirmed`: none, or the refresh rule asks for a read first
-    /// ([`refresh`]); its other refusals.
+    /// ([`refresh`]).
     pub(crate) fn held(
         held: Option<Record>,
-        (chain, token): (&str, &str),
         ask: &Ask,
         rows: &[state::Row],
     ) -> Result<Record, SdkError> {
         let r = held.ok_or(SdkError::TaxReadUnconfirmed)?;
-        r.is_of(chain, token, ask)?;
         let known = ask.fee_payees.iter().all(|u| r.read.has_party(u));
         if r.refused(rows).is_some() || !r.read.covers(ask) || !known {
             return Err(SdkError::TaxReadUnconfirmed);
         }
         Ok(r)
-    }
-
-    /// `Argument`: the id is another payment's.
-    fn is_of(&self, chain: &str, token: &str, ask: &Ask) -> Result<(), SdkError> {
-        let t = addr20(&token.to_ascii_lowercase())?;
-        let k = &self.read;
-        match (k.chain.as_str(), k.token, k.payee, k.from) == (chain, t, ask.payee, ask.from) {
-            true => Ok(()),
-            false => Err(SdkError::Argument),
-        }
     }
 
     /// Whether a refusal stands that no new read explains. It is a relayer's word and ends no operation of the payment: what the
@@ -987,8 +987,7 @@ fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
 /// The record of `slot`'s payment with everything `ask` needs, kept: `held`, its own, or read now where the refresh rule asks for
 /// it (ZTX-0005). Two requests keyed by the seller are never made for one build. A whole new read that changes nothing answers a
 /// refusal and leaves it standing ([`Record::stands`]) while an operation of the payment may land: its values are not proven again
-/// beside that one. With none left that may, the payment is read anew and may be built again. `Argument`: the id is another
-/// payment's.
+/// beside that one. With none left that may, the payment is read anew and may be built again.
 pub(crate) async fn refresh(
     sdk: &Sdk,
     slot: &mut Slot<'_>,
@@ -1002,7 +1001,6 @@ pub(crate) async fn refresh(
         slot.keep(&r).await?;
         return Ok(r);
     };
-    r.is_of(chain, token, ask)?;
     let refused = r.refused(rows);
     let live = rows.iter().any(|x| x.pays(&slot.name) && x.may_land());
     if refused.is_some() || (r.stands() && !live) || !r.read.covers(ask) {

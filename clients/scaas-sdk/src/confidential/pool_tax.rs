@@ -373,12 +373,13 @@ async fn plan(
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let name = pay_name(&set, &r.payment, &seller)?;
-    let (mut slot, held) = Slot::load(place, name).await?;
+    let pool = (at.chain, r.scan.token.as_str());
+    let (mut slot, held) = Slot::load(place, name, pool).await?;
     let of = (NAME, "");
-    let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
+    let tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref()).await?;
     let group = earlier(sdk, held.as_ref(), &tries, reported).await?;
     // as that look at the chain left them
-    let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
+    let tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref()).await?;
     if doors.is_empty() {
         return match &group {
             Some(g) if fresh => Ok(Err(waiting(g)?)),
@@ -388,10 +389,9 @@ async fn plan(
     let known = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;
     tries.keeps(held.as_ref(), known)?;
     let ask = r.ask(seller, &doors, held.as_ref())?;
-    let pool = (at.chain, r.scan.token.as_str());
     let mut k = match fresh {
         true => refresh(sdk, &mut slot, held, pool, &ask, &tries.rows).await?,
-        false => Record::held(held, pool, &ask, &tries.rows)?,
+        false => Record::held(held, &ask, &tries.rows)?,
     };
     if !fresh {
         tries.standing(&k)?;

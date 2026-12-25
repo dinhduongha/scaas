@@ -31,7 +31,7 @@ use crate::{
 };
 use alloy::primitives::B256;
 use alloy::sol_types::{SolCall, SolValue};
-use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
+use fake_chain::{fake, serve, twin, uid, Fake, CHAIN_ID};
 use scaas_rpc::{Class, Policy};
 use scaas_ua::facade::zether::USE_CONF;
 use scaas_ua::factory::{clone_runtime, ChainEnv};
@@ -603,7 +603,8 @@ impl T {
     async fn kept(&self, id: &str) -> Result<Option<Record>, SdkError> {
         let seed = self.s.open_seed(&self.seed)?;
         let h = sealer(&seed, ua(BUYER))?;
-        let slot = Slot::load(Place::State(&self.s, &h), pay_name(&seed, id, &ua(SELLER))?).await;
+        let name = pay_name(&seed, id, &ua(SELLER))?;
+        let slot = Slot::load(Place::State(&self.s, &h), name, ("local", TOKEN)).await;
         slot.map(|(_, r)| r)
     }
 
@@ -1017,10 +1018,6 @@ async fn ztax_pending_record_reused() {
     // another payment reads for itself; its record is not the first one's
     t.review(&t.pay("b")).await.unwrap();
     assert_eq!(t.asked::<confTaxClassesCall>(), 2);
-    let mut other = t.pay("a");
-    other.token = format!("0x{}", "c2".repeat(20));
-    let other = code(t.review(&other).await);
-    assert_eq!(other, "Argument", "one id to one payee, one payment");
 }
 
 /// A fee payee the record does not hold: its key alone is asked for, shown and confirmed; one whose key cannot be read builds
@@ -2062,7 +2059,7 @@ async fn taxpay_two_prepares_one_payment() {
     let seed = t.s.open_seed(&t.seed).unwrap();
     let h = sealer(&seed, ua(BUYER)).unwrap();
     t.review(&t.pay("a")).await.unwrap();
-    let load = || Slot::load(Place::State(&t.s, &h), t.name("a"));
+    let load = || Slot::load(Place::State(&t.s, &h), t.name("a"), ("local", TOKEN));
     let ((mut a, r), (mut b, _)) = (load().await.unwrap(), load().await.unwrap());
     let mut r = r.unwrap();
     r.answered = 7;
@@ -2486,6 +2483,56 @@ async fn taxpay_id_is_per_payee() {
     );
     t.execute(&e);
     assert_eq!(code(t.review(&other).await), "PaymentLanded");
+}
+
+/// OPL-0010, 1, 2 and 5: one id to one payee is one payment, whatever the token. A record of another token is a lost one: a prepare
+/// asks for a review, the review reads anew, writes over it and says so. What was sent on that token answers first.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_record_of_another_token_is_lost() {
+    let t = T::one().await;
+    let two = format!("0x{}", "c2".repeat(20));
+    let slot = |of: &str| hex(&add(&map_slot(&pad(&addr(of)), &be(8)), 1));
+    t.all(|c| twin(c, TOKEN, &two, (FACTORY, [slot(TOKEN), slot(&two)])));
+    let one = t.pay("a");
+    let other = ZetherTaxPayment {
+        token: two.clone(),
+        ..one.clone()
+    };
+    // seen on the wrong token, nothing sent
+    let v = t.review(&one).await.unwrap();
+    assert!(of(&v, "warning.record").is_none());
+    assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
+    let v = t.review(&other).await.unwrap();
+    assert!(of(&v, "warning.record").is_some());
+    t.prepare(&other, &v.confirm).await.unwrap();
+    assert!(of(&t.review(&other).await.unwrap(), "warning.record").is_none());
+    // the first token again: that one's record is the lost one now
+    assert_eq!(code(t.prepare(&one, &v.confirm).await), CHANGED);
+    t.submit(t.both(&one).await.unwrap()).await;
+    // what was sent there binds the payment here, its record kept or not, and stays as it was
+    let stored = || {
+        let mut all = Value::Null;
+        t.edit(|v| all = v.clone());
+        all
+    };
+    let held = stored();
+    assert_eq!(held["ops"][0]["contract"], TOKEN);
+    for tax in [held["tax"].clone(), json!({})] {
+        t.edit(|v| v["tax"] = tax.clone());
+        assert_eq!(code(t.review(&other).await), "LaneCommitted");
+        assert_eq!(code(t.prepare(&other, &v.confirm).await), "LaneCommitted");
+        assert_eq!(stored()["tax"], tax);
+    }
+    t.edit(|v| v["tax"] = held["tax"].clone());
+    assert_eq!(code(t.review(&one).await), "Ok", "its own goes on");
+    for (state, want) in [
+        ("landed", "PaymentLanded"),
+        ("consumed", "PaymentNonceSpent"),
+        ("expired", "Ok"),
+    ] {
+        t.edit(|v| (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state)));
+        assert_eq!(code(t.review(&other).await), want, "{state}");
+    }
 }
 
 /// OPL-0010, 5: a record that is lost is said so beside an operation it does not hold, one the chain decided too.

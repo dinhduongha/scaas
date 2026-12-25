@@ -10,7 +10,7 @@
     clippy::panic
 )]
 
-use crate::fake_chain::{fake, serve, uid, Fake};
+use crate::fake_chain::{fake, serve, twin, uid, Fake};
 use crate::pqz_world::*;
 use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
@@ -241,6 +241,21 @@ pub fn tax_state(c: &Fake) {
     for i in [0, 2, 3, 4] {
         set_party(c, &ua(i), KIND, i, 1);
     }
+}
+
+/// A second token beside [`TOKEN`], of the same terms and balances.
+#[allow(dead_code)] // not every suite of this world
+pub fn second_token(w: &World) -> String {
+    let two = format!("0x{}", "c2".repeat(20));
+    w.all(|c| {
+        let slot = |of: &str| {
+            let mut a = [0u8; 32];
+            a[12..].copy_from_slice(&unhex(of));
+            hx(&add(&map(&a, &be(8)), 1))
+        };
+        twin(c, TOKEN, &two, (FACTORY, [slot(TOKEN), slot(&two)]))
+    });
+    two
 }
 
 pub struct World {

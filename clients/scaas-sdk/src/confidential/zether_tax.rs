@@ -299,23 +299,28 @@ pub(super) struct Tries {
     pub name: String,
     pub rows: Vec<Row>,
     pub past: state::Past,
+    /// the record kept of the payment was one of another token or chain ([`Slot::load`])
+    other: bool,
 }
 
 impl Tries {
-    /// The operations of the payment `name` on the route of the struct `route`, from the account `from` (`0x` hex; empty: from a
+    /// The operations of the payment of `slot` on (chain, token) and on the route of the struct `route`, from the account `from` (`0x` hex; empty: from a
     /// note), `hidden` the set it is made in (none: a main one), each as the chain has it now. `PaymentLanded`: one of them
     /// landed; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not seen to land; `LaneCommitted`: one of
-    /// the other route or of another account may still land, and what is built beside it could land too.
+    /// the other route, of another account, token or chain may still land, and what is built beside it could land too.
     pub(super) async fn read(
         sdk: &Arc<Sdk>,
-        name: &str,
+        slot: &Slot<'_>,
+        (chain, token): (&str, &str),
         (route, from): (&str, &str),
         hidden: Option<&str>,
     ) -> Result<Tries, SdkError> {
+        let name = slot.name.as_str();
         let (rows, _) = state::rows_and_past(sdk, name, hidden).await?;
         let op = Op { sdk: sdk.clone() };
-        // the attempts from a note are read as their group is (`pool_withdraw::Group`)
-        let grouped = |r: &Row| r.name == route && r.pool.is_some();
+        let here = |r: &Row| r.chain == chain && r.contract.eq_ignore_ascii_case(token);
+        // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
+        let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
         for r in rows.iter().filter(|r| r.pays(name) && !grouped(r)) {
             op.state(r.op.clone()).await?;
         }
@@ -332,8 +337,9 @@ impl Tries {
             name: name.to_owned(),
             rows,
             past,
+            other: slot.other,
         };
-        let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from);
+        let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from) || !here(r);
         let taken = t.live().any(other);
         match taken {
             true => Err(SdkError::LaneCommitted),
@@ -388,6 +394,8 @@ impl Tries {
         }
     }
 }
+
+const LOST: &str = "what this payment was built from was lost and is read anew";
 
 pub(super) fn own(k: &str, v: String) -> ReviewField {
     field(k, &v, &v, Source::Derived)
@@ -570,7 +578,7 @@ impl Paying<'_> {
         if t.unknown(k).next().is_some() {
             let v = match t.lost(k) {
                 true => "what this payment was built from was lost and is read anew; an operation of it may still land",
-                false => "what this payment was built from was lost and is read anew",
+                false => LOST,
             };
             fields.push(own("warning.record", v.into()));
         }
@@ -747,20 +755,20 @@ async fn plan(
     let (ask, fee) = r.ask(from, payee)?;
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
     let name = pay_name(&seed, &r.payment, &payee)?;
-    let (mut slot, held) = Slot::load(Place::State(sdk, &h), name).await?;
+    let at = (r.chain.as_str(), r.token.as_str());
+    let (mut slot, held) = Slot::load(Place::State(sdk, &h), name, at).await?;
     let own = hex(&from);
-    let mut tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
+    let mut tries = Tries::read(sdk, &slot, at, (NAME, &own), None).await?;
     if let (Some(why), Some(k)) = (reported, &held) {
         k.report(sdk, &tries.rows, why).await?;
-        tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;
+        tries = Tries::read(sdk, &slot, at, (NAME, &own), None).await?;
     }
     // the word below is over the reference too: a build takes the one that was shown
     let meta = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;
     tries.keeps(held.as_ref(), meta)?;
-    let at = (r.chain.as_str(), r.token.as_str());
     let mut k = match fresh {
         true => refresh(sdk, &mut slot, held, at, &ask, &tries.rows).await?,
-        false => Record::held(held, at, &ask, &tries.rows)?,
+        false => Record::held(held, &ask, &tries.rows)?,
     };
     if !fresh {
         tries.standing(&k)?;
@@ -824,9 +832,14 @@ impl super::Confidential {
                     .await?;
                 p.form
                     .fits(&sdk, &chain_profile, &reads.limits(&sdk, &chain_profile)?)?;
+                let mut fields = p.fields;
+                // of a record that is replaced now, so outside the word: the build is of the new one, which lost nothing
+                if p.tries.other && !fields.iter().any(|f| f.name == "warning.record") {
+                    fields.push(own("warning.record", LOST.into()));
+                }
                 Ok(ZetherTaxReview {
                     changes: p.record.changes(),
-                    fields: p.fields,
+                    fields,
                     confirm: p.confirm,
                 })
             })

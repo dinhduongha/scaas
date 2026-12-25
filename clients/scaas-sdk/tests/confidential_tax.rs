@@ -985,6 +985,52 @@ async fn taxpay_id_is_per_payee() {
     w.confirm("1001", n.confirm).await.unwrap();
 }
 
+/// OPL-0010, 1, 2 and 5: one id to one payee is one payment, whatever the token. A record of another token is a lost one: a prepare
+/// asks for a review, the review reads anew, writes over it and says so. What was sent on that token answers first.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_record_of_another_token_is_lost() {
+    let w = one_node().await;
+    let two = second_token(&w);
+    let other = || PqzTaxPayment {
+        token: two.clone(),
+        ..w.pay("a")
+    };
+    let fit = async |r| w.s.confidential().pqz_tax_fit(r).await;
+    let lost = |v: &scaas_sdk::confidential::PqzTaxReview| {
+        v.warnings.iter().any(|f| f.name == "warning.record")
+    };
+    // seen on the wrong token, nothing sent
+    assert!(!lost(&fit(w.pay("a")).await.unwrap()));
+    assert_eq!(code(build(&w, other()).await), "TaxReadUnconfirmed");
+    assert!(lost(&fit(other()).await.unwrap()));
+    build(&w, other()).await.unwrap();
+    assert!(!lost(&fit(other()).await.unwrap()));
+    // the first token again: that one's record is the lost one now
+    assert_eq!(code(build(&w, w.pay("a")).await), "TaxReadUnconfirmed");
+    let op = sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    // what was sent there binds the payment here, its record kept or not
+    let held = stored(&w).await;
+    for tax in [held["tax"].clone(), json!({})] {
+        edit(&w, |v| v["tax"] = tax.clone()).await;
+        assert_eq!(code(build(&w, other()).await), "LaneCommitted");
+        let v = fit(other()).await.unwrap();
+        let live = v.warnings.iter().find(|f| f.name == "warning.live");
+        assert!(live.unwrap().value.contains(&op) && lost(&v));
+        assert_eq!(code(build(&w, other()).await), "LaneCommitted");
+    }
+    for (state, want) in [
+        ("landed", "PayIdPaid"),
+        ("consumed", "PaymentNonceSpent"),
+        ("expired", "Ok"),
+    ] {
+        edit(&w, |v| {
+            (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state))
+        })
+        .await;
+        assert_eq!(code(fit(other()).await), want, "{state}");
+    }
+}
+
 /// OPL-0010, 4: with no room for its row a payment is refused before its proof, and at its submit; nothing gives way to it, nothing
 /// is sent, and the same build is sent once there is room.
 #[tokio::test(flavor = "multi_thread")]

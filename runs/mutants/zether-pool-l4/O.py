@@ -84,4 +84,15 @@ TASKS["O"] = [
     ("another-store-is-not-named", [("clients/scaas-sdk/src/vault/seeds.rs", "                info.warnings.push(crate::OTHER_STORE.into());\n", "                info.warnings.truncate(9);\n")], sdk_test(_OB + "taxpay_guarantee_is_per_store", POOL), "other_store_payments"),
     ("pruned-landing-of-a-note-is-forgotten", [(_OS, "*held = end.max(*held);", "*held = end.min(End::Expired);")], sdk_test(_OP + "taxpay_retry_after_prune", POOL), "PaymentLanded"),
     ("pqz-invoice-taken-as-valid", [(_OI, "q.verify(s.kind, &key, &sig)\n                    .map_err(|_| SdkError::QrSignatureInvalid)?;", "let _ = q.verify(s.kind, &key, &sig);")], sdk_test(_OQ + "taxpay_invoice_checked_by_review", POOL), "QrSignatureInvalid"),
+    # --- the third pass's rows (SO-1) ---
+    ("record-of-another-token-is-refused", [(_OT, "    tries.keeps(held.as_ref(), meta)?;\n", "    tries.keeps(held.as_ref(), meta)?;\n    if slot.other {\n        return Err(SdkError::Argument);\n    }\n")], sdk_test(_OB + "taxpay_record_of_another_token_is_lost", POOL), "Argument"),
+    ("record-of-another-token-before-the-rows", [(_OD, "        Ok((slot, record.filter(here)))", "        if slot.other {\n            return Err(SdkError::Argument);\n        }\n        Ok((slot, record.filter(here)))")], sdk_test(_OB + "taxpay_record_of_another_token_is_lost", POOL), "Argument"),
+    ("record-of-another-token-is-used", [(_OD, "        Ok((slot, record.filter(here)))", "        Ok((slot, record))")], sdk_test(_OB + "taxpay_record_of_another_token_is_lost", POOL), "TaxReadUnconfirmed"),
+    ("record-of-another-token-unsaid", [(_OT, "            other: slot.other,", "            other: false && slot.other,")], sdk_test(_OB + "taxpay_record_of_another_token_is_lost", POOL), "warning.record"),
+    ("live-on-another-token-binds-nothing", [(_OT, " || !here(r);", ";")], sdk_test(_OB + "taxpay_record_of_another_token_is_lost", POOL), "LaneCommitted"),
+    ("live-note-of-another-pool-binds-nothing", [(_OT, " || !here(r);", ";")], sdk_test(_OP + "taxpay_live_binds_another_token", POOL), "LaneCommitted"),
+    ("attempt-of-another-pool-is-not-followed", [(_OT, "r.name == route && r.pool.is_some() && here(r);", "r.name == route && r.pool.is_some();")], sdk_test(_OP + "taxpay_live_binds_another_token", POOL), "PaymentLanded"),
+    ("pqz-record-of-another-token-is-refused", [(_OX, "    let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());", "    if other {\n        return Err(SdkError::Argument);\n    }\n    let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());")], sdk_test(_OQ + "taxpay_record_of_another_token_is_lost", POOL), "Argument"),
+    ("pqz-record-of-another-token-before-the-rows", [(_OX, "    let other = kept && held.is_none();", "    let other = kept && held.is_none();\n    if other && fresh {\n        return Err(SdkError::Argument);\n    }")], sdk_test(_OQ + "taxpay_record_of_another_token_is_lost", POOL), "Argument"),
+    ("pqz-record-of-another-token-unsaid", [(_OX, "    if other || rows.iter()", "    if (other && false) || rows.iter()")], sdk_test(_OQ + "taxpay_record_of_another_token_is_lost", POOL)),
 ]

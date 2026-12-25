@@ -6,7 +6,7 @@ use super::*;
 use crate::confidential::pool_deposit::tests::{relayer, with_field, zether_account};
 use crate::confidential::pool_read::tests::{
     chain_derived,
-    fake_chain::{Fake, CHAIN_ID},
+    fake_chain::{twin, Fake, CHAIN_ID},
 };
 use crate::confidential::pool_store::{names, remove};
 use crate::confidential::words::map_slot;
@@ -1866,6 +1866,28 @@ async fn taxpay_id_is_per_payee() {
     s.land(&p);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
     assert_eq!(code(s.review(&other).await), "Ok");
+}
+
+/// OPL-0010, 1 and 2: one id to one payee is one payment on every token: an attempt from a note of one pool binds it in another's,
+/// where no record says so and no gateway need take it.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_live_binds_another_token() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let r = s.ask("a", s.note(V).await);
+    let v = s.review(&r).await.unwrap();
+    let p = s.pay(&r, &v.confirm).await.unwrap();
+    s.t.d.send(&p).await;
+    let two = [0xC2; 20];
+    let slots = [rec_slot(&s.t.addr()), rec_slot(&two)].map(|x| hex(&x));
+    twin(s.c(), &s.t.token(), &hex(&two), (FACTORY, slots));
+    let mut other = r.clone();
+    other.scan.token = hex(&two);
+    assert_eq!(code(s.review(&other).await), "LaneCommitted");
+    assert_eq!(code(s.pay(&other, &v.confirm).await), "LaneCommitted");
+    assert_eq!(code(s.review(&r).await), "Ok", "its own goes on");
+    s.land(&p);
+    assert_eq!(code(s.review(&other).await), "PaymentLanded");
 }
 
 /// OPL-0010, 4: a note's row drops its proof, ciphertexts and calldata once the chain decided it; its end stays readable.

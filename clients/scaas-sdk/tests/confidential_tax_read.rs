@@ -269,10 +269,6 @@ async fn tax_read_once_per_payment() {
     let r = w.reread("a", None).await.unwrap();
     assert!(r.changes.is_empty(), "{:?}", r.changes);
     pay(&w, w.pay("a")).await.unwrap();
-    // one id to one payee is one payment, whatever the token
-    let mut other = w.pay("a");
-    other.token = REGISTRY.into();
-    assert_eq!(code(pay(&w, other).await), "Argument");
 }
 
 /// Another relayer's account: its keys alone are read, once the person says so.
