@@ -211,11 +211,12 @@ Past the job's own `validUntil`, with the committed nonce still showing the slot
 transfer of the lane key to itself at that nonce. Whichever of the two reaches consensus takes the slot: the job's own
 transaction settles the job as ever; the fill's receipt, whatever its status, puts the job back in `queued`, where
 [NODE-LANE-0009](../node/submit-lanes.md#expiry-deadline) ends it. The job is not `dead` before the slot is taken, no fill is sent before
-the job's deadline, and a subject nonce read as spent ends the job `consumed` with no fill. The fill is a send of the lane's own key under its
+the deadline of a job the lane can read (the runner's grace of 30 s after it), and a subject nonce read as spent ends the job `consumed` with no fill. The fill is a send of the lane's own key under its
 usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a relay that refuses it) leaves the job
 `broadcast` under `GAP_FILL_WAITS` with the cause, reported once per cause and tried again after 1 s, then twice as long
-each time, to a cap of 60 s. A job whose payload this build cannot read is treated the same at once, since no deadline is known
-for it. A slot found used on two rounds with the job's transaction still not seen ends by the
+each time, to a cap of 60 s. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
+the lane can read: as built its slot is filled at once when its transaction is not seen, so a transaction of it still on
+its way loses the slot to the fill; the job stays `broadcast` until one of the two receipts settles it. A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
 kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
 and 0.83.2) and was not tested live. Tests:
