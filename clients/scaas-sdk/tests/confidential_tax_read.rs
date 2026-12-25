@@ -57,19 +57,22 @@ async fn tax_key_reads_discovered_node() {
     let w = world(3, Class::Discovered, Policy::StrictMajority).await;
     let r = code(pay(&w, w.pay("a")).await);
     assert_ne!(r, UNVERIFIED);
-    assert!(
-        kept(&w, "a").await.is_some(),
-        "the agreed read is kept: {r}"
-    );
+    assert!(kept(&w).await.is_some(), "the agreed read is kept: {r}");
 }
 
-/// The payment's kept record.
-async fn kept(w: &World, id: &str) -> Option<serde_json::Value> {
+/// The one kept record, opened with the buyer's own handle.
+async fn kept(w: &World) -> Option<serde_json::Value> {
     use scaas_sdk::vault::SecureStore;
+    use scaas_ua::facade::pqz_pool::PqzPoolRecordScope::Ua;
     let i = w.store.get("sdk.state".into(), "test".into()).await;
     let v: serde_json::Value = serde_json::from_slice(&i.unwrap()?.bytes).unwrap();
-    // under the payment's name in its rows (OPL-0010)
-    v["tax"].get(format!("pqz:{id}")).cloned()
+    let sealed = v["tax"].as_object()?.values().next()?.as_str().unwrap();
+    // a handle lives no longer than its wallet
+    let buyer = wallet();
+    let h = buyer.pqz_pool_spend(ua(1)).unwrap();
+    let plain = h.pool_record_open(2, &Ua, sealed).unwrap();
+    let (_, r): (String, _) = serde_json::from_slice(&plain).unwrap();
+    Some(r)
 }
 
 /// A node that names another tax account, whose keys are genuine, is outvoted; two that differ leave no majority.
@@ -156,8 +159,9 @@ async fn tax_envelope_msig_record_majority() {
             // the same payment with the agreement: read again by it, and nothing changed
             r.read_agreed = true;
             assert_eq!(code(pay(&w, r.clone()).await), "TaxReadUnconfirmed");
+            let (by, to) = (r.signer.clone(), hx(&group));
             let cf = w.s.confidential();
-            let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+            let n = cf.pqz_tax_reread(by, "a".into(), to, None).await.unwrap();
             assert!(n.changes.is_empty(), "{:?}", n.changes);
             pay(&w, r).await.unwrap();
         }
@@ -175,8 +179,7 @@ async fn tax_agreement_needs_three_nodes() {
     assert_eq!(w.asked::<confTaxClassesCall>(), 0);
     pay(&w, w.pay("a")).await.unwrap();
     assert_eq!(code(pay(&w, r).await), "TaxReadUnconfirmed");
-    let cf = w.s.confidential();
-    assert_eq!(code(cf.pqz_tax_reread("a".into(), None).await), UNVERIFIED);
+    assert_eq!(code(w.reread("a", None).await), UNVERIFIED);
 }
 
 /// A whole read again asks what the payment asks now: an envelope added by a retry, and the relayer named last, not the first one.
@@ -184,14 +187,13 @@ async fn tax_agreement_needs_three_nodes() {
 async fn tax_reread_asks_what_the_payment_asks_now() {
     let w = one_node().await;
     w.all(|c| publish_kem(c, 0, 1));
-    let cf = w.s.confidential();
     let mut r = w.pay("a");
     r.hidden_fee = fee(3, "5");
     pay(&w, r.clone()).await.unwrap();
     r.reference = sealed(PqzTaxSeal::Payee);
     r.hidden_fee = fee(4, "5");
     assert_eq!(code(pay(&w, r.clone()).await), "TaxReadUnconfirmed");
-    let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    let n = w.reread("a", None).await.unwrap();
     let mut items: Vec<_> = n.changes.iter().map(|c| c.item.clone()).collect();
     items.sort();
     let mut want = vec![
@@ -201,7 +203,7 @@ async fn tax_reread_asks_what_the_payment_asks_now() {
     ];
     want.sort();
     assert_eq!(items, want);
-    cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+    w.confirm("a", n.confirm).await.unwrap();
     let p = pay(&w, r).await.unwrap();
     assert_eq!(of(&p, "payment.hiddenFeePayee"), hx(&ua(4)));
     assert_ne!(of(&p, "args.envelopePayee"), "0x");
@@ -232,7 +234,6 @@ async fn tax_envelope_version_latest() {
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_read_once_per_payment() {
     let w = one_node().await;
-    let cf = w.s.confidential();
     let salt = |p: &Prepared| of(p, "args.salt");
     let a = pay(&w, w.pay("a")).await.unwrap();
     assert_eq!(w.asked::<confTaxClassesCall>(), 1);
@@ -250,7 +251,7 @@ async fn tax_read_once_per_payment() {
     assert_eq!(of(&b, "payment.taxAccount"), hx(&ua(4)));
     assert_eq!(w.asked::<confTaxClassesCall>(), 2);
     // read anew: nothing is built before the person confirms this very read
-    let r = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    let r = w.reread("a", None).await.unwrap();
     let items: Vec<&str> = r.changes.iter().map(|c| c.item.as_str()).collect();
     assert!(items.contains(&"tax_account"), "{items:?}");
     assert!(
@@ -258,21 +259,19 @@ async fn tax_read_once_per_payment() {
         "{items:?}"
     );
     assert_eq!(code(pay(&w, w.pay("a")).await), "TaxReadUnconfirmed");
-    let bad = cf.pqz_tax_confirm("a".into(), hx(&[1; 32])).await;
+    let bad = w.confirm("a", hx(&[1; 32])).await;
     assert_eq!(code(bad), "Argument");
     assert_eq!(code(pay(&w, w.pay("a")).await), "TaxReadUnconfirmed");
-    cf.pqz_tax_confirm("a".into(), r.confirm).await.unwrap();
+    w.confirm("a", r.confirm).await.unwrap();
     let p = pay(&w, w.pay("a")).await.unwrap();
     assert_eq!(of(&p, "payment.taxAccount"), hx(&ua(4)));
     // nothing changed: nothing to confirm
-    let r = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    let r = w.reread("a", None).await.unwrap();
     assert!(r.changes.is_empty(), "{:?}", r.changes);
     pay(&w, w.pay("a")).await.unwrap();
-    // one id is one payment
+    // one id to one payee is one payment, whatever the token
     let mut other = w.pay("a");
-    if let scaas_sdk::confidential::PqzTaxPay::Amounts { payee, .. } = &mut other.pay {
-        *payee = hx(&ua(4));
-    }
+    other.token = REGISTRY.into();
     assert_eq!(code(pay(&w, other).await), "Argument");
 }
 
@@ -286,16 +285,15 @@ async fn tax_read_new_relayer_alone() {
     assert_eq!(code(pay(&w, r.clone()).await), "TaxReadUnconfirmed");
     w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
     let (terms, keys) = (w.asked::<confTaxClassesCall>(), w.asked::<pqzKeyOfCall>());
-    let cf = w.s.confidential();
     let relayer = Some(hx(&ua(3)));
-    let n = cf.pqz_tax_reread("a".into(), relayer).await.unwrap();
+    let n = w.reread("a", relayer).await.unwrap();
     let items: Vec<&str> = n.changes.iter().map(|c| c.item.as_str()).collect();
     assert_eq!(items, [format!("key {}", hx(&ua(3)))]);
     assert_eq!(
         (w.asked::<confTaxClassesCall>(), w.asked::<pqzKeyOfCall>()),
         (terms, keys + 1)
     );
-    cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+    w.confirm("a", n.confirm).await.unwrap();
     let p = pay(&w, r).await.unwrap();
     assert_eq!(of(&p, "payment.hiddenFeePayee"), hx(&ua(3)));
     assert_eq!(of(&p, "payment.taxAccount"), hx(&ua(2)));
@@ -336,7 +334,7 @@ async fn tax_read_incomplete() {
         let w = one_node().await;
         w.all(miss);
         assert_eq!(code(pay(&w, w.pay("a")).await), UNVERIFIED, "item {i}");
-        assert!(kept(&w, "a").await.is_none());
+        assert!(kept(&w).await.is_none());
     }
     // two nodes, each without another item: together they have everything
     let w = world(2, Class::Named, Policy::Failover).await;
@@ -373,12 +371,11 @@ async fn tax_read_batch() {
     );
     assert_eq!(w.args::<taxAccountOfCall>(), sellers);
     assert_eq!(w.args::<pqzKeyOfCall>(), keys);
-    let cf = w.s.confidential();
-    let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+    let n = w.reread("a", None).await.unwrap();
     assert!(n.changes.is_empty(), "{:?}", n.changes);
     assert_eq!(w.args::<taxAccountOfCall>()[3..], sellers);
     assert_eq!(w.args::<pqzKeyOfCall>()[4..], keys);
-    let k = kept(&w, "a").await.unwrap();
+    let k = kept(&w).await.unwrap();
     let kept: Vec<String> = k["read"]["parties"]
         .as_array()
         .unwrap()

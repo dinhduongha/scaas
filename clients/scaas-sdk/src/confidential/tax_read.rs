@@ -4,23 +4,25 @@
 //! strict majority of at least three. The checks of what it holds are `scaas-ua`'s ([`BuildRead`]), which build nothing from
 //! an incomplete one.
 //!
-//! The first read of a payment is kept in `sdk.state` under the caller's id of the payment, and every later build of it encrypts
-//! to that record with no request. It is replaced only through [`super::Confidential::pqz_tax_reread`], and the new one is used
-//! only once the person confirmed what changed ([`super::Confidential::pqz_tax_confirm`]).
+//! The first read of a payment is kept in `sdk.state`, sealed, under a keyed name of the payment, and every later build of it
+//! encrypts to that record with no request. It is replaced only through [`super::Confidential::pqz_tax_reread`], and the new one is
+//! used only once the person confirmed what changed ([`super::Confidential::pqz_tax_confirm`]).
 //!
 //! The registry's proof of a key is read too where the registry did not check it itself. No key outlives its payment's record:
 //! a wallet-wide cache of checked keys (`scaas-ua`'s `KeyCache`) serves the tokens whose keys the registry does not check, and
 //! waits for their debits. UNAUDITED.
-use super::pqz::{field as word_field, ns, PQZ_KINDS};
+use super::pqz::{field as word_field, holder_ua, ns, PQZ_KINDS};
+use super::pqz_tax::w32;
 use super::tax_shared::{bytes, kem_pk, latest_kem, serve, ServedBy};
 use super::words::{class_kind, rec_slot, word, CLASS_TOKEN, W};
 use crate::line::{malformed, view_at, At, Line};
-use crate::op::{addr20, evm, hex, state, unhex};
+use crate::op::{addr20, evm, hex, state, unhex, KeyRef};
 use crate::records::{records, stored_sig, tagged_versions, Rec, Recs};
 use crate::tax::terms::{
     classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
 };
 use crate::tax::TaxClassView;
+use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
@@ -29,6 +31,7 @@ use scaas_ua::facade::pqz::{
     AuditorRead, BuildRead, KemLatest, KeyRecord, PartyRead, PaymentKemRead, PaymentKemRecord,
     TermsRead, TokenKeyClass,
 };
+use scaas_ua::facade::pqz_pool::{PqzPoolRecordScope, PqzPoolSpend};
 use scaas_ua::tax::TaxClass;
 use scaas_ua::ua_portable::{Accepted, Members, MsigAt, UASig};
 use serde::{Deserialize, Serialize};
@@ -607,33 +610,64 @@ pub(crate) struct Record {
     pub answers: usize,
 }
 
-/// The name of the caller's payment `payment` on its record and on each of its operations: a Zether payment of the same id is
-/// another payment.
-// the id in clear until the PQZ pool's branch brings the seed's own name for it
-pub(crate) fn pay_name(payment: &str) -> String {
-    format!("pqz:{payment}")
+/// The name of the payment `payment` to `payee`, on its record and on each of its operations: one for every account, chain and token
+/// of the seed. Keyed from the seed, so it says nothing of the id nor of the payee. A Zether payment of the same id is another
+/// payment.
+fn pay_name(seed: &OpenSeed, payment: &str, payee: &W) -> Result<String, SdkError> {
+    let of = [b"payment/", &payee[..], payment.as_bytes()].concat();
+    let h = seed.wallet.pqz_pool_spend([0; 32])?;
+    let digits = hex(&h.pool_store_name(&PqzPoolRecordScope::Ua, &of)?);
+    Ok(format!("pqz:{}", digits.trim_start_matches("0x")))
 }
+
+/// PQP-0112's record type of what a payer keeps of a payment: of a balance's under the UA's scope.
+const PAID_RECORD: u8 = 2;
 
 /// The place of one payment's record and the text it held when it was read: every write of it is against that text, under the
 /// store's lock, so of two calls that read the same one the second to write is refused.
 pub(crate) struct Slot {
     pub name: String,
     was: Option<String>,
+    /// the paying account's own handle, which seals its records
+    h: PqzPoolSpend,
 }
 
 impl Slot {
-    /// The slot of the payment `payment` and the record in it; one that does not parse is a lost record: read again.
-    pub(crate) async fn load(sdk: &Sdk, payment: &str) -> Result<(Slot, Option<Record>), SdkError> {
-        let name = pay_name(payment);
+    /// The slot of the payment `payment` of the account `ua` to `payee` and the record in it; one that does not open, another
+    /// account's or another payment's, is a lost record: read again.
+    pub(crate) async fn load(
+        sdk: &Sdk,
+        (seed, ua): (&OpenSeed, W),
+        payment: &str,
+        payee: &W,
+    ) -> Result<(Slot, Option<Record>), SdkError> {
+        let name = pay_name(seed, payment, payee)?;
+        let h = seed.wallet.pqz_pool_spend(ua)?;
         let v = state::kept_tax(sdk, &name).await?;
-        let was = v.as_ref().map(Value::to_string);
-        let r = v.and_then(|v| serde_json::from_value(v).ok());
-        Ok((Slot { name, was }, r))
+        let mut held = None;
+        if let Some(s) = v.as_ref().and_then(Value::as_str) {
+            let open = h.pool_record_open(PAID_RECORD, &PqzPoolRecordScope::Ua, s);
+            held = match open.map_err(SdkError::from) {
+                Ok(b) => serde_json::from_slice::<(String, Record)>(&b).ok(),
+                Err(e) if e.code() == "Argument" => None,
+                Err(e) => return Err(e),
+            };
+        }
+        let r = held.filter(|(of, _)| *of == name).map(|(_, r)| r);
+        let was = v.map(|v| v.to_string());
+        Ok((Slot { name, was, h }, r))
+    }
+
+    /// `r` as `sdk.state` keeps it: sealed, with the payment's name in it.
+    pub(crate) fn seal(&self, r: &Record) -> Result<Value, SdkError> {
+        let plain = serde_json::to_vec(&(&self.name, r)).map_err(|_| SdkError::Internal)?;
+        let of = &PqzPoolRecordScope::Ua;
+        Ok(self.h.pool_record_seal(PAID_RECORD, of, &plain)?.into())
     }
 
     /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.
     pub(crate) async fn keep(&mut self, sdk: &Sdk, r: &Record) -> Result<(), SdkError> {
-        let v = r.value()?;
+        let v = self.seal(r)?;
         state::keep_tax(sdk, &self.name, self.was.as_deref(), &v).await?;
         self.was = Some(v.to_string());
         Ok(())
@@ -641,10 +675,6 @@ impl Slot {
 }
 
 impl Record {
-    pub(crate) fn value(&self) -> Result<Value, SdkError> {
-        serde_json::to_value(self).map_err(|_| SdkError::Internal)
-    }
-
     pub(crate) fn new(read: Kept, ask: Ask) -> Self {
         Self {
             read,
@@ -686,19 +716,23 @@ fn confirm_word(k: &Kept) -> Result<String, SdkError> {
 }
 
 impl super::Confidential {
-    /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
-    /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
-    /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
-    /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+    /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
+    /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
+    /// a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was).
+    /// What changed is returned and waits: no build of this payment encrypts to it before [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
     pub async fn pqz_tax_reread(
         &self,
+        signer: KeyRef,
         payment: String,
+        payee: String,
         fee_payee: Option<String>,
     ) -> Result<PqzTaxReread, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (mut slot, r) = Slot::load(&sdk, &payment).await?;
+                let (ua, seed, _) = holder_ua(&sdk, &signer)?;
+                let to = w32(&payee)?;
+                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
                 let mut r = r.ok_or(SdkError::Argument)?;
                 // a relayer's keys join what already waits, and answer for no refusal
                 let held = match &fee_payee {
@@ -713,9 +747,7 @@ impl super::Confidential {
                 let token = hex(&held.token);
                 let now = match &fee_payee {
                     Some(ua) => {
-                        let ua: W = unhex(&ua.to_ascii_lowercase())?
-                            .try_into()
-                            .map_err(|_| SdkError::Argument)?;
+                        let ua = w32(ua)?;
                         r.ask.fee_payee = Some(ua);
                         let p = party_read(&sdk, &held, ua).await?;
                         held.clone().with_party(p)
@@ -742,11 +774,19 @@ impl super::Confidential {
 
     /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
     /// now on. `Argument`: nothing waits, or another read does.
-    pub async fn pqz_tax_confirm(&self, payment: String, confirm: String) -> Result<(), SdkError> {
+    pub async fn pqz_tax_confirm(
+        &self,
+        signer: KeyRef,
+        payment: String,
+        payee: String,
+        confirm: String,
+    ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (mut slot, r) = Slot::load(&sdk, &payment).await?;
+                let (ua, seed, _) = holder_ua(&sdk, &signer)?;
+                let to = w32(&payee)?;
+                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
                 let mut r = r.ok_or(SdkError::Argument)?;
                 let now = r.proposed.take().ok_or(SdkError::Argument)?;
                 if confirm_word(&now)? != confirm {

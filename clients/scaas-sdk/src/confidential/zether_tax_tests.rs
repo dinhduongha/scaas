@@ -603,13 +603,17 @@ impl T {
     async fn kept(&self, id: &str) -> Result<Option<Record>, SdkError> {
         let seed = self.s.open_seed(&self.seed)?;
         let h = sealer(&seed, ua(BUYER))?;
-        let slot = Slot::load(Place::State(&self.s, &h), pay_name(&seed, id)?).await;
+        let slot = Slot::load(Place::State(&self.s, &h), pay_name(&seed, id, &ua(SELLER))?).await;
         slot.map(|(_, r)| r)
     }
 
-    /// The name this wallet gives the payment `id`.
+    /// The name this wallet gives the payment `id` to the seller.
     fn name(&self, id: &str) -> String {
-        pay_name(&self.s.open_seed(&self.seed).unwrap(), id).unwrap()
+        self.name_to(id, SELLER)
+    }
+
+    fn name_to(&self, id: &str, payee: u32) -> String {
+        pay_name(&self.s.open_seed(&self.seed).unwrap(), id, &ua(payee)).unwrap()
     }
 
     /// Writes `v` over the kept record `name`, as damage would.
@@ -2215,13 +2219,14 @@ async fn taxpay_name_keyed() {
     let one = Wallet::generate().unwrap().0;
     let of = |w: &Wallet, id: &str| {
         let h = w.zether_pool_spend([0; 32], [0; 32], [0; 20]).unwrap();
-        h.store_name(&[b"payment/", id.as_bytes()].concat())
+        h.store_name(&[b"payment/", &ua(SELLER)[..], id.as_bytes()].concat())
             .unwrap()
     };
     let digits = |n: [u8; 16]| format!("zether:{}", &hex(&n)[2..]);
     assert_eq!(digits(of(&wallet(), id)), name);
     assert_ne!(digits(of(&one, id)), name, "another seed");
     assert_ne!(t.name("order-7f3b"), name);
+    assert_ne!(t.name_to(id, RELAYER), name, "another payee");
 }
 
 /// OPL-0010, 4: an item with no room for the payment's row refuses it by name before a proof; nothing gives way and nothing is
@@ -2413,7 +2418,6 @@ async fn taxpay_standing_refusal_ends() {
     let op = t.submit(t.both(&r).await.unwrap()).await;
     t.refused(&op, "TaxTermsMismatch()").await;
     assert!(of(&t.review(&r).await.unwrap(), "warning.live").is_some());
-    t.edit(|v| v["ops"][0]["refusal"] = json!("StaleSendCounter(3, 2)"));
     let k = t.kept("a").await.unwrap().unwrap();
     t.damage(&t.name("a"), &unanswered(&t, "a", k)).await;
     t.refused(&op, "TaxAccountMismatch(bytes32,bytes32)").await;

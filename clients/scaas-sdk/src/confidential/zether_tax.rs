@@ -360,11 +360,22 @@ impl Tries {
         }
     }
 
-    /// Whether an operation that may still land is not in the record `k`: the one it was built from is lost.
+    /// The operations of the account and the route of the record `k` that are not in it: the one they were built from is lost.
+    fn unknown(&self, k: &Record) -> impl Iterator<Item = &Row> {
+        let known: Vec<_> = k.rows(&self.rows).iter().map(|x| x.1.op.clone()).collect();
+        let from = k.read.from.map(|ua| hex(&ua));
+        self.own().filter(move |x| {
+            let ours = match &from {
+                Some(ua) => x.pool.is_none() && x.from.eq_ignore_ascii_case(ua),
+                None => x.pool.is_some(),
+            };
+            ours && !known.contains(&x.op)
+        })
+    }
+
+    /// Whether one of them may still land.
     pub(super) fn lost(&self, k: &Record) -> bool {
-        let known = k.rows(&self.rows);
-        self.live()
-            .any(|x| !known.iter().any(|(_, y)| y.op == x.op))
+        self.unknown(k).any(Row::may_land)
     }
 
     /// Where a refusal stands that a new read did not explain: `TaxRefusalStands` once nothing of the payment may land. Until then
@@ -556,8 +567,11 @@ impl Paying<'_> {
         if let Some(v) = self.refused_and_live(&token) {
             fields.push(own("warning.live", v));
         }
-        if t.lost(k) {
-            let v = "what this payment was built from was lost and is read anew; an operation of it may still land";
+        if t.unknown(k).next().is_some() {
+            let v = match t.lost(k) {
+                true => "what this payment was built from was lost and is read anew; an operation of it may still land",
+                false => "what this payment was built from was lost and is read anew",
+            };
             fields.push(own("warning.record", v.into()));
         }
         if let Some(last) = self.last_account.filter(|a| *a != r.tax_account) {
@@ -732,7 +746,7 @@ async fn plan(
     let payee = r.pay.payee(sdk.now())?;
     let (ask, fee) = r.ask(from, payee)?;
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
-    let name = pay_name(&seed, &r.payment)?;
+    let name = pay_name(&seed, &r.payment, &payee)?;
     let (mut slot, held) = Slot::load(Place::State(sdk, &h), name).await?;
     let own = hex(&from);
     let mut tries = Tries::read(sdk, &slot.name, (NAME, &own), None).await?;

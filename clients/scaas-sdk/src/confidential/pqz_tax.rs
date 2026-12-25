@@ -137,7 +137,7 @@ pub struct PqzTaxReview {
     /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
     pub fit: Option<crate::tax::fit::TaxFit>,
     /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-    /// seconds) and nothing built of it before
+    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
     pub warnings: Vec<ReviewField>,
 }
 
@@ -162,7 +162,7 @@ impl From<TaxError> for SdkError {
     }
 }
 
-fn w32(s: &str) -> Result<W, SdkError> {
+pub(super) fn w32(s: &str) -> Result<W, SdkError> {
     unhex(&s.to_ascii_lowercase())?
         .try_into()
         .map_err(|_| SdkError::Argument)
@@ -290,7 +290,7 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 let mut warnings = vec![];
-                let fit = match before_proof(&sdk, &r, Some(&mut warnings)).await {
+                let fit = match before_proof(&sdk, &r, true, &mut warnings).await {
                     Ok(_) => None,
                     Err(SdkError::TxExceedsChainLimit(f)) => Some(*f),
                     Err(e) => return Err(e),
@@ -304,8 +304,8 @@ impl super::Confidential {
 /// Everything of a payment that is decided before its proof.
 struct Ready {
     record: Record,
-    /// the payment's name, and its operations as this build saw them
-    name: String,
+    /// the record's place under the payment's name, and the payment's operations as this build saw them
+    slot: Slot,
     past: state::Past,
     pay: Pay,
     reference: PayReference,
@@ -370,11 +370,13 @@ fn amounts(
     }
 }
 
-/// `warnings`: of a review, where what the person must know of the payment goes; `None`: for a build.
+/// `fresh`: for a review, which may read about the payee and keeps what it read. `warnings`: what the person must know of the
+/// payment.
 async fn before_proof(
     sdk: &Arc<Sdk>,
     r: &PqzTaxPayment,
-    warnings: Option<&mut Vec<ReviewField>>,
+    fresh: bool,
+    warnings: &mut Vec<ReviewField>,
 ) -> Result<Ready, SdkError> {
     let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     crate::op::kind_enabled(&chain_profile, "pqz")?;
@@ -423,7 +425,7 @@ async fn before_proof(
         majority: r.read_agreed,
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
-    let (mut slot, held) = Slot::load(sdk, &r.payment).await?;
+    let (mut slot, held) = Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?;
     let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
@@ -438,18 +440,17 @@ async fn before_proof(
     if past.spent() {
         return Err(SdkError::PaymentNonceSpent);
     }
-    let fresh = warnings.is_some();
     let live = rows.iter().filter(|x| x.pays(&slot.name) && x.may_land());
     let live: Vec<_> = live
         .map(|x| format!("{} until {}", x.op, x.valid_until))
         .collect();
-    match (live.is_empty(), warnings) {
-        (true, _) => {}
-        (_, None) => return Err(SdkError::LaneCommitted),
-        (_, Some(w)) => {
-            let v = format!("still able to land: {}", live.join(", "));
-            w.push(field("warning.live", &v, &v, Source::Derived));
+    let mut warn = |name: &str, v: &str| warnings.push(field(name, v, v, Source::Derived));
+    if !live.is_empty() {
+        if !fresh {
+            return Err(SdkError::LaneCommitted);
         }
+        let v = format!("still able to land: {}", live.join(", "));
+        warn("warning.live", &v);
     }
     let record = match held {
         Some(mut k) => {
@@ -489,6 +490,14 @@ async fn before_proof(
             k
         }
     };
+    let salt = |x: &state::Row| Some(x.message.pointer("/args/salt")?.as_str()?.to_owned());
+    let known = |x: &state::Row| salt(x).is_some_and(|s| record.salts.contains(&s));
+    let own = hex(&ua);
+    let ours = |x: &state::Row| x.pays(&slot.name) && x.from.eq_ignore_ascii_case(&own);
+    if rows.iter().any(|x| ours(x) && !known(x)) {
+        let v = "what this payment was built from was lost and is read anew";
+        warn("warning.record", v);
+    }
     if record.read.class() != TokenKeyClass::Registry {
         return Err(SdkError::PqzOpeningUnsupported);
     }
@@ -571,7 +580,7 @@ async fn before_proof(
     state::room(sdk, state::row_room(CALLDATA)).await?;
     Ok(Ready {
         record,
-        name: slot.name,
+        slot,
         past,
         pay,
         reference,
@@ -585,9 +594,10 @@ async fn before_proof(
 }
 
 async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
+    let mut warnings = vec![];
     let Ready {
         record,
-        name,
+        slot,
         past,
         pay,
         reference,
@@ -597,7 +607,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         words,
         reads,
         batch,
-    } = before_proof(sdk, &r, None).await?;
+    } = before_proof(sdk, &r, false, &mut warnings).await?;
     let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
     let uid = w32(&chain_profile.chain_uid)?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
@@ -666,8 +676,8 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     build(
         sdk,
         r,
-        (record, name, past),
-        pay,
+        (record, slot, past),
+        (pay, warnings),
         meta,
         proven,
         nonce,
@@ -681,8 +691,8 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
 fn build(
     sdk: &Arc<Sdk>,
     r: PqzTaxPayment,
-    (mut record, name, seen): (Record, String, state::Past),
-    pay: Pay,
+    (mut record, slot, seen): (Record, Slot, state::Past),
+    (pay, warnings): (Pay, Vec<ReviewField>),
     meta: Option<(W, W)>,
     proven: ProvenTax,
     nonce: U256,
@@ -743,6 +753,7 @@ fn build(
         review.push(own("reference.payNo", hex(&no)));
         review.push(own("reference.salt", hex(&salt)));
     }
+    review.extend(warnings);
     let auth = proven
         .typed_data()?
         .to_value()
@@ -778,8 +789,11 @@ fn build(
     // the one route that signs this statement is the builder's own, over exactly the terms shown (PTX-0042)
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;
     record.salts.push(salt);
-    let record = Some(record.value()?);
-    let paying = state::Paying { name, seen, record };
+    let paying = state::Paying {
+        record: Some(slot.seal(&record)?),
+        name: slot.name,
+        seen,
+    };
     p.t.paying.set(paying).map_err(|_| SdkError::Internal)?;
     Ok(p)
 }

@@ -591,8 +591,8 @@ pub enum PqzPoolRecordScope {
     },
 }
 
-/// The most plaintext bytes one record holds.
-pub const POOL_RECORD_MAX: usize = 16_384;
+/// The most plaintext bytes one record holds: a payment's record holds the keys it is encrypted to, of 8 KiB and more each in hex.
+pub const POOL_RECORD_MAX: usize = 1 << 20;
 const RECORD_FORM_MAX: usize = store_seal::form_len(POOL_RECORD_MAX);
 /// The record type of the index of the caller's store: no record call seals or opens one.
 pub const POOL_INDEX_RECORD: u8 = 255;

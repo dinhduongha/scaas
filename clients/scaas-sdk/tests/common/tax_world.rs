@@ -15,10 +15,10 @@ use crate::pqz_world::*;
 use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
 use scaas_sdk::confidential::{
-    PqzHiddenFee, PqzTaxPay, PqzTaxPayment, PqzTaxReference, PqzTaxSeal,
+    PqzHiddenFee, PqzTaxPay, PqzTaxPayment, PqzTaxReference, PqzTaxReread, PqzTaxSeal,
 };
 use scaas_sdk::vault::MemoryStore;
-use scaas_sdk::{EndpointConfig, Sdk};
+use scaas_sdk::{EndpointConfig, Sdk, SdkError};
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem};
 use scaas_ua::wallet::{ua_sig, Wallet};
 use std::sync::Arc;
@@ -273,6 +273,25 @@ impl World {
             log(c).iter().filter_map(of).collect::<Vec<_>>()
         };
         self.nodes.iter().flat_map(one).collect()
+    }
+
+    /// A whole new read of the payment `id` to the seller, or that of the relayer `fee_payee` alone.
+    pub async fn reread(
+        &self,
+        id: &str,
+        fee_payee: Option<String>,
+    ) -> Result<PqzTaxReread, SdkError> {
+        let (by, to) = (self.pay(id).signer, hx(&ua(0)));
+        let c = self.s.confidential();
+        c.pqz_tax_reread(by, id.into(), to, fee_payee).await
+    }
+
+    pub async fn confirm(&self, id: &str, word: String) -> Result<(), SdkError> {
+        let (by, to) = (self.pay(id).signer, hx(&ua(0)));
+        self.s
+            .confidential()
+            .pqz_tax_confirm(by, id.into(), to, word)
+            .await
     }
 
     pub fn pay(&self, id: &str) -> PqzTaxPayment {

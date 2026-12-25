@@ -407,10 +407,9 @@ async fn tax_rebuild_after_change_fresh_salt() {
             continue;
         }
         w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
-        let cf = w.s.confidential();
-        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        let n = w.reread("a", None).await.unwrap();
         assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-        cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+        w.confirm("a", n.confirm).await.unwrap();
         let p = pay(&w, again(&w)).await.unwrap();
         assert_eq!(of(&p, "payment.taxAccount"), hx(&ua(4)));
         assert_ne!(of(&p, "args.salt"), salt);
@@ -445,7 +444,7 @@ async fn tax_rebuild_after_a_gateways_refusal() {
     );
     let why = w.s.op().refusal(op).await.unwrap().unwrap();
     assert!(why.starts_with("SIMULATION_REVERT 0x"), "{why}");
-    let n = w.s.confidential().pqz_tax_reread("a".into(), None).await;
+    let n = w.reread("a", None).await;
     assert!(n.unwrap().changes.is_empty());
     let r = PqzTaxPayment {
         paid_confirmed: true,
@@ -474,13 +473,12 @@ async fn tax_second_in_flight_refused_then_rebuilt() {
             w.all(|c| set_party(c, &ua(0), KIND, 0, 2));
         }
         assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-        let cf = w.s.confidential();
-        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        let n = w.reread("a", None).await.unwrap();
         let items: Vec<_> = n.changes.iter().map(|c| c.item.clone()).collect();
         if rotated {
             assert_eq!(items, [format!("key {}", hx(&ua(0)))]);
             assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-            cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+            w.confirm("a", n.confirm).await.unwrap();
         } else {
             assert!(items.is_empty(), "{items:?}");
         }
@@ -798,10 +796,16 @@ async fn taxpay_pqz_live_binds() {
     let (row, tax) = (held["ops"][0].clone(), held["tax"].clone());
     let name = row["payment"].as_str().unwrap().to_owned();
     // its review goes on, and says what may land and when it no longer can
-    let v = w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
-    let of = v.warnings.iter().find(|f| f.name == "warning.live");
-    let (said, until) = (&of.unwrap().value, row["valid_until"].to_string());
-    assert!(said.contains(&op) && said.contains(&until), "{said}");
+    for lost in [false, true] {
+        if lost {
+            edit(&w, |v| v["tax"] = json!({})).await;
+        }
+        let v = w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
+        let of = |k| v.warnings.iter().find(|f| f.name == k).map(|f| &f.value);
+        let (said, until) = (of("warning.live").unwrap(), row["valid_until"].to_string());
+        assert!(said.contains(&op) && said.contains(&until), "{said}");
+        assert_eq!(of("warning.record").is_some(), lost);
+    }
     let live = "LaneCommitted";
     for (what, state, detail, stub, want, confirmed) in [
         ("sent", "sent", "Queued", None, live, live),
@@ -969,6 +973,16 @@ async fn taxpay_id_is_per_payee() {
     }
     sent(&w, pay(&w, other).await.unwrap()).await;
     assert_eq!(code(build(&w, w.pay("1001")).await), "LaneCommitted");
+    // a new read and its word are of one payee's too
+    let c = w.s.confidential();
+    let (by, id, to) = (w.pay("1001").signer, || "1001".to_owned(), hx(&ua(3)));
+    let n = c.pqz_tax_reread(by.clone(), id(), to.clone(), None).await;
+    assert_eq!(code(n), "Argument");
+    w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
+    let n = w.reread("1001", None).await.unwrap();
+    let other = c.pqz_tax_confirm(by, id(), to, n.confirm.clone()).await;
+    assert_eq!(code(other), "Argument");
+    w.confirm("1001", n.confirm).await.unwrap();
 }
 
 /// OPL-0010, 4: a row that may land keeps every byte; once the chain decided it, it keeps no proof, ciphertext or calldata, and says

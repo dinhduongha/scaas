@@ -99,7 +99,7 @@ pub(crate) struct Kept {
     registry: [u8; 20],
     served: ServedBy,
     pub block: u64,
-    from: Option<W>,
+    pub from: Option<W>,
     pub payee: W,
     pub tax_account: W,
     pub auditor_mode: u8,
@@ -663,10 +663,11 @@ struct Sealed {
     record: String,
 }
 
-/// The name of the caller's payment `payment`, on its record and on each of its operations: one for both routes and every account
-/// of the seed. Keyed from the seed, so it says nothing of the id, which may be the seller's number.
-pub(crate) fn pay_name(seed: &OpenSeed, payment: &str) -> Result<String, SdkError> {
-    let of = [b"payment/", payment.as_bytes()].concat();
+/// The name of the payment `payment` to `payee`, on its record and on each of its operations: one for both routes and every
+/// account, chain and token of the seed. An id is the caller's over one payee: two sellers' equal numbers are two payments. Keyed
+/// from the seed, so it says nothing of the id, which may be the seller's number, nor of the payee.
+pub(crate) fn pay_name(seed: &OpenSeed, payment: &str, payee: &W) -> Result<String, SdkError> {
+    let of = [b"payment/", &payee[..], payment.as_bytes()].concat();
     let h = seed.wallet.zether_pool_spend([0; 32], [0; 32], [0; 20])?;
     let digits = hex(&h.store_name(&of)?);
     Ok(format!("zether:{}", digits.trim_start_matches("0x")))
@@ -774,7 +775,7 @@ impl<'a> Slot<'a> {
             #[cfg(feature = "zether-anon")]
             Place::Pool(shelf, h) => {
                 let v = super::pool_notes::seal(h, PAID_RECORD, &(&self.name, r))?;
-                write_over(shelf, &self.name, self.was.as_deref(), &v).await?;
+                write_over(shelf, &self.name, |now| now == self.was.as_deref(), &v).await?;
                 v
             }
         };
@@ -821,18 +822,22 @@ impl Building {
         h: &ZetherPoolSpend,
     ) -> Result<(), SdkError> {
         let v = super::pool_notes::seal(h, PAID_RECORD, &(&self.name, &self.record))?;
-        write_over(shelf, &self.name, self.was.as_deref(), &v).await
+        // written by this same build before its row was refused: the build is as it was
+        let mine = |now: &str| pool_record(h, &self.name, now).as_ref() == Some(&self.record);
+        let same = |now: Option<&str>| now == self.was.as_deref() || now.is_some_and(mine);
+        write_over(shelf, &self.name, same, &v).await
     }
 }
 
+/// `v` in the place of the record of `name` where `same` holds of the text kept now, else `PreparedStale`.
 #[cfg(feature = "zether-anon")]
 async fn write_over(
     shelf: &super::pool_store::Shelf<'_>,
     name: &str,
-    was: Option<&str>,
+    same: impl Fn(Option<&str>) -> bool,
     v: &str,
 ) -> Result<(), SdkError> {
-    super::pool_store::replace(shelf, &record_name(name), |now| match now == was {
+    super::pool_store::replace(shelf, &record_name(name), |now| match same(now) {
         true => Ok((v.to_owned(), ())),
         false => Err(SdkError::PreparedStale),
     })

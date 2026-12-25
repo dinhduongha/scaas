@@ -372,7 +372,7 @@ async fn plan(
         doors => doors?,
     };
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
-    let name = pay_name(&set, &r.payment)?;
+    let name = pay_name(&set, &r.payment, &seller)?;
     let (mut slot, held) = Slot::load(place, name).await?;
     let of = (NAME, "");
     let tries = Tries::read(sdk, &slot.name, of, hidden.as_deref()).await?;
