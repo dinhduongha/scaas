@@ -1237,8 +1237,13 @@ pub struct Rate {
 impl Rate {
     /// `floor(amount × units / per) >= quote`, exact (`amount × units >= quote × per` in 256 bits).
     pub fn covers(&self, amount: u128, quote: u128) -> bool {
-        use alloy::primitives::U256;
-        U256::from(amount) * U256::from(self.units) >= U256::from(quote) * U256::from(self.per)
+        self.covers_u256(alloy::primitives::U256::from(amount), quote)
+    }
+
+    /// [`Rate::covers`] of a 256-bit amount, never cut to 128 bits (the products in 512).
+    pub fn covers_u256(&self, amount: alloy::primitives::U256, quote: u128) -> bool {
+        use alloy::primitives::U512;
+        U512::from(amount) * U512::from(self.units) >= U512::from(quote) * U512::from(self.per)
     }
 }
 
@@ -1261,6 +1266,9 @@ pub struct FeeRule {
     pub min_amount: u128,
     /// `amount`: the fixed fee of a call, a minimum like `min_amount` (PLANNED).
     pub amount: Option<u128>,
+    /// `hidden_fee_ua` (EVM and Hedera, PTX-0040, ZPX-0015): the operator's UA a taxed payment's hidden fee and a header's
+    /// `txFee` are counted for; unset: neither is counted.
+    pub hidden_fee_ua: Option<alloy::primitives::B256>,
 }
 
 impl FeeRule {
@@ -1272,6 +1280,7 @@ impl FeeRule {
         rate: None,
         min_amount: 0,
         amount: None,
+        hidden_fee_ua: None,
     };
 
     /// A charging rule with conversion at `units` per base unit.
@@ -1416,10 +1425,10 @@ fn fee_rule_of(t: &toml::Table, base: &FeeRule, at: &str, functions_ok: bool) ->
     for k in t.keys() {
         if !matches!(
             k.as_str(),
-            "enabled" | "charge" | "convert" | "rate" | "min_amount" | "amount"
+            "enabled" | "charge" | "convert" | "rate" | "min_amount" | "amount" | "hidden_fee_ua"
         ) && !(functions_ok && k == "functions")
         {
-            bail!("RELAY_FEE_CONFIG: {at}.{k} is not a fee setting (enabled, charge, convert, rate, min_amount, amount{})",
+            bail!("RELAY_FEE_CONFIG: {at}.{k} is not a fee setting (enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua{})",
                 if functions_ok { ", functions" } else { "" });
         }
     }
@@ -1451,6 +1460,17 @@ fn fee_rule_of(t: &toml::Table, base: &FeeRule, at: &str, functions_ok: bool) ->
         rate,
         min_amount: amount("min_amount")?.unwrap_or(base.min_amount),
         amount: amount("amount")?.or(base.amount),
+        hidden_fee_ua: match t.get("hidden_fee_ua") {
+            None => base.hidden_fee_ua,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(|s| crate::metatx::b32(s).ok())
+                    .filter(|u| !u.is_zero())
+                    .with_context(|| {
+                        format!("RELAY_FEE_CONFIG: {at}.hidden_fee_ua must be the operator's UA, 0x and 64 hex digits, not zero, not {v}")
+                    })?,
+            ),
+        },
     };
     if r.convert && r.rate.is_none() {
         bail!("RELAY_FEE_NO_RATE: {at} has convert = true without a rate");
@@ -1508,14 +1528,14 @@ impl ChainCfg {
             if OLD_RELAY_FEE_KEYS.contains(&k.as_str()) {
                 bail!("RELAY_FEE_OLD_KEY: params.relay_fee.{k} is the shape before NODE-JOB-37 (owner 2026-12-04); give each \
                     fee token its own table in the fee file (fee_file in node.toml, see node.fee.example.toml): \
-                    [\"<chain key>\".relay_fee.\"<token>\"] = {{ enabled, charge, convert, rate, min_amount, amount, \
+                    [\"<chain key>\".relay_fee.\"<token>\"] = {{ enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua, \
                     functions }}; only the conversion (rate, convert = true) is enforced today, min_amount and amount are \
                     PLANNED");
             }
             // T17 fix 1: a misspelt key (`min_ammount`) is an error, never ignored
             let (Some(table), true) = (v.as_table(), k == "default" || canon.is_some()) else {
                 bail!("RELAY_FEE_CONFIG: params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's \
-                    table (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, functions }}, \
+                    table (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, hidden_fee_ua, functions }}, \
                     in the fee file)", self.family);
             };
             if let Some(other) = canon.and_then(|c| seen.insert(c, k.clone())) {
@@ -1541,6 +1561,11 @@ impl ChainCfg {
                 }
             }
             for r in std::iter::once(&rule).chain(functions.values()) {
+                if r.hidden_fee_ua.is_some() && !matches!(self.family.as_str(), "evm" | "hedera") {
+                    bail!(
+                        "RELAY_FEE_CONFIG: {at}: hidden_fee_ua is for the evm and hedera families"
+                    );
+                }
                 if r.convert && !CONVERT_FAMILIES.contains(&self.family.as_str()) {
                     bail!("RELAY_FEE_CONVERT_UNSUPPORTED: {at}: the {} lane computes no gas quote; set convert = false",
                         self.family);
@@ -2300,6 +2325,57 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         }
     }
 
+    /// PTX-0040, ZPX-0015: `hidden_fee_ua` in a token's table, `default` or a function's entry; an entry without it takes its
+    /// token's; any other shape, 32 zero bytes, and another family are `RELAY_FEE_CONFIG` at load.
+    #[test]
+    fn tax_hidden_fee_ua_config() {
+        let (a, b) = ("5f".repeat(32), "60".repeat(32));
+        let row = |n: &str| {
+            let r = crate::typed::rows().iter().find(|r| r.name == n);
+            r.unwrap().signature()
+        };
+        let (own, inherits) = (row("UAPqzPayWithTax"), row("UAPqzTransferSingle"));
+        for t in [FEE_TOKEN, "default"] {
+            let p = fee_chain(
+                "evm",
+                &format!(
+                    "[relay_fee.\"{t}\"]\nhidden_fee_ua = \"0x{a}\"\n\
+                     [relay_fee.\"{t}\".functions.\"{own}\"]\nhidden_fee_ua = \"0x{b}\"\n\
+                     [relay_fee.\"{t}\".functions.\"{inherits}\"]\nmin_amount = 1"
+                ),
+            )
+            .unwrap();
+            let f = p.tokens.get(t).or(p.default.as_ref()).unwrap();
+            let ua = |s: &str| Some(s.parse::<alloy::primitives::B256>().unwrap());
+            assert_eq!(f.rule.hidden_fee_ua, ua(&a), "{t}");
+            assert_eq!(f.functions[&own].hidden_fee_ua, ua(&b), "{t}: overridden");
+            assert_eq!(
+                f.functions[&inherits].hidden_fee_ua,
+                ua(&a),
+                "{t}: inherited"
+            );
+        }
+        assert_eq!(FeeRule::NONE.hidden_fee_ua, None);
+        for bad in [
+            format!("\"0x{}\"", &a[1..]),
+            format!("\"{a}\""),
+            format!("\"0x{}\"", "00".repeat(32)),
+            format!("\"0x{a}00\""),
+            "7".into(),
+        ] {
+            let t = format!("\"{FEE_TOKEN}\" = {{ hidden_fee_ua = {bad} }}");
+            let e = format!("{:#}", fee_chain("evm", &t).unwrap_err());
+            assert!(
+                e.starts_with("RELAY_FEE_CONFIG") && e.contains("hidden_fee_ua"),
+                "{bad}: {e}"
+            );
+        }
+        let t = format!("default = {{ hidden_fee_ua = \"0x{a}\" }}");
+        assert!(fee_chain("evm", &t).is_ok() && fee_chain("hedera", &t).is_ok());
+        let e = format!("{:#}", fee_chain("ton", &t).unwrap_err());
+        assert!(e.starts_with("RELAY_FEE_CONFIG"), "{e}");
+    }
+
     /// NODE-JOB-0037: a token table, its fields, the built-in values of unset fields, and each refusal by name.
     #[test]
     fn relay_fee_token_tables_parse_or_refuse() {
@@ -2319,7 +2395,8 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
                     per: 1000
                 }),
                 min_amount: 1000,
-                amount: Some(7)
+                amount: Some(7),
+                hidden_fee_ua: None,
             }
         );
         let empty = fee_chain("evm", &format!("\"{FEE_TOKEN}\" = {{}}")).unwrap();

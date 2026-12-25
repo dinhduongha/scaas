@@ -969,6 +969,18 @@ fn field_val(fields: &[(String, String)], vals: &HashMap<String, Val>, n: &str) 
     Some(v.clone())
 }
 
+/// A record or a list of type `ty` given as one string, at any level of `v`; the type bounds the walk.
+fn hexed(ty: &str, v: &Value) -> bool {
+    match (ty.strip_suffix("[]"), nested(ty), v) {
+        (Some(_), _, Value::String(_)) | (_, Some(_), Value::String(_)) => true,
+        (Some(el), _, Value::Array(a)) => a.iter().any(|x| hexed(el, x)),
+        (_, Some(f), Value::Object(o)) => {
+            f.iter().any(|(t, n)| o.get(n).is_some_and(|x| hexed(t, x)))
+        }
+        _ => false,
+    }
+}
+
 /// `hashStruct`: `MetaTxLib.canon` is here, one place for an envelope and a nested payment: a struct with `mode`, `relayer`
 /// and `feeRecipient` hashes the fields its mode does not bind as 0.
 fn hash_tuple(name: &str, fields: &[(String, String)], vals: &[Val]) -> B256 {
@@ -1888,7 +1900,7 @@ pub struct Assembled {
     pub data: Vec<u8>,
 }
 
-fn word_of(v: &Val) -> Option<B256> {
+pub(crate) fn word_of(v: &Val) -> Option<B256> {
     match v {
         Val::Address(a) => Some(a.into_word()),
         Val::FixedBytes(w, 32) => Some(*w),
@@ -2552,6 +2564,20 @@ impl Op {
                 bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields in args, the node builds the calldata");
             }
         }
+        // PTX-0040: a PQZ debit's `args`, a record at any level, `pqzAuth` or `auth` as one hex string is refused alike
+        if verdict_slot(row).is_some() {
+            let args = o.get("args");
+            let of =
+                |(t, n): (&str, &str)| args.and_then(|a| a.get(n)).is_some_and(|v| hexed(t, v));
+            let mut named = row.fields.iter().map(|(t, n)| (t.as_str(), n.as_str()));
+            if args.is_some_and(Value::is_string)
+                || named.any(of)
+                || extras(row).into_iter().any(|(n, t)| of((t, n)))
+                || o.get("auth").is_some_and(Value::is_string)
+            {
+                bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields, the node builds the calldata");
+            }
+        }
         let token = addr(text("token")?.ok_or_else(|| anyhow!("BAD_PAYLOAD: op.token missing"))?)
             .map_err(|e| anyhow!("BAD_PAYLOAD: op.token: {e}"))?;
         let empty = json!({});
@@ -2993,9 +3019,15 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
     row.plan.iter().position(|t| *t == Tok::Verdict)
 }
 
-/// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field) with its
-/// type.
+/// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field; `a.b`: member
+/// `b` of the struct `a`) with its type.
 pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
+    if let Some((head, member)) = name.split_once('.') {
+        let (ty, v) = arg_of(row, vals, head)?;
+        let f = nested(&ty)?;
+        let i = pos(f, member)?;
+        return Some((f[i].0.clone(), v.as_tuple()?.get(i)?.clone()));
+    }
     let ty = |n: &str| field_type(&row.fields, n);
     for (t, v) in row.plan.iter().zip(vals) {
         let at = match t {

@@ -22,7 +22,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
-use alloy::primitives::{Address, Bytes, B256};
+use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
 use tracing::warn;
 
@@ -941,6 +941,8 @@ pub struct RelayFee {
     pub params: crate::config::RelayParams,
     /// `relay_fee."<token>"` (NODE-JOB-0037, the fee file): the fee tokens, a rate in wei per base unit.
     pub fees: HashMap<Address, crate::config::TokenFee>,
+    /// `[[chains]] fee_recipient` (NODE-LANE-0010): an envelope's fee paid there is this node's.
+    pub fee_recipient: Option<Address>,
 }
 
 impl RelayFee {
@@ -964,6 +966,7 @@ impl RelayFee {
             executor: router.create(1),
             params,
             fees,
+            fee_recipient: cfg.fee_recipient,
         }))
     }
 }
@@ -1022,7 +1025,7 @@ pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {
 /// token's `RelayFee` struct binds the rest: from, target, callDataHash, payee, value, validUntil, relayer = the router); the
 /// fee reaches this lane (open mode or bound to it), else the job is refused unless
 /// `relay_bound_payee` (a sponsored job). Returns the inner target, which must be bound to this chain. The gas side
-/// is [`relay_fee_covers`], after the simulation.
+/// is [`Guard::priced`], after the simulation.
 pub fn relay_call_ok(
     rf: &RelayFee,
     lane: Address,
@@ -1054,30 +1057,25 @@ pub fn relay_call_ok(
     Ok(c.target)
 }
 
-/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane, on a
-/// token whose fee-file table sets `convert = true`, must be worth, at its `rate`, at least [`relay_quote`] of the
-/// simulated call (NODE-JOB-0037). No conversion: no check for a native payer; a derived payer is refused unless its token
-/// has a `rate` and `convert = true` ([`relay_price`]). A sponsored fee (bound
-/// elsewhere, `relay_bound_payee`) is not priced. Any other call passes.
-pub fn relay_fee_covers(
-    rf: &RelayFee,
-    lane: Address,
-    data: &[u8],
-    gas: u64,
-    ceiling: u128,
-    l1_fee: u128,
-) -> Result<(), Refusal> {
-    let Some((c, price)) = relay_price(rf, lane, data)? else {
-        return Ok(());
-    };
-    let quote = relay_quote(gas, ceiling, l1_fee);
-    let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
-    if !price.covers(amount, quote) {
+/// A job this node prices: what it pays the node in token base units, one sum, and its fee rule's `rate` (NODE-JOB-0037).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Priced {
+    pub paid: U256,
+    pub rate: crate::config::Rate,
+}
+
+impl Priced {
+    /// The fee covers the lane's known cost (owner rule: the relayer never loses): `paid` at `rate`, converted once, is at
+    /// least [`relay_quote`] of the simulated call.
+    pub fn covers(&self, gas: u64, ceiling: u128, l1_fee: u128) -> Result<(), Refusal> {
+        let quote = relay_quote(gas, ceiling, l1_fee);
+        if self.rate.covers_u256(self.paid, quote) {
+            return Ok(());
+        }
         // the quote follows the fees of the moment (review minor 3): a retry, never a kill
-        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x rate {}/{} wei is below the quote \
-            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.units, price.per)));
+        Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {} x rate {}/{} wei is below the quote \
+            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", self.paid, self.rate.units, self.rate.per)))
     }
-    Ok(())
 }
 
 /// The relay-fee call and its token's rate when the job is priced (the fee reaches this lane and its token converts).
@@ -1113,6 +1111,72 @@ pub(crate) fn relay_price(
         )));
     }
     Ok(rate.map(|rate| (c, rate)))
+}
+
+/// PTX-0040: what a taxed PQZ payment with a fee leg pays this node, in token base units: the envelope's fixed fee when it goes
+/// to the lane or `fee_recipient`, and, scaled once by `shieldScale()`, the public floor of the hidden fee and the header's
+/// `txFee` when they go to the rule's `hidden_fee_ua`. Public words of the job only: never the verifier's fee, no ciphertext,
+/// no opening (ARCH-POS-0013). `None`: another job, no fee leg, or a rule that does not convert. A fee leg that pays another UA
+/// than the one the rule names is `RELAY_FEE_REFUSED`.
+async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
+    let Some(r) = w
+        .typed
+        .as_ref()
+        .filter(|t| t.contract == "pqz")
+        .and_then(|_| row(w.data.get(..4)?.try_into().ok()?, "pqz"))
+        .filter(|r| r.name == "UAPqzPayWithTax")
+    else {
+        return Ok(None);
+    };
+    let vals = typed::call_values(r, &w.data).map_err(|e| Refusal::Policy(format!("{e:#}")))?;
+    let arg = |n: &str| {
+        typed::arg_of(r, &vals, n)
+            .map(|x| x.1)
+            .ok_or_else(|| Refusal::Policy(format!("BAD_PAYLOAD: no {n}")))
+    };
+    let word = |n: &str| arg(n).map(|v| typed::word_of(&v).unwrap_or_default());
+    let num = |n: &str| arg(n).map(|v| v.as_uint().map_or(U256::ZERO, |x| x.0));
+    let payee = word("args.feePayee")?;
+    if payee.is_zero() {
+        return Ok(None);
+    }
+    let default = rf.params.default.as_ref();
+    let rule = crate::config::fee_rule(&rf.fees, default, &w.to, Some(&r.signature()));
+    if let Some(ua) = rule.hidden_fee_ua.filter(|ua| *ua != payee) {
+        return Err(Refusal::Policy(format!(
+            "RELAY_FEE_REFUSED: the hidden fee goes to {payee:#x}, not to this node's hidden_fee_ua {ua:#x}"
+        )));
+    }
+    let Some(rate) = rule.rate.filter(|_| rule.convert) else {
+        return Ok(None);
+    };
+    let read = |what: &str, e: SimError| match e {
+        SimError::Transport(e) => Refusal::Transport(format!("{what}: {e}")),
+        SimError::Revert(e) => Refusal::Policy(format!("RELAY_FEE_REFUSED: {what}: {e}")),
+    };
+    // `FeeMode.FIXED` alone states an amount; the token pays it to the submitted recipient, or to the lane when that is 0
+    let to = word("feeRecipient")?;
+    let ours = [Some(Address::ZERO), Some(chain.address()), rf.fee_recipient];
+    let fixed = (num("mode")?.to::<u32>() & crate::metatx::MODE_FEE_MASK) >> 4 == 2;
+    let mut paid = if fixed && ours.into_iter().flatten().any(|a| a.into_word() == to) {
+        num("fee")?
+    } else {
+        U256::ZERO
+    };
+    if rule.hidden_fee_ua.is_some() {
+        let mut units = num("args.feeFloor")?
+            + num("args.feeRateLo")? * num("args.minAmt")? / U256::from(1_000_000);
+        if word("args.beneficiaryUA")? == payee {
+            let tx_fee = chain
+                .call_view(w.to, IPqzToken::confidentialFeeCall {})
+                .await;
+            units = units.saturating_add(tx_fee.map_err(|e| read("confidentialFee()", e))?);
+        }
+        let scale = chain.call_view(w.to, IPqzToken::shieldScaleCall {}).await;
+        let scale = scale.map_err(|e| read("shieldScale()", e))?;
+        paid = paid.saturating_add(units.saturating_mul(scale));
+    }
+    Ok(Some(Priced { paid, rate }))
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -2005,37 +2069,28 @@ impl Guard {
         relay_call(&w.data).map(|c| (subject_key(c.token, c.from), true))
     }
 
-    /// `w` is a call on this chain's relay-fee router: its fee side is [`Guard::relay_covers`].
+    /// `w` is a call on this chain's relay-fee router: its fee side is [`Guard::priced`].
     pub fn is_relay(&self, w: &Work) -> bool {
         self.relay_fee
             .as_ref()
             .is_some_and(|rf| w.meta.is_none() && w.to == rf.router)
     }
 
-    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token that
-    /// does not convert is refused.
-    pub fn relay_priced(&self, lane: Address, w: &Work) -> Result<bool, Refusal> {
-        match &self.relay_fee {
-            Some(rf) if self.is_relay(w) => Ok(relay_price(rf, lane, &w.data)?.is_some()),
-            _ => Ok(false),
+    /// What a job this node prices pays it ([`Priced`]); `None`: no price is asked of it. A relay-fee job on a token that
+    /// converts ([`relay_price`]: a derived payer on a token that does not convert is refused); a sponsored fee (bound
+    /// elsewhere, `relay_bound_payee`) is not priced. A taxed PQZ payment with a fee leg: [`tax_priced`].
+    pub async fn priced(&self, chain: &Chain, w: &Work) -> Result<Option<Priced>, Refusal> {
+        let Some(rf) = &self.relay_fee else {
+            return Ok(None);
+        };
+        if self.is_relay(w) {
+            let p = relay_price(rf, chain.address(), &w.data)?;
+            return Ok(p.map(|(c, rate)| Priced {
+                paid: c.value,
+                rate,
+            }));
         }
-    }
-
-    /// The fee side of a priced relay-fee job ([`relay_fee_covers`]) at its fee ceiling and L1 data fee.
-    pub fn relay_covers(
-        &self,
-        lane: Address,
-        w: &Work,
-        gas: u64,
-        ceiling: u128,
-        l1_fee: u128,
-    ) -> Result<(), Refusal> {
-        match &self.relay_fee {
-            Some(rf) if self.is_relay(w) => {
-                relay_fee_covers(rf, lane, &w.data, gas, ceiling, l1_fee)
-            }
-            _ => Ok(()),
-        }
+        tax_priced(rf, chain, w).await
     }
 
     /// This chain charges an OP-stack L1 data fee (`params.l1_fee = "op-stack"`).

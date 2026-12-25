@@ -825,15 +825,18 @@ impl Submitter {
             // fee that does not cover gas x that fee, an unknown fee, or an OP-stack chain (the L1 fee of the tracked
             // bytes is not re-read) leaves the nonce to the gap-fill
             let (work, ceiling) = match work {
-                Some(w) => match me.guard.relay_priced(me.chain.address(), &w) {
-                    Ok(false) => (Some(w), None),
+                Some(w) => match me.guard.priced(&me.chain, &w).await {
+                    Ok(None) => (Some(w), None),
+                    // a view of the token not read (`tax_priced`) fails the start, as `tx_fees` above
+                    Err(Refusal::Transport(e)) => anyhow::bail!(
+                        "tracked job {}: {e}; the lane does not start: the node exits, its supervisor restarts it",
+                        j.job_id
+                    ),
                     priced => {
                         let covered = match (priced, sent.and_then(|s| s.1)) {
-                            (Ok(true), Some(max_fee)) if !me.guard.op_stack() => me
-                                .guard
-                                .relay_covers(me.chain.address(), &w, gas, max_fee, 0)
-                                .is_ok()
-                                .then_some(max_fee),
+                            (Ok(Some(p)), Some(max_fee)) if !me.guard.op_stack() => {
+                                p.covers(gas, max_fee, 0).is_ok().then_some(max_fee)
+                            }
                             _ => None,
                         };
                         if covered.is_none() {
@@ -2037,7 +2040,7 @@ impl Submitter {
                 return false;
             }
         };
-        let priced = match self.guard.relay_priced(self.chain.address(), &w) {
+        let priced = match self.guard.priced(&self.chain, &w).await {
             Ok(p) => p,
             Err(Refusal::Policy(r)) => {
                 self.fail(&w, r).await;
@@ -2063,11 +2066,9 @@ impl Submitter {
         // review I1 / I3: a priced relay fee covers the quote at the job's fee ceiling (FEE_HEADROOM x this max fee,
         // which every replacement stays under) plus the L1 data fee of this very transaction; nothing is sent otherwise
         let ceiling = guard::fee_ceiling(fees.0);
-        if priced {
+        if let Some(p) = priced {
             let covered = match self.guard.l1_fee(&self.chain, &raw).await {
-                Ok(l1) => self
-                    .guard
-                    .relay_covers(self.chain.address(), &w, gas, ceiling, l1),
+                Ok(l1) => p.covers(gas, ceiling, l1),
                 Err(e) => Err(e),
             };
             match covered {
@@ -2082,7 +2083,7 @@ impl Submitter {
                 }
             }
         }
-        let ceiling = priced.then_some(ceiling);
+        let ceiling = priced.map(|_| ceiling);
         // Journal TRƯỚC khi gửi (review F5): crash giữa hai bước không dẫn tới ký lại. Không ghi
         // được journal thì KHÔNG gửi, không tiêu nonce: thử lại vòng sau (review I5).
         if let Some(id) = w.job_id {
@@ -3067,6 +3068,10 @@ pub(crate) mod tests {
         tree: Option<FakeTree>,
         /// PWR-0014: an `OpenFactory` with one underlying's public wraps (`None`: no such factory).
         pw: Option<FakePw>,
+        /// pqz-tax F2: the word a view answers, by selector (`shieldScale()`, `confidentialFee()`).
+        words: HashMap<[u8; 4], U256>,
+        /// pqz-tax F3: the simulation reverts with this data.
+        sim_err: Option<Vec<u8>>,
     }
 
     /// PWR-0014 (public wraps plan A7): `OpenFactory`'s public wraps of one underlying and kind at `factory`, as the lane reads,
@@ -3532,7 +3537,9 @@ pub(crate) mod tests {
                 "eth_call" => {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
                     let sel = alloy::hex::decode(&input[2..10]).unwrap();
-                    if sel == IToken::mtxSelectorsCall::SELECTOR {
+                    if let Some(v) = e.words.get(&sel[..]) {
+                        Ok(word(*v))
+                    } else if sel == IToken::mtxSelectorsCall::SELECTOR {
                         // the published allowlist: cancelNonce, ABSOLUTE
                         let out = IToken::mtxSelectorsCall::abi_encode_returns(&IToken::mtxSelectorsReturn {
                             selectors: vec![alloy::primitives::FixedBytes::<4>::from([0xcf, 0xdd, 0x7a, 0xea])],
@@ -3659,6 +3666,8 @@ pub(crate) mod tests {
                         e.mtx_nonce.map(|n| word(U256::from(n))).ok_or_else(|| err(-32000, "upstream timeout", None))
                     } else if sel == IToken::mtxNonceCall::SELECTOR {
                         Err(err(3, "execution reverted", Some("0x".into()))) // no address view on a token
+                    } else if let Some(d) = &e.sim_err {
+                        Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(d)))))
                     } else {
                         match e.sim {
                             // NODE-JOB-0029 / Review Focus 5: a registry check through a later generation, an uncached key; a starved check
@@ -10902,6 +10911,657 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             };
             assert_eq!(v.pqzVerdict.proofSystemId, id, "{name}");
             assert_eq!(v.sig, ua_sig(&verdict_auth(0x7e)), "{name}");
+        }
+    }
+
+    // ------------------------------------------------------------------ pqz-tax F1 (PTX-0021, PTX-0031, PTX-0040): the taxed row's job
+
+    /// A taxed payment job (`UAPqzPayWithTax`) on `TOKEN`, from typed_ops.json: one with a fee leg.
+    fn tax_job(id: i64) -> Value {
+        pqz_job_of("UAPqzPayWithTax", id)
+    }
+
+    /// PTX-0040 "Row": the job's named fields are the calldata's (the args struct, the named auditor, the proof), the row is no
+    /// new job kind, and the verifier service is asked with the built request and no other field: `op` is the entry, its
+    /// args, its auditor fields and its binding.
+    #[tokio::test]
+    async fn tax_relay() {
+        let (url, ver) = fake_verifier(answer_json(2, now() + 600, 0x7f)).await;
+        let (r, rpc) = outcomes(offchain(), vec![tax_job(7)], endpoints(vec![url])).await;
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
+        let row = crate::typed::testkit::row_of("UAPqzPayWithTax", "pqz");
+        let sent = rpc.lock().unwrap().sent[0].2.clone();
+        assert_eq!(sent[..4], row.selector);
+        let vals = crate::typed::call_values(row, &sent).unwrap();
+        let job = &tax_job(7)["op"]["args"];
+        for (ty, n) in [
+            ("PqzPayWithTaxArgs", "args"),
+            ("bytes32", "auditorUA"),
+            ("uint64", "auditorKeyVersion"),
+            ("uint8", "auditorCheck"),
+            ("bytes", "proof"),
+            ("bytes", "accHint"),
+        ] {
+            assert_eq!(
+                crate::typed::arg_of(row, &vals, n).map(|x| x.1),
+                Some(crate::typed::parse(ty, &job[n], n).unwrap()),
+                "{n}: the calldata holds what the job names"
+            );
+        }
+        let req = ver.lock().unwrap().reqs[0].clone();
+        let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        assert_eq!(
+            (keys(&req), keys(&req["op"])),
+            (
+                [
+                    "chainId",
+                    "op",
+                    "pqzVerifierEpoch",
+                    "proof",
+                    "statement",
+                    "token"
+                ]
+                .map(String::from)
+                .to_vec(),
+                [
+                    "args",
+                    "auditorCheck",
+                    "auditorKeyVersion",
+                    "auditorUA",
+                    "binding",
+                    "entry"
+                ]
+                .map(String::from)
+                .to_vec()
+            ),
+            "the built request, no other field: {req}"
+        );
+        assert_eq!(req["op"]["entry"], "mtxConfidentialPayWithTax");
+        assert_eq!(
+            req["op"]["args"],
+            crate::typed::to_serde_json(
+                "PqzPayWithTaxArgs",
+                &crate::typed::parse("PqzPayWithTaxArgs", &job["args"], "args").unwrap()
+            )
+        );
+    }
+
+    /// PTX-0021: the verdict the node attaches carries `proofSystemIdTax()`, the job's own and a renewed one alike.
+    #[tokio::test]
+    async fn tax_verdict_tax_id() {
+        let own = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
+        let (url, ver) = fake_verifier(answer_json(2, now() + 600, 0x7f)).await;
+        // past its life: asked again
+        let old = with_verdict(tax_job(7), verdict_json(2, now() - 1, 0x7e));
+        for (j, tag, asked) in [(own, 0x7e, 0), (old, 0x7f, 1)] {
+            let (r, rpc) = outcomes(offchain(), vec![j], endpoints(vec![url.clone()])).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
+            let v = sent_verdict("UAPqzPayWithTax", &rpc.lock().unwrap().sent[0].2);
+            assert_eq!(
+                (v.pqzVerdict.proofSystemId, v.sig),
+                (PSID_TAX, ua_sig(&verdict_auth(tag)))
+            );
+            assert_eq!(ver.lock().unwrap().reqs.len(), asked);
+        }
+    }
+
+    /// PTX-0040, PTX-0015: a field the row does not name, at any level (`tax_request`, `tax_request_sig`: an earlier shape of
+    /// the spec; anything of the seller's invoice), is refused by name, zero sends; the job without it is relayed.
+    #[tokio::test]
+    async fn tax_job_fields() {
+        let good = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
+        let (r, _) = outcomes(offchain(), vec![good.clone()], |_| {}).await;
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "the control: {r:?}");
+        for at in [
+            "/op",
+            "/op/args",
+            "/op/args/args",
+            "/op/args/args/openingFeePayee",
+        ] {
+            for k in ["tax_request", "tax_request_sig"] {
+                let mut j = good.clone();
+                j.pointer_mut(at).unwrap()[k] = json!("0x01");
+                let (r, rpc) = outcomes(offchain(), vec![j], |_| {}).await;
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "dead"
+                        && r[0].1.contains("BAD_PAYLOAD")
+                        && r[0].1.contains(&format!("{k}: unknown field")),
+                    "{at}/{k}: {r:?}"
+                );
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
+        }
+        // every named field is required: none is filled in
+        for k in good["op"]["args"]["args"].as_object().unwrap().keys() {
+            let mut op = good["op"].clone();
+            op["args"]["args"].as_object_mut().unwrap().remove(k);
+            let e = work_of_op(Some(7), &op, None).err().unwrap().to_string();
+            assert!(
+                e.starts_with(&format!("BAD_PAYLOAD: args.args.{k}: missing")),
+                "{k}: {e}"
+            );
+        }
+    }
+
+    /// PTX-0040: a record given as one hex string (the args, an opening, a signature, the verdict, the fee word) is
+    /// `HEX_ARGS_REFUSED`; a member list past its bound or a member inside a member's member is refused before any read.
+    #[tokio::test]
+    async fn tax_hex_args_refused() {
+        let good = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
+        let refused = |at: &str, v: Value| {
+            let mut op = good["op"].clone();
+            *op.pointer_mut(at).unwrap() = v;
+            work_of_op(Some(7), &op, None).err().unwrap().to_string()
+        };
+        work_of_op(Some(7), &good["op"], None).unwrap();
+        for at in [
+            "/args/args",
+            "/args/args/openingPayee",
+            "/args/args/openingFeeAuditor",
+            "/args/pqzAuth",
+            "/args/pqz_verdict",
+            "/args/pqz_fee",
+            "/auth",
+        ] {
+            let e = refused(at, json!("0x1234"));
+            assert!(e.starts_with("HEX_ARGS_REFUSED: "), "{at}: {e}");
+        }
+        let slot = json!({"index": 0, "members": [], "sig": "0x01"});
+        for at in ["/args/pqzAuth/members", "/auth/members"] {
+            assert!(refused(at, json!(vec![slot.clone(); 17])).contains("more than 16 slots"));
+            let mut deep = slot.clone();
+            deep["members"] = json!([{"index": 0, "sig": "0x01", "members": []}]);
+            let e = refused(at, json!([deep]));
+            assert!(e.ends_with("members: unknown field"), "{at}: {e}");
+        }
+        let mut j = good.clone();
+        j["op"]["args"]["args"] = json!("0x1234");
+        let (r, rpc) = outcomes(offchain(), vec![j], |_| {}).await;
+        assert!(
+            r[0].0 == "dead" && r[0].1.contains("HEX_ARGS_REFUSED"),
+            "{r:?}"
+        );
+        assert!(rpc.lock().unwrap().sent.is_empty());
+    }
+
+    // ------------------------------------------------------------------ pqz-tax F2 (PTX-0040): what a taxed job pays its operator
+
+    /// The operator's hidden-fee UA of these tests.
+    const HIDDEN: B256 = B256::repeat_byte(0x5f);
+
+    /// A taxed job whose fee leg pays `HIDDEN` a public floor of `floor` shielded units, with no public fee.
+    fn tax_fee_job(floor: u64) -> Value {
+        let mut j = with_verdict(tax_job(7), verdict_json(2, now() + 600, 0x7e));
+        let zero = json!(format!("{:#x}", B256::ZERO));
+        let a = &mut j["op"]["args"]["args"];
+        a["feePayee"] = json!(format!("{HIDDEN:#x}"));
+        a["beneficiaryUA"] = zero;
+        a["feeRateLo"] = json!(0);
+        a["feeFloor"] = json!(floor.to_string());
+        j
+    }
+
+    /// `j` with an envelope fee of `fee` token base units, `fee_mode` (0 none, 2 fixed), to `to` (bound when it names one).
+    fn with_env_fee(mut j: Value, fee: u64, fee_mode: u32, to: Option<Address>) -> Value {
+        let bound = to.map_or(0, |_| crate::metatx::MODE_RESTRICT_FEE_RECIPIENT);
+        let e = &mut j["op"]["envelope"];
+        e["mode"] = json!(fee_mode << 4 | bound);
+        e["fee"] = json!(fee.to_string());
+        e["feeRecipient"] = json!(format!("{:#x}", to.unwrap_or_default()));
+        j
+    }
+
+    /// `TOKEN`'s fee table: `body`, naming `ua` as the operator's hidden-fee UA.
+    fn tax_table(body: &str, ua: Option<B256>) -> (String, toml::Value) {
+        let ua = ua.map_or(String::new(), |u| format!("\nhidden_fee_ua = \"{u:#x}\""));
+        let t: toml::Table = toml::from_str(&format!("{body}{ua}")).unwrap();
+        (format!("{TOKEN:#x}"), toml::Value::Table(t))
+    }
+
+    fn converting(rate: &str) -> (String, toml::Value) {
+        tax_table(
+            &format!("charge = true\nconvert = true\nrate = \"{rate}\""),
+            Some(HIDDEN),
+        )
+    }
+
+    /// An `OFFCHAIN` token with `shieldScale()` and `confidentialFee()`.
+    fn tax_evm(scale: U256, tx_fee: u64) -> Evm {
+        use crate::abi::IPqzToken as P;
+        Evm {
+            words: HashMap::from([
+                (P::shieldScaleCall::SELECTOR, scale),
+                (P::confidentialFeeCall::SELECTOR, U256::from(tx_fee)),
+            ]),
+            ..offchain()
+        }
+    }
+
+    /// The node's decision on each of `jobs`, one after the other on one guard, at a quote of exactly `quote` wei.
+    async fn tax_decisions(
+        e: Evm,
+        jobs: &[Value],
+        table: (String, toml::Value),
+        quote: u128,
+    ) -> Vec<Result<(), Refusal>> {
+        let (url, _) = fake_evm(e).await;
+        let (external_pull, _) = fake_external_pull(Fake {
+            tokens: toks(),
+            ..Default::default()
+        })
+        .await;
+        let s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
+            relay_params(c, &[table]);
+            c.fee_recipient = Some(TARGET);
+        })
+        .await
+        .unwrap();
+        let mut out = vec![];
+        for j in jobs {
+            let (w, _) = work_of_op(Some(7), &j["op"], Some(TARGET)).unwrap();
+            let p = s.guard.priced(&s.chain, &w).await;
+            out.push(p.and_then(|p| p.map_or(Ok(()), |p| p.covers(1, quote, 0))));
+        }
+        out
+    }
+
+    /// Whether the node takes `j` (`false`: `RELAY_FEE_REFUSED`, back in the queue).
+    async fn tax_taken(e: Evm, j: Value, table: (String, toml::Value), quote: u128) -> bool {
+        match tax_decisions(e, &[j], table, quote).await.remove(0) {
+            Ok(()) => true,
+            Err(Refusal::Transport(m)) if m.starts_with("RELAY_FEE_REFUSED") => false,
+            e => panic!("{e:?}"),
+        }
+    }
+
+    /// PTX-0040: on the lane, a taxed job whose public floor is worth one wei less than the quote (the gas limit at its fee
+    /// ceiling) is `RELAY_FEE_REFUSED`, back in the queue, nothing sent; at the quote it is relayed.
+    #[tokio::test]
+    async fn tax_fee_floor_below_quote_refused() {
+        let go = |floor: u64| async move {
+            outcomes(tax_evm(U256::from(1), 0), vec![tax_fee_job(floor)], |c| {
+                relay_params(c, &[converting("1")])
+            })
+            .await
+        };
+        let (r, rpc) = go(u64::MAX).await;
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
+        let quote = {
+            let e = rpc.lock().unwrap();
+            guard::relay_quote(e.gas[0], guard::fee_ceiling(e.fees[0]), 0)
+        };
+        let quote = u64::try_from(quote).unwrap();
+        let (r, _) = go(quote).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "at the quote: {r:?}"
+        );
+        let (r, rpc) = go(quote - 1).await;
+        assert!(
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("RELAY_FEE_REFUSED"),
+            "{r:?}"
+        );
+        assert!(rpc.lock().unwrap().sent.is_empty());
+    }
+
+    /// PTX-0040 "The units", "One rounding, on the sum": the floor is scaled once by `shieldScale`, its rate part taken at
+    /// `minAmt`, the whole sum converted once; the spec's worked examples.
+    #[tokio::test]
+    async fn tax_fee_floor_scale() {
+        let evm = |s: u64| tax_evm(U256::from(s), 0);
+        for (scale, rate, quote, j, taken) in [
+            (1_000_000, "1", 5_000_000, tax_fee_job(5), true),
+            (1_000_000, "1", 5_000_000, tax_fee_job(4), false),
+            (100, "5/10", 75, tax_fee_job(1), false),
+            (100, "5/10", 75, tax_fee_job(2), true),
+            (
+                100,
+                "5/10",
+                75,
+                with_env_fee(tax_fee_job(1), 100, 2, None),
+                true,
+            ),
+            (
+                100,
+                "5/10",
+                75,
+                with_env_fee(tax_fee_job(0), 100, 2, None),
+                false,
+            ),
+            (
+                100,
+                "5/1000",
+                1,
+                with_env_fee(tax_fee_job(1), 100, 2, None),
+                true,
+            ),
+            (100, "0", 1, tax_fee_job(u64::MAX), false),
+            (100, "0", 0, tax_fee_job(1), true),
+        ] {
+            assert_eq!(
+                tax_taken(evm(scale), j.clone(), converting(rate), quote).await,
+                taken,
+                "scale {scale} rate {rate} quote {quote}: {}",
+                j["op"]
+            );
+        }
+        // the rate part: floor 1 + 50 % of `minAmt`
+        for (min, taken) in [(2, true), (1, false)] {
+            let mut j = tax_fee_job(1);
+            j["op"]["args"]["args"]["feeRateLo"] = json!(500_000);
+            j["op"]["args"]["args"]["minAmt"] = json!(min.to_string());
+            assert_eq!(
+                tax_taken(evm(100), j, converting("5/10"), 75).await,
+                taken,
+                "minAmt {min}"
+            );
+        }
+        // 10^39 token base units, above 2^128: the sum is never cut
+        let big = tax_evm(U256::from(10).pow(U256::from(39)), 0);
+        let rate = format!("1/1{}", "0".repeat(38));
+        assert!(tax_taken(big, tax_fee_job(1), converting(&rate), 4).await);
+    }
+
+    /// PTX-0040 "Only what reaches the operator is counted": the worked example (a floor worth 50 against 75) with a second part
+    /// of 100 token base units that reaches the operator, or does not.
+    #[tokio::test]
+    async fn tax_fee_pub_reaches_operator() {
+        let scale = U256::from(100);
+        let to = |ua: B256| {
+            let mut j = tax_fee_job(1);
+            j["op"]["args"]["args"]["beneficiaryUA"] = json!(format!("{ua:#x}"));
+            j
+        };
+        let env = |mode, to| with_env_fee(tax_fee_job(1), 100, mode, to);
+        let other = Address::repeat_byte(0x99);
+        for (tx_fee, j, taken, why) in [
+            (1, to(HIDDEN), true, "txFee to the operator's UA"),
+            (1, to(B256::repeat_byte(0x61)), false, "txFee to another UA"),
+            (1, to(B256::ZERO), false, "no beneficiary: no txFee"),
+            (0, env(2, None), true, "an unbound envelope fee"),
+            (
+                0,
+                env(2, Some(lane1())),
+                true,
+                "an envelope fee to the lane",
+            ),
+            (0, env(2, Some(TARGET)), true, "to the fee recipient"),
+            (
+                0,
+                env(2, Some(other)),
+                false,
+                "an envelope fee bound elsewhere",
+            ),
+            (0, env(0, None), false, "fee mode NONE pays nothing"),
+        ] {
+            assert_eq!(
+                tax_taken(tax_evm(scale, tx_fee), j, converting("5/10"), 75).await,
+                taken,
+                "{why}"
+            );
+        }
+        // the verifier's fee is in the statement's fee word, never the operator's
+        let vf = Evm {
+            pqz_vf: 1,
+            stmt_fee: Some(1),
+            ..tax_evm(scale, 0)
+        };
+        assert!(!tax_taken(vf, tax_fee_job(1), converting("5/10"), 75).await);
+        // a converting rule that names no UA counts neither hidden part; the envelope's fee still counts
+        let none = || tax_table("charge = true\nconvert = true\nrate = \"5/10\"", None);
+        let mut j = to(HIDDEN);
+        j["op"]["args"]["args"]["feeFloor"] = json!("1000000");
+        assert!(!tax_taken(tax_evm(scale, 1_000_000), j, none(), 75).await);
+        let j = with_env_fee(tax_fee_job(0), 150, 2, None);
+        assert!(tax_taken(tax_evm(scale, 0), j, none(), 75).await);
+    }
+
+    /// PTX-0040: `minAmt` is each job's own at its send, never the one before it.
+    #[tokio::test]
+    async fn tax_fee_floor_reads_current_min_amt() {
+        let at = |min: u64| {
+            let mut j = tax_fee_job(0);
+            j["op"]["args"]["args"]["feeRateLo"] = json!(10_000);
+            j["op"]["args"]["args"]["minAmt"] = json!(min.to_string());
+            j
+        };
+        let r = tax_decisions(
+            tax_evm(U256::from(1), 0),
+            &[at(10_000), at(9_900), at(10_000)],
+            converting("1"),
+            100,
+        )
+        .await;
+        assert!(
+            r[0].is_ok() && matches!(&r[1], Err(Refusal::Transport(_))) && r[2].is_ok(),
+            "{r:?}"
+        );
+    }
+
+    /// PTX-0040: under a rule that names the operator's hidden-fee UA a job whose fee leg pays another is `RELAY_FEE_REFUSED`,
+    /// `dead`, zero sends, converting or not; the function's entry decides over its token's value. A rule that names none, and
+    /// a node without a policy, take it.
+    #[tokio::test]
+    async fn tax_fee_payee_not_operator_refused() {
+        let other = B256::repeat_byte(0x61);
+        let f = crate::typed::testkit::row_of("UAPqzPayWithTax", "pqz").signature();
+        let over = |token: B256, function: B256| {
+            let (k, mut v) = tax_table("", Some(token));
+            let own = toml::Table::from_iter([(f.clone(), tax_table("", Some(function)).1)]);
+            v.as_table_mut()
+                .unwrap()
+                .insert("functions".into(), own.into());
+            (k, v)
+        };
+        for (table, relayed) in [
+            (Some(converting("1")), true),
+            (Some(tax_table("", Some(HIDDEN))), true),
+            (Some(tax_table("", None)), true),
+            (None, true),
+            (
+                Some(tax_table(
+                    "charge = true\nconvert = true\nrate = \"1\"",
+                    Some(other),
+                )),
+                false,
+            ),
+            (Some(tax_table("", Some(other))), false),
+            (Some(over(other, HIDDEN)), true),
+            (Some(over(HIDDEN, other)), false),
+        ] {
+            let why = format!("{table:?}");
+            let (r, rpc) = outcomes(
+                tax_evm(U256::from(1), 0),
+                vec![tax_fee_job(u64::MAX)],
+                |c| {
+                    if let Some(t) = table {
+                        relay_params(c, &[t]);
+                    }
+                },
+            )
+            .await;
+            if relayed {
+                assert_eq!(states_of(&r), ["signed", "broadcast"], "{why}: {r:?}");
+                continue;
+            }
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.starts_with("RELAY_FEE_REFUSED"),
+                "{why}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// PTX-0040: a taxed job without a fee leg takes no decision, as the built rows: a fee of 0 is relayed under a converting
+    /// rule; the same job with a fee leg worth less than the quote is not.
+    #[tokio::test]
+    async fn tax_no_fee_leg_relayed_under_converting_rule() {
+        let mut bare = tax_fee_job(0);
+        bare["op"]["args"]["args"]["feePayee"] = json!(format!("{:#x}", B256::ZERO));
+        for (j, states) in [
+            (bare, vec!["signed", "broadcast"]),
+            (tax_fee_job(1), vec!["queued"]),
+        ] {
+            let (r, _) = outcomes(tax_evm(U256::from(1), 0), vec![j], |c| {
+                relay_params(c, &[converting("1")])
+            })
+            .await;
+            assert_eq!(states_of(&r), states, "{r:?}");
+        }
+    }
+
+    // ------------------------------------------------------------------ pqz-tax F3 (PTX-0040, PTX-0041, PTX-0009)
+
+    /// PTX-0041: the fit is the connected chain's own block gas limit, read, never a literal: the same job is refused under one
+    /// limit and relayed under another, at two sizes.
+    #[tokio::test]
+    async fn tax_exceeds_chain_limit_two_limits() {
+        for (est, limit, fits) in [
+            (31_200_000, 30_000_000, false),
+            (31_200_000, 40_000_000, true),
+            (50_000_000, 40_000_000, false),
+            (50_000_000, 60_000_000, true),
+        ] {
+            let (r, rpc) = outcomes(
+                Evm {
+                    estimate: Some(est),
+                    block_gas: Some(limit),
+                    ..offchain()
+                },
+                vec![tax_fee_job(1)],
+                |c| c.max_gas_per_tx = 100_000_000,
+            )
+            .await;
+            if fits {
+                assert_eq!(
+                    states_of(&r),
+                    ["signed", "broadcast"],
+                    "{est}/{limit}: {r:?}"
+                );
+                assert!(rpc.lock().unwrap().gas[0] <= limit);
+                continue;
+            }
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0].1.starts_with("TX_EXCEEDS_CHAIN_LIMIT: gas ")
+                    && r[0].1.contains(&limit.to_string()),
+                "{est}/{limit}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// PTX-0009, PTX-0040 "Simulation": the refusals of the terms are named and terminal, zero sends; the consumption check goes
+    /// first (a spent nonce is `consumed`, an unreadable one `queued`); a job already sent is never `dead` for one.
+    #[tokio::test]
+    async fn tax_terms_mismatch_terminal() {
+        use crate::abi::IConfidentialTax as T;
+        use alloy::sol_types::SolError;
+        let w = B256::repeat_byte(0x33);
+        let refusals: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "ConfTaxClassUnknown",
+                T::ConfTaxClassUnknown { taxClass: 9 }.abi_encode(),
+            ),
+            (
+                "ConfTaxClassRetired",
+                T::ConfTaxClassRetired { taxClass: 9 }.abi_encode(),
+            ),
+            (
+                "TaxAccountMismatch",
+                T::TaxAccountMismatch {
+                    expected: w,
+                    got: w,
+                }
+                .abi_encode(),
+            ),
+            ("TaxTermsMismatch", T::TaxTermsMismatch {}.abi_encode()),
+            ("FeeFloorMismatch", T::FeeFloorMismatch {}.abi_encode()),
+        ];
+        for (name, data) in refusals {
+            for (nonce, state, code) in [
+                (Some(0), "dead", name),
+                (Some(1), "consumed", ""),
+                (None, "queued", "mtxNonce"),
+            ] {
+                let (r, rpc) = outcomes(
+                    Evm {
+                        mtx_nonce: nonce,
+                        sim_err: Some(data.clone()),
+                        ..offchain()
+                    },
+                    vec![tax_fee_job(1)],
+                    |_| {},
+                )
+                .await;
+                assert!(
+                    r.len() == 1 && r[0].0 == state && r[0].1.starts_with(code),
+                    "{name} at nonce {nonce:?}: {r:?}"
+                );
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
+        }
+        // sent, then the terms move: the sent transaction may still land
+        let (url, rpc) = fake_evm(offchain()).await;
+        let (external_pull, o) = fake_external_pull(Fake {
+            jobs: vec![tax_fee_job(1)],
+            tokens: toks(),
+            ..Default::default()
+        })
+        .await;
+        let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |_| {})
+            .await
+            .unwrap();
+        s.poll_outbox().await;
+        rpc.lock().unwrap().sim_err = Some(T::TaxTermsMismatch {}.abi_encode());
+        s.poll_outbox().await;
+        s.track().await;
+        let states: Vec<String> = o
+            .lock()
+            .unwrap()
+            .reports
+            .iter()
+            .map(|r| r["chain_state"].as_str().unwrap().to_string())
+            .collect();
+        assert!(
+            states.contains(&"broadcast".to_string()) && !states.contains(&"dead".to_string()),
+            "{states:?}"
+        );
+    }
+
+    /// PTX-0040 "Never an oracle" (ARCH-POS-0013): two jobs equal in every public word get one decision whatever their fee
+    /// leg's ciphertexts and openings hold.
+    #[tokio::test]
+    async fn tax_relay_ignores_opening() {
+        for floor in [1, 2] {
+            let a = tax_fee_job(floor);
+            let mut b = a.clone();
+            for k in [
+                "openingFeePayee",
+                "openingFeeAuditor",
+                "uFee",
+                "vFee",
+                "vFeeAuditor",
+            ] {
+                let x = &mut b["op"]["args"]["args"][k];
+                let flip = |v: &mut Value| {
+                    let s = v.as_str().unwrap().to_string();
+                    let n = if s.ends_with('0') { "1" } else { "0" };
+                    *v = json!(format!("{}{n}", &s[..s.len() - 1]));
+                };
+                match x {
+                    Value::Object(o) => o.values_mut().filter(|v| v.is_string()).for_each(flip),
+                    v => flip(v),
+                }
+            }
+            assert_ne!(a, b);
+            let r =
+                tax_decisions(tax_evm(U256::from(100), 0), &[a, b], converting("5/10"), 75).await;
+            assert_eq!(r[0], r[1], "floor {floor}");
+            assert_eq!(r[0].is_ok(), floor == 2);
         }
     }
 

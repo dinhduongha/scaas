@@ -462,6 +462,17 @@ sol! {
         address feeRecipient;
     }
 
+    /// The refusals of a taxed payment and of its setters on every confidential kind with bits 33 and 34 (`IRegulatedToken.sol`'s
+    /// file-level errors; PTX-0009, PTX-0035): each is the job's own terms, `dead` by name.
+    #[derive(Debug)]
+    interface IConfidentialTax {
+        error ConfTaxClassUnknown(uint8 taxClass); error ConfTaxClassRetired(uint8 taxClass);
+        error ConfTaxNotConfigured(); error ConfTaxTermsInvalid(); error FeeFloorInvalid(); error FeeFloorMismatch();
+        error TaxAccountInvalid(bytes32 ua); error TaxAccountMismatch(bytes32 expected, bytes32 got);
+        error TaxTermsMismatch(); error PayEnvelopeLength(uint8 role, uint256 length);
+        error PayEnvelopeNoKey(bytes32 ua, uint64 version); error PayEnvelopeWithoutPayId();
+    }
+
     /// The router's bit-32 ops (CTR-GOV-0031), decoded to read a held confirm's subject, target and value (closing review C2).
     #[derive(Debug)]
     interface IAuditorRouter {
@@ -537,6 +548,8 @@ sol! {
         // ---- round 3t (CTR-PQZ-0036, verifier fee spec §7, §10): the admin's setter, its events and refusals
         function setVerifierFee(uint64 next, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function confidentialFee() external view returns (uint256);
+        /// Token base units per shielded unit, the token's creation word (PTX-0040)
+        function shieldScale() external view returns (uint256);
         event VerifierFeeProposed(uint64 current, uint64 next, uint64 eta);
         event VerifierFeeSet(uint64 previous, uint64 next);
         error VerifierFeeAboveMax(uint64 fee, uint64 max);
@@ -1094,6 +1107,9 @@ pub fn decode_revert(data: &[u8]) -> String {
         return format!("{e:?}");
     }
     if let Ok(e) = IPqzToken::IPqzTokenErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
+    if let Ok(e) = IConfidentialTax::IConfidentialTaxErrors::abi_decode(data) {
         return format!("{e:?}");
     }
     if let Ok(e) = IAuditorSetter::IAuditorSetterErrors::abi_decode(data) {
