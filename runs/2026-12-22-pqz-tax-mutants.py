@@ -78,6 +78,7 @@ ORDER += ["M4", "M5", "M6", "M8"]  # the msig plan: M2 to M4, M5, M6, M7 and M8
 ORDER += ["PD0", "PD1"]  # Part PD
 ORDER += ["RV"]  # the fixes of the pre-merge review of pqz-opening-debits
 ORDER += ["PC6", "PC6b", "PC6c"]  # Tasks PC1 to PC6
+ORDER += ["RL4"]  # the fixes of the pre-merge review of PQZ pool L4 PR 1
 ORDER += ["E1", "E3", "E4"]  # Part E: E1.py holds E2's list too, E3.py that of E5 and E6, E4.py that of E7
 ORDER += ["PE1"]  # Part PE's rules: PE1.py holds PE2's and PE3's list too
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"

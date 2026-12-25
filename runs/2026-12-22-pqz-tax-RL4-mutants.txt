@@ -1,0 +1,12 @@
+# RL4 mutants at commit 4f87ef61b (name | outcome | test)
+T-1-binding-without-its-mode | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_envelope_word_folds_the_mode
+T-2-salt-of-a-landed-row-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_warns_a_payment_on_its_way
+T-3-reread-of-an-earlier-ask | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read tax_reread_asks_what_the_payment_asks_now
+S-5-agreement-of-two-nodes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read tax_agreement_needs_three_nodes
+T-6-X-1-sellers-blob-of-one-discovered-node | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax tax_received_not_from_a_discovered_node_alone
+O-1-late-copy-over-a-sent-row | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz a_late_refusal_never_covers_a_sent_row
+O-4-removed-row-written-again | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz a_late_refusal_never_brings_a_removed_row_back
+O-1-verdict-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_held_copy_is_written_over_an_unmoved_row_alone
+O-2-any-kinds-target-in-the-lane | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_target_is_of_the_lane_on_a_router_alone
+S-3-a-sent-rows-record-gives-way | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_paid_payments_salts_outlive_the_unused_reads
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
