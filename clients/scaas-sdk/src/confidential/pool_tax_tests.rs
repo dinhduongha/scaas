@@ -52,6 +52,9 @@ alloy::sol! {
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
 }
 
+#[path = "pool_tax_pay_tests.rs"]
+mod pay;
+
 const PAYEE: u32 = 1;
 const TAX: u32 = 2;
 const FEE: u32 = 3;
@@ -127,6 +130,22 @@ fn party(w: &Wallet, a: u32) -> Party {
     }
 }
 
+/// What the entry stores of one payment.
+struct Written {
+    nf: W,
+    leaf: W,
+    fee: u64,
+    wmemo: W,
+    /// each leg's `Y`, `c`, `D_w`, `cA`, `dA`
+    legs: Vec<[Vec<u8>; 5]>,
+    /// each envelope's flag, bytes and KEM version
+    envelopes: Vec<(u8, Vec<u8>, u64)>,
+    class: u8,
+    /// the payee, the tax account, the fee payee, `payId`
+    words: [W; 4],
+    split: Vec<u8>,
+}
+
 /// A pool whose wallet deposits notes of [`V`] and pays from them; the parties are accounts 1 to 4 of the same words.
 struct T {
     d: D,
@@ -135,9 +154,14 @@ struct T {
 
 impl T {
     async fn new() -> T {
+        T::over(1).await
+    }
+
+    /// The same over `n` gateways, each taking both withdraws at 2.
+    async fn over(n: usize) -> T {
         load_for_tests();
-        let d = D::over("lineage_bundle", "final", 1).await;
-        d.takes(0, 2);
+        let d = D::over("lineage_bundle", "final", n).await;
+        (0..n).for_each(|i| d.takes(i, 2));
         let set = open_set(&d.r.s, &d.r.seed).unwrap();
         let who = (0..=AUDITOR).map(|a| party(&set.wallet, a)).collect();
         let t = T { d, who };
@@ -355,24 +379,40 @@ impl T {
     /// `p` as `ZetherPoolTaxLib` writes it.
     fn land(&self, p: &PoolTaxPayment) {
         let (s, o) = (&p.statement, &p.out);
-        self.spent(&o.nf, 4, &o.change_leaf, s.fee, 0);
-        self.put(&keyed("withdrawMemos[V]", &o.nf), &o.wmemo);
-        let mut record = vec![0u8];
-        for (y, l) in s.keys.iter().zip(&o.legs) {
-            for q in [y, &l.c, &o.d_w, &l.c_a, &l.d_a] {
-                record.extend(q);
-            }
-        }
-        let mut flags = u8::from(o.legs.len() == 3);
-        flags |= if o.legs[0].c_a == [0; 128] { 0 } else { 2 };
+        let b = &s.block;
+        let legs = s.keys.iter().zip(&o.legs);
+        let envelopes = o.envelopes.iter().zip([4, 8]);
+        self.write(&Written {
+            nf: o.nf,
+            leaf: o.change_leaf,
+            fee: s.fee,
+            wmemo: o.wmemo,
+            legs: legs
+                .map(|(y, l)| [&y[..], &l.c, &o.d_w, &l.c_a, &l.d_a].map(<[u8]>::to_vec))
+                .collect(),
+            envelopes: envelopes
+                .map(|(e, flag)| (flag, e.bytes.to_vec(), e.kem_version))
+                .collect(),
+            class: s.tax_class,
+            words: [b.payee, b.tax_account, b.fee_payee, b.pay_id],
+            split: o.split_memo.to_vec(),
+        });
+    }
+
+    fn write(&self, p: &Written) {
+        self.spent(&p.nf, 4, &p.leaf, p.fee, 0);
+        self.put(&keyed("withdrawMemos[V]", &p.nf), &p.wmemo);
+        let record = [vec![0u8], p.legs.concat().concat()].concat();
+        let mut flags = u8::from(p.legs.len() == 3);
+        flags |= if p.legs[0][3] == [0; 128] { 0 } else { 2 };
         let mut data = vec![0u8];
-        for (e, flag) in o.envelopes.iter().zip([4, 8]) {
+        for (flag, bytes, version) in &p.envelopes {
             flags |= flag;
-            data.extend(&e.bytes);
-            data.extend(e.kem_version.to_be_bytes());
+            data.extend(bytes);
+            data.extend(version.to_be_bytes());
         }
         let own =
-            |x: u8| <[u8; 20]>::try_from(&scaas_ua::keccak256(&[&o.nf[..], &[x]].concat())[..20]);
+            |x: u8| <[u8; 20]>::try_from(&scaas_ua::keccak256(&[&p.nf[..], &[x]].concat())[..20]);
         let (at, env) = (own(1).unwrap(), own(2).unwrap());
         {
             let mut c = self.d.r.c.lock().unwrap();
@@ -381,22 +421,21 @@ impl T {
         }
         let mut w = [0u8; 32];
         w[12..].copy_from_slice(&at);
-        self.put(&keyed("poolTaxCredits[V].pointer", &o.nf), &w);
+        self.put(&keyed("poolTaxCredits[V].pointer", &p.nf), &w);
         let mut head = [0u8; 32];
-        (head[31], head[30]) = (s.tax_class, flags);
+        (head[31], head[30]) = (p.class, flags);
         head[10..30].copy_from_slice(&env);
         let mut memo = [0u8; 32];
-        memo[8..].copy_from_slice(&o.split_memo);
-        let b = &s.block;
+        memo[8..].copy_from_slice(&p.split);
         for (label, w) in [
             ("taxClass", head),
-            ("payee", b.payee),
-            ("taxAccount", b.tax_account),
-            ("feePayee", b.fee_payee),
-            ("payId", b.pay_id),
+            ("payee", p.words[0]),
+            ("taxAccount", p.words[1]),
+            ("feePayee", p.words[2]),
+            ("payId", p.words[3]),
             ("splitMemo", memo),
         ] {
-            self.put(&keyed(&format!("poolTaxRecords[V].{label}"), &o.nf), &w);
+            self.put(&keyed(&format!("poolTaxRecords[V].{label}"), &p.nf), &w);
         }
         self.d.later();
     }
@@ -710,9 +749,13 @@ async fn zpool_tax_landed_predicate() {
         spend: 0,
         delivery: Some(0),
     };
+    let none = Counted {
+        public: "0".into(),
+        hidden: None,
+    };
     let row = |p: &PoolTaxPayment| PoolRow {
         paid: None,
-        ends: ends(p, None).unwrap(),
+        ends: ends(p, None, none.clone()).unwrap(),
         from: (0, 0),
         until: 1 << 40,
         attempt: None,

@@ -1641,7 +1641,7 @@ impl Now {
     ) -> Option<(u8, u64)> {
         let deposits = &self.kept.deposits;
         let at = deposits.iter().position(|d| d[0] == *label)?;
-        let [_, depositor, word] = deposits.get(at)?;
+        let [_, depositor, word, _] = deposits.get(at)?;
         let source = |w: &W| field(w, "deposits[V].source").ok();
         let (of, n, by) = match source(word)? {
             s if s == u64::from(HIDDEN) => {
@@ -2336,7 +2336,7 @@ async fn attempt<H: Door>(
         for d in new {
             // as written once: `excluded` is the scan's to say
             kept.deposits
-                .push([d.label, d.depositor, not_excluded(&d.word)?]);
+                .push([d.label, d.depositor, not_excluded(&d.word)?, d.reference]);
         }
         let Some(next) = runs.next() else {
             break;
@@ -2373,7 +2373,7 @@ async fn attempt<H: Door>(
     let depositors: BTreeMap<String, &W> = kept
         .deposits
         .iter()
-        .map(|[l, d, _]| (crate::text::hex(l), d))
+        .map(|[l, d, ..]| (crate::text::hex(l), d))
         .collect();
     for l in st.lines.values_mut() {
         let label = fld(&l.line, "label").as_str().unwrap_or_default();

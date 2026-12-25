@@ -158,7 +158,7 @@ fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
 }
 
 /// The namespace slot of `label`.
-fn ns(label: &str) -> Result<W, SdkError> {
+pub(super) fn ns(label: &str) -> Result<W, SdkError> {
     Ok(add(&POOL_ROOT, lay(label)?.0))
 }
 

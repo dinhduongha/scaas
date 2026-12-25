@@ -23,7 +23,7 @@ use serde_json::Value;
 /// A pool entry door A takes, by what its post is bound to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PoolEntry {
-    /// either withdraw: `w.relayer` is bound by the proof
+    /// either withdraw and the taxed payment: `w.relayer` (`p.relayer`) is bound by the proof
     Withdraw,
     /// the hidden deposit: `t.beneficiaryUA` is bound by the depositor's signature
     DepositHidden,
@@ -34,7 +34,9 @@ pub(crate) enum PoolEntry {
 /// The pool entry of a row or a prepared operation by its domain kind and contract function; `None`: any other operation.
 pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
     match (kind, entry) {
-        ("zether", "mtxPoolWithdraw" | "mtxPoolWithdrawHidden") => Some(PoolEntry::Withdraw),
+        ("zether", "mtxPoolWithdraw" | "mtxPoolWithdrawHidden" | "mtxPoolPayWithTax") => {
+            Some(PoolEntry::Withdraw)
+        }
         ("zether", "mtxPoolDepositHidden") => Some(PoolEntry::DepositHidden),
         ("zether", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolSetAspRoot") => {
             Some(PoolEntry::Fee0)
@@ -62,6 +64,64 @@ pub(crate) struct Door {
     pub source: String,
     pub relayer: [u8; 32],
     pub fee: u64,
+}
+
+/// One gateway a taxed payment may be built for (ZPX-0015): [`Door`] before its fee is known, which the token's terms and the
+/// payment's hidden fee decide.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TaxDoor {
+    pub gateway: u32,
+    pub source: String,
+    pub relayer: [u8; 32],
+    /// what the gateway takes at the least, over both fees, in token base units
+    pub least: u128,
+    /// whom a hidden fee must pay to count there
+    pub hidden: Option<[u8; 32]>,
+}
+
+impl TaxDoor {
+    /// The door at its least public fee, in shielded units, for a payment whose hidden fee counts `floor` base units there (0:
+    /// none, or paid to nobody this gateway names). `None`: no fee of this payment is enough.
+    pub(crate) fn at(&self, floor: u128, scale: u128) -> Option<Door> {
+        let left = self.least.saturating_sub(floor);
+        let fee = u64::try_from(
+            left.checked_add(scale.checked_sub(1)?)?
+                .checked_div(scale)?,
+        )
+        .ok()?;
+        // with no fee recipient a public fee is paid to nobody (`FeeWithoutRelayer`)
+        (fee == 0 || self.relayer != [0; 32]).then(|| Door {
+            gateway: self.gateway,
+            source: self.source.clone(),
+            relayer: self.relayer,
+            fee,
+        })
+    }
+}
+
+/// What a taxed payment's fees count at a gateway that announces its relayer and its hidden-fee account, in token base units,
+/// decimal.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Counted {
+    pub public: String,
+    /// the hidden fee's payee and the least its leg can hold
+    pub hidden: Option<(String, String)>,
+}
+
+impl Counted {
+    fn meets(&self, t: &ZetherPoolToken) -> bool {
+        let of = |s: &str| s.parse::<u128>().ok();
+        let hidden = match (&self.hidden, t.hidden_fee_ua) {
+            (Some((ua, floor)), Some(named)) if *ua == super::hex(&named) => of(floor),
+            _ => Some(0),
+        };
+        let paid = of(&self.public)
+            .zip(hidden)
+            .and_then(|(a, b)| a.checked_add(b));
+        paid.zip(t.fee_min.pay_with_tax)
+            .is_some_and(|(p, m)| p >= m)
+    }
 }
 
 /// What the row of a pool entry keeps beside its bytes: the payee and the fee the person confirmed (`None`: a fee-0 entry),
@@ -145,7 +205,7 @@ pub(crate) enum Ends {
     /// the ASP ring's slot of `seq`
     AspRoot { root: String, seq: u64 },
     /// the nullifier's record with every public field of this build; `amount`: a public payout's; `credit`: a hidden one's
-    /// `wMemo` and the hash of its `R_w`, a taxed payment's (`taxed`) of all it writes (`pool_read::taxed_hash`); `delivery`: an
+    /// `wMemo` and the hash of its `R_w`, a taxed payment's (`taxed`: what its fees count) of all it writes (`pool_read::taxed_hash`); `delivery`: an
     /// in-pool transfer's, the hash of its record's bytes
     Withdraw {
         nf: String,
@@ -154,8 +214,8 @@ pub(crate) enum Ends {
         amount: Option<u64>,
         credit: Option<(String, String)>,
         delivery: Option<String>,
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        taxed: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        taxed: Option<Counted>,
     },
 }
 
@@ -219,6 +279,35 @@ pub(crate) async fn relayers(
     Ok(out)
 }
 
+/// The gateways a taxed payment on `token` may be built for, in the list's order (ZPX-0015); read before anything is proved. One
+/// that announces no minimum of this entry is passed over, whatever it takes of another. `SubmitPathNone`: none.
+#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+pub(crate) async fn tax_doors(
+    sdk: &Sdk,
+    chain: &str,
+    token: &[u8; 20],
+) -> Result<Vec<TaxDoor>, SdkError> {
+    let list = sdk.chain(chain)?.gateways.clone();
+    let list = list.ok_or(SdkError::SubmitPathNone)?;
+    let out: Vec<TaxDoor> = listed(sdk, chain, token)
+        .await?
+        .into_iter()
+        .filter_map(|(gateway, t)| {
+            Some(TaxDoor {
+                gateway,
+                source: list.endpoints().get(gateway as usize)?.source_id(),
+                relayer: t.relayer,
+                least: t.fee_min.pay_with_tax?,
+                hidden: t.hidden_fee_ua,
+            })
+        })
+        .collect();
+    match out.is_empty() {
+        true => Err(SdkError::SubmitPathNone),
+        false => Ok(out),
+    }
+}
+
 /// The gateways that list the fee-0 entry `entry` for `token` (ZAP-0077). `SubmitPathNone`: none.
 pub(crate) async fn fee0_gateways(
     sdk: &Sdk,
@@ -243,10 +332,10 @@ pub(crate) async fn fee0_gateways(
 fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
     let m = m.get("args").unwrap_or(m);
     let (payee, fee) = match e {
-        PoolEntry::Withdraw => (
-            m.pointer("/w/relayer")?,
-            Some(super::dec(m.pointer("/w/fee")?).ok()?),
-        ),
+        PoolEntry::Withdraw => {
+            let w = m.get("w").or_else(|| m.get("p"))?;
+            (w.get("relayer")?, Some(super::dec(w.get("fee")?).ok()?))
+        }
         PoolEntry::DepositHidden => (m.pointer("/statement/transfer/beneficiaryUA")?, None),
         PoolEntry::Fee0 => return None,
     };
@@ -261,6 +350,17 @@ fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
 /// Whether what `m` binds is the payee and the fee the person confirmed (`#door-fee-and-relayer`).
 fn as_confirmed(e: PoolEntry, m: &Value, relayer: [u8; 32], fee: u64) -> bool {
     bound(e, m).is_some_and(|(r, f)| r == relayer && f.is_none_or(|f| f == fee))
+}
+
+/// Whether a gateway that announces `t` still takes `entry` at the public fee `fee`; a taxed payment counts its hidden fee too.
+fn taken(entry: &str, t: &ZetherPoolToken, fee: u64, row: Option<&PoolRow>) -> bool {
+    if entry == "mtxPoolPayWithTax" {
+        return match row.map(|r| &r.ends) {
+            Some(Ends::Withdraw { taxed: Some(c), .. }) => c.meets(t),
+            _ => false,
+        };
+    }
+    minimum(entry, t).is_some_and(|m| m <= fee)
 }
 
 /// The least the entry `entry` pays at a gateway that announces `t`.
@@ -319,7 +419,8 @@ pub(crate) async fn admit(
     match path_of(e, &p.t.message, p.t.door.as_ref(), path)? {
         Some(door) => {
             let (token, paid) = (p.t.entry_contract(), (door.relayer, door.fee));
-            gateway_of(sdk, &chain, &door.source, &token, &entry, paid).await?;
+            let row = p.t.pool.get();
+            gateway_of(sdk, &chain, &door.source, &token, (&entry, row), paid).await?;
             Ok(Some(door.source.clone()))
         }
         None => {
@@ -362,7 +463,7 @@ async fn gateway_of(
     chain: &str,
     source: &str,
     token: &[u8; 20],
-    entry: &str,
+    (entry, row): (&str, Option<&PoolRow>),
     (relayer, fee): ([u8; 32], u64),
 ) -> Result<u32, SdkError> {
     let i = position(sdk, chain, source)?;
@@ -371,7 +472,7 @@ async fn gateway_of(
         .iter()
         .find_map(|(_, c)| zether_pool_token(c, token).ok().flatten())
         .ok_or(SdkError::SubmitPathNone)?;
-    if t.relayer != relayer || minimum(entry, &t).is_none_or(|m| m > fee) {
+    if t.relayer != relayer || !taken(entry, &t, fee, row) {
         return Err(SdkError::SubmitPathNone);
     }
     Ok(i)
@@ -388,7 +489,8 @@ async fn gateways_of(sdk: &Sdk, row: &Row, e: PoolEntry) -> Result<Vec<u32>, Sdk
             let source = row.door.as_deref().ok_or(SdkError::Internal)?;
             let (relayer, fee) = confirmed(row, e)?;
             let token = super::addr20(&row.contract)?;
-            let i = gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;
+            let of = (row.entry.as_str(), row.pool.as_ref());
+            let i = gateway_of(sdk, &row.chain, source, &token, of, (relayer, fee)).await?;
             Ok(vec![i])
         }
     }

@@ -487,8 +487,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
   (ZTX-0004).
-- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); the same payment made from
-  the pool (its scan and recovery are in [CLI-SDK-0039](#CLI-SDK-0039)); a landing against a real chain (CI's anvil job).
+- **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
+  chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
 
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
@@ -584,6 +584,18 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
   shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
   answers every leg. A token of a release this SDK does not list is refused before any page, `PoolReleaseUnsupported`.
+- **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
+  `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
+  the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
+  a gateway by default, one group of attempts, an own account only on the confirmation that names the link.
+  - A gateway takes it by its announce's `fee_min.pay_with_tax` (token base units), over the public fee and what the token's
+    floor makes certain of a hidden fee paid to its `hidden_fee_ua`. One that announces no minimum of this entry is passed over.
+  - The review adds the relayer and the public fee, the change and whom it pays, what the chain will show, and `deposits`: at most
+    how many deposits can have funded the payment, from the scanned pages alone. `warning.deposits` says to wait where the wallet
+    can be sure of one only, or of fewer than `least_deposits`; it refuses nothing.
+  - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
+    the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read.
+  - Not built: its command and binding rows; the gas rows of its forms, without which nothing is refused for a limit.
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
   `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no

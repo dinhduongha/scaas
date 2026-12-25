@@ -279,7 +279,9 @@ async fn kept_pages_are_whole_or_none() {
     };
     let leaves: Vec<W> = (0..5_000).map(|i| w(1, i)).collect();
     let spends: Vec<[W; 3]> = (0..4_100).map(|i| [w(2, i), w(3, i), w(4, i)]).collect();
-    let deposits: Vec<[W; 3]> = (0..4_097).map(|i| [w(5, i), w(6, i), w(7, i)]).collect();
+    let deposits: Vec<[W; 4]> = (0..4_097)
+        .map(|i| [w(5, i), w(6, i), w(7, i), w(8, i)])
+        .collect();
     let mut all: Vec<Name> = vec![];
     let mut kept = Kept::default();
     // three scans' pages: the short last item written again longer, the full ones left

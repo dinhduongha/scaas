@@ -330,7 +330,7 @@ fn own_record(
         && match (amount, credit) {
             (Some(a), None) => r[31] == 1 && units(&r[19..27]) == *a,
             (None, Some((memo, hash))) => {
-                let kind = if *taxed { KIND_TAX } else { 3 };
+                let kind = if taxed.is_some() { KIND_TAX } else { 3 };
                 r[31] == kind && c.w_memo == w(memo)? && c.credit == Some(w(hash)?)
             }
             _ => return Err(SdkError::Internal),
@@ -876,7 +876,7 @@ mod ended_tests {
             amount: Some(0),
             credit: None,
             delivery: Some(hex(&[6; 32])),
-            taxed: false,
+            taxed: None,
         };
         let mut r = [0; 32];
         // kind 1, its change at leaf 1000
@@ -910,7 +910,7 @@ mod ended_tests {
                 amount: (!hidden).then_some(91),
                 credit: hidden.then(|| (h(3), h(4))),
                 delivery: Some(h(6)),
-                taxed: false,
+                taxed: None,
             };
             // kind, amount, fee, leaf, memo, credit, the delivery's hash and its leaf index
             let own = [

@@ -19,7 +19,7 @@ const POINT_HELD: &str = "zether.point-held";
 const COUNTERS_HELD: &str = "zether.counters-held";
 
 /// What moves a payment's gas and is known before its proof.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TaxForm {
     /// `mtxConfidentialPayWithTax`, or the pool's entry
     pub entry: &'static str,
@@ -91,12 +91,16 @@ impl TaxForm {
         let legs = 2 + usize::from(self.fee_leg);
         let (n64, n128) = (usize::from(self.bounds[0]), usize::from(self.wide()));
         let padded = |n: usize| n.div_ceil(32) * 32;
-        // spec §8: a proof's length by its range proofs, a sealed memo's by its legs, an envelope's
-        let proof = 8_992 + 2_944 * (legs - 2) + 2_208 * n64 + 2_464 * n128;
-        self.calldata
-            + padded(proof)
-            + padded(1 + 40 * legs)
-            + usize::from(self.envelopes) * padded(1_680)
+        // spec §8: a proof's length by its range proofs, a sealed memo's by its legs, an envelope's. From a note only the range
+        // proofs and the envelopes vary, a range proof for each leg among them; the rest is the route's
+        let proof = match self.signer {
+            Some(_) => {
+                let p = 8_992 + 2_944 * (legs - 2) + 2_208 * n64 + 2_464 * n128;
+                padded(p) + padded(1 + 40 * legs)
+            }
+            None => 2_208 * (legs + n64) + 2_464 * n128,
+        };
+        self.calldata + proof + usize::from(self.envelopes) * padded(1_680)
     }
 
     /// The payment's `(regular, regular + state)` gas on `chain`; `None`: no row of its form.

@@ -11,7 +11,7 @@
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
 use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax_fit::{bounds, TaxForm};
-use super::zether_tax_read::{refresh, Ask, Built, Chosen, Record, ZetherTaxChange};
+use super::zether_tax_read::{refresh, Ask, Built, Chosen, Place, Record, ZetherTaxChange};
 use super::{call, handle, read, set, ZETHER_KIND};
 use crate::op::state::{self, Row};
 use crate::op::{
@@ -33,7 +33,7 @@ type W = [u8; 32];
 const NAME: &str = "UAZetherPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
 /// The longest id a caller gives a payment.
-const PAYMENT_MAX: usize = 128;
+pub(super) const PAYMENT_MAX: usize = 128;
 /// The bytes of the relayed entry's calldata beside the proof, the memo and the envelopes, unsigned.
 const CALLDATA: usize = 4 + 32 * 102;
 
@@ -140,12 +140,12 @@ pub struct ZetherTaxReview {
 }
 
 /// The payee, the amounts and the class of a payment, in shielded units.
-struct Pay {
-    payee: W,
-    net: u64,
-    tax: u64,
+pub(super) struct Pay {
+    pub payee: W,
+    pub net: u64,
+    pub tax: u64,
     stated: StatedTax,
-    class: TaxClass,
+    pub class: TaxClass,
     invoice: Option<InvoicePayment>,
 }
 
@@ -187,7 +187,7 @@ fn meta_of((salt, pay_no): (W, W)) -> PayMeta {
 
 impl ZetherTaxPay {
     /// The payee, once an invoice's own fields agree with each other: one that builds nothing asks nothing of a node.
-    fn payee(&self, now: u64) -> Result<W, SdkError> {
+    pub(super) fn payee(&self, now: u64) -> Result<W, SdkError> {
         match self {
             ZetherTaxPay::Amounts { payee, .. } => w32(payee),
             ZetherTaxPay::Invoice { invoice, .. } => {
@@ -198,7 +198,13 @@ impl ZetherTaxPay {
     }
 
     /// The payment in shielded units, against the record's own classes.
-    fn amounts(&self, k: &Record, buyer: &W, uid: &str, now: u64) -> Result<Pay, SdkError> {
+    pub(super) fn amounts(
+        &self,
+        k: &Record,
+        buyer: &W,
+        uid: &str,
+        now: u64,
+    ) -> Result<Pay, SdkError> {
         let classes: Vec<TaxClass> = k.read.classes.iter().map(TaxClass::from).collect();
         let (payee, net, tax, stated, class, invoice) = match self {
             ZetherTaxPay::Amounts {
@@ -253,20 +259,20 @@ struct Plan {
     pay: Pay,
     fee: Option<HiddenFee>,
     auditor: Option<Chosen>,
-    reference: PayReference,
+    payment: TaxPayment,
     form: TaxForm,
     fields: Vec<ReviewField>,
     confirm: String,
 }
 
-fn own(k: &str, v: String) -> ReviewField {
+pub(super) fn own(k: &str, v: String) -> ReviewField {
     field(k, &v, &v, Source::Derived)
 }
 
 /// The commitment of the reference a taxed payment's row carries, from either route.
 fn pay_id(r: &Row) -> Option<&str> {
     let m = &r.message;
-    let at = [Some(m), m.get("args"), m.get("terms")];
+    let at = [Some(m), m.get("args"), m.get("terms"), m.get("p")];
     at.into_iter()
         .flatten()
         .find_map(|v| v.get("payId")?.as_str())
@@ -283,96 +289,86 @@ fn paid(rows: &[Row], own: &[(usize, &Row)], chain: &str, token: &str, id: &str)
             .any(|r| pay_id(r) == Some(id))
 }
 
-/// What the person sees of the payment, from the record alone; the word is over all of it, the changes too.
-fn shown(p: &Plan, changes: &[ZetherTaxChange]) -> Result<String, SdkError> {
-    let b = serde_json::to_vec(&(&p.fields, changes)).map_err(|_| SdkError::Internal)?;
+/// The word for what the person is shown: over all of it, the changes too.
+pub(super) fn shown(
+    fields: &[ReviewField],
+    changes: &[ZetherTaxChange],
+) -> Result<String, SdkError> {
+    let b = serde_json::to_vec(&(fields, changes)).map_err(|_| SdkError::Internal)?;
     Ok(hex(&scaas_ua::keccak256(&b)))
 }
 
-impl ZetherTaxPayment {
-    fn ask(&self, from: W, payee: W) -> Result<(Ask, Option<HiddenFee>), SdkError> {
-        let fee = match &self.hidden_fee {
-            Some(f) => Some(HiddenFee {
-                payee: w32(&f.payee)?,
-                amount: num(&f.amount)?.into(),
-            })
-            // no leg for a fee of 0
-            .filter(|f| f.amount != 0),
-            None => None,
-        };
-        let ids = |v: &[String]| v.iter().map(|u| w32(u)).collect::<Result<Vec<W>, _>>();
-        let mut fee_payees = ids(&self.relayers)?;
-        fee_payees.extend(fee.as_ref().map(|f| f.payee));
-        fee_payees.sort_unstable();
-        fee_payees.dedup();
-        let of = self.auditor_of.clone().unwrap_or_default();
-        if let ZetherAuditorOf::Listed { ua } = &of {
-            w32(ua)?;
-        }
-        let sealed = !self.reference.without;
-        let ask = Ask {
-            from: Some(from),
-            payee,
-            fee_payees,
-            envelopes: [
-                sealed && self.reference.seal != ZetherTaxSeal::HandedOver,
-                sealed && self.reference.seal == ZetherTaxSeal::PayeeAndTaxAccount,
-            ],
-            auditor_of: of,
-            also: ids(&self.read_with)?,
-        };
-        Ok((ask, fee))
-    }
+/// The rows a review for the set `hidden` (none: a main one) may speak of: a hidden set's payment is shown in that set alone.
+pub(super) fn seen(rows: &mut Vec<Row>, hidden: Option<&str>) {
+    rows.retain(|r| r.hidden.is_none() || r.hidden.as_deref() == hidden);
+}
 
-    /// The reference to commit to: the invoice's, or the request's number under the salt this payment already has.
-    fn meta(&self, held: Option<(W, W)>) -> Result<Option<(W, W)>, SdkError> {
-        if let ZetherTaxPay::Invoice { invoice, .. } = &self.pay {
-            if let Some(i) = &invoice.reference {
-                return Ok(Some((w32(&i.salt)?, w32(&i.pay_no)?)));
-            }
-        }
-        if self.reference.without {
-            return Ok(None);
-        }
-        let no = self.reference.pay_no.as_deref().map(w32).transpose()?;
-        let no = no.unwrap_or_default();
-        match held.filter(|(_, n)| *n == no) {
-            Some(m) => Ok(Some(m)),
-            None => Ok(Some((salt32()?, no))),
+/// The reference to commit to: the invoice's, or the request's number under the salt this payment already has.
+pub(super) fn meta(
+    pay: &ZetherTaxPay,
+    reference: &ZetherTaxReference,
+    held: Option<(W, W)>,
+) -> Result<Option<(W, W)>, SdkError> {
+    if let ZetherTaxPay::Invoice { invoice, .. } = pay {
+        if let Some(i) = &invoice.reference {
+            return Ok(Some((w32(&i.salt)?, w32(&i.pay_no)?)));
         }
     }
+    if reference.without {
+        return Ok(None);
+    }
+    let no = reference.pay_no.as_deref().map(w32).transpose()?;
+    let no = no.unwrap_or_default();
+    match held.filter(|(_, n)| *n == no) {
+        Some(m) => Ok(Some(m)),
+        None => Ok(Some((salt32()?, no))),
+    }
+}
 
-    /// The payment as the record `k` holds it: every rule of the token's, the review and its word. Asks nothing.
-    fn plan(
-        &self,
-        k: Record,
-        (from, fee): (W, Option<HiddenFee>),
-        (uid, now): (&str, u64),
-        rows: &[Row],
-        last_account: Option<W>,
-    ) -> Result<Plan, SdkError> {
-        let pay = self.pay.amounts(&k, &from, uid, now)?;
-        let r = &k.read;
-        let leg = fee.map(|f| FeeLeg {
-            amount: f.amount,
-            rate_lo: r.fee_rate_lo,
-            floor: r.fee_floor,
-        });
+/// An envelope to the payee, one to its tax account.
+pub(super) fn envelopes(r: &ZetherTaxReference) -> [bool; 2] {
+    let sealed = !r.without;
+    [
+        sealed && r.seal != ZetherTaxSeal::HandedOver,
+        sealed && r.seal == ZetherTaxSeal::PayeeAndTaxAccount,
+    ]
+}
+
+/// What is paid on either route, once the record names every party.
+pub(super) struct Paying<'a> {
+    pub record: &'a Record,
+    pub pay: &'a Pay,
+    /// the hidden fee
+    pub leg: Option<HiddenFee>,
+    /// the public one
+    pub fee: u64,
+    pub auditor: Option<&'a Chosen>,
+    pub auditor_check: u8,
+    pub seal: ZetherTaxSeal,
+    pub last_account: Option<W>,
+}
+
+impl Paying<'_> {
+    /// The rule over the amounts, the reference to build with, and what both routes show of the payment.
+    pub(super) fn side(&self, rows: &[Row]) -> Result<(PayReference, Vec<ReviewField>), SdkError> {
+        let (k, pay, r) = (self.record, self.pay, &self.record.read);
         TaxedAmounts {
             net: pay.net.into(),
             tax: pay.tax.into(),
-            fee_leg: leg,
-            fee: 0,
+            fee_leg: self.leg.map(|f| FeeLeg {
+                amount: f.amount,
+                rate_lo: r.fee_rate_lo,
+                floor: r.fee_floor,
+            }),
+            fee: self.fee.into(),
         }
         .check(&pay.class.words, r.min_amt, None)?;
-        let of = self.auditor_of.clone().unwrap_or_default();
-        let auditor = r.auditor(&of, self.auditor_check, self.auditor)?;
-        let copies = auditor.as_ref().filter(|a| a.audited);
+        let copies = self.auditor.filter(|a| a.audited);
         let id = match k.meta {
             Some(m) => meta_pay_id_v3(&meta_of(m)).map_err(|_| SdkError::Argument)?,
             None => [0; 32],
         };
-        let reference = match (k.meta, self.reference.seal) {
+        let reference = match (k.meta, self.seal) {
             (None, _) => PayReference::None,
             (Some(_), ZetherTaxSeal::HandedOver) => PayReference::HandedOver { pay_id: id },
             (Some(m), seal) => PayReference::Sealed {
@@ -403,7 +399,7 @@ impl ZetherTaxPayment {
             own("payment.taxRateHi", w.rate_hi.to_string()),
             own("payment.taxCap", w.cap.to_string()),
         ];
-        if let Some(f) = &fee {
+        if let Some(f) = &self.leg {
             fields.push(own("payment.hiddenFee", f.amount.to_string()));
             fields.push(own("payment.hiddenFeePayee", hex(&f.payee)));
         }
@@ -434,39 +430,125 @@ impl ZetherTaxPayment {
             let v = "a payment of this wallet already carries this reference";
             fields.push(own("warning.paid", v.into()));
         }
-        if let Some(last) = last_account.filter(|a| *a != r.tax_account) {
+        if let Some(last) = self.last_account.filter(|a| *a != r.tax_account) {
             fields.push(own("warning.taxAccount", hex(&last)));
         }
-        let form = TaxForm {
-            entry: ENTRY,
-            bounds: bounds(&pay.class, r.min_amt)?,
-            fee_leg: fee.is_some(),
+        Ok((reference, fields))
+    }
+
+    pub(super) fn payment(&self, reference: PayReference) -> TaxPayment {
+        TaxPayment {
+            payee: self.pay.payee,
+            net: self.pay.net.into(),
+            tax: self.pay.tax.into(),
+            stated: self.pay.stated,
+            class: Some(self.pay.class.id),
+            hidden_fee: self.leg,
+            audited: self.auditor.is_some_and(|a| a.audited),
+            reference,
+        }
+    }
+
+    /// The payment's form on the entry of `of`, which names the entry, the route's columns and its calldata.
+    pub(super) fn form(&self, of: TaxForm) -> Result<TaxForm, SdkError> {
+        let r = &self.record.read;
+        let credits = [
+            Some(self.pay.payee),
+            Some(r.tax_account),
+            self.leg.map(|f| f.payee),
+        ];
+        Ok(TaxForm {
+            bounds: bounds(&self.pay.class, r.min_amt)?,
+            fee_leg: self.leg.is_some(),
             fee_rate: r.fee_rate_lo != 0,
-            audited: copies.is_some(),
-            envelopes: u8::try_from(envelopes.len()).map_err(|_| SdkError::Internal)?,
-            route: String::new(),
-            signer: Some(ZETHER_KIND),
-            paid_relayer: self.envelope.fee.bytes().any(|b| b != b'0'),
-            credits: [Some(pay.payee), Some(r.tax_account), fee.map(|f| f.payee)]
+            audited: self.auditor.is_some_and(|a| a.audited),
+            credits: credits
                 .into_iter()
                 .flatten()
                 .map(|u| r.occupied(&u))
                 .collect(),
-            calldata: CALLDATA,
+            ..of
+        })
+    }
+}
+
+impl ZetherTaxPayment {
+    fn ask(&self, from: W, payee: W) -> Result<(Ask, Option<HiddenFee>), SdkError> {
+        let fee = match &self.hidden_fee {
+            Some(f) => Some(HiddenFee {
+                payee: w32(&f.payee)?,
+                amount: num(&f.amount)?.into(),
+            })
+            // no leg for a fee of 0
+            .filter(|f| f.amount != 0),
+            None => None,
         };
+        let ids = |v: &[String]| v.iter().map(|u| w32(u)).collect::<Result<Vec<W>, _>>();
+        let mut fee_payees = ids(&self.relayers)?;
+        fee_payees.extend(fee.as_ref().map(|f| f.payee));
+        fee_payees.sort_unstable();
+        fee_payees.dedup();
+        let of = self.auditor_of.clone().unwrap_or_default();
+        if let ZetherAuditorOf::Listed { ua } = &of {
+            w32(ua)?;
+        }
+        let ask = Ask {
+            from: Some(from),
+            payee,
+            fee_payees,
+            envelopes: envelopes(&self.reference),
+            auditor_of: of,
+            also: ids(&self.read_with)?,
+        };
+        Ok((ask, fee))
+    }
+
+    /// The payment as the record `k` holds it: every rule of the token's, the review and its word. Asks nothing.
+    fn plan(
+        &self,
+        k: Record,
+        (from, fee): (W, Option<HiddenFee>),
+        (uid, now): (&str, u64),
+        rows: &[Row],
+        last_account: Option<W>,
+    ) -> Result<Plan, SdkError> {
+        let pay = self.pay.amounts(&k, &from, uid, now)?;
+        let r = &k.read;
+        let of = self.auditor_of.clone().unwrap_or_default();
+        let auditor = r.auditor(&of, self.auditor_check, self.auditor)?;
+        let of = Paying {
+            record: &k,
+            pay: &pay,
+            leg: fee,
+            fee: 0,
+            auditor: auditor.as_ref(),
+            auditor_check: self.auditor_check,
+            seal: self.reference.seal,
+            last_account,
+        };
+        let (reference, fields) = of.side(rows)?;
+        let form = of.form(TaxForm {
+            entry: ENTRY,
+            envelopes: envelopes(&self.reference).map(u8::from).iter().sum(),
+            route: String::new(),
+            signer: Some(ZETHER_KIND),
+            paid_relayer: self.envelope.fee.bytes().any(|b| b != b'0'),
+            calldata: CALLDATA,
+            ..TaxForm::default()
+        })?;
+        let payment = of.payment(reference);
         let changes = k.changes();
-        let mut p = Plan {
+        let confirm = shown(&fields, &changes)?;
+        Ok(Plan {
             record: k,
             pay,
             fee,
             auditor,
-            reference,
+            payment,
             form,
             fields,
-            confirm: String::new(),
-        };
-        p.confirm = shown(&p, &changes)?;
-        Ok(p)
+            confirm,
+        })
     }
 }
 
@@ -485,26 +567,25 @@ async fn plan(
     let from = handle(sdk, &r.seed, r.account)?.1.ua();
     let payee = r.pay.payee(sdk.now())?;
     let (ask, fee) = r.ask(from, payee)?;
-    let rows = state::rows(sdk).await?;
-    if let (Some(why), Some(k)) = (reported, Record::load(sdk, &r.payment).await?) {
+    let place = Place::State(sdk);
+    let mut rows = state::rows(sdk).await?;
+    if let (Some(why), Some(k)) = (reported, Record::load(place, &r.payment).await?) {
         k.report(sdk, &rows, why).await?;
+        rows = state::rows(sdk).await?;
     }
-    let rows = match reported {
-        Some(_) => state::rows(sdk).await?,
-        None => rows,
-    };
+    seen(&mut rows, None);
     let mut k = match fresh {
         true => {
             let at = (r.chain.as_str(), r.token.as_str());
-            refresh(sdk, &r.payment, at, &ask, &rows).await?
+            refresh(sdk, place, &r.payment, at, &ask, &rows).await?
         }
-        false => Record::held(sdk, &r.payment, (&r.chain, &r.token), &ask, &rows).await?,
+        false => Record::held(place, &r.payment, (&r.chain, &r.token), &ask, &rows).await?,
     };
     // the word below is over the reference too: a build takes the one that was shown
-    let meta = r.meta(k.meta)?;
+    let meta = meta(&r.pay, &r.reference, k.meta)?;
     if fresh && meta != k.meta {
         k.meta = meta;
-        k.keep(sdk, &r.payment).await?;
+        k.keep(place, &r.payment).await?;
     }
     if k.rows(&rows).iter().any(|(_, x)| x.state == "landed") {
         return Err(SdkError::PaymentLanded);
@@ -642,16 +723,7 @@ async fn prepare(
         &r.envelope,
     )
     .await?;
-    let payment = TaxPayment {
-        payee: p.pay.payee,
-        net: p.pay.net.into(),
-        tax: p.pay.tax.into(),
-        stated: p.pay.stated,
-        class: Some(p.pay.class.id),
-        hidden_fee: p.fee,
-        audited: p.auditor.as_ref().is_some_and(|a| a.audited),
-        reference: p.reference.clone(),
-    };
+    let payment = p.payment.clone();
     let (kept, auditor) = (p.record.read.clone(), p.auditor.clone());
     let account = serde_json::to_vec(&words).map_err(|_| SdkError::Internal)?;
     let (until, check) = (r.valid_until_block, r.auditor_check);
@@ -728,8 +800,9 @@ async fn prepare(
     record.built.push(Built {
         salt,
         statement: hex(proven.statement()),
+        note: None,
     });
-    record.keep(sdk, &r.payment).await?;
+    record.keep(Place::State(sdk), &r.payment).await?;
     Ok(out)
 }
 

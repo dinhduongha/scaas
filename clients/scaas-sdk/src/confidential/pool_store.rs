@@ -123,7 +123,7 @@ pub(crate) enum List {
     Leaves,
     /// each spend record's `nf`, record word and `withdrawMemos[nf]`
     Spends,
-    /// each deposit's label, its depositor and its record's third word with `excluded` cleared
+    /// each deposit's label, its depositor, its record's third word with `excluded` cleared, and its `ref`
     Deposits,
 }
 
@@ -133,7 +133,7 @@ impl List {
         match self {
             List::Leaves => ("l", 1),
             List::Spends => ("s", 3),
-            List::Deposits => ("d", 3),
+            List::Deposits => ("d", 4),
         }
     }
 }
@@ -828,7 +828,7 @@ const SEGMENT: usize = 4_096;
 pub(crate) struct Kept {
     pub leaves: Vec<W>,
     pub spends: Vec<[W; 3]>,
-    pub deposits: Vec<[W; 3]>,
+    pub deposits: Vec<[W; 4]>,
 }
 
 /// How many positions of each list ([`Kept`]'s order).
@@ -903,7 +903,7 @@ pub(crate) async fn kept_pages(
     Ok(Some(Kept {
         leaves,
         spends: spends.as_chunks::<3>().0.to_vec(),
-        deposits: deposits.as_chunks::<3>().0.to_vec(),
+        deposits: deposits.as_chunks::<4>().0.to_vec(),
     }))
 }
 

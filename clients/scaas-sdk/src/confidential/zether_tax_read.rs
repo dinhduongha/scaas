@@ -115,6 +115,12 @@ pub(crate) struct Kept {
     pub payee: W,
     pub tax_account: W,
     pub auditor_mode: u8,
+    /// a note's payment alone, whose proof holds them (ZAP-0040, ZAP-0065): the shared auditor key's epoch, and whether each
+    /// spend carries the auditor link; 0 and false of a balance's
+    #[serde(default)]
+    pub auditor_epoch: u64,
+    #[serde(default)]
+    pub auditor_link: bool,
     auditors: Auditors,
     /// the auditor asked about by its UA, on the list or not
     listed: Option<W>,
@@ -201,6 +207,22 @@ async fn payment_kem(pool: &EvmPool, at: &At, reg: Address, ua: W) -> Result<Kem
     })
 }
 
+/// The epoch of `token`'s shared auditor key, and whether its pool's spends carry the auditor link.
+#[cfg(feature = "zether-anon")]
+async fn pool_auditor(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    modes: &W,
+) -> Result<(u64, bool), ReadError> {
+    let layout = |_: SdkError| crate::line::malformed(at, "the token's layout");
+    let epoch = field(modes, "auditorEpoch").map_err(layout)?;
+    let config = super::pool_read::ns("auditorLink").map_err(layout)?;
+    let config = word(pool, at, token, &config).await?;
+    let link = super::pool_read::field(&config, "auditorLink").map_err(layout)?;
+    Ok((epoch, link != 0))
+}
+
 /// The whole read at `at`'s block, by `at`'s endpoint.
 async fn fetch(
     pool: &EvmPool,
@@ -271,6 +293,13 @@ async fn fetch(
             kems.push(payment_kem(pool, at, reg, ua).await?);
         }
     }
+    #[cfg(feature = "zether-anon")]
+    let (epoch, link) = match ask.from {
+        Some(_) => (0, false),
+        None => pool_auditor(pool, at, token, &modes).await?,
+    };
+    #[cfg(not(feature = "zether-anon"))]
+    let (epoch, link) = (0, false);
     let mode = field(&modes, "auditorMode");
     let mode = mode.ok().and_then(|m| u8::try_from(m).ok());
     let kept = Kept {
@@ -286,6 +315,8 @@ async fn fetch(
         payee: ask.payee,
         tax_account,
         auditor_mode: mode.ok_or_else(|| crate::line::malformed(at, "a mode of the token"))?,
+        auditor_epoch: epoch,
+        auditor_link: link,
         // from the raw words, once the pool's rule was met
         auditors: Auditors::default(),
         listed: asked.listed,
@@ -413,6 +444,30 @@ impl Kept {
         }))
     }
 
+    /// The auditor of a payment from a note: the token's shared one, which a spend's proof is made under, never one of a list,
+    /// since the chain shows no sender to resolve. `None` on a token without one. `Argument`: a choice the mode refuses.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn shared_auditor(
+        &self,
+        choice: Option<ZetherAuditorChoice>,
+    ) -> Result<Option<Chosen>, SdkError> {
+        let audited = auditor_on(self.auditor_mode, self.auditors.key(), choice)?;
+        let shared = self.auditors.shared().filter(|_| self.auditor_mode != 0);
+        Ok(shared.map(|a| Chosen {
+            ua: a.ua,
+            y: a.y.clone(),
+            how: "the token's",
+            audited,
+        }))
+    }
+
+    /// Whether the registry holds a Zether key under `ua`, as the record has it.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn has_key(&self, ua: &W) -> bool {
+        let of = |p: &PartyKept| p.ua == *ua && !p.key.is_empty();
+        self.parties.iter().any(of)
+    }
+
     /// `f` over the read as `scaas-ua`'s builder takes it, `auditor` the one chosen of it.
     pub(crate) fn with<R>(
         &self,
@@ -525,6 +580,12 @@ impl Kept {
             ("min_amt", self.min_amt, o.min_amt),
             ("fee_rate_lo", self.fee_rate_lo.into(), o.fee_rate_lo.into()),
             ("fee_floor", self.fee_floor, o.fee_floor),
+            ("auditor_epoch", self.auditor_epoch, o.auditor_epoch),
+            (
+                "auditor_link",
+                self.auditor_link.into(),
+                o.auditor_link.into(),
+            ),
             (
                 "auditor_mode",
                 self.auditor_mode.into(),
@@ -586,10 +647,51 @@ pub struct ZetherTaxChange {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Built {
-    /// the statement's salt, public once sent
+    /// the statement's salt, or of a note's payment the leaf of its change: public once sent
     pub salt: String,
-    /// `0x` hex; the proof is in the operation's row
+    /// `0x` hex; the proof is in the operation's row. Empty of a note's payment, whose proof was checked before it was kept
     pub statement: String,
+    /// the note it spends, by its leaf's position
+    #[serde(default)]
+    pub note: Option<u64>,
+}
+
+/// What a note's payment keeps of the pool's deposits for its warning (ZPX §6.2), as the first build's scan had them: the data,
+/// not the numbers made of it, since the public terms of a later build may move. No label and no position of a deposit.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Deposits {
+    /// how many deposit records and spend records were counted
+    pub from: (u64, u64),
+    /// how many admitted deposits were made in public at each value
+    pub public: std::collections::BTreeMap<u64, u64>,
+    /// how many admitted ones were made hidden
+    pub hidden: u64,
+    pub ragequits: u64,
+}
+
+/// Where a payment's record is kept: beside the operations, or, of a note's, sealed with the pool's other records.
+#[derive(Clone, Copy)]
+pub(crate) enum Place<'a> {
+    State(&'a Sdk),
+    #[cfg(feature = "zether-anon")]
+    Pool(
+        &'a super::pool_store::Shelf<'a>,
+        &'a scaas_ua::wallet::ZetherPoolSpend,
+    ),
+}
+
+/// ZAP-0074's record type of what a payer keeps of a payment.
+#[cfg(feature = "zether-anon")]
+const PAID_RECORD: u8 = 2;
+
+#[cfg(feature = "zether-anon")]
+fn record_name(payment: &str) -> super::pool_store::Name {
+    let h = hex(&scaas_ua::keccak256(payment.as_bytes()));
+    super::pool_store::Name::Record {
+        kind: PAID_RECORD,
+        key: format!("tax-{}", h.trim_start_matches("0x")),
+    }
 }
 
 /// A payment's kept read with what waits for the person, and the operations built from it.
@@ -606,6 +708,9 @@ pub(crate) struct Record {
     pub answered: usize,
     /// a refusal that a whole new read did not explain: the same values are not proven again
     pub stands: Option<String>,
+    /// of a note's payment
+    #[serde(default)]
+    pub deposits: Option<Deposits>,
 }
 
 /// The key a payment's record is kept under: a PQZ payment of the same id is another payment.
@@ -622,30 +727,75 @@ impl Record {
             built: vec![],
             answered: 0,
             stands: None,
+            deposits: None,
         }
     }
 
-    pub(crate) async fn load(sdk: &Sdk, payment: &str) -> Result<Option<Record>, SdkError> {
-        let v = state::kept_tax(sdk, &key(payment)).await?;
-        // one that does not parse is a lost record: read again
-        Ok(v.and_then(|v| serde_json::from_value(v).ok()))
+    pub(crate) async fn load(at: Place<'_>, payment: &str) -> Result<Option<Record>, SdkError> {
+        match at {
+            Place::State(sdk) => {
+                let v = state::kept_tax(sdk, &key(payment)).await?;
+                // one that does not parse is a lost record: read again
+                Ok(v.and_then(|v| serde_json::from_value(v).ok()))
+            }
+            #[cfg(feature = "zether-anon")]
+            Place::Pool(shelf, h) => {
+                let v = super::pool_store::get(shelf, &record_name(payment)).await?;
+                Ok(v.and_then(|v| super::pool_notes::open(h, PAID_RECORD, &v).ok()))
+            }
+        }
     }
 
-    pub(crate) async fn keep(&self, sdk: &Sdk, payment: &str) -> Result<(), SdkError> {
-        let v = serde_json::to_value(self).map_err(|_| SdkError::Internal)?;
-        state::keep_tax(sdk, &key(payment), &v).await
+    pub(crate) async fn keep(&self, at: Place<'_>, payment: &str) -> Result<(), SdkError> {
+        match at {
+            Place::State(sdk) => {
+                let v = serde_json::to_value(self).map_err(|_| SdkError::Internal)?;
+                state::keep_tax(sdk, &key(payment), &v).await
+            }
+            #[cfg(feature = "zether-anon")]
+            Place::Pool(shelf, h) => {
+                let v = super::pool_notes::seal(h, PAID_RECORD, self)?;
+                super::pool_store::put(shelf, &record_name(payment), &v).await
+            }
+        }
+    }
+
+    /// Adds `built`, about to be sent, to `payment`'s record as its build took it, and what changed before it is confirmed with
+    /// it. `PreparedStale`: another build of the payment was sent since, maybe of another note: one of the two, never both.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) async fn built_on(
+        shelf: &super::pool_store::Shelf<'_>,
+        h: &scaas_ua::wallet::ZetherPoolSpend,
+        payment: &str,
+        taken: &Record,
+        built: &Built,
+    ) -> Result<(), SdkError> {
+        super::pool_store::replace(shelf, &record_name(payment), |was| {
+            let now: Option<Record> = match was {
+                Some(v) => Some(super::pool_notes::open(h, PAID_RECORD, v)?),
+                None => None,
+            };
+            if now.as_ref().map(|r| &r.built) != Some(&taken.built) {
+                return Err(SdkError::PreparedStale);
+            }
+            let mut r = taken.clone();
+            r.was = None;
+            r.built.push(built.clone());
+            Ok((super::pool_notes::seal(h, PAID_RECORD, &r)?, ()))
+        })
+        .await
     }
 
     /// The kept record of `payment` for a build that asks a node nothing. `TaxReadUnconfirmed`: none, or the refresh rule asks
     /// for a read first ([`refresh`]); its other refusals.
     pub(crate) async fn held(
-        sdk: &Sdk,
+        place: Place<'_>,
         payment: &str,
         (chain, token): (&str, &str),
         ask: &Ask,
         rows: &[state::Row],
     ) -> Result<Record, SdkError> {
-        let r = Record::load(sdk, payment).await?;
+        let r = Record::load(place, payment).await?;
         let r = r.ok_or(SdkError::TaxReadUnconfirmed)?;
         r.is_of(chain, token, ask)?;
         let known = ask.fee_payees.iter().all(|u| r.read.has_party(u));
@@ -676,7 +826,11 @@ impl Record {
 
     /// The rows of this payment among `rows`, in the order they were built.
     pub(crate) fn rows<'a>(&self, rows: &'a [state::Row]) -> Vec<(usize, &'a state::Row)> {
-        let salt = |r: &state::Row| Some(r.message.get("args")?.get("salt")?.as_str()?.to_owned());
+        let salt = |r: &state::Row| {
+            let m = &r.message;
+            let of = m.pointer("/args/salt").or(m.pointer("/p/changeLeaf"));
+            Some(of?.as_str()?.to_owned())
+        };
         let of = |b: &Built| rows.iter().find(|r| salt(r).as_ref() == Some(&b.salt));
         self.built
             .iter()
@@ -733,6 +887,8 @@ const CHANGED: [&str; 10] = [
 ];
 const LIMIT: &str = "TX_EXCEEDS_CHAIN_LIMIT";
 const REJECTED: &str = "ProofRejected()";
+/// The pool verifier's of a payment's own proof, whose auditor key is the chain's (ZPX §6.2).
+const REJECTED_FROM_A_NOTE: [&str; 2] = ["BadTaxSigma()", "BadAuditorLink()"];
 
 /// Whether the refusal `why` names `error`, as the endpoint decoded it or by its selector.
 fn names(why: &str, error: &str) -> bool {
@@ -754,6 +910,7 @@ fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
     why.contains(LIMIT)
         || CHANGED.iter().any(|e| names(why, e))
         || (names(why, REJECTED) && holds())
+        || (b.note.is_some() && REJECTED_FROM_A_NOTE.iter().any(|e| names(why, e)))
 }
 
 /// The record of `payment` with everything `ask` needs, kept: its own, or read now where the refresh rule asks for it
@@ -761,14 +918,15 @@ fn changed(why: &str, row: &state::Row, b: &Built) -> bool {
 /// changes nothing answers a refusal, and its values are not proven again; `Argument`: the id is another payment's.
 pub(crate) async fn refresh(
     sdk: &Sdk,
+    place: Place<'_>,
     payment: &str,
     (chain, token): (&str, &str),
     ask: &Ask,
     rows: &[state::Row],
 ) -> Result<Record, SdkError> {
-    let Some(mut r) = Record::load(sdk, payment).await? else {
+    let Some(mut r) = Record::load(place, payment).await? else {
         let r = Record::new(build_read(sdk, chain, token, ask).await?);
-        r.keep(sdk, payment).await?;
+        r.keep(place, payment).await?;
         return Ok(r);
     };
     r.is_of(chain, token, ask)?;
@@ -790,7 +948,7 @@ pub(crate) async fn refresh(
             r.stands = Some(why);
         }
         replace(&mut r, now);
-        r.keep(sdk, payment).await?;
+        r.keep(place, payment).await?;
         if r.stands.is_some() {
             return Err(SdkError::TaxRefusalStands);
         }
@@ -809,7 +967,7 @@ pub(crate) async fn refresh(
             now.fee_payees.push(ua);
         }
         replace(&mut r, now);
-        r.keep(sdk, payment).await?;
+        r.keep(place, payment).await?;
     }
     Ok(r)
 }

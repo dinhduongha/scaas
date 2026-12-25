@@ -134,7 +134,7 @@ impl Kept {
         &mut self,
         leaves: &[W],
         spends: &[[W; 3]],
-        deposits: &[[W; 3]],
+        deposits: &[[W; 4]],
         names: &[Name],
     ) -> (Vec<(Name, String)>, Vec<Name>) {
         let before = self.counts();

@@ -23,6 +23,7 @@ use super::pool_read::{audited, terms, Audited, HeadRoots, HIDDEN};
 use super::pool_store::{get, put, Name, Scope, Shelf};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
+use super::zether_tax_read::{Built as TaxBuilt, Record};
 use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::op::pool_door::{
@@ -41,7 +42,7 @@ use std::sync::{Arc, PoisonError};
 /// ZAP-0074's record type of what a payer keeps of a payment, its choice too.
 const CHOICE_RECORD: u8 = 2;
 /// `associationMode` `CHAIN_DERIVED` (ZAP-0044).
-const CHAIN_DERIVED: u8 = 1;
+pub(super) const CHAIN_DERIVED: u8 = 1;
 
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -142,45 +143,49 @@ pub struct ZetherAnonWithdrawState {
 
 /// How a withdraw pays, as kept.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-enum Payout {
+pub(super) enum Payout {
     Public(ZetherAnonLeg),
     Hidden {
         y_rcpt: String,
         auditor: Option<ZetherAuditorChoice>,
     },
+    /// a taxed payment (`pool_tax`), whose next attempt is that module's own call under the payment's record
+    Taxed,
 }
 
 /// What the person confirmed of one attempt, sealed: the next build takes all of it and asks its caller nothing again.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Choice {
+pub(super) struct Choice {
     /// the attempt's row: a choice under another's name is not its own
-    op: String,
-    scan: ZetherAnonScanRequest,
-    note: ZetherAnonNoteRef,
+    pub op: String,
+    pub scan: ZetherAnonScanRequest,
+    pub note: ZetherAnonNoteRef,
     /// the leaf the first build spent
-    position: Option<u64>,
-    payout: Payout,
-    recipient: String,
-    amount: u64,
+    pub position: Option<u64>,
+    pub payout: Payout,
+    pub recipient: String,
+    pub amount: u64,
     /// every relayer confirmed so far, each at its fee
-    relayers: Vec<ZetherAnonRelayer>,
+    pub relayers: Vec<ZetherAnonRelayer>,
     /// the change payee's request as confirmed
-    request: Option<Value>,
-    confirmed: Option<ZetherAnonPayeeTerms>,
+    pub request: Option<Value>,
+    pub confirmed: Option<ZetherAnonPayeeTerms>,
     /// the chosen change
-    change: Option<u64>,
-    valid_blocks: u64,
+    pub change: Option<u64>,
+    pub valid_blocks: u64,
     /// the change this build leaves
-    rest: u64,
+    pub rest: u64,
 }
 
 /// What a withdraw seals at its `submit`.
 pub(crate) struct Kept {
-    choice: Choice,
-    ua: W,
+    pub(super) choice: Choice,
+    pub(super) ua: W,
     /// the change paid to another owner, by its leaf
-    paid: Option<(String, Paid)>,
+    pub(super) paid: Option<(String, Paid)>,
+    /// a taxed payment's id, its record as the build took it and the build
+    pub(super) tax: Option<(String, Record, TaxBuilt)>,
 }
 
 fn choice_name(op: &str) -> Name {
@@ -199,6 +204,9 @@ pub(crate) async fn keep(sdk: &Arc<Sdk>, p: &Prepared, op: &str) -> Result<(), S
     let at = At::of(sdk, &scan.chain, &scan.token)?;
     let (set, h) = spend(sdk, &scan.seed, k.ua, at.chain_uid, at.token)?;
     let shelf = at.shelf(&scan.seed, &set, k.ua)?;
+    if let Some((id, taken, built)) = &k.tax {
+        Record::built_on(&shelf, &h, id, taken, built).await?;
+    }
     if let Some((leaf, paid)) = &k.paid {
         keep_paid(&h, &shelf, leaf, paid.clone()).await?;
     }
@@ -251,7 +259,7 @@ async fn kept(sdk: &Arc<Sdk>, row: &Row) -> Result<Option<Choice>, SdkError> {
     Ok(None)
 }
 
-fn attempt(row: &Row) -> Option<&Attempt> {
+pub(super) fn attempt(row: &Row) -> Option<&Attempt> {
     row.pool.as_ref()?.attempt.as_ref()
 }
 
@@ -264,13 +272,13 @@ async fn rows_of(sdk: &Sdk, group: &str) -> Result<Vec<Row>, SdkError> {
 }
 
 /// A group as it stands now: its rows after a look at the chain, with what each live one's gateway reports.
-struct Group {
-    id: String,
-    rows: Vec<(Row, OpState, Job)>,
+pub(super) struct Group {
+    pub id: String,
+    pub rows: Vec<(Row, OpState, Job)>,
 }
 
 impl Group {
-    async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Group, SdkError> {
+    pub(super) async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Group, SdkError> {
         let op = Op { sdk: sdk.clone() };
         let all = rows_of(sdk, id).await?;
         let mut states = vec![];
@@ -318,12 +326,12 @@ impl Group {
         self.rows.iter().any(|(r, ..)| of(r))
     }
 
-    fn live(&self) -> impl Iterator<Item = &(Row, OpState, Job)> {
+    pub(super) fn live(&self) -> impl Iterator<Item = &(Row, OpState, Job)> {
         self.rows.iter().filter(|(_, s, _)| !s.is_terminal())
     }
 
     /// `Argument`: a job read `dead`, an attempt that landed or lost its note, none left that can still land.
-    fn open(&self) -> Result<(), SdkError> {
+    pub(super) fn open(&self) -> Result<(), SdkError> {
         let over = |s: &OpState| s.is_terminal() && !matches!(s, OpState::Expired { .. });
         let ended = self.rows.iter().any(|(_, s, _)| over(s)) || self.live().next().is_none();
         match self.dead() || ended {
@@ -335,7 +343,7 @@ impl Group {
     /// Whether a gateway may be given another attempt: none of its live ones holds a job there (ZAP-0060). One it refused at
     /// its intake left no job; the same gateway takes another only when that proof's root has left the head's window, since
     /// any other refusal is the relayer's own (ZAP-0059).
-    fn free(&self, source: &str, head: &HeadRoots) -> bool {
+    pub(super) fn free(&self, source: &str, head: &HeadRoots) -> bool {
         self.live()
             .filter(|(r, ..)| r.door.as_deref() == Some(source))
             .all(|(r, _, job)| {
@@ -377,18 +385,18 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
     }
 }
 
-fn line(n: &str, v: &str) -> ReviewField {
+pub(super) fn line(n: &str, v: &str) -> ReviewField {
     field(n, v, v, Source::Derived)
 }
 
-fn word(h: &str) -> Result<W, SdkError> {
+pub(super) fn word(h: &str) -> Result<W, SdkError> {
     unhex(&h.to_ascii_lowercase())?
         .try_into()
         .map_err(|_| SdkError::Argument)
 }
 
 /// The set a withdraw's `valid_blocks` is one of: the chain profile's, else the SDK's `Limits`.
-fn offsets(sdk: &Sdk, chain: &str) -> Result<Vec<u64>, SdkError> {
+pub(super) fn offsets(sdk: &Sdk, chain: &str) -> Result<Vec<u64>, SdkError> {
     let c = sdk.chain(chain)?;
     let own = c.chain_profile.zether_pool.as_ref();
     let own = own.and_then(|p| p.valid_blocks.clone());
@@ -396,7 +404,7 @@ fn offsets(sdk: &Sdk, chain: &str) -> Result<Vec<u64>, SdkError> {
 }
 
 /// The label's place in the association tree at the head (`Argument`: no witness there), none without association.
-fn association(
+pub(super) fn association(
     now: &Now,
     head: &HeadRoots,
     mode: u8,
@@ -435,7 +443,7 @@ fn credit_hash(y_rcpt: &str, credit: &Value) -> Result<String, SdkError> {
 }
 
 /// The hash of a delivery record's bytes: `scheme ‖ kemCt ‖ sealedNote ‖ creatorMemo`.
-fn delivery_hash(d: &Value) -> Result<String, SdkError> {
+pub(super) fn delivery_hash(d: &Value) -> Result<String, SdkError> {
     let scheme = d.get("kemScheme").ok_or(SdkError::Internal)?;
     let scheme = u8::try_from(crate::op::dec(scheme)?).map_err(|_| SdkError::Internal)?;
     let mut b = vec![scheme];
@@ -481,6 +489,7 @@ async fn build(
     let priced = match c.payout {
         Payout::Public(_) => Priced::Withdraw,
         Payout::Hidden { .. } => Priced::WithdrawHidden,
+        Payout::Taxed => return Err(SdkError::Argument),
     };
     let group = match group {
         Some(id) => {
@@ -634,6 +643,7 @@ async fn prove(
             let copy = copy.ok_or(SdkError::Internal)?;
             json!({"hidden": {"yRcpt": y_rcpt, "auditorCopy": copy}})
         }
+        Payout::Taxed => return Err(SdkError::Internal),
     };
     let shown = c
         .confirmed
@@ -737,6 +747,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
             delivery,
             link: b.link,
         },
+        Payout::Taxed => return Err(SdkError::Internal),
     };
     let variants = entry.variants(&b.facts)?;
     let of = |k: &str| Ok::<_, SdkError>(text(v("/out")?, k)?.to_owned());
@@ -745,7 +756,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         Payout::Hidden { y_rcpt, .. } => {
             Some((of("wMemo")?, credit_hash(y_rcpt, v("/out/credit")?)?))
         }
-        Payout::Public(_) => None,
+        _ => None,
     };
     let (group, n) = match &b.group {
         Some(g) => (g.id.clone(), g.rows.len()),
@@ -763,7 +774,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
                 true => Some(delivery_hash(v("/entry/delivery")?)?),
                 false => None,
             },
-            taxed: false,
+            taxed: None,
         },
         from: (
             b.now.kept.deposits.len() as u64,
@@ -800,6 +811,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         choice,
         ua: b.ua,
         paid,
+        tax: None,
     };
     let set = p.t.gas_variants.set(variants).is_ok()
         && p.t.pool.set(row).is_ok()
@@ -922,6 +934,9 @@ async fn again(
     let last = rows.last().ok_or(SdkError::Internal)?;
     let locked = SdkError::Ua(scaas_ua::wallet::Error::WalletLocked);
     let mut c = kept(sdk, last).await?.ok_or(locked)?;
+    if c.payout == Payout::Taxed {
+        return Err(SdkError::Argument);
+    }
     if let Some((change, payout)) = revise {
         if c.change.is_none() || (change.is_none() && payout.is_none()) {
             return Err(SdkError::Argument);
@@ -1139,7 +1154,7 @@ impl super::Confidential {
     /// again at the head for the first gateway of the list that holds no job of it, its relayer and fee in the review beside
     /// every earlier attempt that can still land; sent by `submit` like the first. `NoFreeRelayer`: every gateway holds one;
     /// `Argument`: a job of it read `dead`, or it ended (a new withdraw is a new call), a chosen change the new fee does not
-    /// leave ([`Op::revise`]), no witness at the head; `WalletLocked`: the wallet's pool was not opened in this session. In each
+    /// leave ([`Op::revise`]), a taxed payment, whose next attempt is [`Self::zether_anon_tax_pay`]'s, no witness at the head; `WalletLocked`: the wallet's pool was not opened in this session. In each
     /// of them nothing is proved or posted and the sent attempts are followed on.
     pub async fn zether_anon_withdraw_next(&self, op: String) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();

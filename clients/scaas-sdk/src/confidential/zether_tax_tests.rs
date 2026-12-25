@@ -691,7 +691,7 @@ async fn ztax_recipient_state_read_rule() {
                 assert_eq!(of(&v, "envelope.payee.kemVersion"), Some("2".into()));
             } else {
                 assert_eq!(code(v), want, "lie {i}, {n} nodes");
-                let kept = Record::load(&t.s, "a").await.unwrap();
+                let kept = Record::load(Place::State(&t.s), "a").await.unwrap();
                 assert!(kept.is_none(), "nothing kept");
             }
         }
@@ -718,7 +718,10 @@ async fn ztax_read_is_whole() {
         r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
         gone(&t, i);
         assert_eq!(code(t.review(&r).await), UNVERIFIED, "item {i}");
-        assert!(Record::load(&t.s, "a").await.unwrap().is_none());
+        assert!(Record::load(Place::State(&t.s), "a")
+            .await
+            .unwrap()
+            .is_none());
     }
     let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
     gone(&t, 0);
@@ -730,7 +733,10 @@ async fn ztax_read_is_whole() {
     r.read_with = vec![hex(&ua(RELAYER)), hex(&ua(RELAYER2))];
     t.review(&r).await.unwrap();
     assert!(t.about(RELAYER2) > 0);
-    let k = Record::load(&t.s, "a").await.unwrap().unwrap();
+    let k = Record::load(Place::State(&t.s), "a")
+        .await
+        .unwrap()
+        .unwrap();
     let k = serde_json::to_string(&k.read).unwrap();
     let id = |a: u32| serde_json::to_string(&ua(a)).unwrap();
     assert!(k.contains(&id(SELLER)) && !k.contains(&id(RELAYER)));
@@ -817,7 +823,10 @@ async fn ztax_new_fee_payee_alone() {
     assert_eq!((t.about(SELLER), t.about(TAX)), (0, 0));
     assert_eq!(t.asked::<confTaxClassesCall>(), 0);
     assert_eq!(of(&n, "payment.taxAccount"), Some(hex(&ua(TAX))));
-    let k = Record::load(&t.s, "a").await.unwrap().unwrap();
+    let k = Record::load(Place::State(&t.s), "a")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(k.read.occupied(&ua(RELAYER2)), None, "the dearest row");
     let p = t.prepare(&r, &n.confirm).await.unwrap();
     let y = who(RELAYER2).1;
