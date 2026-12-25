@@ -5170,8 +5170,6 @@ pub(crate) mod tests {
     /// `consumed`; a nonce that cannot be read waits `queued`.
     #[tokio::test]
     async fn role_holder_level_verdicts() {
-        use crate::abi::IGovernance as G;
-        use alloy::sol_types::SolError;
         let v = crate::typed::testkit::vectors();
         let mut op =
             crate::typed::testkit::op_of("UASetRoleHolderLevel", "gov_router", &v).unwrap();
@@ -5196,13 +5194,23 @@ pub(crate) mod tests {
                 (r, sent)
             }
         };
+        // the contract's bytes from its own signatures (`IGovernance.sol`), not from the node's declaration of them
+        let revert = |sig: &str, words: Vec<u8>| {
+            [&alloy::primitives::keccak256(sig)[..4], &words[..]].concat()
+        };
         for (err, want) in [
             (
-                G::RoleNotContract { bit: 1, account }.abi_encode(),
+                revert(
+                    "RoleNotContract(uint8,bytes32)",
+                    (U256::from(1u8), account).abi_encode(),
+                ),
                 "RoleNotContract(",
             ),
             (
-                G::RoleHolderLevelInvalid { level: 3 }.abi_encode(),
+                revert(
+                    "RoleHolderLevelInvalid(uint8)",
+                    U256::from(3u8).abi_encode(),
+                ),
                 "RoleHolderLevelInvalid(",
             ),
         ] {
