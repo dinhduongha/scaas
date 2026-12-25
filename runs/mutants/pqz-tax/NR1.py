@@ -16,7 +16,7 @@ TASKS["NR1"] = [
         _STAYS,
         "replaced, never above",
     ),
-    ("m1-the-gap-fill-keeps-the-ceiling", [(f"{NODE}/submit.rs", _CEILING, "match s.ceiling {")], _STAYS, "the gap-fill"),
+    ("m1-the-gap-fill-keeps-the-ceiling", [(f"{NODE}/submit.rs", _CEILING, "match s.ceiling {")], _STAYS, "right: \"dead\""),
     (
         "m4-the-auth-not-walked",
         [(f"{NODE}/typed.rs", '|v| hexed("UASig", v))', "Value::is_string)")],
