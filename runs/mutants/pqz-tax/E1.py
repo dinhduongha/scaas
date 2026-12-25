@@ -43,7 +43,11 @@ TASKS["E1"] = [
         "one-payments-record-serves-another",
         [
             (_PAY, "Record::load(sdk, &r.payment).await?", 'Record::load(sdk, "any").await?'),
-            (_PAY, "k.keep(sdk, &r.payment).await?;", 'k.keep(sdk, "any").await?;'),
+            (
+                _PAY,
+                "let k = Record::new(read, ask.clone());\n            k.keep(sdk, &r.payment).await?;",
+                'let k = Record::new(read, ask.clone());\n            k.keep(sdk, "any").await?;',
+            ),
         ],
         _read("tax_read_once_per_payment"),
         "tax_read_once_per_payment",
