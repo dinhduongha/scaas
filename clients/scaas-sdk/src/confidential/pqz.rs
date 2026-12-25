@@ -80,6 +80,12 @@ pub(crate) fn field(w: &W, label: &str) -> u64 {
         .fold(0u64, |a, x| (a << 8) | u64::from(*x))
 }
 
+/// Whether the token was created with an auditor list (bit 32, ABS-0008): byte 30 of slot 0, which `STATE_LAYOUT` does not list. Each of
+/// its audited entries has an `entryAuditorMeta` word.
+pub(crate) fn auditor_list(slot0: &W) -> bool {
+    slot0.get(31 - 30).is_some_and(|b| *b != 0)
+}
+
 /// The address at byte `byte` (from the low end) of `w`.
 fn low_addr(w: &W, byte: usize) -> [u8; 20] {
     w.get(12 - byte..32 - byte)
@@ -870,5 +876,25 @@ impl super::Confidential {
         f.insert(k.into(), json!(r.value));
         self.pqz_plain(name, r.signer, r.chain, r.token, r.batch, f, r.envelope)
             .await
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    /// `auditorList` is where the contracts' layout pin has it, and no other byte is read.
+    #[test]
+    fn auditor_list_is_the_pinned_byte() {
+        let pin = include_str!("../../../../smartcontracts/evm/test/v2/layout/namespaces.json");
+        let pin: serde_json::Value = serde_json::from_str(pin).unwrap();
+        let labels = pin["pqz"]["labels"].as_array().unwrap();
+        let i = labels.iter().position(|l| l == "auditorList").unwrap();
+        let at = |k: &str| pin["pqz"][k][i].as_u64().unwrap() as usize;
+        assert_eq!((at("slots"), at("inner"), at("widths")), (0, 0, 1));
+        for byte in 0..32 {
+            let mut w = [0; 32];
+            w[31 - byte] = 1;
+            assert_eq!(super::auditor_list(&w), byte == at("bytes"), "{byte}");
+        }
     }
 }
