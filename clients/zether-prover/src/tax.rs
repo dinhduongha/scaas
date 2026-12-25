@@ -479,7 +479,7 @@ impl<C: ZCurve> TaxStatement<C> {
     /// |---|---|---|---|
     /// | header 0, 1: op tag, id | the token | the verifier's (ZTX-0011, decoder order) | |
     /// | 2, 3, 4: `chainId`, `chainUid`, token | the token, its own | none needed (ZTX-0011, Header; CTR-ZTH-0036) | |
-    /// | 5, 6: `bindingTag`, `envelopeBinding` | the token, from the entry and the envelope | `ZTX_V1_DIRECT` with 0, with the copies the word of the named auditor (ABS-0011), or `ZTX_V1_RELAYED` with the envelope's binding (ZTX-0011, Header; CTR-ZTH-0006, CTR-ZTH-0034) | direct with any other binding word |
+    /// | 5, 6: `bindingTag`, `envelopeBinding` | the token, from the entry and the envelope | `ZTX_V1_DIRECT` with 0, with the copies the word of the named auditor (ABS-0011), or `ZTX_V1_RELAYED` with the envelope's binding (ZTX-0011, Header; CTR-ZTH-0006, CTR-ZTH-0034) | direct with any other binding word, 0 beside the copies too |
     /// | 7, 8: `sendCounter`, `accSeq` | the caller, `uint64` | equal to state: `StaleSendCounter`, `StaleAccSeq` (ZTX-0022 step 1) | |
     /// | 9: `fee` | the token: `confidentialFee` or 0 | `AmountOutOfRange` (ZTX-0022 step 5); the verifier's `fee < 2^64` beside it | a fee without a beneficiary |
     /// | 10: `beneficiary` | the caller | the unshield's recipient rule (ZTX-0022 step 5) | with word 9 |
@@ -500,8 +500,8 @@ impl<C: ZCurve> TaxStatement<C> {
         if h.amount != 0 || h.recipient != [0u8; 32] {
             return bad("transfer with amount/recipient");
         }
-        if matches!(h.binding, Binding::Unwrap(b) if !names_auditor(&self.y_a, &b)) {
-            return bad("tax: a direct call with a binding word");
+        if !binds_auditor(&h.binding, &self.y_a) {
+            return bad("tax: a direct call whose word is not its auditor's");
         }
         if h.memo_hash == [0u8; 32] {
             return bad("a memo hash exactly on commit-reveal");
@@ -527,10 +527,17 @@ impl<C: ZCurve> TaxStatement<C> {
     }
 }
 
-/// ABS-0011: is `word` a direct payment's binding of the auditor with key `y_a` (one of its three flags)? None without copies.
-pub(crate) fn names_auditor<C: ZCurve>(y_a: &G<C>, word: &[u8; 32]) -> bool {
+/// ABS-0011: whether `b` is what the token writes beside copies under `y_a` (`O`: none): of a direct payment the word of that
+/// auditor and one of its three flags, 0 without the copies; a relayed one's word is its envelope's.
+pub(crate) fn binds_auditor<C: ZCurve>(b: &Binding, y_a: &G<C>) -> bool {
     let ua = ua_of::<C>(y_a);
-    !y_a.is_zero() && (0..3).any(|check| NamedAuditor { ua, check }.binding() == *word)
+    match b {
+        Binding::Relayed(_) => true,
+        Binding::Direct => y_a.is_zero(),
+        Binding::Unwrap(word) => {
+            !y_a.is_zero() && (0..3).any(|check| NamedAuditor { ua, check }.binding() == *word)
+        }
+    }
 }
 
 /// What the verifier reads of a statement: every word and point an equation, a range or a refusal of ZTX-0011 and ZTX-0016
