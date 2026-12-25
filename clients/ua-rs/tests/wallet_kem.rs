@@ -4,7 +4,6 @@
 //! `encapDecap`; RFC 7748). The `vectors` tests use the test-only entry points (fixed `m` and `e`, the ephemeral key from 96
 //! given bytes, the raw ML-KEM and X25519 steps, the store's self-test count). UNAUDITED.
 use scaas_ua::keccak256;
-use scaas_ua::ua_portable::ek_modulus_ok;
 use scaas_ua::wallet::{is_kem_holder, kem_encaps, Error, KemKeyPair, Wallet};
 use serde_json::Value;
 
@@ -247,6 +246,7 @@ fn kem_handles_revoked_by_lock() {
 #[cfg(feature = "vectors")]
 mod vectors {
     use super::*;
+    use scaas_ua::ua_portable::ek_modulus_ok;
     use scaas_ua::wallet::kem;
 
     fn eph_key(r: &Value) -> KemKeyPair {
