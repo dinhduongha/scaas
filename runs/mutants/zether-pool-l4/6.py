@@ -33,13 +33,13 @@ TASKS["6"] = [
     ),
     (
         "publish-despite-failed-entry",
-        [(_S, "        if let Err(e) = write(at.sdk, &item, None, &it).await {\n            discard", "        if let (Err(e), true) = (write(at.sdk, &item, None, &it).await, false) {\n            discard")],
+        [(_S, "            write(at.sdk, item, None, i).await?;", "            let _ = write(at.sdk, item, None, i).await;")],
         sdk_test(f"{_T6}::checkpoint_survives_store_failure", POOL),
         "Result::unwrap_err()",
     ),
     (
         "ckpt-base-unchecked",
-        [(_S, "    if ix.scans != c.base {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
+        [(_S, "    if o.ix.scans != c.base && !(c.base == LOST && o.prev.is_none()) {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh", "    if false {\n        return Err(SdkError::StoreConflict);\n    }\n    let (mut fresh")],
         sdk_test(f"{_T6}::reorganised_checkpoint_discarded", POOL),
         "a commit on a replaced revision",
     ),

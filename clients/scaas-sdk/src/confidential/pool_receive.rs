@@ -880,8 +880,11 @@ async fn next(
     let o = open_owed(&me.h, &sealed.ok_or(SdkError::Argument)?)?;
     // the last write's own row, landed or able to land: the call is done, nothing is offered again
     if let Some(name) = &o.sent {
-        let rows = crate::op::state::rows(sdk).await?;
-        for r in rows.into_iter().filter(|r| r.batch == *name) {
+        // the name alone is shared by every UA's and chain's write of that version
+        let (rows, ua) = (crate::op::state::rows(sdk).await?, hex(&me.h.ua()));
+        let own =
+            |r: &crate::op::state::Row| r.batch == *name && r.from == ua && r.chain == o.req.chain;
+        for r in rows.into_iter().filter(own) {
             let st = sdk.op().state(r.op).await?;
             if !st.is_terminal() || matches!(st, crate::op::OpState::Landed { .. }) {
                 remove(&me.ua_at, &owed_name(group)).await?;

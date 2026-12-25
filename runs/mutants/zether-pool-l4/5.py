@@ -6,8 +6,8 @@ _T5 = "--lib confidential::pool_store::tests"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
 _U = "clients/scaas-sdk/src/vault/unlock.rs"
 _POOL_KEY = '            } => b.extend([&[1u8][..], chain_uid, ua, token].concat()),'
-_INDEX_ADD = "        let old = ix.names.insert(text.clone(), item.clone());\n"
-_PUT_HEAD = "        let item = at.fresh(&text)?;\n        write(at.sdk, &item, None, &Item { rev: 1, v })\n"
+_INDEX_ADD = "        let old = o.insert(text.clone(), item.clone());\n"
+_PUT_HEAD = "        n.fresh.push((item, Item { rev: 1, v }));\n"
 _STATE = (
     '    let cur = at.sdk.store.get("sdk.state".into(), String::new()).await.ok().flatten().map(|i| i.rev);\n'
     '    let _ = at.sdk.store.put_if("sdk.state".into(), cur, format!("{{\\"rev\\":7,\\"pool\\":\\"{v}\\"}}").into_bytes(), StorePolicy::default()).await;\n'
@@ -27,7 +27,7 @@ TASKS["5"] = [
     ),
     (
         "evict-oldest-entry",
-        [(_S, _INDEX_ADD, _INDEX_ADD + "        if ix.names.len() > POOL_KEPT_MAX { if let Some(f) = ix.names.keys().next().cloned() { ix.names.remove(&f); } }\n")],
+        [(_S, _INDEX_ADD, _INDEX_ADD + "        if o.ix.names.len() > POOL_KEPT_MAX { if let Some(f) = o.ix.names.keys().next().cloned() { o.ix.names.remove(&f); } }\n")],
         sdk_test(f"{_T5}::sealed_entries_survive_reopen", POOL),
         "entry 0 found",
     ),
@@ -47,7 +47,7 @@ TASKS["5"] = [
         "store-ua-record-under-a-pool-scope",
         [(_S, '            Scope::Ua { ua } => b.extend([&[3u8][..], ua].concat()),', '            Scope::Ua { ua } => b.extend([&[1u8][..], &[0u8; 32], ua, &[0u8; 20]].concat()),')],
         sdk_test(f"{_T5}::ua_scope_records_survive_reopen_without_a_token", POOL),
-        "no pool scope holds the UA's records",
+        "PoolIndexRefused",
     ),
     (
         "hidden-records-persisted",
@@ -63,7 +63,7 @@ TASKS["5"] = [
     ),
     (
         "conflict-not-retried",
-        [(_S, "            Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,", "            Err(StoreError::Conflict) => return Err(SdkError::StoreConflict),")],
+        [(_S, "            Err(StoreError::Conflict) => continue,\n            r => {", "            Err(StoreError::Conflict) => return Err(SdkError::StoreConflict),\n            r => {")],
         sdk_test(f"{_T5}::conflicting_write_retried", POOL),
         "StoreConflict",
     ),
@@ -77,7 +77,7 @@ TASKS["5"] = [
 TASKS["5"].append(
     (
         "profile-pool-in-sdk-list",
-        [("clients/scaas-sdk/src/user_profile/mod.rs", "name.starts_with(POOL_ZETHER)).then_some(PoolTree::Zether)", "name.starts_with(POOL_ZETHER) && false).then_some(PoolTree::Zether)")],
+        [("clients/scaas-sdk/src/user_profile/mod.rs", "pool_zether(name)).then_some(PoolTree::Zether)", "pool_zether(name) && false).then_some(PoolTree::Zether)")],
         sdk_test(f"{_T5}::pool_records_with_user_profile", POOL + ",user-profile,test-hooks"),
         "no pool record in part sdk's list",
     )

@@ -16,7 +16,9 @@ use crate::confidential::pool_read::tests::{
     token_slots, trace, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
-use crate::confidential::pool_store::by_id::{get, kept_pages, names, session};
+use crate::confidential::pool_store::by_id::{
+    get, is_index, is_item, kept_pages, names, session, shelf,
+};
 use crate::confidential::pool_store::ckpt_tests::{advance, reorganise, Faulty};
 use crate::vault::{ImportWords, Unlock};
 use scaas_rpc::FailureKind;
@@ -568,6 +570,52 @@ async fn edited_checkpoint_is_discarded() {
         forget(&w.c);
         assert_eq!(w.scan().await.notes, want, "{what}");
         assert_eq!(w.read("leaves[U]", 0), reread, "{what}: reread");
+    }
+}
+
+/// ZAP-0078 (review S-3, owner 2026-12-25): a pool's index lost, changed or put back older on a plain store shows nothing, by
+/// name; the next scan rebuilds it from the chain, every list from position 0, whatever items are still there, and reads on from
+/// its own checkpoint after that. The control: the untouched index, no reread.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_index_is_rebuilt_from_the_chain() {
+    let store = crate::vault::store::MemoryStore::new();
+    let w = W1::pq_kat_in(store.clone(), "import_lines", "unspent", Some(0)).await;
+    w.scan().await;
+    let at = shelf(&w.s, &w.set, &w.scope()).await;
+    let index = store.items().keys().find(|n| is_index(n)).cloned().unwrap();
+    let older = store.items()[&index].clone();
+    w.moves_to("full");
+    let want = w.scan().await.notes;
+    let good = store.items().clone();
+    let mut changed = good[&index].clone();
+    let i = changed.len() / 2;
+    changed[i] = if changed[i] == b'A' { b'B' } else { b'A' };
+    for (what, to) in [
+        ("untouched", Some(good[&index].clone())),
+        ("lost", None),
+        ("changed", Some(changed)),
+        ("older", Some(older)),
+    ] {
+        let refused = what != "untouched";
+        *store.items() = good.clone();
+        store.items().remove(&index);
+        store.items().extend(to.map(|b| (index.clone(), b)));
+        let shown = notes(&w.s, &w.r).await;
+        match refused {
+            true => assert_eq!(shown.unwrap_err().code(), "PoolIndexRefused", "{what}"),
+            false => assert_eq!(shown.unwrap().notes, want, "{what}"),
+        }
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, want, "{what}");
+        assert_eq!(w.read("leaves[U]", 0), refused, "{what}: reread");
+        assert_eq!(notes(&w.s, &w.r).await.unwrap().notes, want, "{what}");
+        // the items the refused index named are not taken up again
+        let of = stored(&at).await.unwrap().items;
+        let kept = of.values().filter(|i| good.contains_key(*i)).count();
+        assert_eq!(kept == 0, refused, "{what}: {kept} of its items");
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, want, "{what}: again");
+        assert!(!w.read("leaves[U]", 0), "{what}: from its checkpoint");
     }
 }
 

@@ -539,7 +539,7 @@ async fn limits_are_digits_only() {
 /// second form `Ua(..)`; the reused codes stay.
 #[test]
 fn every_pool_refusal_has_one_code() {
-    const POOL: [&str; 16] = [
+    const POOL: [&str; 17] = [
         "KemKeyNotOwn",
         "KemVersionDedicated",
         "KemDedicationsUnconfirmed",
@@ -556,6 +556,7 @@ fn every_pool_refusal_has_one_code() {
         "ViewKeyCheckUnconfirmed",
         "AnonRecipientKeyMismatch",
         "NoFreeRelayer",
+        "PoolIndexRefused",
     ];
     for name in POOL.iter().chain(&[
         "GasAboveTxCap",

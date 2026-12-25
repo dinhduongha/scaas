@@ -581,9 +581,10 @@ of a `CREATOR` deposit the handle follows; a change's head; a head of unknown va
 value, an undetermined deposit's included. An own deposit's opening may rest sealed: the plan's earlier "never
 kept" was economy, not secrecy. The entry is sealed under a key of the handle's own `branchSeed`, which derives
 that opening, so at every tier a stolen store gives nothing without the seed and nothing its holder lacks with it;
-what grows is the count of sealed entries, one per followed line, and their public names. A root entry handed (reopenable, imported) is returned as handed and
+what grows is the count of sealed entries, one per followed line. A root entry handed (reopenable, imported) is returned as handed and
 never replaced. Each entry is named by public fields: its line's root position (a run that started the line at
-its root; a continuation names the line as (2) says), its own position, its mark. (ii)
+its root; a continuation names the line as (2) says), its own position, its mark. That name is `ua-rs`'s output to its
+caller, not the name of a stored item: the SDK keeps it inside its sealed index (the Change of 2026-12-25 below). (ii)
 The nullifier of that live note (for an undetermined deposit, the one under the handle's `nk` at the record's leaf
 index). It is of `poolScan`'s class: the one secret-derived output, kept by the caller to match the spend pages
 locally, never sent in a read (ZAP-0056). So "the nullifiers the traversal matches" above reads with it. A line the
@@ -660,6 +661,23 @@ chains sealed under the UA's scope, the process restarted over a plain `SecureSt
 on each chain; that record opened under another UA, as another type and under a pool's scope, each refused; a kept
 entry given to the record call and a record given to a proving call, each refused; a mutant that leaves the type
 out of the associated data killed by the type case.
+
+**Change (owner 2026-12-25; owner: yes; review S-3): the index of the caller's store.** BUILT on branch
+`zether-pool-l4-build`, UNAUDITED. The names above are public fields, and a store that showed them tied a deposit to its
+later change with no key. So the caller's index (which stored item holds which name, and the checkpoints;
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of this day (a)) is sealed by `ua-rs` too, on the spend
+handle: the record form above with the spend handle's record key and record type 10 in the associated data, under the
+pool's scope or the UA's. Type 10 has its own two calls (`seal_index`, `open_index`), which return and take the plaintext as
+a record call does; no record call seals or opens it, and the index calls open no record of types 1 to 9. Its length bound
+is its own, 11 MiB of plaintext, so that the sealed text fits one item of the caller's store: a longer one is `Argument`
+before any seal. An index of another wallet, UA, pool or scope, or one changed, is `Aead`; another shape is `Argument`.
+**The two names found without an index** (the index's item and its head's): `store_name(of)` returns 16 bytes,
+`HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-ZAP-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of, L = 16)`, `of` the
+caller's bytes (which item, of which scope). The same seed derives them again after a restore; without the seed they tell
+nothing of `of`. Test: `store_index_is_its_own_form` (an index longer than a record may be, opened by a restore of the
+same words; refused for another UA, pool, wallet and scope; each record type refused by the index call and the index by
+each record call; one byte over the bound `Argument`; the name equal after a restore, different for another UA, pool,
+wallet and `of`).
 
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
 delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's

@@ -182,6 +182,7 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/pool/delivery.rs", "vectors_creator_memo_seal", "-", "not a route: it encrypts, no key signs"),
     ("wallet/pool/delivery.rs", "vectors_seal_delivery", "-", "not a route: it encrypts, no key signs"),
     ("wallet/pool/delivery.rs", "vectors_seal_to", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/kept.rs", "seal_index", "-", "not a route: it encrypts, no key signs"),
     ("wallet/pool/kept.rs", "seal_record", "-", "not a route: it encrypts, no key signs"),
     ("wallet/pool/view.rs", "seal_record", "-", "not a route: it encrypts, no key signs"),
     ("wallet/pqchat_file.rs", "pqchat_seal_file_message", "b'", "PqChat message record: its app purpose"),

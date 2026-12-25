@@ -284,6 +284,10 @@ own_codes! {
     /// a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
     /// pages is read and nothing is shown of it (ZPX-0012)
     PoolReleaseUnsupported,
+    /// ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+    /// store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+    /// confirmation of the dedications the UA's
+    PoolIndexRefused,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

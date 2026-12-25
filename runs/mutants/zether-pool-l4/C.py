@@ -23,8 +23,7 @@ TASKS["C"] = [
     # `ev.retain(|n, _| *n <= agreed)` removed is equivalent (run at 9d8a8d656: survived): a value left above the agreed one is
     # written over in the same run, differs again in the next, or is dropped by the checkpoint's own `retain`
     ("line-found-again-without-its-record", [(_N, "before.get(root).filter(|_| !again(root))", "before.get(root).filter(|_| !again(root) || true)")], _CHANGED, "Internal"),
-    ("evidence-of-every-ordinal", [(_N, "        if at.is_multiple_of(RUN) {\n            ev.insert(at, e.clone());\n        }\n", "        ev.insert(at, e.clone());\n"), (_N, "        n.is_multiple_of(RUN) || *n == p.delivery_count", "        *n > 0 || *n == p.delivery_count")], _BEHIND, "one value a run"),
-    ("evidence-at-the-end-alone", [(_N, "        if at.is_multiple_of(RUN) {\n            ev.insert(at, e.clone());\n        }\n", ""), (_N, "        n.is_multiple_of(RUN) || *n == p.delivery_count", "        *n == p.delivery_count")], _BEHIND, "one value a run"),
+    # how many values of the evidence are kept, and which record they say is the first changed: list L
     ("store-read-before-the-first-request", [(_N, "    let mut runs = vec![];\n    let mut from_here", "    State::load(on, &of, &stored).await?;\n    let mut runs = vec![];\n    let mut from_here")], _FIRST, "before the first request"),
     ("second-opening-over-a-mark-of-this-scan", [(_N, "if marked(&n) || unused(&n).is_some_and(|u| self.written.contains(&u)) {", "if marked(&n) {")], _SECOND, "second_opening_at_a_stale_import"),
     ("ragequit-line-kept", [(_N, '        if fld(&m.line, "end") == "ragequit" {', '        if fld(&m.line, "end") == "ended" {')], _ENDED, "scan 1"),

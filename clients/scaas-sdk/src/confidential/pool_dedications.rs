@@ -7,7 +7,7 @@
 #![cfg_attr(not(test), allow(dead_code))]
 
 use super::pool::on_handle;
-use super::pool_store::{get, replace, Name, Shelf};
+use super::pool_store::{begin_again, get, replace, Name, Shelf};
 use super::words::W;
 use crate::text::hex;
 use crate::SdkError;
@@ -377,13 +377,14 @@ pub(crate) async fn held(at: &Shelf<'_>, h: &ZetherPoolSpend) -> Result<Held, Sd
 }
 
 /// ZAP-0077's `zether_anon_dedications_confirm` on the spend handle `h` of the UA whose items `at` holds: [`Held::confirm`] of the list kept, one
-/// confirmation at a time.
+/// confirmation at a time. It names the whole list, so one whose index is refused begins again here.
 pub(crate) async fn confirm(
     at: &Shelf<'_>,
     h: &ZetherPoolSpend,
     entries: &[ZetherAnonDedication],
     listed: &BTreeMap<W, Listed>,
 ) -> Result<Held, SdkError> {
+    begin_again(at).await?;
     replace(at, &name(), |was| {
         let was = was.map(|t| open_list(h, t)).transpose()?;
         let next = was.unwrap_or_default().confirm(entries, listed)?;

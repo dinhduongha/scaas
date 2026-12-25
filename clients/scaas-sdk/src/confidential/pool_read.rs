@@ -1252,6 +1252,19 @@ pub(crate) struct Since {
     pub next: Option<LookFrom>,
 }
 
+impl Since {
+    /// The records of both, `s` the look from where this one ended; the words are the later one's.
+    pub(crate) fn and(self, s: Since) -> Since {
+        Since {
+            deposits: [self.deposits, s.deposits].concat(),
+            spends: [self.spends, s.spends].concat(),
+            changes: [self.changes, s.changes].concat(),
+            deliveries: [self.deliveries, s.deliveries].concat(),
+            ..s
+        }
+    }
+}
+
 /// Where a look starts: the first deposit and spend record, and for a withdraw's the first delivery record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LookFrom {

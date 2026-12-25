@@ -8,7 +8,7 @@
     clippy::panic
 )]
 use super::*;
-use crate::confidential::pool_deposit::tests::{counted, relayer, zether_account, D};
+use crate::confidential::pool_deposit::tests::{counted, relayer, with_field, zether_account, D};
 use crate::confidential::pool_notes::{
     scan, ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonNoteState,
 };
@@ -17,6 +17,7 @@ use crate::confidential::pool_read::tests::{
     chain_derived, forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot,
     put as put_word, token_slots,
 };
+use crate::confidential::pool_read::RUN;
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
 use crate::confidential::words::be;
@@ -305,16 +306,18 @@ fn payer(d: &D) -> KeyRef {
 
 /// ZAP-0078, CLI-SDK-0004: a hidden set's withdraw is its session's alone. Prepared, sent and followed it writes nothing to
 /// the store and announces nothing, while its caller reads its state; the lock answers it and counts it, and drops it. The
-/// same withdraw of the main set writes its row and announces it (the control).
+/// same withdraw of the main set writes its row and announces it (the control). Locked by its own id, the set goes alone.
 #[tokio::test(flavor = "multi_thread")]
 async fn hidden_set_withdraw_stays_in_the_session() {
-    for hidden in [false, true] {
+    for (hidden, by_id) in [(false, false), (true, false), (true, true)] {
         let s = Pass::new("lineage_bundle", &[2]).await;
         let sdk = s.sdk().clone();
         // the same wallet as a hidden set of its seed: the fixtures' notes are this one's
         let set = open_set(&sdk, &s.d.r.seed).unwrap();
         let of = (s.d.r.seed.clone(), set);
-        sdk.hidden.lock().unwrap().insert("h1".into(), of);
+        for h in ["h1", "h2"] {
+            sdk.hidden.lock().unwrap().insert(h.into(), of.clone());
+        }
         let seed = match hidden {
             true => "h1".to_owned(),
             false => s.d.r.seed.clone(),
@@ -348,7 +351,8 @@ async fn hidden_set_withdraw_stays_in_the_session() {
         if hidden {
             state::put(&sdk, &done).await.unwrap();
         }
-        let ended = sdk.vault().lock(s.d.r.seed.clone()).await;
+        let which = if by_id { "h1" } else { &s.d.r.seed };
+        let ended = sdk.vault().lock(which.into()).await;
         let count = std::iter::from_fn(|| rx.try_recv().ok()).find_map(|e| match e {
             crate::Event::HiddenOpsAbandoned { count } => Some(count),
             _ => None,
@@ -356,12 +360,116 @@ async fn hidden_set_withdraw_stays_in_the_session() {
         assert_eq!(count, Some(u32::from(hidden)));
         assert_eq!(ended, if hidden { vec![op.clone()] } else { vec![] });
         assert_eq!(state::row(&sdk, &op).await.is_err(), hidden, "dropped");
+        let left: Vec<String> = sdk.hidden.lock().unwrap().keys().cloned().collect();
+        assert_eq!(left, if by_id { vec!["h2"] } else { vec![] });
+        assert_eq!(sdk.open_seed(&s.d.r.seed).is_ok(), by_id);
         if hidden {
             let late = state::put(&sdk, &row).await;
             assert_eq!(code(late), "WalletLocked", "a write after the lock");
         }
         assert_eq!(item().await == before, hidden, "hidden {hidden}: after");
     }
+}
+
+/// `n` more records of others counted by the pool under `label`.
+fn others(s: &Pass, label: &str, n: u64) {
+    let (c, t) = (&s.d.r.c, s.d.r.token.to_ascii_lowercase());
+    let w = get(c, &t, &pin_slot("nextIndex"));
+    let had = counted(w, label).0;
+    put_word(
+        c,
+        &t,
+        &pin_slot("nextIndex"),
+        &with_field(w, label, had + n),
+    );
+}
+
+/// ZAP-0077 "When an operation ends": a withdraw with an in-pool transfer whose delivery record comes a run of others' records
+/// before its spend is landed, not consumed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delivery_read_before_its_spend_is_kept() {
+    told(RUN + 3, 0, 0).await;
+}
+
+/// ZAP-0056 (5): the state reads every record since the prepare once, whichever is the withdraw's, its delivery a run later or
+/// nothing of it after the first run: no request tells the node which record was waited for.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_asks_the_same_wherever_the_record_is() {
+    told(3, RUN + 3, 0).await;
+    told(0, 0, RUN + 3).await;
+}
+
+/// A withdraw behind `spends` and `deliveries` records of others, `after` more spends behind it: landed, each asked once.
+async fn told(spends: u64, deliveries: u64, after: u64) {
+    let s = Pass::new("creator_bundle", &[2]).await;
+    let a = Ask {
+        pay: true,
+        ..ask(false, 30)
+    };
+    let p = s.prepare(a).await.unwrap();
+    let op = s.send(s.sdk(), &p).await;
+    let row = p.t.pool.get().unwrap().clone();
+    others(&s, "spendCount", spends);
+    others(&s, "deliveryCount", deliveries);
+    s.land(&p);
+    others(&s, "spendCount", after);
+    forget(&s.d.r.c);
+    let st = s.sdk().op().state(op).await.unwrap();
+    assert!(matches!(st, OpState::Landed { .. }), "{st:?}");
+    let mut asked = std::collections::BTreeMap::new();
+    for r in log(&s.d.r.c) {
+        if let Some(slot) = r["params"][1].as_str() {
+            let slot = format!("{:0>64}", slot.trim_start_matches("0x"));
+            *asked.entry(slot).or_insert(0) += 1;
+        }
+    }
+    let first = row.attempt.unwrap().deliveries;
+    for (label, from, n) in [
+        ("spends[U]", row.from.1, spends + 1 + after),
+        ("deliveries[U].leafIndex", first, deliveries + 1),
+    ] {
+        for i in from..from + n {
+            let times = asked.get(&hex(&keyed(label, &be(i)))[2..]);
+            assert_eq!(times, Some(&1), "{label} {i} of {from}+{n}");
+        }
+    }
+}
+
+/// CLI-RPC-0009 over more records than one run: under `strict_majority` a withdraw shown failed at the profile's own depth is
+/// read again at `finalized` from the prepare's records on, so one whose record stands in the first of them there is landed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_withdraw_is_read_whole_at_the_finalized_block() {
+    use crate::confidential::pool_read::tests::fake_chain::number_of_hash;
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let op = s.send(s.sdk(), &p).await;
+    let row = state::row(s.sdk(), &op).await.unwrap();
+    let own = keyed("spends[U]", &be(p.t.pool.get().unwrap().from.1));
+    s.land(&p);
+    others(&s, "spendCount", RUN + 3);
+    let two = |p: &mut crate::ChainProfile| {
+        p.finality = crate::Finality::Depth(1);
+        p.rpc.push(p.rpc[0].clone());
+        p.rpc[1].url.push_str("/second");
+        p.rpc_policy = scaas_rpc::Policy::StrictMajority;
+    };
+    let (sdk, _) = s.d.r.peer(two).await;
+    state::put(&sdk, &row).await.unwrap();
+    {
+        // past its last block, its record gone from every block above the finalized one
+        let mut c = s.d.r.c.lock().unwrap();
+        c.head += 2 * OFFSET;
+        c.finalized = c.head - 8;
+        c.on_rpc = Some(Arc::new(move |cc, r| {
+            let p = &r["params"];
+            let at = format!("{:0>64}", p[1].as_str()?.trim_start_matches("0x"));
+            let n = p[2]["blockHash"].as_str().and_then(number_of_hash)?;
+            let gone = at == hex(&own)[2..] && n > cc.finalized;
+            gone.then(|| json!({"result": hex(&[0; 32])}))
+        }));
+    }
+    let st = sdk.op().state(op).await.unwrap();
+    assert!(matches!(st, OpState::Landed { .. }), "{st:?}");
 }
 
 /// ZAP-0077's withdraw row on each leg: proved for its gateway and posted there, in flight until its nullifier's record is
@@ -1067,4 +1175,62 @@ async fn revise_and_submit_refused_elsewhere() {
     s.land(&x);
     let st = s.state(&op).await;
     assert_eq!(st.landed.len(), 2, "state does not tell which");
+}
+
+/// ZAP-0078 on a plain store (review S-3, owner 2026-12-25): a deposit, a withdraw that pays another owner its change, a
+/// confirmed dedication, a restart and a recovery after the index is lost write no name but 32 random hex digits, and no
+/// item tells a line's root beside its live leaf, a label or a nullifier. A second wallet of the same words shares no item's name but the
+/// ones its key gives.
+#[tokio::test(flavor = "multi_thread")]
+async fn names_on_a_plain_store_are_random() {
+    let run = || async {
+        let s = Pass::new("creator_bundle", &[2]).await;
+        let mut a = ask(false, 30);
+        a.pay = true;
+        let p = s.prepare(a).await.unwrap();
+        s.send(s.sdk(), &p).await;
+        s.land(&p);
+        s.scan(s.sdk()).await;
+        s.d.r.lists(&s.d.r.c, &[1]);
+        assert_eq!(s.d.r.confirm(vec![s.d.r.entry(1)]).await, "Ok");
+        let again = s.d.r.reopened().await;
+        s.scan(&again).await;
+        (s, p)
+    };
+    let ((s, p), (t, _)) = (run().await, run().await);
+    let own = ["keystore", "keystore.prev", "keystore.head", "sdk.state"];
+    let named = |s: &Pass| -> std::collections::BTreeSet<String> {
+        let all = s.d.r.store.named.lock().unwrap();
+        let pool = all.iter().filter(|n| !own.contains(&n.as_str()));
+        pool.cloned().collect()
+    };
+    let (ours, theirs) = (named(&s), named(&t));
+    assert!(ours.len() > 10, "the control: {ours:?}");
+    let hex_digits = |n: &str| n.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    for n in ours.iter().chain(&theirs) {
+        assert!(n.len() == 32 && hex_digits(n), "a name that reads: {n}");
+    }
+    // an index and its head for the pool and for the UA
+    let both = ours.intersection(&theirs).count();
+    assert_eq!(both, 4, "a name of both stores");
+    let Ends::Withdraw { nf, leaf, .. } = p.t.pool.get().unwrap().ends.clone() else {
+        panic!()
+    };
+    let notes = scan(s.sdk(), &s.d.scan_of(&s.d.r.ua)).await.unwrap().notes;
+    let label = &notes.iter().find(|n| n.root == s.at).unwrap().label;
+    let items = s.d.r.store.items();
+    for (n, b) in items.iter().filter(|(n, _)| !own.contains(&n.as_str())) {
+        let b = String::from_utf8_lossy(b);
+        for x in [
+            nf.as_str(),
+            leaf.as_str(),
+            label.as_str(),
+            "line-",
+            "ckpts",
+            "paid-",
+        ] {
+            let x = x.trim_start_matches("0x");
+            assert!(!b.contains(x) && !n.contains(x), "{x} in clear in {n}");
+        }
+    }
 }

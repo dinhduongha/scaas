@@ -27,22 +27,24 @@
 //!   nothing.
 //! - **Time.** Every request of a pass leaves before any line, entry or page is read from the store and before anything is
 //!   tried or matched: the runs, under `NAMED_ASP` the window at the head, and the head's read of a call that proves. Their
-//!   moments say nothing of what the wallet holds. The runs are held in memory until then.
+//!   moments say nothing of what the wallet holds. The runs are held in memory until then. One exception: a resend
+//!   ([`resend_opening`]) opens the payment kept under the note its caller named, and the lines and pages that find it, first:
+//!   it is the call's input, and nothing asked depends on what it holds.
 
 use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
     CreditWords, Cursor, HeadRoots, Pages, Reader, Sources, SpendRow, TaxedWords, TransferWords,
-    HIDDEN, KIND_TAX, RUN, Y_LEN,
+    HIDDEN, KIND_TAX, Y_LEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
     Roots, Span,
 };
 use super::pool_store::{
-    commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, Checkpoint,
-    Commit, Kept, Name, Scope, Shelf, Stored,
+    commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, stored_for_scan,
+    Checkpoint, Commit, Kept, Name, Scope, Shelf, Stored,
 };
 use super::ZetherTaxReceiver;
 use crate::tax::invoice::InvoiceReference;
@@ -685,23 +687,24 @@ fn holds<H: Door>(h: &H, version: u64, hash: &W) -> Result<bool, SdkError> {
     }
 }
 
-/// Holds the delivery records of `p` to the evidence `ev` of the records tried, before any of them is skipped, and goes on
-/// with it to their end (ARCH-POS-0031): a chain, one keccak256 a record, of the evidence before it, its ordinal, its leaf
-/// index and its pointed-to bytes' hash. It names no block, so the same records give it whenever and in however many runs
-/// they are read. At the first value that differs, no version in `coverage`, listed or not, is covered past the last one
-/// that agreed: a record another source gave differently then may hold a note its trial missed.
-fn verify(
+/// Holds the delivery records of `runs`, every run of a read, to the evidence `ev` of the records tried, before any of them is
+/// skipped, and goes on with it to their end (ARCH-POS-0031): a chain, one keccak256 a record, of the evidence before it, its
+/// ordinal, its leaf index and its pointed-to bytes' hash. It names no block, so the same records give it whenever and in however
+/// many runs they are read. At the first value that differs, no version in `coverage`, listed or not, is covered past the last
+/// one that agreed, which may be runs before it: a record another source gave differently then may hold a note its trial missed.
+fn verify<'a>(
     ev: &mut BTreeMap<u64, String>,
     coverage: &mut BTreeMap<String, u64>,
-    p: &Pages,
+    runs: impl Iterator<Item = &'a Pages>,
 ) -> Result<(), SdkError> {
-    let mut at = p.from.delivery;
+    let mut runs = runs.peekable();
+    let mut at = runs.peek().map_or(0, |p| p.from.delivery);
     let mut e = match at {
         0 => String::new(),
         n => ev.get(&n).cloned().ok_or(SdkError::Internal)?,
     };
     let mut agreed = at;
-    for (leaf, code) in &p.deliveries {
+    for (leaf, code) in runs.flat_map(|p| &p.deliveries) {
         let mut b = e.into_bytes();
         b.extend_from_slice(&at.to_be_bytes());
         b.extend_from_slice(&leaf.to_be_bytes());
@@ -715,9 +718,6 @@ fn verify(
             }
             Some(_) => agreed = at,
             None => {}
-        }
-        if at.is_multiple_of(RUN) {
-            ev.insert(at, e.clone());
         }
     }
     if at > 0 {
@@ -1907,7 +1907,7 @@ async fn attempt<H: Door>(
         y,
         set,
     } = on;
-    let of = stored(at).await?;
+    let of = stored_for_scan(at).await?;
     let ckpt = checkpoint(on, &of)?;
     let stored: BTreeSet<Name> = of.names()?.into_iter().collect();
     let all: Vec<Name> = stored.iter().cloned().collect();
@@ -2003,6 +2003,9 @@ async fn attempt<H: Door>(
         .as_ref()
         .map(|c| (c.coverage.clone(), c.evidence.clone(), c.skipped.clone()))
         .unwrap_or_default();
+    // every run before any trial is skipped: a changed record is told where a version's prefix ends, which may be runs later
+    let every = std::iter::once(&p).chain(runs.as_slice());
+    verify(&mut ev, &mut coverage, every)?;
     // the listed versions whose key is this handle's, by their coverage key
     let mut own: BTreeMap<u64, String> = BTreeMap::new();
     let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
@@ -2019,8 +2022,6 @@ async fn attempt<H: Door>(
     let mut run = 0;
     loop {
         let passed = p.from.spend;
-        // before anything is skipped as tried
-        verify(&mut ev, &mut coverage, &p)?;
         if let Some(r) = &p.registered {
             group = r.group;
         }
@@ -2423,10 +2424,8 @@ async fn attempt<H: Door>(
         }
         hash
     });
-    // the chain's values a later read compares: every run's, and where each version's prefix ends
-    ev.retain(|n, _| {
-        n.is_multiple_of(RUN) || *n == p.delivery_count || coverage.values().any(|c| c == n)
-    });
+    // the chain's values a later read compares: where each version's prefix ends, however long the pool
+    ev.retain(|n, _| *n == p.delivery_count || coverage.values().any(|c| c == n));
     let next = Checkpoint {
         account: y.is_some(),
         paused_until: p.paused_until,
@@ -2675,7 +2674,9 @@ async fn notes_on<H: Door>(
 impl super::Confidential {
     /// Scans the pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (ZAP-0077's
     /// scanning row, ZAP-0056): the notes and their states (ZAP-0078). `WalletLocked`, `ChainUnknown`,
-    /// `ChainProfileMismatch`, `TokenUncatalogued`, a read's failure; the store's errors by name, nothing committed.
+    /// `ChainProfileMismatch`, `TokenUncatalogued`, a read's failure; the store's errors by name, nothing committed. A refused
+    /// index of the kept records (`PoolIndexRefused` to every other call) is written again here, from the chain: what the
+    /// chain does not give (the payments' requests, the indices issued) is lost with it.
     pub async fn zether_anon_scan(
         &self,
         req: ZetherAnonScanRequest,
@@ -2730,7 +2731,7 @@ impl super::Confidential {
             .await
     }
 
-    /// The notes and their states as the last scan kept them (ZAP-0078); reads nothing.
+    /// The notes and their states as the last scan kept them (ZAP-0078); reads nothing. `PoolIndexRefused`: scan again.
     pub async fn zether_anon_notes(
         &self,
         req: ZetherAnonScanRequest,
