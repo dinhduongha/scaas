@@ -2524,7 +2524,7 @@ async fn zether_multi_one_transfer_per_auditor() {
 }
 
 /// The refusals that open a payment's rebuild: of its auditor (ABS-0007), of what else it was built from (ZTX-0005).
-const REOPENS: [&str; 14] = [
+const REOPENS: [&str; 15] = [
     "AuditorNotListed(bytes32)",
     "AuditorNotAssigned(bytes32,bytes32)",
     "AuditorKeyMoved(bytes32,uint64,uint64)",
@@ -2536,6 +2536,7 @@ const REOPENS: [&str; 14] = [
     "TransferExpired(uint256)",
     "ConfTaxClassRetired(uint8)",
     "ConfTaxClassUnknown(uint8)",
+    "ConfTaxNotConfigured()",
     "PayEnvelopeNoKey(bytes32,uint64)",
     "AccountNotRegistered(bytes32)",
     "AuditorKeyAsParty()",
@@ -2754,6 +2755,56 @@ async fn zether_rebuild_is_the_same_payment() {
             assert_eq!(shown(&p, "feeRecipient"), payee);
         }
     }
+}
+
+/// The operation named is the payment even where nothing holds the nonce any more: past its deadline another amount is no attempt of
+/// it, and the same payment is built again.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_of_an_expired_one_is_the_same_payment() {
+    use scaas_sdk::op::OpState;
+    let (s, seed, c, [k2, _], p) = first_attempt().await;
+    refuse(&c, &by_name(REOPENS[0]));
+    let first = sent_op(&s, p).await;
+    refusal(&s, &first, "AuditorNotListed").await;
+    c.lock().unwrap().timestamp = now() + 7_200;
+    let ended = s.op().state(first.clone()).await.unwrap();
+    assert!(matches!(ended, OpState::Expired { .. }), "{ended:?}");
+    for (amount, want) in [("2", "Argument"), ("1", "Ok")] {
+        let mut r = single(&seed, &k2);
+        r.rebuilds = Some(first.clone());
+        r.amount = amount.into();
+        r.envelope.valid_until += 14_400;
+        let r = s.confidential().prepare_zether_transfer(r).await;
+        assert_eq!(code(r), want, "{amount}");
+    }
+}
+
+/// A cancel of the nonce, sent since, holds it as `submit` counts it: the rebuild is refused before its proof and not after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_rebuild_beside_a_live_cancel() {
+    let (s, seed, c, [k2, _], p) = first_attempt().await;
+    refuse(&c, &by_name(REOPENS[0]));
+    let first = sent_op(&s, p).await;
+    refusal(&s, &first, "AuditorNotListed").await;
+    c.lock().unwrap().gw = fake_chain::Gw::Queue;
+    let again = || {
+        let mut r = single(&seed, &k2);
+        r.rebuilds = Some(first.clone());
+        s.confidential().prepare_zether_transfer(r)
+    };
+    assert_eq!(code(again().await), "Ok", "control");
+    let cancel = scaas_sdk::wallet::CancelNonce {
+        signer: zether_signer(&seed),
+        chain: "local".into(),
+        contract: TOKEN.into(),
+        batch: "0".into(),
+        lane: "0".into(),
+        envelope: env(),
+    };
+    let p = s.wallet().prepare_cancel_nonce(cancel).await.unwrap();
+    assert_eq!(shown(&p, "nonce"), "4");
+    sent_op(&s, p).await;
+    assert_eq!(code(again().await), "LaneCommitted");
 }
 
 /// Both attempts are followed by their own ids: the refused one is in flight while its bytes may land, and which of the two landed

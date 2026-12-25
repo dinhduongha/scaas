@@ -287,8 +287,15 @@ pub struct ZetherAnonCredit {
     pub amount: ZetherAnonAmount,
 }
 
+// CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference
+crate::text::name_only!(
+    ZetherAnonTaxCredit,
+    ZetherAnonTaxPayment,
+    ZetherAnonTaxDetail
+);
+
 /// A taxed payment's credit to the UA: its own leg alone (ZPX-0012).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxCredit {
     /// the payment's nullifier, `0x` + 64 hex
@@ -306,7 +313,7 @@ pub struct ZetherAnonTaxCredit {
 }
 
 /// A taxed payment made from a note of these lines.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPayment {
     /// the line it was paid from
@@ -321,7 +328,7 @@ pub struct ZetherAnonTaxPayment {
 }
 
 /// What its payer recovers of a taxed payment from the pool's pages and its seed.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxDetail {
     pub nf: String,

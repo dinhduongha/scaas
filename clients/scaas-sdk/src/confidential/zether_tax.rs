@@ -761,8 +761,9 @@ impl super::Confidential {
     /// another tax account than the seller's last). The first call of a payment id reads what it is
     /// built from and keeps it; a later one reads again only where a refusal showed a value changed, the record is lost, or
     /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
-    /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit; the names of
-    /// the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
+    /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
+    /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
+    /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `TaxRefusalStands`: the token refused these
     /// very values, a new read shows no other and nothing sent of the payment may still land; `PaymentLanded`, by either route;
     /// `LaneCommitted`: what was sent of it from a note may still land, or another reference than that of an operation that may;
     /// `PaymentNonceSpent`: all that was sent of it is over and long gone; `PreparedStale`: another call changed the payment
@@ -799,8 +800,8 @@ impl super::Confidential {
     /// record alone: nothing is asked about the seller. `TaxReadUnconfirmed`: what would be built is not what was shown, or a
     /// new read is due: review it again, nothing proven. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
     /// balance does not cover the payment and the received, not rolled-over amount does. A payment built before goes on its
-    /// own nonce and `PaymentLanded` once that is spent (ABS-0007); [`Self::prepare_zether_transfer`]'s codes of the holder's
-    /// side.
+    /// own nonce; once that is spent, `PaymentLanded` where an attempt of it landed and `PaymentNonceSpent` where none did (ABS-0007);
+    /// [`Self::prepare_zether_transfer`]'s codes of the holder's side.
     pub async fn prepare_zether_tax_payment(
         &self,
         r: ZetherTaxPayment,

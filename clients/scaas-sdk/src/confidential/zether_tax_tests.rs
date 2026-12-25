@@ -268,12 +268,17 @@ fn set_auditor(c: &Fake, mode: u8, a: u32, list: bool) {
     put_bytes(c, &add(&ROOT, 5), &who(a).1);
 }
 
-/// Account `a` on the list, and the seller's own auditor.
-fn list_for_seller(c: &Fake, a: u32, enabled: bool) {
+/// Account `a` on the list, and the own auditor of `who`.
+fn list_for(c: &Fake, party: u32, a: u32, enabled: bool) {
     let e = map_slot(&ua(a), &add(&ROOT, 20));
     put(c, TOKEN, &e, &be(u64::from(enabled)));
     put_bytes(c, &add(&e, 1), &who(a).1);
-    put(c, TOKEN, &map_slot(&ua(SELLER), &add(&ROOT, 21)), &ua(a));
+    put(c, TOKEN, &map_slot(&ua(party), &add(&ROOT, 21)), &ua(a));
+}
+
+/// Account `a` on the list, and the seller's own auditor.
+fn list_for_seller(c: &Fake, a: u32, enabled: bool) {
+    list_for(c, SELLER, a, enabled);
 }
 
 /// The whole state on `c`: class 1 exactly 10 %, a hidden fee of 1 % at least, a scale of 1, a shared auditor every payment
@@ -1027,6 +1032,145 @@ async fn ztax_auditor_of_the_payee() {
     assert_eq!(of(&v, "auditor.chosen"), Some("recipient:shared".into()));
 }
 
+/// ABS-0015 (review E-4): the assignment moved between two auditors that both stay on the list. After `AuditorNotAssigned` the new
+/// read shows whose auditor is another now, under either flag, and the payment goes on; unmoved, it shows nothing and the refusal stands.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_assignment_moved_between_listed_auditors() {
+    for (check, party) in [(1, BUYER), (2, SELLER)] {
+        for moved in [true, false] {
+            let t = T::one().await;
+            t.all(|c| {
+                set_auditor(c, 1, AUDITOR, true);
+                list_for(c, party, RELAYER2, true);
+                list_for(c, party, LISTED, true);
+            });
+            let mut r = t.pay("a");
+            r.auditor_check = check;
+            r.auditor_of = Some(match check {
+                1 => ZetherAuditorOf::Sender,
+                _ => ZetherAuditorOf::Recipient,
+            });
+            let v = t.review(&r).await.unwrap();
+            assert_eq!(of(&v, "auditor.ua"), Some(hex(&ua(LISTED))));
+            let op = t.submit(t.prepare(&r, &v.confirm).await.unwrap()).await;
+            if moved {
+                t.all(|c| list_for(c, party, RELAYER2, true));
+            }
+            t.refused(&op, "AuditorNotAssigned(bytes32,bytes32)").await;
+            let v = t.review(&r).await.unwrap();
+            let items: Vec<&str> = v.changes.iter().map(|c| c.item.as_str()).collect();
+            if !moved {
+                assert!(items.is_empty() && of(&v, "warning.live").is_some());
+                assert_eq!(code(t.prepare(&r, &v.confirm).await), "LaneCommitted");
+                continue;
+            }
+            assert!(items.contains(&format!("auditor {}", hex(&ua(party))).as_str()));
+            assert_eq!(of(&v, "auditor.ua"), Some(hex(&ua(RELAYER2))));
+            assert_eq!(code(t.prepare(&r, &v.confirm).await), "Ok");
+        }
+    }
+}
+
+/// ZTX-0016 (review D-2): without the copies the token holds a payment's parties apart from the shared auditor, whoever audits the
+/// sender; with them, from the auditor it names.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_parties_apart_from_the_auditor_the_token_reads() {
+    use ZetherAuditorChoice::{Include, Omit};
+    for (copies, tax, want) in [
+        (Omit, AUDITOR, "EQUAL_KEYS"),
+        (Omit, LISTED, "Ok"),
+        (Include, LISTED, "EQUAL_KEYS"),
+        (Include, AUDITOR, "Ok"),
+    ] {
+        let t = T::one().await;
+        t.all(|c| {
+            set_auditor(c, 2, AUDITOR, true);
+            list_for(c, BUYER, LISTED, true);
+            [AUDITOR, LISTED].iter().for_each(|a| register(c, *a));
+            set_tax_account(c, SELLER, tax);
+        });
+        let mut r = t.pay("a");
+        r.auditor = Some(copies);
+        assert_eq!(code(t.both(&r).await), want, "{copies:?} {tax}");
+    }
+}
+
+/// ZTX-0005: nothing of one payment's read selects anything of the next one's. Between two payments to one seller its entry, its
+/// latest KEM version and the auditor's key are replaced: the second is built to the new value and says so.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_no_cached_selection() {
+    type Change = fn(&Fake);
+    let changes: [(&str, Change, &str, String); 3] = [
+        (
+            "the entry",
+            |c| set_tax_account(c, SELLER, RELAYER2),
+            "payment.taxAccount",
+            hex(&ua(RELAYER2)),
+        ),
+        (
+            "the KEM version",
+            |c| publish(c, SELLER, &[1, 2], SELLER),
+            "envelope.payee.kemVersion",
+            "2".into(),
+        ),
+        (
+            "the auditor's key",
+            |c| set_auditor(c, 1, LISTED, false),
+            "auditor.ua",
+            hex(&ua(LISTED)),
+        ),
+    ];
+    for (what, change, field, now) in changes {
+        let t = T::one().await;
+        t.all(|c| publish(c, SELLER, &[1], SELLER));
+        let pay = |id: &str, batch: &str| {
+            let mut r = t.pay(id);
+            r.reference = sealed(ZetherTaxSeal::Payee);
+            r.batch = batch.into();
+            r
+        };
+        let a = t.review(&pay("a", "0")).await.unwrap();
+        t.submit(t.prepare(&pay("a", "0"), &a.confirm).await.unwrap())
+            .await;
+        t.all(change);
+        let r = pay("b", "1");
+        let b = t.review(&r).await.unwrap();
+        assert_ne!(of(&a, field), of(&b, field), "{what}");
+        assert_eq!(of(&b, field), Some(now), "{what}");
+        let moved = of(&b, "warning.taxAccount").is_some();
+        assert_eq!(moved, what == "the entry", "{what}");
+        let p = t.prepare(&r, &b.confirm).await.unwrap();
+        let leg = match what {
+            "the entry" => arg(&p, "args.tax.yTo.x0") == hex(&who(RELAYER2).1[..32]),
+            "the KEM version" => arg(&p, "args.kemVersionPayee") == "2",
+            _ => arg(&p, "auditorUA") == hex(&ua(LISTED)),
+        };
+        assert!(leg, "{what}: built to the new value");
+    }
+}
+
+/// ZTX-0005: a tax account that is not the seller's last is built to only once the person confirmed it: declined, nothing is proven
+/// and nothing sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_changed_account_needs_approval() {
+    let t = T::one().await;
+    let a = t.pay("a");
+    let v = t.review(&a).await.unwrap();
+    let op = t.submit(t.prepare(&a, &v.confirm).await.unwrap()).await;
+    t.all(|c| set_tax_account(c, SELLER, RELAYER2));
+    t.refused(&op, "TaxAccountMismatch(bytes32,bytes32)").await;
+    let sent = t.sends();
+    let now = t.review(&a).await.unwrap();
+    assert_eq!(of(&now, "warning.taxAccount"), Some(hex(&ua(TAX))));
+    assert_eq!(code(t.prepare(&a, &v.confirm).await), CHANGED, "declined");
+    assert_eq!(
+        (t.sends(), state::rows(&t.s).await.unwrap().len()),
+        (sent, 1)
+    );
+    let p = t.prepare(&a, &now.confirm).await.unwrap();
+    assert_eq!(arg(&p, "args.taxAccount"), hex(&ua(RELAYER2)));
+}
+
 /// ABS-0007: a payment that may have landed is built again on its own nonce, `PaymentLanded` once that is spent, after a restart
 /// too; one already in flight beside it, refused for its counters, is proven anew from the record it has.
 #[tokio::test(flavor = "multi_thread")]
@@ -1640,24 +1784,55 @@ async fn ztax_receivers_credits() {
     assert_eq!(sent(c), good);
 }
 
-/// ZTX-0030: the payment and not its form alone, against the chain's own two limits, before anything is proven; the record's
-/// occupancy at a retry, a fee payee added there at the dearest row; what fits is named and the payment never changed.
+fn fit_form(legs: u8, wide: u8, env: u8) -> Option<String> {
+    Some(format!(
+        "legs-{legs}.bounds-2-{wide}.audited.envelopes-{env}"
+    ))
+}
+
+fn fit_rows() -> Vec<GasBase> {
+    vec![
+        row(
+            ENTRY,
+            "zether",
+            fit_form(2, 0, 0),
+            10_000_000,
+            Some(4_000_000),
+        ),
+        row(
+            ENTRY,
+            "zether",
+            fit_form(3, 1, 0),
+            14_000_000,
+            Some(6_000_000),
+        ),
+        row(
+            ENTRY,
+            "zether",
+            fit_form(2, 0, 1),
+            13_000_000,
+            Some(4_100_000),
+        ),
+        row(ENTRY, "zether.point-held", None, 500_000, Some(10_000)),
+    ]
+}
+
+fn block(t: &T, n: u64) {
+    t.all(|c| c.lock().unwrap().block_gas_limit = n);
+}
+
+fn limits(e: SdkError) -> crate::tax::fit::TaxFit {
+    match e {
+        SdkError::TxExceedsChainLimit(f) => *f,
+        e => panic!("{e:?}"),
+    }
+}
+
+/// ZTX-0030: a retry is decided from the record and asks nothing of a receiver that rolled over since; the node's own refusal is one new
+/// read, and what no longer fits is refused before a proof.
 #[tokio::test(flavor = "multi_thread")]
-async fn ztax_fit_payment_at_the_boundary() {
-    let form = |legs: u8, wide: u8, env: u8| {
-        Some(format!(
-            "legs-{legs}.bounds-2-{wide}.audited.envelopes-{env}"
-        ))
-    };
-    let rows = || {
-        vec![
-            row(ENTRY, "zether", form(2, 0, 0), 10_000_000, Some(4_000_000)),
-            row(ENTRY, "zether", form(3, 1, 0), 14_000_000, Some(6_000_000)),
-            row(ENTRY, "zether", form(2, 0, 1), 13_000_000, Some(4_100_000)),
-            row(ENTRY, "zether.point-held", None, 500_000, Some(10_000)),
-        ]
-    };
-    let t = T::over(1, Class::Named, Policy::Failover, rows()).await;
+async fn ztax_fit_retry_after_rollover() {
+    let t = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
     let block = |t: &T, n| t.all(|c| c.lock().unwrap().block_gas_limit = n);
     let limits = |e: SdkError| match e {
         SdkError::TxExceedsChainLimit(f) => *f,
@@ -1671,7 +1846,7 @@ async fn ztax_fit_payment_at_the_boundary() {
     block(&t, 9_300_000);
     let r = t.pay("held");
     let v = t.review(&r).await.unwrap();
-    let new = T::over(1, Class::Named, Policy::Failover, rows()).await;
+    let new = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
     block(&new, 9_300_000);
     let f = limits(new.review(&new.pay("new")).await.unwrap_err());
     assert_eq!(
@@ -1697,6 +1872,13 @@ async fn ztax_fit_payment_at_the_boundary() {
     t.refused(&op, "TX_EXCEEDS_CHAIN_LIMIT").await;
     let f = limits(t.review(&r).await.unwrap_err());
     assert!(f.total_gas > f.block_gas_limit);
+}
+
+/// ZTX-0030: the payment and not its form alone, against the chain's own two limits, before anything is proven, a fee payee added at a
+/// retry at the dearest row; what fits is named and the payment never changed.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_fit_payment_at_the_boundary() {
+    let t = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
     // the regular cap, apart from the block's limit
     let mut p = t.chain_profile.clone();
     p.tx_gas_cap = Some(5_500_000);

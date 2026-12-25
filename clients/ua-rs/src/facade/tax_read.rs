@@ -63,7 +63,7 @@ pub enum KemLatest {
     Version(u64),
 }
 
-/// A recipient's payment KEM of the `pqz-pool` family.
+/// A recipient's payment KEM of the payment's own family (`pqz-pool` or `zether-pool`).
 #[derive(Clone, Copy)]
 pub struct PaymentKemRead<'a> {
     pub ua: Word,

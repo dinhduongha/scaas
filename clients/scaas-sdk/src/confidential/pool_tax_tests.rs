@@ -511,6 +511,10 @@ async fn zpool_tax_recovery_pages_only() {
     assert_eq!((&one.total, one.fee.as_str()), (&value(555), "5"));
     let d = one.detail.as_ref().unwrap();
     assert_eq!(
+        [format!("{one:?}"), format!("{d:?}")],
+        ["ZetherAnonTaxPayment", "ZetherAnonTaxDetail"]
+    );
+    assert_eq!(
         (&d.net, &d.tax, &d.hidden_fee),
         (&value(500), &value(50), &value(5))
     );
@@ -549,6 +553,7 @@ async fn zpool_tax_recovery_pages_only() {
         assert_eq!(got.taxed.len(), amounts.len());
         for (nf, v) in nf.iter().zip(amounts) {
             let c = got.taxed.iter().find(|c| c.nf == *nf).unwrap();
+            assert_eq!(format!("{c:?}"), "ZetherAnonTaxCredit");
             assert_eq!((c.receiver, &c.amount), (receiver, &value(*v)));
             assert_eq!((&c.payee, c.tax_class), (&hex(&payee), 1));
             // the first payment alone has an envelope to the tax account

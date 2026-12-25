@@ -126,6 +126,11 @@ fn ztax_invoice_signature_wallet_only() {
     let (bob, dave) = (key(&w, "bob"), key(&w, "dave"));
     let i = invoice(bob.ua());
     assert_eq!(i.digest(), Ok(literal(&i)));
+    assert_eq!(
+        format!("{i:?}"),
+        "TaxInvoice",
+        "a log line holds no price and no payNo"
+    );
     let sig = bob.sign_pay_request(&i, &i).unwrap();
     assert_eq!(i.verify(KIND, &bob.y(), &sig), Ok(()));
     let invalid = Err(InvoiceRefusal::SignatureInvalid);

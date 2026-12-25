@@ -491,22 +491,31 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
   `TAX_READ_UNVERIFIED`. It is made once for a payment, under the caller's id `payment`, and kept with it in `sdk.state` (an
   import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the UA's scope),
-  since it holds the reference's salt and `payNo`; in clear are the payer's UA, the statement salts of its operations and a
-  hash of the id. A record that does not open is a lost one: read again, confirmed again, and still the payment of its
-  operations. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
-  relayer), and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers' accounts in the
-  first read. What changed is in `changes` until it is confirmed. A refusal that a whole new read does not explain ends the
-  payment, `TaxRefusalStands`. A verifier's refusal counts where the proof holds over the record's own statement.
-- **One payment, once:** a later build takes the nonce of the first, by the rule of `rebuilds` above; the same id with another
-  net or another reference is `LaneCommitted`. `RollOverNeeded`: the
-  received, not rolled-over amount covers what the balance does not.
+  since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the seed, which
+  tells nothing of the id. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
+  relayer), where the record is lost, and for a fee payee the record lacks, whose key alone is read; `relayers` puts other relayers'
+  accounts in the first read, and `read_with` other sellers, each asked the same in one order. What changed is in `changes` until it
+  is confirmed; a verifier's refusal counts where the proof holds over the record's own statement.
+- **One payment, once** ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)): its operations' rows say
+  what became of it, for both routes and every account of the seed, and the record never does. One landed is `PaymentLanded`. While
+  one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
+  route or another reference is `LaneCommitted`. A review whose record is lost carries `warning.record`, and one that follows a refusal
+  with nothing changed `warning.live`, the operations that may still land and until when; once none may, that is
+  `TaxRefusalStands`. A refusal a gateway or a relayer reports decides nothing by itself, and neither does a reverted transaction. A
+  prepare writes nothing: of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain decided it,
+  and leaves its name and how it ended. `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
+- **Its limits.** With the whole of `sdk.state` lost, a payment from the balance has nothing left and its id is a new payment (one from
+  the pool still has its record in the pool's store). The same id under another seed is another payment. A hidden set writes nothing
+  about itself, so after its lock nothing binds its ids. At 16 MiB of `sdk.state` a payment is `StateFull` before its proof, and
+  nothing is dropped to make room.
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
   written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; the two saving rows are not
   measured yet, so every credit counts as a first one.
-- **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked;
-  `zether_tax_invoice_check` gives the buyer the signature's verdict before anything is read (`QrSignatureInvalid`).
+- **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
+  it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
+  signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice.
   `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
@@ -546,10 +555,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   now, names every change, and builds only after `pqz_tax_confirm`. Other sellers in the read (`read_with`) may reduce what the
   node learns and guarantee nothing.
 - **The payment.** `prepare_pqz_tax_payment` shows the class with its mode and bounds, the tax, the fee, the payee, the tax
-  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or on its way, by its id or its reference, is `PayIdPaid` until confirmed; the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
+  account and the auditor with its key version ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); its assignment is not checked) before the signature; a payment that is paid or may still land, by its id's rows or its reference, is `PayIdPaid` until confirmed, of two prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its proof ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010); the name on its rows is the id in clear until the PQZ pool's part 2 keys it); the signature is made by `ua-rs` over the proof it built. `pqz_tax_fit` says whether the operation fits the
   chain's transaction limits, from the chain's gas rows (none is measured for this entry yet).
-- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; a signature that fails is
-  refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
+- **An invoice.** `pqz_invoice_offer` compares a seller's invoice with the token's classes; it, the fit and the payment each check the
+  signature themselves before anything is read: one that fails is refused, an invoice without one is shown as unsigned, and the buyer chooses between classes that both match.
 - **The seller.** `pqz_tax_received` returns the taxed payments that landed for a seller, each with the class of its
   record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
   whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
@@ -668,7 +677,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
     how many deposits can have funded the payment, from the scanned pages alone. `warning.deposits` says to wait where the wallet
     can be sure of one only, or of fewer than `least_deposits`; it refuses nothing.
   - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
-    the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read.
+    the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read. While an attempt may
+    land no other note pays the same id, whether the record is lost or not.
   - The reference gas table has five of its forms (the cheapest circuit and the dearest, two and three legs, the dearest form with
     both envelopes); a form without a row has no figure, and nothing of it is refused for a limit.
   - Not built: its command and binding rows (PLANNED with the pool's others).

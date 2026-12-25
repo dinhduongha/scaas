@@ -260,7 +260,8 @@ pub struct ZetherTransfer {
     #[cfg_attr(feature = "uniffi", uniffi(default = 0))]
     #[serde(default)]
     pub auditor_check: u8,
-    /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub rebuilds: Option<String>,
@@ -350,7 +351,8 @@ pub struct ZetherTransferMulti {
     #[cfg_attr(feature = "uniffi", uniffi(default = 0))]
     #[serde(default)]
     pub auditor_check: u8,
-    /// the refused payment this one builds again, by its operation id: built on its nonce, `PaymentLanded` once that is spent
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub rebuilds: Option<String>,

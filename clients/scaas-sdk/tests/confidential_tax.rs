@@ -335,6 +335,10 @@ async fn tax_rebuild_after_change_fresh_salt() {
         ("TaxTermsMismatch()", 0),
         ("FeeFloorMismatch()", 0),
         ("ConfTaxClassRetired(uint8)", 1),
+        ("ConfTaxNotConfigured()", 0),
+        ("AccountNotRegistered(bytes32)", 1),
+        ("PayEnvelopeNoKey(bytes32,uint64)", 2),
+        ("KeyReused(bytes32)", 1),
         ("AuditorNotListed(bytes32)", 1),
         ("AuditorKeyMoved(bytes32,uint64,uint64)", 3),
     ]

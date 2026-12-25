@@ -51,7 +51,7 @@ const CREATOR_MEMO: usize = 64;
 const LINK_COLUMN: usize = 32;
 
 /// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonTaxPay {
     /// the pool, the UA whose note it is and how it is scanned
@@ -87,6 +87,9 @@ pub struct ZetherAnonTaxPay {
     #[serde(default)]
     pub least_deposits: Option<u64>,
 }
+
+// CLI-SDK-0002: a log line never holds the payment's amounts or its reference
+crate::text::name_only!(ZetherAnonTaxPay);
 
 /// Everything of a payment that is decided before the person confirms it, and what its proof takes.
 struct Plan {

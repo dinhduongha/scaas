@@ -903,6 +903,7 @@ async fn zpool_tax_pending_record_reused() {
     r.reference.seal = ZetherTaxSeal::Payee;
     r.least_deposits = Some(2);
     let v = s.review(&r).await.unwrap();
+    assert_eq!(format!("{r:?}"), "ZetherAnonTaxPay");
     assert!(of(&v, "deposits").unwrap().starts_with("at most 2 "));
     assert!(of(&v, "warning.deposits").is_none());
     let first = s.pay(&r, &v.confirm).await.unwrap();
@@ -951,7 +952,13 @@ async fn zpool_tax_pending_record_reused() {
     s.nothing(s.pay(&r, &v.confirm).await, CHANGED, &before, "lost")
         .await;
     forget(s.c());
-    s.review(&r).await.unwrap();
+    let v = s.review(&r).await.unwrap();
+    assert_eq!(s.reads(), 1);
+    // the last class retired: the token asks that first and names no class (review D-1)
+    let p = s.pay(&r, &v.confirm).await.unwrap();
+    s.t.d.send(&p).await;
+    forget(s.c());
+    s.told(&r, Some("ConfTaxNotConfigured()")).await.unwrap();
     assert_eq!(s.reads(), 1);
 }
 
