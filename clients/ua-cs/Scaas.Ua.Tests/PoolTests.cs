@@ -262,7 +262,7 @@ public partial class PoolTests : IDisposable
             Assert.True(d != 0 && (d & ~15) == 0, Js(c));
         }
         Assert.Equal(names, lst.Select(c => S(c!["name"])).ToList());
-        Assert.Equal(53, names.Count);
+        Assert.Equal(54, names.Count);
     }
 
     [Fact]

@@ -25,6 +25,9 @@ use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message, Domain, UAError};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/request_counts.rs"]
+mod request_counts;
+
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 
 fn unlock() {
@@ -1803,6 +1806,28 @@ fn group_kem_version_needs_custody_terms() {
         let digest = payment_records(w, ua)[0].1.digest().unwrap();
         let s = sign_group_kem_record(&r, &shown, by).unwrap();
         assert!(slot_over(a, &ua, s, &digest), "control");
+    });
+}
+
+/// PQP-0114 through the JSON door: an `msig` slot and a cosigner sign a request at the token's current count alone.
+#[test]
+fn group_request_at_the_count_alone() {
+    use scaas_ua::facade::pqz_pool::{pqz_pool_call, PqzPoolHandles};
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, false);
+    let (r, _) = request_of(&w, derive_ua(0x0120, &kd, false).unwrap());
+    let index = index_of(&kd, &ua_of(&a));
+    request_counts::at_the_count_alone(&r, &kd, index, |cmd, body| {
+        let slot = cmd == "poolSignGroupRequest";
+        let handles = PqzPoolHandles {
+            signers: if slot { &[&a] } else { &[] },
+            ua: (!slot).then_some(&a),
+            ..PqzPoolHandles::default()
+        };
+        pqz_pool_call(cmd, body, &handles)
     });
 }
 

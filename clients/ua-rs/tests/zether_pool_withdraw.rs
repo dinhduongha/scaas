@@ -72,7 +72,7 @@ fn vk(id: u8) -> VerifyingKey {
 const FILES: [(&str, usize); 6] = [
     ("withdraw", 8),
     ("link", 3),
-    ("hidden", 7),
+    ("hidden", 8),
     ("asp", 1),
     ("exclude", 2),
     ("integrated", 2),
@@ -685,7 +685,8 @@ fn auditor_link_exactly_when_the_token_has_one() {
     assert_eq!(h.withdraw(keys(), &a, None).err(), Some(Error::Argument));
 }
 
-/// The hidden withdraw's auditor copy: always under `FULL`, under `OPTIONAL` as the caller's `auditorCopy` says.
+/// The hidden withdraw's auditor copy: always under `FULL`, under `OPTIONAL` as the caller's `auditorCopy` says. The statement
+/// names the token's auditor epoch with the copy and without it, as the contract absorbs it.
 #[test]
 fn hidden_copy_follows_auditor_copy() {
     let w = wallet();
@@ -708,7 +709,7 @@ fn hidden_copy_follows_auditor_copy() {
         a.recipient = recipient;
         a.auditor = Some(WithdrawAuditor {
             key: &y_a,
-            epoch: 0,
+            epoch: 1,
             full,
         });
         let x = h.withdraw(keys(), &a, None).unwrap();
@@ -716,6 +717,7 @@ fn hidden_copy_follows_auditor_copy() {
         let c = x.out.credit.unwrap();
         assert_eq!(c.c_wa != [0; 128], copy, "full {full}, auditorCopy {asked}");
         assert_eq!(x.statement.credit_copy, copy);
+        assert_eq!(x.statement.key_epoch, 1, "full {full}, auditorCopy {asked}");
     }
 }
 

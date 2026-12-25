@@ -64,7 +64,7 @@ TestCase {
         const [st, list] = pj(UaWallet.poolCommands())
         eq(st, "", "commands")
         eq(list.map(c => c.name), names, "the list")
-        eq(names.length, 53, "count")
+        eq(names.length, 54, "count")
         for (const c of list)
             if (c.doors === 0 || (c.doors & ~15) !== 0)
                 errs.push("doors " + canon(c))
