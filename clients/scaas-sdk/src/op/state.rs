@@ -257,6 +257,12 @@ pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, S
     })
 }
 
+/// Whether the store holds the row of `read` where it was read: [`put_held`]'s condition, before a payer nonce is taken for it.
+pub(crate) async fn holds(sdk: &Sdk, read: &Row) -> Result<bool, SdkError> {
+    let now = rows(sdk).await?;
+    Ok(now.iter().any(|r| r.op == read.op && read.unmoved(r)))
+}
+
 /// Removes the row of `op` if it is Pending now (core-l0 G-1: [`super::Op::drop_unsent`]); whether it was.
 pub(crate) async fn drop_pending(sdk: &Sdk, op: &str) -> Result<bool, SdkError> {
     let done = update_if(sdk, |st| {

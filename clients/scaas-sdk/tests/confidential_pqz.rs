@@ -3315,10 +3315,12 @@ async fn prepare_on_a_committed_lane_and_nonce_refused() {
     }
 }
 
-/// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write.
+/// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write. Once `stall` is
+/// set, the next lock of `sdk.state` clears it and is given two seconds late.
 struct Cut {
     inner: Arc<MemoryStore>,
     cut: &'static str,
+    stall: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[async_trait::async_trait]
@@ -3349,6 +3351,9 @@ impl scaas_sdk::vault::SecureStore for Cut {
         &self,
         n: String,
     ) -> Result<Arc<scaas_sdk::vault::StoreLock>, scaas_sdk::vault::StoreError> {
+        if n == "sdk.state" && self.stall.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
         self.inner.lock(n).await
     }
 }
@@ -3356,6 +3361,14 @@ impl scaas_sdk::vault::SecureStore for Cut {
 /// [`debit_setup`] of an `OFFCHAIN` token with a second `Sdk` over its store, whose writes of `sdk.state` that would hold `cut`
 /// fail: `(the first, the second, the seed, the fake, A, the store)`.
 async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    stalled_setup(cut, Arc::default()).await
+}
+
+/// [`cut_setup`], the second `Sdk`'s store with this `stall`.
+async fn stalled_setup(
+    cut: &'static str,
+    stall: Arc<std::sync::atomic::AtomicBool>,
+) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
     let (c, pr) = debit_chain(true, None).await;
     let (s, seed, c, a, _, store) = debit_on(c, pr.clone(), true).await;
     let second = Sdk::open(SdkConfig {
@@ -3363,6 +3376,7 @@ async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, A
         store: Arc::new(Cut {
             inner: store.clone(),
             cut,
+            stall,
         }),
         authenticator: None,
         rp_id: None,
@@ -3383,6 +3397,33 @@ async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, A
         .await
         .unwrap();
     (s, second, seed, c, a, store)
+}
+
+/// OPL-0004: two calls attach the verdict of one Pending self-relay at once, the first of them slow to write the row. One payer
+/// transaction is signed, at the payer's next nonce, so nothing of that payer waits behind a nonce no transaction has.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_attaches_of_one_row_take_one_payer_nonce() {
+    let stall: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+    let (_first, s, seed, c, a, _) = stalled_setup("no such text", stall.clone()).await;
+    let own = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    no_verifier(&c);
+    sent_on(&s, &seed, &a, "0", own()).await.unwrap();
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    stall.store(true, std::sync::atomic::Ordering::SeqCst);
+    let s2 = s.clone();
+    let slow = tokio::spawn(async move { s2.op().resume().await });
+    while stall.load(std::sync::atomic::Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let sent = s.op().resume().await.unwrap() + slow.await.unwrap().unwrap();
+    assert_eq!(sent, 1, "one of the two sends it");
+    assert_eq!(tx_nonces(&c), vec![0], "the payer's next nonce");
+    // the payer's next operation follows it
+    sent_on(&s, &seed, &a, "1", own()).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 2).await, "sent");
+    assert_eq!(tx_nonces(&c), vec![0, 1]);
 }
 
 /// OPL-0006, the crash table's row "before the write ahead": nothing on disk, nothing left the SDK, nothing to resume.
