@@ -12,7 +12,7 @@ use crate::op::{ConfirmPayerLink, OpState, SubmitPath};
 use crate::tax::fit::{TaxFit, TaxFitOffer};
 use crate::tax::invoice::{InvoiceChoice, InvoiceSignature, TaxInvoice};
 use crate::wallet::Envelope;
-use crate::{ChainProfile, GasBase, GasPerByte, GasRows};
+use crate::{ChainProfile, GasBase, GasPerByte, GasRows, GasTable};
 use alloy::primitives::U256;
 use zether_prover::state::ROOT;
 
@@ -1084,6 +1084,22 @@ async fn zpool_tax_fit_cap_read() {
     .await;
     let p = s.both(&r).await.unwrap();
     assert_eq!(p.t.gas_variants.get().unwrap(), &[DEAREST.to_owned()]);
+    let form = TaxForm {
+        entry: ENTRY,
+        bounds: [0, 2],
+        fee_leg: true,
+        fee_rate: true,
+        audited: true,
+        envelopes: 2,
+        route: "derived.creator.link.no-delivery.bundle".into(),
+        calldata: CALLDATA + LINK_COLUMN,
+        ..TaxForm::default()
+    };
+    let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+    assert_eq!((form.variant().as_str(), form.calldata()), (DEAREST, len));
+    // and the refusal above priced it: the form's row, the transaction's and 64 a byte, with the 96 of a native signature that
+    // every unsigned pool entry is priced with
+    assert_eq!(f.regular_gas, 10_021_000 + 64 * (len as u64 + 96));
     let (payer, path) = s.own_account();
     let op = s.sdk().op();
     let q = op.quote(p.clone(), path).await.unwrap();
@@ -1144,6 +1160,22 @@ const PLAIN: &str = "legs-2.bounds-2-0.audited.envelopes-0.all.lineage.no-link.n
 const LINKED: &str = "legs-2.bounds-2-0.audited.envelopes-0.all.lineage.link.no-delivery.bundle";
 const HIDDEN_FEE: &str =
     "legs-3.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle";
+
+/// The reference table's rows of the entry are named as the forms that run, each with its regular part.
+#[test]
+fn zpool_tax_fit_reference_rows() {
+    let t = GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let rows = t.rows.base.iter().filter(|r| r.entry == ENTRY);
+    let rows: Vec<_> = rows
+        .inspect(|r| assert!(r.kind == "zether" && r.fresh && r.regular.is_some()))
+        .map(|r| r.variant.clone().unwrap())
+        .collect();
+    let delivered = DEAREST.replace("no-delivery", "delivery-memo");
+    for form in [PLAIN, HIDDEN_FEE, &delivered] {
+        assert!(rows.iter().any(|r| r == form), "{form}");
+    }
+    assert_eq!(rows.len(), 5);
+}
 
 fn rows() -> Vec<GasBase> {
     vec![

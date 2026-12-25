@@ -595,7 +595,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
     can be sure of one only, or of fewer than `least_deposits`; it refuses nothing.
   - The record is sealed with the pool's others and keeps the counts' data, so a retry through another gateway asks nothing about
     the seller and counts no deposit made since. A refusal `BadTaxSigma` or `BadAuditorLink` makes one new read.
-  - Not built: its command and binding rows; the gas rows of its forms, without which nothing is refused for a limit.
+  - The reference gas table has five of its forms (the cheapest circuit and the dearest, two and three legs, the dearest form with
+    both envelopes); a form without a row has no figure, and nothing of it is refused for a limit.
+  - Not built: its command and binding rows (PLANNED with the pool's others).
 - **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
   (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
   `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no

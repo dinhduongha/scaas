@@ -614,7 +614,8 @@ pub struct GasTable {
 /// W3 (owner 2026-11-19): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
 const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
 const GAS_TABLE_MAX_ROWS: usize = 1_024;
-const GAS_NAME_MAX: usize = 64;
+/// A name's length: the longest `variant`, a taxed pool payment's form, has 80 bytes.
+const GAS_NAME_MAX: usize = 96;
 /// A per-byte part's inputs and bound.
 const GAS_PER_BYTE_INPUTS: [&str; 3] = ["meta.body", "data", "calldata"];
 const GAS_PER_BYTE_MAX: u64 = 1_000;

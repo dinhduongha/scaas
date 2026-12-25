@@ -1369,6 +1369,76 @@
       "variant": "derived.no-delivery.note-next.label-next"
     },
     {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 12228000,
+      "measured": 12227114,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c8_t1",
+      "regular": {
+        "gas": 6853000,
+        "measured": 6852224,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c8_t1_regular"
+      },
+      "variant": "legs-2.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 15082000,
+      "measured": 15081054,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c8_t1_c",
+      "regular": {
+        "gas": 7552000,
+        "measured": 7551924,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c8_t1_c_regular"
+      },
+      "variant": "legs-3.bounds-2-0.audited.envelopes-0.all.lineage.no-link.no-delivery.bundle"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 16400000,
+      "measured": 16399340,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t1",
+      "regular": {
+        "gas": 7205000,
+        "measured": 7204040,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t1_regular"
+      },
+      "variant": "legs-2.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 19254000,
+      "measured": 19253036,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t1_c",
+      "regular": {
+        "gas": 7904000,
+        "measured": 7903496,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t1_c_regular"
+      },
+      "variant": "legs-3.bounds-2-0.audited.envelopes-0.derived.creator.link.delivery-memo.bundle"
+    },
+    {
+      "entry": "mtxPoolPayWithTax",
+      "kind": "zether",
+      "fresh": true,
+      "gas": 26929000,
+      "measured": 26928135,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_env2",
+      "regular": {
+        "gas": 10131000,
+        "measured": 10130265,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPoolPayWithTax_fresh_c15_t2_bounds_d_env2_regular"
+      },
+      "variant": "legs-3.bounds-0-3.audited.envelopes-2.derived.creator.link.delivery-memo.bundle"
+    },
+    {
       "entry": "mtxPoolWithdraw",
       "kind": "zether",
       "fresh": true,

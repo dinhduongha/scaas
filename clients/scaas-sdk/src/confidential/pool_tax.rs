@@ -46,6 +46,8 @@ const NAME: &str = "ZetherPoolPayWithTaxCtx";
 const CALLDATA: usize = 8_676;
 const DELIVERY: usize = 1_696;
 const CREATOR_MEMO: usize = 64;
+/// The label's column in the note's proof, committed with the auditor link alone.
+const LINK_COLUMN: usize = 32;
 
 /// A taxed payment from a note of the wallet's: `zether_anon_tax_review`, then `zether_anon_tax_pay`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -427,6 +429,7 @@ async fn plan(
         signer: None,
         paid_relayer: door.fee != 0,
         calldata: CALLDATA
+            + if k.read.auditor_link { LINK_COLUMN } else { 0 }
             + if delivery { DELIVERY } else { 0 }
             + if delivery && t.creator {
                 CREATOR_MEMO

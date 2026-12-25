@@ -328,18 +328,17 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["pqz"]),
     // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["pqz"]),
-    // zether-pool-tax P10 (ZPX-0010): the taxed payment from the pool, no SDK entry point yet
-    ("mtxPoolPayWithTax", &["zether"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (ZAP-0078 "The row's key"), each a fresh lane's alone: the Zether
 /// pool's, whose nonce is no envelope lane (`confidential::pool_gas` picks the variant), and the taxed payment from a
-/// Zether balance (`confidential::zether_tax_fit`).
+/// Zether balance or from the pool (`confidential::zether_tax_fit`).
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["zether"]),
     ("mtxPoolDepositPublic", &["zether"]),
     ("mtxPoolDepositHidden", &["zether"]),
+    ("mtxPoolPayWithTax", &["zether"]),
     ("mtxPoolRagequit", &["zether"]),
     ("mtxPoolSetAspRoot", &["zether"]),
     ("mtxPoolWithdraw", &["zether"]),
