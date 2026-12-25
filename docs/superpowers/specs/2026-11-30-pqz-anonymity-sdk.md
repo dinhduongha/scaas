@@ -1261,6 +1261,22 @@ by a sealed entry that holds no value and is barred from proving. The records th
 whole (the dedication list, a role-2 attestation, the `check` confirmation) is sealed under the UA's scope, no pool
 (Codex re-read of 2026-12-14, A-4).
 
+**Change (controller call 2026-12-26; owner: no, the owner may override; SPECIFIED): names that say nothing, one
+sealed index in ranges.** The items of **Kept** take the form of
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-25 (a) (the Zether pool's rule, BUILT
+on branch `zether-pool-l4-build`, where its text is), this pool's records and calls in place of the Zether
+pool's. On a plain `SecureStore` an item's name is random and says nothing; which item holds which record, and the
+checkpoints, are one sealed index per scope with its head; the index's own record holds the lowest names and the
+others rest in ranges, so the Change of 2026-12-14 above holds for the names as for the entries; what a plain store
+still shows is what that rule lists. What differs is PQP-0112's alone (its Change of this day): the seal is this
+pool's record form under an index type, and the two names found without an index take this pool's label. **A refused
+index** has that rule's consequence and its stated limit: `PoolIndexRefused` to every read and write, never read as
+empty or as fewer names; a scan writes the pool's again from the chain, and `pqz_anon_dedications_confirm` begins
+the UA's again; a `SecureStore` lists nothing, so what the index named and neither the chain nor the seed gives (the
+records of **Kept** that are outside seed-only recovery, a verifier request among them) is lost to the wallet with
+it, as to a wallet restored from its seed alone, and no recovery from the store is built or planned. Tests: that
+rule's, in this pool's terms.
+
 **Change (spec fix 2026-12-22; owner: no): following a line across scans**
 ([PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s Change of this day;
 [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s is the Zether pool's, one rule). "Each note with its
