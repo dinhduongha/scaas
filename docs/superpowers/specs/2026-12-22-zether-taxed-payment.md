@@ -396,8 +396,10 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5). **The last payment is looked for on both
   routes** (controller call 2026-12-26; review row A-4): among the kept records of the payments from a balance
-  and of those from this token's pool. A payment whose record is no longer kept does not count (a limit,
-  OPL-0010, 4). Test: the warning after balance then note, note then balance, and note then note.
+  and of those from this token's pool, and among the payments' rows, the newest by the block it was read at
+  winning. A payment from a note that another UA of the seed owns left only its row there. A payment that left
+  neither a kept record nor a row does not count (a limit, OPL-0010, 4). Test: the warning after balance then
+  note, note then balance, and note then note.
 - **Residual, stated.** A named or a default node is trusted by ARCH-POS-0015 and a lie of one is not detected
   here: it can make a wallet encrypt the tax leg, and the second envelope when one is asked for, to another
   registered account, or the auditor copies to another key. The chain refuses the payment, and the holder of

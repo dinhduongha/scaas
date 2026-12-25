@@ -688,6 +688,11 @@ nothing of `of`. Test: `store_index_is_its_own_form` (an index longer than a rec
 same words; refused for another UA, pool, wallet and scope; each record type refused by the index call and the index by
 each record call; one byte over the bound `Argument`; the name equal after a restore, different for another UA, pool,
 wallet and `of`).
+**A third use of the keyed name** (controller call 2026-12-26; owner: no, the owner may override;
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), 1): the name of a taxed payment. The payment's name is an
+input kind of its own in the keyed name's derivation: `of` is that kind and then the caller's payment id, on the handle
+of no account and no pool (`ua`, `chainUid` and `token` all zero). So it is one name for both routes and for every
+account of the seed, and no payment id gives the name of an index or of a head. Test: OPL-0010's `taxpay_name_keyed`.
 
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
 delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's
