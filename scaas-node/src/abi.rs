@@ -415,6 +415,10 @@ sol! {
         /// ZAP-0054: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-0029's entry check).
         function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
+        /// CTR-UA-0079: a KEM key the registry does not store (its scheme byte, its length, the public key check).
+        error UAKemScheme(uint8 scheme);
+        error UAKemKeyLength(uint256 length);
+        error UAKemCheck();
         error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
         error UAPaymentRequestSeq(uint32 seq);
         error PaymentKemFamily(uint8 family);
@@ -1193,6 +1197,24 @@ mod tests {
         ] {
             let got = decode_revert(&enc(sig, &args));
             assert!(got.starts_with(name) && got.contains(arg), "{sig}: {got}");
+        }
+    }
+
+    /// CTR-UA-0079: the registry's refusals of a KEM key decode by name (their selectors from the signatures here).
+    #[test]
+    fn registry_kem_key_refusals_decode_by_name() {
+        for (sig, arg, want) in [
+            ("UAKemCheck()", None, "UAKemCheck"),
+            ("UAKemScheme(uint8)", Some(2u64), "scheme: 2"),
+            ("UAKemKeyLength(uint256)", Some(1600), "length: 1600"),
+        ] {
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            if let Some(a) = arg {
+                data.extend(U256::from(a).to_be_bytes::<32>());
+            }
+            let got = decode_revert(&data);
+            let name = sig.split('(').next().unwrap_or_default();
+            assert!(got.starts_with(name) && got.contains(want), "{sig}: {got}");
         }
     }
 
