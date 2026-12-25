@@ -90,7 +90,11 @@ TestCase {
             const [st, o] = call("poolTypedVerifyRequest", {domain: r.domain, "class": r["class"], requestId: r.requestId, request: r.request})
             eq([st, o && o.digest], ["accept", r.digest], r.name)
         }
-        eq([s.custody.length, s.verifyRequests.length], [14, 9], "counts")
+        for (const r of s.verifyWire) {
+            const [st, o] = call("poolRequestId", {request: r.request})
+            eq([st, o && o.requestId], ["accept", r.requestId], r.name)
+        }
+        eq([s.custody.length, s.verifyRequests.length, s.verifyWire.length], [14, 9, 17], "counts")
     }
 
     function test_wire_rows() {

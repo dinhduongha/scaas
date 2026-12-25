@@ -209,10 +209,13 @@ void main() {
       final q = {...base[r['of']]!['request'] as Map, r['field']: r['value']};
       eq((await qok('poolRequestId', {'request': q}))['requestId'], r['requestId'], r['field']);
     }
+    for (final r in s['verifyWire']) {
+      eq((await qok('poolRequestId', pick(r, ['request'])))['requestId'], r['requestId'], r['name']);
+    }
     final ns = [
-      for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds']) s[k].length,
+      for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds', 'verifyWire']) s[k].length,
     ];
-    eq(ns, [14, 9, 3, 11], 'counts');
+    eq(ns, [14, 9, 3, 11, 17], 'counts');
     done();
   });
 

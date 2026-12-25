@@ -166,6 +166,10 @@ pub const SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED: ScaasUaStatus = 54;
 pub const SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED: ScaasUaStatus = 55;
 /// "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
+/// "UAHandoffMismatch": a PQZ verifier request whose statement is not the one its entry and the records rebuild, or a step 2 of another deposit or leaf: nothing signed (PQP-0104: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_HANDOFF_MISMATCH: ScaasUaStatus = 57;
+/// "UAProofNotValid": a PQZ verifier request whose proof is empty, longer than its relation's bound or does not verify: nothing signed (PQP-0104: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PROOF_NOT_VALID: ScaasUaStatus = 58;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -283,6 +287,8 @@ impl From<uw::Error> for Fail {
             E::PqzOpeningUnsupported => SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED,
             E::PqzScopedKeyUnsupported => SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED,
             E::PqzSinkCreditNeeded => SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED,
+            E::HandoffMismatch => SCAAS_UA_ERR_HANDOFF_MISMATCH,
+            E::ProofNotValid => SCAAS_UA_ERR_PROOF_NOT_VALID,
             E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
@@ -495,6 +501,8 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED => c"UAPqzOpeningUnsupported",
         SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED => c"UAPqzScopedKeyUnsupported",
         SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED => c"UAPqzSinkCreditNeeded",
+        SCAAS_UA_ERR_HANDOFF_MISMATCH => c"UAHandoffMismatch",
+        SCAAS_UA_ERR_PROOF_NOT_VALID => c"UAProofNotValid",
         _ => c"UAStatusUnknown",
     }
 }
@@ -5068,6 +5076,18 @@ mod tests {
     #[test]
     fn abi_version_is_9() {
         assert_eq!(scaas_ua_abi_version(), 9);
+    }
+
+    /// PQP-0104's two refusals keep their names and numbers from ua-rs to the status.
+    #[test]
+    fn verifier_request_refusals_have_their_status() {
+        use ua::wallet::Error as E;
+        let of = |e: E| {
+            let name = format!("UA{}", e.code());
+            (Fail::from(e).0, name)
+        };
+        assert_eq!(of(E::HandoffMismatch), (57, "UAHandoffMismatch".into()));
+        assert_eq!(of(E::ProofNotValid), (58, "UAProofNotValid".into()));
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.

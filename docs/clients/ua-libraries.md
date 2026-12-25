@@ -232,7 +232,12 @@ appended with ABI 8 kept:
 - 55 `PqzScopedKeyUnsupported`: a PQZ pool deposit from an `OFFCHAIN` account under a scoped key, whose step 1 this build does
   not make;
 - 56 `PqzSinkCreditNeeded`: a proving call on a token that carries openings, over a received note, without its line's deposit
-  record or, of a hidden deposit, its step-1 credit; hand them; nothing proved.
+  record or, of a hidden deposit, its step-1 credit; hand them; nothing proved;
+- 57 `HandoffMismatch` (appended with ABI 9 kept, as 58): a PQZ verifier request whose statement is not the one its entry and the
+  records rebuild, or a step 2 of another deposit or leaf
+  ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104)); nothing signed;
+- 58 `ProofNotValid`: a PQZ verifier request whose proof is empty, longer than its relation's bound, or does not verify; nothing
+  signed.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -778,7 +783,18 @@ but the rules both share (the payment KEM record, the published request, a group
   for that one deposit learns which line pays this wallet. A deposit's own delivery handed without its deposit record has no
   words to open against: it is left out and not named.
 - **The verifier request and the verdict** ([PQP-0113](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0113), PQP-0099):
-  `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`).
+  `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`). `poolRequestId` answers every entry of
+  [VS-0003](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s map but the taxed pool payout's: the debits, step 1 and
+  the ragequit too, whose own `pqzAuth` / `poolAuth` authenticates the request, so there is nothing more to sign. In the Rust crate
+  alone, `pqz_request_abi` encodes the whole request in VS-0007's binary form. Of `poolSignVerifyRequest`'s refusals, `HandoffMismatch`
+  is a statement its entry and the records do not rebuild, `ProofNotValid` the proof; a term that is not the one shown (another
+  deposit or leaf among them) is `PolicyRefused`, and a verifier that could not run is `Internal`, which says nothing of the proof.
+- **The cooperative exit's handoff** ([PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116),
+  [OPL-0001](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0001)): `poolSignRagequitHandoff` takes the owner's `op` and
+  `proof` and the depositor's reads (`token`, `creator`, `leaf`, `readsAgreed`), no statement: it rebuilds op 12's, verifies the proof
+  over it and signs. In the Rust crate alone, `check_ragequit_handoff` is that check without a signer, for the prepare, and returns the
+  statement. Both answer `Argument` for another statement and for a proof that fails. Nothing
+  calls `check_ragequit_handoff` yet: the SDK's prepare, which names that refusal `HandoffMismatch`, is L4's (SPECIFIED, PQP-0116).
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
   through the bounded reader (T22), ua-c, ua-py, ua-go, ua-cs, ua-cxx, ua-qt and ua-dart-frb over them (T23), all in `3d87329c1`;
   wasm32 and the CI cells per pool set (T24 `cc5e1ce0b`). A build at `n2816-kmax65536` (no pool) answers every pool command
@@ -797,6 +813,7 @@ but the rules both share (the payment KEM record, the published request, a group
   each, beside `ua-rs`, `clientkeys` and the wasm32 run.
 - **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
   `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
+- **Not built:** a reader of a verifier request's binary form (VS-0007): `ua-rs` encodes it, and decodes the JSON form alone.
 - **Not built, no command:** the auditor's read of a sink credit (`PqzKeyHandle::read_sink_credit`) is a Rust call only; no command of a
   binding reaches it.
 

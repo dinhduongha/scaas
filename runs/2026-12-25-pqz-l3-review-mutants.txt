@@ -1,0 +1,9 @@
+# review mutants at commit 61d29177d (name | outcome | test)
+handoff-signed-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw handoff_with_other_keyversion_or_openingshash_refused
+empty-authentication-by-json-text | killed | ../../scripts/capped node --test test/pqz-pool-signed.test.js
+slots-unbounded | killed | ../../scripts/capped node --test test/pqz-pool-signed.test.js
+integer-width-unchecked | killed | ../../scripts/capped node --test test/pqz-pool-signed.test.js
+disclosure-proof-false-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request handed_proof_with_one_change_and_recomputed_hash_not_signed
+link-request-of-another-class | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_name_their_own_fields_and_are_never_signed
+request-id-not-recomputed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_verify_request own_signature_requests_name_their_own_fields_and_are_never_signed
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
