@@ -324,8 +324,13 @@ async fn three_keys(chain: &Chain, w: &Work) -> Result<(), Refusal> {
         .await
         .map_err(|e| tr("pqzScopedKeyOf", e))?;
     if k.ptr == Address::ZERO {
+        // review M-9: the token's list is judged only by the simulation, which needs this key
+        let listed = match names_auditor(w) {
+            Some(_) => "; the payment names it: one the token does not list never lands (AuditorNotListed), sign again with a listed one",
+            None => "",
+        };
         return Err(Refusal::Transport(format!("AUDITOR_KEY_MISSING: the auditor {auditor:#x} of {:#x} has no key of scope {scope:#x} \
-            (pqzScopedKeyOf): a debit with auditor copies cannot land until it registers one", w.to)));
+            (pqzScopedKeyOf): a debit with auditor copies cannot land until it registers one{listed}", w.to)));
     }
     Ok(())
 }

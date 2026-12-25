@@ -789,7 +789,9 @@ and refusals by name** (owner 2026-11-13; spec `2026-11-13-pqz-three-keys.md` §
 - **Refusals.** `ROLLOVER_SIGNED_ONLY`: a public rollover job for an opening token, zero sends; no keeper rollover there.
   `AUDITOR_KEY_MISSING`: an `offchain-token` transfer with the auditor on while `pqzScopedKeyOf(auditorUA, token)` has no record,
   refused before any proving; `auditorUA` there is the auditor the payment names (`args.auditorUA`), for a pool job the
-  token's `auditorUA()` (ABS-0012; BUILT, `submit::tests::auditor_checks_ask_for_the_named_auditor`). `TX_EXCEEDS_CHAIN_LIMIT`: an op whose regular + state gas the connected chain cannot include
+  token's `auditorUA()` (ABS-0012; BUILT, `submit::tests::auditor_checks_ask_for_the_named_auditor`). The job waits
+  `queued`, and for a named auditor the message says both ways out: the auditor registers a key, or, when the token does not
+  list it (`AuditorNotListed`, which only a simulation past this check answers), the sender signs a payment naming a listed one. `TX_EXCEEDS_CHAIN_LIMIT`: an op whose regular + state gas the connected chain cannot include
   (EIP-8037), refused instead of sent. A token whose `pqzVerifyConfig()` reverts is a release
   without the view, class `registry` with the opening off, as every group-3f check reads it (Fable P3-4 proposed a refusal
   by name; not taken: it would refuse every job on such a release, and the simulation already refuses a public rollover on an

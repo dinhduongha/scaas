@@ -5262,23 +5262,24 @@ pub(crate) mod tests {
         auditor_payment_verdicts("zether").await;
     }
 
-    /// CTR-GOV-0038 (plan RH4): the router's `UASetRoleHolderLevel` at fee 0. A holder with no code (`RoleNotContract`) and a level
-    /// out of range (`RoleHolderLevelInvalid`) are the job's own terms: `dead` by the decoded name, zero sends. A spent nonce is
-    /// `consumed`; a nonce that cannot be read waits `queued`.
+    /// CTR-GOV-0038 (plan RH4): the router's `UASetRoleHolderLevel` and `UAGrantRole` at fee 0. A level out of range
+    /// (`RoleHolderLevelInvalid`, the setter) and a holder the level excludes (`RoleNotContract`, a grant; review M-6) are the job's
+    /// own terms: `dead` by the decoded name, zero sends. A spent nonce is `consumed`; a nonce that cannot be read waits `queued`.
     #[tokio::test]
     async fn role_holder_level_verdicts() {
         let v = crate::typed::testkit::vectors();
-        let mut op =
-            crate::typed::testkit::op_of("UASetRoleHolderLevel", "gov_router", &v).unwrap();
-        // signed by the lane's own test holder (`resign`)
-        op["envelope"]["from"] = json!(format!("{:#x}", payer().into_word()));
-        op["auth"]["signature"] = json!(format!("0x{}", "11".repeat(65)));
-        assert_eq!(op["envelope"]["fee"], "0", "relayed at fee 0");
-        let router: Address = op["token"].as_str().unwrap().parse().unwrap();
-        let job = json!({"id": 7, "kind": "ua_metatx", "op": op});
+        let job = |kind: &str| {
+            let mut op = crate::typed::testkit::op_of(kind, "gov_router", &v).unwrap();
+            // signed by the lane's own test holder (`resign`)
+            op["envelope"]["from"] = json!(format!("{:#x}", payer().into_word()));
+            op["auth"]["signature"] = json!(format!("0x{}", "11".repeat(65)));
+            assert_eq!(op["envelope"]["fee"], "0", "relayed at fee 0");
+            json!({"id": 7, "kind": "ua_metatx", "op": op})
+        };
         let account = B256::repeat_byte(0xe0);
-        let run = |mtx_nonce: Option<u64>, err: Option<Vec<u8>>| {
-            let job = job.clone();
+        let run = |kind: &'static str, mtx_nonce: Option<u64>, err: Option<Vec<u8>>| {
+            let job = job(kind);
+            let router: Address = job["op"]["token"].as_str().unwrap().parse().unwrap();
             async move {
                 let e = Evm {
                     mtx_nonce,
@@ -5295,8 +5296,9 @@ pub(crate) mod tests {
         let revert = |sig: &str, words: Vec<u8>| {
             [&alloy::primitives::keccak256(sig)[..4], &words[..]].concat()
         };
-        for (err, want) in [
+        for (kind, err, want) in [
             (
+                "UAGrantRole",
                 revert(
                     "RoleNotContract(uint8,bytes32)",
                     (U256::from(1u8), account).abi_encode(),
@@ -5304,6 +5306,7 @@ pub(crate) mod tests {
                 "RoleNotContract(",
             ),
             (
+                "UASetRoleHolderLevel",
                 revert(
                     "RoleHolderLevelInvalid(uint8)",
                     U256::from(3u8).abi_encode(),
@@ -5311,22 +5314,22 @@ pub(crate) mod tests {
                 "RoleHolderLevelInvalid(",
             ),
         ] {
-            let (r, sent) = run(Some(0), Some(err.clone())).await;
+            let (r, sent) = run(kind, Some(0), Some(err.clone())).await;
             assert!(
                 r.len() == 1 && r[0].0 == "dead" && r[0].1.contains(want),
                 "{want}: {r:?}"
             );
             assert_eq!(sent, 0);
-            let (r, sent) = run(Some(u64::MAX), Some(err.clone())).await;
+            let (r, sent) = run(kind, Some(u64::MAX), Some(err.clone())).await;
             assert_eq!(states_of(&r), ["consumed"], "{want}: {r:?}");
             assert_eq!(sent, 0);
-            let (r, sent) = run(None, Some(err)).await;
+            let (r, sent) = run(kind, None, Some(err)).await;
             assert_eq!(states_of(&r), ["queued"], "{want}: {r:?}");
             assert_eq!(sent, 0);
+            let (r, sent) = run(kind, Some(0), None).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "{kind}: {r:?}");
+            assert_eq!(sent, 1, "{kind}: the control");
         }
-        let (r, sent) = run(Some(0), None).await;
-        assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
-        assert_eq!(sent, 1, "the control");
     }
 
     /// The registry's two payment writes (the round 3 class rule's rows), each signed by a UA's key (the bytes are the
@@ -9760,6 +9763,11 @@ pub(crate) mod tests {
             .await;
             assert!(
                 r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("AUDITOR_KEY_MISSING: "),
+                "{r:?}"
+            );
+            // review M-9: waiting is not all a sender may have to do, the payment names its auditor
+            assert!(
+                r[0].1.contains("one the token does not list never lands"),
                 "{r:?}"
             );
             let e = rpc.lock().unwrap();
