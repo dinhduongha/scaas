@@ -25,9 +25,10 @@ interface IZetherTaxVerifier is IZetherTaxVerifierCommon {
 
     /// @notice ZTX-0011's decoder, ZTX-0016's refusals, then the one merged check of ZTX-0014. A point outside the
     ///         subgroup reverts `BadPoint` (the curve's MSM).
-    /// @dev What the token keeps itself (the party words are their keys' UAs, no binding word on a direct call,
-    ///      `memoHash`, a fee's beneficiary, `amount` and `recipient`, the auditor's key as a party) is no refusal here, as
-    ///      in the Rust reference verifier (`TaxStatement::token_rules`).
+    /// @dev What the token keeps itself (the party words are their keys' UAs, a direct call's binding word: the digest of
+    ///      the auditor's UA and flag with the copies (ABS-0011), 0 without them; `memoHash`, a fee's beneficiary, `amount`
+    ///      and `recipient`, the auditor's key as a party) is no refusal here, as in the Rust reference verifier
+    ///      (`TaxStatement::token_rules`).
     function verifyTransferTax(bytes calldata statement, bytes calldata proof) external view returns (bool);
 }
 

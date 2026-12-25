@@ -27,6 +27,11 @@ contract TaxVerifierProbe is ZetherTaxVerifierBls12381 {
     {
         return (_wide(w), _ranges(w, a));
     }
+
+    /// The legs the decoder reads, 0 for a statement it refuses: before any transcript or equation.
+    function legsOf(bytes calldata st) external pure returns (uint256 m) {
+        (, m) = _decode(st);
+    }
 }
 
 /// @notice `ZetherTaxVerifier` (spec 2026-12-22-zether-taxed-payment ZTX-0010 to ZTX-0016, ZTX-0025) against the Rust
@@ -103,6 +108,34 @@ contract ZetherTaxVerifierTest is Test {
             assertTrue(tv.verifyTransferTax(st, pr), j.readString(_k(".rows", i, ".id")));
             pr[pr.length - 1] ^= 0x01;
             assertFalse(tv.verifyTransferTax(st, pr), "a changed byte");
+        }
+    }
+
+    /// `st` with word `i` replaced by `v`.
+    function _with(bytes memory st, uint256 i, bytes32 v) internal pure returns (bytes memory b) {
+        b = bytes.concat(st);
+        assembly ("memory-safe") { mstore(add(add(b, 32), mul(32, i)), v) }
+    }
+
+    /// One word at a time, beside each format's passing control: a taxed statement under the built op tag or id is refused
+    /// by the decoder, the built one under the taxed tag or id by both verifiers.
+    function test_oneIdOrTagChanged_refused() public {
+        string memory j = vm.readFile("test/vectors/zether/s3/transfer_multi_bls12381.json");
+        (bytes memory mst, bytes memory mpr) = (j.readBytes(".statement"), j.readBytes(".proof"));
+        (bytes memory st, bytes memory pr) = _row("T1 exact");
+        IZetherVerifier t = IZetherVerifier(address(new ZetherTransferVerifierBls12381(ip)));
+        assertTrue(t.verifyTransferMulti(mst, mpr) && tv.verifyTransferTax(st, pr), "the controls");
+        assertEq(tv.legsOf(st), 2, "the decoder's control");
+        string[2] memory word = ["op tag", "id"];
+        for (uint256 i; i < 2; ++i) {
+            (bytes32 taxed, bytes32 built) = (bytes32(_cut(st, 32 * i, 32)), bytes32(_cut(mst, 32 * i, 32)));
+            assertTrue(taxed != built, word[i]);
+            bytes memory s = _with(st, i, built);
+            assertEq(tv.legsOf(s), 0, string.concat("the decoder takes the built ", word[i]));
+            assertFalse(tv.verifyTransferTax(s, pr), word[i]);
+            s = _with(mst, i, taxed);
+            assertFalse(t.verifyTransferMulti(s, mpr), string.concat("the built verifier, the taxed ", word[i]));
+            assertFalse(tv.verifyTransferTax(s, mpr), string.concat("the taxed verifier, a built statement, ", word[i]));
         }
     }
 
