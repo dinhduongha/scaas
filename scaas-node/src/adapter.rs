@@ -469,6 +469,8 @@ const LOST: &str = "its transaction was not seen; its lane sequence moved on";
 const FILLED: &str = "expired while unseen; its slot gap-filled";
 /// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
 const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
+/// Rounds a used slot waits for the receipt of the transfer sent for it (a minute), before its user counts as another.
+const FILL_ROUNDS: u32 = 120;
 
 /// Tx chỉ vào được đúng slot sequence của nó. Slot đã bị dùng mà hỏi lại vẫn không thấy tx ⇒ nó không bao giờ vào sổ nữa.
 /// Hedera's committed nonce only grows, so an endpoint that answers a lower one is behind (RC-5); Solana's sequence is a hash.
@@ -802,6 +804,7 @@ async fn follow(
                         // seen on two rounds: a receipt may lag the nonce (RC-5)
                         let end = match used {
                             0 | 1 => None,
+                            _ if filler.is_some() && used < FILL_ROUNDS => None,
                             _ => lost_end(adapter, &f).await,
                         };
                         if let Some((state, why)) = end {

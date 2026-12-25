@@ -217,7 +217,7 @@ usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a 
 each time, to a cap of 60 s. A job whose payload this build cannot read is treated the same at once, since no deadline is known
 for it. A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
-kind `unknown` and the hash sent. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
+kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
 and 0.83.2) and was not tested live. Tests:
 `hedera::tests::an_unseen_hedera_transaction_gives_its_slot_to_a_filler` (a hash returned, no receipt, the job's
 `validUntil` passed: one 0-value self-transfer at the slot; its receipt: the job `queued` and the lane leases the next

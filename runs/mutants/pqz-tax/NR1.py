@@ -122,7 +122,7 @@ TASKS["NR1"] = [
         "m13-the-nonce-read-at-latest",
         [(f"{NODE}/chain.rs", ".block(scaas_rpc::evm::pinned(&at))", ".block(alloy::eips::BlockId::latest())")],
         node("an_expiry_read_is_one_block_of_one_endpoint"),
-        "in that block's state",
+        "a head at the deadline",
     ),
     (
         "m13-the-nodes-clock",
@@ -265,7 +265,7 @@ TASKS["NR1"] = [
         "held-job-in-the-poll",
         [(f"{NODE}/external_pull.rs", "filter(|j| !held.contains(&j.id))", "filter(|_| true)")],
         node("held_jobs_beyond_the_poll_do_not_keep_a_fresh_job_waiting"),
-        "looked at once",
+        "the fresh job, round two",
     ),
     (
         "held-jobs-take-the-polls-places",
@@ -309,7 +309,7 @@ TASKS["NR1"] = [
             (
                 f"{NODE}/guard.rs",
                 'format!("sign the deadline {until}: they stay valid until then")',
-                '"sign no deadline: they stay valid".into()',
+                'String::from("sign no deadline: they stay valid")',
             )
         ],
         node("a_job_past_its_own_deadline_ends_and_names_the_signed_one"),
@@ -432,10 +432,22 @@ TASKS["NR1"] = [
         "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
     ),
     (
-        "hedera-a-refused-fill-not-signed-again",
-        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if false {")],
+        "hedera-a-refused-fill-sent-again-as-it-was",
+        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if true {")],
         node("a_refused_hedera_filler_leaves_the_job_broadcast_by_name"),
-        "a_refused_hedera_filler_leaves_the_job_broadcast_by_name",
+        "signed anew at the current price",
+    ),
+    (
+        "hedera-a-sent-fill-forgotten",
+        [(f"{NODE}/adapter.rs", "if !matches!(&r, Err(e) if e.downcast_ref::<Rejected>().is_some()) {", "if false {")],
+        node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
+        "an_unseen_hedera_transaction_gives_its_slot_to_a_filler",
+    ),
+    (
+        "hedera-a-sent-fill-read-as-another",
+        [(f"{NODE}/adapter.rs", "_ if filler.is_some() && used < FILL_ROUNDS => None,", "_ if false => None,")],
+        node("an_unseen_hedera_transaction_gives_its_slot_to_a_filler"),
+        "receipt behind",
     ),
     (
         "hedera-a-fill-from-an-unfunded-lane",

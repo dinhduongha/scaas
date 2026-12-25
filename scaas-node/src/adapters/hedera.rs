@@ -490,6 +490,8 @@ mod tests {
         receipt_late: u32,
         /// The relay refuses this many transfers with no calldata first.
         fill_refused: u32,
+        /// The gas price above `GAS_PRICE`, by this much after a refused transfer.
+        dearer: u128,
         /// A relay before EIP-1898's `requireCanonical` (v0.79 and older): a state read by block hash is refused.
         no_pinned_reads: bool,
     }
@@ -597,7 +599,7 @@ mod tests {
                 }
             }
             "eth_estimateGas" => ok(json!("0x186a0")),
-            "eth_gasPrice" => ok(json!(format!("0x{GAS_PRICE:x}"))),
+            "eth_gasPrice" => ok(json!(format!("{:#x}", GAS_PRICE + n.dearer))),
             "eth_getTransactionCount" => ok(json!(format!("{:#x}", n.count.unwrap_or(7)))),
             "eth_sendRawTransaction" => {
                 use alloy::consensus::Transaction;
@@ -606,6 +608,7 @@ mod tests {
                 if tx.input().is_empty() {
                     if n.fill_refused > 0 {
                         n.fill_refused -= 1;
+                        n.dearer = GAS_PRICE;
                         return axum::Json(json!({"jsonrpc": "2.0", "id": id, "error":
                             {"code": -32009, "message": "Gas price below configured minimum"}}));
                     }
@@ -622,7 +625,9 @@ mod tests {
             "eth_getTransactionReceipt" => {
                 n.receipt_reads += 1;
                 match (n.fill_lands, &n.filled) {
-                    (Some(status), Some(h)) if b["params"][0] == h.as_str() => {
+                    (Some(status), Some(h))
+                        if b["params"][0] == h.as_str() && n.receipt_reads > n.receipt_late =>
+                    {
                         ok(receipt(status, ""))
                     }
                     _ if n.receipt_reads <= n.receipt_late => ok(Value::Null),
@@ -943,6 +948,14 @@ mod tests {
                 Some("queued"),
             ),
             ("old relay", job(t), 0, "0x1", true, Some("queued")),
+            (
+                "receipt behind",
+                open_job(t),
+                0,
+                "0x1",
+                false,
+                Some("queued"),
+            ),
             ("spent elsewhere", job(t), 1, "0x1", false, Some("consumed")),
             ("in time", job(now() + 600), 0, "0x1", false, None),
         ] {
@@ -950,10 +963,11 @@ mod tests {
                 balance: "0xde0b6b3a7640000",
                 mtx_nonce: nonce,
                 fill_lands: Some(lands),
+                receipt_late: if name == "receipt behind" { 12 } else { 0 },
                 no_pinned_reads,
                 ..Default::default()
             };
-            let (ended, got, sent) = recovered(payload, net, 2_500).await;
+            let (ended, got, sent) = recovered(payload, net, 5_000).await;
             assert_eq!(ended, want.is_some(), "{name}: {got:?}");
             let states: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
             assert_eq!(states, want.into_iter().collect::<Vec<_>>(), "{name}");
@@ -995,6 +1009,15 @@ mod tests {
             assert_eq!(of, states, "{got:?}");
             assert!(got[0].1.starts_with("GAP_FILL_WAITS"), "{got:?}");
             assert_eq!(sent.len(), sends, "{got:?}");
+            if let [first, second] = &sent[..] {
+                use alloy::consensus::Transaction;
+                let fee = |raw: &str| sent_tx(raw).max_fee_per_gas();
+                assert_eq!(
+                    fee(second),
+                    2 * fee(first),
+                    "signed anew at the current price"
+                );
+            }
         }
     }
 
