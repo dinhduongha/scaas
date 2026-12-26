@@ -5083,6 +5083,14 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
         };
         assert_eq!(&stored, kept, "{what}");
     }
+    // ZPX §6.1: a gateway that got the job meanwhile stays named
+    let read = pending(&base, "posted");
+    let mut now = read.clone();
+    now.posted = vec!["one".into()];
+    state::put(&t.sdk, &now).await.unwrap();
+    state::put_held(&t.sdk, &read, &read).await.unwrap();
+    let kept = state::row(&t.sdk, "posted").await.unwrap();
+    assert_eq!(kept.posted, ["one"], "a stale held copy");
 }
 
 /// Review E-10: a copy of a row read before a request was made never takes a later state back, whoever writes it.

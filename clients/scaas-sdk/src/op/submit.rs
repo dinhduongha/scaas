@@ -958,6 +958,10 @@ impl Op {
                             unhex(&row.calldata)?,
                         )?;
                         signed = Some(taken);
+                        // a new transaction, sent to no endpoint yet; an earlier one of this row may have been
+                        if row.raw.is_none() {
+                            row.state = "signed".into();
+                        }
                         row.raw = Some(hex(&raw));
                         row.tx_id = Some(id);
                         row.tx_nonce = Some(quote.tx_nonce);
@@ -967,6 +971,8 @@ impl Op {
                     }
                     _ => return Err(SdkError::Argument),
                 }
+                // what an earlier send met says nothing of this one, should it be cut
+                row.detail = format!("{:?}", InFlight::Signed);
                 // it ended meanwhile
                 if !state::put(&sdk, &row).await? {
                     return Err(SdkError::Argument);

@@ -196,6 +196,24 @@ impl Row {
             && self.lane_target() == o.lane_target()
     }
 
+    /// This stored row written over by `copy`, which may have been read before a post: a gateway that got the job has it, whatever the
+    /// copy says.
+    fn become_copy(&mut self, copy: &Row) {
+        let posted = std::mem::replace(self, copy.clone()).posted;
+        let new = posted.into_iter().filter(|s| !copy.posted.contains(s));
+        self.posted.extend(new);
+    }
+
+    /// Whether its own account's transaction can land no more: refused at its simulation and never sent, final and failed, or
+    /// replaced. One that was sent, or may have been, is not known to be gone by what an endpoint or a later simulation said.
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn self_relay_over(&self) -> bool {
+        match self.detail.as_str() {
+            "SimRefused" => self.state == "signed",
+            d => d == "TxFinalFailed" || d == "TxReplaced",
+        }
+    }
+
     /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
     fn unmoved(&self, now: &Row) -> bool {
         (&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)
@@ -536,11 +554,7 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
             Some(r) if r.state == "landed" && row.state != "landed" => return None,
             Some(r) => {
                 let sent = r.state == "sent" && row.state == "signed" && r.raw == row.raw;
-                let posted = std::mem::take(&mut r.posted);
-                *r = row.clone();
-                // a gateway that got the job has it, whatever a copy read before the post says
-                let new = posted.into_iter().filter(|s| !row.posted.contains(s));
-                r.posted.extend(new);
+                r.become_copy(row);
                 if sent {
                     r.state = "sent".into();
                 }
@@ -640,7 +654,7 @@ pub(crate) async fn put_held(sdk: &Sdk, row: &Row, read: &Row) -> Result<Held, S
     let done = among(sdk, row, |ops| {
         let now = ops.iter_mut().find(|r| r.op == row.op);
         gone = now.is_none();
-        *now.filter(|now| read.unmoved(now))? = row.clone();
+        now.filter(|now| read.unmoved(now))?.become_copy(row);
         Some(())
     });
     Ok(match done.await? {

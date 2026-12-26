@@ -1764,6 +1764,39 @@ async fn taxpay_failed_transaction_stays_in_flight() {
     assert!(s.landed(&id).await);
 }
 
+/// ZAP-0060 for a taxed payment: refused before it was sent from an own account it leaves its gateway free; once sent it does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_refused_self_relay_is_built_again() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let s = s.over(|c| c.gas = gas(rows())).await;
+    let r = s.ask("a", at);
+    let p = s.both(&r).await.unwrap();
+    let (payer, path) = s.own_account();
+    let op = s.sdk().op();
+    let q = op.quote(p.clone(), path).await.unwrap();
+    let from = crate::op::quote::payer_address(s.sdk(), &payer).unwrap();
+    let link = ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let needs = |n| std::mem::replace(&mut s.c().lock().unwrap().gas, n);
+    let own = needs(q.gas_limit * 2);
+    let id = op.submit_linked(p, q.clone(), link).await.unwrap();
+    for _ in 0..200 {
+        if state::row(s.sdk(), &id).await.unwrap().detail == "SimRefused" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    needs(own);
+    assert_eq!(code(s.both(&r).await), "Ok", "refused before it was sent");
+    op.resend(id, q).await.unwrap();
+    assert_eq!(s.c().lock().unwrap().sent.len(), 1);
+    let word = s.review(&r).await.unwrap().confirm;
+    assert_eq!(code(s.pay(&r, &word).await), "NoFreeRelayer", "sent");
+}
+
 /// OPL-0010, 2 (c): a note that another call spent, which its record shows, frees the payment: another note or the balance pays it.
 /// A balance's nonce spent does not: from the note too it is the same answer. Both the same once the row is pruned.
 #[tokio::test(flavor = "multi_thread")]
