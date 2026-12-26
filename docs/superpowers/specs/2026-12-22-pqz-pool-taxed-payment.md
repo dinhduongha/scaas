@@ -103,7 +103,7 @@ entry (§7), privacy (§8) and every layer the change reaches (§9).
 | PTX-0033 step 1, the fee-leg seats (R22) | unchanged for the tax account and the hidden-fee payee. **The payee is read here**, as the untaxed step B reads it (P11, [PPX-0042](#PPX-0042) step 6) |
 | PTX-0033 step 3, every key with a verified `R_REG` proof | unchanged, for the pool's four keys (there is no sender key), the builder's own check before it encrypts (`KEY_REGISTRATION_UNVERIFIED`) included ([PPX-0012](#PPX-0012), [PPX-0013](#PPX-0013), [PPX-0063](#PPX-0063)) |
 | PTX-0042, PTX-0044, the checked calls (R23, R26) | not used: the pool has no buyer signature and the entry takes no seller's signature. One path proves op 17 ([PPX-0030](#PPX-0030)) |
-| PTX-0043, the build read and a key authenticated before a seal (R24) | unchanged, with this route's assignments: the tax account of the seller, step A's recipient, and the auditor of the record's epoch. It is taken once, before step A, and kept with the pending operation; the link and step B are built from that record (PTX-0043's "once per payment", part 1's R31; [PPX-0013](#PPX-0013)) |
+| PTX-0043, the build read and a key authenticated before a seal (R24) | unchanged, with this route's assignments: the tax account of the seller, step A's recipient, and the auditor of the record's epoch. It is taken once, before step A, and kept with the pending operation; the link and step B are built from that record (PTX-0043's "once per payment", part 1's R31; [PPX-0013](#PPX-0013)); what the record and the payment's rows guarantee is [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010) |
 | PTX-0020 to PTX-0023, PTX-0030 to PTX-0032, the rest of PTX-0033, PTX-0035, PTX-0040 | route (1)'s own (`R_TX_TAX`, PQZL, `mtxConfidentialPayWithTax`); not used here but where a rule of this spec names one |
 
 *Tests:* `rule.json`'s layout row read by the pool prover (`pqz-stmt` `pool_tax_block_order`: the encoder's bytes
@@ -1069,7 +1069,7 @@ state these same types, and until they do this table is the reference:
 
 The payee is not an argument: it is the record's `recipient`. A field its form does not use is empty or 0, else
 `BadPayload`; an opening or `openingsHash` on the wrong token class is `PoolFieldForMode()`, as step B. Node JSON
-carries the same names in snake case (`tax_class`, `sealed_ref`, never `pay_ref`; no request field); a hex or packed form is `HEX_ARGS_REFUSED`. *Tests:* `PqzPoolTax.t.sol`
+carries the same names in Solidity's spelling, as PTX-0031 has it (`taxClass`, `sealedRef`, never `pay_ref`; no request field); a hex or packed form is `HEX_ARGS_REFUSED`. *Tests:* `PqzPoolTax.t.sol`
 `test_unusedField_refused` (one case per optional field and form); `test_openingsHash_bound`;
 `typed.json` and an ABI row pin the complete type string and the entry's calldata for one payment per form
 (a rate declared `uint256` gives another typehash and another selector, the negative row);

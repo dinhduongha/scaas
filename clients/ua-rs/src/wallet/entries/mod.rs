@@ -18,6 +18,7 @@ mod pqz;
 mod registry;
 mod router;
 mod token;
+mod unsigned;
 mod wallet;
 mod zether;
 
@@ -109,9 +110,14 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
     ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
     ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
-    // ZAP-0022, ZAP-0084: the ragequit's signed statement
     // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
     ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
+    // ZPX-0010: the taxed withdraw's credit and Σ link, arguments alone
+    ("ZetherPoolTaxCreditLeg", "G1 c,G1 cA,G1 dA,G1 v"),
+    ("ZetherPoolTaxCredit", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLeg net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("ZetherPoolTaxSigmaLeg", "G1 a2,G1 a3,G1 a4,G1 a6,uint256 zV,uint256 zT,uint256 zG"),
+    ("ZetherPoolTaxSigma", "G1 a1,G1 a5,ZetherPoolTaxSigmaLeg net,ZetherPoolTaxSigmaLeg tax,ZetherPoolTaxSigmaLeg relayFee,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZAP-0022, ZAP-0084: the ragequit's signed statement
     ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
     // ZAP-0019, ZAP-0061 (zether-pool L3 Task 4; the node's rows): the withdraws' fields, the auditor link and the credit, whose
     // hashes the pool facade builds from the bytes
@@ -119,6 +125,7 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolAuditorLink", "G1 cA,G1 dA,G1 cCp,G1 a1,G1 a2,G1 a3,uint256 zL,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
     ("ZetherPoolCredit", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW"),
+    ("ZetherPoolCreditSigma", "G1 a1,G1 a2,G1 a3,G1 a4,G1 a5,uint256 zW,uint256 zS,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -161,6 +168,7 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
+pub use unsigned::{unsigned_entry, unsigned_rows, UnsignedRow};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {

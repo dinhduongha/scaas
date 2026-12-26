@@ -6,7 +6,8 @@
 //!   holds the store, its generation and the slot (no secret bytes), `Y` and the UA. Every secret operation runs under the
 //!   store's read guard, so `lock()` revokes the handle (`KeyRevoked`, for good; spec §8.2).
 //! - **Commands** ([`COMMANDS`]): encrypt, the PoP, the auditor's proof of possession (`auditorPop`, set-auditor: over the
-//!   token's typed `AuditorConsent` of this key, built from `chainId`, `chainUid`, `token`, `epoch`), the owner and UA signatures, the shield calldata, the envelope, typed
+//!   token's typed `AuditorConsent` of this key, built from `chainId`, `chainUid`, `token`, `epoch`; `auditorListPop`, the same
+//!   over its `AuditorListConsent`, no epoch: ABS-0006, neither proof is the other's), the owner and UA signatures, the shield calldata, the envelope, typed
 //!   digests and named calls (zether-prover's `api`), and the **words commands** (zether-prover's `state`; ARCH-POS-0013, T14b):
 //!   `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`,
 //!   `recoverTransfer` (with the sender's openings `SENDER_S` / `SENDER_CP`), `openDisclosure` (the receiver's and the
@@ -50,7 +51,8 @@
 )]
 
 use crate::wallet::{
-    aead_open, aead_seal, bounded, hkdf_sha256, Alg, Error, Handle, KeyId, Result, SecretStore,
+    aead_open, aead_seal, bounded, hkdf_sha256, store_seal, Alg, Error, Handle, KeyId, Result,
+    SecretStore,
 };
 use base64ct::{Base64UrlUnpadded, Encoding};
 use rand_core::{CryptoRng, OsRng, RngCore};
@@ -59,6 +61,7 @@ use std::sync::Arc;
 use zeroize::Zeroizing;
 use zether_prover::curve::{decode_point, decode_scalar, encode_scalar, Bls12381};
 use zether_prover::keys::ZetherKey as ProverKey;
+use zether_prover::ZError;
 
 /// The conf key's and the viewing key's `<use>` (zether-prover `USE_CONF`, `USE_DISCLOSURE`).
 pub const USE_CONF: u32 = zether_prover::keys::USE_CONF;
@@ -147,6 +150,7 @@ pub const COMMANDS: &[&str] = &[
     "recoverTransfer",
     "openDisclosure",
     "pickDecoys",
+    "auditorListPop",
 ];
 
 /// The words commands: zether-prover's `state` (its allow-lists, `prepare` before the key, `run` with it).
@@ -237,6 +241,8 @@ fn allowed(cmd: &str, field: &str) -> bool {
         "pop" => field == "curve",
         // set-auditor (CTR-ZTH-0095): this key's proof of possession over the token's `AuditorConsent`, built from named fields
         "auditorPop" => has(&["curve", "chainId", "chainUid", "token", "epoch"]),
+        // ABS-0006: likewise over the token's `AuditorListConsent`, for `enrolAuditorKey`
+        "auditorListPop" => has(&["curve", "chainId", "chainUid", "token"]),
         "ownerAuth" => has(&["curve", "digest"]),
         "uaSig" => has(&["curve", "purpose", "digest"]),
         "envelope" | "uaEnvelope" => has(&["chainId", "chainUid", "token", "meta"]),
@@ -339,11 +345,21 @@ fn shape(field: &str, x: &Value) -> bool {
     }
 }
 
-/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. Public data only.
-#[derive(Clone, Debug, PartialEq)]
+/// A Zether command as the facade passes it on: its name and its fields, each on the command's allow-list. No secret of the key; its
+/// fields may hold a hidden amount.
+#[derive(Clone, PartialEq)]
 pub struct ZetherCmd {
     cmd: &'static str,
     v: Map<String, Value>,
+}
+
+/// Prints the command's name alone, as `PqzCmd`: its fields hold amounts.
+impl core::fmt::Debug for ZetherCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ZetherCmd {
@@ -433,6 +449,20 @@ pub(crate) fn derive(
     })
 }
 
+/// What the prover's `e` is to a caller: a fault of the device is never `Argument`, which is read as a refusal of the values.
+pub(crate) fn prover_error(e: ZError) -> Error {
+    match e {
+        ZError::Rng => Error::Rng,
+        ZError::Memory(_) | ZError::Generators(_) => Error::InternalFault,
+        _ => Error::Argument,
+    }
+}
+
+/// [`prover_error`] of an error text of the prover's JSON commands.
+pub(crate) fn run_error(e: String) -> Error {
+    zether_prover::device_fault(&e).map_or(Error::Argument, prover_error)
+}
+
 fn b64(b: &[u8]) -> String {
     Base64UrlUnpadded::encode_string(b)
 }
@@ -445,7 +475,21 @@ impl ZetherKey {
     }
 }
 
+const PAYMENT_TAG: &[u8] = b"scaas/zether/v1/payment-tag";
+
 impl ZetherKey {
+    /// A keyed tag of `data` by which this key's holder alone knows a payment of its own again: `r ‖ HMAC-SHA256(k, r ‖ data)`,
+    /// `k = HKDF-SHA256(x, salt empty, "scaas/zether/v1/payment-tag")`, `r` 16 fresh random bytes. To anyone else it is
+    /// random, and two tags of one payment show no tie.
+    pub fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48]> {
+        self.with_x(|x| store_seal::payment_tag(x, PAYMENT_TAG, data))
+    }
+
+    /// Whether `tag` is this key's [`Self::payment_tag`] of `data`.
+    pub fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool> {
+        self.with_x(|x| store_seal::is_payment_tag(x, PAYMENT_TAG, tag, data))
+    }
+
     pub fn coin(&self) -> u32 {
         self.coin
     }
@@ -462,6 +506,24 @@ impl ZetherKey {
     /// The UA of kind `zether-bls12381` (0x0141).
     pub fn ua(&self) -> [u8; 32] {
         self.ua
+    }
+
+    /// The Schnorr signature of this Zether UA's payment KEM record `key` under `PURPOSE_PAYMENT_KEM` (ZAP-0054; ZAP-0074's
+    /// payment-KEM row, "a Zether UA's Schnorr included"), once `shown` equals the record (ZAP-0075): `Argument`, nothing
+    /// signed, for a shown term that differs, a key of another UA or not this wallet's own key of `(ua, family, version)`,
+    /// as [`crate::wallet::UaKey::sign_payment_kem_record`]. The `uaSig` command, which shows a digest alone, refuses the
+    /// purpose.
+    pub fn sign_payment_kem_record(
+        &self,
+        key: &crate::wallet::PaymentKemKey,
+        shown: &crate::wallet::KemVersionShown,
+    ) -> Result<Vec<u8>> {
+        let d = crate::wallet::own_record_digest(&self.secret, self.ua, key, shown)?;
+        let m = zether_prover::schnorr::ua_message::<Bls12381>(
+            &crate::ua_portable::purpose_payment_kem(),
+            &d,
+        );
+        self.with_key(|k| zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(prover_error))
     }
 
     /// `f` over `x` under the store's read guard: `KeyRevoked` once the wallet was locked or freed.
@@ -504,7 +566,7 @@ impl ZetherKey {
             return self.with_key(|k| {
                 zether_prover::state::run(&p, k, rng)
                     .map(|o| o.to_string())
-                    .map_err(|_| Error::Argument)
+                    .map_err(run_error)
             });
         }
         #[cfg(feature = "vectors")]
@@ -516,7 +578,7 @@ impl ZetherKey {
         self.with_key(|k| {
             zether_prover::api::call_with_key(name, &v, k, rng)
                 .map(|o| o.to_string())
-                .map_err(|_| Error::Argument)
+                .map_err(run_error)
         })
     }
 

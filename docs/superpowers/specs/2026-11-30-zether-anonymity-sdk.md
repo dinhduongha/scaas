@@ -1,6 +1,6 @@
 # Zether anonymity: the SDK layer
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
+**Status:** partly BUILT on branch `zether-pool-l4-build` ([CLI-SDK-0039](../../clients/scaas-sdk.md#CLI-SDK-0039) says what); **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings,
 security, the privacy table (§12), the vectors, the node (§13) and the open questions. Rule ids and section numbers are
 the design's, unchanged. Zether ≠ PQZ.
@@ -33,13 +33,22 @@ else; a delivery record present or absent marks a deposit as a payment or a self
 dummy record at ≈ 2.7 M state gas, payload and its slot, a wallet option, not a rule).
 
 **Change (owner 2026-12-09).** (a) **Expiry:** the set of `validUntilBlock` offsets is a value of the SDK's
-configuration (`Limits`), not a constant of this spec; the SDK takes `validUntilBlock` from that set only. Its default
-is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
+configuration (`Limits`), not a constant of this spec; the SDK takes a withdraw's `validUntilBlock`, of either kind,
+from that set only. Its default is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
 withdraw and takes the amount the caller gives; it neither rounds nor splits, and the choice is the caller's.
 (c) **The dummy delivery record:** both deposit calls of ZAP-0077 take a named input the caller sets; when it is set
 on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule. The record is `ua-rs`'s to build
 (ZAP-0074's dummy delivery record: a real encapsulation to a key drawn and discarded, no marker; Codex L3L4 D-8,
 E-11), never bytes the SDK or its caller fills in.
+
+**Change (owner 2026-12-24).** The default set of `validUntilBlock` offsets is {256, 1024, 4096} blocks; a chain
+profile may override it.
+
+**Change (pre-merge review of L4, 2026-12-25; owner: no).** (a) **Which entries the set binds:** the two withdraws. Both
+deposits, the ragequit, the cooperative exit and the ASP root take the block their caller gives: each names its signer in
+clear, so a free value links nothing the entry does not show already. (b) **What the recipient warning compares:** the
+depositor's UA alone, on either kind of leg. The rule's other case, "a public account the depositor funded", is not
+detected (the SDK reads no history to find it); an app that knows the account says so itself.
 
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 
@@ -267,6 +276,54 @@ the scan ends by the reading layer's own refusal, `EndpointAllFailed`
 (7) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
 ZAP-0078) and (3)'s evidence records. What a dropped run opened is kept, uncommitted, until the whole is checked.
 
+**Change (pre-merge review of L4, 2026-12-25; owner: no, the owner may override): requests before trials, small runs.**
+BUILT on branch `zether-pool-l4-build`. (a) **Every request of a call is sent before anything is tried**
+([ZAP-0078](#ZAP-0078), "nor the time it sends them"): the runs, the final pass, under `NAMED_ASP` the window at the head,
+and a withdraw's roots at the head. The first decapsulation, match or read of a kept entry comes after the last answer, so
+the time between two requests tells nothing of what a run held. This replaces, for the Zether pool, (4)'s order (a run
+tried and then dropped) and (7)'s memory: the runs since the checkpoint are held in memory until the whole is read, about
+2 KB a delivery record. A first scan of a very large pool needs that memory; keeping the runs in the store until then is
+PLANNED. What stands of (4): no coverage of a version passes a page not tried under it. **One exception, a resend**
+(`zether_anon_resend_opening`; re-review ZL4-fix-2): before its requests it reads from the store the payment kept under the
+note its caller named, with the lines and the kept pages that find that payment (the note's label, the leaf at its position).
+They are the call's input. Its requests are a scan's, sent after those reads, and neither they nor their order depend on what
+the reads held; from its first request on, the call is a scan. (b) **A run is 512 leaves** with
+their records (it was 4,096, read one word after another: at a usual round trip an honest node could not answer one within a
+strict majority's 60 s).
+Within a run the reads go out 32 at a time, each group waited for whole, so their number and order are a function of the
+public state alone and never of how fast an answer came. A stated limit (re-review ZL4-fix-5): a run's requests follow its
+records, 5 for a public deposit's leaf and about 60 for a hidden one's (its entry is read in words), and the ragequits between
+two changes all fall into one run, 3 requests each, with no bound of their own. So a run of hidden deposits (about 2^15
+requests in about 2^10 round trips) or of many ragequits may need more than `rpc_read_timeout_ms` under `strict_majority`.
+The source then fails that run as (6) says: a wait of [ARCH-POS-0047](../../decisions/ARCH-POS-0047.md)'s kind, with no
+loss, no leak and no wrong value. (c) **An operation's state** (ZAP-0077 "When an operation ends"; re-review ZL4-fix-3,
+ZL4-fix-4, N-3) is told from every deposit and spend record since the operation's prepare, and for a withdraw every delivery
+record since it, read in runs of the same bound, each a read of its own. The first run starts at the positions the prepare
+read, each later one where the run before ended, 512 records of each list further or at that list's end: never at the ordinal
+of the operation's own nullifier, label or leaf, and no request is chosen by where its record lies. Nothing is matched
+before the last run is answered, and the records of every run are held until then: an operation whose record is not among
+those read so far is neither absent nor ended, and a withdraw's delivery record counts in whichever run it came, before its
+spend record's or after. Under
+`strict_majority` a result other than landed or still live rests on a read at `finalized`
+([CLI-RPC-0009](../../clients/scaas-rpc.md#CLI-RPC-0009)): that read starts at the prepare's positions again and uses no
+record read at the profile's block. A stated cost: every look reads all the records since the prepare again, so it grows with
+what the pool appended since. Tests: `a_look_asks_the_same_wherever_the_record_is`,
+`a_delivery_read_before_its_spend_is_kept`, `a_failed_withdraw_is_read_whole_at_the_finalized_block`. (d) **Progress.** (6)'s third cause of a failed source, three pins without progress, is what the Zether pool's reader
+does. [ARCH-POS-0047](../../decisions/ARCH-POS-0047.md) (owner 2026-12-23) says a long read judges no progress and stops
+after a budget of pins; it takes precedence, and the reader follows it once a read stopped at the budget can keep its runs
+for the next scan (PLANNED: today nothing is kept before the whole is checked, so a budget would refuse a long history for
+ever). Until then the difference is a source left early for the next one, a wait of ARCH-POS-0047's kind.
+(e) **The evidence kept** ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)'s "authenticated evidence",
+(3) above; re-review ZL4-fix-6). It is one chain over all the delivery records tried, in their order: for each record the
+keccak256 of the value before it, the record's ordinal, its leaf index and the keccak256 of its pointed-to bytes. The chain
+names no block, so the same records give the same values in whatever runs they are read. The sealed checkpoint keeps the
+chain's value after the last record and where each version's covered prefix ends: at most one value a version and one more,
+whatever the pool's length, and none per run. The checkpoint itself names its final block and the sources of its reads. A
+read holds every one of its runs to the kept values, as one chain from the kept value at its start (from none at position
+0), before any trial is skipped. At the first value that differs no version is covered past the last kept value that agreed,
+which may lie runs before the changed record: more trials are made again, none is skipped. Tests:
+`records_behind_the_checkpoint_come_in_runs`, `bytes_changed_in_an_earlier_run_are_tried_again`.
+
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
 call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of
 [CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009) included) is allowed on the user's explicit choice, after the
@@ -296,6 +353,11 @@ lands or each expires at its block bound (one nullifier, one counter: at most on
 still live. A relayer-bound entry is never sent as the same bytes to another gateway (the exception to ZAP-0078's write
 rule).
 
+**Status of "another relayer" (2026-12-25).** For a withdraw: BUILT (`zether_anon_withdraw_next`, `Op::revise`). For a hidden
+deposit: PLANNED. Today the caller makes a new `zether_anon_deposit_hidden` call with the next relayer: the build takes the
+same `sendCounter` and a fresh salt, so on chain at most one of the two lands and the other reads `consumed`; but it is an
+operation of its own, not an attempt of the first, and its review does not list the first as still live.
+
 <a id="ZAP-0060"></a>**ZAP-0060 — The 30-root window's liveness.** A withdraw lands only if at most 29 inserts happen between its root and its
 inclusion; 30 cheap pool operations (≈ 30 × 3.18 M regular [estimate from measured]; one zero-value note reused for
 ever, ≈ 96 M gas per expiry round) expire every proof in flight. **Honest load alone** (spec review E-7; ruling 10 not
@@ -319,7 +381,10 @@ goes** (Codex L3L4 E-9): it is another attempt of the same operation (ZAP-0059: 
 expires). The SDK builds an attempt only for a relayer of its list that holds no live job of this operation (what a
 gateway answers a post while it holds one is the node's rule,
 [ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090); fix re-read 6, Z-R29), the next such relayer of the list
-(ZAP-0059), bound to that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. With no such
+(ZAP-0059), bound to that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. An
+attempt sent from an own account holds its relayer only while its own transaction can still land: once that one
+was refused at its simulation and never sent, is final and failed, or was replaced, and the gateway was never
+given the job or holds none of it, the relayer is free again (review rows S-10, S-12; as built, `22c22bdef`, UNAUDITED). With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing, and `Op::revise` answers `NoFreeRelayer` with
 zero proofs and posts ([lifecycle §5](2026-12-08-confidential-op-lifecycle.md#5-calls-by-state); re-review 8, Z-25). **No attempt is
 proved ahead and held unsent** (the part of controller call 306 that stands, replacing 305; fix re-read 2 of
@@ -728,6 +793,84 @@ The fetch and the two checks above are one public call of the SDK, made by the a
 No `prepare` and no proving call fetches: without the loaded string they answer a named refusal with zero sends,
 and a readiness query says beforehand whether it is loaded. The source, the bound and the checks are those of the
 Change of 2026-12-09 (b), unchanged.
+
+**Change (pre-merge review of L4, 2026-12-25; owner: no, the owner may override): what "never in clear" covers, hidden
+sets, and what is not built.** (a) **Names that say nothing, one sealed index** (owner 2026-12-25; owner: yes; review S-3;
+BUILT on branch `zether-pool-l4-build`, UNAUDITED; it replaces "contents, not names", under which a plain store showed the
+names). What is kept is sealed, and on a plain `SecureStore` (one opened without a user profile) no item's name says
+anything: each item of a seed's main set is named by 32 random hex digits. Which item holds which record (the names made of
+public fields: a kind, a line's root and live position, a label, a version) and the checkpoints are one **index** per scope,
+a record that `ua-rs` seals under a type of its own
+([ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of 2026-12-25) with the spend handle of the wallet that
+opened the set, for an imported view handle's items too. The index holds its own item's name, its revision and the random id
+of its store. Beside it a **head**, sealed the same way, holds that id and the revision and hash of the last index. These two
+items alone are found without an index: `ua-rs` derives their names from the wallet's key and the scope, and they tell
+nothing without the seed. **The index in ranges.** The index's own record holds at most 4,096 names, the lowest in the
+names' order. The names above them rest in **ranges**: sealed items of their own, which the index lists by their item names.
+A range holds at most 4,096 names that follow one another in that order, and is sealed as the index is, by the same call and
+key, with its own random item name and the store's id inside. A range is written once. When a name of it is kept, kept again
+or removed, its names go to a new item under a new random name, written before the index that lists it, and the item it
+replaces is deleted after that index is in place: a stop between any two writes leaves the index before or the one after,
+whole. A range that passes 4,096 names is divided at its middle, and one left with no name is dropped. So a write of one
+name costs that name's item, its range, the index and the head, whatever the count of names, and a scope of at most 4,096
+names has no range. **What is refused.** An index that does not open, is another wallet's, scope's or store's, is older than
+its head, has no head or is missing beside one is `PoolIndexRefused` to every read and write: never used, and never read as
+empty (a store with neither is empty). So is an index one of whose ranges is missing, does not open, holds no name, or is
+not the item the index lists (an earlier item of that range, another range of the same index, another scope's or another
+wallet's, each put under the listed name): a range refused is the index refused, never an index of fewer names. A scan takes
+nothing from a refused index and writes the pool's again from the chain, every list from position 0 (the store's condition,
+cause (a) of "the reads below a checkpoint that remain" below); `zether_anon_dedications_confirm` begins the UA's again.
+**What a refused index loses** (a stated limit: no recovery from the store is built, and none is planned). The items it
+named and its ranges stay in the store, unread. A `SecureStore` has no call that lists its items (it gets, puts and deletes
+by name), an item's name is random, and but for the index, its head and its ranges a sealed item holds neither its item's
+name nor a revision: no item is found again, and a later one would not be told from an earlier one. So what the index named
+and neither the chain nor the seed gives is lost to the wallet with it. In a pool's scope: an imported replacement opening,
+an outgoing deposit's opening, the paid requests (with them an outgoing deposit's payee, and what a withdraw keeps with its
+operation for its next attempt), the `k` values issued, a pending `setPaymentRequest`. In the UA's scope: the dedication
+list, an owed step and a cosigner's role-2 attestations. In an imported view handle's scope: its imported openings and the
+`k` values it issued. This is the loss of a wallet restored from its seed alone, and no more: each of these is outside
+seed-only recovery already ("Kept" above; ZAP-0074, "A record is outside seed-only recovery"), a limit the owner accepted on
+2026-11-30 ([§17 Q5 = (c)](2026-11-30-zether-anonymity.md#17-open-questions-for-the-owner): a resent opening lives off
+chain, in the payee's vault, and a wallet restored from its seed alone does not have it). What differs from such a restore
+lies beside the index, not in it: `sdk.state` keeps its public rows, which a restore has not, so a main set's withdraw in
+flight keeps its row, while a further attempt of it, whose kept terms are gone, is refused. A hidden set has no item and no
+index outside its session (b). A profile keeps its HMAC naming and routes these names to its Zether tree by their form
+([CLI-UPR-0019](../../clients/scaas-sdk.md#pool-manifests)). **The count of names** (it replaces the fault stated here
+before: one index of at most 11 MiB held about 2 × 10^5 names and refused the write past it, against the Change of
+2026-12-14 (3)). ZAP-0074's 11 MiB bounds each sealed piece, the index's own record and each range, and no longer the count
+of names: nothing is evicted and nothing kept is lost. **The ceiling that is left** is the index's own record, which lists a
+range in 35 bytes: it meets its 11 MiB at about 3 × 10^5 ranges, some 6 × 10^8 names with the ranges half full [computed
+from the lengths], each name an item of the store beside it. A write past it is refused (`Argument`), a scan's commit
+included, with nothing lost; a second level of ranges is not built. The Change of 2026-12-14 (3) names no ceiling at all:
+this one is a bound of the form, stated and not ruled. **What a plain store still shows** to whoever reads the locked
+device: the number and the sizes of the items, among them the ranges, about one for each 2,048 to 4,096 names above the
+index's own, each of a size that follows the count of its names; to a reader who sees the store at two times, which items
+one write replaced together (a name's item, its range, the index and the head), so whether two writes fell in the same
+range, never which names; the kept pages, the ASP lists and the excluded labels, which are the pool's public words in clear,
+the same for every reader of that pool, so that this device reads this pool and how far; and `sdk.state`, which holds each
+pool operation's public row in clear: a main set's withdraw with its nullifier and change leaf, a ragequit with its
+nullifier, a deposit with its UA, label and leaf, an ASP post with its root and `seq`. So that reader learns which pool
+entries this device sent. A plain store put back whole, the head with it, is not told from itself; a profile's anchor tells
+it ([CLI-UPR-0028](../../clients/scaas-sdk.md#CLI-UPR-0028)). An app whose users must hide these from a reader of the device
+opens the pool over a profile. Tests: `names_on_a_plain_store_are_random`,
+`index_not_the_last_of_this_wallet_and_store_is_refused`, `refused_index_is_rebuilt_from_the_chain`; for the ranges
+`names_have_no_count_limit` (75,000 names kept by one commit and read by an SDK opened again; a name kept again in at most
+six writes and deletions; no piece of 2 MiB; no name in clear), `index_in_ranges_survives_a_stop_at_every_write`,
+`range_that_is_not_the_indexs_is_refused` (a range lost, changed, an earlier one, another of the same index, another
+scope's, another wallet's; the untouched one as control).
+(b) **Hidden sets** (BUILT on branch `zether-pool-l4-build`). A hidden set's withdraw, the one pool entry no key signs, has its row in the session: never
+written to `sdk.state`, no event, counted by `HiddenOpsAbandoned` and listed by the lock's own result when the seed or the
+set is locked (which lock returns the list: the SDK spec's
+[§6.5](2026-11-17-scaas-sdk.md#65-hidden-sets-fable-f24)). After the lock
+the SDK follows it no more, and an attempt already sent may still land. A deposit, an exit and an ASP root need a key reference, which names a seed's main
+set alone: `WalletLocked` for a hidden set's. (c) **Highest paid `k`.** The highest `k` a received
+note used is kept per version with the checkpoint, so a note a ragequit ended still counts ("a restore never issues a paid `k`
+again", [ZAP-0077](#ZAP-0077)). (d) **A line's spends** rest in records of a fixed count beside the line record, which holds their
+count and the hash of them all, so `linesDigest` answers for them. (e) **A stated exception to (iv)'s one read:** a kept head
+the chain contradicts is found in the matching, after the call's requests; the scan then rereads from position 0, and that
+reread is seen by the node (the limit of review T1 above). (f) **PLANNED:** the read of a dedication's point (the
+`UAPaymentKemSet` event) after a restore, absent until then; the recheck of an outgoing entry at a reread, which waits for a
+group UA's deposits (refused today, so no such entry is kept).
 
 **Change (controller 2026-12-23; owner: no, the owner may override): "once per release" is once per process.** The
 SDK holds the loaded reference string in memory for the process and writes no copy of it: a stored public file

@@ -22,7 +22,7 @@ pub enum Source {
 }
 
 /// One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewField {
@@ -30,6 +30,13 @@ pub struct ReviewField {
     pub value: String,
     pub display: String,
     pub source: Source,
+}
+
+/// Its name alone: the value may be a hidden amount, a reference or its salt, which no log line holds (CLI-SDK-0002).
+impl std::fmt::Debug for ReviewField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ReviewField({})", self.name)
+    }
 }
 
 /// A module's check builder: the chain's time and the canonical message give the `scaas-ua` check of what the user confirmed.
@@ -102,6 +109,30 @@ pub(crate) struct Typed {
     pub verdict: Option<Value>,
     /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
     pub quote: Option<super::quote::QuoteInputs>,
+    /// the gas rows a Zether pool entry may run (`confidential::pool_gas`), set by the operation that prepared it; without
+    /// them its quote finds no row (`GasUnquoted`). Unset on every other operation
+    pub gas_variants: std::sync::OnceLock<Vec<String>>,
+    /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
+    /// on every other operation
+    pub door: Option<super::pool_door::Door>,
+    /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
+    pub listing: Option<Vec<u32>>,
+    /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
+    pub pool: std::sync::OnceLock<super::row::PoolRow>,
+    /// what a payment is known again by ([`super::rebuild`])
+    pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
+    /// of a taxed payment: what `submit` checks and writes in one step with its row
+    pub paying: std::sync::OnceLock<super::state::Paying>,
+    /// the checked call of `ua-rs` that signs a pool entry, made at `submit` (OPL §4 step 6): its name and body; unset where
+    /// `signed` is the signature
+    #[cfg(feature = "zether-anon")]
+    pub signs: std::sync::OnceLock<(&'static str, zeroize::Zeroizing<Vec<u8>>)>,
+    /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
+    #[cfg(feature = "zether-anon")]
+    pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
+    /// the choice a pool withdraw seals into the store at `submit`; unset on every other
+    #[cfg(feature = "zether-anon")]
+    pub choice: std::sync::OnceLock<crate::confidential::pool_withdraw::Kept>,
 }
 
 impl Typed {
@@ -240,7 +271,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxOperatorTransfer", &["gov_router"]),
     ("mtxPause", &["gov_router"]),
     ("mtxPqzCancelVerifier", &["gov_router"]),
-    // CTR-GOV-0034: the router-and-stub floor rows (no SDK entry point yet, `surface::PLANNED`)
+    // CTR-GOV-0034: the router-and-stub floor rows of both pools' exclusions
     ("mtxPqzPoolExclude", &["gov_router"]),
     ("mtxPqzRevokeVerifier", &["gov_router"]),
     ("mtxPqzSetVerifier", &["gov_router"]),
@@ -309,28 +340,26 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxConfidentialTransfer", &["pqz"]),
     ("mtxConfidentialTransferCompact", &["pqz"]),
     ("mtxRollOverSigned", &["pqz"]),
-    // zether-pool L2 Task 17 (ZAP-0017): the Zether pool's public deposit, no SDK entry point yet (`surface::PLANNED`); its
-    // sdk_gas rows and the three below's are measured since Task 32; no reference row until the entry point (the pool's
-    // nonce is the depositor's, not an envelope lane: its fresh / used split is the entry point's call)
-    ("mtxPoolDepositPublic", &["zether"]),
-    // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
-    ("mtxPoolDepositHidden", &["zether"]),
-    // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
-    ("mtxPoolRagequit", &["zether"]),
-    // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
-    ("mtxPoolSetAspRoot", &["zether"]),
-    // zether-tax Z13 (ZTX-0020): Zether's taxed payment, no SDK entry point yet (`surface::PLANNED`)
-    ("mtxConfidentialPayWithTax", &["zether"]),
     // pqz-tax E2 (PTX-0030): the taxed confidential payment, its forms measured by plan task H2
     ("mtxConfidentialPayWithTax", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
 ];
 
-/// The pools' entries whose reference rows are keyed by variant (PQP-0118 "The row's key"), each a fresh lane's alone: a pool's
-/// nonce is no envelope lane. `confidential::pqz_pool::gas` picks the variant.
+/// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
+/// pool's, whose nonce is no envelope lane (`confidential::pqz_pool::gas` and `confidential::pool_gas` pick the variant), and
+/// the taxed payment from a Zether balance or from the pool (`confidential::zether_tax_fit`).
 #[cfg(test)] // the coverage test's
-pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[("mtxPoolDepositHidden", &["pqz"])];
+pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
+    ("mtxConfidentialPayWithTax", &["zether"]),
+    ("mtxPoolDepositPublic", &["zether"]),
+    ("mtxPoolDepositHidden", &["pqz", "zether"]),
+    ("mtxPoolPayWithTax", &["zether"]),
+    ("mtxPoolRagequit", &["zether"]),
+    ("mtxPoolSetAspRoot", &["zether"]),
+    ("mtxPoolWithdraw", &["zether"]),
+    ("mtxPoolWithdrawHidden", &["zether"]),
+];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
 /// `UnderlyingFeeOnTop` on the client's record before anything is read or built. Test-only, beside [`NOT_DEPOSIT`]: every
@@ -397,8 +426,11 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolDepositHidden",
     "mtxConfidentialPayWithTax",
     "mtxPoolDepositPublic",
+    "mtxPoolPayWithTax",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawHidden",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",
@@ -482,6 +514,20 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// The entry of a statement struct that no key signs (the pool's withdraws, ZAP-0084: their proof is the authority).
+pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
+    #[cfg(feature = "zether-anon")]
+    return scaas_ua::wallet::entries::unsigned_rows()
+        .into_iter()
+        .find(|r| r.name == name)
+        .map(|r| r.entry);
+    #[cfg(not(feature = "zether-anon"))]
+    {
+        let _ = name;
+        None
+    }
 }
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
@@ -584,14 +630,55 @@ pub(crate) struct Reads {
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
-    /// a confidential operation past its commitment point on this lane and nonce (OPL-0005): its struct and signed message
-    committed: Option<(String, Value)>,
+    door: Option<super::pool_door::Door>,
+    listing: Option<Vec<u32>>,
+    /// the confidential operations past their commitment point on this lane and nonce (OPL-0005): the attempts of one payment
+    committed: Vec<super::state::Row>,
 }
 
 impl Reads {
+    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]).
+    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    pub(crate) fn with_listing(mut self, gateways: Vec<u32>) -> Self {
+        self.listing = Some(gateways);
+        self
+    }
+
+    /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
+    #[cfg(feature = "zether-anon")]
+    pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
+        self.door = Some(door);
+        self
+    }
+
+    /// The chain's limits as [`Self::with_quote`] read them.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn limits(
+        &self,
+        sdk: &Sdk,
+        chain_profile: &crate::ChainProfile,
+    ) -> Result<super::quote::Limits, SdkError> {
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        Ok(q.limits(sdk, chain_profile))
+    }
+
     /// The lane's next nonce read (`None`: no lane was asked).
     pub(crate) fn nonce(&self) -> Option<U256> {
         self.nonce
+    }
+
+    /// The live operations that hold the lane's nonce.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn held(&self) -> &[super::state::Row] {
+        &self.committed
+    }
+
+    /// The lane's nonce taken as the operation's own: each that holds it is a refused attempt of the same payment
+    /// ([`super::rebuild::Earlier::opens`]), or the operation is only reviewed.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn opened(mut self) -> Self {
+        self.committed.clear();
+        self
     }
 
     /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]).
@@ -602,8 +689,16 @@ impl Reads {
         chain_profile: &crate::ChainProfile,
         f: &crate::tax::fit::TaxForm,
     ) -> Result<(), SdkError> {
-        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
-        q.tax_fits(sdk, chain_profile, f)
+        let l = self.limits(sdk, chain_profile)?;
+        let t = crate::tax::fit::Tables {
+            entry: crate::tax::fit::ENTRY,
+            rows: &chain_profile.gas,
+            opt_in: &chain_profile.gas_opt_in,
+            registry: chain_profile.registry.as_deref(),
+            tables: &sdk.gas_tables,
+            precompiled: &l.precompiled,
+        };
+        crate::tax::fit::fits(&t, f, l.regular, l.block)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -617,10 +712,12 @@ impl Reads {
         to: [u8; 20],
     ) -> Result<Self, SdkError> {
         // a decrypting operation proves anew, so it is never the committed one again: refused before it decrypts
-        if self.committed.is_some() {
+        if !self.committed.is_empty() {
             return Err(SdkError::LaneCommitted);
         }
-        let kind = super::quote::key_kind(sdk, signer, None).await?;
+        // `Signed`: an entry no key signs, its gas row a native sender's
+        let none = Some(super::gas::NATIVE_EVM);
+        let kind = super::quote::key_kind(sdk, signer, none).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
     }
@@ -693,13 +790,15 @@ impl Op {
         };
         let committed = match (lane, nonce) {
             (Some(l), Some(n)) => super::submit::committed(sdk, chain, l, n).await?,
-            _ => None,
+            _ => vec![],
         };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
             nonce,
             now,
             quote: None,
+            door: None,
+            listing: None,
             committed,
         })
     }
@@ -737,7 +836,7 @@ impl Op {
             lane = Some((from, batch, nonce));
         }
         let now = r.now;
-        let quote = r.quote;
+        let (quote, door, listing) = (r.quote, r.door, r.listing);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -745,14 +844,24 @@ impl Op {
         } else {
             d.name
         };
-        let td = scaas_typed_data(
-            primary,
-            Some(domain_name(d.kind)?),
-            &d.contract,
-            chain_id,
-            &uid,
-            &message,
-        )?;
+        let td = match unsigned_entry_of(d.name) {
+            #[cfg(feature = "zether-anon")]
+            Some(_) => scaas_ua::wallet::pool_statement_typed_data(
+                primary,
+                &d.contract,
+                chain_id,
+                &uid,
+                &message,
+            )?,
+            _ => scaas_typed_data(
+                primary,
+                Some(domain_name(d.kind)?),
+                &d.contract,
+                chain_id,
+                &uid,
+                &message,
+            )?,
+        };
         let canonical = td
             .to_value()
             .get("message")
@@ -760,12 +869,15 @@ impl Op {
             .ok_or(SdkError::Internal)?;
         // OPL-0005: the lane and nonce are a committed operation's; only its own retry (the same message, T13b ruling 7) and a
         // cancel (S3 §5) are built
-        if let Some((name, m)) = &r.committed {
-            let retry =
-                name == d.name && super::submit::retried(m) == super::submit::retried(&canonical);
-            if !retry && !d.name.contains("CancelNonce") {
-                return Err(SdkError::LaneCommitted);
-            }
+        let retry = |c: &super::state::Row| {
+            c.name == d.name
+                && super::submit::retried(&c.message) == super::submit::retried(&canonical)
+        };
+        if !r.committed.is_empty()
+            && !r.committed.iter().any(retry)
+            && !d.name.contains("CancelNonce")
+        {
+            return Err(SdkError::LaneCommitted);
         }
         let id = hex(&td.digest()?);
         let env = envelope(&canonical).cloned().unwrap_or_default();
@@ -863,6 +975,9 @@ impl Op {
         let entry = match d.ids {
             true if d.name == "UAMetaTransfer" => "mtxExecuteTransfer".to_string(),
             true => return Err(SdkError::Argument),
+            false if unsigned_entry_of(d.name).is_some() => {
+                unsigned_entry_of(d.name).unwrap_or_default().to_string()
+            }
             false => entry_rows()
                 .into_iter()
                 .find(|r| r.name == d.name && r.kinds.contains(&d.kind))
@@ -938,6 +1053,18 @@ impl Op {
                 fact,
                 verdict,
                 quote,
+                gas_variants: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                signs: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                keep: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                choice: std::sync::OnceLock::new(),
+                door,
+                listing,
+                pool: std::sync::OnceLock::new(),
+                attempt: std::sync::OnceLock::new(),
+                paying: std::sync::OnceLock::new(),
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

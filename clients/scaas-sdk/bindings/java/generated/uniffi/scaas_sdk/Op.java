@@ -281,6 +281,38 @@ public class Op implements AutoCloseable, OpInterface {
     }
 
   
+    /**
+     * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+     */
+    @Override
+    public void endPreview()  {
+            try {
+                
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+    UniffiHelpers.uniffiRustCall( (_allocator, _status) -> {
+        UniffiLib.uniffi_scaas_sdk_fn_method_op_end_preview(uniffiHandle,
+            _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    ;
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
     @Override
     public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op){
         return followImported(op, java.util.concurrent.ForkJoinPool.commonPool());

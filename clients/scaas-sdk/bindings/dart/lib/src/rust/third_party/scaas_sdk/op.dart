@@ -58,6 +58,11 @@ abstract class Op implements RustOpaqueInterface {
   /// it).
   Future<void> dropUnsent({required String op});
 
+  /// The holder's answer to a preview that is not sent (BCF-0006): cancelled, or refused by its `prepare`. An application
+  /// calls it after every `prepare` of a confidential operation that it does not submit, an error included: on wasm32 the
+  /// watch reads nothing from the start of such a `prepare` until this call or a `submit`. Nothing when no preview is open.
+  Future<void> endPreview();
+
   /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
   /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
@@ -185,8 +190,8 @@ abstract class Op implements RustOpaqueInterface {
   Future<int> resume();
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-  /// `InFlight { Imported }`. `Argument`: no such operation.
+  /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+  /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op});
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;

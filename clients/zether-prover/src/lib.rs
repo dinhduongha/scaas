@@ -57,6 +57,14 @@ pub(crate) fn secret_cat(parts: &[&[u8]]) -> zeroize::Zeroizing<Vec<u8>> {
     v
 }
 
+/// The fault of this device that `e` says, an error text of [`api`] or [`state`]; `None`: a refusal of the call's own values. A
+/// caller that takes a refusal for an answer about a record must not take this one so.
+pub fn device_fault(e: &str) -> Option<ZError> {
+    [ZError::Rng, ZError::Memory(elgamal::NO_MEMORY)]
+        .into_iter()
+        .find(|x| x.to_string() == e)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ZError {
     #[error("bad point: {0}")]
@@ -69,6 +77,9 @@ pub enum ZError {
     DecryptBound,
     #[error("bsgs: {0}")]
     Bsgs(&'static str),
+    /// The device has not the memory a table needs now: a fault of the device, never of the words read with it.
+    #[error("bsgs: {0}")]
+    Memory(&'static str),
     #[error("the OS random number generator failed")]
     Rng,
     #[error("witness out of range")]

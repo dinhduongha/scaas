@@ -163,7 +163,7 @@ fn merge(mut a: Value, b: Value) -> Value {
 fn every_zether_row_digest_equals_the_vector() {
     let v = vector();
     let ops = v["ops"].as_object().unwrap();
-    let (mut zether, mut other) = (0, vec![]);
+    let (mut zether, mut other, mut unbound) = (0, vec![], vec![]);
     for (op, row) in ops {
         let Some(dom) = row["domains"].get("zether") else {
             other.push(op.as_str());
@@ -186,7 +186,16 @@ fn every_zether_row_digest_equals_the_vector() {
             "{op} domainSeparator"
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
+        // the row as a relayer sends it: a non-zero unbound `relayer` and `feeRecipient`, the same digest
+        if let Some(u) = dom.get("unbound") {
+            let r = merge(req(row), json!({"op": op, "message": u["message"]}));
+            let out: Value =
+                serde_json::from_str(&call("typedDigest", &r.to_string()).unwrap()).unwrap();
+            assert_eq!(out["digest"], dom["digest"], "{op} unbound");
+            unbound.push(op.as_str());
+        }
     }
+    assert_eq!(unbound, ["UAZetherPayWithTax"]);
     assert_eq!(zether, 36, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot; zether-pool-tax P3: 33 -> 34, + ZetherPoolPayWithTaxCtx; zether-tax Z13: 34 -> 35, + UAZetherPayWithTax; ABS-0006: 35 -> 36, + AuditorListConsent");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();

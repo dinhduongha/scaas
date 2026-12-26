@@ -337,8 +337,8 @@ fn answers(out: &ScanOut, x: &Value, what: &str) {
 }
 
 /// `state.json`'s histories, page sets, `expect` handles and expected notes (review C-10).
-const SETS: usize = 28;
-const HANDLES: usize = 118;
+const SETS: usize = 30;
+const HANDLES: usize = 126;
 const NOTES: usize = 1061;
 
 /// Review C-10 (ZAP-0079): every page set of every history scanned whole by each handle its `expect` names (versions
@@ -368,7 +368,7 @@ fn every_page_set_answers_its_expect() {
             sets += 1;
         }
     }
-    assert_eq!((hs.len(), sets, handles, notes), (17, SETS, HANDLES, NOTES));
+    assert_eq!((hs.len(), sets, handles, notes), (19, SETS, HANDLES, NOTES));
 }
 
 /// Controller call 1 of C-10: `many_imports` read as the wrappers read it through the door (a run there is one page of
@@ -900,6 +900,7 @@ fn imported_entry_proves_without_the_record() {
         index: 0,
         from: &from,
         pages: &pages,
+        path: None,
         opening: NoteOpening::Kept {
             version: 1,
             entry: &kept[0],
@@ -1345,6 +1346,7 @@ fn scan_builds_each_versions_key_once() {
                     creator: false,
                     group: false,
                     pages: PoolPages { ..*pp },
+                    words: &[],
                     delivery_first: None,
                     delivery_count: None,
                     deposits: &[],

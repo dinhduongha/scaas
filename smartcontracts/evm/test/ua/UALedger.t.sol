@@ -330,6 +330,53 @@ contract UALedgerTest is UALedgerBase {
         }
     }
 
+    /// CTR-MTX-0017, CTR-MTX-0023: the token is no fee recipient at a computed fee of 0 either, on the typed path and on a
+    /// self-call, `FIXED` and `PERCENT`. Controls: another recipient lands; under `NONE` the field names nobody
+    /// (CTR-MTX-0005: never checked), so the token in it lands; a pool id is refused with a fee only (CTR-MTX-0023).
+    function test_feeRecipientTokenItself_feeZero() public {
+        _fund(uaP, 100);
+        _wrapFor(alice, 10_000);
+        vm.prank(alice);
+        wrp.transferToUA(uaP, 5_000);
+        uint32[3] memory modes = [RR | RF | FIX, RR | RF | PCT, RR];
+        bytes4 err = IERC20MetaTx.TransferToSelf.selector;
+        for (uint256 i; i < 3; ++i) {
+            bool named = i < 2;
+            assertEq(_xferTo(modes[i], address(tok)), named ? err : bytes4(0), "typed: the token");
+            assertEq(_xferTo(modes[i], bob), bytes4(0), "typed: control");
+            assertEq(_xferTo(modes[i], MetaTxLib.SHIELD_POOL), bytes4(0), "typed: a pool, no fee");
+            assertEq(_callTo(modes[i], address(wrp)), named ? err : bytes4(0), "self-call: the token");
+            assertEq(_callTo(modes[i], bob), bytes4(0), "self-call: control");
+        }
+    }
+
+    /// A transfer of 1 at fee 0 to `feeTo`: the refusal's selector, 0 when it lands.
+    function _xferTo(uint32 mode, address feeTo) private returns (bytes4) {
+        MetaTxLib.UAMetaTransfer memory t = _t(uaP, _pad(bob), 1);
+        (t.mode, t.feeRecipient) = (mode, feeTo);
+        IUARegistry.UASig memory auth = UACall.auth(t.from, _authT(address(tok), t));
+        vm.prank(RELAYER);
+        try tok.mtxExecuteTransfer(t, auth) {
+            return 0;
+        } catch (bytes memory r) {
+            return bytes4(r);
+        }
+    }
+
+    /// The same for an unwrap of 10 by `mtxExecute`.
+    function _callTo(uint32 mode, address feeTo) private returns (bytes4) {
+        bytes memory data = abi.encodeWithSignature("unwrap(address,uint256,address,uint256)", address(und), 10, bob, 0);
+        MetaTxLib.UAMetaTransaction memory m = _m(address(wrp), uaP, data);
+        (m.mode, m.feeRecipient) = (mode, feeTo);
+        IUARegistry.UASig memory auth = UACall.auth(m.from, _authM(address(wrp), m));
+        vm.prank(RELAYER);
+        try wrp.mtxExecute(m, auth) {
+            return 0;
+        } catch (bytes memory r) {
+            return bytes4(r);
+        }
+    }
+
     // ----- T-V3-3b: Zether receivers, UA_POOL, native cancel -----
 
     /// UA-6 U8 (CTR-UA-0030 (2)): the Zether UA (`zether-bls12381`) is a SIGNING UA: it receives by `transferToUA` and

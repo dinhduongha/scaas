@@ -42,8 +42,8 @@ forge, the suites that read the row (PqzStateGas, MtxSplitOverhead, PqzThreeKeys
 SDK_GAS_SEEN=true forge test {test/gas/*,test/pqchat/PqChatSdkGas}.t.sol | B | 0 | 78 passed, 0 failed
 gas-inputs.py --check, t13-pool.py --check, add-schedule.py --check, check-provisional-ids.py, scripts/bench/test_bench.py | B | 0 | ok
 # The hidden deposit's rows, which hold op 1's price, are part C.
-# clients/scaas-sdk/gas/gas-8037-table.json is not regenerated: against its own inputs it was stale before this branch (729 rows moved,
-# 11 absent; no CI step checks it), op 1 moves 36 of its rows.
+# clients/scaas-sdk/gas/gas-8037-table.json: stale at part B by the pins of earlier work; brought up to date by zether-l4-fix and
+# regenerated for op 1 in the merge of it (part D).
 #
 # test/vectors/sdk_gas/PqzToken.json: 64 keys, each + 827,992 (828,000 less the 8 gas by which GasBurner's last step ends differently)
 key | old | new
@@ -146,3 +146,7 @@ pqz_pool_mtxPoolDepositHidden_k4_precompile_mds_named_A1C0L1U1 | 5,041,845 | 5,8
 pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C0L0U1 | 5,041,845 | 5,869,837
 pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_all_A0C1L0U1 | 5,041,845 | 5,869,837
 pqz_pool_mtxPoolDepositHidden_k4_precompile_p2_named_A1C1L1U1 | 5,041,845 | 5,869,837
+#
+# Part D: the merge of zether-l4-fix (00d5c5078). No gas key was moved by both sides; every merged pin is its one mover's. The
+# reference table regenerated: no change. gas-8037-table.json regenerated: 65 rows, regular + 827,992 (61) or + 467,055 (4), the
+# transfer's and the hidden deposit's; no row's fit changes. No forge or cargo run on the merged tree here: CI's.

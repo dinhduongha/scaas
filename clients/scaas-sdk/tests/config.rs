@@ -58,6 +58,8 @@ fn chain_profile(key: &str) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: (!evm).then(|| scaas_sdk::FamilyParams::Near {
             genesis: bs58::encode(id).into_string(),
@@ -227,7 +229,7 @@ fn profile_codes_appended() {
         "HandoffMismatch",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
-    assert_eq!(&OWN_CODES[at + 1..], &new[..]);
+    assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);
     for (e, name) in [
         (
             scaas_sdk::Event::ProfileIndexMismatch,
@@ -560,4 +562,63 @@ async fn limits_are_digits_only() {
     }
     let r = Sdk::open(with("1000", &"9".repeat(78))).await.map(|_| ());
     assert_eq!(code(r), "Ok", "the control");
+}
+
+/// Zether anonymity L4 Task 1 (ZAP-0077's last column, round 2's two additions): each refusal the SDK owns answers from the
+/// one code table, once, spelled as the spec spells it; the three `scaas-ua` also raises (`AnonRequestForeign`,
+/// `AnonRequestUnverified`, `KemHashMismatch`) are shared codes, and `scaas-ua`'s error maps to the SDK's variant, never a
+/// second form `Ua(..)`; the reused codes stay.
+#[test]
+fn every_pool_refusal_has_one_code() {
+    const POOL: [&str; 17] = [
+        "KemKeyNotOwn",
+        "KemVersionDedicated",
+        "KemDedicationsUnconfirmed",
+        "AnonRequestForeign",
+        "AnonRequestNone",
+        "AnonRequestUnverified",
+        "KemHashMismatch",
+        "HandoffMismatch",
+        "AspListRefused",
+        "OpeningRefused",
+        "CustodyAttestationRefused",
+        "AnonTierRefused",
+        "RegistryReleaseUnsupported",
+        "ViewKeyCheckUnconfirmed",
+        "AnonRecipientKeyMismatch",
+        "NoFreeRelayer",
+        "PoolIndexRefused",
+    ];
+    for name in POOL.iter().chain(&[
+        "GasAboveTxCap",
+        "GasAboveBlockShare",
+        "GasFieldUnknown",
+        "Argument",
+    ]) {
+        assert_eq!(
+            OWN_CODES.iter().filter(|c| *c == name).count(),
+            1,
+            "{name} in the code table once"
+        );
+        let v = SdkError::own_variants()
+            .into_iter()
+            .find(|v| v.code() == *name)
+            .unwrap();
+        assert_eq!(v.to_string(), *name);
+    }
+    use scaas_ua::wallet::Error;
+    for (e, name) in [
+        (Error::AnonRequestForeign, "AnonRequestForeign"),
+        (Error::AnonRequestUnverified, "AnonRequestUnverified"),
+        (Error::KemHashMismatch, "KemHashMismatch"),
+    ] {
+        assert!(SHARED_CODES.contains(&name), "{name} shared");
+        let got = SdkError::from(e);
+        assert!(!matches!(got, SdkError::Ua(_)), "{name} answered as Ua(..)");
+        assert_eq!(got.code(), name);
+    }
+    assert!(
+        matches!(SdkError::from(Error::VaultOpen), SdkError::Ua(_)),
+        "control: an unshared code passes through"
+    );
 }

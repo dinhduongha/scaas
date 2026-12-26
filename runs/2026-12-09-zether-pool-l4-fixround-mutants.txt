@@ -1,0 +1,32 @@
+# The fix round of the Codex review of 2026-12-22: the mutants of its new security checks, about five a group; the lists' other mutants not run.
+# list | name | commit | outcome | test
+B | delivery-of-any-length | b6b0183db | killed | code_of_another_length_is_a_failed_read
+B | delivery-length-of-the-other-mode | b6b0183db | killed | code_of_another_length_is_a_failed_read
+B | pointed-code-unbounded | b6b0183db | killed | code_of_another_length_is_a_failed_read
+B | token-code-unbounded | b6b0183db | killed | code_of_another_length_is_a_failed_read
+B | leaves-in-one-run | b6b0183db | killed | history_above_one_read_is_read_in_runs
+D | part-landed-at-the-head | 0d666d31c | survived (the test could not fail; corrected in 9d8a8d656) | a_part_stored_meanwhile_is_landed
+B | block-replaced-under-the-pin | 9d8a8d656 | survived (the test could not fail; corrected in cc844661c) | another_block_at_the_pinned_number_is_a_failed_read
+B | leaves-below-not-compared | 9d8a8d656 | killed | head_root_is_not_shown
+B | older-block-not-compared | 9d8a8d656 | killed | newer_block_of_another_prefix_restarts_the_read
+C | evidence-not-compared | 9d8a8d656 | killed | changed_delivery_bytes_are_tried_again
+C | evidence-of-a-changed-prefix-kept | 9d8a8d656 | survived (equivalent: see the comment in list C) | changed_delivery_bytes_are_tried_again
+C | store-read-before-the-first-request | 9d8a8d656 | killed | first_request_leaves_before_any_line_is_read
+C | second-opening-over-a-mark-of-this-scan | 9d8a8d656 | killed | second_opening_at_a_stale_import_is_refused_in_the_same_scan
+C | kept-deposits-short-taken | 9d8a8d656 | killed | kept_pages_short_of_the_checkpoint_reread_from_zero
+D | part-landed-at-the-head | 9d8a8d656 | killed | a_part_stored_meanwhile_is_landed
+D | refusal-of-two-endpoints-taken-as-a-pass | 9d8a8d656 | killed | a_placeholder_refusal_is_agreed
+D | rotation-signature-sent | 9d8a8d656 | killed | a_kem_rotation_keeps_its_signature
+D | msig-registration-signatures-sent | 9d8a8d656 | killed | member_signatures_stay_until_the_confirmation
+D | inner-signatures-sent | 9d8a8d656 | killed | member_signatures_stay_until_the_confirmation
+E | version-0-shown-as-own | 9d8a8d656 | killed | recover_version_0_is_received
+E | recovered-line-prints-its-nullifier | 9d8a8d656 | killed | debug_leaves_the_live_nullifier_out
+B | block-replaced-under-the-pin | cc844661c | killed | another_block_at_the_pinned_number_is_a_failed_read
+B | later-runs-from-any-source | cc844661c | killed | one_agreeing_group_serves_every_run
+B | listed-key-taken-as-own | cc844661c | killed | version_of_another_seed_skipped
+F | cosign-count-unchecked | 0ec773231 | killed | cosigner_kem_pk_hash_word
+F | group-count-unchecked | 0ec773231 | killed | group_published_request_row
+F | custody-depositor-unchecked | 0ec773231 | killed | check_rebuilds_the_record_it_is_asked
+F | custody-chain-word-unchecked | 0ec773231 | killed | check_rebuilds_the_record_it_is_asked
+F | custody-unconfirmed-attests | 0ec773231 | killed | custody_attest_rows
+27 mutants, 26 killed (two after their test was corrected), 1 equivalent

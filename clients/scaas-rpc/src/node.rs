@@ -722,6 +722,9 @@ pub struct ZetherPoolFeeMin {
     pub withdraw_hidden: Option<u64>,
     #[serde(default, deserialize_with = "minimum")]
     pub deposit_hidden: Option<u64>,
+    /// the taxed payment's (ZPX-0015), in token **base** units, over its public and its hidden fee together
+    #[serde(default, deserialize_with = "minimum")]
+    pub pay_with_tax: Option<u128>,
 }
 
 /// A Zether pool token as one gateway announces it (ZAP-0089): what the intake applies when it answers, authenticated by
@@ -735,10 +738,17 @@ pub struct ZetherPoolToken {
     pub relayer: [u8; 32],
     pub fee_min: ZetherPoolFeeMin,
     pub fee0_entries: Vec<String>,
+    /// the Zether account a taxed payment's hidden fee is paid to there (ZPX-0015); `None`: the gateway names none, or 32 zero
+    /// bytes, and counts no hidden fee
+    #[serde(default, deserialize_with = "account_id")]
+    pub hidden_fee_ua: Option<[u8; 32]>,
 }
 
-/// A decimal string of a `uint64`.
-fn minimum<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+/// A decimal string of a `T`.
+fn minimum<'de, D: serde::Deserializer<'de>, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    T: std::str::FromStr<Err: std::fmt::Display>,
+{
     let s: String = serde::Deserialize::deserialize(d)?;
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
         return Err(serde::de::Error::custom("a minimum is a decimal string"));
@@ -746,17 +756,27 @@ fn minimum<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Err
     s.parse().map(Some).map_err(serde::de::Error::custom)
 }
 
+/// `0x` + 64 hex digits; all zero is none.
+fn account_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<[u8; 32]>, D::Error> {
+    Ok(Some(id32(d)?).filter(|id| *id != [0; 32]))
+}
+
 /// `0x` + 64 hex digits whose first 12 bytes are zero.
 fn native_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
+    let id = id32(d)?;
+    if id[..12] != [0; 12] {
+        return Err(serde::de::Error::custom("not a native id"));
+    }
+    Ok(id)
+}
+
+fn id32<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
     let v: Value = serde::Deserialize::deserialize(d)?;
     let h = v.as_str().filter(|_| is_hex(Some(&v), Some(64)));
     let h = h.ok_or_else(|| serde::de::Error::custom("not a 32-byte id"))?;
     let mut id = [0u8; 32];
     for (i, b) in id.iter_mut().enumerate() {
         *b = u8::from_str_radix(&h[2 + 2 * i..4 + 2 * i], 16).map_err(serde::de::Error::custom)?;
-    }
-    if id[..12] != [0; 12] {
-        return Err(serde::de::Error::custom("not a native id"));
     }
     Ok(id)
 }

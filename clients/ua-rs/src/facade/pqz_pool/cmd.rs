@@ -258,13 +258,13 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
         "poolSignGroupRequest",
         FREE,
         SIGNERS,
-        &["record", "registered", "shown", "by"],
+        &["record", "registered", "shown", "count", "by"],
     ),
     c(
         "poolCosignPaymentRequest",
         FREE,
         UA_KEY,
-        &["record", "registered", "shown"],
+        &["record", "registered", "shown", "count"],
     ),
     c(
         "poolSignPaymentKemRecord",
@@ -1973,9 +1973,9 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
                 request_record(f.v("record")?)?,
                 request_shown(f.v("shown")?)?,
             );
-            let registered = f.word("registered")?;
+            let (registered, count) = (f.word("registered")?, f.u32("count")?);
             deposit_sig_json(&with_record_signer(h.signers, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, by)
+                sign_group_request(&record, &registered, &shown, count, by)
             })?)
         }
         "poolCosignPaymentRequest" => {
@@ -1983,6 +1983,7 @@ pub fn pqz_pool_call(cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<S
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
+                f.u32("count")?,
             )?)})
         }
         "poolSignPaymentKemRecord" => {

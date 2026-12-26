@@ -57,7 +57,7 @@ TASKS["D2"] = [
         "kem-record-not-verified",
         [
             (
-                _READ,
+                "clients/ua-rs/src/facade/tax_read.rs",
                 ".map_err(|_| unverified)?;\n        kem_pk_check(r.kem_pk)",
                 ".or(Ok::<(), TaxRefusal>(()))?;\n        kem_pk_check(r.kem_pk)",
             )

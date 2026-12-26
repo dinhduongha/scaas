@@ -9,13 +9,16 @@
 //! the lane's nonce, the chain's time: [`Op::reads`]) precedes the facade's prove call; after it the operation is built
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
-use crate::op::{addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, Source};
+use crate::op::{
+    addr20, dec, evm, field, hex, rebuild, row, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
+};
 use crate::wallet::Envelope;
-use crate::SdkError;
+use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex, PoisonError};
+use zeroize::Zeroizing;
 
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 /// The purposes a Zether UA signs a SCaaS struct under (`sign_scaas`'s choices).
@@ -37,6 +40,18 @@ impl ZetherSigner {
     }
     pub(crate) fn ua(&self) -> [u8; 32] {
         self.key.ua()
+    }
+    /// `Y`, the registration's key data.
+    pub(crate) fn y(&self) -> Vec<u8> {
+        self.key.y()
+    }
+    /// The signature of this UA's own payment KEM record once `shown` equals it (`ZetherKey::sign_payment_kem_record`).
+    pub(crate) fn sign_payment_kem_record(
+        &self,
+        key: &scaas_ua::wallet::PaymentKemKey,
+        shown: &scaas_ua::wallet::KemVersionShown,
+    ) -> Result<Vec<u8>, SdkError> {
+        Ok(self.key.sign_payment_kem_record(key, shown)?)
     }
     /// The registration's key data (`Y`) and its portable PoP (`pop` v2 over the registration of no attributes), by the
     /// facade's `pop` (plan T13).
@@ -175,9 +190,53 @@ pub enum ZetherAuditorChoice {
     Omit,
 }
 
+/// Whose auditor a payment names on a token with an auditor list (ABS-0002, ABS-0012): what the assignments resolve for the
+/// sender or for the recipient at the build read, or one auditor of the list by its UA. On a token without a list each is the
+/// shared auditor. The multi-recipient form takes `Recipient` when its recipients share one auditor, else
+/// `AuditorNotAssigned`: [`super::Confidential::zether_payment_auditors`] says which recipients go together.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[serde(rename_all = "lowercase")]
+pub enum ZetherAuditorOf {
+    #[default]
+    Sender,
+    Recipient,
+    Listed {
+        ua: String,
+    },
+}
+
+/// What [`super::Confidential::zether_payment_auditors`] resolves: a payment from `from_ua` to `to_uas`, its two options as on
+/// [`ZetherTransfer`]. Public data, no key.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct ZetherPaymentAuditors {
+    pub chain: String,
+    pub token: String,
+    pub from_ua: String,
+    pub to_uas: Vec<String>,
+    pub auditor_of: Option<ZetherAuditorOf>,
+    pub auditor_check: u8,
+}
+
+/// One transfer to build: the auditor it names, how it was chosen (`sender:own`, `recipient:shared`, `listed`, …) and its
+/// recipients.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ZetherPaymentAuditor {
+    pub auditor_ua: String,
+    pub chosen: String,
+    pub to_uas: Vec<String>,
+}
+
+// CLI-SDK-0002: a log line never holds the amount, nor which legs are decoys and how many
+crate::text::name_only!(ZetherTransfer, ZetherLeg, ZetherTransferMulti);
+
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
 /// UA), the proof valid until block `valid_until_block`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTransfer {
@@ -197,6 +256,19 @@ pub struct ZetherTransfer {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
+    /// whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub auditor_of: Option<ZetherAuditorOf>,
+    /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+    #[cfg_attr(feature = "uniffi", uniffi(default = 0))]
+    #[serde(default)]
+    pub auditor_check: u8,
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub rebuilds: Option<String>,
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
@@ -241,7 +313,7 @@ pub struct ZetherUnshieldUnwrap {
 }
 
 /// One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherLeg {
@@ -254,7 +326,7 @@ pub struct ZetherLeg {
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTransferMulti {
@@ -275,6 +347,19 @@ pub struct ZetherTransferMulti {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub auditor: Option<ZetherAuditorChoice>,
+    /// whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub auditor_of: Option<ZetherAuditorOf>,
+    /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+    #[cfg_attr(feature = "uniffi", uniffi(default = 0))]
+    #[serde(default)]
+    pub auditor_check: u8,
+    /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+    /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub rebuilds: Option<String>,
 }
 
 /// The owner's roll-over (`ZetherRollOver`, its direct call `mtxRollOverSigned`; or with `relayed`, `UARollOverSigned`): every
@@ -353,12 +438,197 @@ struct Proof {
     bsgs: (Option<u32>, Option<u32>),
     /// a transfer's auditor choice (a burn: `None`, and the auditor key is never taken)
     auditor: Option<ZetherAuditorChoice>,
+    /// a transfer's auditor by name, its check flag, and the payment it builds again (a burn: the defaults)
+    of: ZetherAuditorOf,
+    check: u8,
+    rebuilds: Option<String>,
+}
+
+/// The payments of this module that name an auditor.
+const PAYMENTS: [&str; 3] = [
+    "UAZetherTransferSingle",
+    "UAZetherTransfer",
+    "UAZetherTransferCompact",
+];
+
+/// The parties whose auditor `named` compares, and the UA it looks up: what the build read asks of the list.
+fn asked(
+    of: &ZetherAuditorOf,
+    check: u8,
+    from: &[u8; 32],
+    to: &[[u8; 32]],
+) -> Result<read::Asked, SdkError> {
+    let mut parties = vec![];
+    if check == 1 || *of == ZetherAuditorOf::Sender {
+        parties.push(*from);
+    }
+    if check == 2 || *of == ZetherAuditorOf::Recipient {
+        parties.extend_from_slice(to);
+    }
+    let listed = match of {
+        ZetherAuditorOf::Listed { ua } => Some(w32(ua)?),
+        _ => None,
+    };
+    Ok(read::Asked { parties, listed })
+}
+
+/// The auditor a payment from `from` to `to` names, how it was chosen, checked as the contract checks `check` (ABS-0015):
+/// under 2 for each of `legs`, the decoys too. `AuditorNotListed`: the UA named itself is not on the list; `AuditorNotAssigned`:
+/// the recipients' auditors differ, or the flag would not pass; `Argument`: a flag above 2.
+pub(super) fn named<'a>(
+    a: &'a read::Auditors,
+    of: &ZetherAuditorOf,
+    check: u8,
+    from: &[u8; 32],
+    to: &[[u8; 32]],
+    legs: &[[u8; 32]],
+) -> Result<(&'a read::Auditor, &'static str), SdkError> {
+    use read::Level::{Group, Own, Shared};
+    let all = |n: &read::Auditor, of: &[[u8; 32]]| {
+        of.iter()
+            .try_fold(true, |ok, p| Ok::<_, SdkError>(ok && a.of(p)?.0.ua == n.ua))
+    };
+    let (n, chosen) = match of {
+        ZetherAuditorOf::Sender => {
+            let (n, l) = a.of(from)?;
+            let chosen = match l {
+                Shared => "sender:shared",
+                Group => "sender:group",
+                Own => "sender:own",
+            };
+            (n, chosen)
+        }
+        ZetherAuditorOf::Recipient => {
+            let (n, l) = a.of(to.first().ok_or(SdkError::Argument)?)?;
+            if !all(n, to)? {
+                return Err(SdkError::AuditorNotAssigned);
+            }
+            let chosen = match l {
+                Shared => "recipient:shared",
+                Group => "recipient:group",
+                Own => "recipient:own",
+            };
+            (n, chosen)
+        }
+        ZetherAuditorOf::Listed { ua } => {
+            let n = a.listed(&w32(ua)?).ok_or(SdkError::AuditorNotListed)?;
+            (n, "listed")
+        }
+    };
+    let holds = match check {
+        0 => true,
+        1 => all(n, &[*from])?,
+        2 => all(n, legs)?,
+        _ => return Err(SdkError::Argument),
+    };
+    if !holds {
+        return Err(SdkError::AuditorNotAssigned);
+    }
+    Ok((n, chosen))
+}
+
+/// What makes a payment this one (`row::Attempt`'s tag is over it): it owes each of `owed` its amount, before any tax and fee,
+/// under the payment id `id` on one lane and nonce: the chain UID, the token, the sender, the batch and the nonce.
+pub(super) fn payment_words(
+    (chain_uid, token, from, batch, nonce): (
+        &str,
+        &[u8; 20],
+        &[u8; 32],
+        alloy::primitives::U256,
+        alloy::primitives::U256,
+    ),
+    mut owed: Vec<Leg>,
+    id: Value,
+) -> Result<Zeroizing<Vec<u8>>, SdkError> {
+    owed.sort_unstable();
+    let owed: Vec<_> = owed.iter().map(|(u, a)| (hex(u), a)).collect();
+    let all = (
+        chain_uid.to_ascii_lowercase(),
+        hex(token),
+        hex(from),
+        batch.to_string(),
+        nonce.to_string(),
+        owed,
+        id,
+    );
+    super::json_bytes(&all)
+}
+
+/// `reads` with the nonce that the refused attempts of the payment `what` hold taken as its own, and their ids; as they were
+/// where another payment holds it. `LaneCommitted`: another operation does. `holds`: the wallet's own
+/// verifier accepts the proof of a row the token refused for it.
+pub(super) async fn reopened(
+    sdk: &Arc<Sdk>,
+    e: &rebuild::Earlier,
+    key: &ZetherKey,
+    reads: Reads,
+    what: &[u8],
+    holds: impl Fn(&crate::op::state::Row) -> bool,
+) -> Result<(Reads, Vec<String>), SdkError> {
+    e.unspent(sdk, reads.nonce().ok_or(SdkError::Internal)?)
+        .await?;
+    let same = |tag: &str| Ok(key.is_payment_tag(&unhex(tag)?, what)?);
+    Ok(match e.opens(reads.held(), same, holds)? {
+        Some(beside) if !e.alone(sdk, &beside).await? => return Err(SdkError::LaneCommitted),
+        Some(beside) => (reads.opened(), beside),
+        None => (reads, vec![]),
+    })
+}
+
+/// The attempt that `prepared` is of the payment of `tag`: the next of `e`'s, or a first one.
+pub(super) fn attempt(
+    e: Option<&rebuild::Earlier>,
+    prepared: &Prepared,
+    tag: String,
+    beside: Vec<String>,
+) -> rebuild::Opened {
+    match e {
+        Some(e) => e.next(tag, beside),
+        None => rebuild::Opened {
+            attempt: row::Attempt {
+                group: prepared.id(),
+                tag,
+            },
+            beside: None,
+        },
+    }
+}
+
+/// The envelope `e` of a payment from `ua` on the lane and nonce given, as the facade names its fields, and the word that
+/// binds a proof to it. `at`: the chain id, the chain UID and the token.
+pub(super) async fn binding(
+    sdk: &Sdk,
+    (seed, account): (&str, u32),
+    at_token: &(u64, String, String),
+    ua: &[u8; 32],
+    (batch, nonce): (alloy::primitives::U256, alloy::primitives::U256),
+    e: &Envelope,
+) -> Result<(Value, [u8; 32]), SdkError> {
+    // canonical (an unbound relayer / fee recipient is 0, `MetaTxLib.canon`): what the binding is taken over
+    let bound = |bit: u32, a: &Option<String>| {
+        if e.mode & bit != 0 {
+            a.clone().unwrap_or_else(|| ZERO20.into())
+        } else {
+            ZERO20.into()
+        }
+    };
+    let (relayer, fee_recipient) = (bound(1, &e.relayer), bound(2, &e.fee_recipient));
+    let env = json!({"from": hex(ua), "batch": batch.to_string(), "nonce": nonce.to_string(),
+        "validUntil": e.valid_until.to_string(), "mode": e.mode, "relayer": relayer, "fee": e.fee,
+        "feeRecipient": fee_recipient});
+    let mut meta = env.clone();
+    set(&mut meta, "batch", json!(hex(&batch.to_be_bytes::<32>())))?;
+    let (chain_id, chain_uid, token) = at_token;
+    let req = json!({"chainId": chain_id, "chainUid": chain_uid, "token": token, "meta": meta});
+    let b = call(sdk, handle(sdk, seed, account)?, "uaEnvelope", req).await?;
+    let word = at(&b, &["binding"])?.as_str().ok_or(SdkError::Internal)?;
+    Ok((env, w32(word)?))
 }
 
 /// Whether a transfer on a token of `auditorMode` `mode` (0 NONE, 1 FULL, 2 OPTIONAL) with auditor key `y_aud` carries the
 /// auditor's copies (CTR-ZTH-0042, CTR-ZTH-0049; core-l0 CZT-7): the choice `given`, else the mode's. `Argument`: `Omit` on FULL,
 /// `Include` on NONE, an auditor-carrying mode without a key, an unknown mode.
-fn auditor_on(
+pub(super) fn auditor_on(
     mode: u8,
     y_aud: Option<&[u8]>,
     given: Option<ZetherAuditorChoice>,
@@ -499,6 +769,9 @@ impl super::Confidential {
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
             auditor: r.auditor,
+            of: r.auditor_of.unwrap_or_default(),
+            check: r.auditor_check,
+            rebuilds: r.rebuilds,
         })
         .await
     }
@@ -531,6 +804,9 @@ impl super::Confidential {
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
             auditor: None,
+            of: ZetherAuditorOf::Sender,
+            check: 0,
+            rebuilds: None,
         })
         .await
     }
@@ -570,6 +846,9 @@ impl super::Confidential {
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
             auditor: None,
+            of: ZetherAuditorOf::Sender,
+            check: 0,
+            rebuilds: None,
         })
         .await
     }
@@ -589,6 +868,55 @@ impl super::Confidential {
         r: ZetherTransferMulti,
     ) -> Result<Arc<Prepared>, SdkError> {
         self.multi("UAZetherTransferCompact", r).await
+    }
+
+    /// The auditor a payment would name and how it is chosen, to show before it is proven (ABS-0012): one row for each transfer
+    /// to build, so with `Recipient` one per auditor its recipients resolve to. Reads public words at the final block under the
+    /// rule for a read that feeds a decryption; no key. Empty on a token without an auditor. `AuditorNotListed`,
+    /// `AuditorNotAssigned` as the payment itself; `Argument`: no recipient, a flag above 2; `TokenUncatalogued`.
+    pub async fn zether_payment_auditors(
+        &self,
+        r: ZetherPaymentAuditors,
+    ) -> Result<Vec<ZetherPaymentAuditor>, SdkError> {
+        let from = w32(&r.from_ua)?;
+        let to = r
+            .to_uas
+            .iter()
+            .map(|u| w32(u))
+            .collect::<Result<Vec<_>, _>>()?;
+        let of = r.auditor_of.unwrap_or_default();
+        if to.is_empty() || r.auditor_check > 2 {
+            return Err(SdkError::Argument);
+        }
+        let ask = asked(&of, r.auditor_check, &from, &to)?;
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let s = read::candidates(&sdk, &r.chain, &r.token, 0, &ask, false).await?;
+                let mut out: Vec<ZetherPaymentAuditor> = vec![];
+                if s.auditor_mode == 0 {
+                    return Ok(out);
+                }
+                let one = if of == ZetherAuditorOf::Recipient {
+                    1
+                } else {
+                    to.len()
+                };
+                for part in to.chunks(one) {
+                    let (a, how) = named(&s.auditors, &of, r.auditor_check, &from, part, part)?;
+                    let (ua, uas) = (hex(&a.ua), part.iter().map(|u| hex(u)));
+                    match out.iter_mut().find(|x| x.auditor_ua == ua) {
+                        Some(x) => x.to_uas.extend(uas),
+                        None => out.push(ZetherPaymentAuditor {
+                            auditor_ua: ua,
+                            chosen: how.into(),
+                            to_uas: uas.collect(),
+                        }),
+                    }
+                }
+                Ok(out)
+            })
+            .await
     }
 
     async fn multi(
@@ -656,6 +984,9 @@ impl super::Confidential {
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
             auditor: r.auditor,
+            of: r.auditor_of.unwrap_or_default(),
+            check: r.auditor_check,
+            rebuilds: r.rebuilds,
         })
         .await
     }
@@ -823,6 +1154,7 @@ impl super::Confidential {
     }
 
     async fn proved(&self, mut p: Proof) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -830,11 +1162,28 @@ impl super::Confidential {
                 let (y, ua) = (key.1.y(), key.1.ua());
                 let (chain_profile, chain_id, _) = evm(&sdk, &p.chain)?;
                 let t = addr20(&p.token.to_ascii_lowercase())?;
+                let batch = dec(&json!(p.batch))?;
+                if p.check > 2 {
+                    return Err(SdkError::Argument);
+                }
+                // ABS-0007: a payment built again is built on its own nonce; its row says which
+                let earlier = match &p.rebuilds {
+                    Some(op) => {
+                        Some(rebuild::earlier(&sdk, op, &p.chain, &t, &ua, batch, &PAYMENTS).await?)
+                    }
+                    None => None,
+                };
+                let burn = p.cmd == "proveBurn";
+                // the real recipients: whose auditor `Recipient` means
+                let real: Vec<[u8; 32]> = match &p.multi {
+                    Some((legs, _)) => legs.iter().map(|l| l.0).collect(),
+                    None => p.others.clone(),
+                };
                 // core-l0 cx F-3: the decoys are drawn against the auditor `read::candidates` saw; when `read::zether`'s words
                 // (a later final block) show another auditor, the draw is taken again against it, once; a second change is
                 // `PreparedStale`
                 let mut tries = 0;
-                let (amounts, r) = loop {
+                let (amounts, r, auditor) = loop {
                     let mut others = p.others.clone();
                     let mut amounts = vec![];
                     let mut drawn_aud = None;
@@ -845,34 +1194,75 @@ impl super::Confidential {
                         exclude.extend(legs.iter().map(|l| hex(&l.0)));
                         // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
                         let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
-                        let s = read::candidates(&sdk, &p.chain, &p.token, want).await?;
-                        // CZT-8: a transfer carrying the auditor's copies never takes the auditor as a decoy (the prover's
-                        // `AuditorKeyAsParty`)
+                        let ask = asked(&p.of, p.check, &ua, &real)?;
+                        let mut s =
+                            read::candidates(&sdk, &p.chain, &p.token, want, &ask, p.check == 2)
+                                .await?;
+                        // CZT-8: a transfer carrying the auditor's copies never takes the auditor it names as a decoy (the
+                        // prover's `AuditorKeyAsParty`); under flag 2 a decoy is one of the same auditor (ABS-0015: the token
+                        // checks every leg's recipient)
+                        let mut drawn = None;
                         if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
-                            let y = s.y_aud.as_deref().ok_or(SdkError::Internal)?;
-                            exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));
+                            let n = named(&s.auditors, &p.of, p.check, &ua, &real, &real)?.0.ua;
+                            if p.check == 2 {
+                                s.list
+                                    .retain(|u| s.auditors.of(u).is_ok_and(|a| a.0.ua == n));
+                            }
+                            exclude.push(hex(&n));
+                            drawn = Some(n);
                         }
                         let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
-                        let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
-                        let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
+                        let req =
+                            json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
+                        let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
+                            .await?;
                         let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
                         for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
                             all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
                         }
                         let n = all.len();
                         let req = json!({"candidates": all, "exclude": [], "count": n});
-                        let order = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
-                        for x in at(&order, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
+                        let order =
+                            call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req)
+                                .await?;
+                        for x in at(&order, &["decoys"])?
+                            .as_array()
+                            .ok_or(SdkError::Internal)?
+                        {
                             let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
-                            amounts.push(legs.iter().find(|l| l.0 == u).map_or("0".to_string(), |l| l.1.clone()));
+                            amounts.push(
+                                legs.iter()
+                                    .find(|l| l.0 == u)
+                                    .map_or("0".to_string(), |l| l.1.clone()),
+                            );
                             others.push(u);
                         }
-                        drawn_aud = Some((s.auditor_mode, s.y_aud.clone()));
+                        drawn_aud = Some((s.auditor_mode, drawn));
                     }
                     // the words first (§9.4); every check of them runs before anything else is read
-                    let r = read::zether(&sdk, &p.chain, &p.token, Some(&y), ua, &others).await?;
-                    if drawn_aud.is_none_or(|a| a == (r.auditor_mode, r.y_aud.clone())) {
-                        break (amounts, r);
+                    let ask = if burn {
+                        read::Asked::default()
+                    } else {
+                        asked(&p.of, p.check, &ua, &others)?
+                    };
+                    let r =
+                        read::zether_asked(&sdk, &p.chain, &p.token, Some(&y), ua, &others, ask)
+                            .await?;
+                    // CZT-7: the auditor key for a transfer only, by the resolved choice (a burn's `proveBurn` takes none)
+                    let auditor =
+                        match !burn && auditor_on(r.auditor_mode, r.y_aud.as_deref(), p.auditor)? {
+                            true => Some(
+                                named(&r.auditors, &p.of, p.check, &ua, &real, &others)
+                                    .map(|(a, how)| (a.clone(), how)),
+                            ),
+                            false => None,
+                        };
+                    let now = auditor
+                        .as_ref()
+                        .and_then(|a| a.as_ref().ok())
+                        .map(|a| a.0.ua);
+                    if drawn_aud.is_none_or(|a| a == (r.auditor_mode, now)) {
+                        break (amounts, r, auditor.transpose()?);
                     }
                     tries += 1;
                     if tries > 1 {
@@ -883,21 +1273,31 @@ impl super::Confidential {
                 if p.cmd == "proveTransfer" && r.disclosure_mode == 1 {
                     return Err(SdkError::Argument);
                 }
-                // CZT-7: the auditor key for a transfer only, by the resolved choice (a burn's `proveBurn` takes none)
-                let y_aud = if p.cmd == "proveBurn" {
-                    None
-                } else {
-                    let on = auditor_on(r.auditor_mode, r.y_aud.as_deref(), p.auditor)?;
-                    let v = if on { "include" } else { "omit" };
-                    p.review.push(field("auditor", v, v, Source::Derived));
-                    if on {
-                        Some(r.y_aud.as_deref().ok_or(SdkError::Internal)?)
-                    } else {
-                        None
+                // ABS-0001: a payment names the auditor of its copy, 0 without one and then no option of it
+                if auditor.is_none() && (p.check != 0 || p.of != ZetherAuditorOf::Sender) {
+                    return Err(SdkError::Argument);
+                }
+                let auditor_ua = hex(&auditor.as_ref().map_or([0; 32], |a| a.0.ua));
+                if !burn {
+                    let mut show =
+                        |name: &str, v: &str| p.review.push(field(name, v, v, Source::Derived));
+                    show(
+                        "auditor",
+                        if auditor.is_some() { "include" } else { "omit" },
+                    );
+                    if let Some((_, how)) = &auditor {
+                        show("auditor.ua", &auditor_ua);
+                        show("auditor.chosen", how);
+                        show("auditor.check", &p.check.to_string());
                     }
-                };
+                    // the auditor changed since the payment refused before (ABS-0007): shown before it is signed again
+                    if let Some(was) = earlier.as_ref().and_then(|e| e.auditor_ua.as_ref()) {
+                        if *was != auditor_ua {
+                            show("auditor.was", was);
+                        }
+                    }
+                }
                 let e = &p.envelope;
-                let batch = dec(&json!(p.batch))?;
                 // the read half last (CLI-SDK-0010's order, core-l0 T5a): the nonce and the chain's time, before the facade
                 // proves; after it the operation is built offline
                 let signer = KeyRef::Ua {
@@ -906,51 +1306,71 @@ impl super::Confidential {
                     account: p.account,
                     index: 0,
                 };
-                let reads = Op::reads(&sdk, &p.chain, "zether", &signer, Some((t, &ua, batch, None))).await?
-                    .with_quote(&sdk, &p.chain, &signer, t)
-                    .await?;
+                let reads = Op::reads(
+                    &sdk,
+                    &p.chain,
+                    "zether",
+                    &signer,
+                    Some((t, &ua, batch, None)),
+                )
+                .await?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
-                // canonical (an unbound relayer / fee recipient is 0, `MetaTxLib.canon`): what the binding is taken over
-                let bound = |bit: u32, a: &Option<String>| {
-                    if e.mode & bit != 0 {
-                        a.clone().unwrap_or_else(|| ZERO20.into())
-                    } else {
-                        ZERO20.into()
+                // whom this payment owes what, on this nonce (a burn is never built again)
+                let owed: Vec<Leg> = match (&p.multi, p.fields.get("amount")) {
+                    (Some((legs, _)), _) => legs.clone(),
+                    (None, Some(Value::String(a))) => {
+                        p.others.iter().map(|u| (*u, a.clone())).collect()
                     }
+                    _ => return Err(SdkError::Internal),
                 };
-                let (relayer, fee_recipient) = (bound(1, &e.relayer), bound(2, &e.fee_recipient));
-                let env = json!({"from": hex(&ua), "batch": batch.to_string(), "nonce": nonce.to_string(),
-                    "validUntil": e.valid_until.to_string(), "mode": e.mode, "relayer": relayer, "fee": e.fee,
-                    "feeRecipient": fee_recipient});
-                let loc = json!({"chainId": chain_id, "chainUid": chain_profile.chain_uid.to_ascii_lowercase(), "token": hex(&t)});
-                let mut meta = env.clone();
-                set(&mut meta, "batch", json!(hex(&batch.to_be_bytes::<32>())))?;
-                let mut req = loc.clone();
-                set(&mut req, "meta", meta)?;
-                let b = call(&sdk, handle(&sdk, &p.seed, p.account)?, "uaEnvelope", req).await?;
+                let lane = (chain_profile.chain_uid.as_str(), &t, &ua, batch, nonce);
+                let what = payment_words(lane, owed, Value::Null)?;
+                let tag = hex(&key.1.payment_tag(&what)?);
+                let (reads, beside) = match &earlier {
+                    Some(e) => reopened(&sdk, e, &key.1, reads, &what, |_| false).await?,
+                    None => (reads, vec![]),
+                };
+                let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
+                let at_token = (
+                    chain_id,
+                    chain_profile.chain_uid.to_ascii_lowercase(),
+                    hex(&t),
+                );
+                let (env, bound) = binding(
+                    &sdk,
+                    (&p.seed, p.account),
+                    &at_token,
+                    &ua,
+                    (batch, nonce),
+                    e,
+                )
+                .await?;
+                let loc =
+                    json!({"chainId": at_token.0, "chainUid": at_token.1, "token": at_token.2});
                 let mut prove = r.words;
                 let o = prove.as_object_mut().ok_or(SdkError::Internal)?;
                 o.extend(p.fields);
-                o.insert("envelopeBinding".into(), at(&b, &["binding"])?.clone());
+                o.insert("envelopeBinding".into(), json!(hex(&bound)));
                 o.insert("validUntilBlock".into(), json!(p.valid_until_block));
                 if p.multi.is_some() {
                     let legs: Vec<Value> =
-                        r.ys.iter().zip(&amounts).map(|(y, a)| json!({"yTo": hex(y), "amount": a})).collect();
+                        r.ys.iter()
+                            .zip(&amounts)
+                            .map(|(y, a)| json!({"yTo": hex(y), "amount": a}))
+                            .collect();
                     o.insert("recipients".into(), json!(legs));
                     let compact = p.name == "UAZetherTransferCompact" || r.disclosure_mode == 1;
-                    o.insert("mode".into(), json!(if compact { "compact" } else { "bundle" }));
+                    o.insert(
+                        "mode".into(),
+                        json!(if compact { "compact" } else { "bundle" }),
+                    );
                 } else if let Some(y) = r.ys.first() {
                     o.insert("yTo".into(), json!(hex(y)));
                 }
-                // ABS-0001: a payment names the auditor of its copy, 0 without one; the shared auditor, no check
-                let auditor_ua = match y_aud {
-                    Some(a) => scaas_ua::derive_ua(ZETHER_KIND, a, false).map_err(|_| SdkError::Argument)?,
-                    None => [0u8; 32],
-                };
-                if let Some(a) = y_aud {
-                    o.insert("yAud".into(), json!(hex(a)));
-                    o.insert("auditorUA".into(), json!(hex(&auditor_ua)));
-                    o.insert("auditorCheck".into(), json!(0));
+                if let Some((a, _)) = &auditor {
+                    o.insert("yAud".into(), json!(hex(&a.y)));
+                    o.insert("auditorUA".into(), json!(auditor_ua));
+                    o.insert("auditorCheck".into(), json!(p.check));
                 }
                 for (k, v) in [("tableBits", p.bsgs.0), ("boundBits", p.bsgs.1)] {
                     if let Some(v) = v {
@@ -966,12 +1386,16 @@ impl super::Confidential {
                 n.insert("payload".into(), at(&proof, &["payload"])?.clone());
                 n.insert("proof".into(), at(&proof, &["proof"])?.clone());
                 n.insert("beneficiary".into(), json!(hex(&[0u8; 32])));
-                if p.cmd != "proveBurn" {
-                    n.insert("auditorUA".into(), json!(hex(&auditor_ua)));
-                    n.insert("auditorCheck".into(), json!(0));
+                if !burn {
+                    n.insert("auditorUA".into(), json!(auditor_ua));
+                    n.insert("auditorCheck".into(), json!(p.check));
                 }
-                let built = call(&sdk, handle(&sdk, &p.seed, p.account)?, "namedCall", named).await?;
-                let digest = at(&built, &["digest"])?.as_str().ok_or(SdkError::Internal)?.to_ascii_lowercase();
+                let built =
+                    call(&sdk, handle(&sdk, &p.seed, p.account)?, "namedCall", named).await?;
+                let digest = at(&built, &["digest"])?
+                    .as_str()
+                    .ok_or(SdkError::Internal)?
+                    .to_ascii_lowercase();
                 let d = Draft {
                     chain: p.chain,
                     name: p.name,
@@ -991,6 +1415,11 @@ impl super::Confidential {
                     target: None,
                 };
                 let prepared = Op::build(&sdk, d, None, reads, None)?;
+                if !burn {
+                    let attempt = attempt(earlier.as_ref(), &prepared, tag, beside);
+                    let set = prepared.t.attempt.set(attempt);
+                    set.map_err(|_| SdkError::Internal)?;
+                }
                 // the facade's typed digest and scaas-ua's are one
                 if prepared.id() != digest {
                     return Err(SdkError::Internal);

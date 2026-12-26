@@ -12,6 +12,8 @@ mod register;
 #[cfg(feature = "evm")]
 mod restore;
 #[cfg(feature = "evm")]
+mod review;
+#[cfg(feature = "evm")]
 pub mod smart;
 #[cfg(feature = "evm")]
 mod sponsor;
@@ -21,14 +23,20 @@ pub use msig::{
     msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister, MsigSlotState, MsigState,
     MsigStructureArgs, MsigUpdatePlan, UpdateMsig,
 };
+#[cfg(feature = "zether-anon")]
+pub(crate) use register::request_hash;
 #[cfg(feature = "evm")]
-pub(crate) use register::{record_call, record_call2, record_holds, record_holds2, Landed};
+pub(crate) use register::{keep, record_call, record_call2, record_holds, record_holds2, Landed};
 #[cfg(feature = "evm")]
 pub use register::{
     Register, RegisterAttrs, RegistrationGas, RegistrationState, RegistryWrite, StepGas,
 };
 #[cfg(feature = "evm")]
 pub use restore::Restore;
+#[cfg(feature = "zether-anon")]
+pub(crate) use review::standalone;
+#[cfg(feature = "evm")]
+pub use review::{PaymentKemAttrs, UnsignedRegistration, UnsignedWrite};
 #[cfg(feature = "evm")]
 pub use smart::{smart_account_address, SmartCall, SmartOp, SubjectKeyArgs};
 #[cfg(feature = "evm")]

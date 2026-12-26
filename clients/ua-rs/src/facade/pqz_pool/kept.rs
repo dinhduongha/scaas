@@ -24,10 +24,7 @@ use super::derive::{Branch, Derived, Elem, Line};
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::wire::pool_set;
-use crate::wallet::{aead_open, aead_seal, bounded, Alg, Error, Result};
-use base64ct::{Base64UrlUnpadded, Encoding};
-use rand_core::{OsRng, RngCore};
-use serde_json::{json, Value};
+use crate::wallet::{aead_open, store_seal, Alg, Error, Result};
 use zeroize::Zeroizing;
 
 /// An entry's marks: an opened delivery's (its record opens it again), a replacement opening's, a line's live state, and the
@@ -42,11 +39,8 @@ const KIND_DEPOSIT: u8 = 0x80;
 const KIND_OTHER: u8 = 0x40;
 
 const PLAIN: usize = 1 + 8 + 4 + 8 + 4 + 8 + 1 + 64 + 32 + 64;
-const fn b64(n: usize) -> usize {
-    (4 * n).div_ceil(3)
-}
 /// A sealed entry's length: `{"ct":"…","iv":"…"}`.
-pub const POOL_ENTRY_LEN: usize = 7 + b64(PLAIN + 16) + 8 + b64(12) + 2;
+pub const POOL_ENTRY_LEN: usize = store_seal::form_len(PLAIN);
 
 /// An opened entry (secret: `ρ`, `seedLeg`, another owner's address).
 #[derive(Clone)]
@@ -122,18 +116,8 @@ impl Leased<'_> {
 
     /// `e` sealed on its own in this handle's box for the pool of `t`: a fresh IV of the OS generator.
     pub(super) fn entry_seal(&self, t: &PqzPoolToken, e: &Entry) -> Result<String> {
-        let mut iv = [0u8; 12];
-        OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
-        let ct = aead_seal(
-            Alg::Aes256Gcm,
-            &*self.box_key(self.held())?,
-            &iv,
-            &aad(t),
-            &e.plain(),
-        )?;
-        Ok(json!({"iv": Base64UrlUnpadded::encode_string(&iv),
-            "ct": Base64UrlUnpadded::encode_string(&ct)})
-        .to_string())
+        let iv = store_seal::fresh_iv()?;
+        store_seal::seal_form(&*self.box_key(self.held())?, &aad(t), &e.plain(), &iv)
     }
 
     /// The entry `s` of this handle's box for the pool of `t`. Its length was checked with the public inputs
@@ -198,20 +182,7 @@ pub(super) fn entry_form(s: &str) -> Result<([u8; 12], Vec<u8>)> {
     if s.len() != POOL_ENTRY_LEN {
         return Err(Error::Argument);
     }
-    let Value::Object(o) = bounded::json(s.as_bytes(), POOL_ENTRY_LEN, 1)? else {
-        return Err(Error::Argument);
-    };
-    let field = |k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .and_then(|s| Base64UrlUnpadded::decode_vec(s).ok())
-            .ok_or(Error::Argument)
-    };
-    if o.len() != 2 {
-        return Err(Error::Argument);
-    }
-    let iv = field("iv")?.try_into().map_err(|_| Error::Argument)?;
-    Ok((iv, field("ct")?))
+    store_seal::read_form(s, POOL_ENTRY_LEN)
 }
 
 /// Test-only (feature `vectors`, never in a release build): an entry sealed from the fields given, as the scan seals one, and

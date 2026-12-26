@@ -117,6 +117,8 @@ async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -272,8 +274,13 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
-        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
+        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration, a PQZ
+        // token's `UAEnrolAuditorUA`; the auditor list's other six have one, their command and binding rows planned); and
+        // CTR-GOV-0034: the Zether pool's exclusion takes the SDK's own path, never a request's (`admin::zether_anon`)
+        if (crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
+            && (!name.contains("Auditor") || name == "UAEnrolAuditorUA"))
+            || name == "UAZetherPoolExclude"
+        {
             continue;
         }
         let m = &row["message"];
@@ -313,9 +320,10 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; the six setters of a taxed confidential payment: 63 -> 69
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`; ABS-0003 to ABS-0005: 63 -> 69, six of the auditor list's; the six setters
+    // of a taxed confidential payment: 69 -> 75
     assert_eq!(
-        n, 69,
+        n, 75,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
     );
 }
@@ -621,6 +629,88 @@ async fn zether_auditor_consent_against_the_rows() {
         verify_auditor_pop::<Bls12381>(&y, &digest(&key.ua, 2), &pop).is_err(),
         "another epoch"
     );
+}
+
+/// ABS-0006: the list consent (`AuditorListConsent`) signs the vector row's struct for the key's own UA, and neither consent
+/// verifies as the other; another domain kind is refused.
+#[cfg(feature = "zether")]
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_list_consent_against_the_rows() {
+    use zether_prover::curve::{decode_point, Bls12381};
+    use zether_prover::schnorr::verify_auditor_pop;
+    let (sdk, signer, v) = setup().await;
+    let KeyRef::Imported { seed, .. } = signer else {
+        panic!()
+    };
+    let d = &v["ops"]["AuditorListConsent"]["domains"]["zether"];
+    let token =
+        text(&v["ops"]["AuditorConsent"]["domains"]["zether"]["domain"]["verifyingContract"]);
+    let contract = addr20(&token.to_ascii_lowercase()).unwrap();
+    let (chain_id, uid) = ids(&sdk, "local").unwrap();
+    let key = sdk
+        .confidential()
+        .zether_key(seed.clone(), 0)
+        .await
+        .unwrap();
+    let digest = |name: &str, epoch: Option<u32>| {
+        let mut m = serde_json::json!({"token": token, "auditor": key.ua, "chainUid": hex(&uid)});
+        match epoch {
+            Some(e) => m["epoch"] = e.into(),
+            None => m["keyVersion"] = 0.into(),
+        }
+        scaas_ua::wallet::scaas_typed_data(
+            name,
+            Some("SCaaS ZetherToken"),
+            &contract,
+            chain_id,
+            &uid,
+            &m,
+        )
+        .unwrap()
+        .digest()
+        .unwrap()
+    };
+    let signer = KeyRef::Ua {
+        seed,
+        kind: 0x0141,
+        account: 0,
+        index: 0,
+    };
+    let req = |token: &str| AuditorListConsent {
+        signer: signer.clone(),
+        chain: "local".into(),
+        token: token.into(),
+    };
+    let a = sdk.admin();
+    let list = unhex(
+        &a.sign_zether_auditor_list_consent(req(&token))
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let shared = a
+        .sign_zether_auditor_consent(AuditorConsent {
+            signer: signer.clone(),
+            chain: "local".into(),
+            token: token.clone(),
+            epoch: 0,
+        })
+        .await
+        .unwrap();
+    let shared = unhex(&shared).unwrap();
+    let y = decode_point::<Bls12381>(&unhex(&key.y).unwrap()).unwrap();
+    let ok =
+        |digest: [u8; 32], pop: &[u8]| verify_auditor_pop::<Bls12381>(&y, &digest, pop).is_ok();
+    let (l, s) = (
+        digest("AuditorListConsent", None),
+        digest("AuditorConsent", Some(0)),
+    );
+    assert!(ok(l, &list) && ok(s, &shared), "controls");
+    assert!(!ok(l, &shared) && !ok(s, &list), "neither is the other");
+    assert!(d.is_object(), "the row is in the vectors");
+    let other = text(&v["ops"]["UACancelNonce"]["domains"]["token"]["domain"]["verifyingContract"]);
+    let r = a.sign_zether_auditor_list_consent(req(&other)).await;
+    assert_eq!(r.unwrap_err().code(), "Argument", "a plain token");
 }
 
 /// Public-wraps spec §3: the create-token request's `pool` writes the own field's `mode` (an omitted pool builds `mode = 0`)

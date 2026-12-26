@@ -251,9 +251,10 @@ mod debug_holds_no_amount {
     fn zether_types() {
         use crate::facade::zether_pool::typed::PayeeTerms;
         use crate::wallet::{
-            DepositShown, KeptNote, KeptRead, LineEnd, LineRoot, PoolAmount, ReceivedCredit,
-            RecoverOut, RecoveredLine, RecoveredSpend, ResendFrom, TransferShown,
+            DepositShown, KeptNote, KeptRead, LineEnd, LineRoot, PoolAmount, PoolTaxPaid,
+            ReceivedCredit, RecoverOut, RecoveredLine, RecoveredSpend, ResendFrom, TransferShown,
         };
+        use zether_prover::state::SentReference::NoEnvelope;
         for w in [PoolAmount::Value(A), PoolAmount::Unverified(A)] {
             none_in("PoolAmount", format!("{w:?}"));
             let spend = RecoveredSpend {
@@ -265,8 +266,9 @@ mod debug_holds_no_amount {
             };
             none_in("RecoveredSpend", format!("{spend:?}"));
             let line = RecoveredLine {
-                root: 0,
-                label: [0; 32],
+                root: Some(0),
+                from: None,
+                label: Some([0; 32]),
                 v: w,
                 passed: false,
                 k: 1,
@@ -274,6 +276,7 @@ mod debug_holds_no_amount {
                 spends: vec![spend],
                 end: LineEnd::Live(0),
                 live_v: w,
+                nullifier: None,
             };
             let credits = vec![ReceivedCredit { nf: [0; 32], w }];
             let out = RecoverOut {
@@ -281,6 +284,17 @@ mod debug_holds_no_amount {
                 kept: Vec::new(),
                 stale: Vec::new(),
                 credits,
+                taxed: Vec::new(),
+                paid: vec![PoolTaxPaid {
+                    nf: [0; 32],
+                    payee: [0; 32],
+                    tax_account: [0; 32],
+                    fee_payee: None,
+                    tax_class: 1,
+                    pay_id: [0; 32],
+                    split: [w; 3],
+                    references: [NoEnvelope, NoEnvelope],
+                }],
             };
             none_in("RecoverOut", format!("{out:?}"));
         }

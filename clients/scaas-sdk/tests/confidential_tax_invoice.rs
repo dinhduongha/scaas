@@ -59,7 +59,6 @@ fn invoice() -> TaxInvoice {
         tax_amount: None,
         reference: None,
         valid_until: None,
-        signature: InvoiceSignature::Valid,
     }
 }
 
@@ -78,40 +77,42 @@ fn code<T: std::fmt::Debug>(r: Result<T, SdkError>) -> String {
     r.map_or_else(|e| e.code().to_string(), |x| format!("Ok {x:?}"))
 }
 
+/// `i` with its seller's signature found good.
+fn signed(i: &TaxInvoice) -> CheckedInvoice {
+    CheckedInvoice {
+        invoice: i.clone(),
+        signed: true,
+    }
+}
+
 /// `(class, net, tax)` of the payment.
 fn built(i: &TaxInvoice, t: &InvoiceToken, c: &InvoiceChoice) -> (Option<u8>, u64, u64) {
-    let p = invoice_payment(i, t, c, NOW).unwrap();
+    let p = invoice_payment(&signed(i), t, c, NOW).unwrap();
     (p.class, p.net, p.tax)
 }
 
 fn refused(i: &TaxInvoice, t: &InvoiceToken, c: &InvoiceChoice) -> String {
-    code(invoice_payment(i, t, c, NOW))
+    code(invoice_payment(&signed(i), t, c, NOW))
 }
 
 #[test]
 fn tax_invoice() {
     let (t, i, c) = (token(), invoice(), choice());
     assert_eq!(built(&i, &t, &c), (Some(1), 1_000, 80));
-    assert!(invoice_payment(&i, &t, &c, NOW).unwrap().signed);
+    assert!(invoice_payment(&signed(&i), &t, &c, NOW).unwrap().signed);
 
-    // the signature: a wrong one builds nothing, whatever the person confirms, and is not shown as unsigned
-    let wrong = TaxInvoice {
-        signature: InvoiceSignature::Invalid,
-        ..i.clone()
-    };
+    // without a signature only once the person confirmed it; a wrong one never comes here (`taxpay_invoice_checked_by_review`)
     let confirmed = InvoiceChoice {
         unsigned_confirmed: true,
         ..choice()
     };
-    assert_eq!(refused(&wrong, &t, &c), "QrSignatureInvalid");
-    assert_eq!(refused(&wrong, &t, &confirmed), "QrSignatureInvalid");
-    assert_eq!(code(invoice_offer(&wrong, &t, NOW)), "QrSignatureInvalid");
-    let unsigned = TaxInvoice {
-        signature: InvoiceSignature::Unsigned,
-        ..i.clone()
+    let unsigned = CheckedInvoice {
+        signed: false,
+        ..signed(&i)
     };
     assert!(!invoice_offer(&unsigned, &t, NOW).unwrap().signed);
-    assert_eq!(refused(&unsigned, &t, &c), "InvoiceUnsigned");
+    let none = invoice_payment(&unsigned, &t, &c, NOW);
+    assert_eq!(code(none), "InvoiceUnsigned");
     let p = invoice_payment(&unsigned, &t, &confirmed, NOW).unwrap();
     assert!(!p.signed);
 
@@ -138,7 +139,7 @@ fn tax_invoice() {
     })
     .unwrap();
     let hex: String = want.iter().map(|b| format!("{b:02x}")).collect();
-    let p = invoice_payment(&with(w(6)), &t, &c, NOW).unwrap();
+    let p = invoice_payment(&signed(&with(w(6))), &t, &c, NOW).unwrap();
     assert_eq!(p.pay_id, Some(format!("0x{hex}")));
     assert_eq!(refused(&with(w(0)), &t, &c), "QrMalformed");
 
@@ -203,6 +204,19 @@ fn tax_invoice() {
     assert_eq!(built(&bare, &none, &untaxed), (None, 1_000, 0));
 }
 
+/// OPL-0010, 6: an invoice has no field that says its signature is valid, so a caller cannot hand one over.
+#[test]
+fn tax_invoice_claims_no_check() {
+    let form = serde_json::to_value(invoice()).unwrap();
+    assert!(serde_json::from_value::<TaxInvoice>(form.clone()).is_ok());
+    assert_eq!(form.get("signature"), None);
+    for claim in ["signature", "signed"] {
+        let mut form = form.clone();
+        form[claim] = "Valid".into();
+        assert!(serde_json::from_value::<TaxInvoice>(form).is_err());
+    }
+}
+
 #[test]
 fn tax_invoice_scale() {
     let t = InvoiceToken {
@@ -227,7 +241,7 @@ fn tax_invoice_scale() {
         amount: Some("70001".into()),
         ..invoice()
     };
-    let offer = invoice_offer(&rate, &t, NOW).unwrap();
+    let offer = invoice_offer(&signed(&rate), &t, NOW).unwrap();
     assert_eq!(
         (offer.price.as_deref(), offer.price_fixed),
         (Some("70001"), false)
@@ -282,7 +296,7 @@ fn tax_invoice_class_match() {
             ..t1(4, 80_000)
         },
     ]);
-    let offer = invoice_offer(&tax("80"), &three, NOW).unwrap();
+    let offer = invoice_offer(&signed(&tax("80")), &three, NOW).unwrap();
     assert_eq!(
         offer.classes.iter().map(|c| c.id).collect::<Vec<_>>(),
         [1, 3]
@@ -329,7 +343,7 @@ fn tax_invoice_class_match() {
         (with(vec![t1(1, 80_000)]), vec![1]),
         (t.clone(), vec![1, 2]),
     ] {
-        let offer = invoice_offer(&bare, &t, NOW).unwrap();
+        let offer = invoice_offer(&signed(&bare), &t, NOW).unwrap();
         assert!(offer.untaxed);
         assert_eq!(offer.classes.iter().map(|c| c.id).collect::<Vec<_>>(), ids);
         assert_eq!(refused(&bare, &t, &c), "TAX_CLASS_REQUIRED");
@@ -363,7 +377,7 @@ fn tax_invoice_price() {
         tax_amount: Some("80".into()),
         ..invoice()
     };
-    assert!(invoice_offer(&fixed, &t, NOW).unwrap().price_fixed);
+    assert!(invoice_offer(&signed(&fixed), &t, NOW).unwrap().price_fixed);
     assert_eq!(refused(&fixed, &t, &at("900")), "QrAmountNotAllowed");
     assert_eq!(built(&fixed, &t, &at("1000")), (Some(1), 1_000, 80));
     let no_price = TaxInvoice {

@@ -166,6 +166,10 @@ PreparedOrderView preparedOrderView({required ArcPreparedOrder p}) =>
 RegistryWriteView registryWriteView({required ArcRegistryWrite w}) =>
     ScaasSdk.instance.api.crateApiRegistryWriteView(w: w);
 
+UnsignedRegistrationView unsignedRegistrationView({
+  required ArcUnsignedRegistration r,
+}) => ScaasSdk.instance.api.crateApiUnsignedRegistrationView(r: r);
+
 /// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
@@ -182,6 +186,9 @@ bool backupVerify({
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Subscription >>>
 abstract class ArcSubscription implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < UnsignedRegistration >>>
+abstract class ArcUnsignedRegistration implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SdkHandle>>
 abstract class SdkHandle implements RustOpaqueInterface {
@@ -498,4 +505,35 @@ class StoreGetAnswer {
           bytes == other.bytes &&
           rev == other.rev &&
           error == other.error;
+}
+
+/// A registration as the user reviews it before anything is signed (ZAP-0077).
+class UnsignedRegistrationView {
+  final String chain;
+  final String ua;
+  final List<UnsignedWrite> writes;
+
+  /// the payment KEM families asked for that the registry does not list
+  final Uint8List familiesLeftOut;
+
+  const UnsignedRegistrationView({
+    required this.chain,
+    required this.ua,
+    required this.writes,
+    required this.familiesLeftOut,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^ ua.hashCode ^ writes.hashCode ^ familiesLeftOut.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UnsignedRegistrationView &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          ua == other.ua &&
+          writes == other.writes &&
+          familiesLeftOut == other.familiesLeftOut;
 }

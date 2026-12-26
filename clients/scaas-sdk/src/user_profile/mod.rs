@@ -31,7 +31,13 @@ use crate::vault::{
 };
 use crate::{ChainProfile, Clock, Event, GasTable, Limits, RuntimeChoice, Sdk, SdkConfig};
 use async_trait::async_trait;
-use scaas_profile::{OpenProfile, Profiles};
+use scaas_profile::{OpenProfile, PoolTree, Profiles};
+
+/// Whether `name` has the form of the SDK's Zether pool record names (CLI-UPR-0019; `confidential::pool_store`): 32 hex
+/// digits, which no other item of part `sdk` has.
+fn pool_zether(name: &str) -> bool {
+    name.len() == 32 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
@@ -178,6 +184,11 @@ impl ImportReview {
 
     pub fn hidden(&self) -> bool {
         self.review.hidden()
+    }
+
+    /// What the user is told before the import: [`crate::OTHER_STORE`], of any export.
+    pub fn warnings(&self) -> Vec<String> {
+        vec![crate::OTHER_STORE.into()]
     }
 
     /// Every setting with its item id; the kept ones marked (credential references are never listed).
@@ -1041,6 +1052,11 @@ impl PartStore {
         }
     }
 
+    /// CLI-UPR-0019: part `sdk`'s Zether pool records (ZAP-0078; [`pool_zether`]'s names) go to the Zether tree: separate items, indexed outside part `sdk`'s list.
+    fn pool_tree(&self, name: &str) -> Option<PoolTree> {
+        (self.part == ProfilePart::Sdk && pool_zether(name)).then_some(PoolTree::Zether)
+    }
+
     async fn run<T: Send + 'static>(
         &self,
         f: impl FnOnce(&Core, ProfilePart) -> Result<T, Error> + Send + 'static,
@@ -1057,7 +1073,10 @@ impl SecureStore for PartStore {
         if let Some(h) = self.head(&name)? {
             return h.get(name, reason).await;
         }
-        let got = self.run(move |c, p| c.get(p, &name)).await?;
+        let got = match self.pool_tree(&name) {
+            Some(t) => self.run(move |c, _| c.pool_get(t, &name)).await?,
+            None => self.run(move |c, p| c.get(p, &name)).await?,
+        };
         Ok(got.map(|(pt, rev)| StoredItem {
             bytes: pt.to_vec(),
             rev,
@@ -1076,8 +1095,16 @@ impl SecureStore for PartStore {
             return h.put_if(name, prev_rev, bytes, policy).await;
         }
         let bytes = Zeroizing::new(bytes);
-        self.run(move |c, p| c.put_if(p, &name, prev_rev, &bytes))
-            .await
+        match self.pool_tree(&name) {
+            Some(t) => {
+                self.run(move |c, _| c.pool_put_if(t, &name, prev_rev, &bytes))
+                    .await
+            }
+            None => {
+                self.run(move |c, p| c.put_if(p, &name, prev_rev, &bytes))
+                    .await
+            }
+        }
     }
 
     async fn delete(&self, name: String) -> Result<(), StoreError> {
@@ -1085,7 +1112,10 @@ impl SecureStore for PartStore {
         if let Some(h) = self.head(&name)? {
             return h.delete(name).await;
         }
-        self.run(move |c, p| c.delete(p, &name)).await
+        match self.pool_tree(&name) {
+            Some(t) => self.run(move |c, _| c.pool_delete(t, &name)).await,
+            None => self.run(move |c, p| c.delete(p, &name)).await,
+        }
     }
 
     async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
@@ -1095,6 +1125,10 @@ impl SecureStore for PartStore {
         }
         let f = self.run(move |c, p| c.lock_item(p, &name)).await?;
         Ok(StoreLock::new(Box::new(f)))
+    }
+
+    async fn settle(&self) -> Result<(), StoreError> {
+        self.run(|c, _| c.settle_anchor()).await
     }
 }
 

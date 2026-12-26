@@ -265,6 +265,7 @@ impl Op {
             prepared,
             quote,
             super::submit::Signing::BlsMulti(parts, surplus),
+            None,
         )
         .await
     }
@@ -409,8 +410,10 @@ impl Op {
                 };
                 // plan T38: the chain's L1 data fee of the registration's transaction (none without the chain profile's field)
                 super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd).await?;
-                let (raw, id) =
+                let (raw, id, taken) =
                     super::submit::sign_tx(&sdk, chain_id, &quote, to.into(), U256::ZERO, cd)?;
+                // it goes to the endpoints now, which may keep it whatever they answer
+                taken.keep();
                 match pool.broadcast(&raw, Fanout::All).await? {
                     BroadcastOutcome::Sent { .. } => Ok(id),
                     BroadcastOutcome::Rejected { .. } => {

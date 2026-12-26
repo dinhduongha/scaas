@@ -1033,6 +1033,193 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * The auditor a payment names is not on the token's list now (ABS-0003): never enrolled, disabled, or before its `eta`.
+     */
+    public static class AuditorNotListed extends SdkException {
+      public AuditorNotListed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The auditor a payment names is not the one its check flag asks for (ABS-0015), or the recipients of one multi-recipient
+     * transfer resolve to several: refused before anything is proven.
+     */
+    public static class AuditorNotAssigned extends SdkException {
+      public AuditorNotAssigned(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and one of its attempts landed (ABS-0007). Never built on a fresh
+     * nonce; `Op::state` of its attempts gives the landing.
+     */
+    public static class PaymentLanded extends SdkException {
+      public PaymentLanded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    public static class KemKeyNotOwn extends SdkException {
+      public KemKeyNotOwn(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemVersionDedicated extends SdkException {
+      public KemVersionDedicated(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemDedicationsUnconfirmed extends SdkException {
+      public KemDedicationsUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestForeign extends SdkException {
+      public AnonRequestForeign(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestNone extends SdkException {
+      public AnonRequestNone(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRequestUnverified extends SdkException {
+      public AnonRequestUnverified(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KemHashMismatch extends SdkException {
+      public KemHashMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AspListRefused extends SdkException {
+      public AspListRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class OpeningRefused extends SdkException {
+      public OpeningRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class CustodyAttestationRefused extends SdkException {
+      public CustodyAttestationRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonTierRefused extends SdkException {
+      public AnonTierRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class RegistryReleaseUnsupported extends SdkException {
+      public RegistryReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ViewKeyCheckUnconfirmed extends SdkException {
+      public ViewKeyCheckUnconfirmed(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class AnonRecipientKeyMismatch extends SdkException {
+      public AnonRecipientKeyMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    public static class NoFreeRelayer extends SdkException {
+      public NoFreeRelayer(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
+     */
+    public static class TaxRefusalStands extends SdkException {
+      public TaxRefusalStands(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
+     */
+    public static class RollOverNeeded extends SdkException {
+      public RollOverNeeded(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a pool token of a release this SDK does not list: it may hold spends the SDK would leave out of a balance, so none of its
+     * pages is read and nothing is shown of it (ZPX-0012)
+     */
+    public static class PoolReleaseUnsupported extends SdkException {
+      public PoolReleaseUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * ZAP-0078 (owner 2026-12-25): the index of a Zether pool's kept records is not the last one this wallet wrote in this
+     * store (changed, lost, older, another wallet's or store's): never used; a scan writes a pool's again from the chain, a
+     * confirmation of the dedications the UA's
+     */
+    public static class PoolIndexRefused extends SdkException {
+      public PoolIndexRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
+     * took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
+     */
+    public static class PaymentNonceSpent extends SdkException {
+      public PaymentNonceSpent(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+     * `limits.state_retention_secs`.
+     */
+    public static class StateFull extends SdkException {
+      public StateFull(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {

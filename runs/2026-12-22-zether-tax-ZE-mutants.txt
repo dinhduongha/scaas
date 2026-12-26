@@ -1,0 +1,9 @@
+# ZE mutants at commit 012060931 (name | outcome | test)
+one-discovered-node-serves | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_recipient_state_read_rule
+proven-without-the-word | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_shown_then_built
+rebuilt-from-the-old-record | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_pending_record_reused
+any-rejected-proof-is-news | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_proof_rejected_reads_once
+proven-again-after-an-unchanged-read | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_proof_rejected_reads_once
+a-second-payment-on-a-fresh-nonce | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_one_payment_once
+regular-gas-alone | killed | ../../scripts/capped cargo test --locked --features zether,admin --lib -- --exact confidential::zether_tax::tests::ztax_fit_payment_at_the_boundary
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

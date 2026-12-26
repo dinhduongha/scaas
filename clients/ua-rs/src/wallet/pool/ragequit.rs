@@ -9,7 +9,7 @@
 //! the call takes the two terms the owner was shown, the label's depositor (the payee of the whole note) and the note's
 //! value, and refuses (`Argument`, no proof) when either differs from the record's depositor and the value it rebuilds.
 //! [`sign_ragequit`] is the depositor's signature of `ZetherPoolRagequit` (ZAP-0074: the label's recorded depositor) once
-//! the same terms equal the struct's and the record's: a UA key of the depositor, a native id by `UAAuth` under the
+//! the same terms equal the struct's and the record's: a UA key or the Zether key of the depositor, a native id by `UAAuth` under the
 //! registry domain the caller names (its chain word the pool's, Task 16's route), a `bls12381-multi` participant's
 //! partial. Under feature `vectors`: a row of the L2 ragequit fixtures proved from its raw witness at the generator's
 //! seed, through the same statement and proving path. UNAUDITED.
@@ -47,9 +47,11 @@ pub struct LabelRecord {
     pub nonce: u64,
 }
 
+name_alone!(RagequitShown);
+
 /// The terms shown (ZAP-0075): to the owner before its proof, the label's depositor as the payee of the whole note and
 /// the note's value; to the depositor before its signature, the same two.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RagequitShown {
     pub depositor: Word,
     pub value: u64,
@@ -132,7 +134,7 @@ fn prove(
     ]
     .concat();
     let id = 16 + u8::from(creator);
-    let proof = prover(keys.key(id)?, id, &public, wit).map_err(|_| Error::Argument)?;
+    let proof = prover(keys.key(id)?, id, &public, wit).map_err(super::withdraw::pool_error)?;
     Ok(Ragequit {
         circuit_id: id,
         fields: fields(&proof),
@@ -289,7 +291,7 @@ impl ZetherPoolSpend {
 
 /// The depositor's signature of the `ZetherPoolRagequit` over `ragequit` (a proved ragequit's named fields) on `domain`,
 /// once `shown` equals the struct and `record`: `record` rebuilds the struct's label, the shown depositor is the record's
-/// and the shown value the struct's amount; `by` must be that depositor (a UA key's id, a native id under a registry
+/// and the shown value the struct's amount; `by` must be that depositor (a UA key's id, a Zether key's UA, a native id under a registry
 /// domain of the pool's chain word, a `bls12381-multi` group's key data, an `msig`'s first structure). An `msig` slot
 /// returns its `MemberSig` over the struct, as for a deposit; the `msig` authorizes the ragequit by its threshold
 /// (ZAP-0053; review E-6, owner ruling 2026-12-16), the slots combined by `msig_combine`; a ragequit has no custody
@@ -320,6 +322,7 @@ pub fn sign_ragequit(
             KeyRef::Ua { kind, key_data } => crate::derive_ua(kind, &key_data, false).ok(),
             _ => None,
         },
+        DepositSigner::Zether(key) => Some(key.ua()),
         DepositSigner::Native { key, registry } => {
             registry_of(registry, &domain.chain_uid)?;
             native_id(&key.key_ref())

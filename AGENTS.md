@@ -177,7 +177,7 @@ one fresh agent, neither writer nor reporter, rules each P0–P2 in a one-line r
 | Area | Command |
 |---|---|
 | EVM | `cd smartcontracts/evm && forge test` (per set: `script/pqz/at-set.sh`); `forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'` |
-| Size | `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline` |
+| Size | `T=$(mktemp -d); script/release.sh forge build src --sizes --json > "$T"/sizes.json; FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline` |
 | Node | `cd scaas-node && cargo test && cargo clippy --all-targets -- -D warnings`; `cargo test --test e2e -- --ignored` |
 | Docs | `python3 scripts/docs_check.py check`; `python3 scripts/docs_check.py paths`; `python3 scripts/test_docs_check.py` |
 | Other | the header of `.github/workflows/ci.yml` lists every job's commands |

@@ -44,19 +44,23 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<InvoiceOffer> pqzInvoiceOffer({
     required String chain,
     required String buyer,
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
   });
 
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
   /// now on. `Argument`: nothing waits, or another read does.
   Future<void> pqzTaxConfirm({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     required String confirm,
   });
 
-  /// The figures of a taxed payment against the chain's limits: `None` where it fits, or where the chain has no measured gas
-  /// of its form. Reads and keeps the read as [`Self::prepare_pqz_tax_payment`] does, so a payment is read once; proves nothing.
-  Future<TaxFit?> pqzTaxFit({required PqzTaxPayment r});
+  /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
+  /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
+  /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+  /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
+  Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r});
 
   /// The taxed payments that landed for the seller `r.signer` on `r.token`, in the order of the chain: each with its class, the
   /// tax words of its landing where the landed call is found, and the reference out of the seller's envelope. An answer of 256 or
@@ -64,12 +68,14 @@ abstract class Confidential implements RustOpaqueInterface {
   /// above 10,000 blocks.
   Future<List<TaxReceived>> pqzTaxReceived({required PqzTaxReceivedRequest r});
 
-  /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
-  /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
-  /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
-  /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+  /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
+  /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
+  /// a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was).
+  /// What changed is returned and waits: no build of this payment encrypts to it before [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
   Future<PqzTaxReread> pqzTaxReread({
+    required KeyRef signer,
     required String payment,
+    required String payee,
     String? feePayee,
   });
 
@@ -90,14 +96,18 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
 
-  /// Prepares the taxed payment `r`. The first call of a payment id reads what it is built from and keeps it; every later one
-  /// builds from that record. `TaxReadUnconfirmed`: a refusal of the token named, or may stand for, a value that is no longer the
-  /// record's, a new read waits for the person, or the record lacks what this call asks (the relayer's account, an envelope's
-  /// key, the agreement of three nodes): [`Self::pqz_tax_reread`] first.
+  /// Prepares the taxed payment `r` from the record its review ([`Self::pqz_tax_fit`]) read and kept; writes nothing.
+  /// `TaxReadUnconfirmed`: no such record, or its review asked something else of the read: review it again; a refusal of the
+  /// token named, or may stand for, a value that is no longer the record's, a new read waits for the person, or the record lacks
+  /// what this call asks (the relayer's account, an envelope's key, the agreement of three nodes):
+  /// [`Self::pqz_tax_reread`] first.
   /// `TX_EXCEEDS_CHAIN_LIMIT` before the proof ([`Self::pqz_tax_fit`] has the figures). `PayIdPaid`, `InvoiceUnsigned` until
-  /// the caller says the person confirmed. The names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
-  /// `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side; `PqzOpeningUnsupported` on a token of the
-  /// off-chain verifier.
+  /// the caller says the person confirmed. `LaneCommitted`: an operation of the payment may still land, whoever refused it and
+  /// whatever the person confirmed; it is waited for until its deadline, or its nonce is cancelled and the
+  /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
+  /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
+  /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
+  /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
   Future<ArcPrepared> preparePqzTaxPayment({required PqzTaxPayment r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
@@ -163,6 +173,18 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
   Future<ArcPrepared> prepareZetherShield({required ZetherShield r});
 
+  /// Prepares the taxed payment `r` the person confirmed as [`Self::zether_tax_review`] showed it (`confirm`), from the kept
+  /// record alone: nothing is asked about the seller. `TaxReadUnconfirmed`: what would be built is not what was shown, or a
+  /// new read is due: review it again, nothing proven. `TaxRefusalStands`: the token refused these very values and nothing sent of
+  /// the payment may still land: review it again, which reads anew. `TX_EXCEEDS_CHAIN_LIMIT` before the proof. `RollOverNeeded`: the
+  /// balance does not cover the payment and the received, not rolled-over amount does. A payment built before goes on its
+  /// own nonce; once that is spent, `PaymentLanded` where an attempt of it landed and `PaymentNonceSpent` where none did (ABS-0007);
+  /// [`Self::prepare_zether_transfer`]'s codes of the holder's side.
+  Future<ArcPrepared> prepareZetherTaxPayment({
+    required ZetherTaxPayment r,
+    required String confirm,
+  });
+
   /// Prepares `UAZetherTransferSingle` (spec §9.1): the words of the holder and the recipient's registered `Y` read at the
   /// final block (§9.4), the proof by the facade, the typed message by its `namedCall`. `WalletLocked`, `ChainUnknown`,
   /// `ChainProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
@@ -204,6 +226,64 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// The Zether key of `seed` / `account` (spec §9.1): its UA and `Y`. `WalletLocked`.
   Future<ZetherKeyInfo> zetherKey({required String seed, required int account});
+
+  /// The auditor a payment would name and how it is chosen, to show before it is proven (ABS-0012): one row for each transfer
+  /// to build, so with `Recipient` one per auditor its recipients resolve to. Reads public words at the final block under the
+  /// rule for a read that feeds a decryption; no key. Empty on a token without an auditor. `AuditorNotListed`,
+  /// `AuditorNotAssigned` as the payment itself; `Argument`: no recipient, a flag above 2; `TokenUncatalogued`.
+  Future<List<ZetherPaymentAuditor>> zetherPaymentAuditors({
+    required ZetherPaymentAuditors r,
+  });
+
+  /// The taxed payments credited to the account since `handled`, at most 64 credits a call, untaxed ones passed over: its own
+  /// leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
+  /// invoice ([`Self::zether_tax_match`]) and records what it handled. `TokenUncatalogued`: no token with tax classes;
+  /// `Argument`: `handled` past the account's last credit; the pool's codes.
+  Future<ZetherTaxCredits> zetherTaxCredits({
+    required ZetherTaxCreditsRequest r,
+  });
+
+  /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
+  /// states no class. It claims no check. Signed with the account's Zether key
+  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
+  /// no invoice has.
+  Future<IssuedInvoice> zetherTaxInvoice({required ZetherTaxInvoiceRequest r});
+
+  /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
+  /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
+  Future<CheckedInvoice> zetherTaxInvoiceCheck({
+    required String chain,
+    required IssuedInvoice i,
+  });
+
+  /// `credit` against what the seller's invoice meant, line by line: the net, the class of the record, the reference its
+  /// `payId` commits to. A payment in another class is one the seller does not deliver against, as one of a wrong amount.
+  /// `Argument`: a tax account's or a fee payee's credit. Asks nothing.
+  Future<ZetherTaxMatch> zetherTaxMatch({
+    required ZetherTaxReceived credit,
+    required ZetherTaxMeant meant,
+  });
+
+  /// Everything the taxed payment `r` will do, before anything of it is proven: the net, the tax and its class, the hidden
+  /// fee, the tax account, the auditor, who can read the reference and under which key version, and what to be wary of (a
+  /// reference already paid, an operation to this payee that a relayer refused and the chain may still take, a lost record,
+  /// another tax account than the seller's last). The first call of a payment id reads what it is
+  /// built from and keeps it; a later one reads again only where a refusal showed a value changed, the record is lost, or
+  /// a fee payee is new, and then says what changed (ZTX-0005). `reported`: what a relayer said its simulation refused the
+  /// payment's last operation with, where this SDK did not see it itself; it can make a read, never a value. `QrSignatureInvalid`:
+  /// an invoice with a signature that is not the payee's, before anything is read. `TX_EXCEEDS_CHAIN_LIMIT` where it does not fit;
+  /// the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`, `Qr…`); `PaymentLanded`, by either route;
+  /// `LaneCommitted`: what was sent of it from a note, from another account or of another token or chain may still land, which a
+  /// review by that route, account, token and chain names (`warning.live`, `live.<n>`); or this is another reference than that of
+  /// an operation that may;
+  /// `PaymentNonceSpent`: the nonce of one sent from a balance is spent and it was not seen to land, whether it landed is not
+  /// known; `PreparedStale`: another call changed the payment
+  /// meanwhile, review it again; `AuditorNotListed`, `AuditorNotAssigned`;
+  /// `TokenUncatalogued`: no token with tax classes.
+  Future<ZetherTaxReview> zetherTaxReview({
+    required ZetherTaxPayment r,
+    String? reported,
+  });
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PqzVerdictRequest>>
@@ -515,7 +595,7 @@ sealed class PqzTaxPay with _$PqzTaxPay {
 
   /// a seller's invoice and what the buyer chose of it
   const factory PqzTaxPay.invoice({
-    required TaxInvoice invoice,
+    required IssuedInvoice invoice,
     required InvoiceChoice choice,
   }) = PqzTaxPay_Invoice;
 }
@@ -699,6 +779,29 @@ class PqzTaxReread {
           runtimeType == other.runtimeType &&
           changes == other.changes &&
           confirm == other.confirm;
+}
+
+/// What a taxed payment comes to before anything of it is proven.
+class PqzTaxReview {
+  /// its figures against the chain's limits: `None` where it fits, or where the chain has no measured gas of its form
+  final TaxFit? fit;
+
+  /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
+  /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+  final List<ReviewField> warnings;
+
+  const PqzTaxReview({this.fit, required this.warnings});
+
+  @override
+  int get hashCode => fit.hashCode ^ warnings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxReview &&
+          runtimeType == other.runtimeType &&
+          fit == other.fit &&
+          warnings == other.warnings;
 }
 
 /// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
@@ -1000,6 +1103,19 @@ class PqzWrapShield {
 /// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
 enum ZetherAuditorChoice { include, omit }
 
+@freezed
+sealed class ZetherAuditorOf with _$ZetherAuditorOf {
+  const ZetherAuditorOf._();
+
+  const factory ZetherAuditorOf.sender() = ZetherAuditorOf_Sender;
+  const factory ZetherAuditorOf.recipient() = ZetherAuditorOf_Recipient;
+  const factory ZetherAuditorOf.listed({required String ua}) =
+      ZetherAuditorOf_Listed;
+
+  static Future<ZetherAuditorOf> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialZetherAuditorOfDefault();
+}
+
 /// A decrypted balance, for the holder only.
 class ZetherBalance {
   /// the smallest unit, decimal
@@ -1078,6 +1194,26 @@ class ZetherBalanceRequest {
           pending == other.pending &&
           tableBits == other.tableBits &&
           boundBits == other.boundBits;
+}
+
+/// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+/// units. An amount of 0 is no fee, and the payment carries none.
+class ZetherHiddenFee {
+  final String payee;
+  final String amount;
+
+  const ZetherHiddenFee({required this.payee, required this.amount});
+
+  @override
+  int get hashCode => payee.hashCode ^ amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherHiddenFee &&
+          runtimeType == other.runtimeType &&
+          payee == other.payee &&
+          amount == other.amount;
 }
 
 /// A Zether key's public parts.
@@ -1197,6 +1333,73 @@ class ZetherOwnerSetMode {
           token == other.token &&
           mode == other.mode &&
           validUntilBlock == other.validUntilBlock;
+}
+
+/// One transfer to build: the auditor it names, how it was chosen (`sender:own`, `recipient:shared`, `listed`, …) and its
+/// recipients.
+class ZetherPaymentAuditor {
+  final String auditorUa;
+  final String chosen;
+  final List<String> toUas;
+
+  const ZetherPaymentAuditor({
+    required this.auditorUa,
+    required this.chosen,
+    required this.toUas,
+  });
+
+  @override
+  int get hashCode => auditorUa.hashCode ^ chosen.hashCode ^ toUas.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherPaymentAuditor &&
+          runtimeType == other.runtimeType &&
+          auditorUa == other.auditorUa &&
+          chosen == other.chosen &&
+          toUas == other.toUas;
+}
+
+/// What [`super::Confidential::zether_payment_auditors`] resolves: a payment from `from_ua` to `to_uas`, its two options as on
+/// [`ZetherTransfer`]. Public data, no key.
+class ZetherPaymentAuditors {
+  final String chain;
+  final String token;
+  final String fromUa;
+  final List<String> toUas;
+  final ZetherAuditorOf? auditorOf;
+  final int auditorCheck;
+
+  const ZetherPaymentAuditors({
+    required this.chain,
+    required this.token,
+    required this.fromUa,
+    required this.toUas,
+    this.auditorOf,
+    required this.auditorCheck,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^
+      token.hashCode ^
+      fromUa.hashCode ^
+      toUas.hashCode ^
+      auditorOf.hashCode ^
+      auditorCheck.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherPaymentAuditors &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          token == other.token &&
+          fromUa == other.fromUa &&
+          toUas == other.toUas &&
+          auditorOf == other.auditorOf &&
+          auditorCheck == other.auditorCheck;
 }
 
 /// `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
@@ -1327,6 +1530,518 @@ class ZetherShield {
           envelope == other.envelope;
 }
 
+/// One value of a payment's build read that is no longer what it was.
+class ZetherTaxChange {
+  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+  final String item;
+
+  /// `-`: not held before
+  final String was;
+  final String now;
+
+  const ZetherTaxChange({
+    required this.item,
+    required this.was,
+    required this.now,
+  });
+
+  @override
+  int get hashCode => item.hashCode ^ was.hashCode ^ now.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxChange &&
+          runtimeType == other.runtimeType &&
+          item == other.item &&
+          was == other.was &&
+          now == other.now;
+}
+
+/// The taxed credits between `handled` and the last one read.
+class ZetherTaxCredits {
+  final List<ZetherTaxReceived> credits;
+
+  /// credits whose words do not hold together, or that are above the bound: named, never a value
+  final Uint64List refused;
+
+  /// what the next call takes as `handled`
+  final BigInt handled;
+
+  /// the account's last credit is among them
+  final bool complete;
+
+  const ZetherTaxCredits({
+    required this.credits,
+    required this.refused,
+    required this.handled,
+    required this.complete,
+  });
+
+  @override
+  int get hashCode =>
+      credits.hashCode ^
+      refused.hashCode ^
+      handled.hashCode ^
+      complete.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxCredits &&
+          runtimeType == other.runtimeType &&
+          credits == other.credits &&
+          refused == other.refused &&
+          handled == other.handled &&
+          complete == other.complete;
+}
+
+/// The credits of one Zether account to read, in the order they arrived.
+class ZetherTaxCreditsRequest {
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+
+  /// the last `pendingSeq` the caller has handled; 0 for the first call
+  final BigInt handled;
+
+  /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+  final int? tableBits;
+  final int? boundBits;
+
+  const ZetherTaxCreditsRequest({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    required this.handled,
+    this.tableBits,
+    this.boundBits,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      handled.hashCode ^
+      tableBits.hashCode ^
+      boundBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxCreditsRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          handled == other.handled &&
+          tableBits == other.tableBits &&
+          boundBits == other.boundBits;
+}
+
+/// A seller's invoice to make.
+class ZetherTaxInvoiceRequest {
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+
+  /// the price before tax, decimal public base units; `None`: the buyer's word
+  final String? amount;
+
+  /// the tax as a rate or as an amount beside a price, or neither
+  final int? taxRatePpm;
+  final String? taxAmount;
+
+  /// the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+  final String? payNo;
+  final String? payer;
+
+  /// unix seconds
+  final BigInt? validUntil;
+
+  /// sign it with the account's Zether key, the key that also spends
+  final bool sign;
+
+  const ZetherTaxInvoiceRequest({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    this.amount,
+    this.taxRatePpm,
+    this.taxAmount,
+    this.payNo,
+    this.payer,
+    this.validUntil,
+    required this.sign,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      amount.hashCode ^
+      taxRatePpm.hashCode ^
+      taxAmount.hashCode ^
+      payNo.hashCode ^
+      payer.hashCode ^
+      validUntil.hashCode ^
+      sign.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxInvoiceRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          amount == other.amount &&
+          taxRatePpm == other.taxRatePpm &&
+          taxAmount == other.taxAmount &&
+          payNo == other.payNo &&
+          payer == other.payer &&
+          validUntil == other.validUntil &&
+          sign == other.sign;
+}
+
+/// A credit against an invoice. The seller delivers on `paid` alone.
+class ZetherTaxMatch {
+  final bool net;
+  final bool class_;
+  final bool reference;
+  final bool paid;
+
+  const ZetherTaxMatch({
+    required this.net,
+    required this.class_,
+    required this.reference,
+    required this.paid,
+  });
+
+  @override
+  int get hashCode =>
+      net.hashCode ^ class_.hashCode ^ reference.hashCode ^ paid.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxMatch &&
+          runtimeType == other.runtimeType &&
+          net == other.net &&
+          class_ == other.class_ &&
+          reference == other.reference &&
+          paid == other.paid;
+}
+
+/// What a seller's invoice meant: the net it states, in shielded units, the class it sells under, the reference it gave.
+class ZetherTaxMeant {
+  final String net;
+  final int class_;
+  final InvoiceReference reference;
+
+  const ZetherTaxMeant({
+    required this.net,
+    required this.class_,
+    required this.reference,
+  });
+
+  @override
+  int get hashCode => net.hashCode ^ class_.hashCode ^ reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxMeant &&
+          runtimeType == other.runtimeType &&
+          net == other.net &&
+          class_ == other.class_ &&
+          reference == other.reference;
+}
+
+@freezed
+sealed class ZetherTaxPay with _$ZetherTaxPay {
+  const ZetherTaxPay._();
+
+  /// the caller's own amounts, in shielded units (decimal), in tax class `class`
+  const factory ZetherTaxPay.amounts({
+    required String payee,
+    required String net,
+    required String tax,
+    required int class_,
+  }) = ZetherTaxPay_Amounts;
+
+  /// a seller's invoice and what the buyer chose of it
+  const factory ZetherTaxPay.invoice({
+    required IssuedInvoice invoice,
+    required InvoiceChoice choice,
+  }) = ZetherTaxPay_Invoice;
+}
+
+/// A taxed confidential payment from the holder's Zether account (`seed`, `account`).
+class ZetherTaxPayment {
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+  final String batch;
+
+  /// the caller's id of this payment, one for every try of it: what the payment is encrypted to is read once under it
+  final String payment;
+  final ZetherTaxPay pay;
+  final ZetherHiddenFee? hiddenFee;
+
+  /// the hidden-fee accounts of other relayers a retry may turn to: read and kept with the payment's own
+  final List<String> relayers;
+
+  /// give the auditor its copy where the token leaves it to the payer (`None`: the token's default)
+  final ZetherAuditorChoice? auditor;
+
+  /// whose auditor the payment names (`None`: the sender's); the recipient's side is the payee's alone
+  final ZetherAuditorOf? auditorOf;
+
+  /// 0 none, 1 the auditor is the sender's, 2 the payee's
+  final int auditorCheck;
+  final ZetherTaxReference reference;
+  final BigInt validUntilBlock;
+  final Envelope envelope;
+
+  /// other accounts to ask about in the same read, each what the payee is asked, in one order: that read does not show which of
+  /// them is paid; nothing of them is kept
+  final List<String> readWith;
+
+  /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+  final int? tableBits;
+  final int? boundBits;
+
+  const ZetherTaxPayment({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    required this.batch,
+    required this.payment,
+    required this.pay,
+    this.hiddenFee,
+    required this.relayers,
+    this.auditor,
+    this.auditorOf,
+    required this.auditorCheck,
+    required this.reference,
+    required this.validUntilBlock,
+    required this.envelope,
+    required this.readWith,
+    this.tableBits,
+    this.boundBits,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      batch.hashCode ^
+      payment.hashCode ^
+      pay.hashCode ^
+      hiddenFee.hashCode ^
+      relayers.hashCode ^
+      auditor.hashCode ^
+      auditorOf.hashCode ^
+      auditorCheck.hashCode ^
+      reference.hashCode ^
+      validUntilBlock.hashCode ^
+      envelope.hashCode ^
+      readWith.hashCode ^
+      tableBits.hashCode ^
+      boundBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxPayment &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          batch == other.batch &&
+          payment == other.payment &&
+          pay == other.pay &&
+          hiddenFee == other.hiddenFee &&
+          relayers == other.relayers &&
+          auditor == other.auditor &&
+          auditorOf == other.auditorOf &&
+          auditorCheck == other.auditorCheck &&
+          reference == other.reference &&
+          validUntilBlock == other.validUntilBlock &&
+          envelope == other.envelope &&
+          readWith == other.readWith &&
+          tableBits == other.tableBits &&
+          boundBits == other.boundBits;
+}
+
+/// One taxed payment's credit to the account: its own leg's amount alone.
+class ZetherTaxReceived {
+  final BigInt pendingSeq;
+  final ZetherTaxReceiver receiver;
+
+  /// decimal, in shielded units
+  final String amount;
+  final String fromUa;
+  final String entryRef;
+
+  /// the class of the payment's record, which the payer named
+  final int taxClass;
+  final String payId;
+  final String payee;
+  final String taxAccount;
+
+  /// out of the envelope sealed to this account; `None` without one it can open
+  final InvoiceReference? reference;
+
+  const ZetherTaxReceived({
+    required this.pendingSeq,
+    required this.receiver,
+    required this.amount,
+    required this.fromUa,
+    required this.entryRef,
+    required this.taxClass,
+    required this.payId,
+    required this.payee,
+    required this.taxAccount,
+    this.reference,
+  });
+
+  @override
+  int get hashCode =>
+      pendingSeq.hashCode ^
+      receiver.hashCode ^
+      amount.hashCode ^
+      fromUa.hashCode ^
+      entryRef.hashCode ^
+      taxClass.hashCode ^
+      payId.hashCode ^
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxReceived &&
+          runtimeType == other.runtimeType &&
+          pendingSeq == other.pendingSeq &&
+          receiver == other.receiver &&
+          amount == other.amount &&
+          fromUa == other.fromUa &&
+          entryRef == other.entryRef &&
+          taxClass == other.taxClass &&
+          payId == other.payId &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          reference == other.reference;
+}
+
+/// Which leg of a payment a credit is.
+enum ZetherTaxReceiver {
+  /// the net
+  payee,
+
+  /// the tax
+  taxAccount,
+
+  /// the hidden fee
+  feePayee,
+}
+
+/// The payment's reference. Its commitment goes on chain with a fresh salt, one for every try of the payment; the salt and the
+/// number are in the review as `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+class ZetherTaxReference {
+  /// `payNo`, `0x` + 64 hex; `None`: 0, or the invoice's
+  final String? payNo;
+  final ZetherTaxSeal seal;
+
+  /// no reference at all, which the chain shows as such
+  final bool without;
+
+  const ZetherTaxReference({
+    this.payNo,
+    required this.seal,
+    required this.without,
+  });
+
+  static Future<ZetherTaxReference> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialZetherTaxReferenceDefault();
+
+  @override
+  int get hashCode => payNo.hashCode ^ seal.hashCode ^ without.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxReference &&
+          runtimeType == other.runtimeType &&
+          payNo == other.payNo &&
+          seal == other.seal &&
+          without == other.without;
+}
+
+/// What a taxed payment will do, for the person to see before anything is proven.
+class ZetherTaxReview {
+  /// the amounts, the class with its bounds, the accounts, the auditor, who reads the reference, what to be wary of
+  /// (`warning.…`)
+  final List<ReviewField> fields;
+
+  /// what a new read replaced since the person last confirmed this payment
+  final List<ZetherTaxChange> changes;
+
+  /// what [`super::Confidential::prepare_zether_tax_payment`] takes once the person has seen all of it
+  final String confirm;
+
+  const ZetherTaxReview({
+    required this.fields,
+    required this.changes,
+    required this.confirm,
+  });
+
+  @override
+  int get hashCode => fields.hashCode ^ changes.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxReview &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          changes == other.changes &&
+          confirm == other.confirm;
+}
+
+/// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+enum ZetherTaxSeal {
+  /// not carried: the buyer hands `payNo` and the salt to the seller
+  handedOver,
+
+  /// in an envelope to the payee
+  payee,
+
+  /// in an envelope to the payee and one to its tax account
+  payeeAndTaxAccount;
+
+  static Future<ZetherTaxSeal> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialZetherTaxSealDefault();
+}
+
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
 /// UA), the proof valid until block `valid_until_block`.
 class ZetherTransfer {
@@ -1347,6 +2062,16 @@ class ZetherTransfer {
   /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
   final ZetherAuditorChoice? auditor;
 
+  /// whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+  final ZetherAuditorOf? auditorOf;
+
+  /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+  final int auditorCheck;
+
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+  final String? rebuilds;
+
   const ZetherTransfer({
     required this.seed,
     required this.account,
@@ -1360,6 +2085,9 @@ class ZetherTransfer {
     this.tableBits,
     this.boundBits,
     this.auditor,
+    this.auditorOf,
+    required this.auditorCheck,
+    this.rebuilds,
   });
 
   @override
@@ -1375,7 +2103,10 @@ class ZetherTransfer {
       envelope.hashCode ^
       tableBits.hashCode ^
       boundBits.hashCode ^
-      auditor.hashCode;
+      auditor.hashCode ^
+      auditorOf.hashCode ^
+      auditorCheck.hashCode ^
+      rebuilds.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1393,7 +2124,10 @@ class ZetherTransfer {
           envelope == other.envelope &&
           tableBits == other.tableBits &&
           boundBits == other.boundBits &&
-          auditor == other.auditor;
+          auditor == other.auditor &&
+          auditorOf == other.auditorOf &&
+          auditorCheck == other.auditorCheck &&
+          rebuilds == other.rebuilds;
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
@@ -1419,6 +2153,16 @@ class ZetherTransferMulti {
   /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
   final ZetherAuditorChoice? auditor;
 
+  /// whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+  final ZetherAuditorOf? auditorOf;
+
+  /// the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+  final int auditorCheck;
+
+  /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+  /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
+  final String? rebuilds;
+
   const ZetherTransferMulti({
     required this.seed,
     required this.account,
@@ -1434,6 +2178,9 @@ class ZetherTransferMulti {
     this.tableBits,
     this.boundBits,
     this.auditor,
+    this.auditorOf,
+    required this.auditorCheck,
+    this.rebuilds,
   });
 
   @override
@@ -1451,7 +2198,10 @@ class ZetherTransferMulti {
       envelope.hashCode ^
       tableBits.hashCode ^
       boundBits.hashCode ^
-      auditor.hashCode;
+      auditor.hashCode ^
+      auditorOf.hashCode ^
+      auditorCheck.hashCode ^
+      rebuilds.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1471,7 +2221,10 @@ class ZetherTransferMulti {
           envelope == other.envelope &&
           tableBits == other.tableBits &&
           boundBits == other.boundBits &&
-          auditor == other.auditor;
+          auditor == other.auditor &&
+          auditorOf == other.auditorOf &&
+          auditorCheck == other.auditorCheck &&
+          rebuilds == other.rebuilds;
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).

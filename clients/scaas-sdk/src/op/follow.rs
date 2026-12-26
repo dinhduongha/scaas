@@ -6,13 +6,13 @@
 //! replaced self-relay transaction are none of them an end (the signed operation is public and may still land).
 use super::state::{self, Row};
 use super::{dec, evm, final_block, nonce_call, unhex, InFlight, Op, OpState};
-use crate::events::Event;
-use crate::SdkError;
+use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256, U256};
 use alloy::rpc::types::Filter;
 use scaas_rpc::evm::{TxState, LOG_RANGE_MAX};
 use scaas_rpc::pool::{BlockChoice, ReadError};
 use scaas_rpc::{Class, Policy, Purpose};
+use std::sync::Arc;
 
 fn detail_of(s: &str) -> InFlight {
     match s {
@@ -85,7 +85,7 @@ impl Op {
                 }
                 row.state = "sent".into();
                 row.imported = true;
-                state::put(&sdk, &row).await
+                state::put(&sdk, &row).await.map(drop)
             })
             .await
     }
@@ -128,173 +128,15 @@ impl Op {
     }
 
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-    /// `InFlight { Imported }`. `Argument`: no such operation.
+    /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+    /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let mut row = state::row(&sdk, &op).await?;
-                let held = row.clone();
-                let was = stored(&row);
-                if was.is_terminal() || row.state == "imported" {
-                    return Ok(was);
-                }
-                let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
-                let choice = final_block(&chain_profile);
-                let now = if row.kind == "native" {
-                    native_state(&pool, &row, choice).await
-                } else if row.kind == "registry" {
-                    registry_state(&pool, &row, choice).await?
-                } else {
-                    let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
-                    let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
-                    let lane = if row.from.is_empty() {
-                        None
-                    } else {
-                        Some((
-                            unhex(&row.from)?,
-                            dec(&row.batch.clone().into())?,
-                            dec(&row.nonce.clone().into())?,
-                        ))
-                    };
-                    // an order row: its order's event, the hash its first topic; else the executed event of the digest
-                    let (contract, topic, key) = match &row.fact {
-                        Some((c, e, h)) => (
-                            c.parse().map_err(|_| SdkError::Internal)?,
-                            B256::from(scaas_ua::keccak256(e.as_bytes())),
-                            Some(h.parse::<B256>().map_err(|_| SdkError::Internal)?),
-                        ),
-                        None => (contract, executed_topic(&row.kind), None),
-                    };
-                    let filter = Filter::new().address(contract).event_signature(topic);
-                    let scanned = sdk
-                        .scanned
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .get(&row.op)
-                        .copied()
-                        .unwrap_or(0);
-                    let (kind, from_block) = (row.kind.clone(), row.from_block.max(scanned));
-                    // a router op of a derived id reads the map the router checks it on, as prepare and submit did (G1,
-                    // CTR-GOV-0033; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
-                    let target = super::gov_target(&row.message);
-                    let (lane, filter, kind) = (&lane, &filter, kind.as_str());
-                    let pool = &pool;
-                    let read = |choice| {
-                        pool.read_at_block(choice, Purpose::Plain, move |at| async move {
-                            let mut landed = None;
-                            let mut lo = from_block.min(at.number);
-                            while lo <= at.number && landed.is_none() {
-                                let hi = at.number.min(lo.saturating_add(LOG_RANGE_MAX - 1));
-                                for l in pool.logs_at(&at, lo, hi, filter).await? {
-                                    let hit = match key {
-                                        Some(k) => l.topics.get(1) == Some(&k),
-                                        None => l.data.get(32..64) == Some(digest.as_slice()),
-                                    };
-                                    if hit {
-                                        landed = Some((
-                                            l.block_number.unwrap_or(at.number),
-                                            format!("{:#x}", l.block_hash.unwrap_or_default()),
-                                        ));
-                                    }
-                                }
-                                lo = hi.saturating_add(1);
-                            }
-                            let spent = match lane {
-                                Some((from, batch, nonce)) => {
-                                    let w = pool
-                                        .call_at(
-                                            &at,
-                                            contract,
-                                            nonce_call(kind, from, *batch, target),
-                                        )
-                                        .await?;
-                                    if w.len() != 32 {
-                                        return Err(ReadError::Failure(
-                                            scaas_rpc::EndpointFailure::new(
-                                                at.endpoint,
-                                                scaas_rpc::FailureKind::AnswerMalformed,
-                                                "a nonce view of no word",
-                                            ),
-                                        ));
-                                    }
-                                    U256::from_be_slice(&w) > *nonce
-                                }
-                                None => false,
-                            };
-                            Ok::<(Facts, u64), ReadError>((
-                                (landed, spent, pool.timestamp_at(&at).await?),
-                                at.number,
-                            ))
-                        })
-                    };
-                    let a = read(choice).await?;
-                    let strict = pool.pool().policy() == Policy::StrictMajority;
-                    let decisive =
-                        strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
-                    let ((landed, spent, ts), at) = a.value;
-                    // a decisive read at the final block without the event: the blocks up to it need no second look
-                    if decisive && landed.is_none() {
-                        sdk.scanned
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .insert(row.op.clone(), at.saturating_add(1));
-                    }
-                    let failed =
-                        |spent: bool, ts: u64| lane.is_some() && (spent || row.valid_until < ts);
-                    match landed {
-                        Some((block, hash)) if decisive => OpState::Landed { block, hash },
-                        _ if decisive && failed(spent, ts) => {
-                            // review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
-                            // rests on the agreed read at `finalized`; a read at another depth that shows one reads it again
-                            let (landed, spent, ts) = if strict && choice != BlockChoice::Finalized
-                            {
-                                read(BlockChoice::Finalized).await?.value.0
-                            } else {
-                                (None, spent, ts)
-                            };
-                            match landed {
-                                Some((block, hash)) => OpState::Landed { block, hash },
-                                None if failed(spent, ts) && spent => OpState::Consumed {
-                                    basis: crate::events::Basis::of(strict),
-                                },
-                                None if failed(spent, ts) => OpState::Expired {
-                                    basis: crate::events::Basis::of(strict),
-                                },
-                                None => OpState::InFlight {
-                                    detail: tx_detail(pool, &row, choice).await,
-                                },
-                            }
-                        }
-                        _ => OpState::InFlight {
-                            detail: tx_detail(pool, &row, choice).await,
-                        },
-                    }
-                };
-                if now != was {
-                    if now.is_terminal() {
-                        row.ended_at = Some(sdk.now());
-                    }
-                    match &now {
-                        OpState::Landed { block, hash } => {
-                            row.state = "landed".into();
-                            row.landed = Some((*block, hash.clone()));
-                        }
-                        OpState::Reverted { block, hash } => {
-                            row.state = "reverted".into();
-                            row.landed = Some((*block, hash.clone()));
-                        }
-                        OpState::Consumed { basis } => {
-                            row.state = "consumed".into();
-                            row.basis = Some(basis.stored());
-                        }
-                        OpState::Expired { basis } => {
-                            row.state = "expired".into();
-                            row.basis = Some(basis.stored());
-                        }
-                        OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
-                    }
+                let held = state::row(&sdk, &op).await?;
+                let (now, row) = seen(&sdk, &held).await?;
+                if now != stored(&held) {
                     match state::put_held(&sdk, &row, &held).await? {
                         state::Held::Written => {}
                         // attached or sent meanwhile: the next read follows the row as it is now
@@ -302,15 +144,425 @@ impl Op {
                         // removed meanwhile (OPL-0005 (a))
                         state::Held::Gone => return Err(SdkError::Argument),
                     }
-                    sdk.emit(Event::OpState {
-                        op: row.op.clone(),
-                        state: now.clone(),
-                    });
+                    state::announce(&sdk, &row, now.clone());
                 }
                 Ok(now)
             })
             .await
     }
+}
+
+/// The state of the operation `op` as the chain has it now, for a prepare: its row stays as it is stored (OPL-0010, 3).
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) async fn look(sdk: &Arc<Sdk>, op: &str) -> Result<OpState, SdkError> {
+    Ok(seen(sdk, &state::row(sdk, op).await?).await?.0)
+}
+
+/// The state of the row `held` as the chain has it now, with the row that says so; nothing is written. A terminal one is final and
+/// not read again, but for a taxed payment's `Reverted`.
+async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row), SdkError> {
+    let mut row = held.clone();
+    let was = stored(&row);
+    // of a taxed payment a revert decides nothing: its bytes may be sent again (OPL-0010)
+    let reverted = row.state == "reverted" && row.payment.is_some();
+    if (was.is_terminal() && !reverted) || row.state == "imported" {
+        return Ok((was, row));
+    }
+    let (chain_profile, _, pool) = evm(sdk, &row.chain)?;
+    let choice = final_block(&chain_profile);
+    let now = if row.kind == "native" {
+        native_state(&pool, &row, choice).await
+    } else if row.kind == "registry" {
+        registry_state(&pool, &row, choice).await?
+    } else if row.pool.is_some() {
+        pool_state(&pool, &mut row, choice).await?
+    } else {
+        let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
+        let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
+        let lane = if row.from.is_empty() {
+            None
+        } else {
+            Some((
+                unhex(&row.from)?,
+                dec(&row.batch.clone().into())?,
+                dec(&row.nonce.clone().into())?,
+            ))
+        };
+        // an order row: its order's event, the hash its first topic; else the executed event of the digest
+        let (contract, topic, key) = match &row.fact {
+            Some((c, e, h)) => (
+                c.parse().map_err(|_| SdkError::Internal)?,
+                B256::from(scaas_ua::keccak256(e.as_bytes())),
+                Some(h.parse::<B256>().map_err(|_| SdkError::Internal)?),
+            ),
+            None => (contract, executed_topic(&row.kind), None),
+        };
+        let filter = Filter::new().address(contract).event_signature(topic);
+        let scanned = sdk
+            .scanned
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&row.op)
+            .copied()
+            .unwrap_or(0);
+        let (kind, from_block) = (row.kind.clone(), row.from_block.max(scanned));
+        // a router op of a derived id reads the map the router checks it on, as prepare and submit did (G1,
+        // CTR-GOV-0033; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
+        let target = super::gov_target(&row.message);
+        let (lane, filter, kind) = (&lane, &filter, kind.as_str());
+        let pool = &pool;
+        let read = |choice| {
+            pool.read_at_block(choice, Purpose::Plain, move |at| async move {
+                let mut landed = None;
+                let mut lo = from_block.min(at.number);
+                while lo <= at.number && landed.is_none() {
+                    let hi = at.number.min(lo.saturating_add(LOG_RANGE_MAX - 1));
+                    for l in pool.logs_at(&at, lo, hi, filter).await? {
+                        let hit = match key {
+                            Some(k) => l.topics.get(1) == Some(&k),
+                            None => l.data.get(32..64) == Some(digest.as_slice()),
+                        };
+                        if hit {
+                            landed = Some((
+                                l.block_number.unwrap_or(at.number),
+                                format!("{:#x}", l.block_hash.unwrap_or_default()),
+                            ));
+                        }
+                    }
+                    lo = hi.saturating_add(1);
+                }
+                let spent = match lane {
+                    Some((from, batch, nonce)) => {
+                        let w = pool
+                            .call_at(&at, contract, nonce_call(kind, from, *batch, target))
+                            .await?;
+                        if w.len() != 32 {
+                            return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                                at.endpoint,
+                                scaas_rpc::FailureKind::AnswerMalformed,
+                                "a nonce view of no word",
+                            )));
+                        }
+                        U256::from_be_slice(&w) > *nonce
+                    }
+                    None => false,
+                };
+                Ok::<(Facts, u64), ReadError>((
+                    (landed, spent, pool.timestamp_at(&at).await?),
+                    at.number,
+                ))
+            })
+        };
+        let a = read(choice).await?;
+        let strict = pool.pool().policy() == Policy::StrictMajority;
+        let decisive = strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
+        let ((landed, spent, ts), at) = a.value;
+        // a decisive read at the final block without the event: the blocks up to it need no second look
+        if decisive && landed.is_none() {
+            sdk.scanned
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(row.op.clone(), at.saturating_add(1));
+        }
+        let failed = |spent: bool, ts: u64| lane.is_some() && (spent || row.valid_until < ts);
+        match landed {
+            Some((block, hash)) if decisive => OpState::Landed { block, hash },
+            _ if decisive && failed(spent, ts) => {
+                // review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
+                // rests on the agreed read at `finalized`; a read at another depth that shows one reads it again
+                let (landed, spent, ts) = if strict && choice != BlockChoice::Finalized {
+                    read(BlockChoice::Finalized).await?.value.0
+                } else {
+                    (None, spent, ts)
+                };
+                match landed {
+                    Some((block, hash)) => OpState::Landed { block, hash },
+                    None if failed(spent, ts) && spent => OpState::Consumed {
+                        basis: crate::events::Basis::of(strict),
+                    },
+                    None if failed(spent, ts) => OpState::Expired {
+                        basis: crate::events::Basis::of(strict),
+                    },
+                    None => OpState::InFlight {
+                        detail: tx_detail(pool, &row, choice).await,
+                    },
+                }
+            }
+            _ => OpState::InFlight {
+                detail: tx_detail(pool, &row, choice).await,
+            },
+        }
+    };
+    if reverted && !now.is_terminal() {
+        return Ok((was, row));
+    }
+    if now != was {
+        if now.is_terminal() {
+            row.ended_at = Some(sdk.now());
+        }
+        match &now {
+            OpState::Landed { block, hash } => {
+                row.state = "landed".into();
+                row.landed = Some((*block, hash.clone()));
+            }
+            OpState::Reverted { block, hash } => {
+                row.state = "reverted".into();
+                row.landed = Some((*block, hash.clone()));
+            }
+            OpState::Consumed { basis } => {
+                row.state = "consumed".into();
+                row.basis = Some(basis.stored());
+            }
+            OpState::Expired { basis } => {
+                row.state = "expired".into();
+                row.basis = Some(basis.stored());
+            }
+            OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
+        }
+    }
+    Ok((now, row))
+}
+
+#[cfg(not(feature = "zether-anon"))]
+async fn pool_state(
+    _: &scaas_rpc::evm::EvmPool,
+    _: &mut Row,
+    _: BlockChoice,
+) -> Result<OpState, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
+/// Whether the spend record `i` of `s` is this withdraw's own, every public field of it (ZAP-0077): two attempts, or another
+/// device's, may share the nullifier and some of them.
+#[cfg(feature = "zether-anon")]
+fn own_record(
+    e: &super::row::Ends,
+    s: &crate::confidential::pool_read::Since,
+    i: usize,
+) -> Result<bool, SdkError> {
+    use crate::confidential::pool_read::KIND_TAX;
+    let super::row::Ends::Withdraw {
+        leaf,
+        fee,
+        amount,
+        credit,
+        delivery,
+        taxed,
+        ..
+    } = e
+    else {
+        return Err(SdkError::Internal);
+    };
+    let w = |h: &str| <[u8; 32]>::try_from(unhex(h)?).map_err(|_| SdkError::Internal);
+    let ((_, r), c) = (
+        s.spends.get(i).ok_or(SdkError::Internal)?,
+        s.changes.get(i).ok_or(SdkError::Internal)?,
+    );
+    let units = |b: &[u8]| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+    // `kind | changeIndex << 8 | amount << 40 | fee << 104`
+    let same = units(&r[11..19]) == *fee
+        && c.leaf == w(leaf)?
+        && match (amount, credit) {
+            (Some(a), None) => r[31] == 1 && units(&r[19..27]) == *a,
+            (None, Some((memo, hash))) => {
+                let kind = if taxed.is_some() { KIND_TAX } else { 3 };
+                r[31] == kind && c.w_memo == w(memo)? && c.credit == Some(w(hash)?)
+            }
+            _ => return Err(SdkError::Internal),
+        };
+    let at = crate::confidential::pool_read::change_index(r);
+    let delivered = match delivery {
+        Some(d) => s.deliveries.contains(&(at, w(d)?)),
+        None => true,
+    };
+    Ok(same && delivered)
+}
+
+/// How a Zether pool entry stands at one final block (ZAP-0077 "When an operation ends"): told from the pool's records past
+/// its prepare, its depositor's own counters and the block alone, never from a gateway.
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ended {
+    Landed,
+    Consumed,
+    Expired,
+    /// an ASP post whose slot has left the ring: state no longer tells whose root took its `seq`
+    Passed,
+    Live,
+}
+
+/// `s` holds every record since the prepare: one of a part would take a record not read yet for one that is not there.
+#[cfg(feature = "zether-anon")]
+pub(crate) fn ended(
+    p: &super::row::PoolRow,
+    s: &crate::confidential::pool_read::Since,
+    block: u64,
+) -> Result<Ended, SdkError> {
+    use super::pool_door::ASP_RING;
+    use super::row::Ends;
+    let w = |h: &str| <[u8; 32]>::try_from(unhex(h)?).map_err(|_| SdkError::Internal);
+    let absent = match &p.ends {
+        Ends::Deposit {
+            label,
+            leaf,
+            hidden,
+            counter,
+            ..
+        } => {
+            let (label, leaf) = (w(label)?, w(leaf)?);
+            if let Some((_, at)) = s.deposits.iter().find(|d| d.0 == label) {
+                return Ok(if *at == leaf {
+                    Ended::Landed
+                } else {
+                    Ended::Consumed
+                });
+            }
+            let now = if *hidden {
+                s.send_counter
+            } else {
+                s.pool_nonce
+            };
+            now > *counter
+        }
+        Ends::Ragequit { nf } => {
+            let nf = w(nf)?;
+            if let Some((_, record)) = s.spends.iter().find(|d| d.0 == nf) {
+                return Ok(if record[31] == 2 {
+                    Ended::Landed
+                } else {
+                    Ended::Consumed
+                });
+            }
+            false
+        }
+        Ends::Withdraw { nf, .. } => {
+            let nf = w(nf)?;
+            if let Some(i) = s.spends.iter().position(|d| d.0 == nf) {
+                return Ok(match own_record(&p.ends, s, i)? {
+                    true => Ended::Landed,
+                    false => Ended::Consumed,
+                });
+            }
+            false
+        }
+        Ends::AspRoot { root, seq } => {
+            if s.asp_seq >= *seq {
+                if s.asp_seq - *seq >= ASP_RING {
+                    return Ok(Ended::Passed);
+                }
+                // the contract writes the root of `seq` in the slot of `seq − 1`
+                let slot = seq.checked_sub(1).ok_or(SdkError::Internal)? % ASP_RING;
+                let slot = usize::try_from(slot).map_err(|_| SdkError::Internal)?;
+                let held = s.asp_roots.get(slot) == Some(&w(root)?);
+                return Ok(if held { Ended::Landed } else { Ended::Consumed });
+            }
+            false
+        }
+    };
+    Ok(match absent {
+        true => Ended::Consumed,
+        false if block > p.until => Ended::Expired,
+        false => Ended::Live,
+    })
+}
+
+/// [`OpState`] of the pool row `row`. `Landed` names the final block that shows its record, not the block it landed in: state
+/// does not say. An ASP post out of the ring is `landed` where a node serves the `PoolAspRoot` event with its own root,
+/// else `consumed` with the reason "sequence passed".
+#[cfg(feature = "zether-anon")]
+async fn pool_state(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &mut Row,
+    choice: BlockChoice,
+) -> Result<OpState, SdkError> {
+    use super::row::Ends;
+    let p = row.pool.clone().ok_or(SdkError::Internal)?;
+    let token = super::addr20(&row.contract)?;
+    let ua: [u8; 32] = match &p.ends {
+        Ends::Deposit { ua, .. } => unhex(ua)?.try_into().map_err(|_| SdkError::Internal)?,
+        _ => [0; 32],
+    };
+    let ua = &ua;
+    let read = |choice, from| {
+        pool.read_at_block(choice, Purpose::Plain, move |at| async move {
+            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from).await?;
+            Ok::<_, ReadError>((s, at.number, format!("{:#x}", at.hash)))
+        })
+    };
+    let start = crate::confidential::pool_read::LookFrom {
+        deposit: p.from.0,
+        spend: p.from.1,
+        delivery: p.attempt.as_ref().map(|a| a.deliveries),
+    };
+    let strict = pool.pool().policy() == Policy::StrictMajority;
+    let (mut choice_now, mut from) = (choice, start);
+    let mut seen = crate::confidential::pool_read::Since::default();
+    // every record since the prepare before any is matched, a run at a time, each a read of its own at a block no older: where a
+    // run begins and which is the last say nothing of the record this entry waits for (ZAP-0056 (5)), and a spend and its
+    // delivery may come in different runs
+    let (mut e, block, hash) = loop {
+        let a = read(choice_now, from).await?;
+        if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
+            return Ok(OpState::InFlight {
+                detail: tx_detail(pool, row, choice).await,
+            });
+        }
+        let (s, block, hash) = a.value;
+        let next = s.next;
+        seen = seen.and(s);
+        if let Some(next) = next {
+            from = next;
+            continue;
+        }
+        let e = ended(&p, &seen, block)?;
+        // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`, all of it
+        if strict
+            && !matches!(e, Ended::Landed | Ended::Live)
+            && choice_now != BlockChoice::Finalized
+        {
+            (choice_now, from, seen) = (BlockChoice::Finalized, start, Default::default());
+            continue;
+        }
+        break (e, block, hash);
+    };
+    if let (Ended::Passed, Ends::AspRoot { root, seq }) = (e, &p.ends) {
+        let own = [unhex(root)?, U256::from(*seq).to_be_bytes::<32>().to_vec()].concat();
+        let filter = Filter::new()
+            .address(Address::from(token))
+            .event_signature(B256::from(scaas_ua::keccak256(
+                b"PoolAspRoot(bytes32,uint64)",
+            )));
+        let (filter, own, first) = (&filter, &own, row.from_block);
+        let seen = pool
+            .read_at_block(choice, Purpose::Plain, move |at| async move {
+                let mut lo = first.min(at.number);
+                while lo <= at.number {
+                    let hi = at.number.min(lo.saturating_add(LOG_RANGE_MAX - 1));
+                    for l in pool.logs_at(&at, lo, hi, filter).await? {
+                        if l.data.as_ref() == own.as_slice() {
+                            return Ok::<_, ReadError>(true);
+                        }
+                    }
+                    lo = hi.saturating_add(1);
+                }
+                Ok(false)
+            })
+            .await;
+        if seen.is_ok_and(|a| a.value) {
+            e = Ended::Landed;
+        } else {
+            row.refusal = Some("sequence passed".into());
+        }
+    }
+    let basis = crate::events::Basis::of(strict);
+    Ok(match e {
+        Ended::Landed => OpState::Landed { block, hash },
+        Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
+        Ended::Expired => OpState::Expired { basis },
+        Ended::Live => OpState::InFlight {
+            detail: tx_detail(pool, row, choice).await,
+        },
+    })
 }
 
 /// An EVM native send (no operation nonce) by `tx_state`'s own terminal facts (spec §13.5): final and successful is
@@ -381,20 +633,112 @@ async fn tx_detail(
 }
 
 /// A registry write (plan T13) by its record at the final block: present is `Landed` (whoever sent it: a registration is
-/// portable), on a decisive read as the operations'; else the payer's transaction's own facts as a native send's (final and
-/// failed `Reverted`, replaced `Consumed`).
+/// portable), on a decisive read as the operations'; else the payer's transaction's own facts, never against a record that
+/// may be there (CLI-SDK-0030's Change of 2026-12-13 on the fee sources, (4)): final and failed is `Reverted` only with the
+/// record absent on a decisive read at a final block at or after the receipt's, since another sender's write may have landed
+/// before it; replaced is `Consumed` with the record absent on a decisive read, whatever its block.
 #[cfg(feature = "account")]
 async fn registry_state(
     pool: &scaas_rpc::evm::EvmPool,
     row: &Row,
     choice: scaas_rpc::pool::BlockChoice,
 ) -> Result<OpState, SdkError> {
-    use crate::account::{record_call, record_call2, record_holds, record_holds2, Landed};
-    let landed = Landed::parse(&row.batch).ok_or(SdkError::Internal)?;
+    let first = record_at(pool, row, choice).await?;
+    if let Some(s) = first.landed() {
+        return Ok(s);
+    }
+    // append-only: this write can no longer take its place, whatever its transaction does
+    if first.other && first.decisive {
+        let strict = pool.pool().policy() == Policy::StrictMajority;
+        let last = scaas_rpc::pool::BlockChoice::Finalized;
+        // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`
+        if !strict || choice == last || record_at(pool, row, last).await?.other {
+            return Ok(OpState::Consumed {
+                basis: crate::events::Basis::of(strict),
+            });
+        }
+    }
+    let in_flight = |detail| OpState::InFlight { detail };
+    Ok(match native_state(pool, row, choice).await {
+        OpState::Landed { .. } => in_flight(InFlight::TxIncluded),
+        OpState::Consumed { .. } if !first.absent_from(0) => in_flight(InFlight::TxReplaced),
+        OpState::Reverted { block, hash } => {
+            let last = match first.absent_from(block) {
+                true => first,
+                false => record_at(pool, row, choice).await?,
+            };
+            match last.landed() {
+                Some(s) => s,
+                None if last.absent_from(block) => OpState::Reverted { block, hash },
+                None => in_flight(InFlight::TxFinalFailed),
+            }
+        }
+        s => s,
+    })
+}
+
+/// One read of a registry write's record: whether it is there, the block and hash read at, whether the read decides.
+#[cfg(feature = "account")]
+struct RecordRead {
+    holds: bool,
+    /// another payment request holds the place of this one
+    other: bool,
+    block: u64,
+    hash: String,
+    decisive: bool,
+}
+
+#[cfg(feature = "account")]
+impl RecordRead {
+    fn landed(&self) -> Option<OpState> {
+        (self.holds && self.decisive).then(|| OpState::Landed {
+            block: self.block,
+            hash: self.hash.clone(),
+        })
+    }
+    /// absent on a decisive read at `block` or later
+    fn absent_from(&self, block: u64) -> bool {
+        self.decisive && !self.holds && self.block >= block
+    }
+}
+
+#[cfg(feature = "account")]
+async fn record_at(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &Row,
+    choice: scaas_rpc::pool::BlockChoice,
+) -> Result<RecordRead, SdkError> {
+    let landed = crate::account::Landed::parse(&row.batch).ok_or(SdkError::Internal)?;
     let ua: [u8; 32] = unhex(&row.from)?
         .try_into()
         .map_err(|_| SdkError::Internal)?;
     let registry: Address = row.contract.parse().map_err(|_| SdkError::Internal)?;
+    record_of(pool, registry, landed, ua, choice).await
+}
+
+/// The record of `landed` on `ua` at `registry` is a landed write's: held at `p`'s final block by a decisive read, what
+/// [`registry_state`] says `Landed` by.
+#[cfg(feature = "account")]
+pub(crate) async fn record_landed(
+    pool: &scaas_rpc::evm::EvmPool,
+    p: &crate::ChainProfile,
+    registry: Address,
+    landed: crate::account::Landed,
+    ua: [u8; 32],
+) -> Result<bool, SdkError> {
+    let r = record_of(pool, registry, landed, ua, super::final_block(p)).await?;
+    Ok(r.landed().is_some())
+}
+
+#[cfg(feature = "account")]
+async fn record_of(
+    pool: &scaas_rpc::evm::EvmPool,
+    registry: Address,
+    landed: crate::account::Landed,
+    ua: [u8; 32],
+    choice: scaas_rpc::pool::BlockChoice,
+) -> Result<RecordRead, SdkError> {
+    use crate::account::{record_call, record_call2, record_holds, record_holds2};
     let a = pool
         .read_at_block(choice, Purpose::Plain, |at| async move {
             let out = pool
@@ -408,24 +752,26 @@ async fn registry_state(
                 ))
             };
             let mut holds = record_holds(landed, &out).ok_or_else(bad)?;
+            let there = holds;
             // M3: an update's structure too, at the same block
             if let (true, Some(c2)) = (holds, record_call2(landed, &ua)) {
                 let out = pool.call_at(&at, registry, c2).await?;
                 holds = record_holds2(landed, &out).ok_or_else(bad)?;
             }
-            Ok::<_, ReadError>((holds, at.number, format!("{:#x}", at.hash)))
+            let placed = matches!(landed, crate::account::Landed::PaymentRequest(..));
+            let other = placed && there && !holds;
+            Ok::<_, ReadError>((holds, other, at.number, format!("{:#x}", at.hash)))
         })
         .await?;
     let strict = pool.pool().policy() == Policy::StrictMajority;
     let decisive = strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
-    Ok(match a.value {
-        (true, block, hash) if decisive => OpState::Landed { block, hash },
-        _ => match native_state(pool, row, choice).await {
-            OpState::Landed { .. } => OpState::InFlight {
-                detail: InFlight::TxIncluded,
-            },
-            s => s,
-        },
+    let (holds, other, block, hash) = a.value;
+    Ok(RecordRead {
+        holds,
+        other,
+        block,
+        hash,
+        decisive,
     })
 }
 
@@ -436,4 +782,139 @@ async fn registry_state(
     _: scaas_rpc::pool::BlockChoice,
 ) -> Result<OpState, SdkError> {
     Err(SdkError::FeatureMissing)
+}
+
+#[cfg(all(test, feature = "zether-anon"))]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod ended_tests {
+    use super::super::row::{Ends, PoolRow};
+    use super::{ended, Ended};
+    use crate::confidential::pool_read::Since;
+    use crate::op::hex;
+
+    const UNTIL: u64 = 50;
+
+    fn of(ends: Ends, s: &Since, block: u64) -> Ended {
+        let row = PoolRow {
+            paid: None,
+            ends,
+            from: (0, 0),
+            until: UNTIL,
+            attempt: None,
+        };
+        ended(&row, s, block).unwrap()
+    }
+
+    /// ZAP-0077: below its `seq` a post is pending whatever the slot holds; the slot decides up to 29 later; then state cannot.
+    #[test]
+    fn asp_post_by_the_ring() {
+        let at = |seq: u64, now: u64, held: u8| {
+            let mut roots = vec![[0; 32]; 30];
+            // 12's and 42's slot
+            roots[11] = [held; 32];
+            let s = Since {
+                asp_seq: now,
+                asp_roots: roots,
+                ..Since::default()
+            };
+            let root = hex(&[seq as u8; 32]);
+            of(Ends::AspRoot { root, seq }, &s, 1)
+        };
+        assert_eq!(at(42, 41, 12), Ended::Live);
+        assert_eq!(at(42, 41, 42), Ended::Live);
+        for now in [12, 13, 41] {
+            assert_eq!(at(12, now, 12), Ended::Landed, "at {now}");
+            assert_eq!(at(12, now, 9), Ended::Consumed, "at {now}");
+        }
+        assert_eq!(at(12, 42, 42), Ended::Passed);
+        assert_eq!(at(42, 42, 42), Ended::Landed);
+    }
+
+    /// ZAP-0077: a deposit by its label and its own leaf; no record, its own counter past the build's (`sendCounter` hidden,
+    /// `poolNonce` public, never the other's); then its last block, that one included.
+    #[test]
+    fn deposit_by_its_leaf_and_counter() {
+        for hidden in [false, true] {
+            let ends = Ends::Deposit {
+                ua: hex(&[1; 32]),
+                label: hex(&[2; 32]),
+                leaf: hex(&[3; 32]),
+                hidden,
+                counter: 7,
+            };
+            let at = |own: u64, other: u64, deposits: Vec<([u8; 32], [u8; 32])>, block: u64| {
+                let (send_counter, pool_nonce) = if hidden { (own, other) } else { (other, own) };
+                let s = Since {
+                    deposits,
+                    send_counter,
+                    pool_nonce,
+                    ..Since::default()
+                };
+                of(ends.clone(), &s, block)
+            };
+            assert_eq!(at(8, 0, vec![([2; 32], [3; 32])], 1), Ended::Landed);
+            assert_eq!(at(8, 0, vec![([2; 32], [4; 32])], 1), Ended::Consumed);
+            assert_eq!(at(7, 9, vec![([9; 32], [3; 32])], UNTIL), Ended::Live);
+            assert_eq!(at(8, 0, vec![], UNTIL), Ended::Consumed);
+            assert_eq!(at(7, 0, vec![], UNTIL + 1), Ended::Expired);
+        }
+    }
+
+    /// ZAP-0077: a withdraw by its nullifier's record in every public field of its own build, each changed alone: a record
+    /// that differs in one consumed it; no record leaves it live to its last block.
+    #[test]
+    fn withdraw_by_every_field_of_its_record() {
+        use crate::confidential::pool_read::Change;
+        let h = |b: u8| hex(&[b; 32]);
+        for hidden in [false, true] {
+            let ends = Ends::Withdraw {
+                nf: h(1),
+                leaf: h(2),
+                fee: 5,
+                amount: (!hidden).then_some(91),
+                credit: hidden.then(|| (h(3), h(4))),
+                delivery: Some(h(6)),
+                taxed: None,
+            };
+            // kind, amount, fee, leaf, memo, credit, the delivery's hash and its leaf index
+            let own = [
+                if hidden { 3 } else { 1 },
+                if hidden { 0 } else { 91 },
+                5,
+                2,
+                if hidden { 3 } else { 0 },
+                if hidden { 4 } else { 0 },
+                6,
+                9,
+            ];
+            let at = |f: [u8; 8]| {
+                let mut r = [0; 32];
+                (r[31], r[30], r[26], r[18]) = (f[0], 9, f[1], f[2]);
+                let s = Since {
+                    spends: vec![([1; 32], r)],
+                    changes: vec![Change {
+                        leaf: [f[3]; 32],
+                        w_memo: [f[4]; 32],
+                        credit: (f[0] == 3).then_some([f[5]; 32]),
+                    }],
+                    deliveries: vec![(u64::from(f[7]), [f[6]; 32])],
+                    ..Since::default()
+                };
+                of(ends.clone(), &s, 1)
+            };
+            assert_eq!(at(own), Ended::Landed);
+            for i in 0..own.len() {
+                // of the other form: a public record has no memo and no credit, a hidden one shows no amount
+                if (!hidden && (i == 4 || i == 5)) || (hidden && i == 1) {
+                    continue;
+                }
+                let mut f = own;
+                f[i] = if i == 0 { 2 } else { f[i] + 1 };
+                assert_eq!(at(f), Ended::Consumed, "hidden {hidden}: field {i}");
+            }
+            assert_eq!(of(ends.clone(), &Since::default(), UNTIL), Ended::Live);
+            let past = of(ends.clone(), &Since::default(), UNTIL + 1);
+            assert_eq!(past, Ended::Expired);
+        }
+    }
 }

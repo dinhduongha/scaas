@@ -159,8 +159,9 @@ library PqzStateLib {
         (s.pqzOwnKey, s.pqzOpening) = (c.pqzOwnKey, c.pqzOpening);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
         // mode's check by the token's class; the zero id is never registered). Class `offchain-token`: no record of the token
-        // can exist before its creation, so not checked here (CTR-UA-0043; a transfer refuses until the auditor registers)
-        if (aud.length == 32 && !c.pqzOwnKey) PqzCore._keyPtr(registry, a);
+        // can exist before its creation, so only the zero id is refused here (CTR-UA-0043; a transfer refuses until the
+        // auditor registers)
+        if (aud.length == 32 && (!c.pqzOwnKey || a == 0)) PqzCore._keyPtr(registry, a);
         if (off) {
             s.psid = c.pqzOpening ? PqzSet.PQZL_SPLIT_ID : PqzSet.PQZL_ID; // CTR-PQZ-0038
             s.pqzVerifierUA = c.pqzVerifierUA;
