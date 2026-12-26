@@ -137,12 +137,17 @@ TASKS["36S"] = [
         [
             (
                 "clients/scaas-sdk/src/op/row.rs",
-                '    "AuditorKeyMoved(bytes32,uint64,uint64)",\n',
+                ' || (r.kind == "pqz" && names(why, KEY_MOVED))',
                 "",
             ),
-            ("clients/scaas-sdk/src/op/row.rs", "const MOVED: [&str; 4]", "const MOVED: [&str; 3]"),
         ],
         sdk_test("--offline --test confidential_pqz pqz_rebuild_is_the_refused_payment_only", _A36),
+        "AuditorKeyMoved(bytes32,uint64,uint64)",
+    ),
+    (
+        "a-moved-auditor-key-opens-a-zether-rebuild",
+        [("clients/scaas-sdk/src/op/row.rs", '(r.kind == "pqz" && names(why, KEY_MOVED))', "names(why, KEY_MOVED)")],
+        sdk_test("--offline --test confidential zether_rebuild_after_a_named_refusal_only", _A36),
         "AuditorKeyMoved(bytes32,uint64,uint64)",
     ),
     (
@@ -156,5 +161,11 @@ TASKS["36S"] = [
         ],
         sdk_test("--offline --test confidential_pqz_pool self_deposit_and_deposit_to_another_owner", _A36),
         "self_deposit_and_deposit_to_another_owner",
+    ),
+    (
+        "a-debits-salt-is-fixed",
+        [("clients/ua-rs/src/facade/pqz.rs", "            return Ok(s);\n        }\n        os16()\n", "            return Ok(s);\n        }\n        Ok([7; 16])\n")],
+        sdk_test("--offline --test confidential_pqz pqz_payment_rebuilt_for_the_auditor_of_now", _A36),
+        "salt",
     ),
 ]

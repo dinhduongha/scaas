@@ -100,14 +100,16 @@ pub(crate) const CHANGED: [&str; 11] = [
     "AuditorNotListed(bytes32)",
     "AuditorNotAssigned(bytes32,bytes32)",
 ];
-/// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022), and a PQZ token's of
-/// an auditor key replaced (ABS-0007).
-const MOVED: [&str; 4] = [
+/// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022).
+const MOVED: [&str; 3] = [
     "StaleAccSeq(uint256,uint256)",
     "StaleSendCounter(uint256,uint256)",
     "TransferExpired(uint256)",
-    "AuditorKeyMoved(bytes32,uint64,uint64)",
 ];
+/// A PQZ token's alone, of an auditor key replaced (OPL-0005's Change of 2026-12-25, condition (2); ABS-0007): a Zether auditor's key
+/// is never replaced in place (ABS-0011) and its token raises no such error, so of a Zether payment it opens nothing. The rebuild
+/// encrypts under a fresh salt at the same counter (CTR-PQZ-0019).
+const KEY_MOVED: &str = "AuditorKeyMoved(bytes32,uint64,uint64)";
 /// The token's of a proof: it opens a rebuild where the wallet's own verifier accepts that proof (ZTX-0005).
 pub(crate) const REJECTED: &str = "ProofRejected()";
 /// The node's, of a payment that no longer fits the chain's limits (ZTX-0030): it sends nothing.
@@ -151,11 +153,12 @@ pub(crate) struct Attempt {
     pub tag: String,
 }
 
-/// Whether the last send of `r` was refused by a name of [`CHANGED`], [`MOVED`], [`REJECTED`] or [`LIMIT`].
+/// Whether the last send of `r` was refused by a name of [`CHANGED`], [`MOVED`], [`REJECTED`] or [`LIMIT`], a PQZ payment's
+/// by [`KEY_MOVED`] too.
 pub(crate) fn refused(r: &Row) -> bool {
     r.refusal.as_deref().is_some_and(|why| {
         let known = CHANGED.iter().chain(&MOVED).chain([&REJECTED, &LIMIT]);
-        known.into_iter().any(|e| names(why, e))
+        known.into_iter().any(|e| names(why, e)) || (r.kind == "pqz" && names(why, KEY_MOVED))
     })
 }
 

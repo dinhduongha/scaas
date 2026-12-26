@@ -3901,6 +3901,16 @@ async fn pqz_payment_rebuilt_for_the_auditor_of_now() {
     );
     assert_eq!(r1["attempt"]["group"], r2["attempt"]["group"]);
     assert_ne!(r1["attempt"]["tag"], r2["attempt"]["tag"]);
+    // CTR-PQZ-0019: the two attempts share the counter, so only a salt of its own keeps the second's randomness apart
+    let args = |i: usize| -> Value {
+        let b: Value = serde_json::from_str(&c.lock().unwrap().bodies[i]).unwrap();
+        b["op"]["args"]["args"].clone()
+    };
+    let (one, two) = (args(0), args(sent));
+    for k in ["salt", "u", "vTo"] {
+        assert!(one[k].as_str().unwrap().len() > 2, "{k}");
+        assert_ne!(one[k], two[k], "{k}");
+    }
     // one open at a time
     let q = s.op().quote(other.clone(), GATEWAY).await.unwrap();
     assert_eq!(code(s.op().submit(other, q).await), "LaneCommitted");
