@@ -445,7 +445,7 @@ mod tests {
         }
     }
 
-    /// PQP-0097: `pqz_signers` is read by name, a cap left out is the SDK's, an unknown key is refused; a profile without it opens.
+    /// PQP-0097: `pqz_signers` is read by name, a cap left out is the SDK's, an unknown key is refused; a chain profile without it opens.
     #[test]
     fn profile_without_signers_opens() {
         assert!(parse_chain_profiles(P).unwrap()[0].pqz_signers.is_empty());

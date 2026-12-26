@@ -327,7 +327,7 @@ own_codes! {
     /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
     PayoutBundleMismatch,
     /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
-    /// verdict of it can be asked, so nothing was built or sent. A setting of the profile, never a word on the operation's fit.
+    /// verdict of it can be asked, so nothing was built or sent. A setting of the chain profile, never a word on the operation's fit.
     SignerPathUnconfigured,
 }
 

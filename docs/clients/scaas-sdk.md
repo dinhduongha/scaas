@@ -427,7 +427,7 @@ the chain profile's `pqz_signers` names each signer's UA, its endpoints and the 
 there alone; `verifiers` stays the list asked `at-send`. Where it names no path for any signer of the token's verifier, a pool call
 that needs a verdict is refused `SignerPathUnconfigured` before anything is built (`NoFittingPath` where those it reaches are below
 the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
-stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a
+stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain
 profile that carries it: ship it only with builds that do.
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a

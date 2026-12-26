@@ -198,7 +198,7 @@ fn leaves(sig: &Value, out: &mut Vec<usize>) {
 impl Ask {
     /// The requests of the row whose stored part is `pending` (`{request, sig, extra, asked?}`) and message `message`, a new one among them
     /// where one is due; nothing has left yet: [`Ask::kept`] is written first. Before a signer answered: `SignerPathUnconfigured`,
-    /// `NoFittingPath`, the profile's paths or the verifier changed since `prepare`. `VerdictRefused`: after what the signers answered
+    /// `NoFittingPath`, the chain profile's paths or the verifier changed since `prepare`. `VerdictRefused`: after what the signers answered
     /// too few are left, or no time is.
     pub(crate) async fn open(
         sdk: &Sdk,

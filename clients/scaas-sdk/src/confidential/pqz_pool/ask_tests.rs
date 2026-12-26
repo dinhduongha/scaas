@@ -69,7 +69,7 @@ fn pqz_signers_absent_caps() {
     assert!(at(l.caps[&b]).is_none());
 }
 
-/// The call `f` in every form of a profile that names no path for `BY`, then with one: refused by the one name with no note tried, no
+/// The call `f` in every form of a chain profile that names no path for `BY`, then with one: refused by the one name with no note tried, no
 /// proof and nothing sent; by `low` with one the verifier's threshold is not reached by (PQP-0098 (d): its cap leaves no time to ask);
 /// and past both. The endpoint is a closed port: a request to it would not go unseen as `VerdictRefused`.
 pub(in super::super) async fn told<T>(

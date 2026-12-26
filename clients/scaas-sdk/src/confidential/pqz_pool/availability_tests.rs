@@ -18,7 +18,7 @@ const RECORD: &str =
 #[tokio::test(flavor = "multi_thread")]
 async fn unfit_exit_refused_for_every_row_of_the_record() {
     let w = World::owner(false).await;
-    let (profile, ..) = evm(&w.sdk, "local").unwrap();
+    let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
     let kinds = BTreeMap::from([
         ("mldsa44", 0x0130),
         ("mldsa65", 0x0131),
@@ -45,7 +45,7 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
             poseidon2: matrix == "p2",
             ..Modes::default()
         };
-        let mut c = profile.clone();
+        let mut c = chain_profile.clone();
         c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
         c.gas.verify.retain(|v| v.signer == *kind);
         c.gas.verify.truncate(1);
@@ -100,7 +100,7 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
     use crate::records::Recs;
     const MLDSA65: u16 = 0x0131;
     let w = World::owner(false).await;
-    let (profile, ..) = evm(&w.sdk, "local").unwrap();
+    let (chain_profile, ..) = evm(&w.sdk, "local").unwrap();
     let slot = |index: u16| Signer {
         index,
         ua: [index as u8 + 1; 32],
@@ -153,7 +153,7 @@ async fn a_list_the_chain_refuses_is_named_for_every_entry() {
         precompiled: vec![],
     };
     let priced = |check: u64| {
-        let mut c = profile.clone();
+        let mut c = chain_profile.clone();
         c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
         c.gas.verify.retain(|v| v.signer == MLDSA65);
         c.gas.verify.truncate(1);

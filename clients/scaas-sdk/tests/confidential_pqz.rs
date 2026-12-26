@@ -2415,7 +2415,7 @@ async fn a_debit_below_the_threshold_is_refused_in_prepare() {
     }
 }
 
-/// The paths changed between `prepare` and `submit`: the row says which case it is, nothing was asked, and it goes on once the profile
+/// The paths changed between `prepare` and `submit`: the row says which case it is, nothing was asked, and it goes on once the chain profile
 /// names the path again.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_committed_debit_names_its_missing_path() {

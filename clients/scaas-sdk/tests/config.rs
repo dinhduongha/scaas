@@ -499,7 +499,7 @@ fn profile_without_signers_opens() {
     assert!(p.pqz_signers.is_empty());
 }
 
-/// And one that does not refuses the whole profile that carries it, an empty list too: never dropped.
+/// And one that does not refuses the whole chain profile that carries it, an empty list too: never dropped.
 #[cfg(all(feature = "wasm", not(feature = "pqz")))]
 #[test]
 fn profile_with_signers_refused_without_the_feature() {
