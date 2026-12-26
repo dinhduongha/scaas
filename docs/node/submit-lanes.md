@@ -1329,8 +1329,8 @@ checkpoint or certified time that shows the failure.
    The lane could do nothing with its place, and two such jobs would stop it. It still ends by its record: a hash
    that is included ends it by that outcome (`mined`, or a failure under point 1); it never ran, and is built again,
    once the bytes of every hash expired with none included or, where bytes do not expire, once every block since its
-   send was looked at and none lists a hash of it (Cosmos); where one of its hashes is kept no more, so that no read
-   tells whether that one ran, `consumed` with `unknown:`. Its last end is its signed deadline: where no read can
+   send was looked at and none lists a hash of it as run (Cosmos); where one of its hashes is kept no more, so that no
+   read tells whether that one ran, `consumed` with `unknown:`. Its last end is its signed deadline: where no read can
    tell before it (bytes that do not expire and a status that shows nothing, as on Solana; a block that was not
    looked at, after a restart or on an endpoint that keeps it no more), the job ends there, `consumed` with
    `unknown:`. A rebuild at the standing slot signs the same slot and the same mark, so at most one transaction of
