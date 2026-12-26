@@ -1185,6 +1185,33 @@ async fn zpool_tax_auditor_replaced() {
     }
 }
 
+/// OPL-0010, 8: a reference paid from a note under another UA of the seed is warned of, while that payment's row is kept and once its
+/// stub is all that is left.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_warns_reference_paid_under_another_ua() {
+    let s = S::both_routes().await;
+    let d = &s.t.d;
+    let (ua, h) = d.payee();
+    let theirs = d.paying(V, d.request(&h, 3)).await;
+    let theirs = d.r.api().zether_anon_deposit_public(theirs).await.unwrap();
+    let first = ZetherAnonTaxPay {
+        scan: d.scan_of(&ua),
+        pay: s.invoiced(),
+        ..s.ask("first", d.land(&theirs, None))
+    };
+    let second = ZetherAnonTaxPay {
+        pay: s.invoiced(),
+        ..s.ask("second", s.note(V).await)
+    };
+    let warned = async || of(&s.review(&second).await.unwrap(), "warning.paid");
+    assert_eq!(warned().await, None, "nothing is paid yet");
+    let op = d.send(&s.both(&first).await.unwrap()).await;
+    let said = warned().await.expect("another UA's row");
+    assert!(said.ends_with(&format!(": {op}")), "{said}");
+    s.ended_long_ago(&op, "landed").await;
+    warned().await.expect("another UA's stub");
+}
+
 /// ZTX-0003, ZPX §6.2: a reference paid from the balance is warned of before a note pays it again, and the other way round; a fresh
 /// one is not.
 #[tokio::test(flavor = "multi_thread")]

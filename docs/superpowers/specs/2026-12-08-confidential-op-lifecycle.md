@@ -1060,8 +1060,9 @@ no stub holds `payId`. A hidden set's payment warns no main review. The tests th
 `tax_warns_paid_pay_id_after_the_prune` (PQZ, from a balance), `ztax_warns_paid_pay_id_and_changed_account` (Zether,
 from a balance, across a restart), `zpool_tax_cross_route_pay_id_warning` (Zether, a note and a balance, each first),
 `a_pruned_payment_keeps_the_references_it_paid` (two references under one id), `import_keeps_what_was_paid` (the import),
-`taxpay_reference_name_keyed` (the name). No test yet: a first payment from another account of the seed, or from a
-note under another UA of it.
+`taxpay_reference_name_keyed` (the name), `tax_warns_reference_paid_from_another_account` (PQZ) and
+`ztax_warns_reference_paid_from_another_account` (Zether) for a first payment from another account of the seed,
+`zpool_tax_warns_reference_paid_under_another_ua` for one from a note under another UA of it.
 `taxpay_reference_compared_at_submit`, in each family: two ids of one reference, both prepared before either is
 submitted: the second `submit` is `PreparedStale` with zero sends; on two accounts, on two notes, on a balance and
 a note, and with two SDK instances on one store. Controls: after a new review with the confirmation the second
