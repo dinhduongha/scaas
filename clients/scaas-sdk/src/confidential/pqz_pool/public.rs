@@ -574,7 +574,7 @@ pub(crate) async fn post_asp_root(
         verdict: None,
     })?;
     let body = super::door::bytes(&post.body(&post.shown())?)?;
-    let kept = p.t.signs.set(("poolSignAspRoot", body.into())).is_ok();
+    let kept = p.t.signs.set(("poolSignAspRoot", body)).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 

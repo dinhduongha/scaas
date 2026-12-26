@@ -477,7 +477,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         place: Place::default(),
         verdict: verdict(&x.f.t)?,
     })?;
-    let kept = p.t.signs.set((call, bytes(&body)?.into())).is_ok();
+    let kept = p.t.signs.set((call, bytes(&body)?)).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 

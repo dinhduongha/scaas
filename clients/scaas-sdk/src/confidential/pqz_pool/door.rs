@@ -2,12 +2,14 @@
 //! The three pool handles and their tier (PQZ anonymity L4 Task 16; PQP-0116's last row, PQP-0126): every call of the pool that
 //! `scaas-ua` answers passes here, and a call a view handle may not make is refused by [`Tier::may`] before anything is read.
 //! UNAUDITED.
+use crate::confidential::pool_shelf::json_bytes;
 use crate::text::hex;
 use crate::SdkError;
 use scaas_ua::facade::pqz_pool::{
     pqz_pool_call, PqzPoolFull, PqzPoolHandles, PqzPoolIncoming, PqzPoolSpend,
 };
 use serde_json::{json, Value};
+use zeroize::Zeroizing;
 
 pub(crate) type W = [u8; 32];
 
@@ -104,8 +106,9 @@ pub(crate) fn set(v: &mut Value, k: &str, x: Value) -> Result<(), SdkError> {
     Ok(())
 }
 
-pub(crate) fn bytes(v: &Value) -> Result<Vec<u8>, SdkError> {
-    serde_json::to_vec(v).map_err(|_| SdkError::Internal)
+/// A command's body: it may carry amounts and a request.
+pub(crate) fn bytes(v: &Value) -> Result<Zeroizing<Vec<u8>>, SdkError> {
+    json_bytes(v)
 }
 
 pub(crate) fn answer(s: &str) -> Result<Value, SdkError> {

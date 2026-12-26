@@ -320,16 +320,18 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     let kept = keep.is_none_or(|k| p.t.pqz_keep.set(k).is_ok())
         && p.t
             .signs
-            .set((
-                "poolSignEnvelope",
-                envelope(&p, &at, &stmt, s("digest")?)?.into(),
-            ))
+            .set(("poolSignEnvelope", envelope(&p, &at, &stmt, s("digest")?)?))
             .is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
 /// What the envelope's signature is asked with: the operation's own check, whole.
-fn envelope(p: &Prepared, at: &At<'_>, stmt: &[u8], digest: &str) -> Result<Vec<u8>, SdkError> {
+fn envelope(
+    p: &Prepared,
+    at: &At<'_>,
+    stmt: &[u8],
+    digest: &str,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
     let Expect::Op {
         op,
         message,

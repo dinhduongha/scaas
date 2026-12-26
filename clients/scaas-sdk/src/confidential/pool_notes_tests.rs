@@ -2219,19 +2219,25 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 12] = [
+    const PUBLIC: [(&str, &str); 15] = [
         // storage words as the chain holds them
         ("zether_tax_seller.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
         ("zether_tax.rs", "serde_json::to_vec(&words)"),
         ("pqz_tax.rs", "serde_json::to_vec(&debit)"),
         // what the store holds: sealed boxes and the index's sealed names
-        ("pool_store.rs", "serde_json::to_vec(t)"),
-        ("pool_store.rs", "serde_json::to_string(&ix)"),
+        ("pool_shelf.rs", "serde_json::to_vec(t)"),
+        ("pool_shelf.rs", "serde_json::to_string(&ix)"),
         ("pool_by_id.rs", "serde_json::to_vec(&i)"),
         ("pool_by_id.rs", "serde_json::to_string(&c.next)"),
         // what a verifier is asked, as sent
         ("verifier.rs", "self.request.to_string().into_bytes()"),
+        // the same request as the verifier's store lists it, as sent
+        ("verifier.rs", "row.to_string().into_bytes()"),
+        // the PQZ pool's lists as every reader has them, and the place of the read in them
+        ("kept.rs", "serde_json::to_string(v)"),
+        // the evidence of the auditor links: landed calldata
+        ("audit.rs", "serde_json::to_vec(&all)"),
         // a token's terms and keys, as read
         ("tax_read.rs", "serde_json::to_vec(k)"),
         ("tax_read.rs", "serde_json::to_string(v)"),
