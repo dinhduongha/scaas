@@ -328,9 +328,10 @@ for the family. Zether ≠ PQZ: a test, a record and a mutant list are per pool.
 | Built once | By: the Zether plan's task; this plan's | The Zether pool's side | The PQZ pool's side |
 |---|---|---|---|
 | the frame of the two-sided class list in `every_command_declares_its_confirm_class` | 2; 2 | a pool call is one under feature `zether-anon`, and its commands exist only with bit `ZETHER_ANON` | a pool call is one of `pqz_pool/` or `admin/pqz_anon.rs`; no feature, no bit |
-| the calls neither pool's files hold, with their commands and list rows: `Op::end_preview`, `Op::revise`, `Op::submit_linked`, `Op::resend_linked`, `Account::review_register`, `Account::prepare_register` | 5, 7, 11, 13; the same, read first | the switch `payment_kem.zether_pool` | the switch `payment_kem.pqz_pool`; each command's tests run on a PQZ row too |
+| the calls neither pool's files hold, with their commands and list rows: `Op::revise`, `Op::submit_linked`, `Op::resend_linked`, `Account::review_register`, `Account::prepare_register`; and `Op::end_preview`, which has a list row and no command (`EXCLUDED` in the CLI) | 5, 7, 11, 13; the same, read first | the switch `payment_kem.zether_pool` | the switch `payment_kem.pqz_pool`; each command's tests run on a PQZ row too |
 | the limits test | 3; 3 | its bounded values | its own: a handoff holds a proof of the set, so other calls are excluded |
-| a file the user names for a public value: the ASP lists' reader with its size limit | 4; 4 | also the file of an input that holds a `salt` | the lists; the same file form for its tax commands (Task 26) |
+| a file the user names for a public value: the ASP lists' reader with its size limit | 4; 4 | its lists | its lists |
+| the file form of a record input that holds a `salt`: an owner-only file or standard input, never inline; the owner-only file of an answer that holds one | 19 Step 0 and 20 Step 0; 26 | its six taxed commands | its seven tax commands and the pool's taxed payout |
 | the receive plan's path in `main.rs`: one-shot, a planning call's command prints the plan and its quote, asks once and submits with the printed terms; in a session the plan is kept under its name and its object's calls are commands on it | 5; 5 | the calls `zether_anon_…` | the calls `pqz_anon_…`; a request may ask a hidden payout (`PayoutBundleNotCurrent`) |
 | the receive plan's object and the records both pools take or give at the draft: `AnonReceive`, `AnonReceiveRequest`, `AnonReceived`, `AnonDedication`, `AnonPayee`, `AnonPayeeTerms`, `AnonExclusion`; one object row, one set of commands on a kept plan | 5, 6, 10, 13; the same, read first | in `dev` they carry the pool's prefix (`ZetherAnonReceive` and the others): the merge of the PQZ L4 renames them | none: the names are the draft's |
 | the view key's file: created exclusive and owner-only, read from a file or a descriptor as raw bytes within the wire form's bound, the notice asked before the import, a handle kept under its name in a session | 9; 9 | its form's bound; `taxed_envelopes` among the terms; `not_own_seed` on the handle's request | its form's bound; the terms are `ua-rs`'s text with the SDK's lines; no such input |
@@ -354,7 +355,8 @@ folds them; the second round's lanes start from the first's merged tree and its 
 surfaces. If the PQZ L4 reaches `dev` while the Zether round runs, the controller brings `dev` into that round at a
 lane join, and the renaming of the table's sixth row is that join's first commit in the lanes of the CLI and of the
 bindings: the commands on the plan's object, the rows and every generated surface in one commit, old → new in its
-body.
+body. The commit crosses lanes C and B, so no lane's agent writes it: the controller stops both at a task boundary,
+joins them, and one agent makes the commit on the round's branch; the lanes start again from it.
 
 ## Controller calls (the owner may override each)
 
@@ -391,8 +393,8 @@ body.
    because it is work below the CLI in the same crates; and the pool's scan for the readers it refuses and for
    a taxed payout's amounts (PQP-0035, Task 24).
 8. **Task 2 keeps L4's `PQZ_POOL_UNTIL_L6`** (2026-12-26) in the place of a temporary `EXCLUDED` row a call: one
-   mechanism in both pools' rounds. The commands' tasks drain it, and it is empty when the lane's last command has
-   landed.
+   mechanism in both pools' rounds. The commands' tasks drain it, and Task 26's last step, the lane's last command,
+   asserts it empty and deleted: the one place that says so.
 9. **The pool's taxed payout** (2026-12-26): no command until the SDK call exists. The call is built in this round,
    below the CLI (Task 25, lane S), and its command after it (Task 26).
 10. **A `salt` or a secret is never a flag's value in any tax command** (2026-12-26), PQZ's from a balance included.
@@ -462,14 +464,15 @@ operation to send (`pqz_anon_deposit_complete`, `pqz_anon_withdraw_next`, `pqz_a
 `pqz_anon_request_auth`, which signs. A call both pools use is on the list once, by the round that reaches it first
 ([§ One surface for both pools](#one-surface-for-both-pools)). The missing-row check stays green by L4's
 `PQZ_POOL_UNTIL_L6`, which this task keeps: it adds no temporary `EXCLUDED` row, each later task shortens the constant
-by its own calls, and Task 10's last step asserts it is gone. Where Steps 2–4 below, Task 10 and Part E's frame say a
-temporary `EXCLUDED` row, read: a name in that constant.
+by its own calls, and its end is in one place: Task 26's last step, the lane's last command, asserts it empty and
+deleted. Where Steps 2–4 below, Task 10 and Part E's frame say a temporary `EXCLUDED` row, read: a name in that
+constant.
 
 - [ ] **Step 1: test:** the two lists and the three failures above. Red: every pool call is on neither side and
   has no command.
 - [ ] **Steps 2–4:** the lists; the test stays red on "no command" until Tasks 3–10 land their rows, so this task's
   commit carries the lists and a temporary `EXCLUDED` row per pool call with the reason "command lands in L6 Task
-  n"; each later task removes its rows; Task 10's last step asserts no such reason is left but Task 16's. G-cli.
+  n"; each later task removes its rows; the end is Task 26's last step. G-cli.
 - [ ] **Step 5: Mutants** (`POOL_TASK=2`): `class-pool-call-moved` (a proving call moved to the read-only side),
   `class-pool-call-unlisted` (one call removed from both sides), `class-by-name` (the pool's class taken from
   `confirm_class`), each killed by the test with the call named.
@@ -907,8 +910,9 @@ export's form); one more command, outside the pool's group, for Task 23's call: 
 leg as 0. **Both audit commands, the scan's and that one, take the acceptance of an own-key token's exposure
 as an input** (ABS-0017; Tasks 23 and 24): an explicit input for the token the command names, asked in words
 that say what is exposed, never a default or a setting; without it the command prints the SDK's refusal, and
-with it the exposure the answer says. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason
-but Task 16's, and `one_command_per_sdk_call_both_ways` is green with no pool file left out of `sdk_calls`.
+with it the exposure the answer says. Last step of Part B: `one_command_per_sdk_call_both_ways` is green with no
+pool file left out of `sdk_calls`. Task 2's temporary names that are left then are those of Tasks 16 and 26 and of
+a call lane S has yet to join; they end at Task 26's last step, not here.
 
 **As drafted (2026-12-26).** The exclusion's answer has two forms, the ones both pools' calls give, and nothing is
 signed in either: the holder's own transaction (a review and a native quote, sent by `Wallet::submit_native_send` once
@@ -1531,8 +1535,8 @@ plan's text and the SDK as merged is a row for the controller, not a change made
   with the test that reads `N`, `T` and a hidden `F`.
 
 **Waits for:** Task 24 (one lane); the taxed plan's part 1 and its contract tasks of Part P (PC1 to PC6) in the
-round's base. Where they are not there this task waits, and with it only Task 26's last step: no other task of the
-round waits for the taxed payout.
+round's base. Where they are not there this task waits, and with it Task 26's last step and lane B, whose Task 13
+starts from the join that carries Task 25: no other command task of the round waits for the taxed payout.
 
 **Steps:** Part E's steps, a commit a task of the taxed plan under that plan's commit names. **Closes:** PPX-0060 at
 the SDK, with that plan's list for its three tasks.
@@ -1541,7 +1545,7 @@ the SDK, with that plan's list for its three tasks.
 
 ### Task 26: The tax commands: a record with a `salt` or a secret from a file, their tests through the binary, the pool's taxed payout (controller calls 9 and 10)
 
-**Files:** Modify `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `tests/cli.rs`.
+**Files:** Modify `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/flex.rs`, `tests/cli.rs`.
 
 **As drafted.** Seven PQZ tax commands from a balance have rows in `calls.rs` (`confidential prepare-pqz-tax-payment`,
 `pqz-tax-fit`, `pqz-invoice-offer`, `pqz-tax-reread`, `pqz-tax-confirm`, `pqz-tax-received`, `pqz-tax-seller-match`),
@@ -1556,9 +1560,17 @@ finds none of their names).
   inline value that holds a `salt` at any depth is `Argument` before any read, the value not echoed. The round that
   runs first builds it and the other adds its commands to it; no second reader is written.
 - **PQZ's inputs under it:** a payment that pays an invoice, an issued invoice, a received record, a match's invoice
-  and its opened record. **PQZ's difference:** on an opening token a record can hold an opening, which is a secret: it
-  comes from the file or standard input like a `salt`, never inline, and is in no output or log line. A sealed opening
-  is a ciphertext and stays an ordinary value. No seed, view key or opening is a flag of any command (CLI-SDK-0012).
+  and its opened record. **No record holds an opening today.** At the draft (`33d252772`) no input of the seven
+  commands carries one: `PqzTaxPayment`, `PqzTaxReceivedRequest`, `TaxReceived` and `TaxInvoice` have no such field,
+  `TaxOpened` is `net` and `tax`, and the fit's `opening` is a `bool`. So this task has no test and no mutant for an
+  opening. The rule stands (an opening is a secret: from a file or standard input like a `salt`, never inline, in no
+  output or log line; a sealed opening is a ciphertext and stays an ordinary value), and its four cases and its
+  mutant come back with the task that first gives a command's record such a field, named by that field. No seed,
+  view key or opening is a flag of any command (CLI-SDK-0012), which `no_secret_flag_exists` holds.
+- **The file and the sink** are the Zether plan's too: a file readable by group or others is refused before it is
+  read (its Task 9's check), standard input has no such check, and an answer that holds a `salt` is written as its
+  Task 20 writes an invoice: to a new owner-only file the caller names, or to standard output only when asked for
+  by name.
 - Amounts and `pay_no` stay flags, and the help text of each such flag says that the process list shows it.
 - **The pool's taxed payout** has its command only after Task 25 is joined: named from the SDK call by CLI-SDK-0017,
   on Task 2's list by its class, under the same frame, its one confirmation (PPX-0060) shown before step A and nothing
@@ -1568,8 +1580,9 @@ finds none of their names).
 
 - `salt_never_in_a_flag` over the PQZ commands (the Zether round's test extended, or its twin where that round has not
   landed): inline with a `salt`, `Argument`, the request record empty, the value in neither output; the same record
-  from a file and from standard input runs; a file above the bound, `FileTooLarge`; standard input with a confirm and
-  neither `--yes` nor a terminal, `NoTerminal`. The same four cases for an opening.
+  from an owner-only file and from standard input runs; the file made readable by group, and by others, refused
+  with the request record empty; a file above the bound, `FileTooLarge`; standard input with a confirm and neither
+  `--yes` nor a terminal, `NoTerminal`.
 - `amount_flags_name_the_process_list` over the PQZ commands.
 - One run through the binary for each of the seven: the five that read answer the SDK's value unchanged;
   `prepare-pqz-tax-payment` is reviewed, quoted, confirmed and submitted in `review_and_quote_before_submit`'s frame
@@ -1579,10 +1592,15 @@ finds none of their names).
   list.
 
 **Waits for:** Task 3; its last step for Task 25 joined into lane C. **Mutants** (`POOL_TASK=26`): an inline `salt`
-accepted; the refusal echoing the value; an opening accepted inline; standard input answering the confirm; the pool's
+accepted; the refusal echoing the value; a group-readable file read; standard input answering the confirm; the pool's
 command sending step A before its confirmation. **Commits** `pqz-pool L6 T26-0: a record input from a file, no salt
-and no opening in a flag`, `T26-1: the tax commands through the binary`, `T26-2: the pool's taxed payout`. With the
-last one `PQZ_POOL_UNTIL_L6` is empty.
+in a flag`, `T26-1: the tax commands through the binary`, `T26-2: the pool's taxed payout`.
+
+**Last step, with `T26-2`** (the one end of L4's exception; Task 2, Task 10 and controller call 8 point here):
+`PQZ_POOL_UNTIL_L6` in `tests/cli.rs` is empty and deleted, and `one_command_per_sdk_call_both_ways` is green with
+no pool file left out of `sdk_calls`. The lane's order puts Tasks 10 and 16 before it and Task 25's call enters the
+constant only with its join, so nothing can enter after. Where Task 16 has not run in the round (controller call
+11), its names alone stay, each with that reason, and Task 16's last step deletes the constant.
 
 ## Part D — what waits for the verifier service, docs, the round
 
@@ -1716,7 +1734,7 @@ not write it. No two tasks of one lane run at once.
 
 | Lane | Owns | Tasks, in this order |
 |---|---|---|
-| **C**, the CLI | `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/config.rs`, `tests/cli.rs`, `tests/e2e.rs`; the runner `runs/2026-12-09-pqz-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 5, 9; 4, 6, 7, 8, 10; 11, 12; 16; 26; 15; 18 |
+| **C**, the CLI | `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; the runner `runs/2026-12-09-pqz-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 5, 9; 4, 6, 7, 8, 10; 11, 12; 16; 26; 15; 18 |
 | **B**, the bindings and the wrappers' record | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `ffi/`, `bindings/`; `tests/binding.rs` once lane S has ended; `runs/2026-12-09-pqz-pool-l6-wrappers.txt` | 14; 13 |
 | **S**, below the CLI and the bindings | what Part E's frame names: the pool facade of `clients/ua-rs` with its tests, `clients/scaas-sdk/src` but lane B's files there, Task 22's generator, its vector file and that file's line in `scripts/vector_refusals.py`; until it ends, the lines of its own calls in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | 20, 21, 22, 23, 24, 25 |
 
@@ -1729,12 +1747,12 @@ goes back to the lane that owns the file.
 **Lane S joins through lane C.** A call made public is red in the CLI's scan until it has its command or its name in
 lane C's `PQZ_POOL_UNTIL_L6`. So the controller merges a finished task of lane S into lane C's branch at a task
 boundary, never into `pqz-pool-l6` itself; lane C's first commit on it adds the call's name to its list (the count old
-→ new), and the name leaves with its command (Tasks 4, 8, 10). `pqz-pool-l6` receives lane S's code with lane C's next
-join, and Task 13 starts from the join that carries Task 25.
+→ new), and the name leaves with its command (Tasks 4, 8, 10, 26). `pqz-pool-l6` receives lane S's code with lane
+C's next join, and Task 13 starts from the join that carries Task 25.
 
 | Task | Lane | Waits for, in this plan | May run beside |
 |---|---|---|---|
-| 1 | C | L4 in `dev` (open point 1) | 20; 14 |
+| 1 | C | L4 in `dev` (open point 1) | 20 up to its first commit, which names a call in `tests/binding.rs` and so waits for Task 1 joined; 14 |
 | 2 | C | 1 | lane S; 14 |
 | 3 | C | 2 | lane S; 14 |
 | 5, 9 | C | 3; one at a time, in the lane's order | lane S; 14 |
@@ -1753,7 +1771,7 @@ join, and Task 13 starts from the join that carries Task 25.
 | 17 | — | every lane joined | — |
 | 18 | C | 1 … 15; L4 Task 36 | nothing heavy on the machine |
 | 19 | — | every task | — |
-| 20 | S | nothing of this plan; its Step 5 after Task 1 is joined (the runner) | lanes C and B |
+| 20 | S | nothing of this plan to start; its commit and its Step 5 after Task 1 is joined (`tests/binding.rs`, the runner) | lanes C and B |
 | 21, 22, 23, 24 | S | the task before it (one lane) | lanes C and B |
 | 25 | S | 24; the taxed plan's part 1 and its Tasks PC1 to PC6 in the round's base | lanes C and B |
 
