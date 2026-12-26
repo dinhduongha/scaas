@@ -112,8 +112,10 @@ column says what a task needs **technically**; whether it may start before the m
 | L4 merged into `dev` and reviewed clean | 35 | every task |
 
 **What L4 leaves at the two source scans.** Follow [L4's coverage procedure](2026-12-09-zether-anonymity-l4.md#coverage-until-l6).
-Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. Task 2 removes this
-pool's CLI exceptions. Task 13 removes its binding exceptions and temporary FRB exclusions. Each task
+Task 1 inventories the exact temporary exceptions alongside the unfiltered calls. This pool's CLI exceptions
+leave name by name, each with the task that gives its call a command or an `EXCLUDED` row (Task 2 states it), and
+Task 22's last step asserts the list empty and deleted. Task 13 removes its binding exceptions and temporary FRB
+exclusions. Each task
 also replaces the shared `Op::end_preview` and `Op::revise` exceptions as specified in L4, or checks the coverage already
 in place. Test both scans without those exceptions. L4 Task 10's registration is already covered.
 **As built:** the exceptions are the constant `ZETHER_POOL_UNTIL_L6` in both tests
@@ -299,7 +301,7 @@ Roles are the spec's; names are controller call 1.
 | `clients/scaas-cli/tests/zether_tax.rs` (new; a test target of its own, controller call 6) | the taxed commands through the binary: from a balance, the seller's and the tax account's reads, a payment after a restart | 19, 20, 23 |
 | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `ffi/src/` (generated), `bindings/<lang>/` (generated) | the pool's list rows and the regenerated surfaces | 13 |
 | `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/run.sh`, `bindings/js/test/` | browser custody, sealed transfer and production export tests | 13 |
-| `clients/scaas-sdk/tests/binding.rs`, `tests/feature_tree.rs` | §23.11's binding rows; the Rust-only rows with their reasons | 1, 13 |
+| `clients/scaas-sdk/tests/binding.rs`, `tests/feature_tree.rs` | §23.11's binding rows; the Rust-only rows with their reasons | 13; `tests/feature_tree.rs` also 1; `tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6` lines of lane S's own calls: 24, 25, until lane S ends |
 | `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` | the auditor list's pairs out of `PLANNED`, with their commands (the CLI's scan reads a macro-made entry from `ENTRY_POINTS`) | 22 |
 | `clients/scaas-sdk/src/confidential/` (the custody module, the deposits, the taxed reads, with their unit tests); one line a call in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6` | the custody calls made public and a group's deposit; an auditor's read of a taxed payment made from a balance | 24, 25 |
 | `runs/2026-12-09-zether-pool-l6-wrappers.txt` | the wrappers' record (entry point ↔ reader) | 14 |
@@ -1084,7 +1086,10 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
 - **A `salt` is never a flag's value** (controller call 2026-12-26; open point 9). Every record input of this
   part's commands (a payment, an invoice, a credit as a read printed it, the `meant` of a match) has a file form:
   the record is read from a file the user names or from standard input, in the SDK's named fields, an unknown field
-  refused, within the CLI's file bound (`FileUnreadable`, `FileTooLarge`), and handed to the call unchanged. An
+  refused, within the CLI's file bound (`FileUnreadable`, `FileTooLarge`), and handed to the call unchanged. A
+  file readable by group or others is refused before it is read, as Task 9 refuses the view key's import file and
+  by its check: the ruling's reason is another user of the machine, who reads such a file as easily as the process
+  list. Standard input has no such check. An
   inline value in which a `salt` occurs at any depth is `Argument` before any read, the value not echoed: so an
   issued invoice, a payment that pays one, a match's `meant` and a credit that carries its reference come from a
   file or standard input alone, and a payment by its amounts may stay inline. The built inline forms go with no
@@ -1112,7 +1117,7 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
 `clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/flex.rs`, `tests/cli.rs`.
 
 **Waits for:** Step 1 on: nothing of this plan, both commands are built. Step 0: Task 3. The file form's tests of
-Step 1 are green only once Step 0 is joined.
+Step 1 are green only once Step 0 is joined. Step 5: Task 1 joined (the mutant runner), as for Tasks 20 and 23.
 
 **Commands (built, no test of their own):** `confidential zether-tax-review` (`Confidential::zether_tax_review`),
 reading; `confidential prepare-zether-tax-payment` (`Confidential::prepare_zether_tax_payment`), class `op`.
@@ -1144,12 +1149,15 @@ frame). S4's paired trace for this class is controller call 3's and is not built
   the file form of this part's frame for every record input of the six built taxed commands, the refusal of an
   inline `salt`, and the process-list note. Tests in `tests/cli.rs`, red first: `salt_never_in_a_flag` (for each
   such input: inline with a `salt`, `Argument`, the fake chain's request record empty and the value absent from
-  both outputs; the same record from a file and from standard input runs, the control; a file above the bound,
-  `FileTooLarge`; standard input with a confirm and neither `--yes` nor a terminal, `NoTerminal`; in a session,
+  both outputs; the same record from an owner-only file and from standard input runs, the control; the same file
+  made readable by group, and by others, refused with the request record empty and no byte of it in either output;
+  a file above the bound, `FileTooLarge`; standard input with a confirm and neither `--yes` nor a terminal,
+  `NoTerminal`; in a session,
   `Argument`) and `amount_flags_name_the_process_list` (the note on every flag of these commands whose value names
   a payment, and on none that does not). Mutants (`ZPL6_TASK=19-0`, lane C's list file `19-0.py`, record
   `runs/2026-12-09-zether-pool-l6-19-0-mutants.txt`, so that lane T's Task 19 keeps its own):
-  `salt-inline-accepted`, `salt-refusal-echoes-the-value`, `file-input-unbounded`, `stdin-input-answers-the-confirm`
+  `salt-inline-accepted`, `salt-refusal-echoes-the-value`, `file-input-unbounded`, `file-input-mode-unchecked` (a
+  group-readable file read), `stdin-input-answers-the-confirm`
   (the answer read from the standard input that gave the record), `process-list-note-dropped`, each killed by
   those tests.
 - [ ] **Step 1: tests** as above, on the SDK tests' fake chain (the file guards itself by `dev-chain-profiles` and
@@ -1169,9 +1177,9 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 ### Task 20: The seller's credits and the tax account's records (ZTX-0005)
 
 **Files:** Modify `clients/scaas-cli/tests/zether_tax.rs`. Step 0 alone, lane C's: `clients/scaas-cli/src/calls.rs`,
-`tests/cli.rs`.
+`src/main.rs` (the invoice's file), `tests/cli.rs`.
 
-**Waits for:** Task 19 (one file). Step 0: Task 19's Step 0.
+**Waits for:** Task 19 (one file). Step 0: Task 19's Step 0. Step 5: Task 1 joined (the runner).
 
 **Commands (built, no test of their own), reading but for the invoice's:** `confidential zether-tax-credits`
 (`Confidential::zether_tax_credits`; one flag per field of its request: `--seed`, `--account`, `--chain`, `--token`,
@@ -1200,20 +1208,31 @@ call signs with the account's Zether key, the key that also spends, so the comma
 before the SDK call like every other one ([scaas-cli.md](../../clients/scaas-cli.md#CLI-SDK-0017) §2 "Confirm
 classes", which holds over the built command). It is class `sign` and asks at every call, as the class does: the
 CLI branches on no input's value. Answered `n`: `NotConfirmed`, nothing signed and no invoice printed; `y`: one
-invoice; `--yes` answers. The invoice the command prints holds its `salt`: it goes to the command's own output
-alone, for the seller to keep as the file the other commands read.
+invoice; `--yes` answers. **Where the invoice goes** (controller call 2026-12-26). The invoice holds its `salt`,
+so it is written to a new file the caller names, created in one step, exclusive and owner-only, as Task 9 writes
+the view key's export (an existing path or a symlink there is `Argument`, the destination unchanged): the file the
+other commands read. It goes to standard output only when the caller asks for that by name. With neither, the
+command is `Argument` before it asks, and nothing is signed. Written to a file, the invoice is in no other sink:
+not standard output, not standard error, not the `--json` answer, which names the file.
 
-- [ ] **Step 0 (lane C; its own commit, `zether-pool L6 T20-0: the signed invoice asks`):** the row's class and the
-  class list's entry (`every_command_declares_its_confirm_class`'s counts old → new in the commit body), red first
-  by that test. Mutant (`ZPL6_TASK=20-0`, list `20-0.py`, its own record): `invoice-signs-before-the-answer` (the
-  confirm asked after the SDK call),
-  killed by Step 1's test at `n`.
+- [ ] **Step 0 (lane C; its own commit, `zether-pool L6 T20-0: the signed invoice asks, and where it goes`):** the
+  row's class and the class list's entry (`every_command_declares_its_confirm_class`'s counts old → new in the
+  commit body), and the invoice's two sinks. Tests in `tests/cli.rs`, lane C's own file, red first:
+  `signed_invoice_asks_first` (answered `n`: `NotConfirmed`, no invoice in either output and no file created; `y`:
+  one invoice, the control) and `invoice_goes_to_an_owner_only_file` (the created file's mode; an existing path and
+  a symlink each `Argument` with the target's bytes and mode unchanged; no sink named: `Argument`, nothing asked;
+  written to a file, the `salt` in neither output nor the `--json` line; standard output asked for by name: there,
+  the control). Mutants (`ZPL6_TASK=20-0`, list `20-0.py`, its own record), each killed by those tests in this
+  lane's tree: `invoice-signs-before-the-answer` (the confirm asked after the SDK call), `invoice-file-0644` (the
+  mode widened), `invoice-overwrites` (an existing file written through), `invoice-stdout-unasked` (standard
+  output the default sink).
 
 - [ ] **Step 1: tests:** two pages of credits (65 of them: 64, then 1, `complete` on the second alone); a refused
   credit beside a good one; one payment read by its payee, by its tax account and by its fee payee; the match's
   answers, its two records from files; the request records; the invoice answered `n` (no invoice in the output, with
   `sign` and without) and `y` (one, signed, which `zether-tax-invoice-check` then reads from its file and holds
-  good). Red until Step 0 is joined for the invoice's confirm and the file forms; else as Task 19's Step 1 says.
+  good). Red until Step 0 is joined for the invoice's confirm, its file and the file forms; else as Task 19's Step 1
+  says.
 - [ ] **Steps 2–4:** G-cli's lines with `--test zether_tax`.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=20`): `credits-handled-defaulted` (the flag defaulted to 0 in the CLI),
   killed by the second page; `credit-reference-none-as-empty`, `credits-refused-not-printed`,
@@ -1325,7 +1344,7 @@ six holder entries and Task 25's call.
 
 **Files:** Modify `clients/scaas-cli/tests/zether_tax.rs`.
 
-**Waits for:** Tasks 19, 20; Task 21 joined (the pool's cases).
+**Waits for:** Tasks 19, 20; Task 21 joined (the pool's cases). Step 5: Task 1 joined (the runner).
 
 Every `scaas` command is a new process, so nothing of a payment lives in one: what a later command knows comes
 from the user profile's kept rows and the chain, read by the same commands; the SDK tells a payment from its rows,
@@ -1344,7 +1363,9 @@ never from the kept record, which may be lost. This task adds no command. A gate
   made after the first process sent: the row is `imported`, its record gone): the review reads anew and prints
   `warning.record`, saying that an operation of it may still land, and no `warning.live`, which the SDK gives only
   where a refusal stands; the first process's word is `TaxReadUnconfirmed`. An export made before the review
-  carries no row and no record of the payment and is limit (iv), not this case. Where the test cannot lose the
+  carries no row and no record of the payment and is limit (iv) of the lifecycle spec's "Limits, stated" (the
+  guarantee is per store; beside [OPL-0010](../specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010)), not this
+  case. Where the test cannot lose the
   record, the case stays the SDK's own test and the task's record says so.
 - **Refused by the token, nothing of it in flight.** `TaxRefusalStands` at the build until a review reads anew; a
   review with `--reported` is one that does.
@@ -1560,7 +1581,6 @@ version; what is returned; no oracle; and ZTX-0032's three for a taxed payment. 
 Task 13.
 
 ## Part D — docs, the round
-## Part D — docs, the round
 
 ### Task 16: Component docs, status tags, and the JS build
 
@@ -1636,10 +1656,12 @@ auditor's scan of the pool. Where it has none, the summary line says these did n
   their prefix (`ZetherAnonReceive` becomes `AnonReceive`; so do `ZetherAnonReceiveRequest`, `ZetherAnonReceived`,
   `ZetherAnonDedication`, `ZetherAnonPayee`, `ZetherAnonPayeeTerms` and `ZetherAnonExclusion`). A task that starts
   after that merge reads the new names; a round that runs at the merge renames its commands on the object, its rows
-  and the generated surfaces in one commit, old → new in its body (controller call 2026-12-26). The file form of an
+  and the generated surfaces in one commit, old → new in its body (controller call 2026-12-26). That commit crosses
+  lanes C and B, so no lane's agent writes it: the controller stops both lanes at a task boundary, joins them, and
+  one agent makes the commit on the round's branch; the lanes start again from it. The file form of an
   input that holds a `salt` (Task 19 Step 0) is built once for both families: the PQZ round's Task 26 adds its tax
-  commands to it, with an opening held the same way (controller call 2026-12-26: a `salt` or a secret is never a
-  flag's value in any tax command).
+  commands to it; an opening is held the same way from the day a command's record carries one, which none does at
+  the PQZ draft (controller call 2026-12-26: a `salt` or a secret is never a flag's value in any tax command).
 - **A call the CLI needs and the SDK lacks** (a second confirmation it cannot reach, a state it cannot read, an
   input that is not a named field) is an L4 finding: it goes back with its property and test; the CLI grows no
   logic to bridge it (§23.8). Part F's two calls came that way: found, ruled by the controller, written by lane S.
@@ -1699,9 +1721,9 @@ code with lane C's next join, and lane B starts from the join that carries Task 
 | 16 | — | every lane joined; Step 2 (lane B's files): open point 3 and Task 13's custody test | — |
 | 17 | C | every task above; L4 Task 34 | nothing heavy on the machine |
 | 18 | — | every task | — |
-| 19 | T | Step 1 on: nothing of this plan (its commands are built); green on the file form after its Step 0 is joined | the two other running lanes |
-| 20 | T | 19 (one file); green on the invoice's confirm and the file forms after its Step 0 is joined | the two other running lanes |
-| 23 | T | 19, 20; 21 joined | the two other running lanes |
+| 19 | T | Step 1 on: nothing of this plan (its commands are built); green on the file form after its Step 0 is joined; its Step 5 after Task 1 is joined (the runner) | the two other running lanes |
+| 20 | T | 19 (one file); green on the invoice's confirm, its file and the file forms after its Step 0 is joined; its Step 5 after Task 1 is joined | the two other running lanes |
+| 23 | T | 19, 20; 21 joined; its Step 5 after Task 1 is joined | the two other running lanes |
 | 24 | S | nothing of this plan; its Step 5 after Task 1 is joined (the runner) | lanes C and T |
 | 25a | S | 24 (one lane) | lanes C and T |
 | 25 | S | 25a | lanes C and T |
