@@ -108,6 +108,17 @@ struct ChainProfileRow {
     /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
+    /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain
+    zether_pool: Option<PoolRow>,
+}
+
+/// [`scaas_sdk::config::ZetherPoolRelease`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PoolRow {
+    transcript: Vec<Ep>,
+    transcript_sha256: String,
+    valid_blocks: Option<Vec<u64>>,
 }
 
 fn yes() -> bool {
@@ -274,6 +285,11 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
             l1_fee: p.l1_fee,
             disabled_kinds: p.disabled_kinds,
             pinned_reads: p.pinned_reads,
+            zether_pool: p.zether_pool.map(|z| scaas_sdk::config::ZetherPoolRelease {
+                transcript: eps(z.transcript),
+                transcript_sha256: z.transcript_sha256,
+                valid_blocks: z.valid_blocks,
+            }),
             family_params: p.family_params.map(fam),
         })
         .collect())
@@ -418,6 +434,27 @@ mod tests {
                 "ChainProfilesRefused",
                 "{bad}"
             );
+        }
+    }
+
+    /// The pool's release row by its named fields; absent: none; an unknown field, or a row without its hash, is refused.
+    #[test]
+    fn the_pools_release_row_is_read_by_name() {
+        let with =
+            |row: &str| P.replacen("{\"key\"", &format!("{{\"zether_pool\":{row},\"key\""), 1);
+        let row = r#"{"transcript":[{"url":"http://127.0.0.1:1"}],"transcript_sha256":"0xab","valid_blocks":[64,128]}"#;
+        let p = parse_chain_profiles(&with(row)).unwrap();
+        let z = p[0].zether_pool.as_ref().unwrap();
+        assert_eq!(z.transcript[0].url, "http://127.0.0.1:1");
+        assert_eq!(z.transcript_sha256, "0xab");
+        assert_eq!(z.valid_blocks, Some(vec![64, 128]));
+        assert!(parse_chain_profiles(P).unwrap()[0].zether_pool.is_none());
+        for bad in [
+            row.replace("valid_blocks", "blocks"),
+            row.replace(r#","transcript_sha256":"0xab""#, ""),
+        ] {
+            let r = parse_chain_profiles(&with(&bad));
+            assert_eq!(code(r), "ChainProfilesRefused", "{bad}");
         }
     }
 

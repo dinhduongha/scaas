@@ -29,6 +29,7 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "file-store",
   "mlock",
   "zether",
+  "zether-anon",
   "pqz",
   "pqz-set-n2304-kmax4096",
   "dex",

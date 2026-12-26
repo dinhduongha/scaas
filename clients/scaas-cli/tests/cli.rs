@@ -110,9 +110,38 @@ fn commands() -> Value {
 /// the macro-made entries of `surface::ENTRY_POINTS`; the test feature's entries (`vectors`) and the binding adapters (`frb`,
 /// `binding`, `binding_list`, `sync_cpp`, `wasm`, `profile_binding`) excepted.
 fn sdk_calls() -> BTreeSet<String> {
+    scan_sdk().0
+}
+
+/// The Zether pool's calls among [`sdk_calls`], by the SDK's source and never by a name: the call, or the module its file is, is
+/// declared under the feature `zether-anon`.
+fn pool_calls() -> BTreeSet<String> {
+    scan_sdk().1
+}
+
+const POOL_GATE: &str = "#[cfg(feature = \"zether-anon\")]";
+
+/// Whether the module of `file` is declared under [`POOL_GATE`] in its parent (`mod.rs` of its directory, or `<directory>.rs`).
+fn pool_module(file: &std::path::Path) -> bool {
+    let dir = file.parent().unwrap();
+    let parent = [dir.join("mod.rs"), dir.with_extension("rs")]
+        .into_iter()
+        .find(|p| p.exists() && p != file);
+    let Some(text) = parent.and_then(|p| std::fs::read_to_string(p).ok()) else {
+        return false;
+    };
+    let decl = format!("pub mod {};", file.file_stem().unwrap().to_string_lossy());
+    text.lines()
+        .zip(text.lines().skip(1))
+        .any(|(gate, l)| gate == POOL_GATE && l == decl)
+}
+
+/// ([`sdk_calls`], [`pool_calls`]).
+fn scan_sdk() -> (BTreeSet<String>, BTreeSet<String>) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scaas-sdk/src");
     let mut files = vec![root.clone()];
     let mut out = BTreeSet::new();
+    let mut pool = BTreeSet::new();
     while let Some(p) = files.pop() {
         if p.is_dir() {
             files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
@@ -132,9 +161,12 @@ fn sdk_calls() -> BTreeSet<String> {
             continue;
         }
         let stem = name.trim_end_matches(".rs").to_string();
+        let pool_file = pool_module(&p);
         // (type, the impl's indentation)
         let mut ty: Option<(String, String)> = None;
+        let mut above = "";
         for l in std::fs::read_to_string(&p).unwrap().lines() {
+            let gated = pool_file || std::mem::replace(&mut above, l).trim_start() == POOL_GATE;
             // the unit tests at the end of a file
             if l.starts_with("mod tests {") {
                 break;
@@ -173,23 +205,33 @@ fn sdk_calls() -> BTreeSet<String> {
                     .or_else(|| s.strip_prefix("pub async fn "))
                     .map(|s| (t.clone(), s))
             });
-            if let Some((t, s)) = method {
-                out.insert(format!("{t}::{}", f(s)));
+            let call = if let Some((t, s)) = method {
+                format!("{t}::{}", f(s))
             } else if let Some(s) = l
                 .strip_prefix("pub fn ")
                 .or_else(|| l.strip_prefix("pub async fn "))
             {
-                out.insert(format!("{stem}::{}", f(s)));
+                format!("{stem}::{}", f(s))
+            } else {
+                continue;
+            };
+            if gated {
+                pool.insert(call.clone());
             }
+            out.insert(call);
         }
     }
     for e in scaas_sdk::surface::ENTRY_POINTS {
         let mut m = e.module.chars();
         let t: String = m.next().unwrap().to_uppercase().chain(m).collect();
-        out.insert(format!("{t}::{}", e.function));
+        let call = format!("{t}::{}", e.function);
+        if e.feature == "zether-anon" {
+            pool.insert(call.clone());
+        }
+        out.insert(call);
     }
     out.retain(|c| !c.contains("vectors"));
-    out
+    (out, pool)
 }
 
 /// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
@@ -313,6 +355,26 @@ fn one_command_per_sdk_call_both_ways() {
     let o = run(&["wallet", "prepare-vectors"], "", &[]);
     assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).contains("UnknownCommand"));
+}
+
+/// §23.11 "The feature" (ZAP-0077; the L6 plan's open point 1, reading A): the CLI's build has the SDK's bit of the pool, and a
+/// command or an `EXCLUDED` row of a pool call is listed only by a build that has it. A build of the SDK without the feature is
+/// `clients/scaas-sdk/tests/feature_tree.rs`'s.
+#[test]
+fn pool_commands_follow_the_feature_bit() {
+    assert_ne!(
+        scaas_sdk::features() & scaas_sdk::bits::ZETHER_ANON,
+        0,
+        "the CLI's build has no pool"
+    );
+    let pool = pool_calls();
+    // the scan by the source finds every pool call the coverage list still holds (all but the auditor list's two), whatever
+    // its name, and no other Zether call
+    for c in &ZETHER_POOL_UNTIL_L6[2..] {
+        assert!(pool.contains(*c), "{c}: not a pool call by its source");
+    }
+    assert!(!pool.contains("Confidential::zether_balance"), "control");
+    assert!(sdk_calls().contains("Confidential::zether_balance"));
 }
 
 #[test]
