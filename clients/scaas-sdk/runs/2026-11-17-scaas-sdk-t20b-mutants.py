@@ -26,7 +26,7 @@ MUTANTS = [
      [(ADMIN, 'if want == "pqz" && matches!(req.signer,', 'if false && want == "pqz" && matches!(req.signer,')],
      SDK_ADMIN),
     ("the Zether consent over another epoch",
-     [(ADMIN, '"token": hex(&token), "epoch": req.epoch});', '"token": hex(&token), "epoch": req.epoch + 1});')], SDK_ADMIN),
+     [(ADMIN, '"epoch": req.epoch, "chainUid": hex(&uid)});', '"epoch": req.epoch + 1, "chainUid": hex(&uid)});')], SDK_ADMIN),
     ("ua-rs: the native consent under metatx",
      [(POLICY, '&crate::purpose_tag("auditor-consent")?,', '&crate::purpose_tag("metatx")?,')], UA),
     ("ua-rs: the native consent of another auditor accepted",

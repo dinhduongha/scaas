@@ -47,7 +47,7 @@ MUTANTS = [
      [(Q, "        Some(f) if f.gas > q.gas_limit => (f.gas, f.regular.max(q_regular), Some(f.from)),\n",
        "        Some(f) => (f.gas, f.regular.max(q_regular), Some(f.from)),\n")], F2),
     ("F2: the row's lane state misread",
-     [(S, '(&row.entry, &row.kind, signer, row.nonce == "0")', '(&row.entry, &row.kind, signer, row.nonce != "0")')], F2),
+     [(S, 'let fresh = row.nonce == "0" || attempt.is_some();', 'let fresh = row.nonce != "0" || attempt.is_some();')], F2),
     # 3
     ("F3: the block limit not checked after signing",
      [(Q, "    above_caps(&sdk.limits, &c.chain_profile, regular, gas, block.limit)?;\n",

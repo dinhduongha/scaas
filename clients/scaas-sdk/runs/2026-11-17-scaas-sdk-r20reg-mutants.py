@@ -57,8 +57,8 @@ MUTANTS = [
     ),
     (
         "a registration step not held to half the block at its quote",
-        [(R, "if write.registration.is_some() {", "if false {")],
-        RT + "pq_registration_two_steps_above_half_the_block",
+        [(R, "if write.registration.is_some() || reviewed {", "if false {")],
+        RT + "pq_registration_two_steps_above_the_block_share",
     ),
     (
         "the resumed second step not held",
@@ -106,12 +106,18 @@ MUTANTS = [
     ),
     (
         "an acceptance's slot kind not read",
-        [(MS, ".map_or(u16::MAX, |m| slot_signer(m.kind))", ".map_or(u16::MAX, |_| u16::MAX)")],
+        [
+            (
+                MS,
+                '            g.signers.push(slot_signer(kind));\n            at.push((format!("{p}/sig")',
+                '            g.signers.push(u16::MAX);\n            at.push((format!("{p}/sig")',
+            )
+        ],
         T + "account::msig::tests::msig_writes_landed_by_record",
     ),
     (
         "an update not counted by its members",
-        [(MS, "members: u.structure.members.len() as u64,", "members: 0,")],
+        [(MS, "members: count as u64,", "members: 0,")],
         T + "account::msig::tests::update_msig_current",
     ),
     (

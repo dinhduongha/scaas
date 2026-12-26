@@ -13,8 +13,8 @@ UA = "cd clients/ua-rs && ../../scripts/capped cargo test --locked --offline -j2
 MUTANTS = [
     # the plan's five
     ("report a terminal state on GivenUpByEveryNode",
-     [(O + "follow.rs", "                        _ => OpState::InFlight {\n                            detail: tx_detail(",
-       "                        _ if row.detail == \"GivenUpByEveryNode\" => OpState::Consumed,\n                        _ => OpState::InFlight {\n                            detail: tx_detail(")],
+     [(O + "follow.rs", "            _ => OpState::InFlight {\n                detail: tx_detail(",
+       "            _ if row.detail == \"GivenUpByEveryNode\" => OpState::Consumed { basis: crate::events::Basis::of(strict) },\n            _ => OpState::InFlight {\n                detail: tx_detail(")],
      SDK + "all_gateways_dead_is_in_flight"),
     ("send before writing the row",
      [(O + "submit.rs", "                state::put(&sdk, &row).await?;\n                let op = row.op.clone();",

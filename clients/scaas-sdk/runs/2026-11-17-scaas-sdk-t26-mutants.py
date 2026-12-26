@@ -351,7 +351,7 @@ MUTANTS = [
     ),
     (
         "A-7: a write target falls back on a failed read",
-        [(LINE, "            Ok(line().await?.map_or(registry, |(h, _, _)| h))", "            Ok(line().await.unwrap_or(None).map_or(registry, |(h, _, _)| h))")],
+        [(LINE, "Ok(line().await?.map_or(registry, |(h, _, _)| h)),", "Ok(line().await.unwrap_or(None).map_or(registry, |(h, _, _)| h)),")],
         T + " --lib account::register::tests::write_targets_follow_the_line",
     ),
     (
@@ -541,7 +541,7 @@ MUTANTS = [
     ),
     (
         "B2-1: Linea's fees not taken",
-        [(QUO, "        Some(crate::L1Fee::Linea) => {", "        Some(crate::L1Fee::Linea) if false => {")],
+        [(QUO, "        Some(crate::L1Fee::Linea) if !registration => {", "        Some(crate::L1Fee::Linea) if false && !registration => {")],
         T + " --test l1_fee linea_fees_are_linea_estimate_gas",
     ),
     (
@@ -657,7 +657,7 @@ MUTANTS = [
     ),
     (
         "B-13: every poll scans from the row's start",
-        [(FOL, "                            .insert(row.op.clone(), at.saturating_add(1));", "                            .insert(row.op.clone(), 0);")],
+        [(FOL, ".insert(row.op.clone(), at.saturating_add(1));", ".insert(row.op.clone(), 0);")],
         T + " --lib op::tests::a_poll_scans_only_the_blocks_after_the_last",
     ),
     (

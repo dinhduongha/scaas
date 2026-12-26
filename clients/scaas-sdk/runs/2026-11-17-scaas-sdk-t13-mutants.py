@@ -19,12 +19,12 @@ MUTANTS = [
     ("landed by the receipt, not the record", [(R, "Landed::Registered => match (out.len(), word(out, 0)?) {",
                                                 "Landed::Registered => match (out.len(), U256::ZERO) {")],
      T + "registry_write_landed_by_record"),
-    ("a registered UA written again", [(R, "    if !registered {\n        // an ML-DSA key", "    if true {\n        // an ML-DSA key")],
+    ("a registered UA written again", [(R, "    if !registered {", "    if true {")],
      T + "registry_write_landed_by_record"),
     ("a write submitted twice", [(R, "t.remove(&w.id);", "t.get(&w.id);")],
      T + "registry_write_landed_by_record"),
-    ("the KEM repair ignores a stored key", [(R, "                let stored = if read_record(&pool, registry, Landed::Kem(0), &ua).await? {",
-                                              "                let stored = if false {")],
+    ("the KEM repair ignores a stored key", [(R, "    let stored = if read_record(pool, registry, Landed::Kem(0), ua).await? {",
+                                              "    let stored = if false {")],
      T + "kem_repair_after_commit_form"),
 ]
 
