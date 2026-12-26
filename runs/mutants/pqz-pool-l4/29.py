@@ -67,6 +67,12 @@ TASKS["29"] = [
         "assertion `left != right` failed",
     ),
     (
+        "exclusion-path-in-another-form",
+        [("clients/scaas-sdk/src/admin/pqz_anon.rs", '"w0": d.w0.to_string()', '"w0": hex(&d.w0.to_be_bytes::<32>())')],
+        _t("exclusion_direct_and_through_the_router"),
+        "PreparedStale",
+    ),
+    (
         "stale-exclusion-quoted",
         [(_O + "submit.rs", "        crate::admin::pqz_anon::fresh(sdk, p).await?;\n", "")],
         _t("exclusion_direct_and_through_the_router"),
