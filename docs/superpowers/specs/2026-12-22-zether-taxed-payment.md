@@ -1356,14 +1356,18 @@ it paid). The call is `zether_tax_sent`, the mirror of the receiver's `zether_ta
 - **Every request before the key.** The words of all counters of the call (the tax record, the entry's record
   and memo, the envelopes, each recipient's payment KEM key at the recorded version, the entry's auditor words)
   are chosen by the location and by public words, and are all read before the key is used. After it the call
-  asks nothing, whatever opens ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+  asks nothing, whatever opens ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A walk of more than 64
+  counters is several calls: a caller that walks on starts the next call on its own clock, not when the last one
+  returns, since that moment carries the time the amount search took. The limit is stated to the app.
 - **What it returns** for each taxed payment: its counter and `entryRef`, the class, the payee, the tax account
   and the fee payee where there is one, `payId`, the net, the tax and the hidden fee, and for each envelope its
   reference, that the payment has none, or **reference unavailable** when the envelope does not open again
   (ZTX-0005's replaced record). An envelope that does not open never yields a `payNo`, from this call or from a
   kept record.
 - **Faults.** A payment whose words do not hold together is named at its counter as refused, with no value, and
-  hides no other. A fault of the device or of the key ends the call: nothing is reported and `next` is not moved.
+  hides no other. A fault ends the call, with nothing reported and `next` not moved; a fault is one that no word
+  read can cause (the device, a key that is absent or locked). Every failure to open or to check is its counter's
+  refusal: a word that could end the call would make the caller ask for the same range again, which a node sees.
 - **Nothing below the SDK changes.** The call hands each taxed counter's words to `ua-rs`'s built recovery of one
   payment; `ua-rs` and `zether-prover` stay as they are.
 - **What the list is not.** It writes no row, record or stub, and binds no payment: what a restored store knows
@@ -1379,9 +1383,9 @@ at the recorded version: unavailable and no `payNo`; the control re-opens it); `
 (the request traces of a payment that opens, of one whose envelope does not and of one refused are equal, and
 none has a request after the key was used); `ztax_sent_final_block_only`; `ztax_sent_fault_ends_the_call` (a
 device fault at the third payment: an error, nothing reported; the control lists all). Mutants: the walk stops at
-the first counter that is no taxed payment; a refused payment hides the next; `next` moves past a call that
-failed; one request is added after the key was used; an envelope that does not open is filled from a kept
-record.
+the first counter that is no taxed payment; a refused payment hides the next; a refused payment ends the call;
+`next` moves past a call that failed; one request is added after the key was used; an envelope that does not open
+is filled from a kept record; the words are read at the head.
 
 ### 6.6 L5 to L7 (PLANNED) and the node (SPECIFIED)
 

@@ -386,8 +386,10 @@ attempt sent from an own account holds its relayer only while its own transactio
 was refused at its simulation and never sent, is final and failed, or was replaced, and the gateway was never
 given the job or holds none of it, the relayer is free again (review rows S-10, S-12; as built, `22c22bdef`, UNAUDITED).
 Where transactions of the attempt went out from more than one own account, that holds for each of them: the row
-records every such account before the broadcast, and the relayer is free only when none of their transactions can
-still land ([the lifecycle's §4](2026-12-08-confidential-op-lifecycle.md#4-steps), "A pool row names every own
+keeps one record per such account with the highest nonce it sent, written right before the broadcast, and the
+relayer is free only when every recorded nonce is past at a final block, read no later than the row's own
+state, or at the row's block bound; the row's own words on its last transaction then decide nothing
+([the lifecycle's §4](2026-12-08-confidential-op-lifecycle.md#4-steps), "A pool row names every own
 account that sent it"; review row S-13; SPECIFIED, not built). With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing, and `Op::revise` answers `NoFreeRelayer` with
 zero proofs and posts ([lifecycle §5](2026-12-08-confidential-op-lifecycle.md#5-calls-by-state); re-review 8, Z-25). **No attempt is

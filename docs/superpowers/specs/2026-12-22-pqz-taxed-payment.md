@@ -2302,13 +2302,16 @@ taxed reads (`pqz_tax_…`); the two share no code path and no record.
 - **Every request before the key.** The words of all counters of the call, and the keys the reference was
   sealed to at the versions the blob's tail names, are chosen by the location and by public words and are all
   read before a key is used. After it the call asks nothing, whatever opens
-  ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
-- **The reader is the token's.** A debit on a token without the opening is read under the holder's key of the
-  version it was made with; one on a token with sealed openings is read by the scoped handle of that
-  token's key class ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). Both readers are built in
-  `ua-rs`, and each refuses the other's blob before any key use:
-  that refusal is the split between the two, not a limit of the walk. The SDK takes the reader from the blob
-  record's `opening`, a public word.
+  ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A walk of more than 64 counters is several calls: a caller
+  that walks on starts the next call on its own clock, not when the last one returns, since that moment carries
+  the time the keys took. The limit is stated to the app.
+- **The reader is the token's** (review row AL-5). The key class is the token's, from its creation words read at
+  the same block (`pqzOwnKey`, `pqzOpening`), never from a blob: the registry key on a registry-key token, the
+  token's own key on an own-key token without the opening, the scoped handle on a token with sealed openings
+  ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)), each of the version the debit was made with.
+  The registry key is handed no blob of an own-key token (ARCH-POS-0013). The three readers are built in `ua-rs`;
+  that the registry key's reader refuses a blob with the opening is the split between the readers, not a limit of
+  the walk.
 - **What it returns** for each taxed payment: its counter and `entryRef`, the class, the payee, the tax account
   and the fee payee where there is one, `payId`, the balance the debit left, `N`, `T` and `F` where the memo
   gives them (amounts unavailable without a memo, or with one that does not name the blob's parties), and the
@@ -2316,22 +2319,26 @@ taxed reads (`pqz_tax_…`); the two share no code path and no record.
   replaced since: PTX-0043's accepted limit, which leaves the amounts as they are). A reference that does not open
   never yields a `payNo`.
 - **Faults.** A debit whose words do not hold together, or whose `ownTag` is not this key's for that counter, is
-  named at its counter as refused, with nothing decrypted, and hides no other. A fault of the device or of the
-  key ends the call: nothing is reported and `next` is not moved.
+  named at its counter as refused, with nothing decrypted, and hides no other. A fault ends the call, with nothing
+  reported and `next` not moved; a fault is one that no word read can cause (the device, a key that is absent or
+  locked). Every failure to open or to check is its counter's refusal: a word that could end the call would make
+  the caller ask for the same range again, which a node sees.
 - **Nothing below the SDK changes,** and the list writes no row, record or stub and binds no payment
   ([OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010),
   limit (iv)).
 
 *Tests:* SDK `tax_sent_walks_the_counter` (taxed debits of each form between op 1 and op 7 debits, more than 64
-counters, on a registry-key token and on an opening token, in a store restored from the seed: two calls, `next`
+counters, on a registry-key token, on an own-key token without the opening and on an opening token, in a store
+restored from the seed: two calls, `next`
 and `complete`, the parties, the class, `payId`, the balance left and the amounts as paid);
 `tax_sent_after_key_rotation` (the sender's key version + 1 after the debits: each is read under its own
 version); `tax_sent_reference_unavailable` (the recipient's KEM key replaced: unavailable and no `payNo`; the
 control re-opens it); `tax_sent_requests_before_the_key` (equal traces for a debit that opens, one whose
 reference does not and one refused; no request after a key was used); `tax_sent_final_block_only`;
 `tax_sent_fault_ends_the_call`. Mutants: the walk stops at the first counter that is no taxed payment; an opening
-token's debit is handed to the reader of a token without the opening; a refused debit hides the next; `next`
-moves past a call that failed; one request is added after a key was used.
+token's debit is handed to the reader of a token without the opening; an own-key token's debit is handed to the
+registry key; the key class is taken from the blob; a refused debit hides the next; a refused debit ends the call;
+`next` moves past a call that failed; one request is added after a key was used; the words are read at the head.
 
 ### 6.6 L5 app cores, L6, L7 (PLANNED)
 

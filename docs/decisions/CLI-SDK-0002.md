@@ -32,7 +32,8 @@ owner may override). The rule's last sentence, on what no error, event, log line
 the hidden values of a confidential payment, named here: a hidden amount (a balance, a leg, a note's value, a
 hidden fee or tax); a payment's reference (`payNo`) and its salt; a note's salt; how many legs of a transfer are
 decoys, and which; what ties a note to its deposit. A value the chain shows is not one: a shield's, an unshield's
-and a public transfer's amount, a ciphertext, a salt once it is posted. A type that holds a hidden value prints
+and a public transfer's amount, a ciphertext, a blob's salt once it is posted (a reference's salt never is). A type
+that holds a hidden value prints
 its name, an enum its variant, and never the field. A `Debug` text that is hashed and never written out (the
 payment body's, under a derived salt) is no output of this rule. Status: BUILT for amounts, references, salts and
 decoy counts in the types of `scaas-sdk`, `ua-rs`, `zether-prover` and the Zether pool crate that hold one
