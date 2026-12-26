@@ -389,11 +389,13 @@ paid through a pool is read by the shared auditor there.
 <a id="ABS-0016"></a>**ABS-0016 — An auditor reads a Zether balance entry through one SDK call, which opens the
 auditor copies of the entry it was named, under the auditor that entry recorded, and nothing else** (controller
 call 2026-12-26; owner: no, the owner may override; SPECIFIED: the SDK has no such call; `ua-rs` has the reader of
-one leg's auditor copy, which refuses another auditor's entry before the key is used). One call serves every
+one leg's auditor copy, which refuses another auditor's entry before the key is used, serves an ordinary entry's leg
+alone and also makes a third-party opening: the call needs the read-only reader of the Zether L6 plan's Task 25a).
+One call serves every
 balance entry an auditor is named for: an ordinary transfer, single or multi-recipient, and a taxed payment
 (kinds 2, 3, 10 and 11 of ABS-0011), with the tax parts where the entry has them
 ([ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)). The Zether pool's auditor keeps its own scan
-(ZAP-0074). The rule is Zether's: an SDK call over the PQZ reader is not specified here.
+(ZAP-0074). The rule is Zether's: a call over the PQZ reader is not this rule's.
 
 - **What the caller names.** Its own auditor key, by a seed's name and an account, never by key bytes, and one
   entry by its location: the chain, the token, the entry's `fromUA` and `sendCounter`. It does not name what the
@@ -405,10 +407,14 @@ balance entry an auditor is named for: an ordinary transfer, single or multi-rec
   call is read at it, as storage words and code hashes, never views, and marked as feeding a decryption
   ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): the entry's stored record, the words of a tax record
   at the same `entryRef` (empty for an ordinary transfer), the entry's two auditor words (ABS-0008), the key
-  those words name, and the token's modes, its creation with bit 32 among them. The read goes through the list of
-  nodes, a discovered node only under the majority option with at least three
-  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The answer names the block. A read that is not served, or
-  an entry that is not final at it, is a refusal of the read with nothing decrypted.
+  those words name, the token's modes, its creation with bit 32 among them, and the token's entry in the factory's
+  catalogue. An uncatalogued token is `TokenUncatalogued` with nothing decrypted (review row ZL-3): any contract can
+  store an entry that names a real auditor's key beside a ciphertext nobody proved, and the token's address reaches
+  the call from an index it does not trust. The read goes through the list of nodes, a discovered node only under
+  the majority option with at least three ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The nodes that serve
+  the read learn which entry was read; an auditor that must not show whom it examines reads through nodes of its
+  own. The answer names the block. A read that is not served, or an entry that is not final at it, is a refusal of
+  the read with nothing decrypted.
 - **The key and its version.** The entry's own record decides, never the token's present auditor (ABS-0008): on a
   token with a list the entry of `entryAuditorUA`, else the shared line at the epoch of `entryAuditorMeta`.
   Refused before the secret is used: an entry that carries no auditor copies (a token of mode NONE, or a sender
@@ -427,7 +433,8 @@ balance entry an auditor is named for: an ordinary transfer, single or multi-rec
   all made before any secret is used, and are the same whatever opens: a tax record's words are asked for every
   entry. After the reader has run the call makes no request. The result goes to the caller alone, and the SDK
   keeps nothing of it: no cursor, no record. An opening for a third party is another duty
-  ([CTR-ZTH-0043](../../contracts/zether.md#CTR-ZTH-0043)) and is not returned.
+  ([CTR-ZTH-0043](../../contracts/zether.md#CTR-ZTH-0043)): the reader the call uses returns amounts only, and no
+  opening is computed, returned or logged (review row ZL-1).
 
 *Tests and mutants:* the [Zether L6 plan](../plans/2026-12-09-zether-anonymity-l6.md)'s Task 25 (the call) and
 Task 22 (its command).
