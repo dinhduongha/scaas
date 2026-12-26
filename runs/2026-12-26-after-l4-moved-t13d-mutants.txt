@@ -1,0 +1,4 @@
+# t13d mutants at commit db5e34481 (name | outcome | test)
+P3-a-discovered-first-endpoint-is-decisive | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib a_non_decisive_read_is_never_terminal
+P3-resend-ignores-a-bound-relayer | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots --lib resend_with_a_bound_relayer_is_refused
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

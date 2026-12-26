@@ -127,44 +127,44 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 118 -> new SdkException.QrAmountNotAllowed(FfiConverterString.INSTANCE.read(buf));
             case 119 -> new SdkException.QrAmountNotScaled(FfiConverterString.INSTANCE.read(buf));
             case 120 -> new SdkException.InvoiceUnsigned(FfiConverterString.INSTANCE.read(buf));
-            case 121 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
-            case 122 -> new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.read(buf));
-            case 123 -> new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.read(buf));
-            case 124 -> new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.read(buf));
-            case 125 -> new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.read(buf));
-            case 126 -> new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.read(buf));
-            case 127 -> new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.read(buf));
-            case 128 -> new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.read(buf));
-            case 129 -> new SdkException.NoFittingPath(FfiConverterString.INSTANCE.read(buf));
-            case 130 -> new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.read(buf));
-            case 131 -> new SdkException.ProofNotValid(FfiConverterString.INSTANCE.read(buf));
-            case 132 -> new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.read(buf));
-            case 133 -> new SdkException.AuditorNotListed(FfiConverterString.INSTANCE.read(buf));
-            case 134 -> new SdkException.AuditorNotAssigned(FfiConverterString.INSTANCE.read(buf));
-            case 135 -> new SdkException.PaymentLanded(FfiConverterString.INSTANCE.read(buf));
-            case 136 -> new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.read(buf));
-            case 137 -> new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.read(buf));
-            case 138 -> new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.read(buf));
-            case 139 -> new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.read(buf));
-            case 140 -> new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.read(buf));
-            case 141 -> new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.read(buf));
-            case 142 -> new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.read(buf));
-            case 143 -> new SdkException.AspListRefused(FfiConverterString.INSTANCE.read(buf));
-            case 144 -> new SdkException.OpeningRefused(FfiConverterString.INSTANCE.read(buf));
-            case 145 -> new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.read(buf));
-            case 146 -> new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.read(buf));
-            case 147 -> new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
-            case 148 -> new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.read(buf));
-            case 149 -> new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.read(buf));
-            case 150 -> new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.read(buf));
-            case 151 -> new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.read(buf));
-            case 152 -> new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.read(buf));
-            case 153 -> new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
-            case 154 -> new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.read(buf));
-            case 155 -> new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.read(buf));
-            case 156 -> new SdkException.StateFull(FfiConverterString.INSTANCE.read(buf));
-            case 157 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 158 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 121 -> new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 122 -> new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.read(buf));
+            case 123 -> new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.read(buf));
+            case 124 -> new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 125 -> new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.read(buf));
+            case 126 -> new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 127 -> new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 128 -> new SdkException.NoFittingPath(FfiConverterString.INSTANCE.read(buf));
+            case 129 -> new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.read(buf));
+            case 130 -> new SdkException.ProofNotValid(FfiConverterString.INSTANCE.read(buf));
+            case 131 -> new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 132 -> new SdkException.AuditorNotListed(FfiConverterString.INSTANCE.read(buf));
+            case 133 -> new SdkException.AuditorNotAssigned(FfiConverterString.INSTANCE.read(buf));
+            case 134 -> new SdkException.PaymentLanded(FfiConverterString.INSTANCE.read(buf));
+            case 135 -> new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.read(buf));
+            case 136 -> new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.read(buf));
+            case 137 -> new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 138 -> new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.read(buf));
+            case 139 -> new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.read(buf));
+            case 140 -> new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.read(buf));
+            case 141 -> new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 142 -> new SdkException.AspListRefused(FfiConverterString.INSTANCE.read(buf));
+            case 143 -> new SdkException.OpeningRefused(FfiConverterString.INSTANCE.read(buf));
+            case 144 -> new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.read(buf));
+            case 145 -> new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.read(buf));
+            case 146 -> new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 147 -> new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 148 -> new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 149 -> new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.read(buf));
+            case 150 -> new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.read(buf));
+            case 151 -> new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.read(buf));
+            case 152 -> new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 153 -> new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.read(buf));
+            case 154 -> new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.read(buf));
+            case 155 -> new SdkException.StateFull(FfiConverterString.INSTANCE.read(buf));
+            case 156 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 157 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 158 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
             case 159 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
             case 160 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
@@ -539,118 +539,118 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.InvoiceUnsigned x -> {
                 buf.putInt(120);
             }
-            case SdkException.PayIdPaid x -> {
+            case SdkException.TaxReadUnconfirmed x -> {
                 buf.putInt(121);
             }
-            case SdkException.TaxReadUnconfirmed x -> {
+            case SdkException.PoolSpendEventUnknown x -> {
                 buf.putInt(122);
             }
-            case SdkException.PoolSpendEventUnknown x -> {
+            case SdkException.AnonDepositUnavailable x -> {
                 buf.putInt(123);
             }
-            case SdkException.AnonDepositUnavailable x -> {
+            case SdkException.AnonPayeeDepositUnfit x -> {
                 buf.putInt(124);
             }
-            case SdkException.AnonPayeeDepositUnfit x -> {
+            case SdkException.AnonBlockTooSmall x -> {
                 buf.putInt(125);
             }
-            case SdkException.AnonBlockTooSmall x -> {
+            case SdkException.AnonContinuationUnfit x -> {
                 buf.putInt(126);
             }
-            case SdkException.AnonContinuationUnfit x -> {
+            case SdkException.AnonExitUnfit x -> {
                 buf.putInt(127);
             }
-            case SdkException.AnonExitUnfit x -> {
+            case SdkException.NoFittingPath x -> {
                 buf.putInt(128);
             }
-            case SdkException.NoFittingPath x -> {
+            case SdkException.RecipientUnverified x -> {
                 buf.putInt(129);
             }
-            case SdkException.RecipientUnverified x -> {
+            case SdkException.ProofNotValid x -> {
                 buf.putInt(130);
             }
-            case SdkException.ProofNotValid x -> {
+            case SdkException.HandoffMismatch x -> {
                 buf.putInt(131);
             }
-            case SdkException.HandoffMismatch x -> {
+            case SdkException.AuditorNotListed x -> {
                 buf.putInt(132);
             }
-            case SdkException.AuditorNotListed x -> {
+            case SdkException.AuditorNotAssigned x -> {
                 buf.putInt(133);
             }
-            case SdkException.AuditorNotAssigned x -> {
+            case SdkException.PaymentLanded x -> {
                 buf.putInt(134);
             }
-            case SdkException.PaymentLanded x -> {
+            case SdkException.KemKeyNotOwn x -> {
                 buf.putInt(135);
             }
-            case SdkException.KemKeyNotOwn x -> {
+            case SdkException.KemVersionDedicated x -> {
                 buf.putInt(136);
             }
-            case SdkException.KemVersionDedicated x -> {
+            case SdkException.KemDedicationsUnconfirmed x -> {
                 buf.putInt(137);
             }
-            case SdkException.KemDedicationsUnconfirmed x -> {
+            case SdkException.AnonRequestForeign x -> {
                 buf.putInt(138);
             }
-            case SdkException.AnonRequestForeign x -> {
+            case SdkException.AnonRequestNone x -> {
                 buf.putInt(139);
             }
-            case SdkException.AnonRequestNone x -> {
+            case SdkException.AnonRequestUnverified x -> {
                 buf.putInt(140);
             }
-            case SdkException.AnonRequestUnverified x -> {
+            case SdkException.KemHashMismatch x -> {
                 buf.putInt(141);
             }
-            case SdkException.KemHashMismatch x -> {
+            case SdkException.AspListRefused x -> {
                 buf.putInt(142);
             }
-            case SdkException.AspListRefused x -> {
+            case SdkException.OpeningRefused x -> {
                 buf.putInt(143);
             }
-            case SdkException.OpeningRefused x -> {
+            case SdkException.CustodyAttestationRefused x -> {
                 buf.putInt(144);
             }
-            case SdkException.CustodyAttestationRefused x -> {
+            case SdkException.AnonTierRefused x -> {
                 buf.putInt(145);
             }
-            case SdkException.AnonTierRefused x -> {
+            case SdkException.RegistryReleaseUnsupported x -> {
                 buf.putInt(146);
             }
-            case SdkException.RegistryReleaseUnsupported x -> {
+            case SdkException.ViewKeyCheckUnconfirmed x -> {
                 buf.putInt(147);
             }
-            case SdkException.ViewKeyCheckUnconfirmed x -> {
+            case SdkException.AnonRecipientKeyMismatch x -> {
                 buf.putInt(148);
             }
-            case SdkException.AnonRecipientKeyMismatch x -> {
+            case SdkException.NoFreeRelayer x -> {
                 buf.putInt(149);
             }
-            case SdkException.NoFreeRelayer x -> {
+            case SdkException.TaxRefusalStands x -> {
                 buf.putInt(150);
             }
-            case SdkException.TaxRefusalStands x -> {
+            case SdkException.RollOverNeeded x -> {
                 buf.putInt(151);
             }
-            case SdkException.RollOverNeeded x -> {
+            case SdkException.PoolReleaseUnsupported x -> {
                 buf.putInt(152);
             }
-            case SdkException.PoolReleaseUnsupported x -> {
+            case SdkException.PoolIndexRefused x -> {
                 buf.putInt(153);
             }
-            case SdkException.PoolIndexRefused x -> {
+            case SdkException.PaymentNonceSpent x -> {
                 buf.putInt(154);
             }
-            case SdkException.PaymentNonceSpent x -> {
+            case SdkException.StateFull x -> {
                 buf.putInt(155);
             }
-            case SdkException.StateFull x -> {
+            case SdkException.Tax x -> {
                 buf.putInt(156);
             }
-            case SdkException.Tax x -> {
+            case SdkException.TxExceedsChainLimit x -> {
                 buf.putInt(157);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.PayIdPaid x -> {
                 buf.putInt(158);
             }
             case SdkException.Ua x -> {

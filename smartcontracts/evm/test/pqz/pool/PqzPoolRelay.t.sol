@@ -36,6 +36,8 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
     string internal constant PIN = "test/vectors/selector_audit";
     string internal constant OPEN_NOTE =
         "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
+    string internal constant OPEN_OBLIGATION =
+        "PERMISSIONLESS(a proof of the recorded obligation; ctx binds every payee)";
     string internal constant OPEN_CREDIT =
         "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
     uint256 internal constant KEY = 0xA11CE5;
@@ -81,7 +83,7 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
             "SIGNED",
             "SIGNED",
             "BIT(5)",
-            OPEN_NOTE
+            OPEN_OBLIGATION
         ];
     }
 

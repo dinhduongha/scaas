@@ -1066,6 +1066,11 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(uint64_t ptr, Ru
 uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(uint64_t ptr, RustBuffer received, RustBuffer invoice, RustBuffer opened
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_SENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_SENT
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(uint64_t ptr, RustBuffer r
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_PQZ_PREPARE_ACC
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_PQZ_PREPARE_ACC
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc(uint64_t ptr, RustBuffer r
@@ -1229,6 +1234,11 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(uint64_t ptr, 
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(uint64_t ptr, RustBuffer r, RustBuffer reported
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_SENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_SENT
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(uint64_t ptr, RustBuffer r
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_DEX
@@ -3596,6 +3606,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_TAX_SENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PQZ_TAX_SENT
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_PQZ_PREPARE_ACC
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_PQZ_PREPARE_ACC
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(void
@@ -3791,6 +3807,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_SENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_SENT
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent(void
     
 );
 #endif

@@ -10,18 +10,29 @@ public class PqzTaxReview {
     private TaxFit fit;
     /**
      * what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-     * seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+     * seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+     * `warning.paid`, what was handed back of `paid`
      */
     private java.util.List<ReviewField> warnings;
+    /**
+     * the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+     * back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+     * operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+     * payment's own name
+     */
+    private java.util.List<java.lang.String> paid;
 
     public PqzTaxReview(
         TaxFit fit, 
-        java.util.List<ReviewField> warnings
+        java.util.List<ReviewField> warnings, 
+        java.util.List<java.lang.String> paid
     ) {
         
         this.fit = fit;
         
         this.warnings = warnings;
+        
+        this.paid = paid;
     }
     
     public TaxFit fit() {
@@ -31,11 +42,18 @@ public class PqzTaxReview {
     public java.util.List<ReviewField> warnings() {
         return this.warnings;
     }
+    
+    public java.util.List<java.lang.String> paid() {
+        return this.paid;
+    }
     public void setFit(TaxFit fit) {
         this.fit = fit;
     }
     public void setWarnings(java.util.List<ReviewField> warnings) {
         this.warnings = warnings;
+    }
+    public void setPaid(java.util.List<java.lang.String> paid) {
+        this.paid = paid;
     }
 
     
@@ -48,7 +66,9 @@ public class PqzTaxReview {
             return (
               java.util.Objects.equals(fit, t.fit) && 
               
-              java.util.Objects.equals(warnings, t.warnings)
+              java.util.Objects.equals(warnings, t.warnings) && 
+              
+              java.util.Objects.equals(paid, t.paid)
               
             );
         };
@@ -59,6 +79,7 @@ public class PqzTaxReview {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(fit);
         result = 31 * result + java.util.Objects.hashCode(warnings);
+        result = 31 * result + java.util.Objects.hashCode(paid);
         return result;
     }
 

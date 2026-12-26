@@ -444,12 +444,12 @@ async fn tax_rebuild_after_a_gateways_refusal() {
         (&r["state"], &r["detail"]),
         (&json!("sent"), &json!("GivenUpByEveryNode"))
     );
-    let why = w.s.op().refusal(op).await.unwrap().unwrap();
+    let why = w.s.op().refusal(op.clone()).await.unwrap().unwrap();
     assert!(why.starts_with("SIMULATION_REVERT 0x"), "{why}");
     let n = w.reread("a", None).await;
     assert!(n.unwrap().changes.is_empty());
     let r = PqzTaxPayment {
-        paid_confirmed: true,
+        paid_confirmed: vec![op],
         ..again(&w)
     };
     assert_eq!(code(build(&w, r).await), "LaneCommitted");
@@ -716,22 +716,162 @@ async fn tax_invoice_nothing_onchain() {
     assert_eq!(log(&w.nodes[0]).len(), asked);
 }
 
-/// A second payment under a reference that is paid or on its way waits for the person.
+/// What `r` answered, or the failure of the case it is asked in, by its code.
+fn in_case<T>(case: &str, r: Result<T, SdkError>) -> T {
+    r.unwrap_or_else(|e| panic!("{case}: {}", e.code()))
+}
+
+/// The operations `r` is refused for as already paid, by its prepare and by its review alike.
+async fn paid_by(w: &World, r: &PqzTaxPayment, case: &str) -> Vec<String> {
+    let v = in_case(case, w.s.confidential().pqz_tax_fit(r.clone()).await);
+    let warned = v.warnings.iter().any(|f| f.name == "warning.paid");
+    assert!(!warned, "{case}: refused, not warned of");
+    match build(w, r.clone()).await {
+        Err(SdkError::PayIdPaid(ops)) => assert_eq!(ops, v.paid, "{case}"),
+        e => panic!("{case}: {}", code(e)),
+    }
+    v.paid
+}
+
+/// A second payment under a reference that is paid or on its way waits for the person, who is shown by which operations.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_warns_paid_pay_id() {
     let w = one_node().await;
     let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
     // prepared, never sent: no payment yet
     pay(&w, from_invoice(&w, "b", invoice())).await.unwrap();
-    job(&w, p).await;
-    assert_eq!(
-        code(pay(&w, from_invoice(&w, "c", invoice())).await),
-        "PayIdPaid"
-    );
+    let op = sent(&w, p).await;
     let mut r = from_invoice(&w, "c", invoice());
-    r.paid_confirmed = true;
-    let e = pay(&w, r).await;
-    assert_ne!(code(e), "PayIdPaid");
+    r.batch = "1".into();
+    assert_eq!(paid_by(&w, &r, "one").await, std::slice::from_ref(&op));
+    r.paid_confirmed = vec![op.clone()];
+    let p = pay(&w, r.clone()).await.unwrap();
+    assert!(of(&p, "warning.paid").ends_with(&format!(": {op}")));
+    // one more since: what was handed back is one of two
+    edit(&w, |v| {
+        let mut x = v["ops"][0].clone();
+        (x["op"], x["payment"]) = (json!("another"), json!("pqz:another"));
+        v["ops"].as_array_mut().unwrap().push(x);
+    })
+    .await;
+    let mut both = paid_by(&w, &r, "one more since").await;
+    r.paid_confirmed = both.clone();
+    pay(&w, r).await.unwrap();
+    both.sort_unstable();
+    let mut want = [op, "another".into()];
+    want.sort_unstable();
+    assert_eq!(both, want);
+}
+
+/// OPL-0010, 8: the warning outlives the rows. A pruned payment that landed, or whose nonce was spent, warns by its own name, which
+/// is handed back; one that spent nothing warns of nothing; and what is left of any names no reference to who has no seed.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_warns_paid_pay_id_after_the_prune() {
+    let w = one_node().await;
+    sent(&w, pay(&w, from_invoice(&w, "a", invoice())).await.unwrap()).await;
+    let row = stored(&w).await["ops"][0].clone();
+    let name = row["payment"].as_str().unwrap();
+    let pay_id = row["message"]["args"]["payId"].as_str().unwrap();
+    for (i, (end, warns)) in [("expired", false), ("consumed", true), ("landed", true)]
+        .into_iter()
+        .enumerate()
+    {
+        edit(&w, |v| {
+            let mut r = row.clone();
+            (r["state"], r["ended_at"]) = (json!(end), json!(1));
+            (v["ops"], v["tax"]) = (json!([r]), json!({}));
+            (v["payments"], v["references"]) = (json!({}), json!({}));
+        })
+        .await;
+        // any later write prunes: here a review of another payment, whose reference is its own
+        let v =
+            w.s.confidential()
+                .pqz_tax_fit(w.pay(&format!("x{i}")))
+                .await;
+        assert!(in_case(end, v).paid.is_empty(), "{end}: another payment");
+        let left = stored(&w).await;
+        assert_eq!(left["ops"], json!([]), "{end}: pruned");
+        let told = left.to_string().contains(&pay_id[2..]);
+        assert!(!told, "{end}: the store tells the reference");
+        let mut r = from_invoice(&w, &format!("b{i}"), invoice());
+        r.batch = "1".into();
+        if warns {
+            assert_eq!(paid_by(&w, &r, end).await, [name], "{end}");
+            r.paid_confirmed = vec![name.into()];
+        }
+        let p = in_case(end, pay(&w, r).await);
+        let said = shown(&p, "warning.paid");
+        assert_eq!(said.is_some(), warns, "{end}: {said:?}");
+        let other = invoice_salted(0x5b);
+        let v =
+            w.s.confidential()
+                .pqz_tax_fit(from_invoice(&w, "c", other))
+                .await;
+        assert!(in_case(end, v).paid.is_empty(), "{end}: another reference");
+    }
+}
+
+/// [`invoice`] under another salt: another reference.
+fn invoice_salted(b: u8) -> TaxInvoice {
+    let mut i = invoice();
+    i.reference.as_mut().unwrap().salt = hx(&[b; 32]);
+    i
+}
+
+/// OPL-0010, 8: of two payments of one reference prepared before either was sent the second is stale and nothing of it is written or
+/// sent. Shown the first and confirmed it goes through, whatever became of that one since; another reference is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_reference_compared_at_submit() {
+    let w = one_node().await;
+    let on = |id: &str, batch: usize| {
+        let mut r = from_invoice(&w, id, invoice());
+        r.batch = batch.to_string();
+        r
+    };
+    let one = pay(&w, on("a", 0)).await.unwrap();
+    let two = pay(&w, on("b", 1)).await.unwrap();
+    let mut free = from_invoice(&w, "c", invoice_salted(0x5b));
+    free.batch = "2".into();
+    let free = pay(&w, free).await.unwrap();
+    let q = w.s.op().quote(two.clone(), SubmitPath::Gateway).await;
+    let op = sent(&w, one).await;
+    let before = stored(&w).await;
+    let late = w.s.op().submit(two, q.unwrap()).await;
+    assert_eq!(code(late), "PreparedStale");
+    assert!(stored(&w).await == before, "nothing written");
+    assert_eq!(w.nodes[0].lock().unwrap().bodies.len(), 1);
+    let row = before["ops"][0].clone();
+    for (i, since) in ["", "landed", "built again", "expired", "pruned"]
+        .into_iter()
+        .enumerate()
+    {
+        edit(&w, |v| v["ops"] = json!([row])).await;
+        let mut r = on(&format!("b{i}"), 3 + i);
+        assert_eq!(
+            paid_by(&w, &r, since).await,
+            std::slice::from_ref(&op),
+            "{since}"
+        );
+        r.paid_confirmed = vec![op.clone()];
+        let p = pay(&w, r).await.unwrap();
+        edit(&w, |v| match since {
+            "" => {}
+            "pruned" => {
+                v["ops"] = json!([]);
+                v["payments"] = json!({ row["payment"].as_str().unwrap(): "l" });
+            }
+            "built again" => {
+                let mut x = row.clone();
+                x["op"] = json!("built again");
+                v["ops"].as_array_mut().unwrap().push(x);
+            }
+            end => v["ops"][0]["state"] = json!(end),
+        })
+        .await;
+        sent(&w, p).await;
+    }
+    edit(&w, |v| v["ops"] = json!([row])).await;
+    sent(&w, free).await;
 }
 
 /// Without an invoice each try has its own reference, so the payment's own id is what says that it is on its way: from the send on, not
@@ -846,7 +986,7 @@ async fn taxpay_pqz_live_binds() {
             ] {
                 let what = format!("{what}, record lost {lost}, {at}");
                 let sure = PqzTaxPayment {
-                    paid_confirmed: true,
+                    paid_confirmed: vec![op.clone(), name.clone()],
                     ..r.clone()
                 };
                 for (r, want) in [(r, want), (sure, confirmed)] {
@@ -914,7 +1054,7 @@ async fn taxpay_prepare_writes_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_prepare_writes_nothing_of_the_chain() {
     for (then, want, after) in [
-        ("lands", "PayIdPaid", "PayIdPaid"),
+        ("lands", "PayIdPaid", "Ok"),
         ("spent", "PaymentNonceSpent", "PaymentNonceSpent"),
         ("passed", "LaneCommitted", "Ok"),
     ] {
@@ -939,51 +1079,124 @@ async fn taxpay_prepare_writes_nothing_of_the_chain() {
         assert_eq!(code(build(&w, r.clone()).await), want, "{then}");
         assert!(stored(&w).await == before, "{then}: a prepare wrote");
         let fit = w.s.confidential().pqz_tax_fit(r.clone()).await;
+        if let Ok(v) = &fit {
+            assert_eq!(v.paid.contains(&op), then == "lands", "{then}");
+        }
         assert_eq!(code(fit), after, "{then}");
         let state = stored(&w).await["ops"][0]["state"].clone();
         assert_ne!(
             state, before["ops"][0]["state"],
             "{then}: its review does, {op}"
         );
-        assert_eq!(code(build(&w, r).await), after, "{then}");
+        let then_built = if then == "lands" { want } else { after };
+        assert_eq!(code(build(&w, r).await), then_built, "{then}");
     }
 }
 
 /// OPL-0010, 2 and 4: one landed, and of a second one the person confirmed another call spent the nonce: the payment was paid, so a
-/// further one takes the same confirmation, from the rows or from what the pruning left of them.
+/// further one takes the same confirmation, from the rows or from what the pruning left of them. Where the spent nonce is not the
+/// landed one's, on its lane, the second may have been paid too: it is named beside the first, and so is what a stub speaks for; a
+/// confirmation of all but the last of them opens nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_landing_outlives_a_spent_nonce() {
     let w = one_node().await;
     sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
     let row = stored(&w).await["ops"][0].clone();
-    for left in ["landed first", "landed last", "pruned"] {
+    let name = row["payment"].as_str().unwrap();
+    let of = |op: &str, state: &str| {
+        let mut r = row.clone();
+        (r["op"], r["state"]) = (json!(op), json!(state));
+        r
+    };
+    let but = |field: &str, v: &str| {
+        let mut r = of("2", "consumed");
+        assert_ne!(r[field], v);
+        r[field] = json!(v);
+        r
+    };
+    let landed = || of("1", "landed");
+    let account = hx(&[0x77; 32]);
+    let mut wrong = vec![];
+    for (what, ops, stub, named) in [
+        (
+            "first",
+            json!([landed(), of("2", "consumed")]),
+            None,
+            vec!["1"],
+        ),
+        (
+            "last",
+            json!([of("2", "consumed"), landed()]),
+            None,
+            vec!["1"],
+        ),
+        ("pruned", json!([]), Some("l"), vec![name]),
+        (
+            "its own nonce",
+            json!([but("nonce", "1"), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        // the same number on another account's lane is another nonce
+        (
+            "another account",
+            json!([but("from", &account), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        (
+            "another batch",
+            json!([but("batch", "1"), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        (
+            "the landed one pruned",
+            json!([but("nonce", "1")]),
+            Some("l"),
+            vec![name, "2"],
+        ),
+        (
+            "two landed, one pruned",
+            json!([landed()]),
+            Some("l"),
+            vec!["1", name],
+        ),
+        (
+            "the spent one pruned",
+            json!([landed()]),
+            Some("c"),
+            vec!["1", name],
+        ),
+        (
+            "an expired one pruned",
+            json!([landed()]),
+            Some("e"),
+            vec!["1"],
+        ),
+    ] {
         edit(&w, |v| {
-            let of = |op: &str, state: &str| {
-                let mut r = row.clone();
-                (r["op"], r["state"]) = (json!(op), json!(state));
-                r
-            };
-            let name = row["payment"].as_str().unwrap();
-            v["payments"] = json!({});
-            v["ops"] = match left {
-                "landed first" => json!([of("1", "landed"), of("2", "consumed")]),
-                "landed last" => json!([of("1", "consumed"), of("2", "landed")]),
-                _ => json!([]),
-            };
-            if left == "pruned" {
-                v["payments"] = json!({ name: "l" });
-            }
+            v["ops"] = ops.clone();
+            v["payments"] = stub.map_or(json!({}), |s| json!({ name: s }));
         })
         .await;
-        for (paid_confirmed, want) in [(false, "PayIdPaid"), (true, "Ok")] {
-            let r = PqzTaxPayment {
-                paid_confirmed,
-                ..again(&w)
-            };
-            let fit = w.s.confidential().pqz_tax_fit(r).await;
-            assert_eq!(code(fit), want, "{left}");
+        let mut r = again(&w);
+        let (_, all_but_one) = named.split_last().unwrap();
+        r.paid_confirmed = all_but_one.iter().map(|n| (*n).to_owned()).collect();
+        let v = w.s.confidential().pqz_tax_fit(r.clone()).await.unwrap();
+        if v.paid != named {
+            wrong.push(format!("{what}: {:?}", v.paid));
+            continue;
         }
+        assert_eq!(paid_by(&w, &r, what).await, named, "{what}");
+        r.paid_confirmed = named.iter().map(|n| (*n).to_owned()).collect();
+        let v = w.s.confidential().pqz_tax_fit(r).await.unwrap();
+        assert!(v.paid.is_empty(), "{what}");
+        let said = v.warnings.iter().find(|f| f.name == "warning.paid");
+        let said = &said.unwrap().value;
+        assert!(said.ends_with(&format!(": {}", named.join(", "))), "{said}");
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// OPL-0010, 4: a nonce spent with no landing in sight does not say that the payment was not made: no second one under its id,
@@ -1006,7 +1219,8 @@ async fn taxpay_consumed_two_meanings() {
             };
         })
         .await;
-        for paid_confirmed in [false, true] {
+        let all = ["op", "payment"].map(|k| row[k].as_str().unwrap().to_owned());
+        for paid_confirmed in [vec![], all.to_vec()] {
             let r = PqzTaxPayment {
                 paid_confirmed,
                 ..again(&w)
@@ -1174,7 +1388,17 @@ async fn another_token_or_chain(chain: &str) {
             (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state))
         })
         .await;
-        assert_eq!(code(fit(other()).await), want, "{state}");
+        // a review names what was paid where the prepare refuses
+        let v = fit(other()).await;
+        let named = v.as_ref().map_or(vec![], |v| v.paid.clone());
+        let got = match named.is_empty() {
+            true => code(v),
+            false => {
+                assert_eq!(named, std::slice::from_ref(&op), "{state}");
+                code(build(&w, other()).await)
+            }
+        };
+        assert_eq!(got, want, "{state}");
     }
 }
 

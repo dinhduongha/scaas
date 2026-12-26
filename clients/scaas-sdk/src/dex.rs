@@ -438,10 +438,11 @@ fn canonical(td: &TypedData) -> Result<Value, SdkError> {
 }
 
 /// The signer's signature in an order's form: a `UASig` for a 32-byte `from`, else the bytes.
-/// A `bls12381-multi` group signs by its members' aggregate (`Op::submit_bls_multi`), never as an order's or a lane's single
-/// key: refused at prepare, before anything is read (M16, review 2026-11-20; PLANNED: a group as an order's signer).
-pub(crate) fn no_group(signer: &KeyRef) -> Result<(), SdkError> {
-    if matches!(signer, KeyRef::BlsMulti { .. }) {
+/// A `bls12381-multi` group signs by its members' aggregate (`Op::submit_bls_multi`) and an `msig` by its members' slots, never as
+/// an order's or a lane's single key: refused at prepare, before anything is read or shown (M16, review 2026-11-20; PLANNED: a
+/// group as an order's signer).
+fn one_key(signer: &KeyRef) -> Result<(), SdkError> {
+    if matches!(signer, KeyRef::BlsMulti { .. } | KeyRef::Msig { .. }) {
         return Err(SdkError::Argument);
     }
     Ok(())
@@ -510,7 +511,7 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                no_group(&req.signer)?;
+                one_key(&req.signer)?;
                 kind_gate(&sdk, &req.chain, &req.signer)?;
                 let dex = addr20(&req.dex.to_ascii_lowercase())?;
                 listed(&sdk, &req.chain, &dex)?;
@@ -659,7 +660,7 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                no_group(&req.signer)?;
+                one_key(&req.signer)?;
                 kind_gate(&sdk, &req.chain, &req.signer)?;
                 let dex = addr20(&req.dex.to_ascii_lowercase())?;
                 listed(&sdk, &req.chain, &dex)?;
@@ -891,7 +892,7 @@ impl Dex {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                no_group(&req.signer)?;
+                one_key(&req.signer)?;
                 kind_gate(&sdk, &req.chain, &req.signer)?;
                 let dex = addr20(&req.dex.to_ascii_lowercase())?;
                 let entry = listed(&sdk, &req.chain, &dex)?;

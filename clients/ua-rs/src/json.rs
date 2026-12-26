@@ -142,7 +142,7 @@ pub fn replayed_member_sig_json(key_data: &[u8], index: u16, stored: &[u8]) -> J
 pub const JSON_MAX: usize = 1 << 20;
 /// Their deepest nesting: a `sig` `{members: [{members: [{index, sig}]}]}` inside the input object.
 pub const JSON_DEPTH: usize = 6;
-/// [`service_pull_json`]'s caps: the typed-data cap's 64 KiB, and the depth of `relayFee.feeAuth`'s `UASig`.
+/// [`service_pull_json`]'s caps: 64 KiB, and the depth of `relayFee.feeAuth`'s `UASig`.
 pub const SERVICE_PULL_MAX: usize = 64 << 10;
 pub const SERVICE_PULL_DEPTH: usize = 7;
 

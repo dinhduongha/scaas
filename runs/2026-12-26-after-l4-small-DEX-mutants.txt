@@ -1,0 +1,3 @@
+# DEX mutants at commit db5e34481 (name | outcome | test)
+an-msig-is-shown-an-order | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test dex -- --exact a_group_is_no_order_signer
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

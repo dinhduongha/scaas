@@ -114,7 +114,7 @@ fn json_inputs_longer_than_their_cap_are_refused_unparsed() {
     // the same files without `x`, padded with spaces to the cap (accepted) and one byte past it (refused, unparsed)
     type Dec<'a> = &'a dyn Fn(&[u8]) -> Result<()>;
     let cases: [(&str, usize, Dec); 11] = [
-        ("typed_data/over-depth-9.json", 64 << 10, &|b| {
+        ("typed_data/over-depth-9.json", 1_310_720, &|b| {
             TypedData::from_json(b).map(|_| ())
         }),
         ("expect/over-depth-5.json", 16 << 10, &|b| {
