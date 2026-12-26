@@ -280,7 +280,7 @@ second mechanism, and the in-memory queue leaves the build.
     a new row is offered after every row that entered `queued` before it, waiting ones included, so it waits one
     round more for each window of them.
   - *At lease*, in this order: the consumption read ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009): a spent nonce is
-    `consumed`; a read that failed puts the row back, no verdict; a contract that gives no reading of the nonce ends
+    `consumed`; a read that failed puts the row back, no verdict; a contract that gives no reading of the mark ends
     the row at once, `consumed` with `unknown:`), the deadline, the guard, the simulation. A refusal by the guard or
     the configuration ends the row by [the same read](submit-lanes.md#own-refusal).
   - *A row never leased still ends.* Each round a lane takes the chain's `queued` `~gateway` rows whose `valid_until`
