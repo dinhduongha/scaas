@@ -244,7 +244,8 @@ longer in the message enum; settle/cancel tests unchanged.
   `params.zero_fee = true` (devnet).
 - **Classes** ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)): CheckTx refusal ⇒ `Rejected` (not in a block, not
   billed) ⇒ `queued`; DeliverTx failure ⇒ final `Reverted` (billed the full `gas_limit × gas_price`); bounded by
-  `max_attempts`.
+  `max_attempts`. A failure in a block before the sequence was used is not final:
+  [NET-COS-0014](#NET-COS-0014) (SPECIFIED).
 - `tx_status`: REST `GetTx` (the tx indexer may be disabled or late) — found is certain; not found ⇒ scan `block` +
   `block_results` from the head at submission for `sha256(tx bytes)`. End-to-end tests run a devnet with
   `indexer = "null"`.
@@ -299,25 +300,26 @@ without end).
 
 - The scan asks a block's results only where the block's own list (`block.data.txs`) holds the transaction's hash. A
   block that does not list it is passed without its results.
-- A transaction that a block lists was executed in that block, whatever its result, and its end is that block's, as
-  where the results are answered (a failure in DeliverTx is final: the classes above). From that read on its status is
-  not `Unknown`, so it is not sent again ([NET-COS-0010](#NET-COS-0010)).
+- A transaction that a block lists was executed in that block, whatever its result. From that read on its status is
+  not `Unknown`, so it is not sent again ([NET-COS-0010](#NET-COS-0010)). Its job ends there when it succeeded, or
+  when its sequence was used ([NET-COS-0014](#NET-COS-0014)).
 - Where that block's results are answered the end is as today: `mined`, or `reverted` with the log.
 - Where they are not (an error, a height the endpoint pruned or discarded, an answer without the transaction's entry),
   the job stays `broadcast` and says `RESULTS_UNREAD: block <h>` once. The results are asked again at each look for
   one minute from the first such answer, by the node's clock, the figure of the resend.
-- After the minute the job ends by [the families' read](../node/submit-lanes.md#expiry-family-read) of its nonce at a
-  height at or above the block's. Spent: `consumed` with `unknown: block_results of <h> not answered; sent <hash>, in
-  block <h>`; not `mined`, since another sender's transaction may have spent the nonce while this one failed. Unspent:
-  `reverted`, because a transaction that is in a block and moved no nonce failed in DeliverTx; it is billed the full
-  `gas_limit × gas_price`, its reason is `unknown: block_results of <h> not answered; in block <h>`, and it counts as
-  every billed failure whose nonce did not move ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). No reading
-  of the nonce (the contract refuses the query, a kind without one): `consumed` with the same `unknown:`, as a
-  followed job with no record of how it ended ([the holds](../node/submit-lanes.md#expiry-hold)).
+- After the minute, and once the lane's sequence has passed the transaction's ([NET-COS-0014](#NET-COS-0014)), the job
+  ends by [the families' read](../node/submit-lanes.md#expiry-family-read) of its nonce at a height at or above the
+  block's. Spent: `consumed` with `unknown: block_results of <h> not answered; sent <hash>, in block <h>`; not
+  `mined`, since another sender's transaction may have spent the nonce while this one failed. Unspent: `reverted`,
+  because a transaction that is in a block and moved no nonce failed in DeliverTx; it is billed the full `gas_limit ×
+  gas_price`, its reason is `unknown: block_results of <h> not answered; in block <h>`, and it counts as every billed
+  failure whose nonce did not move ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). No reading of the nonce
+  (the contract refuses the query, a kind without one): `consumed` with the same `unknown:`, as a followed job with no
+  record of how it ended ([the holds](../node/submit-lanes.md#expiry-hold)).
 - Where the nonce's read is not made (the endpoint does not answer, or answers for a lower height or for none), the
   job stays `broadcast` and is read again at the next look. No timer ends it, and no attempt is counted.
-- No path of this rule ends the job `dead`, and none waits for its deadline: the block's list shows that the
-  transaction was executed, and the nonce what it did.
+- No path of this rule ends the job `dead`: the block's list shows that the transaction was executed, the lane's
+  sequence that it cannot be included again, and the nonce what it did.
 
 Tests, each against an endpoint that answers `block` and refuses `block_results`: a block of other transactions does
 not stop the scan (the job's transaction, listed two blocks later, is found); a listed transaction is not sent again,
@@ -327,6 +329,27 @@ refused query `consumed`, and a failed read no end at all; results answered with
 `reverted` with the log, as before; no case reports `dead`. Mutants, each red on one of these: the results asked of
 every block that holds a transaction (as built); the end taken before the minute; the nonce read at a height below the
 block's; a listed transaction sent again; an unspent nonce ended `consumed`; a failed read ended.
+
+<a id="NET-COS-0014"></a>**NET-COS-0014** — **A transaction that a block holds but that failed before its sequence was
+used is not settled** (controller call 2026-12-26; owner: no, the owner may override; **SPECIFIED**, no code: as built
+every failure in a block is final `Reverted` and billed). A transaction that fails in the ante handler is listed in
+its block, uses no sequence and pays no fee, and the same bytes can be included again, sent by anyone, until the lane
+account's sequence moves. So a listed transaction that did not succeed (its result a failure, or its block's results
+not answered, [NET-COS-0013](#NET-COS-0013)) ends its job only after the lane account's sequence, read at a height at
+or above the block's, is above the sequence the transaction signs. Until then the job stays `broadcast`, neither
+`reverted` nor `dead`; the lane waits with it, and the scan goes on behind that block for the same hash, a later
+listing judged as the first was. Once the sequence has passed, the job's nonce is read and the job ends as
+NET-COS-0013 says; where a block's results showed the failure, `reverted` carries their log. A failure before the
+sequence was used paid nothing: it is not billed and counts nothing
+([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014), [NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)).
+A sequence read that is not made ends nothing. The job's end by its own deadline stays as it is ([the families'
+read](../node/submit-lanes.md#expiry-family-read)): past it the contract refuses the bytes, so nothing of the job can
+execute. Tests: a block lists the transaction with a failed result while the lane's sequence equals the transaction's:
+`broadcast`, no end, nothing billed; the same bytes listed again in a later block with success: `mined` under that
+block; the sequence passed with no later listing and the nonce unused: `reverted` with the first listing's log, not
+billed; the nonce spent: `consumed` with `unknown:`; a failure whose sequence was used: `reverted` and billed at once,
+as before; the sequence read failing: no end. Mutants: every failure in a block final (as built); the scan stopped at
+the first listing; the sequence read below the block's height; an unused sequence billed.
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
