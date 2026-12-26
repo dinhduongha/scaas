@@ -133,6 +133,8 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     .await?;
     let (reads, nonce) = at.reads(&r.key, &ua, batch).await?;
     let reads = reads.with_quote(sdk, &r.chain, &r.key, at.token).await?;
+    // its own row and its step 2's: neither is proved for an item that could not take it
+    super::public::room(sdk, 2).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let offchain = slot(&w.slot0, "pqzVerifyMode") == 1;
     let hash = slot(&w.slot0, "disclosureMode") == 1;
@@ -358,9 +360,11 @@ fn envelope(p: &Prepared, at: &At<'_>, stmt: &[u8], digest: &str) -> Result<Vec<
 
 impl Confidential {
     /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
-    /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is proved or sent on a refusal:
+    /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
+    /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
     /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
-    /// `AnonDepositUnavailable` (its step 2 would not fit, or could not be priced), `SubmitPathNone` (nothing takes its step 2),
+    /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
+    /// make yet), `SubmitPathNone` (nothing takes its step 2),
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own.
     pub async fn pqz_anon_deposit_hidden(
         &self,

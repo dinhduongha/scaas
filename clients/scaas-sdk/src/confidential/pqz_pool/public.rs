@@ -214,6 +214,13 @@ pub(super) async fn ua_key(sdk: &Sdk, r: &KeyRef) -> Result<(Key, W, u16), SdkEr
     Ok((key, ua, kind))
 }
 
+/// `StateFull` where the operations' item has no room for `rows` more rows of the pool: asked before a proof.
+pub(super) async fn room(sdk: &Sdk, rows: usize) -> Result<(), SdkError> {
+    use crate::op::state;
+    let row = state::row_room(crate::confidential::pqz_tax::CALLDATA);
+    state::room(sdk, rows.saturating_mul(row)).await
+}
+
 /// What each entry hands to [`finish`].
 pub(super) struct Built<'a> {
     pub at: &'a At<'a>,
@@ -286,12 +293,9 @@ pub(super) fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         n: b.place.n,
         fee: b.place.fee,
         dead: false,
+        variants: vec![b.entry.variant(&b.modes)],
     };
-    let kept =
-        p.t.gas_variants
-            .set(vec![b.entry.variant(&b.modes)])
-            .is_ok()
-            && p.t.pqz_pool.set(row).is_ok();
+    let kept = p.t.gas_variants.set(row.variants.clone()).is_ok() && p.t.pqz_pool.set(row).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 

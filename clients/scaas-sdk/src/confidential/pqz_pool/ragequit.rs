@@ -524,6 +524,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
     let (b, value) = body(&on, &f, &r.note, To::Own { hidden: r.hidden }, until).await?;
+    super::public::room(sdk, 1).await?;
     let built = prove(sdk, spend_handle(sdk, &r.scan)?, "poolRagequit", b).await?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     exit(Exit {

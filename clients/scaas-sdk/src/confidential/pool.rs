@@ -45,6 +45,19 @@ pub(crate) fn keys_load(transcript: &[u8]) -> Result<(), SdkError> {
 }
 pub(crate) use super::pool_shelf::open_set;
 
+/// Above the bytes of any entry's calldata: its proofs are at most a few KB beside its words and its delivery.
+const CALLDATA: usize = 16 * 1024;
+
+/// `StateFull` where the operations' item has no room for the row of an operation of the set `id`, asked before its proof; a hidden
+/// set's row stays in the session.
+pub(crate) async fn room(sdk: &Sdk, id: &str) -> Result<(), SdkError> {
+    use crate::op::state;
+    match hidden_id(sdk, id)? {
+        Some(_) => Ok(()),
+        None => state::room(sdk, state::row_room(CALLDATA)).await,
+    }
+}
+
 /// The session id of the hidden set `id` names, none for a seed's main set. `WalletLocked`: neither is open.
 pub(crate) fn hidden_id(sdk: &Sdk, id: &str) -> Result<Option<String>, SdkError> {
     let hidden = sdk

@@ -237,6 +237,7 @@ async fn pqz_signers_absent_is_named() {
 
     // what a first spend owes; what landed owes nothing and needs no path
     let mut w = World::payee(false).await;
+    w.keyed(1);
     let a = w.sim.paid(1_000, false, (1, 5));
     w.land();
     w.scan().await;

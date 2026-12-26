@@ -205,17 +205,21 @@ impl Tries {
     }
 }
 
-/// `submit`'s look at a first spend or a continuation: its operation is as its prepare left it. `Argument`: a job of it read `dead`
-/// since, or it ended; `PreparedStale`: another attempt was added, or the head is past the last block.
+/// `submit`'s look at an entry of the pool: the head is not past its last block, and a first spend's or a continuation's operation is
+/// as its prepare left it. `Argument`: a job of it read `dead` since, or it ended; `PreparedStale`: another attempt was added, or the
+/// head is past the last block.
 pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> {
-    let spend = |r: &PoolRow| matches!(r.class, Class::FirstSpend | Class::Continuation);
-    let Some(row) = p.t.pqz_pool.get().filter(|r| spend(r)) else {
+    let Some(row) = p.t.pqz_pool.get() else {
         return Ok(());
     };
-    let (_, _, pool) = evm(sdk, &p.chain())?;
-    let head = crate::op::head(&pool).await?.0;
-    if row.until.is_some_and(|u| head > u) {
-        return Err(SdkError::PreparedStale);
+    if let Some(until) = row.until {
+        let (_, _, pool) = evm(sdk, &p.chain())?;
+        if crate::op::head(&pool).await?.0 > until {
+            return Err(SdkError::PreparedStale);
+        }
+    }
+    if !matches!(row.class, Class::FirstSpend | Class::Continuation) {
+        return Ok(());
     }
     if row.tx() == Tx::First && row.n > 0 {
         Tries::read(sdk, &row.group).await?.open()?;

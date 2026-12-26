@@ -436,7 +436,11 @@ async fn public_deposit_for_another_owner() {
 async fn a_direct_entry_expires_by_its_block() {
     let p = Pub::new(&["mtxPoolDepositPublic"]).await;
     let r = &p.d.r;
-    let until = r.c.lock().unwrap().finalized + 3;
+    let until = {
+        let mut c = r.c.lock().unwrap();
+        c.head = c.finalized;
+        c.head + 3
+    };
     let q = PqzAnonDepositPublic {
         valid_until_block: until,
         ..p.deposit(1_000)
@@ -720,17 +724,18 @@ async fn nothing_is_sent_past_its_last_block() {
     let p = Pub::new(&["mtxPoolDepositPublic", "mtxPoolPostAspRoot"]).await;
     let (r, api) = (&p.d.r, p.d.r.api());
     let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
-    let b = api.pqz_anon_post_asp_root(p.root(9)).await.unwrap();
+    let b = r.s.admin().pqz_anon_post_asp_root(p.root(9)).await.unwrap();
     let head = |n| {
         let mut c = r.c.lock().unwrap();
         (c.head, c.finalized) = (n, n);
     };
+    let signs = r.s.signs.load(SeqCst);
     head(FAR + 1);
     for x in [&a, &b] {
         let got = p.submits(x, SubmitPath::Gateway).await;
         assert_eq!(code(got), "PreparedStale", "{}", x.entry());
     }
-    assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, 0));
+    assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, signs));
     head(FAR);
     assert_eq!(code(p.submits(&a, SubmitPath::Gateway).await), "Ok");
 }

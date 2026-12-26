@@ -1094,8 +1094,11 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
             .await?;
     // a pool row's own gas rows, each a fresh lane's
     let attempt = row.pool.as_ref().and_then(|p| p.attempt.as_ref());
-    let variants = attempt.map_or(&[][..], |a| a.variants.as_slice());
-    let fresh = row.nonce == "0" || attempt.is_some();
+    let variants = attempt.map(|a| a.variants.as_slice());
+    #[cfg(feature = "pqz")]
+    let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
+    let fresh = row.nonce == "0" || variants.is_some();
+    let variants = variants.unwrap_or_default();
     let own = figure(
         sdk,
         &c.chain_profile,

@@ -22,6 +22,7 @@ fn row(class: Class, ends: Ends) -> PoolRow {
         n: 0,
         fee: 0,
         dead: false,
+        variants: vec![],
     }
 }
 fn d(n: u8) -> Digest {

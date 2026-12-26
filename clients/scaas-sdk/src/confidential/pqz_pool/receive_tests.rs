@@ -490,6 +490,23 @@ async fn published_request_read_and_verified() {
     assert_eq!(code(read().await), "AnonRequestUnverified", "no key at all");
 }
 
+/// The control of the refusals above: published and landed, the request is read back by its UA alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_published_request_is_read_back() {
+    let t = P::new().await;
+    let api = t.api();
+    t.lists(&t.c, &[1]);
+    assert_eq!(t.confirm(vec![]).await, "Ok");
+    let p = api.pqz_anon_publish_request(t.req(1)).await.unwrap();
+    t.sends(p).await.unwrap();
+    let req = t.req(1);
+    let me = Me::<Pqz>::of(&t.s, &req).await.unwrap();
+    t.stored(&me).await;
+    let r = api.pqz_anon_published_request("local".into(), hex(&t.ua), t.token.clone());
+    let got: Value = serde_json::from_str(&r.await.unwrap()).unwrap();
+    assert_eq!(got["recipient"], hex(&t.ua));
+}
+
 /// The late dedication (ZAP-0077's Change of 2026-12-09): the republication is signed and sent only once the version's record is
 /// final, no signature of it in the store before, and it names the key by default, zero only when asked.
 #[tokio::test(flavor = "multi_thread")]

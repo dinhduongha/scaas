@@ -36,7 +36,7 @@ type W = [u8; 32];
 const NAME: &str = "UAPqzPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
 /// Above the bytes of any payment's calldata: a proof of at most 98,304 beside its ciphertexts and envelopes.
-const CALLDATA: usize = 160 * 1024;
+pub(super) const CALLDATA: usize = 160 * 1024;
 /// The longest id a caller gives a payment.
 const PAYMENT_MAX: usize = 128;
 

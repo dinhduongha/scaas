@@ -449,6 +449,8 @@ async fn withdraw(
     }
     drop(w);
     drop((l, pages, st));
+    // with the rows of what it owes, a first spend being the last moment they can be refused at
+    super::public::room(sdk, owed.len().saturating_add(1)).await?;
     let built = prove(sdk, h, call, body).await?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;

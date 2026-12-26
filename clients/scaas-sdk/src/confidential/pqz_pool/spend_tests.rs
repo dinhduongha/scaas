@@ -88,6 +88,36 @@ async fn a_public_payout_is_proved_for_the_carrier_named() {
     assert!(shown("self-relay").is_some());
 }
 
+/// PQP-0092: a hidden payout is proved for the request's payee under its bundle's key; the record it ends by has no amount.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_payout_is_proved_for_the_key_its_bundle_names() {
+    use super::super::fixture::{row, vectors, SET};
+    let mut w = World::payee(false).await;
+    w.one_step();
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    let mut r = w.withdraw(&one(&w.scan().await).id.clone(), 300);
+    let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
+    let mut q = row(&all["requests"], "genuine/registry")["fields"].clone();
+    q["token"] = low(TOKEN).into();
+    q["chainUid"] = hex(&token().chain_uid).into();
+    // the vector's key bytes are filler: a payout needs a key the lattice encryption takes
+    let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+    let hash = scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap();
+    q["bundle"]["pqzKey"] = hex(&pk).into();
+    q["bundle"]["pqzKeyHash"] = hex(&hash).into();
+    r.payout = PqzAnonPayout::Hidden {
+        request: q.to_string(),
+    };
+    let p = w.spends(r).await.unwrap();
+    assert_eq!((p.entry(), w.proofs()), ("mtxPoolWithdrawHidden".into(), 1));
+    let row = p.t.pqz_pool.get().unwrap();
+    let Ends::FirstSpend { w: paid, event, .. } = &row.ends else {
+        panic!("{:?}", row.ends)
+    };
+    assert_eq!((*paid, *event), (0, 1));
+}
+
 /// PQP-0093, PQP-0116: each refused before any proof, beside the control of the first test.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_withdraw_is_refused_before_its_proof() {

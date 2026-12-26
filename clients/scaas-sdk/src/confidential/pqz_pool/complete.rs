@@ -123,6 +123,7 @@ async fn complete(
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
         .await?;
+    super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let (words, key) = w.step_one(no).await?;
     let mut body = json!({
@@ -180,6 +181,10 @@ async fn complete(
     })?;
     Ok(PqzAnonStepTwo::Ready { prepared })
 }
+
+/// Whether this build makes the step 2 of an `OFFCHAIN` token ([`verdict`]). Until it does no step 1 of one is made
+/// ([`super::availability::Fit::step_two`]): its value would stay in the sink.
+pub(super) const OFFCHAIN: bool = false;
 
 /// The verifier's request of an `OFFCHAIN` token's step 2.
 // ponytail: not built before the shared row of `op/state.rs` is the final one: the request's signature is the depositor's own and is

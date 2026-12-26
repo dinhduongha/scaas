@@ -251,6 +251,9 @@ pub(crate) mod pqz {
         /// a job of it read `dead` (PQP-0092): the SDK builds no further first spend of the operation
         #[serde(default)]
         pub dead: bool,
+        /// the rows of the gas table its entry is priced by
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub variants: Vec<String>,
     }
 
     /// What this build committed to on the chain.

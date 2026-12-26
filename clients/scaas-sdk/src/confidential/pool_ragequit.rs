@@ -318,6 +318,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
     let depositor = now.depositor(&label).filter(|d| *d == by.ua);
     let depositor = depositor.ok_or(SdkError::Argument)?;
     let record = record(&at, &now, depositor, label)?;
+    super::pool::room(sdk, &r.scan.seed).await?;
     let f = prove(
         &at,
         front.0.creator,

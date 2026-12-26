@@ -28,7 +28,7 @@ pub(crate) enum PoolEntry {
     Withdraw,
     /// the hidden deposit: `t.beneficiaryUA` is bound by the depositor's signature
     DepositHidden,
-    /// a signed entry that pays no relayer
+    /// an entry that pays no relayer: a signed one, or the PQZ pool's step 2
     Fee0,
     /// a spend of the PQZ pool or what it owes: its proof binds its relayer, and the row says which ([`bound_to`])
     Bound,
@@ -44,10 +44,14 @@ pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
         ("zether", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolSetAspRoot") => {
             Some(PoolEntry::Fee0)
         }
-        // PQP-0124, PQP-0169
-        ("pqz", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolPostAspRoot") => {
-            Some(PoolEntry::Fee0)
-        }
+        // PQP-0124, PQP-0169; the step 2 of a hidden deposit nobody signs (PQP-0091)
+        (
+            "pqz",
+            "mtxPoolDepositPublic"
+            | "mtxPoolDepositComplete"
+            | "mtxPoolRagequit"
+            | "mtxPoolPostAspRoot",
+        ) => Some(PoolEntry::Fee0),
         // PQP-0093, PQP-0116
         (
             "pqz",

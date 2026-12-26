@@ -667,6 +667,7 @@ async fn deposit_hidden(
             Source::Derived,
         ),
     ]);
+    super::pool::room(sdk, &r.seed).await?;
     // the proof off the runtime's own threads
     let (h, out) = {
         let mut body = strip(body);

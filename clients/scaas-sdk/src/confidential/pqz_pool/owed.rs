@@ -386,6 +386,7 @@ async fn owed(
     let group = tries.map(|t| t.id);
     drop(w);
     drop((pages, st));
+    super::public::room(sdk, 1).await?;
     let built = prove(sdk, h, call, body).await?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;

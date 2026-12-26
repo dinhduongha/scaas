@@ -171,7 +171,7 @@ pub(crate) async fn asked(
 const UNSIGNED: [usize; 1] = [super::price::SIG_MAX_FLOOR];
 
 impl Fit {
-    /// Read at the chain profile's final block. `AnonDepositUnavailable`: a read that cannot be made; a refused token by its own name.
+    /// Read at the chain profile's final block. A read that cannot be made ends by its own error, a refused token by its own name.
     pub(crate) async fn read(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Fit, SdkError> {
         let (chain_profile, _, rpc) = evm(sdk, chain)?;
         let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -215,7 +215,7 @@ impl Fit {
                 }))
             },
         );
-        let (f, _) = a.await.map_err(|_| SdkError::AnonDepositUnavailable)?;
+        let (f, _) = a.await?;
         let mut f = f.map_err(|r: Refusal| SdkError::from(r))?;
         let signers = f.side.as_ref().map_or(&[][..], |s| s.verifier.signers());
         let kinds: Vec<u16> = signers.iter().map(|s| s.kind).collect();
@@ -313,7 +313,7 @@ impl Fit {
     }
 
     /// How the step 2 of a deposit made now stands; `auth`: the leaf signatures its requests would carry. `GasUnquoted`: no figure
-    /// of the chain's prices it.
+    /// of the chain's prices it. One that would fit and that this build does not make is not there either.
     pub(crate) fn step_two(
         &self,
         sdk: &Sdk,
@@ -327,7 +327,16 @@ impl Fit {
             tx: self.budget(sdk, c)?,
             verdict: self.modes.offchain,
         }];
-        self.admitted((sdk, c), lean, auth, now, &all)
+        let a = self.admitted((sdk, c), lean, auth, now, &all)?;
+        Ok(match a {
+            Availability::Available(_) if self.modes.offchain && !super::complete::OFFCHAIN => {
+                Availability::Unavailable {
+                    entry: Entry::DepositComplete.name(),
+                    why: None,
+                }
+            }
+            a => a,
+        })
     }
 
     /// How the continuations a withdraw commits to stand, each at its longest proof (PQP-0116 `AnonContinuationUnfit`); `modes`: the
@@ -489,8 +498,8 @@ impl From<Availability> for PqzAnonAvailability {
 }
 
 impl Confidential {
-    /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit
-    /// where it does not. `AnonDepositUnavailable`: a read that cannot be made; `GasUnquoted`; `Argument`: a token without a pool.
+    /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
+    /// what this build does not make, where it does not. A read that cannot be made ends by its own error; `GasUnquoted`; `Argument`: a token without a pool.
     pub async fn pqz_anon_availability(
         &self,
         chain: String,

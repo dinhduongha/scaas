@@ -172,14 +172,18 @@ fn root_of(a: &Value) -> PqzPoolDigest {
 }
 
 impl Served {
+    /// Where the PQZ key of `ua` is, at every version.
+    fn key_ptr(&self, ua: &[u8]) -> Address {
+        match self.keyed_apart {
+            Some((of, ptr)) if of == ua => ptr,
+            _ => KEY_PTR,
+        }
+    }
     /// The current-key word of `ua`.
     fn key_word(&self, ua: &[u8]) -> [u8; 128] {
         let mut word = [0u8; 128];
         if let Some(v) = self.keyed {
-            let ptr = match self.keyed_apart {
-                Some((of, ptr)) if of == ua => ptr,
-                _ => KEY_PTR,
-            };
+            let ptr = self.key_ptr(ua);
             word[24..32].copy_from_slice(&v.to_be_bytes());
             word[44..64].copy_from_slice(ptr.as_slice());
             (word[95], word[127]) = (7, 1);
@@ -241,7 +245,8 @@ impl Served {
             poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
-                auditorLink: self.auditor.is_some(),
+                // PQP-0003: a token whose hidden withdraw is one transaction has no link
+                auditorLink: self.auditor.is_some() && self.form == 2,
                 ..Default::default()
             }),
             poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
@@ -347,14 +352,14 @@ impl Served {
             }
             pqzKeyLatestCall::SELECTOR => be(1),
             pqzKeyAtCall::SELECTOR => pqzKeyAtCall::abi_encode_returns(&pqzKeyAtReturn {
-                ptr: KEY_PTR,
+                ptr: self.key_ptr(&d[4..36]),
                 pqzPopHash: B256::ZERO,
                 proven: true,
             }),
             pqzScopedKeyLatestCall::SELECTOR => be(1),
             pqzScopedKeyAtCall::SELECTOR => {
                 pqzScopedKeyAtCall::abi_encode_returns(&pqzScopedKeyAtReturn {
-                    ptr: KEY_PTR,
+                    ptr: self.key_ptr(&d[4..36]),
                     pqzPopHash: B256::ZERO,
                     proven: true,
                 })
@@ -817,6 +822,7 @@ impl World {
     /// The wallet's own `n` pays [`OTHER`] `w` by a merged hidden withdraw: the blob as `scaas-ua` encrypts it, to the key that
     /// [`World::keyed`] gave every UA, the auditor's copy with it where the token has one, to a key of its own.
     pub(super) fn merged(&mut self, n: &N, w: u64, by: &PqzPoolSpend) -> N {
+        self.one_step();
         let (salt, nf) = (self.sim.salt(), self.sim.nf(by, n));
         let next = self
             .sim
@@ -845,6 +851,11 @@ impl World {
         let vs: Vec<&[u8]> = vs.iter().map(|v| &v[..]).collect();
         self.pays(&key_of(&nf), salt, &pack(&e.u[..]).unwrap(), &vs);
         next
+    }
+    /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
+    pub(super) fn one_step(&self) {
+        let mut s = self.node.s.lock().unwrap();
+        (s.form, s.association) = (1, 0);
     }
     /// The link of `key`'s spend is `l`, landed.
     pub(super) fn linked(&mut self, key: W, l: PqzPoolLinkRecord) {

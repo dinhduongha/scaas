@@ -595,6 +595,7 @@ async fn build(
     let copy = auditor_copy(&c, &aud)?;
     let until = head.block.checked_add(c.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
+    super::pool::room(sdk, &c.scan.seed).await?;
     let out = prove(
         &at,
         h,
