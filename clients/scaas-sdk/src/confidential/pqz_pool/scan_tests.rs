@@ -811,21 +811,31 @@ async fn a_line_goes_on_after_a_merged_hidden_withdraw() {
 /// ciphertext.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreadable_payout_stops_its_own_line_alone() {
-    // the payee, and the version of its key
-    for (what, back) in [("payee", 1 + 8 + 32 + VP + 1), ("version", 2)] {
+    // the payee, the version of its key, that version where no key is at it, and the key itself: an account without code
+    let payee = 1 + 8 + 32 + VP + 1;
+    for (what, back) in [("payee", payee), ("version", 2), ("unkeyed", 2), ("key", 0)] {
         let mut w = World::owner(false).await;
         w.keyed(1);
+        w.node.s.lock().unwrap().unkeyed = (what == "unkeyed").then_some(0);
         let own = wallet(OWNER);
         let me = own.pqz_pool_spend(OWNER_UA).unwrap();
         let (a, _) = (w.sim.public(1_000), w.sim.public(70));
         w.merged(&a, 300, &me);
         w.land();
-        let ptr = low(payout_ptr(&w.sim.spends[0].key));
+        let ptr = match back {
+            0 => low(KEY_PTR),
+            _ => low(payout_ptr(&w.sim.spends[0].key)),
+        };
         let good = w.node.c.lock().unwrap().code[&ptr].clone();
-        let mut bad = crate::text::unhex(&good).unwrap();
-        let at = bad.len() - back;
-        bad[at] ^= 1;
-        let bad = crate::text::hex(&bad);
+        let bad = match back {
+            0 => "0x".to_owned(),
+            _ => {
+                let mut bad = crate::text::unhex(&good).unwrap();
+                let at = bad.len() - back;
+                bad[at] ^= 1;
+                crate::text::hex(&bad)
+            }
+        };
         w.node.c.lock().unwrap().code.insert(ptr.clone(), bad);
         let got = w.scan().await;
         let two = [(deposit(0), S::Waiting), (deposit(1), S::Spendable)];
@@ -841,6 +851,125 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
         w.later();
         w.scan().await;
         assert!(!w.asked().contains(&"leaves 0+3".into()), "{what}: once");
+    }
+}
+
+/// A blob a record names has its code since the record's own transaction: a node that answers none is failed over, and its answer is
+/// not kept for the next node's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blob_without_code_is_the_nodes_fault() {
+    for hidden in [false, true] {
+        let mut w = World::owner(false).await;
+        w.keyed(1);
+        let own = wallet(OWNER);
+        let me = own.pqz_pool_spend(OWNER_UA).unwrap();
+        let a = w.sim.public(1_000);
+        w.merged(&a, 300, &me);
+        if hidden {
+            w.sim.hidden(70);
+        }
+        w.land();
+        let ptr = match hidden {
+            true => low(blob_ptr(1)),
+            false => low(payout_ptr(&w.sim.spends[0].key)),
+        };
+        let good = w.second().await;
+        let was = w
+            .node
+            .c
+            .lock()
+            .unwrap()
+            .code
+            .insert(ptr.clone(), "0x".into());
+        assert_eq!(code(w.try_scan().await), "EndpointAllFailed", "{hidden}");
+        let sdk = sdk_on(MemoryStore::new(), &[&w.node.url, &good.url]).await;
+        let got = w.by(&sdk, OWNER).await.unwrap();
+        assert_eq!(got.notes[0].live_value, value(689), "{hidden}");
+        {
+            let mut c = w.node.c.lock().unwrap();
+            match was {
+                Some(code) => c.code.insert(ptr, code),
+                None => c.code.remove(&ptr),
+            };
+        }
+        w.later();
+        assert_eq!(
+            w.scan().await.notes,
+            got.notes,
+            "{hidden}: the same install"
+        );
+    }
+}
+
+/// A node that answers falsely and then stops answering: the next one is not judged on what it left, wherever it stopped. What is left
+/// is a leaf no root is of, or a payout whose blob names a version without a key.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_false_node_that_stops_answering_leaves_nothing_behind() {
+    let mut w = World::owner(false).await;
+    w.keyed(1);
+    let own = wallet(OWNER);
+    let me = own.pqz_pool_spend(OWNER_UA).unwrap();
+    let a = w.sim.public(1_000);
+    w.merged(&a, 300, &me);
+    w.land();
+    w.node.s.lock().unwrap().unkeyed = Some(0);
+    let want = w.scan().await;
+    assert_eq!(one(&want).live_value, value(689), "the control");
+    let whole = w.node.s.lock().unwrap().clone();
+    let (first, second) = (w.second().await, w.second().await);
+    let ptr = low(payout_ptr(&w.sim.spends[0].key));
+    for blob in [false, true] {
+        let mut bad = whole.clone();
+        match blob {
+            false => bad.leaves[0].w1 = alloy::primitives::U256::from(5),
+            true => {
+                let mut c = first.c.lock().unwrap();
+                let mut b = crate::text::unhex(&c.code[&ptr]).unwrap();
+                // the payee's key version, the last word but the count: 0 for 1
+                let at = b.len() - 2;
+                b[at] ^= 1;
+                c.code.insert(ptr.clone(), crate::text::hex(&b));
+            }
+        }
+        let (mut twice, mut whole_at) = (0, None);
+        for left in 0..80 {
+            *first.s.lock().unwrap() = Served {
+                left: Some(left),
+                ..bad.clone()
+            };
+            let sdk = sdk_on(MemoryStore::new(), &[&first.url, &second.url]).await;
+            let r = PqzAnonScanRequest {
+                seed: words_in(&sdk, OWNER).await,
+                ..w.r.clone()
+            };
+            let got = sdk.confidential().pqz_anon_scan(r.clone()).await;
+            let (a, b) = [&first, &second]
+                .map(|n| std::mem::take(&mut *n.log.lock().unwrap()))
+                .into();
+            let got = got.unwrap();
+            // the first node served the whole read alone: its roots are of its own leaves, and nothing was left to another
+            if b.is_empty() {
+                whole_at = Some(left);
+                break;
+            }
+            assert_eq!(got, want, "blob {blob}, stopped after {left}");
+            let of = |l: &[String]| l.iter().filter(|x| x.starts_with("leaves 0")).count();
+            if of(&a) == 1 && of(&b) == 1 {
+                twice += 1;
+                let next = sdk.confidential().pqz_anon_scan(r).await.unwrap();
+                assert_eq!(next, want, "blob {blob}, the next scan after {left}");
+                let b = std::mem::take(&mut *second.log.lock().unwrap());
+                assert_eq!(of(&b), 0, "blob {blob}, read whole after {left}: {b:?}");
+            }
+        }
+        assert!(
+            twice > 0,
+            "blob {blob}: no answer of the first node was ever left"
+        );
+        assert!(
+            whole_at.is_some(),
+            "blob {blob}: stopped at every place of a read"
+        );
     }
 }
 

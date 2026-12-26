@@ -38,7 +38,7 @@ use scaas_rpc::evm::{EvmPool, LOG_RANGE_MAX};
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz::PqzKey;
 use scaas_ua::facade::pqz_pool::{pqz_key_hash, PqzPoolHandles, PqzPoolRecordScope};
-use scaas_ua::pqz3k::{PqzKeyHandle, Scope as KeyScope};
+use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope as KeyScope, NOT_CHECKED};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -484,8 +484,11 @@ impl Pool<'_> {
                             let token = self.token;
                             let read = self.w.who.sdk.heavy(move || {
                                 let _open = open;
-                                k.read_sink_credit(&token, &word, &code)
-                                    .map_err(|_| SdkError::Internal)
+                                match k.read_sink_credit(&token, &word, &code) {
+                                    // words that are no credit's: this record's answer, as under a registry key
+                                    Err(Refused::Input(why)) if why != NOT_CHECKED => Ok(None),
+                                    r => r.map_err(|_| SdkError::Internal),
+                                }
                             });
                             match read.await? {
                                 Some(n) => PqzAnonAuditAmount::Value {

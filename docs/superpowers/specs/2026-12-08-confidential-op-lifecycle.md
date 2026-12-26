@@ -657,8 +657,8 @@ only if it is still in the store. Two Pending rows of one lane and nonce never e
 written ahead at step 7 already in the state Committed (§3), before the authenticated request leaves; no
 interruption then leaves a droppable row for an operation a verifier or a store can land.
 
-**Change (controller call, 2026-12-26; owner: no, the owner may override; SPECIFIED, drafted and not built):
-`commitment` is decided from the configuration and the token's verifier.** Where the chain profile names a
+**Change (controller call, 2026-12-26; owner: no, the owner may override; BUILT with the L4 round's PR 2,
+UNAUDITED): `commitment` is decided from the configuration and the token's verifier.** Where the chain profile names a
 signer path ([PQP-0097's Change](2026-11-30-pqz-anonymity-sdk.md#pqz-signers)), `prepare` of an `OFFCHAIN`
 operation whose own signature authenticates its request reads the token's verifier, with its other public
 reads and before the facade is called, to tell whether a signer of that verifier has a path: `at-request` if

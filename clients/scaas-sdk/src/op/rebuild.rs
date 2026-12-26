@@ -84,7 +84,7 @@ pub(crate) async fn earlier(
 }
 
 /// The legs of a payment in their order, `None` a decoy to draw. A first build: the payees `real`, then `decoys`, their order still
-/// to be drawn. A payment built again: its earlier legs `kept` as they stand, a decoy that is not `usable` any more drawn alone,
+/// to be drawn. A payment built again: its earlier legs `kept` as they stand, a decoy the token would refuse now (not `usable`) drawn alone,
 /// which tells of that leg only that it was a decoy.
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn slots(
@@ -234,6 +234,7 @@ impl Earlier {
 }
 
 /// A payee and what it is owed, before any tax and fee (decimal).
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) type Owed = ([u8; 32], String);
 
 /// What makes a payment this one ([`Attempt`]'s tag is over it): it owes each of `owed` its amount under the payment id `id` on

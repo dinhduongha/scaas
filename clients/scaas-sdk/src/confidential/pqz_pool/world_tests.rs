@@ -114,6 +114,10 @@ pub(super) struct Served {
     pub keyed: Option<u64>,
     /// the UA whose current key is at another pointer than [`KEY_PTR`]
     pub keyed_apart: Option<(W, Address)>,
+    /// the version no UA has a key at
+    pub unkeyed: Option<u64>,
+    /// the auditor of every hidden deposit's entry; zero: none
+    pub sunk_for: W,
     /// the UAs of the rotation lists
     pub rotated: Vec<W>,
     /// the opening KEM key of every UA's scoped record: scheme, ML-KEM key, X25519 key
@@ -328,7 +332,7 @@ impl Served {
                     spendCount: self.spends.len() as u64,
                 })
             }
-            auditorUAOfCall::SELECTOR => vec![0; 32],
+            auditorUAOfCall::SELECTOR => self.sunk_for.to_vec(),
             paymentKemCountCall::SELECTOR => {
                 self.kem_reads.fetch_add(1, Ordering::SeqCst);
                 be(self.kems.len())
@@ -352,7 +356,10 @@ impl Served {
             }
             pqzKeyLatestCall::SELECTOR => be(1),
             pqzKeyAtCall::SELECTOR => pqzKeyAtCall::abi_encode_returns(&pqzKeyAtReturn {
-                ptr: self.key_ptr(&d[4..36]),
+                ptr: match self.unkeyed == Some(pqzKeyAtCall::abi_decode(d).unwrap().version) {
+                    true => Address::ZERO,
+                    false => self.key_ptr(&d[4..36]),
+                },
                 pqzPopHash: B256::ZERO,
                 proven: true,
             }),
@@ -404,6 +411,13 @@ impl Served {
 
 /// Where every PQZ key of the fake registry is.
 pub(super) const KEY_PTR: Address = Address::repeat_byte(0x4b);
+/// The code there: the key of [`World::keyed`].
+fn key_code() -> String {
+    static CODE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let key = || wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+    let code = || hex::encode_prefixed([&[0u8][..], &key()].concat());
+    CODE.get_or_init(code).clone()
+}
 /// Where the blob of a hidden deposit is.
 pub(super) fn blob_ptr(no: u64) -> Address {
     let mut a = [0xb1; 20];
@@ -438,6 +452,8 @@ pub(super) async fn node(s: Served) -> Node {
         let code = hex::encode_prefixed(clone_runtime(&[0xd0; 20], &env));
         c.code.insert(low(TOKEN), code);
         c.code.insert(low(REG), "0x01".into());
+        // a version the registry answers has its key, whether or not it is anyone's current one
+        c.code.insert(low(KEY_PTR), key_code());
         let slot = hex::encode_prefixed(rec_slot(&TOKEN.into_array()));
         c.storage
             .insert((low(FACTORY), slot), hex::encode_prefixed(rec));
@@ -791,10 +807,6 @@ impl World {
 
     /// Every UA's current PQZ key is this one, at version `v`; a later version than the first is a rotation in the lists.
     pub(super) fn keyed(&self, v: u64) {
-        let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
-        let code = hex::encode_prefixed([&[0u8][..], &pk].concat());
-        let mut c = self.node.c.lock().unwrap();
-        c.code.insert(low(KEY_PTR), code);
         let mut s = self.node.s.lock().unwrap();
         if s.keyed.is_some() {
             let uas = [self.depositors.0, self.depositors.1, OWNER_UA, PAYEE_UA];
@@ -1098,8 +1110,13 @@ impl World {
         let s = self.node.s.lock().unwrap().clone();
         let n = node(s).await;
         let at = self.node.c.lock().unwrap().finalized;
+        let (code, storage) = {
+            let c = self.node.c.lock().unwrap();
+            (c.code.clone(), c.storage.clone())
+        };
         let mut c = n.c.lock().unwrap();
         (c.finalized, c.head) = (at, at + 2);
+        (c.code, c.storage) = (code, storage);
         drop(c);
         n
     }

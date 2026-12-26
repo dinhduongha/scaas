@@ -322,6 +322,8 @@ pub(crate) async fn read(
     let mut base = taken(was);
     let mut tried: Vec<Vec<usize>> = vec![];
     let (mut pins, mut untrue, mut zero) = (0, false, false);
+    // `st` holds what a source of this read answered before it failed
+    let mut left = false;
     let mut end = node_fault();
     loop {
         // the round's sources, this read's own last
@@ -347,10 +349,20 @@ pub(crate) async fn read(
             st.unproved_since(base);
         }
         tried.push(src.clone());
+        // where that and this source's answers do not hold together, this source is asked once more without it
+        let mut again = std::mem::take(&mut left);
         loop {
-            match reader.at_source(&src, &mut st, &mut pins, auditor).await? {
+            let mut stop = reader.at_source(&src, &mut st, &mut pins, auditor).await?;
+            if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {
+                stop = Stop::Untrue;
+            }
+            match stop {
                 Stop::Whole(f) => {
-                    if st.keys.lacks() {
+                    if !st.pos.recorded.is_empty() {
+                        // a version without its key: the key's answer is false, or the blob that names it. Which one is not
+                        // known, so the next scan reads both again, at another source first
+                        (st.pos.unread, st.pos.asked) = (true, vec![src.clone()]);
+                    } else if st.keys.lacks() {
                         st.pos.silent = st.keys.silent.or(st.pos.silent);
                     } else {
                         (st.pos.asked, st.pos.silent) = (vec![], None);
@@ -362,7 +374,7 @@ pub(crate) async fn read(
                 }
                 Stop::Spent(e) => return Ok(Read { st, end: Err(e) }),
                 Stop::Fresh => {
-                    (st, base) = (afresh(&st), (0, 0));
+                    (st, base, again) = (afresh(&st), (0, 0), false);
                     continue;
                 }
                 Stop::Untrue => {
@@ -370,12 +382,15 @@ pub(crate) async fn read(
                     st = if zero { State::default() } else { was.clone() };
                     base = taken(&st);
                     st.keys.begin();
-                    (st.pos.asked, st.pos.silent, untrue, end) =
-                        (asked, silent, true, node_fault());
+                    (st.pos.asked, st.pos.silent) = (asked, silent);
+                    if std::mem::take(&mut again) {
+                        continue;
+                    }
+                    (untrue, end) = (true, node_fault());
                 }
                 Stop::Failed(e) => {
                     st.pos.silent = super::keys::silent(&e).or(st.pos.silent);
-                    end = e;
+                    (left, end) = (true, e);
                 }
             }
             break;
@@ -1261,6 +1276,9 @@ impl crate::confidential::Confidential {
     /// `TokenUncatalogued`, `Argument` (no pool, or a UA with more than 2,048 payment KEM versions), `AbiMismatch` (a registry
     /// without the rotation lists), a read's failure: the scan then keeps how far it came, and the next goes on from there. A
     /// refused index of the kept records (`PoolIndexRefused` to every other call) is written again here from the chain.
+    ///
+    /// Under the default failover an answer is one node's alone, and one that lies consistently (false leaves under its own false
+    /// root) can hide a note; under `strict_majority` a lying minority cannot (ARCH-POS-0015).
     pub async fn pqz_anon_scan(&self, req: PqzAnonScanRequest) -> Result<PqzAnonNotes, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

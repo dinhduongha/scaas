@@ -412,6 +412,36 @@ async fn the_payee_of_a_merged_payout_is_read_from_its_blob() {
     assert_eq!(to, [None, Some(hex(&OTHER))]);
 }
 
+/// A step-1 credit whose words are none is `Refused` at its own place, on an `OFFCHAIN` token as under a registry key: the rest of the
+/// audit is read.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_credit_that_does_not_read_is_refused_alone() {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    for scope in [Some(Address::ZERO), None] {
+        let mut l = Linked::new(scope).await;
+        let n = l.w.sim.hidden(70);
+        // the tail alone is an op's: the recipient's version and the auditor's
+        let mut blob = vec![0; 1 + 16 + PKP + 2 * VP + 32];
+        for v in [1, VERSION] {
+            blob.extend(v.to_be_bytes());
+        }
+        blob.push(2);
+        l.w.node.s.lock().unwrap().sunk_for = l.w.depositors.0;
+        let at = low(blob_ptr(n.no.into()));
+        l.w.node.c.lock().unwrap().code.insert(at, hex(&blob));
+        l.w.land();
+        let got = l.audit().await;
+        assert_eq!(got.deposits.len(), 2);
+        let public = PqzAnonAuditAmount::Public {
+            amount: "1000".into(),
+        };
+        assert!(got.deposits[0].amount == public, "{scope:?}");
+        let refused = got.deposits[1].amount == PqzAnonAuditAmount::Refused;
+        assert!(refused, "{scope:?}");
+        assert!(got.spends[0].link == l.read(), "{scope:?}");
+    }
+}
+
 /// Another auditor's link, and a link still owed, are named as that; no transaction is asked for either.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_not_this_auditors_or_not_landed() {

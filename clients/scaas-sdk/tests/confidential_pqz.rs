@@ -3182,8 +3182,32 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
         let r = build(Some(&op), decoys).await;
         assert_eq!(code(r), "LaneCommitted", "{decoys} decoys");
     }
-    // a decoy that is the auditor now
     let at = legs.iter().position(|u| *u != a).unwrap();
+    // a decoy the node's list leaves out: drawn again it would leave the payee among the legs both attempts have
+    let page = |uas: &[W]| {
+        let list: String = uas.iter().map(word).collect();
+        let n = n(uas.len() as u64);
+        let mut c = c.lock().unwrap();
+        for (f, v) in [
+            ("uaCount(uint16)", n.clone()),
+            (
+                "uaPage(uint16,uint256,uint256)",
+                format!("{:064x}{n}{list}", 32),
+            ),
+        ] {
+            let f = sel(f);
+            let a = c.answers.iter_mut().find(|a| a.1 == f).unwrap();
+            a.2 = format!("0x{v}");
+        }
+    };
+    let short: Vec<W> = all.iter().filter(|u| **u != legs[at]).copied().collect();
+    page(&short);
+    assert_eq!(code(build(Some(&op), 3).await), "PreparedStale");
+    page(&all);
+    let (next, got) = attempt(Some(&op)).await;
+    assert_eq!(got, legs, "the control");
+    op = next;
+    // a decoy that is the auditor now
     auditor(&legs[at]);
     let (_, got) = attempt(Some(&op)).await;
     for (i, (was, now)) in legs.iter().zip(&got).enumerate() {

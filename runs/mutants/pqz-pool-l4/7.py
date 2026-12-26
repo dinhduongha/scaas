@@ -19,7 +19,7 @@ TASKS["7"] = [
     ),
     (
         'pointer-bound-one-over',
-        [(_D + 'pages.rs', 'code_within(pool, at, sink.blob(), CODE_MAX)', 'code_within(pool, at, sink.blob(), CODE_MAX + 1)')],
+        [(_D + 'pages.rs', 'let code = code_within(pool, at, ptr, CODE_MAX).await?;\n    match', 'let code = code_within(pool, at, ptr, CODE_MAX + 1).await?;\n    match')],
         _t('pointer_one_byte_over_refused_and_failed_over'),
         'assertion `left == right` failed',
     ),

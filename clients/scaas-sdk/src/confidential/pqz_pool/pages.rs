@@ -1059,7 +1059,7 @@ impl Reader<'_> {
                         .await?
                         .0,
                 };
-                Ok((sink, code_within(pool, at, sink.blob(), CODE_MAX).await?))
+                Ok((sink, blob(pool, at, sink.blob()).await?))
             });
             l.await
         });
@@ -1130,9 +1130,7 @@ impl Reader<'_> {
                 .filter(|a| !a.is_zero() && !held.names(a) && seen.insert(*a))
                 .collect();
             new.dedup();
-            let codes = each(new, |a| async move {
-                Ok((a, code_within(pool, at, a, CODE_MAX).await?))
-            });
+            let codes = each(new, |a| async move { Ok((a, blob(pool, at, a).await?)) });
             Ok((recs, codes.await?.into_iter().collect()))
         });
         Ok(unit.await?.0)
@@ -1211,7 +1209,9 @@ impl Reader<'_> {
         Ok(true)
     }
 
-    /// The key-version list of every UA the new pages named, and the key at every version their blobs record.
+    /// The key-version list of every UA the new pages named, and the key at every version their blobs record. The token writes a
+    /// version only where the registry has its key (`_usable`) and no key goes again, so an answer without one, or without the
+    /// opening KEM key a token with openings requires beside it, is not kept: its version stays in `pos.recorded`.
     async fn recorded(
         &self,
         pin: &Pin<'_>,
@@ -1246,7 +1246,7 @@ impl Reader<'_> {
             unit.await?;
             pos.named.remove(&ua);
         }
-        while let Some((ua, version)) = pos.recorded.first().copied() {
+        for (ua, version) in pos.recorded.clone() {
             if !h.keys.contains_key(&(ua, version)) && !h.stored.1.contains(&(ua, version)) {
                 let unit = pin.read(|at| async move {
                     let at = &at;
@@ -1264,11 +1264,25 @@ impl Reader<'_> {
                         open_kem: open_kem.map(|b| hex(&b)),
                     })
                 });
-                h.keys.insert((ua, version), unit.await?.0);
+                let k = unit.await?.0;
+                if k.key == "0x" || k.open_kem.as_deref() == Some("0x") {
+                    continue;
+                }
+                h.keys.insert((ua, version), k);
             }
             pos.recorded.remove(&(ua, version));
         }
         Ok(())
+    }
+}
+
+/// The code of a blob a record names: written in the record's own transaction (SSTORE2), so an account without code is a false
+/// answer.
+async fn blob(pool: &EvmPool, at: &At, ptr: Address) -> Result<Vec<u8>, ReadError> {
+    let code = code_within(pool, at, ptr, CODE_MAX).await?;
+    match code.is_empty() {
+        true => Err(malformed(at, "a recorded blob with no code")),
+        false => Ok(code),
     }
 }
 

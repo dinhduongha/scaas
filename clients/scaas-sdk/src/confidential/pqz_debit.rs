@@ -764,8 +764,9 @@ impl super::Confidential {
 /// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
 /// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
 /// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
-/// A payment built again takes its earlier legs `kept` in their order; a decoy that is no candidate now, or the auditor, is drawn
-/// again in its place ([`rebuild::slots`]).
+/// A payment built again takes its earlier legs `kept` in their order; a decoy that is the auditor now is drawn again in its place
+/// ([`rebuild::slots`]). One that this node's lists leave out is not: a registered key stays its UA's, and who saw both attempts
+/// would know the payees as the legs that no node can make the payer change. `PreparedStale`.
 async fn drawn(
     sdk: &Sdk,
     (signer, version): (&KeyRef, u64),
@@ -781,7 +782,11 @@ async fn drawn(
         let (registry, pool) = crate::line::bound(sdk, chain)?;
         let cands = crate::line::decoy_candidates(&pool, registry).await?;
         let auditor = super::pqz::auditor_party(sdk, chain, token).await?;
-        let usable = |u: &W| cands.contains(u) && auditor != Some(*u);
+        let usable = |u: &W| auditor != Some(*u);
+        let mut old = kept.unwrap_or_default().iter();
+        if old.any(|u| !real.contains(u) && usable(u) && !cands.contains(u)) {
+            return Err(SdkError::PreparedStale);
+        }
         let slots = rebuild::slots(kept, &real, decoys, usable);
         let mut exclude = vec![*ua];
         exclude.extend(&real);
