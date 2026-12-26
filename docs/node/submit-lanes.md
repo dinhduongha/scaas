@@ -804,6 +804,13 @@ families have no other head. A job sent before whose payload the build cannot re
    deadline ends it by the finalised read. NEAR and Algorand come to neither: their adapters refuse a wrapped call's
    deadline by name before the simulation.
 
+   **This point is for a job sent before** ([the runner's rule](#sent-before-refused-build) says which; controller
+   call 2026-12-26; owner: no, the owner may override; SPECIFIED, the code is on branch `node-generic-lane`, not
+   compiled). A job known never sent takes no put-back: its nonce is read first; spent, `consumed`; unspent,
+   `dead` with `expired before submit`, at once, since no transaction of it exists. A row of a source that does
+   not declare `relay_poll_sent`, which this process did not send, ends `consumed` with `unknown:`, at once. A
+   wrapped call's own expiry ends the same three ways. On GRAM only a sent job is held.
+
    **Every such put-back is uncounted** ([NODE-LANE-0014](#NODE-LANE-0014)), on every family. **Its wait is the
    job's own next try**, up to 60 s ahead as a held job's: the lane itself does not wait and goes on with other
    jobs, and a put-back job takes no place in the poll before its next try (as built the generic lane sleeps on a
@@ -844,7 +851,7 @@ unresolved transactions the lane takes no job (`LANE_JOURNAL_FULL`).
 | Algorand | 1,000 rounds | no slot: a later round is no used slot, and two groups do not exclude each other |
 | Soroban | 3,600 s | the account sequence: one of two; or `max_time` passed |
 | GRAM | the longest `valid_until` the lane signs: `LANE_TTL`, 30 days, for every kind, a Mandate's revoke too (as built before branch `node-generic-lane`, uncompiled, refused further ahead only for a call to a token wallet and for a payment) | the wallet's `seqno`: one of two; or `valid_until` passed |
-| Sui | 600 s: none signed (as built `TransactionExpiration::None`); the end of the next epoch once NET-SUI-0010's epoch expiration is built | no time and no job's end: another gas coin, the job's coin reserved until its version moved or it is deleted |
+| Sui | 600 s: none signed (as built `TransactionExpiration::None`); the end of the next epoch once NET-SUI-0010's epoch expiration is built | no time and no job's end: another gas coin, the job's coin reserved until its version moved or it is deleted, or, once the epoch expiration is built, until the first endpoint alone answers that the transaction has ended: a checkpoint of a later epoch than the one it names, the transaction not found, its gas coin at the version it was signed on ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010); SPECIFIED) |
 
 Tests (to write), each with its control one round, second or block before the limit:
 `adapter::tests::{an_unreadable_job_ends_consumed_unknown_at_the_lanes_limit,
@@ -920,7 +927,7 @@ round that first looks at a job holds it, and the next rounds read past it. At t
 (spent: `consumed`). No attempt cap counts a hold ([NODE-LANE-0014](#NODE-LANE-0014)). On the families (SPECIFIED,
 [their read](#expiry-family-read)) a read is unread, and the job held the same way, when its answer names another block
 than the one asked or no height, or the time of that height cannot be read. An endpoint without the read (a TON Center
-without `/api/v2/`) holds every job of its chain that passes its deadline: the operator's
+without `/api/v2/`) holds every sent job of its chain that passes its deadline: the operator's
 to fix ([ops.md](ops.md#expiry-family-endpoints)).
 
 **On the families, a hold is for an endpoint that does not answer, never for a job's own content** (controller
@@ -934,7 +941,8 @@ override; **SPECIFIED**, not built). Past a job's deadline a spent nonce comes f
   a job, since a timer would end good jobs in an outage, and its end does not wait. A job known never sent ends
   at once, at its first claim, `consumed` with `unknown:` and "not sent by this node". One sent, or perhaps
   sent, is held while its own transaction can be followed ([point 4](#expiry-family-read)), and then ends
-  `consumed` with `unknown:` and the hash. GRAM: a sent job stays held until GRAM's read is built.
+  `consumed` with `unknown:` and the hash: a followed job whose contract gives no reading of its nonce counts
+  as one with no record of how it ended. GRAM: a sent job, and no other, stays held until GRAM's read is built.
 
 `SEND_WINDOW_CLOSED` is answered only where the read answered "unspent, not past". A missing contract is an
 answer and is read as one: on Cosmos from the store at the named height (`/store/wasm/key`, the key `0x02` and
@@ -947,6 +955,14 @@ make for nothing. A held job is off the lane: later jobs of the lane and of the 
 write): `soroban::tests::an_expired_job_that_does_not_parse_is_not_held`,
 `cosmos::tests::a_missing_contract_is_an_unused_lane` (control: a pruned height is unread),
 `sui::tests::a_missing_account_is_an_unused_lane`, `adapter::tests::a_held_job_is_off_the_lane`.
+
+<a id="family-end-names"></a>**The names of these ends, on the families** (the same calls; SPECIFIED). Holds:
+`EXPIRY_UNREAD` (the read was not made) and `EXPIRY_NOT_PAST` (a sent job, unspent, at a state not past its
+deadline). `dead`: `expired before submit`, `SEND_WINDOW_CLOSED`, `simulation: <reason>`,
+`bad payload: <reason>`. `consumed`: `unknown: <what>; not sent by this node` (known never sent);
+`unknown: not known whether a transaction was sent; <what>` (a source that does not declare);
+`unknown: <what>; sent <hashes>`, or `; sent before` where a restart lost the hashes (sent). `<what>` is the
+question asked and its answer, or `no record tells how it ended`.
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
