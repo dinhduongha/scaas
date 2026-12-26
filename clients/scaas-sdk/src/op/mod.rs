@@ -13,6 +13,7 @@ pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
 pub(crate) mod rebuild;
+pub(crate) mod row;
 pub(crate) mod state;
 pub(crate) mod submit;
 #[cfg(test)]

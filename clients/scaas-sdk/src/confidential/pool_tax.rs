@@ -30,7 +30,8 @@ use super::zether_tax_read::{
     others, pay_name, refresh, Ask, Building, Built, Chosen, Deposits, Kept as Read, Place, Record,
     Slot,
 };
-use crate::op::pool_door::{tax_doors, Attempt, Counted, Door, Ends, Job, PoolRow, TaxDoor};
+use crate::op::pool_door::{tax_doors, Door, Job, TaxDoor};
+use crate::op::row::{Counted, Ends, PoolAttempt, PoolRow};
 use crate::op::state;
 use crate::op::{evm, final_block, hex, Draft, KeyRef, Op, Prepared, ReviewField, NATIVE_EVM};
 use crate::{Sdk, SdkError};
@@ -860,7 +861,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
             p.now.kept.spends.len() as u64,
         ),
         until,
-        attempt: Some(Attempt {
+        attempt: Some(PoolAttempt {
             group,
             n: u32::try_from(n).map_err(|_| SdkError::Internal)?,
             deliveries: p.now.cursor.delivery,

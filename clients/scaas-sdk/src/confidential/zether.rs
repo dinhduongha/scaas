@@ -10,7 +10,7 @@
 //! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
 use crate::op::{
-    addr20, dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
+    addr20, dec, evm, field, hex, rebuild, row, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
 };
 use crate::wallet::Envelope;
 use crate::{Sdk, SdkError};
@@ -527,7 +527,7 @@ pub(super) fn named<'a>(
     Ok((n, chosen))
 }
 
-/// What makes a payment this one (`rebuild::Attempt`'s tag is over it): it owes each of `owed` its amount, before any tax and fee,
+/// What makes a payment this one (`row::Attempt`'s tag is over it): it owes each of `owed` its amount, before any tax and fee,
 /// under the payment id `id` on one lane and nonce: the chain UID, the token, the sender, the batch and the nonce.
 pub(super) fn payment_words(
     (chain_uid, token, from, batch, nonce): (
@@ -585,7 +585,7 @@ pub(super) fn attempt(
     match e {
         Some(e) => e.next(tag, beside),
         None => rebuild::Opened {
-            attempt: rebuild::Attempt {
+            attempt: row::Attempt {
                 group: prepared.id(),
                 tag,
             },

@@ -11,6 +11,7 @@
 // only the pool's own calls build for a gateway; without them the generic rows still pass by
 #![cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
 use super::prepared::Prepared;
+use super::row::{Counted, Ends, PoolRow};
 use super::state::Row;
 use super::{unhex, SubmitPath};
 use crate::wallet::families::announces;
@@ -99,16 +100,6 @@ impl TaxDoor {
     }
 }
 
-/// What a taxed payment's fees count at a gateway that announces its relayer and its hidden-fee account, in token base units,
-/// decimal.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Counted {
-    pub public: String,
-    /// the hidden fee's payee and the least its leg can hold
-    pub hidden: Option<(String, String)>,
-}
-
 impl Counted {
     fn meets(&self, t: &ZetherPoolToken) -> bool {
         let of = |s: &str| s.parse::<u128>().ok();
@@ -122,42 +113,6 @@ impl Counted {
         paid.zip(t.fee_min.pay_with_tax)
             .is_some_and(|(p, m)| p >= m)
     }
-}
-
-/// What the row of a pool entry keeps beside its bytes: the payee and the fee the person confirmed (`None`: a fee-0 entry),
-/// and what ends it on the chain.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PoolRow {
-    /// the relayer's native id (`0x` + 64 hex) and its fee
-    pub paid: Option<(String, u64)>,
-    pub ends: Ends,
-    /// the count of deposit records and of spend records at the final block of the prepare: nothing of this entry is below
-    pub from: (u64, u64),
-    /// the last block the entry may land in
-    pub until: u64,
-    /// a withdraw's place in its operation; `None`: any other entry
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attempt: Option<Attempt>,
-}
-
-/// One attempt of a withdraw (OPL-0001's Change of 2026-12-09: a row each, one group). Public: the group is random, the rest
-/// the call bytes show.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Attempt {
-    pub group: String,
-    /// its number in the group, from 0
-    pub n: u32,
-    /// the count of delivery records at the final block of the prepare
-    pub deliveries: u64,
-    /// the note root and the association root (zero: none) its proof is against
-    pub roots: (String, String),
-    /// the gas rows it may run, for a self-relay `resend`
-    pub variants: Vec<String>,
-    /// a job of it read `dead` (ZAP-0060): the SDK builds nothing more for the operation
-    #[serde(default)]
-    pub dead: bool,
 }
 
 /// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
@@ -186,37 +141,6 @@ impl ConfirmPayerLink {
             false => Err(SdkError::ConfirmationMissing),
         }
     }
-}
-
-/// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) enum Ends {
-    /// the label's record with this build's leaf; `counter`: the depositor's `sendCounter` (`hidden`) or `poolNonce` it was
-    /// built at
-    Deposit {
-        ua: String,
-        label: String,
-        leaf: String,
-        hidden: bool,
-        counter: u64,
-    },
-    /// the nullifier's record
-    Ragequit { nf: String },
-    /// the ASP ring's slot of `seq`
-    AspRoot { root: String, seq: u64 },
-    /// the nullifier's record with every public field of this build; `amount`: a public payout's; `credit`: a hidden one's
-    /// `wMemo` and the hash of its `R_w`, a taxed payment's (`taxed`: what its fees count) of all it writes (`pool_read::taxed_hash`); `delivery`: an
-    /// in-pool transfer's, the hash of its record's bytes
-    Withdraw {
-        nf: String,
-        leaf: String,
-        fee: u64,
-        amount: Option<u64>,
-        credit: Option<(String, String)>,
-        delivery: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        taxed: Option<Counted>,
-    },
 }
 
 /// The posts the ASP ring holds (ZAP-0026).

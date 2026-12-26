@@ -15,7 +15,8 @@ use super::pool_gas::{PoolEntry, PoolFacts};
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
-use crate::op::pool_door::{fee0_gateways, Ends, PoolRow};
+use crate::op::pool_door::fee0_gateways;
+use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, Reads, Source,
 };
