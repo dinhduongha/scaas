@@ -2006,7 +2006,7 @@ fn a_log_line_holds_no_hidden_value() {
     use scaas_ua::facade::zether_pool::link::LinkLabel;
     use scaas_ua::pay::PayMeta;
     use scaas_ua::tax::{FeeLeg, StatedTax, TaxedAmounts};
-    use scaas_ua::wallet::RagequitShown;
+    use scaas_ua::wallet::{LineEnd, LineRoot, PoolAmount, RagequitShown, RecoveredLine};
     const AMOUNT: &str = "987654321";
     let secret = crate::text::hex(&[0xe7; 32]);
     fn of<T: serde::de::DeserializeOwned + std::fmt::Debug>(v: Value) -> String {
@@ -2065,6 +2065,19 @@ fn a_log_line_holds_no_hidden_value() {
         "recipients": [leg_to], "decoys": 987_654_321u64, "decoy_fee": "0", "ua_signer_gas": 0,
         "valid_until_block": 9, "envelope": envelope, "table_bits": null, "bound_bits": null});
     let cmd = json!({"amount": AMOUNT}).to_string();
+    let recovered = RecoveredLine {
+        root: Some(987_654_321),
+        from: Some(987_654_321),
+        label: Some([231; 32]),
+        v: PoolAmount::Unknown,
+        passed: false,
+        k: 0,
+        outcome: LineRoot::Own,
+        spends: vec![],
+        end: LineEnd::Live(1),
+        live_v: PoolAmount::Unknown,
+        nullifier: None,
+    };
     let shown = [
         of::<ZetherAnonAmount>(known.clone()),
         of::<ZetherAnonAmount>(json!({"Unverified": {"amount": AMOUNT}})),
@@ -2119,6 +2132,13 @@ fn a_log_line_holds_no_hidden_value() {
             }
         ),
         format!("{:?}", LinkLabel::Present(Some([231; 32]))),
+        // a line's root and label beside its live note's position, or beside the nullifiers of its spends, link the two
+        of::<ZetherAnonNote>(
+            json!({"root": 987_654_321u64, "position": 1, "label": secret,
+            "depositor": secret, "value": "Unknown", "live_value": "Unknown", "state": "Spendable",
+            "exit": null, "kem_version": null}),
+        ),
+        format!("{recovered:?}"),
         of::<crate::wallet::PayMeta>(json!({"salt": secret, "pay_no": secret, "save": false,
             "body": "None"})),
         format!("{leg:?}{all:?}{meta:?}"),

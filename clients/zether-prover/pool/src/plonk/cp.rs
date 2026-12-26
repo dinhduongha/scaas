@@ -54,11 +54,20 @@ mod opening {
     use ark_ec::CurveGroup;
 
     /// The commitment and its blinders, which the Σ link and the opening PoK of the same call take (ZAP-0039, ZAP-0067).
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(Clone, Copy, PartialEq, Eq)]
     pub struct CpOpening {
         pub ccp: G1Affine,
         pub r0: Fr,
         pub r1: Fr,
+    }
+
+    /// Prints the commitment, never a blinder.
+    impl core::fmt::Debug for CpOpening {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.debug_struct("CpOpening")
+                .field("ccp", &self.ccp)
+                .finish_non_exhaustive()
+        }
     }
 
     /// The blinders only: the commitment is public.
@@ -145,6 +154,22 @@ pub fn committing_gate(c: &mut PlonkCircuit<Fr>, v: Variable) -> Result<u32, Cir
 #[cfg(test)]
 mod column_test {
     use super::*;
+
+    /// A log line of an opening or a committed value holds neither the blinders nor the value.
+    #[test]
+    fn opening_prints_no_blinder() {
+        let [value, r0, r1] = [987_654_321u64; 3].map(Fr::from);
+        let ccp = G1Affine::default();
+        let o = CpOpening { ccp, r0, r1 };
+        let c = Committed {
+            value,
+            row: 3,
+            role: 1,
+        };
+        let s = format!("{o:?} {c:?}");
+        assert!(!s.contains("987654321"), "{s}");
+        assert!(format!("{r0:?}").contains("987654321"), "the control");
+    }
 
     /// Review CX3 C-1: the column's coefficients sit in one allocation of `n + 2`, never regrown.
     #[test]

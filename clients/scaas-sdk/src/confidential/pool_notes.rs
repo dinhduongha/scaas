@@ -240,7 +240,7 @@ pub enum ZetherAnonExit {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonNote {
     /// the line's root position, the note's identity in the pool (ZAP-0056's merge key)
@@ -259,6 +259,21 @@ pub struct ZetherAnonNote {
     pub exit: Option<ZetherAnonExit>,
     /// the payment KEM version a received note was delivered under
     pub kem_version: Option<u64>,
+}
+
+/// Without what names the line's deposit (`root`, `label`, `depositor`): beside the live note's position a log line would link
+/// the two (CLI-SDK-0002).
+impl core::fmt::Debug for ZetherAnonNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ZetherAnonNote")
+            .field("position", &self.position)
+            .field("value", &self.value)
+            .field("live_value", &self.live_value)
+            .field("state", &self.state)
+            .field("exit", &self.exit)
+            .field("kem_version", &self.kem_version)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The pool's notes as of a final block.

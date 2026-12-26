@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The second fixer's rows of the code review of 2026-12-26: S3-1 to S3-3, S-10, S-11, R4-01, R4-02, R5-09, R5-20, R6-16, S2-01, S2-02.
+# The second fixer's rows of the code review of 2026-12-26: S3-1 to S3-3, S-10, S-11, R4-01, R4-02, R5-09, R5-20, R6-16, S2-01, S2-02; F3-3, F3-4, F3-6, F3-9 of its second look.
 _PD = "clients/scaas-sdk/src/op/pool_door.rs"
 _PS = "clients/scaas-sdk/src/op/state.rs"
 _PU = "clients/scaas-sdk/src/op/submit.rs"
@@ -54,4 +54,9 @@ TASKS["P"] = [
     ("a-decided-rows-proof-is-still-held", [(_PR, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "(names(why, REJECTED) && holds(row, b))")], sdk_test(_PB + "ztax_proof_rejected_of_a_decided_row_reads", POOL), "decided"),
     ("a-paid-request-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "crate::text::name_only!(Paid);", "impl std::fmt::Debug for Paid {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        write!(f, \"Paid {}\", self.request)\n    }\n}")], sdk_test(_PLOG, POOL), "Paid "),
     ("a-fee-leg-prints", [("clients/ua-rs/src/tax.rs", "name_alone!(FeeLeg, TaxedAmounts);", "name_alone!(TaxedAmounts);"), ("clients/ua-rs/src/tax.rs", "#[derive(Clone, Copy, PartialEq, Eq)]\npub struct FeeLeg {", "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct FeeLeg {")], sdk_test(_PLOG, POOL), "FeeLeg { amount"),
+    ("a-pqz-transfer-prints", [("clients/scaas-sdk/src/confidential/pqz_debit.rs", "crate::text::name_only!(PqzTransfer, PqzLeg, PqzTransferMulti);", "crate::text::name_only!(PqzLeg, PqzTransferMulti);"), ("clients/scaas-sdk/src/confidential/pqz_debit.rs", "#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\n#[cfg_attr(feature = \"uniffi\", derive(uniffi::Record))]\n#[serde(deny_unknown_fields)]\npub struct PqzTransfer {", "#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\n#[cfg_attr(feature = \"uniffi\", derive(uniffi::Record))]\n#[serde(deny_unknown_fields)]\npub struct PqzTransfer {")], sdk_test(_PLOG + "_of_pqz", POOL), "PqzTransfer { signer"),
+    ("an-attempt-prints-its-change", [(_PW, ".field(\"job_reason\", &self.job_reason)", ".field(\"job_reason\", &self.job_reason)\n            .field(\"change\", &self.change)")], sdk_test(_PLOG, POOL), "ZetherAnonAttempt { op"),
+    ("a-pay-body-prints-otherwise", [("clients/scaas-sdk/src/wallet/ops.rs", "format!(\"{:?} {} {:?}\", m.pay_no, m.save, m.body)", "format!(\"{:?} {} {:#?}\", m.pay_no, m.save, m.body)")], sdk_test("--lib wallet::ops::tests::a_derived_salt_is_pinned", POOL), "0xdad6d7dc"),
+    ("a-notes-label-prints", [("clients/scaas-sdk/src/confidential/pool_notes.rs", "        f.debug_struct(\"ZetherAnonNote\")\n", "        f.debug_struct(\"ZetherAnonNote\")\n            .field(\"label\", &self.label)\n")], sdk_test(_PLOG, POOL), "ZetherAnonNote { label"),
+    ("a-recovered-lines-root-prints", [("clients/ua-rs/src/wallet/pool/recover.rs", "        f.debug_struct(\"RecoveredLine\")\n", "        f.debug_struct(\"RecoveredLine\")\n            .field(\"root\", &self.root)\n")], sdk_test(_PLOG, POOL), "RecoveredLine { root"),
 ]
