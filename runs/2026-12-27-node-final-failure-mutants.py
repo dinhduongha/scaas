@@ -35,6 +35,8 @@ def m(name, old, new, test, file=A):
 N = "scaas-node/src/adapters/near.rs"
 G = "scaas-node/src/adapters/algorand.rs"
 C = "scaas-node/src/adapters/cosmos.rs"
+SUI = "scaas-node/src/adapters/sui.rs"
+UNCHECKED = "a_sui_failure_in_no_checkpoint_is_pending"
 LISTED = "a_listed_failure_is_told_by_the_sequence_at_its_block"
 AGAIN = "a_failed_cosmos_transaction_listed_again_is_mined"
 FROM = "a_cosmos_end_reads_from_the_failures_block"
@@ -195,6 +197,9 @@ MUTANTS = [
     cosmos("cosmos-markless-with-lost-blocks", "seen.is_some_and(|s| s.1 && s.0 > at)", "seen.is_some_and(|s| s.0 > at)", FROM),
     cosmos("cosmos-markless-before-the-last-block", "s.1 && s.0 > at", "s.1", FROM),
     cosmos("cosmos-markless-never-built-again", "(marked || seen.is_some_and(|s| s.1 && s.0 > at))", "marked", LOST),
+    family("sui", "sui-failure-final-at-once", SUI, '(Some("failure"), Some(h)) => TxStatus::Reverted {\n                height: Some(h),', '(Some("failure"), h) => TxStatus::Reverted {\n                height: h,', UNCHECKED),
+    family("sui", "sui-failure-names-no-checkpoint", SUI, "height: Some(h),\n                reason: r[", "height: Some(h).filter(|_| false),\n                reason: r[", UNCHECKED),
+    family("sui", "sui-mark-below-the-failure", SUI, "        if at < Some(height) {", "        if at.is_none() {", UNCHECKED),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

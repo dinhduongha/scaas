@@ -293,8 +293,8 @@ BUILT.
 - **Simulation**: `sui_dryRunTransactionBlock`; `failure` ⇒ `Revert` (job dies); network error ⇒ `Transport`. A
   `failure` after inclusion in a checkpoint is final `Reverted` (bounded by `max_attempts`,
   [NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)); a `failure` in no checkpoint yet is pending, as a success
-  is ([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026); as built the adapter takes it at once, a
-  departure of the code).
+  is ([NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026)). The payer's lane is read once the first endpoint's
+  latest checkpoint is that failure's or later: an object's answer names no checkpoint of its own.
 - **Signing**: `blake2b256([0,0,0] ‖ tx_bytes)` (intent TransactionData) with the lane's ed25519 `Signer`; serialized
   `0x00 ‖ sig ‖ pk`. `tx_id` = the Sui digest (`blake2b256("TransactionData::" ‖ tx_bytes)`) as `0x` + hex; the RPC uses
   base58.

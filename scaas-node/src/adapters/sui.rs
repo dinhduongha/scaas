@@ -1480,8 +1480,9 @@ impl SuiAdapter {
                 height: h,
                 tx_hash: None,
             },
-            (Some("failure"), _) => TxStatus::Reverted {
-                height: None,
+            // charged and final only in a checkpoint (NODE-LANE-0026)
+            (Some("failure"), Some(h)) => TxStatus::Reverted {
+                height: Some(h),
                 reason: r["effects"]["status"]["error"]
                     .as_str()
                     .unwrap_or("failure")
@@ -2005,6 +2006,18 @@ impl ChainAdapter for SuiAdapter {
         st
     }
 
+    /// NODE-LANE-0026, 1. An object's answer names no checkpoint, so the first endpoint's latest one is read before it.
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let v = self
+            .rpc_first("sui_getLatestCheckpointSequenceNumber", json!([]))
+            .await?;
+        let at = str_or_num(&v).and_then(|n| n.parse::<u64>().ok());
+        if at < Some(height) {
+            bail!("the endpoint is at checkpoint {at:?}, asked {height} or later");
+        }
+        self.op_consumed(job).await
+    }
+
     async fn sequence(&self, _lane: usize) -> Result<u64> {
         Ok(0) // Sui: không nonce tài khoản (R62).
     }
@@ -2359,6 +2372,8 @@ pub(crate) mod tests {
         coins: Vec<(Addr, u64, u64)>,
         executed: Vec<String>,
         dry_runs: u32,
+        /// the transaction is in no checkpoint yet
+        unchecked: bool,
         /// scaas-rpc T20: the checkpoint digests' byte (`[d; 32]`), the status reads counted, a dry run refused
         digest: u8,
         status_reads: u32,
@@ -2414,6 +2429,7 @@ pub(crate) mod tests {
                     let landed = f.lands_at > 0 && f.status_reads >= f.lands_at;
                     match f.status.or(landed.then_some("success")) {
                         None => return Json(json!({"error": {"code": -32602, "message": "Could not find the referenced transaction"}})).into_response(),
+                        Some(st) if f.unchecked => json!({"effects": {"status": {"status": st}}}),
                         Some(st) => json!({"checkpoint": "9", "effects": {"status": {"status": st}}}),
                     }
                 }
@@ -2579,6 +2595,44 @@ pub(crate) mod tests {
                 0,
                 "journal cleared"
             );
+        }
+    }
+
+    /// NODE-LANE-0026: a failure in no checkpoint is as open as a success there, and keeps the coin; in one it ends the job by a mark
+    /// read at that checkpoint or later.
+    #[tokio::test]
+    async fn a_sui_failure_in_no_checkpoint_is_pending() {
+        for (status, unchecked, kept) in [
+            ("failure", true, 1),
+            ("success", true, 1),
+            ("failure", false, 0),
+        ] {
+            let dir = tmp_dir("unchecked");
+            crash_after_sign(&dir).await;
+            let (url, _f) = fake_sui(FakeSui {
+                status: Some(status),
+                unchecked,
+                gas_version: 8,
+                lane_next: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &dir);
+            let want = match unchecked {
+                true => TxStatus::Pending,
+                false => TxStatus::Reverted {
+                    height: Some(9),
+                    reason: "failure".into(),
+                },
+            };
+            let tx = addr_hex(&[0x11; 32]);
+            assert_eq!(a.tx_status(&tx).await.unwrap(), want, "{status}");
+            a.resend_journaled(0).await.unwrap();
+            assert_eq!(a.pending(0).unwrap().len(), kept, "{status} {unchecked}");
+            let job = pay_job();
+            assert!(a.op_consumed_from(&job, 9).await.is_ok());
+            let later = a.op_consumed_from(&job, 10).await;
+            assert!(later.is_err(), "the endpoint is at checkpoint 9");
         }
     }
 
