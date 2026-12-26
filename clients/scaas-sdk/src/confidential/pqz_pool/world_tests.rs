@@ -147,6 +147,14 @@ pub(super) fn low(a: Address) -> String {
     format!("{a:#x}")
 }
 
+/// `PqzCore.entryRefOf`.
+pub(super) fn entry_ref(from: &W, counter: u64) -> W {
+    let tag = scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1");
+    let n = |n: u64| U256::from(n).to_be_bytes::<32>();
+    let (uid, token) = (token().chain_uid, TOKEN.into_word().0);
+    let id = [tag, n(CHAIN_ID), uid, token, *from, n(counter)];
+    scaas_ua::keccak256(&id.concat())
+}
 pub(super) fn token() -> PqzPoolToken {
     PqzPoolToken {
         chain_uid: hex::decode(uid()).unwrap().try_into().unwrap(),
@@ -500,7 +508,10 @@ pub(super) async fn node(s: Served) -> Node {
                     let no = (0..s.deposits.len() as u64).find(sunk)?;
                     note(format!("sink {no}"));
                     let mut w = [0u8; 32];
+                    // `PqzPoolStore.SinkCredit`: the blob lowest, then the places of `P(u)` and `P(v_t)` in it
                     w[12..].copy_from_slice(blob_ptr(no).as_slice());
+                    w[10..12].copy_from_slice(&16u16.to_be_bytes());
+                    w[8..10].copy_from_slice(&(16 + PKP as u16).to_be_bytes());
                     Some(json!({"result": hex::encode_prefixed(w)}))
                 }
                 "eth_getCode" => {
@@ -966,8 +977,8 @@ impl World {
                         written::public_deposit(depositor, of, salt, v, d.leaf_index)
                     }
                     _ => {
-                        let entry = scaas_ua::keccak256(&no.to_be_bytes());
-                        let mut r = written::hidden_deposit(depositor, of, salt, (entry, 0, 1));
+                        let entry = entry_ref(&depositor, *no);
+                        let mut r = written::hidden_deposit(depositor, of, salt, (entry, *no, 1));
                         if d.status == 2 {
                             written::complete(&mut r, d.leaf_index);
                         }
@@ -1110,15 +1121,25 @@ impl World {
         let s = self.node.s.lock().unwrap().clone();
         let n = node(s).await;
         let at = self.node.c.lock().unwrap().finalized;
-        let (code, storage) = {
+        let (code, storage, logs) = {
             let c = self.node.c.lock().unwrap();
-            (c.code.clone(), c.storage.clone())
+            (c.code.clone(), c.storage.clone(), c.logs.clone())
         };
         let mut c = n.c.lock().unwrap();
         (c.finalized, c.head) = (at, at + 2);
-        (c.code, c.storage) = (code, storage);
+        (c.code, c.storage, c.logs) = (code, storage, logs);
         drop(c);
         n
+    }
+    /// How often each of `nodes` was asked for the code at `ptr`, and for the list of leaves from its start, since the last call.
+    pub(super) fn asks(nodes: &[&Node], ptr: Address) -> Vec<(usize, usize)> {
+        let of = |n: &&Node| {
+            let l = std::mem::take(&mut *n.log.lock().unwrap());
+            let code = format!("code {}", low(ptr));
+            let whole = l.iter().filter(|x| x.starts_with("leaves 0+")).count();
+            (l.iter().filter(|x| **x == code).count(), whole)
+        };
+        nodes.iter().map(of).collect()
     }
     /// The same wallet's store under another SDK over `urls`.
     pub(super) async fn reopen(&mut self, urls: &[&str], policy: Policy) {

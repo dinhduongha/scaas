@@ -1150,6 +1150,8 @@ async fn once(
     };
     let refused_lists = asp.refused.clone();
     // what no root proves and does not read is not kept as read
+    let doubts = w.doubts(&st.pos.doubts).await?;
+    st.pos.doubt(doubts, &src);
     if w.unread.load(Relaxed) {
         (st.pos.unread, st.pos.asked) = (true, vec![src]);
     }

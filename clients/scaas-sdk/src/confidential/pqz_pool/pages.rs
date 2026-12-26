@@ -14,6 +14,12 @@
 //! - **Roots.** The note tree and, under `CHAIN_DERIVED`, the association tree are rebuilt by `ua-rs` and held to the block's
 //!   newest roots before a scan matches anything.
 //!
+//! - **What did not read.** The words of a public place, an own deposit's step 1 or what an auditor's epoch names, may be one source's
+//!   false answer. Such a blob is asked for again with the keys it is read under ([`Doubt`]): at the next source, until two gave the
+//!   same. What a payout of the reader's own spend holds is never asked for by itself: that is a read from position 0. False words
+//!   that do read, as another amount under an auditor's registry key, are told by nothing here: they are the source's word, and the
+//!   majority option of the node list is what answers them (ARCH-POS-0015).
+//!
 //! One read has no view: the step-1 credit's word (`sinkCredit[depositNo]`), taken as a storage word for every hidden deposit of
 //! a page. PQZ ≠ Zether. UNAUDITED.
 use super::door::{free, FAMILY};
@@ -204,6 +210,52 @@ pub(crate) struct Held {
     pub stored: (BTreeSet<Address>, BTreeSet<(W, u64)>),
 }
 
+impl Held {
+    /// The blobs the records name, each at its first place.
+    pub(crate) fn places(&self) -> BTreeMap<Address, Place> {
+        let spends = self.spends.iter().enumerate().flat_map(|(i, s)| {
+            [
+                (s.nullifier.outBlob, Place::Paid(i)),
+                (s.link.blob, Place::Link(i)),
+            ]
+        });
+        let sinks = self.sinks.iter().enumerate();
+        let mut out = BTreeMap::new();
+        for (a, p) in sinks.map(|(i, s)| (s.blob(), Place::Sink(i))).chain(spends) {
+            out.entry(a).or_insert(p);
+        }
+        out
+    }
+
+    /// The keys that `code` at `p` is read under: its auditor's and, of a step 1 of `me`, the depositor's own.
+    pub(crate) fn readers(&self, f: &Facts, me: &W, p: Place, code: &[u8]) -> Vec<(W, u64)> {
+        let copy = blob_versions(code).and_then(|v| v.get(1).copied());
+        let epoch = |e: u32| f.auditors.get(e as usize).copied();
+        let (auditor, own) = match p {
+            Place::Sink(i) => {
+                let s = self.sinks.get(i);
+                let d = s.and_then(|s| self.deposits.get(usize::try_from(s.no).ok()?));
+                let own = d.filter(|d| d.depositor.0 == *me);
+                (
+                    s.map(|s| s.auditor).zip(copy),
+                    own.map(|d| (*me, d.keyVersion)),
+                )
+            }
+            Place::Paid(i) => {
+                let n = self.spends.get(i).map(|s| &s.nullifier);
+                (n.and_then(|n| epoch(n.auditorEpoch)).zip(copy), None)
+            }
+            Place::Link(i) => {
+                let l = self.spends.get(i).map(|s| &s.link);
+                let of = l.and_then(|l| Some((epoch(l.auditorEpoch)?, l.keyVersion)));
+                (of, None)
+            }
+        };
+        let auditor = auditor.filter(|(ua, _)| *ua != [0; 32]);
+        auditor.into_iter().chain(own).collect()
+    }
+}
+
 /// A final block as its source named it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Block {
@@ -240,6 +292,49 @@ pub(crate) struct Pos {
     /// a kept record did not read: the next scan reads every list from position 0
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
+    /// the kept blobs that did not read
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub doubts: BTreeMap<Address, Doubt>,
+}
+
+impl Pos {
+    /// `doubts` are what this read's end, at the source `src`, leaves to ask for: the next one starts at another source.
+    pub(crate) fn doubt(&mut self, doubts: BTreeMap<Address, Doubt>, src: &[usize]) {
+        self.doubts = doubts;
+        if self.doubts.values().any(|d| !d.same) {
+            self.asked = vec![src.to_vec()];
+        }
+    }
+}
+
+/// A blob whose words did not read: false, or true and not this reader's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Doubt {
+    /// the digest of it and of the keys it was read under
+    pub told: W,
+    /// the source that gave just that when it was asked again
+    by: Option<ReadBy>,
+    /// and another one after it: it is the chain's
+    same: bool,
+}
+
+impl Doubt {
+    pub(crate) fn of(code: &[u8], keys: &[Option<KeyAt>]) -> Result<Doubt, SdkError> {
+        let of = serde_json::to_vec(&(hex(code), keys)).map_err(|_| SdkError::Internal)?;
+        Ok(Doubt {
+            told: scaas_ua::keccak256(&of),
+            by: None,
+            same: false,
+        })
+    }
+}
+
+/// Where a blob is named: a deposit's step 1 by its place in the sinks, a payout or a link by its spend's in the log.
+#[derive(Clone, Copy)]
+pub(crate) enum Place {
+    Sink(usize),
+    Paid(usize),
+    Link(usize),
 }
 
 /// What a scan keeps of the public state.
@@ -980,6 +1075,7 @@ impl Reader<'_> {
         if !self.moved(pin, f, h, pos).await? {
             return Ok(Taken::Untrue);
         }
+        self.again(pin, f, by, h, pos).await?;
         self.recorded(pin, f, h, pos).await?;
         let followed = followed(h, f);
         let (pool, space, line) = (self.pool, f.space, &f.line[..]);
@@ -1209,6 +1305,90 @@ impl Reader<'_> {
         Ok(true)
     }
 
+    /// Each blob that did not read, with the keys it is read under, from this source where it is not the one that gave them already.
+    /// Other words than those held take their place and are read as any new ones; the same from two sources are the chain's, and no
+    /// more is asked. One request a blob at most: it is of a public place.
+    async fn again(
+        &self,
+        pin: &Pin<'_>,
+        f: &Facts,
+        by: &ReadBy,
+        h: &mut Held,
+        pos: &mut Pos,
+    ) -> Result<(), SdkError> {
+        let ask = pos.doubts.iter();
+        let ask = ask.filter(|(_, d)| !d.same && d.by.as_ref() != Some(by));
+        let ask: Vec<Address> = ask.map(|(a, _)| *a).collect();
+        if ask.is_empty() {
+            return Ok(());
+        }
+        let (pool, places) = (self.pool, h.places());
+        let mut keys: BTreeMap<(W, u64), Option<KeyAt>> = BTreeMap::new();
+        for a in ask {
+            let Some(p) = places.get(&a) else {
+                pos.doubts.remove(&a);
+                continue;
+            };
+            let unit = pin.read(|at| async move { blob(pool, &at, a).await });
+            let code = unit.await?.0;
+            let (names, mut under) = (h.readers(f, &self.ua, *p, &code), vec![]);
+            for n in &names {
+                if !keys.contains_key(n) {
+                    keys.insert(*n, self.key_at(pin, f.space, *n).await?);
+                }
+                under.push(keys.get(n).cloned().flatten());
+            }
+            let told = Doubt::of(&code, &under)?.told;
+            if let Some(d) = pos.doubts.get_mut(&a).filter(|d| d.told == told) {
+                d.same = d.by.is_some();
+                d.by = Some(by.clone());
+                continue;
+            }
+            pos.doubts.remove(&a);
+            h.stored.0.remove(&a);
+            h.codes.insert(a, code);
+            for (n, k) in names.into_iter().zip(under) {
+                match k {
+                    Some(k) => {
+                        h.stored.1.remove(&n);
+                        h.keys.insert(n, k);
+                    }
+                    None => _ = pos.recorded.insert(n),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `ua`'s key at `version`; none where the answer has no key, or lacks the opening KEM key of a token with openings.
+    async fn key_at(
+        &self,
+        pin: &Pin<'_>,
+        space: KeySpace,
+        (ua, version): (W, u64),
+    ) -> Result<Option<KeyAt>, SdkError> {
+        let pool = self.pool;
+        let unit = pin.read(|at| async move {
+            let at = &at;
+            let (ptr, pop_hash, proven) = key_word(pool, at, &space, ua, version).await?;
+            let code = code_within(pool, at, ptr, CODE_MAX).await?;
+            let open_kem = match space.opening {
+                true => Some(super::keys::open_kem(pool, at, &space, ua, version).await?),
+                false => None,
+            };
+            Ok(KeyAt {
+                ptr,
+                pop_hash,
+                proven,
+                key: hex(code.get(1..).unwrap_or_default()),
+                open_kem: open_kem.map(|b| hex(&b)),
+            })
+        });
+        let k = unit.await?.0;
+        let lacks = k.key == "0x" || k.open_kem.as_deref() == Some("0x");
+        Ok((!lacks).then_some(k))
+    }
+
     /// The key-version list of every UA the new pages named, and the key at every version their blobs record. The token writes a
     /// version only where the registry has its key (`_usable`) and no key goes again, so an answer without one, or without the
     /// opening KEM key a token with openings requires beside it, is not kept: its version stays in `pos.recorded`.
@@ -1248,26 +1428,9 @@ impl Reader<'_> {
         }
         for (ua, version) in pos.recorded.clone() {
             if !h.keys.contains_key(&(ua, version)) && !h.stored.1.contains(&(ua, version)) {
-                let unit = pin.read(|at| async move {
-                    let at = &at;
-                    let (ptr, pop_hash, proven) = key_word(pool, at, &space, ua, version).await?;
-                    let code = code_within(pool, at, ptr, CODE_MAX).await?;
-                    let open_kem = match space.opening {
-                        true => Some(super::keys::open_kem(pool, at, &space, ua, version).await?),
-                        false => None,
-                    };
-                    Ok(KeyAt {
-                        ptr,
-                        pop_hash,
-                        proven,
-                        key: hex(code.get(1..).unwrap_or_default()),
-                        open_kem: open_kem.map(|b| hex(&b)),
-                    })
-                });
-                let k = unit.await?.0;
-                if k.key == "0x" || k.open_kem.as_deref() == Some("0x") {
+                let Some(k) = self.key_at(pin, space, (ua, version)).await? else {
                     continue;
-                }
+                };
                 h.keys.insert((ua, version), k);
             }
             pos.recorded.remove(&(ua, version));

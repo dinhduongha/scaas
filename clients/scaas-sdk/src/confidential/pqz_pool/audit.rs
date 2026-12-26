@@ -38,7 +38,7 @@ use scaas_rpc::evm::{EvmPool, LOG_RANGE_MAX};
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz::PqzKey;
 use scaas_ua::facade::pqz_pool::{pqz_key_hash, PqzPoolHandles, PqzPoolRecordScope};
-use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope as KeyScope, NOT_CHECKED};
+use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope as KeyScope, NOT_CHECKED, NO_SINK_KEY};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -237,7 +237,8 @@ pub enum PqzAnonAuditAmount {
     Absent,
     /// a withdraw's first step, not paid yet: its amount is in no ciphertext so far
     Pending,
-    /// another epoch's auditor's, or under a key of this UA that is not this wallet's
+    /// another epoch's auditor's, or under a key of this UA that is not this wallet's; also a key that no source gave yet, which the
+    /// next audit asks for again
     NotThisKey,
     /// this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
     NoRead,
@@ -385,8 +386,9 @@ impl Pool<'_> {
         })
     }
 
-    /// The wallet's key at `version`, where it is the one the registry holds for the reader's UA; and that record.
-    async fn own(&self, version: u64) -> Result<Option<(Own, KeyAt)>, SdkError> {
+    /// The wallet's key at `version`, which the words of `blob` are under, where it is the one the registry holds for the reader's UA;
+    /// and that record.
+    async fn own(&self, version: u64, blob: Address) -> Result<Option<(Own, KeyAt)>, SdkError> {
         let who = self.w.who;
         let Some(at) = self.w.kept.key(self.w.h, &who.ua, version).await? else {
             return Ok(None);
@@ -416,7 +418,11 @@ impl Pool<'_> {
                 (Own::Scoped(open, Box::new(k)), pk)
             }
         };
-        Ok((hex(&pk) == at.key).then_some((own, at)))
+        if hex(&pk) != at.key {
+            self.w.doubt(blob);
+            return Ok(None);
+        }
+        Ok(Some((own, at)))
     }
 
     /// `auditRead`'s fields of a blob that every entry has: the token, the key's record, the blob, the auditor of its epoch.
@@ -444,6 +450,7 @@ impl Pool<'_> {
         &self,
         own: (Arc<OpenSeed>, PqzKey),
         body: Value,
+        blob: Address,
     ) -> Result<PqzAnonAuditAmount, SdkError> {
         match call(self.w.who.sdk, own, "auditRead", &body).await {
             Ok(v) => {
@@ -453,9 +460,21 @@ impl Pool<'_> {
                     amount: n.to_string(),
                 })
             }
-            Err(e) if e.code() == "Argument" => Ok(PqzAnonAuditAmount::Refused),
+            Err(e) if e.code() == "Argument" => Ok(self.refused(blob)),
             Err(e) => Err(e),
         }
+    }
+
+    /// What this auditor's own words at `blob` do not say: this answer's, and asked for again.
+    fn refused(&self, blob: Address) -> PqzAnonAuditAmount {
+        self.w.doubt(blob);
+        PqzAnonAuditAmount::Refused
+    }
+
+    /// No copy in the blob of an entry that names this auditor: as [`Self::refused`].
+    fn absent(&self, blob: Address) -> PqzAnonAuditAmount {
+        self.w.doubt(blob);
+        PqzAnonAuditAmount::Absent
     }
 
     /// Deposit `no`; `epoch` its entry's epoch word, where this auditor's.
@@ -474,8 +493,8 @@ impl Pool<'_> {
                 let code = self.w.kept.code(self.w.h, &blob).await?;
                 let version = blob_versions(&code).and_then(|v| v.get(1).copied());
                 match (version, epoch) {
-                    (None, _) => PqzAnonAuditAmount::Absent,
-                    (Some(v), epoch) => match (self.own(v).await?, epoch) {
+                    (None, _) => self.absent(blob),
+                    (Some(v), epoch) => match (self.own(v, blob).await?, epoch) {
                         (None, _) => PqzAnonAuditAmount::NotThisKey,
                         (Some((Own::Scoped(..), _)), _) if !self.f.space.opening => {
                             PqzAnonAuditAmount::NoRead
@@ -486,7 +505,11 @@ impl Pool<'_> {
                                 let _open = open;
                                 match k.read_sink_credit(&token, &word, &code) {
                                     // words that are no credit's: this record's answer, as under a registry key
-                                    Err(Refused::Input(why)) if why != NOT_CHECKED => Ok(None),
+                                    Err(Refused::Input(why))
+                                        if ![NOT_CHECKED, NO_SINK_KEY].contains(&why) =>
+                                    {
+                                        Ok(None)
+                                    }
                                     r => r.map_err(|_| SdkError::Internal),
                                 }
                             });
@@ -494,7 +517,7 @@ impl Pool<'_> {
                                 Some(n) => PqzAnonAuditAmount::Value {
                                     amount: n.to_string(),
                                 },
-                                None => PqzAnonAuditAmount::Refused,
+                                None => self.refused(blob),
                             }
                         }
                         (Some((Own::Registry(k), at)), Some(epoch)) => {
@@ -509,7 +532,7 @@ impl Pool<'_> {
                                     set(&mut b, "fromUA", hex(d.depositor.as_slice()).into())?;
                                     set(&mut b, "sendCounter", d.sendCounter.into())?;
                                     set(&mut b, "entryAuditorEpoch", hex(epoch).into())?;
-                                    self.amount(*k, b).await?
+                                    self.amount(*k, b, blob).await?
                                 }
                                 None => PqzAnonAuditAmount::NotThisKey,
                             }
@@ -564,13 +587,14 @@ impl Pool<'_> {
             });
         }
         let code = self.w.kept.code(self.w.h, &n.outBlob).await?;
-        let Some(v) = blob_versions(&code).and_then(|v| v.get(1).copied()) else {
-            return Ok(PqzAnonAuditAmount::Absent);
+        let v = blob_versions(&code).and_then(|v| v.get(1).copied());
+        let (v, slot) = match (v, self.slot(n.auditorEpoch)) {
+            (Some(v), Some(slot)) => (v, slot),
+            (Some(_), None) => return Ok(PqzAnonAuditAmount::NotThisKey),
+            (None, None) => return Ok(PqzAnonAuditAmount::Absent),
+            (None, Some(_)) => return Ok(self.absent(n.outBlob)),
         };
-        let Some(slot) = self.slot(n.auditorEpoch) else {
-            return Ok(PqzAnonAuditAmount::NotThisKey);
-        };
-        let (k, at) = match self.own(v).await? {
+        let (k, at) = match self.own(v, n.outBlob).await? {
             None => return Ok(PqzAnonAuditAmount::NotThisKey),
             Some((Own::Scoped(..), _)) => return Ok(PqzAnonAuditAmount::NoRead),
             Some((Own::Registry(k), at)) => (*k, at),
@@ -583,7 +607,7 @@ impl Pool<'_> {
         set(&mut b, "nullifierKey", hex(s.key.as_slice()).into())?;
         set(&mut b, "spendSlot", hex(&spend_slot(&s.key.0)).into())?;
         set(&mut b, "spendWord", hex(&first).into())?;
-        self.amount(k, b).await
+        self.amount(k, b, n.outBlob).await
     }
 
     /// `poolLinkRead`'s words of the landed link of `s`, `slot` where its auditor's UA stands.
@@ -629,13 +653,14 @@ impl Pool<'_> {
         let Some(slot) = self.slot(l.auditorEpoch) else {
             return shown(PqzAnonAuditLink::NotThisKey);
         };
-        let Some((key, record)) = self.own(l.keyVersion).await? else {
+        let Some((key, record)) = self.own(l.keyVersion, l.blob).await? else {
             return shown(PqzAnonAuditLink::NotThisKey);
         };
         let words = self.words(s, &slot).await?;
         let (who, version) = (self.w.who, l.keyVersion);
         let (ua, chain_id) = (who.ua, who.chain_id);
-        who.sdk
+        let got = who
+            .sdk
             .heavy(move || match key {
                 Own::Registry(k) => {
                     let hash = pqz_key_hash(&crate::text::unhex(&record.key)?)?;
@@ -679,7 +704,12 @@ impl Pool<'_> {
                     Ok((shown, None))
                 }
             })
-            .await
+            .await?;
+        use PqzAnonAuditLink::{LandedProofRefused, Mismatched, Refused};
+        if matches!(got.0, Refused | Mismatched | LandedProofRefused) {
+            self.w.doubt(l.blob);
+        }
+        Ok(got)
     }
 }
 
@@ -795,9 +825,9 @@ async fn once(
     };
     let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
     was.pos.unread |= zero;
-    let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
-    let f = match end {
-        Ok((f, _)) => f,
+    let Scanned { mut st, end } = super::scan::read(&reader, &was, true).await?;
+    let (f, src) = match end {
+        Ok(f) => f,
         Err(e) => {
             kept.commit(&on.at, &st, None, vec![], BTreeSet::new())
                 .await?;
@@ -906,6 +936,8 @@ async fn once(
     }
 
     // --- what is kept ---
+    let doubts = w.doubts(&st.pos.doubts).await?;
+    st.pos.doubt(doubts, &src);
     match kept
         .commit(&on.at, &st, None, vec![], BTreeSet::new())
         .await

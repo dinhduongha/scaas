@@ -60,15 +60,6 @@ fn be(n: u64) -> W {
     U256::from(n).to_be_bytes()
 }
 
-/// `PqzCore.entryRefOf`.
-fn entry_ref(from: &W) -> W {
-    let mut token = [0u8; 32];
-    token[12..].copy_from_slice(TOKEN.as_slice());
-    let tag = scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    let id = [tag, be(chain_id()), uid(), token, *from, be(0)];
-    scaas_ua::keccak256(&id.concat())
-}
-
 pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
     static R: OnceLock<Real> = OnceLock::new();
     R.get_or_init(|| {
@@ -154,7 +145,7 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
         let mut ptr = [0u8; 32];
         ptr[12..].copy_from_slice(blob_ptr(0).as_slice());
         let entry = json!({"chainId": chain_id(), "chainUid": hex(&uid()), "token": hex(TOKEN.as_slice()),
-            "entryRef": hex(&entry_ref(&ua)), "fromUA": hex(&ua), "sendCounter": 0, "entryPtr": hex(&ptr), "block": 5,
+            "entryRef": hex(&entry_ref(&ua, 0)), "fromUA": hex(&ua), "sendCounter": 0, "entryPtr": hex(&ptr), "block": 5,
             "psid": hex(&st::PQZL_ID), "keyRecord": hex(&record),
             "blobs": [{"address": hex(blob_ptr(0).as_slice()), "code": hex(&blob)},
                 {"address": hex(KEY_PTR.as_slice()), "code": hex(&code)}]});
@@ -207,7 +198,7 @@ pub(in crate::confidential::pqz_pool) async fn world() -> World {
         account: 0,
         index: 0,
     });
-    let of = (entry_ref(&r.ua), 0, 0);
+    let of = (entry_ref(&r.ua, 0), 0, 0);
     let sunk = super::super::written::hidden_deposit(r.ua, digest(&r.commitment), r.salt, of);
     w.node.s.lock().unwrap().deposits = vec![sunk];
     {

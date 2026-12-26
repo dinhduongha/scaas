@@ -540,3 +540,257 @@ async fn pool_handle_refused_for_an_audit_call() {
     v["view"] = "spend".into();
     assert!(serde_json::from_value::<PqzAnonAuditRequest>(v).is_err());
 }
+
+/// The code of a hidden deposit's step 1 of `amount`, its copy under the auditor's key `pk` at [`VERSION`]; with `kem` an opening token's,
+/// the auditor's opening in it (CTR-PQZ-0040).
+fn step_one(amount: u64, ua: &W, pk: &[u8], kem: &[u8], seed: u8) -> Vec<u8> {
+    use scaas_ua::facade::pqz_ffi::opening::{self as op, Party, Role};
+    use scaas_ua::facade::pqz_ffi::pqzl::keygen;
+    let (t, to) = (token(), scaas_ua::pqz_pool_sink());
+    let key = |k: Vec<u8>| -> Box<[u8; scaas_ua::facade::pqz_ffi::stmt::PK_BYTES]> {
+        k.into_boxed_slice().try_into().unwrap()
+    };
+    let pool = scaas_ua::facade::pqz_pool::vectors_pqz_pool_sink_key(&t.chain_uid).unwrap();
+    let (own, pk_t, pk_a) = (keygen(&[0x46; 32]).unwrap(), key(pool), key(pk.to_vec()));
+    let d = core::array::from_fn(|i| ((amount >> (4 * i)) & 15) as u8);
+    let s = op::enc_split(&own.pk, [2; 16], &to, &pk_t, d, Some(&pk_a), &[seed; 32]);
+    let s = s.unwrap().unwrap();
+    let (u, vs) = (op::pack(&s.leg.u[..]), &s.leg.vs);
+    let mut b = [
+        &[0u8][..],
+        &[0x5a; 16],
+        &u,
+        &op::pack(&vs[0]),
+        &op::pack(&vs[1]),
+        &to,
+    ]
+    .concat();
+    if !kem.is_empty() {
+        b.extend(&u);
+    }
+    b.extend(op::pack(&vs[0]));
+    if !kem.is_empty() {
+        let party = |ua, pk, v, kem_pk, key_version| Party {
+            ua,
+            key_version,
+            pk,
+            kem_pk,
+            v,
+            opening: &[],
+        };
+        let c = op::Credit {
+            chain_uid: &t.chain_uid,
+            token: &t.token,
+            u: &s.leg.u,
+            to: party(&to, &pk_t, &vs[0], &[], 0),
+            auditor: Some(party(ua, &pk_a, &vs[1], kem, VERSION)),
+        };
+        let a = c.auditor.as_ref().unwrap();
+        b.extend(vec![0; op::OPENING]);
+        b.extend(op::seal(Role::Auditor, &c, a, &s.seed_leg).unwrap());
+    }
+    b.extend([0x0e; 32]);
+    b.extend(0u64.to_be_bytes());
+    b.extend(VERSION.to_be_bytes());
+    b.push(2);
+    b
+}
+
+/// A credit read right by one node and falsely by the first: whatever that one said, of the words or of the key they are under, the
+/// next audit on the same store asks the other for it, and shows the amount and the link. What two nodes gave alike is the chain's: shown
+/// as it was, asked for by itself, and then no more. One node alone is asked once more.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_one_node_said_is_asked_of_the_next() {
+    use PqzAnonAuditAmount as A;
+    let value = || A::Value {
+        amount: "70".into(),
+    };
+    for scope in [Some(Address::ZERO), None] {
+        let mut l = Linked::new(scope).await;
+        let (ua, n) = (l.w.depositors.0, l.w.sim.hidden(70));
+        let ptr = blob_ptr(n.no.into());
+        let (pk, kem) = {
+            let c = l.w.node.c.lock().unwrap();
+            let pk = crate::text::unhex(&c.code[&low(KEY_PTR)]).unwrap()[1..].to_vec();
+            (pk, l.w.node.s.lock().unwrap().open_kem.clone())
+        };
+        let good = step_one(70, &ua, &pk, &kem, 0x77);
+        l.w.node.s.lock().unwrap().sunk_for = ua;
+        let set = |n: &Node, at: Address, code: &[u8]| {
+            n.c.lock().unwrap().code.insert(low(at), hex(code));
+        };
+        set(&l.w.node, ptr, &good);
+        l.w.land();
+        assert!(
+            l.audit().await.deposits[1].amount == value(),
+            "{scope:?}: the control"
+        );
+        // words of no op, an op's with no copy, another entry's copy, another key
+        let other = step_one(
+            70,
+            &ua,
+            &wallet(PAYEE).pqz_key(0, 0).unwrap().pk(),
+            &kem,
+            0x78,
+        );
+        let mut none = good.clone();
+        none[0] = 1;
+        let key = [&[0u8][..], &wallet(PAYEE).pqz_key(0, 0).unwrap().pk()].concat();
+        for (what, at, bad, shown) in [
+            ("no op", ptr, &none, A::Refused),
+            ("no copy", ptr, &vec![0; 40], A::Absent),
+            ("another copy", ptr, &other, A::Refused),
+            ("another key", KEY_PTR, &key, A::NotThisKey),
+        ] {
+            let what = format!("{scope:?}, {what}");
+            let (a, b) = (l.w.second().await, l.w.second().await);
+            set(&a, at, bad);
+            let of = async |urls: &[&str]| {
+                let sdk = sdk_on(MemoryStore::new(), urls).await;
+                let seed = words_in(&sdk, OWNER).await;
+                let signer = KeyRef::Ua {
+                    seed,
+                    kind: KIND,
+                    account: 0,
+                    index: 0,
+                };
+                let r = PqzAnonAuditRequest {
+                    signer,
+                    ..l.request()
+                };
+                (sdk, r)
+            };
+            let (sdk, r) = of(&[&a.url, &b.url]).await;
+            let run = async || {
+                let c = sdk.confidential();
+                c.pqz_anon_audit_scan(r.clone()).await.unwrap()
+            };
+            let got = run().await;
+            assert!(got.deposits[1].amount == shown, "{what}: the first node's");
+            assert!(
+                got.deposits[0].amount
+                    == A::Public {
+                        amount: "1000".into()
+                    }
+            );
+            assert_eq!(World::asks(&[&a, &b], ptr), [(1, 1), (0, 0)], "{what}");
+            let got = run().await;
+            assert!(got.deposits[1].amount == value(), "{what}: the next one's");
+            assert!(got.spends[0].link == l.read(), "{what}");
+            assert_eq!(World::asks(&[&a, &b], ptr), [(0, 0), (1, 0)], "{what}");
+            assert!(run().await.deposits[1].amount == value(), "{what}: kept");
+            assert_eq!(World::asks(&[&a, &b], ptr), [(0, 0), (0, 0)], "{what}");
+
+            // the chain's own by two nodes, then by one alone
+            set(&b, at, bad);
+            for (urls, asks) in [
+                (
+                    vec![&a.url[..], &b.url],
+                    [(1, 0), (0, 1), (1, 0), (0, 0), (0, 0)],
+                ),
+                (vec![&a.url[..]], [(1, 0), (1, 0), (0, 0), (0, 0), (0, 0)]),
+            ] {
+                let (sdk, r) = of(&urls).await;
+                for (i, (x, y)) in asks.into_iter().enumerate() {
+                    let c = sdk.confidential();
+                    let got = c.pqz_anon_audit_scan(r.clone()).await.unwrap();
+                    assert!(got.deposits[1].amount == shown, "{what}, audit {i}");
+                    let whole = usize::from(i == 0);
+                    let want = [(x, whole), (y, 0)];
+                    assert_eq!(World::asks(&[&a, &b], ptr), want, "{what}, audit {i}");
+                }
+            }
+        }
+    }
+}
+
+/// The same of a link's ciphertext and of a hidden payout's blob, whose payee the blob alone names.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_and_a_payout_one_node_said_are_asked_of_the_next() {
+    for scope in [Some(Address::ZERO), None] {
+        let l = Linked::new(scope).await;
+        let (a, b) = (l.w.second().await, l.w.second().await);
+        let mut bad = crate::text::unhex(&a.c.lock().unwrap().code[&low(LINK_PTR)]).unwrap();
+        // the first digit of the auditor's copy
+        let at = bad.len() - scaas_ua::facade::pqz_pack::VP;
+        bad[at] ^= 0x40;
+        a.c.lock().unwrap().code.insert(low(LINK_PTR), hex(&bad));
+        let sdk = sdk_on(MemoryStore::new(), &[&a.url, &b.url]).await;
+        let seed = words_in(&sdk, OWNER).await;
+        let signer = KeyRef::Ua {
+            seed,
+            kind: KIND,
+            account: 0,
+            index: 0,
+        };
+        let r = PqzAnonAuditRequest {
+            signer,
+            ..l.request()
+        };
+        let c = sdk.confidential();
+        let run = async || {
+            c.pqz_anon_audit_scan(r.clone()).await.unwrap().spends[0]
+                .link
+                .clone()
+        };
+        assert!(run().await != l.read(), "{scope:?}: the first node's");
+        assert!(run().await == l.read(), "{scope:?}: the next one's");
+        let asks = World::asks(&[&a, &b], LINK_PTR);
+        assert_eq!(asks, [(1, 1), (1, 0)], "{scope:?}");
+    }
+
+    let (mut w, signer) = World::signing(false, KIND).await;
+    let (ua, me) = (w.depositors.0, wallet(OWNER));
+    let me = me.pqz_pool_spend(ua).unwrap();
+    w.keyed(1);
+    w.audited(ua, None);
+    let n = w.sim.public(1_000);
+    w.merged(&n, 300, &me);
+    w.land();
+    let ptr = payout_ptr(&w.sim.spends[0].key);
+    let good = w.second().await;
+    {
+        let mut c = w.node.c.lock().unwrap();
+        let mut bad = crate::text::unhex(&c.code[&low(ptr)]).unwrap();
+        // the payee's copy in the auditor's place, and another payee
+        let vp = scaas_ua::facade::pqz_pack::VP;
+        let at = 1 + 16 + scaas_ua::facade::pqz_pack::PKP;
+        bad.copy_within(at..at + vp, at + vp);
+        bad[at + 2 * vp] ^= 1;
+        c.code.insert(low(ptr), hex(&bad));
+    }
+    let sdk = sdk_on(MemoryStore::new(), &[&w.node.url, &good.url]).await;
+    let seed = words_in(&sdk, OWNER).await;
+    let KeyRef::Ua {
+        kind,
+        account,
+        index,
+        ..
+    } = signer
+    else {
+        panic!("a UA's key")
+    };
+    let r = PqzAnonAuditRequest {
+        signer: KeyRef::Ua {
+            seed,
+            kind,
+            account,
+            index,
+        },
+        chain: "local".into(),
+        token: low(TOKEN),
+        from_block: 1,
+    };
+    let c = sdk.confidential();
+    let run = async || c.pqz_anon_audit_scan(r.clone()).await.unwrap().spends[0].clone();
+    let paid = PqzAnonAuditAmount::Value {
+        amount: "300".into(),
+    };
+    let got = run().await;
+    assert!(got.amount == PqzAnonAuditAmount::Refused);
+    assert_ne!(got.recipient, Some(hex(&OTHER)));
+    let got = run().await;
+    assert_eq!(got.recipient, Some(hex(&OTHER)));
+    assert!(got.amount == paid, "the next one's: {:?}", got.amount);
+    assert_eq!(World::asks(&[&w.node, &good], ptr), [(1, 1), (1, 0)]);
+}
