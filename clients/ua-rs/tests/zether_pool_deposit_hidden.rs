@@ -533,12 +533,13 @@ mod proving {
         let keys = PoolKeys::vectors_test_string();
         let r = &fix["rows"][0];
         let zk = ZetherKey::vectors_from_secret(&h(&r["x"]).try_into().unwrap()).unwrap();
+        let failing = |left| Failing {
+            rng: ChaCha20Rng::seed_from_u64(1),
+            left,
+            drawn: 0,
+        };
         let run = |left| {
-            let mut rng = Failing {
-                rng: ChaCha20Rng::seed_from_u64(1),
-                left,
-                drawn: 0,
-            };
+            let mut rng = failing(left);
             let got = vectors_deposit_hidden_row(&zk, &keys, r, &delivery(r), &mut rng, None);
             (got.err(), rng.drawn)
         };
@@ -550,6 +551,13 @@ mod proving {
         let got = run(usize::MAX).0;
         zether_pool::sigma::fail_os_seed(false);
         assert_eq!(got, Some(Error::Rng), "the deposit");
+        // the handle's own call: its first draw is this test path's deposit seed, the second the transfer's
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let (hd, acct) = (spend(&w, &p, k.ua()), account(&p, &k));
+        let (a, mut rng) = (args(&p, &acct, None), failing(1));
+        let got = hd.vectors_deposit_hidden(&k, &keys, &a, &shown(None), &mut rng);
+        assert_eq!(got.err(), Some(Error::Rng), "the call's transfer");
     }
 
     /// The product call over alice's words: the label of the hidden source at her `sendCounter`, the transfer accepted
