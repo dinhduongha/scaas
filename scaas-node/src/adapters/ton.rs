@@ -2965,15 +2965,18 @@ impl ChainAdapter for TonAdapter {
     /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
     /// là còn chờ) và mandate không trả lời (review M6).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        // A relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status).
-        let lane = |o: &Value| o["op_kind"] == "pay" && o["kind"] != "relay_fee";
-        if !job.op.as_ref().is_some_and(lane) {
+        if job.op.as_ref().is_none_or(|o| o["op_kind"] != "pay") {
             return Ok(None);
         }
         let read = |b: &[u8]| boc_parse(b).and_then(|c| parse_metaop(&c));
-        let Some(m) = crate::adapter::signed_op(job, read, |m, _| {
-            (m.network != self.global_id).then_some("its payload is no pay of this chain")
-        })?
+        // a relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status)
+        let Some(m) =
+            crate::adapter::signed_op(job, read, |m, o| match o["kind"] == "relay_fee" {
+                true => Some(crate::adapter::REFUND_SPENDS),
+                false => {
+                    (m.network != self.global_id).then_some("its payload is no pay of this chain")
+                }
+            })?
         else {
             return Ok(None);
         };
@@ -5504,8 +5507,9 @@ mod tests {
                 tx_hash: Some(hex0x(&[0x0c; 32]))
             }
         );
-        // a relay-fee job is never "consumed" by its spent pay lane (a refunded escrow spends it too)
-        assert_eq!(a.op_consumed(&job_of(&o)).await.unwrap(), None);
+        // a relay-fee job's spent pay lane is no reading (a refunded escrow spends it too)
+        let e = a.op_consumed(&job_of(&o)).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
     }
 
     async fn try_relay(
@@ -6271,6 +6275,21 @@ mod tests {
             crate::adapter::tests::ends_by_its_nonce(&a, &adapter(DOWN), job, why).await;
         }
         crate::adapter::tests::ends_without_a_reading(&a, &pay(600, 0, -3)).await;
+    }
+
+    /// NODE-LANE-0009: a relay fee that reads has no reading of its nonce: refused by its content or, with no router configured here, at its
+    /// build it ends as unknown, never `dead` with nothing read.
+    #[tokio::test]
+    async fn a_refused_gram_relay_fee_is_never_dead() {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": relay_job(25, |_| {}).0});
+        assert_eq!(
+            a.unreadable(&serde_json::from_value(job.clone()).unwrap(), 0),
+            None
+        );
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        job["payee_fee"] = json!("1");
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
     }
 
     /// [`pay_job`]'s plain pay with this deadline, as the pull path hands it.

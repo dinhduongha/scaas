@@ -2961,7 +2961,7 @@ impl ChainAdapter for NearAdapter {
         };
         // fix 1 I1: relay_hold spends the payment lane even when the escrow refunds: the outcome is the escrow's
         if matches!(w.entry, Entry::FeeRouter { .. }) {
-            return Ok(None);
+            return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());
         }
         let b = self
             .view(&w.op.contract, "lane_nonce", &lane_args(&w.op))
@@ -5883,7 +5883,7 @@ mod tests {
     // ------------------------------------------------------------------------------------------------ fix 1
 
     /// I1 (review RV1): `relay_hold` spends the payment lane even when the escrow is refunded, so a router job's
-    /// outcome is the escrow's (`tx_status`), never "consumed"; a wrapper (atomic) or plain job keeps the lane answer.
+    /// outcome is the escrow's (`tx_status`), its lane no reading; a wrapper (atomic) or plain job keeps the lane answer.
     #[tokio::test]
     async fn refunded_router_job_is_not_consumed() {
         let mut w = world();
@@ -5893,7 +5893,8 @@ mod tests {
         );
         let (a, _) = adapter(w, &fee_cfg("1")).await;
         let (_, ro) = router_job("router_short", "30000000000000", "0");
-        assert_eq!(a.op_consumed(&job(ro)).await.unwrap(), None);
+        let e = a.op_consumed(&job(ro)).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
         let (_, wo) = wrapper_job("wrapper_add_key_real");
         assert_eq!(a.op_consumed(&job(wo)).await.unwrap(), Some(true));
         assert_eq!(
@@ -7843,6 +7844,28 @@ mod tests {
             ..op_of("pay")
         };
         crate::adapter::tests::ends_without_a_reading(&a, &pay(elsewhere)).await;
+    }
+
+    /// NODE-LANE-0009: a router's relay fee that reads has no reading of its nonce: refused by its content or by its simulation it ends as
+    /// unknown, never `dead` with nothing read.
+    #[tokio::test]
+    async fn a_refused_router_job_is_never_dead() {
+        let (a, _) = adapter(router_world(0), &fee_cfg("1")).await;
+        let (mut op, o) = router_job("router_short", "30000000000000", "0");
+        op.valid_until = crate::submit::now() + 600;
+        let o = o_op(
+            &op,
+            &auth_bytes(&row("relay_fee_pay_router_short")["auth"]),
+            json!({"kind": "relay_fee", "ref": o["ref"], "extra": o["extra"]}),
+        );
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": o});
+        assert_eq!(
+            a.unreadable(&serde_json::from_value(job.clone()).unwrap(), 0),
+            None
+        );
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        job["payee_fee"] = json!("1");
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
     }
 
     /// The deposit test's world: the plain pay's check answers its storage.

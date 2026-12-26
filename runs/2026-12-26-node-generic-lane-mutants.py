@@ -1241,6 +1241,20 @@ MUTANTS = [
         "ton::tests::a_refused_gram_job_ends_by_its_nonce",
     ),
     m(
+        "near-router-job-dead-with-nothing-read",
+        "adapters/near.rs",
+        "return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());",
+        "return Ok(None);",
+        "near::tests::a_refused_router_job_is_never_dead",
+    ),
+    m(
+        "gram-relay-fee-dead-with-nothing-read",
+        "adapters/ton.rs",
+        "            return Ok(None);\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(",
+        '            return Ok(None);\n        }\n        if job.op.as_ref().is_some_and(|o| o["kind"] == "relay_fee") {\n            return Ok(None);\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(',
+        "ton::tests::a_refused_gram_relay_fee_is_never_dead",
+    ),
+    m(
         "hedera-policy-refusal-reads-no-nonce",
         "adapters/hedera.rs",
         "        let w = w.or_else(|e| e.downcast::<PolicyRefused>().map(|p| *p.work));\n",

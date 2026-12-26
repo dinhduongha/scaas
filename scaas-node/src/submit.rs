@@ -2685,8 +2685,8 @@ impl Submitter {
         }
         warn!(job = ?w.job_id, "simulation refused: {reason}");
         // a job that was sent, or may have been by an earlier build: its transaction may still land on a mark read unused, but not past
-        // the deadline of the latest block, nor where its registry can never hold the key's cache. Past the job's own `validUntil` alone
-        // the reason itself says how long the bytes stay valid
+        // the deadline of the latest block, nor where its registry can never hold the key's cache. `SEND_WINDOW_CLOSED`
+        // stays: it tells the payer how long the bytes stay valid and to sign again on the same nonce, so at most one of them lands
         let over = [
             guard::EXPIRED,
             crate::adapter::EXPIRED,

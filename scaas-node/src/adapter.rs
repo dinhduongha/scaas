@@ -792,6 +792,10 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
     (*sent != Sent::No).then(|| sent.unknown(&what))
 }
 
+/// Why the nonce of a relay-fee payment through a router's escrow is no reading of its job.
+pub(crate) const REFUND_SPENDS: &str =
+    "a relay that was refunded has used the payment's nonce too: it does not say how the job ended";
+
 /// The op a job's `payload` signs, for the read of its nonce alone: this node's own rules may refuse the job, and the op has a nonce all
 /// the same (NODE-LANE-0009). `None`: the bytes do not decode. `elsewhere`: why the nonce cannot be read on this chain or with this
 /// configuration, [`NoReading`].
@@ -2995,7 +2999,12 @@ pub(crate) mod tests {
     pub(crate) async fn ends_without_a_reading(a: &dyn ChainAdapter, job: &Value) {
         let (states, e) = claimed(a, job.clone(), false).await;
         assert_eq!(states, ["consumed"], "{e}");
-        assert!(e.starts_with("unknown: bad payload"), "{e}");
+        let refused = [
+            "unknown: bad payload",
+            "unknown: PAYEE_FEE_REFUSED",
+            "unknown: simulation: ",
+        ];
+        assert!(refused.iter().any(|r| e.starts_with(r)), "{e}");
         assert!(e.ends_with("; not sent by this node"), "{e}");
     }
 
