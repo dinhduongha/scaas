@@ -31,7 +31,7 @@ TASKS["9"] = [
         "imp-kept-as-reopenable",
         [(_N, '                position: at,\n                mark: POOL_MARK_IMPORTED,', '                position: at,\n                mark: POOL_MARK_REOPENABLE,')],
         sdk_test(f"{_NT}::imported_opening_is_merged_and_followed", POOL),
-        'assertion `left == right` failed',
+        '  left: 0\n right: 1',
     ),
     (
         # an opening that does not rebuild the leaf not refused
@@ -52,7 +52,7 @@ TASKS["9"] = [
         "import-commits-without-the-digest",
         [(_N, '        lines_digest: st.digest()?,', '        lines_digest: match ask {\n            Some(Ask::Import(_)) => lines_digest([].into_iter()),\n            _ => st.digest()?,\n        },')],
         sdk_test(f"{_NT}::imported_opening_is_merged_and_followed", POOL),
-        'assertion `left == right` failed',
+        'failed\n  left: []',
     ),
     (
         # a read keyed by the payee in the resend
