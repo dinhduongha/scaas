@@ -44,6 +44,14 @@ const CHOICE_RECORD: u8 = 2;
 /// `associationMode` `CHAIN_DERIVED` (ZAP-0044).
 pub(super) const CHAIN_DERIVED: u8 = 1;
 
+// CLI-SDK-0002: a log line never holds a hidden payout nor the change
+crate::text::name_only!(
+    ZetherAnonWithdraw,
+    ZetherAnonWithdrawHidden,
+    ZetherAnonAttempt,
+    Choice
+);
+
 /// Where a public-amount withdraw pays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonLeg {
@@ -54,7 +62,7 @@ pub enum ZetherAnonLeg {
 }
 
 /// `zether_anon_withdraw`: a public amount of a note to a recipient, the rest its change.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdraw {
     /// the pool, the UA whose note it is and how it is scanned
@@ -80,7 +88,7 @@ pub struct ZetherAnonWithdraw {
 }
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonWithdrawHidden {
     pub scan: ZetherAnonScanRequest,
@@ -104,7 +112,7 @@ pub struct ZetherAnonWithdrawHidden {
 }
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZetherAnonAttempt {
     /// the operation id its `submit` answered
@@ -154,7 +162,7 @@ pub(super) enum Payout {
 }
 
 /// What the person confirmed of one attempt, sealed: the next build takes all of it and asks its caller nothing again.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Choice {
     /// the attempt's row: a choice under another's name is not its own

@@ -15,7 +15,7 @@ use crate::confidential::pool_read::tests::{
     pool_fake, positions, publish, put as put_word, register, sdk_over, sdk_with, set_words,
     token_slots, trace, FINAL,
 };
-use crate::confidential::pool_scan::ADVANCES;
+use crate::confidential::pool_scan::{Scanned, ADVANCES};
 use crate::confidential::pool_store::by_id::{
     get, is_index, is_item, kept_pages, names, session, shelf,
 };
@@ -1991,6 +1991,112 @@ fn a_kept_line_prints_no_nullifier() {
     let x = format!("{l:?}");
     assert!(x.contains("liveV") && !x.contains("abab"), "{x}");
     assert!(l.nullifier().is_some(), "the control");
+}
+
+/// CLI-SDK-0002: what a log line would show of a value that holds a hidden amount, a paid request, a reference or the deposit of a
+/// spend is its name, inside another value too.
+#[test]
+fn a_log_line_holds_no_hidden_value() {
+    use crate::confidential::pool_audit::*;
+    use crate::confidential::pool_deposit::*;
+    use crate::confidential::pool_ragequit::*;
+    use crate::confidential::pool_withdraw::*;
+    use scaas_ua::facade::pay_request::InvoiceTax;
+    use scaas_ua::pay::PayMeta;
+    use scaas_ua::tax::{FeeLeg, StatedTax, TaxedAmounts};
+    const AMOUNT: &str = "987654321";
+    let secret = crate::text::hex(&[0xe7; 32]);
+    fn of<T: serde::de::DeserializeOwned + std::fmt::Debug>(v: Value) -> String {
+        format!("{:?}", serde_json::from_value::<T>(v).unwrap())
+    }
+    let known = json!({"Value": {"amount": AMOUNT}});
+    let scan = json!({"seed": "s", "ua": "u", "chain": "c", "token": "t"});
+    let relayer = json!({"gateway": 0, "relayer": "r", "fee": "1"});
+    let terms = json!({"depositor": "d", "value": AMOUNT});
+    let handoff = json!({"label": "l", "leafIndex": 1, "amount": 987_654_321u64, "nullifier": secret,
+        "validUntilBlock": 9, "proof": "0x"});
+    let paid = json!({"request": {"amount": AMOUNT}, "kem_pk_hash": secret, "from": {"v": AMOUNT}});
+    let line = json!({"root": 3, "liveV": {"value": 987_654_321u64}, "nullifier": secret});
+    let (net, tax) = (987_654_321, 987_654_321);
+    let leg = FeeLeg {
+        amount: net,
+        rate_lo: 1,
+        floor: 2,
+    };
+    let all = TaxedAmounts {
+        net,
+        tax,
+        fee_leg: Some(leg),
+        fee: 0,
+    };
+    let stated = StatedTax::Amount {
+        net: 987_654_321,
+        tax: 987_654_321,
+    };
+    let meta = PayMeta {
+        salt: [231; 32],
+        pay_no: [231; 32],
+        save: false,
+        schema: 0,
+        body: vec![],
+    };
+    let shown = [
+        of::<ZetherAnonAmount>(known.clone()),
+        of::<ZetherAnonAmount>(json!({"Unverified": {"amount": AMOUNT}})),
+        of::<ZetherAnonCredit>(json!({"nf": "n", "amount": known})),
+        of::<ZetherAnonTaxReference>(
+            json!({"Opened": {"reference": {"salt": secret, "pay_no": secret}}}),
+        ),
+        of::<Paid>(paid),
+        of::<ZetherAnonAuditAmount>(known.clone()),
+        of::<ZetherAnonAuditSpend>(json!({"position": 1, "nf": "n", "kind": 4, "fee": "0",
+            "payout": {"Taxed": {"legs": [{"to": "p", "amount": known}]}},
+            "link": {"Label": {"label": secret}}})),
+        of::<ZetherAnonWithdraw>(json!({"scan": scan, "note": {"Root": {"root": 1}},
+            "leg": "Public", "recipient": "r", "amount": "1", "relayers": [relayer],
+            "change": AMOUNT, "valid_blocks": 9})),
+        of::<ZetherAnonWithdrawHidden>(json!({"scan": scan, "note": {"Root": {"root": 1}},
+            "recipient": "r", "y_rcpt": "y", "amount": AMOUNT, "relayers": [relayer],
+            "valid_blocks": 9})),
+        of::<ZetherAnonDepositHidden>(
+            json!({"seed": "s", "account": 0, "chain": "c", "token": "t",
+            "amount": AMOUNT, "payee": {"Request": {"request": secret}}, "valid_until_block": 9,
+            "relayer": relayer}),
+        ),
+        of::<ZetherAnonPayee>(json!({"Request": {"request": secret}})),
+        of::<ZetherAnonRagequitProve>(json!({"scan": scan, "note": {"Root": {"root": 1}},
+            "confirmed": terms, "valid_until_block": 9})),
+        of::<ZetherAnonRagequitHandoff>(handoff),
+        format!("{leg:?}{all:?}{meta:?}"),
+        format!("{:?}{:?}", stated, InvoiceTax::Amount(987_654_321)),
+        format!(
+            "{:?}",
+            Scanned {
+                notes: vec![line.clone()],
+                ..Scanned::default()
+            }
+        ),
+        format!(
+            "{:?}",
+            Line {
+                line,
+                entry: None,
+                at: None,
+                label: LabelState::Open,
+                creator: false,
+                depositor: None,
+            }
+        ),
+    ];
+    let tells =
+        |s: &&String| s.contains(AMOUNT) || s.contains(&secret[2..]) || s.contains("231, 231");
+    let told: Vec<_> = shown.iter().filter(tells).collect();
+    assert!(
+        told.is_empty(),
+        "{} of {}: {told:#?}",
+        told.len(),
+        shown.len()
+    );
 }
 
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an

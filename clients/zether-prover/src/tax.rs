@@ -296,12 +296,19 @@ impl Block {
 }
 
 /// The hidden amounts `N`, `T`, `F` and the public inner fee, in shielded units (PTX-0001), never an invoice's base units.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub struct Amounts {
     pub n: u128,
     pub t: u128,
     pub f: u128,
     pub fee: u128,
+}
+
+/// The name alone: a log line never holds a hidden amount.
+impl core::fmt::Debug for Amounts {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Amounts").finish_non_exhaustive()
+    }
 }
 
 impl Amounts {

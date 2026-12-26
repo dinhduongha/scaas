@@ -101,7 +101,7 @@ const PAID_RECORD: u8 = 2;
 /// opening is the leaf's) or, an in-pool transfer's, under its leaf (`paid-<leaf>`): the request as paid, the hash of
 /// its key kept with the payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the
 /// change's public inputs; no `ρ`, no key).
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Paid {
     pub request: Value,
@@ -171,9 +171,23 @@ const NAMED_ASP: u64 = 2;
 /// The spends of a line one record holds (about 160 bytes each, under the facade's bound of a command).
 const SPENDS_MAX: usize = 1_024;
 
+// CLI-SDK-0002: a log line never holds a hidden amount, a paid request or a reference
+crate::text::variant_only!(ZetherAnonAmount {
+    Value { .. },
+    Unknown,
+    AboveBound,
+    Unverified { .. },
+});
+crate::text::variant_only!(ZetherAnonTaxReference {
+    NoEnvelope,
+    Unavailable,
+    Opened { .. },
+});
+crate::text::name_only!(Paid);
+
 /// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
 /// bound` (a discrete log above the device's bound) or `unverified` (a `wMemo` amount on a line of unknown value).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonAmount {
     Value { amount: String },
     Unknown,
@@ -346,7 +360,7 @@ pub struct ZetherAnonTaxDetail {
 }
 
 /// A sent envelope, opened again by its payer.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ZetherAnonTaxReference {
     /// the payment has none
     NoEnvelope,
@@ -400,13 +414,15 @@ struct Line {
     depositor: Option<String>,
 }
 
-/// `line` without the live note's nullifier.
+/// Of `line` its fields' names alone: it holds the note's amounts and its nullifier.
 impl std::fmt::Debug for Line {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut line = self.line.clone();
-        if let Some(l) = line.as_object_mut() {
-            l.remove("nullifier");
-        }
+        let line: Vec<&String> = self
+            .line
+            .as_object()
+            .into_iter()
+            .flat_map(|l| l.keys())
+            .collect();
         f.debug_struct("Line")
             .field("line", &line)
             .field("entry", &self.entry)

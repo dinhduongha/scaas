@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 type Word = [u8; 32];
 
 /// The tax an invoice states, in the unit of its price.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum InvoiceTax {
     /// `tax_rate_ppm`, at most 1,000,000
     Rate(u32),
@@ -45,6 +45,17 @@ pub struct TaxInvoice {
     pub valid_until: Option<u64>,
     /// The only UA that may pay it.
     pub payer: Option<Word>,
+}
+
+/// The variant alone: a stated amount is the hidden one.
+impl core::fmt::Debug for InvoiceTax {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            InvoiceTax::Rate(_) => "Rate(..)",
+            InvoiceTax::Amount(_) => "Amount(..)",
+            InvoiceTax::Nothing => "Nothing",
+        })
+    }
 }
 
 /// The type alone: a log line holds neither the price nor `payNo` and its salt (ZTX-0005).
