@@ -104,6 +104,8 @@ pub use pqz_tax::*;
 pub use tax_read::{PqzTaxChange, PqzTaxReread};
 #[cfg(feature = "pqz")]
 pub use tax_seller::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use tax_shared::json_bytes;
 #[cfg(feature = "pqz")]
 pub(crate) use verdict::epoch as verdict_epoch;
 #[cfg(feature = "pqz")]
@@ -234,7 +236,7 @@ pub(crate) async fn call(
     cmd: &'static str,
     req: Value,
 ) -> Result<Value, SdkError> {
-    let body = serde_json::to_vec(&req).map_err(|_| SdkError::Internal)?;
+    let body = json_bytes(&req)?;
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;

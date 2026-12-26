@@ -6,6 +6,7 @@
 // the pool's calls (Tasks 4 to 28) take these paths; until they land only the row readers (Task 3) do
 #![cfg_attr(not(test), allow(dead_code))]
 
+pub(crate) use super::json_bytes;
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::ZetherKey;
@@ -15,28 +16,7 @@ use scaas_ua::facade::zether_pool::cmd::{
 use scaas_ua::wallet::{ZetherPoolSpend, ZetherPoolViewHandle};
 use serde_json::Value;
 use std::sync::Arc;
-
-/// `t` as JSON, in a buffer cleared on drop and never regrown (a grown one leaves its earlier part uncleared on the
-/// heap): a record's plaintext and a command that carries it.
-pub(crate) fn json_bytes<T: serde::Serialize>(
-    t: &T,
-) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
-    struct Len(usize);
-    impl std::io::Write for Len {
-        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-            self.0 += b.len();
-            Ok(b.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut n = Len(0);
-    serde_json::to_writer(&mut n, t).map_err(|_| SdkError::Internal)?;
-    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(n.0));
-    serde_json::to_writer(&mut *b, t).map_err(|_| SdkError::Internal)?;
-    Ok(b)
-}
+use zeroize::Zeroizing;
 
 /// A command of the facade's free door (no pool handle) on the named fields `body`: its JSON answer.
 pub(crate) fn free(cmd: &str, body: &Value) -> Result<Value, SdkError> {
@@ -108,6 +88,42 @@ pub(crate) trait Door {
         -> scaas_ua::wallet::Result<String>;
     /// `keccak256(kemPk)` of the handle's payment KEM key of `version`; `Argument`: a version out of its reach.
     fn kem_pk_hash(&self, version: u64) -> scaas_ua::wallet::Result<[u8; 32]>;
+    /// The plaintext `plain` sealed as a record of type `kind`, under the UA's scope or the pool's: handed as bytes, never in a
+    /// command's JSON, whose copies nothing clears.
+    fn seal_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        plain: &[u8],
+    ) -> scaas_ua::wallet::Result<String>;
+    /// The plaintext of such a record, cleared on drop.
+    fn open_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        record: &str,
+    ) -> scaas_ua::wallet::Result<Zeroizing<Vec<u8>>>;
+}
+
+/// `t` as a record of `h` ([`Door::seal_bytes`]).
+pub(crate) fn seal_record<H: Door, T: serde::Serialize>(
+    h: &H,
+    kind: u8,
+    ua_scope: bool,
+    t: &T,
+) -> Result<String, SdkError> {
+    Ok(h.seal_bytes(kind, ua_scope, &json_bytes(t)?)?)
+}
+
+/// What the record `sealed` of `h` holds; `VaultFormat`: it opens and is no `T`.
+pub(crate) fn open_record<H: Door, T: serde::de::DeserializeOwned>(
+    h: &H,
+    kind: u8,
+    ua_scope: bool,
+    sealed: &str,
+) -> Result<T, SdkError> {
+    let plain = h.open_bytes(kind, ua_scope, sealed)?;
+    serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
 }
 
 impl Door for ZetherPoolSpend {
@@ -121,6 +137,22 @@ impl Door for ZetherPoolSpend {
     }
     fn kem_pk_hash(&self, version: u64) -> scaas_ua::wallet::Result<[u8; 32]> {
         ZetherPoolSpend::kem_pk_hash(self, version)
+    }
+    fn seal_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        plain: &[u8],
+    ) -> scaas_ua::wallet::Result<String> {
+        self.seal_record(kind, ua_scope, plain)
+    }
+    fn open_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        record: &str,
+    ) -> scaas_ua::wallet::Result<Zeroizing<Vec<u8>>> {
+        self.open_record(kind, ua_scope, record)
     }
 }
 
@@ -137,6 +169,28 @@ impl Door for ZetherPoolViewHandle {
         match self {
             ZetherPoolViewHandle::Full(v) => v.kem_pk_hash(version),
             ZetherPoolViewHandle::Incoming(v) => v.kem_pk_hash(version),
+        }
+    }
+    fn seal_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        plain: &[u8],
+    ) -> scaas_ua::wallet::Result<String> {
+        match self {
+            ZetherPoolViewHandle::Full(v) => v.seal_record(kind, ua_scope, plain),
+            ZetherPoolViewHandle::Incoming(v) => v.seal_record(kind, ua_scope, plain),
+        }
+    }
+    fn open_bytes(
+        &self,
+        kind: u8,
+        ua_scope: bool,
+        record: &str,
+    ) -> scaas_ua::wallet::Result<Zeroizing<Vec<u8>>> {
+        match self {
+            ZetherPoolViewHandle::Full(v) => v.open_record(kind, ua_scope, record),
+            ZetherPoolViewHandle::Incoming(v) => v.open_record(kind, ua_scope, record),
         }
     }
 }

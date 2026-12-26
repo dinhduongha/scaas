@@ -2099,6 +2099,24 @@ fn a_log_line_holds_no_hidden_value() {
     );
 }
 
+/// A kept record's plaintext (amounts, a request, a reference) goes to the handle as bytes, in buffers cleared on drop: a door command's
+/// JSON makes copies that nothing clears.
+#[test]
+fn a_kept_plaintext_is_in_no_command() {
+    let files = [
+        include_str!("pool_notes.rs"),
+        include_str!("pool_dedications.rs"),
+        include_str!("pool_receive.rs"),
+        include_str!("pool_custody.rs"),
+        include_str!("pool_store.rs"),
+        include_str!("pool_tax.rs"),
+    ];
+    for (i, f) in files.iter().enumerate() {
+        let by_json = f.contains("poolSealRecord") || f.contains("poolOpenRecord");
+        assert!(!by_json, "file {i}");
+    }
+}
+
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an
 /// excluded label and a revocable note keep their names; only the last row differs by tier.
 #[test]

@@ -9,7 +9,7 @@
 //! sealed record per call, which holds no signature and no confirmation; a step is planned again once the record it waits
 //! for is final. The confirmation lives in this process: after a restart an owed step is shown and confirmed again.
 //! UNAUDITED.
-use super::pool::{free, on_handle, open_set, spend, Door};
+use super::pool::{free, on_handle, open_record, open_set, seal_record, spend, Door};
 use super::pool_dedications::{self as dedications, Held, Listed};
 use super::pool_dedications::{
     ZetherAnonDedication, ZetherAnonPaymentNotice, ZetherAnonVersionUse,
@@ -835,19 +835,11 @@ async fn keep_versions(me: &Me<'_>, p: &Plan) -> Result<(), SdkError> {
 }
 
 fn seal_owed(h: &ZetherPoolSpend, o: &Owed) -> Result<String, SdkError> {
-    let plain = super::pool::json_bytes(o)?;
-    let body = json!({"recordType": OWED, "uaScope": true, "plaintext": hex(&plain)});
-    let r = on_handle(h, "poolSealRecord", &body)?;
-    let sealed = r.get("record").and_then(Value::as_str);
-    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())
+    seal_record(h, OWED, true, o)
 }
 
 fn open_owed(h: &ZetherPoolSpend, sealed: &str) -> Result<Owed, SdkError> {
-    let body = json!({"recordType": OWED, "uaScope": true, "record": sealed});
-    let r = on_handle(h, "poolOpenRecord", &body)?;
-    let plain = r.get("plaintext").and_then(Value::as_str);
-    serde_json::from_slice(&unhex(plain.ok_or(SdkError::Internal)?)?)
-        .map_err(|_| SdkError::VaultFormat)
+    open_record(h, OWED, true, sealed)
 }
 
 /// The owed records of `req`'s UA.

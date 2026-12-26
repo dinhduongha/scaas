@@ -1391,7 +1391,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
         "poolSealRecord" => json!({"record": x.seal_rec(
             f.u8("recordType")?,
             f.bool("uaScope")?,
-            &f.hex("plaintext")?,
+            &Zeroizing::new(f.hex("plaintext")?),
         )?}),
         "poolOpenRecord" => {
             let p = x.open_rec(

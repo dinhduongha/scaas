@@ -31,7 +31,7 @@
 //!   ([`resend_opening`]) opens the payment kept under the note its caller named, and the lines and pages that find it, first:
 //!   it is the call's input, and nothing asked depends on what it holds.
 
-use super::pool::{on_handle, open_set, spend, Door};
+use super::pool::{open_record, open_set, seal_record, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
@@ -520,16 +520,7 @@ pub(super) fn seal<H: Door, T: serde::Serialize>(
     kind: u8,
     l: &T,
 ) -> Result<String, SdkError> {
-    let plain = super::pool::json_bytes(l)?;
-    let r = on_handle(
-        h,
-        "poolSealRecord",
-        &json!({"recordType": kind, "uaScope": false, "plaintext": crate::text::hex(&plain)}),
-    )?;
-    Ok(fld(&r, "record")
-        .as_str()
-        .ok_or(SdkError::Internal)?
-        .to_owned())
+    seal_record(h, kind, false, l)
 }
 
 pub(super) fn open<H: Door, T: serde::de::DeserializeOwned>(
@@ -537,13 +528,7 @@ pub(super) fn open<H: Door, T: serde::de::DeserializeOwned>(
     kind: u8,
     sealed: &str,
 ) -> Result<T, SdkError> {
-    let r = on_handle(
-        h,
-        "poolOpenRecord",
-        &json!({"recordType": kind, "uaScope": false, "record": sealed}),
-    )?;
-    let plain = crate::text::unhex(fld(&r, "plaintext").as_str().ok_or(SdkError::Internal)?)?;
-    serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
+    open_record(h, kind, false, sealed)
 }
 
 /// A sealed text that does not open or is no such record: what the store holds is not what was kept.
