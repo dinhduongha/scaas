@@ -747,7 +747,9 @@ public class CalibrateTests
             int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--dry", "--label", "dry", "--ops", hasPool ? "13,16,17" : "16", "--pool", pool,
                 "--ceilings", Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json"),
                 .. hasPool ? new[] { "--pool-rows", string.Join(",", Pool.LibKeys().Where(k => k.op == 17).Select(k => $"17:{k.id[..8]}:{k.len}")) } : []]);
-            return (rc, File.ReadAllLines(Path.Combine(tmp, "dry.txt")));
+            // the log is the process': this run's part starts at the last header
+            string log = File.ReadAllText(Path.Combine(tmp, "dry.txt"));
+            return (rc, log[log.LastIndexOf("# dry run (")..].Split('\n'));
         }
         try
         {

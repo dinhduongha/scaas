@@ -124,6 +124,15 @@ def parse(txt):
     return rows, float(m[1]) if m else None
 
 
+def written(txt_path):
+    """the schedule rows a pass wrote beside its text"""
+    return json.load(open(txt_path[:-4] + "-engine-pqz.json"))["schedules"][0]["pqz"]
+
+
+def gases(txt_path):
+    return {(x["op"], x["id"][2:10], x["stmtLen"]): x["gas"] for x in written(txt_path)}
+
+
 def done(p, step, runs=None):
     """the newest finished text of a step of a pass, or None"""
     for f in sorted(glob.glob(os.path.join(runs or RUNS, f"*-calib-{LABEL}-pass{p}-{step}.txt")), reverse=True):
@@ -134,24 +143,29 @@ def done(p, step, runs=None):
 
 
 def launch(p, step, args, runs, expect=None):
-    """calibrate.sh under scripts/capped with a line every 30 s; its rc"""
+    """calibrate.sh under scripts/capped with a line every 30 s; (its rc, the seconds since capped got its slot)"""
     env = os.environ | {"PASS": str(p), "STEP": step, "RUNS": runs}
     env.setdefault("CAPPED_SLOTS", "5")
     log = os.path.join(runs, f"{time.strftime('%F')}-calib-{LABEL}-pass{p}-{step}.out.log")
     cmd = [os.path.join(ROOT, "scripts/capped"), os.path.join(NM, "calibrate.sh"), LABEL, *args]
-    t0 = time.time()
-    with open(log, "a") as o:
+    t0 = shown = time.time()
+    waiting, rc = True, None
+    with open(log, "w") as o:
         c = subprocess.Popen(cmd, stdout=o, stderr=subprocess.STDOUT, env=env, cwd=ROOT)
-        while True:
+        while rc is None:
             try:
-                rc = c.wait(30)
-                break
+                rc = c.wait(1)
             except subprocess.TimeoutExpired:
-                of = f" of about {expect:.0f}" if expect else ""
-                say(f"  {step}: {time.time() - t0:.0f} s{of}, load {open('/proc/loadavg').read().split()[0]}, slots {' '.join(held())}")
+                if waiting and "[capped] slot acquired" in open(log).read():
+                    waiting, t0 = False, time.time()
+                if time.time() - shown >= 30:
+                    shown = time.time()
+                    load = open("/proc/loadavg").read().split()[0]
+                    of = "waiting for the slot" if waiting else f"of about {expect:.0f}" if expect else ""
+                    say(f"  {step}: {shown - t0:.0f} s {of}, load {load}, slots {' '.join(held())}")
     if rc:
         say(f"FAIL {step} pass {p}: rc {rc}:", "".join(open(log).readlines()[-3:]).strip())
-    return rc
+    return rc, time.time() - t0
 
 
 def estimated():
@@ -182,11 +196,13 @@ def run():
                 os.rename(f, f"{f}.discarded-{time.strftime('%H%M%S')}.log")
             load = open("/proc/loadavg").read().split()[0]
             say(f"{name}: start, load {load}")
-            if rc := launch(p, step, args + ["--n", str(N), "--cold", "0", "--no-pq"], RUNS, est.get(step)):
+            rc, _ = launch(p, step, args + ["--n", str(N), "--cold", "0", "--no-pq"], RUNS, est.get(step))
+            if rc:
                 return rc
             h = held()
             with open(stem + ".txt", "a") as o:
-                o.write(f"# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load {load}; capped slots held at the start: none; at the end: {' '.join(h) or 'none'}\n")
+                o.write(f"# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load {load}; capped slots held ")
+                o.write(f"at the start: none; at the end: {' '.join(h) or 'none'}\n")
                 if h:
                     o.write(f"# DISCARDED: capped slot held at the step's end: {' '.join(h)}\n")
             if not h:
@@ -206,10 +222,9 @@ def estimate():
     for step, args in steps().items():
         for f in glob.glob(os.path.join(ESTIMATE, f"*-{LABEL}-pass0-{step}*")):
             os.remove(f)
-        t0 = time.time()
-        if rc := launch(0, step, args + ["--n", "1", "--cold", "0", "--no-pq"], ESTIMATE):
+        rc, base = launch(0, step, args + ["--n", "1", "--cold", "0", "--no-pq"], ESTIMATE)
+        if rc:
             return rc
-        base = time.time() - t0
         rows, _ = parse(open(glob.glob(os.path.join(ESTIMATE, f"*-{LABEL}-pass0-{step}.txt"))[0]).read())
         # four groups a row: valid; proof bit flips, the last statement word and the negatives
         out[step] = base + sum(N * (r["p50"] + 3 * r["adv"]) / 1000 for r in rows.values())
@@ -224,8 +239,13 @@ def dry():
     for f in glob.glob(os.path.join(ESTIMATE, f"*-{LABEL}-pass9-dry*")):
         os.remove(f)
     pool = pool_rows()
-    args = ["--ops", "11,13,16,17", "--pool-rows", ",".join(s for c, t in pool.values() for s in [c, *t])] if pool else ["--ops", "16"]
-    if rc := launch(9, "dry", args + ["--dry"], ESTIMATE):
+    args = (
+        ["--ops", "11,13,16,17", "--pool-rows", ",".join(s for c, t in pool.values() for s in [c, *t])]
+        if pool
+        else ["--ops", "16"]
+    )
+    rc, _ = launch(9, "dry", args + ["--dry"], ESTIMATE)
+    if rc:
         return rc
     txt = open(glob.glob(os.path.join(ESTIMATE, f"*-{LABEL}-pass9-dry.txt"))[0]).read()
     got = [ln for ln in txt.splitlines() if re.match(r"\| 1[67] \|", ln)]
@@ -266,8 +286,7 @@ def price():
             if not f:
                 sys.exit(f"pass {p} {step}: not done")
             r, t = parse(open(f).read())
-            gas = {(x["op"], x["id"][2:10], x["stmtLen"]): x["gas"] for x in json.load(open(f[:-4] + "-engine-pqz.json"))["schedules"][0]["pqz"]}
-            if gas != {k: v["gas"] for k, v in r.items()}:
+            if gases(f) != {k: v["gas"] for k, v in r.items()}:
                 sys.exit(f"{f}: its table and its -engine-pqz.json differ")
             rows |= r
             ec.append(t)
@@ -275,25 +294,29 @@ def price():
     want = want_rows()
     fig = figures(passes, want)
     rc = 0
-    print(f"set {SET}; t_ecMul per step {ec} ms\n| op | id | stmtLen | gas per pass | price | largest t_row ms |\n|---|---|---|---|---|---|")
+    print(f"set {SET}; t_ecMul per step {ec} ms")
+    print("| op | id | stmtLen | gas per pass | price | largest t_row ms |\n|---|---|---|---|---|---|")
     for (op, i, n), (g, v, t) in fig.items():
         note = " OVER 60 ms: to the owner (CTR-PQZ-0009)" if t > 60 else ""
         rc |= t > 60
         c = FLOOR_PRICE.get((SET, n)) if op == 17 else None
-        note += f" above {c:,}, where the calldata floor stops deciding (pool spec §10): to the owner" if c and v > c else ""
+        note += f" above {c:,}: the calldata floor no longer decides (pool spec §10)" if c and v > c else ""
         print(f"| {op} | {i} | {n} | {' / '.join(f'{x:,}' for x in g)} | {v:,} | {t}{note} |")
     print("controls (p50 valid ms; agree within 12 %):")
     for k, was in sorted(saved_controls().items()):
         if k in passes[0]:
             now = [p[k]["p50"] for p in passes]
             ok = all(abs(x / was - 1) <= MARGIN for x in now)
-            print(f"  op {k[0]} {k[1]} {k[2]}: {now} against {was} saved 2026-12-13: {'agree' if ok else 'DIFFER, to the owner'}")
+            verdict = "agree" if ok else "DIFFER, to the owner"
+            print(f"  op {k[0]} {k[1]} {k[2]}: {now} against {was} saved 2026-12-13: {verdict}")
             rc |= not ok
-    full = {k[1]: k for k in fig}
-    ids = {x["id"][2:10]: x["id"] for f in [done(1, s) for s in steps()] for x in json.load(open(f[:-4] + "-engine-pqz.json"))["schedules"][0]["pqz"]}
-    out = os.path.join(RUNS, f"{time.strftime('%F')}-tax-{SET}-prices.json")
-    json.dump({"schedules": [{"timestamp": "0x0", "pqz": [{"op": o, "id": ids[i], "stmtLen": n, "gas": v[1]} for (o, i, n), v in fig.items()]}]}, open(out, "w"), indent=2)
-    print(f"{len(fig)} prices of {len(full)} ids: {os.path.relpath(out, ROOT)}{'' if rc == 0 else '; NOT to be installed before the owner has ruled'}")
+    ids = {x["id"][2:10]: x["id"] for step in steps() for x in written(done(1, step))}
+    rows = [{"op": o, "id": ids[i], "stmtLen": n, "gas": v[1]} for (o, i, n), v in fig.items()]
+    # `install` reads *-prices.json: with a row or a control for the owner the file is held
+    out = os.path.join(RUNS, f"{time.strftime('%F')}-tax-{SET}-prices{'-held' if rc else ''}.json")
+    with open(out, "w") as o:
+        o.write(json.dumps({"schedules": [{"timestamp": "0x0", "pqz": rows}]}, indent=2) + "\n")
+    print(f"{len(rows)} prices: {os.path.relpath(out, ROOT)}{'; held for the owner, not installed' if rc else ''}")
     return int(rc)
 
 
@@ -364,15 +387,21 @@ def self_test():
     n = 0
     for f in glob.glob(os.path.join(RUNS, f"2026-12-13-calib-l1final-{SET}-pass1-ops*.txt")):
         got = parse(open(f).read())[0]
-        gas = {(x["op"], x["id"][2:10], x["stmtLen"]): x["gas"] for x in json.load(open(f[:-4] + "-engine-pqz.json"))["schedules"][0]["pqz"]} if got else {}
-        assert all(gas[k] == r["gas"] for k, r in got.items() if k[0] != 7) and got.keys() == gas.keys(), f  # op 7: a key per shape
+        gas = gases(f) if got else {}
+        assert all(gas[k] == r["gas"] for k, r in got.items() if k[0] != 7) and got.keys() == gas.keys(), (
+            f
+        )  # op 7: a key per shape
         n += len(got)
     assert n, "no saved row parsed"
     # every step's control has a saved p50; the rows are the schedule's own
     want = want_rows()
     assert len(set(want)) == len(want) and sum(r[0] == 16 for r in want) == 4
     # install on the set's own file: only taxed rows change; a missing price refused
-    for name in {"engine-pqz.json", f"engine-pqz-provisional-{SET.split('-')[0]}.json"} if SET == "n2304-kmax4096" else {f"engine-pqz-provisional-{SET.split('-')[0]}.json"}:
+    for name in (
+        {"engine-pqz.json", f"engine-pqz-provisional-{SET.split('-')[0]}.json"}
+        if SET == "n2304-kmax4096"
+        else {f"engine-pqz-provisional-{SET.split('-')[0]}.json"}
+    ):
         text = open(os.path.join(NM, "chain", name)).read()
         rows = {key(r): r for s in json.loads(text)["schedules"] for r in s["pqz"] if r["op"] in (16, 17)}
         assert {(o, i[2:10], n) for o, i, n in rows} <= set(want), name
@@ -380,7 +409,11 @@ def self_test():
         a, b = json.loads(text), json.loads(new)
         for x, y in zip(a["schedules"], b["schedules"]):
             for r, q in zip(x["pqz"], y["pqz"]):
-                assert q == ({**{k: v for k, v in r.items() if k != "provisional"}, "gas": 9_000_001} if r["op"] in (16, 17) else r)
+                assert q == (
+                    {**{k: v for k, v in r.items() if k != "provisional"}, "gas": 9_000_001}
+                    if r["op"] in (16, 17)
+                    else r
+                )
             assert {k: v for k, v in x.items() if k != "pqz"} == {k: v for k, v in y.items() if k != "pqz"}
         assert n >= 4
         try:
