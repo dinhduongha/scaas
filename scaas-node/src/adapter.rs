@@ -135,6 +135,7 @@ pub trait ChainAdapter: Send + Sync {
     /// R80: `Some(true)` ⇔ nonce lane của chủ thể đã qua nonce của op (ai đó đã dùng nó). `Ok(None)` = không biết
     /// ⇒ không bao giờ dừng job vì nó: mọi loại op mà replay guard không phải nonce lane (review M6). v1 chỉ trả lời
     /// cho `pay` (và meta-tx Hedera qua `mtxNonce`). Lỗi RPC ⇒ `Err`: không gửi lại vòng này (fail closed).
+    /// Of a refused job `None` is no reading and ends it as unknown; [`NoOperation`] alone says that there is nothing to read.
     async fn op_consumed(&self, _job: &Job) -> Result<Option<bool>> {
         Ok(None)
     }
@@ -233,7 +234,7 @@ pub trait ChainAdapter: Send + Sync {
         if self.already_done(job, &reason) {
             return Verdict::Consumed(Some("already_invalidated".into()));
         }
-        match self.op_consumed(job).await {
+        match recorded(self.op_consumed(job).await) {
             Ok(Some(true)) => Verdict::Consumed(None),
             Ok(_) if self.unread_refusal(&reason) => {
                 Verdict::Consumed(Some(format!("unknown: simulation: {reason}")))
@@ -318,9 +319,10 @@ async fn expiry_verdict(
 
 /// How a claimed job that is not built or not sent ends (submit-lanes.md#sent-before-refused-build, #expiry-family-read). `refused`:
 /// why its simulation, or the network at its send, refused it; `None`: its deadline is past by the node's clock. A job never sent
-/// is `dead` on that alone. One that was sent is `dead` only on a state past its deadline, and held until then; with no record to
-/// read it is `consumed` as unknown. One nobody says anything of is taken as sent at its deadline only: held on a refusal, a
-/// wrapped call's own expiry included, it would cost its sender nothing and hide the jobs behind it.
+/// is `dead` on that alone where its nonce was read unused, and unknown where nothing reads it. One that was sent is `dead` only on a
+/// state past its deadline, and held until then; with no record to read it is `consumed` as unknown. One nobody says anything of is
+/// taken as sent at its deadline only: held on a refusal, a wrapped call's own expiry included, it would cost its sender nothing and
+/// hide the jobs behind it.
 async fn claim_end(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
@@ -337,17 +339,7 @@ async fn claim_end(
         // the contract's own word, and nothing of ours to wait for: only a nonce already used says more
         Some(r) if adapter.says_expired(&r) && !matches!(sent, Sent::Yes(_)) => {
             let why = format!("{}: {r}", guard::EXPIRED);
-            return match adapter.op_consumed(job).await {
-                Ok(Some(true)) => Verdict::Consumed(None),
-                Err(e) if e.is::<NoReading>() => {
-                    Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
-                }
-                Err(e) => {
-                    Verdict::Hold(format!("{EXPIRY_UNREAD}: {r}: {e:#}"), now() + UNREAD_WAIT)
-                }
-                Ok(_) if never => Verdict::Dead(why),
-                Ok(_) => Verdict::Consumed(Some(sent.unknown(&why))),
-            };
+            return refused_end(adapter, &sent, job, why, EXPIRY_UNREAD).await;
         }
         // one of ours may land until the finalised state is past it (Hedera's adapter gives the deadline by the node's clock)
         Some(r) if adapter.says_expired(&r) || (r == EXPIRED && !never) => Some(r),
@@ -356,6 +348,13 @@ async fn claim_end(
                 return Verdict::Consumed(Some(sent.unknown(&why)))
             }
             (Verdict::Dead(why), Sent::Yes(_)) => Some(why),
+            // `dead` says that the nonce is unused, and nobody read it
+            (Verdict::Dead(why), Sent::No)
+                if matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>
+            {
+                let why = format!("{why}; {NO_NONCE}");
+                return Verdict::Consumed(Some(sent.unknown(&why)));
+            }
             // its nonce unread because the contract answers nothing of it: asked again it answers the same
             (Verdict::Requeue(back), _) if !waits => match adapter.op_consumed(job).await {
                 Err(e) if e.is::<NoReading>() => {
@@ -369,13 +368,24 @@ async fn claim_end(
     };
     let read = adapter.expiry(job, lane).await;
     if matches!(read, Ok(Expiry::NoRead(..)) | Err(_)) {
-        let op = adapter.op_consumed(job).await;
+        let op = no_reading(adapter.op_consumed(job).await);
         let answer = read.as_ref().err();
         let answer = answer.filter(|e| !waits && e.downcast_ref::<NoReading>().is_some());
         let what = match (answer, &op) {
             (_, Ok(Some(true))) => return Verdict::Consumed(None),
             (Some(e), _) => Some(format!("{e:#}")),
             (None, _) if !never && read.is_ok() => Some(NO_RECORD.to_string()),
+            // nobody can land it any more, or with this node; whether somebody did, nothing read says
+            (None, Ok(None)) => match read {
+                Ok(Expiry::NoRead(until, past, ..)) => {
+                    let end = match (adapter.signs_deadline(job), past) {
+                        (true, true) => guard::EXPIRED.to_string(),
+                        (signs, _) => guard::window_closed(signs.then_some(until)),
+                    };
+                    Some(format!("{end}; {NO_NONCE}"))
+                }
+                _ => None,
+            },
             _ => None,
         };
         if let Some(what) = what {
@@ -796,49 +806,76 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
 pub(crate) const REFUND_SPENDS: &str =
     "a relay that was refunded has used the payment's nonce too: it does not say how the job ended";
 
+/// [`ChainAdapter::op_consumed`]'s answer for a job with nothing that somebody could have landed for its subject: its bytes decode to no
+/// operation, or its entry changes nothing a second time ([`crate::mark::NO_MARK`]). The one answer on which a refused job never sent
+/// ends `dead` with nothing read (NODE-LANE-0009): an adapter says it, it is never the default.
+#[derive(Debug)]
+pub struct NoOperation;
+
+impl std::fmt::Display for NoOperation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("no operation that has a nonce")
+    }
+}
+
+impl std::error::Error for NoOperation {}
+
+/// What `None` of [`ChainAdapter::op_consumed`] says of a refused job.
+pub(crate) const NO_NONCE: &str = "no record of this kind tells whether another sender landed it";
+
 /// The op a job's `payload` signs, for the read of its nonce alone: this node's own rules may refuse the job, and the op has a nonce all
-/// the same (NODE-LANE-0009). `None`: the bytes do not decode. `elsewhere`: why the nonce cannot be read on this chain or with this
-/// configuration, [`NoReading`].
+/// the same (NODE-LANE-0009). [`NoOperation`]: the bytes do not decode. `elsewhere`: why the nonce cannot be read on this chain or with
+/// this configuration, [`NoReading`].
 pub(crate) fn signed_op<T>(
     job: &Job,
     decode: impl FnOnce(&[u8]) -> Result<T>,
     elsewhere: impl FnOnce(&T, &serde_json::Value) -> Option<&'static str>,
-) -> Result<Option<T>> {
-    let Some(o) = &job.op else { return Ok(None) };
+) -> Result<T> {
+    let o = job.op.as_ref().ok_or(NoOperation)?;
     let hex = o["payload"].as_str().unwrap_or_default().trim();
     let bytes = alloy::hex::decode(hex.trim_start_matches("0x")).ok();
-    let Some(op) = bytes.and_then(|b| decode(&b).ok()) else {
-        return Ok(None);
-    };
+    let op = bytes.and_then(|b| decode(&b).ok()).ok_or(NoOperation)?;
     match elsewhere(&op, o) {
         Some(why) => Err(NoReading::new(why).into()),
-        None => Ok(Some(op)),
+        None => Ok(op),
     }
 }
 
-/// How a claimed job ends whose content this node refuses, by a rule of its own or because it does not read. A signed op that decodes
-/// has a nonce, which another relayer or an earlier build may have used: read first, as for any refusal (NODE-LANE-0009). One that
-/// does not decode has none to read: job-api.md#unreadable-in-flight.
-async fn content_end(
+/// How a job that is refused, and of which no transaction of ours is out, ends: an op has a nonce, which another relayer or an earlier
+/// build may have used, so it is read first (NODE-LANE-0009). Only a nonce read unused and [`NoOperation`] end it `dead`, never sent;
+/// every other answer is unknown. `unread` names the hold of a read that failed.
+async fn refused_end(
     adapter: &dyn ChainAdapter,
-    external_pull: &ExternalPull,
+    sent: &Sent,
     job: &Job,
     why: String,
+    unread: &str,
 ) -> Verdict {
-    let sent = external_pull.sent(job);
     match adapter.op_consumed(job).await {
         Ok(Some(true)) => Verdict::Consumed(None),
-        Ok(Some(false)) if sent != Sent::No => Verdict::Consumed(Some(sent.unknown(&why))),
-        Ok(Some(false)) => Verdict::Dead(why),
-        Ok(None) => match unread_claim(&sent, &why) {
+        Ok(Some(false)) if *sent == Sent::No => Verdict::Dead(why),
+        Ok(Some(false)) => Verdict::Consumed(Some(sent.unknown(&why))),
+        Ok(None) => Verdict::Consumed(Some(sent.unknown(&format!("{why}; {NO_NONCE}")))),
+        Err(e) if e.is::<NoOperation>() => match unread_claim(sent, &why) {
             Some(e) => Verdict::Consumed(Some(e)),
             None => Verdict::Dead(why),
         },
         Err(e) if e.is::<NoReading>() => {
             Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
         }
-        Err(e) => Verdict::Hold(format!("op_consumed: {e:#}; {why}"), now() + UNREAD_WAIT),
+        Err(e) => Verdict::Hold(format!("{unread}: {e:#}; {why}"), now() + UNREAD_WAIT),
     }
+}
+
+/// [`refused_end`] of a claimed job whose content this node refuses, by a rule of its own or because it does not read
+/// (job-api.md#unreadable-in-flight).
+async fn content_end(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    job: &Job,
+    why: String,
+) -> Verdict {
+    refused_end(adapter, &external_pull.sent(job), job, why, "op_consumed").await
 }
 
 /// Whether the revert of `f`, one of several transactions of its job, is the second one billed with the op's nonce unused, none of the
@@ -935,7 +972,7 @@ async fn settle_sent(
     if !matches!(sent, Sent::Yes(_)) {
         return None;
     }
-    let v = match adapter.op_consumed(job).await {
+    let v = match recorded(adapter.op_consumed(job).await) {
         Ok(Some(false)) => return None,
         Ok(Some(true)) => Verdict::Consumed(None),
         Ok(None) => Verdict::Consumed(Some(sent.unknown(NO_RECORD))),
@@ -948,8 +985,21 @@ async fn settle_sent(
 /// [`ChainAdapter::op_consumed`] of a job whose transaction is followed: a contract that answers no reading of its nonce ([`NoReading`])
 /// leaves it without a record, or a revert of ours would be asked about for ever and the lane with it.
 async fn consumption(adapter: &dyn ChainAdapter, job: &Job) -> Result<Option<bool>> {
-    match adapter.op_consumed(job).await {
+    no_reading(recorded(adapter.op_consumed(job).await))
+}
+
+/// [`NoReading`] as `None`: both say that nothing was read.
+fn no_reading(read: Result<Option<bool>>) -> Result<Option<bool>> {
+    match read {
         Err(e) if e.is::<NoReading>() => Ok(None),
+        r => r,
+    }
+}
+
+/// [`ChainAdapter::op_consumed`] where only a record counts: [`NoOperation`] has none, as `None`.
+pub(crate) fn recorded<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+    match read {
+        Err(e) if e.is::<NoOperation>() => Ok(None),
         r => r,
     }
 }
@@ -2389,7 +2439,7 @@ pub(crate) mod tests {
         assert_eq!(st.job(uid).await.unwrap().unwrap().state, State::Queued);
     }
 
-    /// CTR-MTX-0086, one rule on every family (Fable N-4): a job carrying `payee_fee` or `receiver_fee` is refused by name (`dead`)
+    /// CTR-MTX-0086, one rule on every family (Fable N-4): a job carrying `payee_fee` or `receiver_fee` is refused by name
     /// before any build on a non-EVM adapter, never relayed without it; the plain job is built (the control).
     #[tokio::test]
     async fn payee_fee_fields_are_refused_on_every_family() {
@@ -2417,10 +2467,12 @@ pub(crate) mod tests {
                 Some(_) => {
                     assert_eq!(
                         (r["chain_state"].as_str(), o.reports.len()),
-                        (Some("dead"), 1),
+                        (Some("consumed"), 1),
                         "{r}"
                     );
-                    assert!(r["error"].as_str().unwrap().starts_with(code), "{r}");
+                    // this adapter reads no nonce, so nobody knows what became of the operation
+                    let why = format!("unknown: {code}");
+                    assert!(r["error"].as_str().unwrap().starts_with(&why), "{r}");
                 }
             }
         }
@@ -2629,6 +2681,7 @@ pub(crate) mod tests {
         rejected: bool,
         /// every `submit` after the first answers `Rejected`
         rejected_again: bool,
+        /// The refusal of its jobs' bytes, which decode to no operation unless `consumed` says that their nonce was read.
         unreadable: Option<&'static str>,
         /// The endpoint answers the lane's read with none ([`NoReading`]).
         no_reading: bool,
@@ -2806,6 +2859,9 @@ pub(crate) mod tests {
             }
             if self.no_reading {
                 return Err(NoReading::new("nonce query: no such method").into());
+            }
+            if self.unreadable.is_some() && self.consumed.is_none() {
+                return Err(NoOperation.into());
             }
             Ok(self.consumed)
         }
@@ -3016,12 +3072,14 @@ pub(crate) mod tests {
         for until in [now() + 600, now() - 600] {
             let mut fee = timed_job(until);
             fee["payee_fee"] = serde_json::json!("1");
+            // an operation all the same, and this adapter reads no nonce of it: `None` is not "nothing to read"
             let a = racy(false, None, &[], &[TxStatus::Unknown]);
-            ends_by_content(&a, &fee, "PAYEE_FEE_REFUSED").await;
+            ends_without_a_reading(&a, &fee).await;
             let a = Racy {
-                unreadable: Some("bad payload: of a later release"),
+                unreadable: Some("bad payload: no operation"),
                 ..racy(false, None, &[], &[TxStatus::Unknown])
             };
+            ends_by_content(&a, &fee, "PAYEE_FEE_REFUSED").await;
             ends_by_content(&a, &timed_job(until), "bad payload").await;
             assert_eq!(a.builds.load(std::sync::atomic::Ordering::SeqCst), 0);
         }
@@ -3029,7 +3087,7 @@ pub(crate) mod tests {
 
     /// submit-lanes.md#sent-before-refused-build: a job with no record that says whether it ran (a NEAR router job, a Cosmos entry
     /// other than `pay`), its first send's outcome unknown and its resend rejected: its next claim, whose simulation would refuse it or
-    /// which is past its deadline, ends `consumed` with the hash, not built. Control: never sent, `dead`. From a source that does
+    /// which is past its deadline, ends `consumed` with the hash, not built. Never sent, it is `consumed` as unknown as well: no record says whether another sender landed it. From a source that does
     /// not say, past its deadline: `consumed` too, for an earlier process may have sent it.
     #[tokio::test]
     async fn a_sent_job_without_a_read_never_ends_dead_on_its_next_claim() {
@@ -3046,7 +3104,9 @@ pub(crate) mod tests {
             };
             let job = timed_job(if refused { now() + 600 } else { now() - 1 });
             let (states, e) = claimed(&next, job.clone(), false).await;
-            assert_eq!(states, ["dead"], "control, {refused}: {e}");
+            assert_eq!(states, ["consumed"], "never sent, {refused}: {e}");
+            assert!(e.contains(NO_NONCE), "{e}");
+            assert!(e.ends_with("; not sent by this node"), "{e}");
             if !refused {
                 let (states, e) = claimed(&next, job.clone(), true).await;
                 assert_eq!(states, ["consumed"], "undeclared: {e}");
@@ -3077,6 +3137,106 @@ pub(crate) mod tests {
             assert_eq!(builds, u32::from(refused), "the control's alone");
             let row = serde_json::from_value(timed_job(0)).unwrap();
             assert_eq!(pull.sent(&row), Sent::Unsaid, "an ended job's hashes go");
+        }
+    }
+
+    /// NODE-LANE-0009, the deadline ends of a job never sent: the chain's time proves that nobody can land it any more, not that nobody did.
+    /// Where nothing reads its nonce it is unknown, under the text of its deadline; read unused, or no operation at all, `dead`.
+    #[tokio::test]
+    async fn a_deadline_ends_dead_only_where_the_nonce_was_read() {
+        let bound = crate::typed::Bound::Time(9);
+        for (past, no_deadline, why) in [
+            (true, false, guard::EXPIRED),
+            (false, false, guard::SEND_WINDOW_CLOSED),
+            (true, true, guard::SEND_WINDOW_CLOSED),
+        ] {
+            for (consumed, no_reading, unreadable, state) in [
+                (None, false, None, "consumed"),
+                (None, true, None, "consumed"),
+                (Some(false), false, None, "dead"),
+                (None, false, Some("bad payload: no operation"), "dead"),
+            ] {
+                let a = Racy {
+                    reads: Mutex::new([Some(Expiry::NoRead(bound, past, None, None))].into()),
+                    no_deadline,
+                    no_reading,
+                    unreadable,
+                    ..racy(false, consumed, &[], &[TxStatus::Unknown])
+                };
+                let of = format!("{why} {consumed:?} {no_reading} {unreadable:?}");
+                let job = said(timed_job(now() - 1), Some(false));
+                let job = serde_json::from_value(job).unwrap();
+                let (pull, _o) = fake_external_pull(Fake::default()).await;
+                let v = claim_end(&a, &pull, &job, 0, None).await;
+                let (got, e) = match v {
+                    guard::Verdict::Consumed(e) => ("consumed", e.unwrap_or_default()),
+                    guard::Verdict::Dead(e) => ("dead", e),
+                    v => panic!("{of}: {v:?}"),
+                };
+                assert_eq!(got, state, "{of}: {e}");
+                if state == "dead" {
+                    assert!(e.starts_with(why), "{of}: {e}");
+                    continue;
+                }
+                let (starts, ends) = (format!("unknown: {why}"), "; not sent by this node");
+                assert!(e.starts_with(&starts) && e.ends_with(ends), "{of}: {e}");
+                assert!(e.contains(NO_NONCE), "{of}: {e}");
+            }
+        }
+    }
+
+    /// How each of `jobs`, never sent, ends on one claim: its states and its reason.
+    pub(crate) async fn ends_of(a: &dyn ChainAdapter, jobs: [Value; 3]) -> Vec<Ends> {
+        let mut ends = vec![];
+        for job in jobs {
+            ends.push(claimed(a, job, false).await);
+        }
+        ends
+    }
+
+    pub(crate) type Ends = (Vec<String>, String);
+
+    /// NODE-LANE-0009 over every family, of jobs never sent: one that this node's own rule refuses, its nonce read unused; one whose
+    /// bytes decode to no operation; one of another network, or whose contract is not on this one. Only the first two are `dead`. A
+    /// family that has no row does not compile.
+    #[tokio::test]
+    async fn every_family_ends_a_refused_job_by_what_was_read() {
+        use crate::adapters as of;
+        for family in [
+            Family::Evm,
+            Family::Hedera,
+            Family::Sui,
+            Family::Soroban,
+            Family::Cosmos,
+            Family::Ton,
+            Family::Solana,
+            Family::Aptos,
+            Family::Near,
+            Family::Algorand,
+        ] {
+            let ends = match family {
+                Family::Evm => crate::submit::tests::refused_ends().await,
+                Family::Hedera => of::hedera::tests::refused_ends().await,
+                Family::Sui => of::sui::tests::refused_ends().await,
+                Family::Soroban => of::soroban::tests::refused_ends().await,
+                Family::Cosmos => of::cosmos::tests::refused_ends().await,
+                Family::Ton => of::ton::tests::refused_ends().await,
+                Family::Solana => of::solana::tests::refused_ends().await,
+                Family::Aptos => of::aptos::tests::refused_ends().await,
+                Family::Near => of::near::tests::refused_ends().await,
+                Family::Algorand => of::algorand::tests::refused_ends().await,
+            };
+            let want = [
+                ("by policy", "dead"),
+                ("undecodable", "dead"),
+                ("elsewhere", "consumed"),
+            ];
+            assert_eq!(ends.len(), want.len());
+            for ((states, e), (job, state)) in ends.iter().zip(want) {
+                assert_eq!(states, &[state], "{family:?}, {job}: {e}");
+                let unknown = e.starts_with("unknown: ") && e.ends_with("; not sent by this node");
+                assert_eq!(unknown, state == "consumed", "{family:?}, {job}: {e}");
+            }
         }
     }
 
@@ -3345,7 +3505,7 @@ pub(crate) mod tests {
                 true => pull().await,
                 false => (first, o),
             };
-            let a = racy(true, None, &[], &[TxStatus::Unknown]);
+            let a = racy(true, Some(false), &[], &[TxStatus::Unknown]);
             claimed_from(&a, &next, &o).await;
             let row = store.job(own).await.unwrap().unwrap();
             let end = crate::store::State::Dead;
@@ -3576,13 +3736,14 @@ pub(crate) mod tests {
     }
 
     /// A send the network refuses for good after one whose outcome is unknown: the first may have run, so the job with no record is
-    /// `consumed` with its hash. Control: the first send is refused, `dead`.
+    /// `consumed` with its hash. Control: the first send is refused, so the job was not sent: `consumed` too, for no record tells of another
+    /// sender, and with a nonce read unused `dead` (`a_refused_send_ends_the_job`).
     #[tokio::test]
     async fn a_refusal_for_good_after_an_unknown_send_is_never_dead() {
         for (sends, past, end) in [
             (1, true, "consumed"),
             (1, false, "consumed"),
-            (0, false, "dead"),
+            (0, false, "consumed"),
         ] {
             let a = Racy {
                 refused_after: Some(sends),
@@ -3600,6 +3761,7 @@ pub(crate) mod tests {
             let (states, e) = claimed(&a, timed_job(now() + 600), false).await;
             assert_eq!(states, ["signed", end], "past {past}: {e}");
             assert_eq!(e.ends_with("sent 0x0f"), sends == 1, "{e}");
+            assert_eq!(e.ends_with("not sent by this node"), sends == 0, "{e}");
             assert_eq!(e.contains(NO_RECORD), sends == 1, "{e}");
         }
     }
@@ -4325,8 +4487,8 @@ pub(crate) mod tests {
         assert_eq!(states, ["signed", "broadcast", "mined"]);
     }
 
-    /// submit-lanes.md#expiry-deadline: bytes that sign no deadline (a registry write) end `SEND_WINDOW_CLOSED` only while they were
-    /// never handed out; once they were, the kind without a read's rule decides (submit-lanes.md#expiry-family-read, 4).
+    /// submit-lanes.md#expiry-deadline: bytes that sign no deadline end `SEND_WINDOW_CLOSED`, as unknown without a nonce to read, only while
+    /// they were never handed out; once they were, the kind without a read's rule decides (submit-lanes.md#expiry-family-read, 4).
     #[tokio::test]
     async fn a_job_whose_bytes_sign_no_deadline_ends_by_what_was_sent() {
         use crate::typed::Bound;
@@ -4335,14 +4497,14 @@ pub(crate) mod tests {
             (
                 false,
                 slot(0, true),
-                "dead",
-                crate::guard::SEND_WINDOW_CLOSED,
+                "consumed",
+                "unknown: SEND_WINDOW_CLOSED",
             ),
             (
                 false,
                 slot(0, false),
-                "dead",
-                crate::guard::SEND_WINDOW_CLOSED,
+                "consumed",
+                "unknown: SEND_WINDOW_CLOSED",
             ),
             (true, slot(0, true), "dead", crate::guard::EXPIRED),
             (true, slot(1, true), "consumed", "unknown:"),
@@ -5031,7 +5193,8 @@ pub(crate) mod tests {
                 a.submits.load(std::sync::atomic::Ordering::SeqCst),
             )
         };
-        assert_eq!(run(None, 0).await, ("dead".to_string(), false, 1));
+        assert_eq!(run(None, 0).await, ("consumed".to_string(), false, 1));
+        assert_eq!(run(Some(false), 0).await, ("dead".to_string(), false, 1));
         assert_eq!(run(Some(true), 0).await, ("consumed".to_string(), false, 1));
         assert_eq!(run(None, 1).await, ("queued".to_string(), true, 1));
     }

@@ -17,6 +17,7 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
 use crate::abi::IRelayFeeRouter;
+use crate::adapter::NoReading;
 use crate::mark::{self, Mark};
 use crate::metatx::{
     addr, check_mode, native, uint, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER,
@@ -2528,9 +2529,11 @@ fn find(
         .filter(|r| name.is_none_or(|n| r.name == n))
         .collect();
     match hits[..] {
-        [] => bail!(
+        // of another release, maybe: an operation whose nonce this build cannot find
+        [] => Err(NoReading::new(format!(
             "UNKNOWN_ENTRY: {entry:?} (contract {contract:?}, struct {name:?}) is no named entry"
-        ),
+        ))
+        .into()),
         [r] => match (contract, r.contracts) {
             (Some(c), l) => Ok((r, l.iter().find(|x| **x == c).expect("filtered"))),
             (None, [c]) => Ok((r, c)),
@@ -2556,6 +2559,21 @@ pub static SERVICE_ROW: LazyLock<Row> = LazyLock::new(|| Row {
     selector: [0; 4],
     sent: [0; 4],
 });
+
+/// An op that this node refuses by a rule of its own though it reads: with what it says, for the read of its nonce alone.
+#[derive(Debug)]
+pub struct OpRefused {
+    pub why: String,
+    pub op: Box<Op>,
+}
+
+impl std::fmt::Display for OpRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for OpRefused {}
 
 impl Op {
     /// The op's lane, as the node reads its nonce and its event. An op is signed for `domain_of`: its target, or for a service pull
@@ -2613,7 +2631,22 @@ impl Op {
         };
         let entry = text("entry")?.ok_or_else(|| anyhow!("BAD_PAYLOAD: op.entry missing"))?;
         if entry == "mtxPayMeta" {
-            bail!("ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)");
+            let why = "ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)";
+            // it signs the payment that `mtxPay` signs
+            let mut pay = op.clone();
+            pay["entry"] = json!("mtxPay");
+            let op = match Self::parse_with(&pay, fee_recipient, services) {
+                Ok(op) => Box::new(op),
+                Err(e) => {
+                    let e = e.downcast::<OpRefused>();
+                    e.map_err(|_| NoReading::new(why))?.op
+                }
+            };
+            return Err(OpRefused {
+                why: why.into(),
+                op,
+            }
+            .into());
         }
         if text("contract")? == Some("service") {
             return crate::service::op(o, entry, services);
@@ -2739,6 +2772,7 @@ impl Op {
                 }
             );
         }
+        let mut refused = None;
         let inner = match (row.relay_fee(), o.get("call")) {
             (true, Some(c)) => {
                 if args.get("target").is_some() || args.get("callDataHash").is_some() {
@@ -2753,7 +2787,14 @@ impl Op {
                 {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
-                let c = Op::parse_with(c, None, services)?;
+                let c = match Op::parse_with(c, None, services) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let r = e.downcast::<OpRefused>()?;
+                        refused = Some(r.why);
+                        *r.op
+                    }
+                };
                 if c.row.relay_fee() {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
@@ -2798,7 +2839,9 @@ impl Op {
                 .and_then(|v| v.as_fixed_bytes().map(|x| B256::from_slice(x.0)))
                 .ok_or_else(|| anyhow!("BAD_PAYLOAD: no entryRef"))?;
             if entry_ref != id {
-                bail!("PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}");
+                refused = Some(format!(
+                    "PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}"
+                ));
             }
         }
         let (data, to) = match &inner {
@@ -2914,7 +2957,7 @@ impl Op {
             "gov_router" => a.vals.get("target").and_then(|v| v.as_address()),
             _ => None,
         };
-        Ok(Op {
+        let op = Op {
             row,
             to,
             data: data.into(),
@@ -2924,7 +2967,15 @@ impl Op {
             enforced_until,
             gov_target,
             marks,
-        })
+        };
+        match refused {
+            Some(why) => Err(OpRefused {
+                why,
+                op: Box::new(op),
+            }
+            .into()),
+            None => Ok(op),
+        }
     }
 }
 

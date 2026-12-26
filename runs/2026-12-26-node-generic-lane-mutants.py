@@ -331,8 +331,8 @@ MUTANTS = [
     m(
         "unread-claimed-job-dead-after-a-send",
         "adapter.rs",
-        "Ok(None) => match unread_claim(&sent, &why) {",
-        "Ok(None) => match unread_claim(&sent, &why).filter(|_| false) {",
+        "is::<NoOperation>() => match unread_claim(sent, &why) {",
+        "is::<NoOperation>() => match unread_claim(sent, &why).filter(|_| false) {",
         "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
     ),
     m(
@@ -405,8 +405,8 @@ MUTANTS = [
     m(
         "undeclared-source-dead-on-the-generic-lane",
         "adapter.rs",
-        "Ok(None) => match unread_claim(&sent, &why) {",
-        "Ok(None) => match unread_claim(&sent, &why).filter(|_| job.sent.is_some()) {",
+        "is::<NoOperation>() => match unread_claim(sent, &why) {",
+        "is::<NoOperation>() => match unread_claim(sent, &why).filter(|_| job.sent.is_some()) {",
         "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
     ),
     m(
@@ -562,8 +562,8 @@ MUTANTS = [
     m(
         "unsent-expired-job-dead-with-its-nonce-unread",
         "adapter.rs",
-        'Verdict::Hold(format!("{EXPIRY_UNREAD}: {r}: {e:#}"), now() + UNREAD_WAIT)',
-        "{ let _ = e; Verdict::Dead(why) }",
+        'Err(e) => Verdict::Hold(format!("{unread}: {e:#}; {why}"), now() + UNREAD_WAIT),',
+        "Err(_) => { let _ = unread; Verdict::Dead(why) }",
         LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
     ),
     m(
@@ -687,8 +687,8 @@ MUTANTS = [
     m(
         "expired-unreadable-row-without-its-hash",
         "adapter.rs",
-        "    let sent = external_pull.sent(job);\n    match adapter.op_consumed",
-        "    let sent = Sent::row(job);\n    match adapter.op_consumed",
+        "    refused_end(adapter, &external_pull.sent(job), job,",
+        "    let _ = external_pull;\n    refused_end(adapter, &Sent::row(job), job,",
         LANE + "an_expired_own_row_that_was_sent_is_not_dead_without_a_record",
     ),
     m(
@@ -797,11 +797,11 @@ MUTANTS = [
         "cosmos::tests::a_cosmos_content_refusal_ends_by_what_was_sent",
     ),
     m(
-        "sui-missing-account-unread",
+        "sui-missing-account-as-an-unused-lane",
         "adapters/sui.rs",
-        'Some("notExists" | "deleted")) {\n            return Ok(Some(false));',
-        'Some("deleted")) {\n            return Ok(Some(false));',
-        "sui::tests::a_missing_account_is_an_unused_lane",
+        '            let what = format!("no account {} on this network", addr_hex(&op.contract));\n            return Err(NoReading::new(what).into());',
+        "            return Ok(Some(false));",
+        "sui::tests::a_missing_account_is_no_reading",
     ),
     m(
         "sui-object-that-is-no-account-unread",
@@ -1131,8 +1131,8 @@ MUTANTS = [
     m(
         "expired-and-no-nonce-held",
         "adapter.rs",
-        '                Err(e) if e.is::<NoReading>() => {\n                    Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))\n                }\n',
-        "",
+        'Err(e) if e.is::<NoReading>() => {\n            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))',
+        'Err(e) if e.is::<NoReading>() && unread != EXPIRY_UNREAD => {\n            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))',
         LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
     ),
     m(
@@ -1166,36 +1166,36 @@ MUTANTS = [
     m(
         "content-refusal-dead-with-its-nonce-used",
         "adapter.rs",
-        "        Ok(Some(true)) => Verdict::Consumed(None),\n        Ok(Some(false)) if sent != Sent::No",
-        "        Ok(Some(true)) => Verdict::Dead(why),\n        Ok(Some(false)) if sent != Sent::No",
+        "        Ok(Some(true)) => Verdict::Consumed(None),\n        Ok(Some(false)) if *sent == Sent::No",
+        "        Ok(Some(true)) => Verdict::Dead(why),\n        Ok(Some(false)) if *sent == Sent::No",
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
     ),
     m(
         "content-refusal-dead-after-a-send",
         "adapter.rs",
-        "        Ok(Some(false)) if sent != Sent::No =>",
-        "        Ok(Some(false)) if false && sent != Sent::No =>",
+        "        Ok(Some(false)) if *sent == Sent::No =>",
+        "        Ok(Some(false)) if true || *sent == Sent::No =>",
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
     ),
     m(
         "content-refusal-dead-on-an-unread-nonce",
         "adapter.rs",
-        'Err(e) => Verdict::Hold(format!("op_consumed: {e:#}; {why}"), now() + UNREAD_WAIT),',
-        "Err(_) => Verdict::Dead(why),",
+        'Err(e) => Verdict::Hold(format!("{unread}: {e:#}; {why}"), now() + UNREAD_WAIT),',
+        "Err(_) => { let _ = unread; Verdict::Dead(why) }",
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
     ),
     m(
         "content-refusal-dead-without-a-reading",
         "adapter.rs",
-        '            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))\n        }\n        Err(e) => Verdict::Hold(format!("op_consumed',
-        '            Verdict::Dead(why)\n        }\n        Err(e) => Verdict::Hold(format!("op_consumed',
+        '            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))\n        }\n        Err(e) => Verdict::Hold(format!("{unread}',
+        '            Verdict::Dead(why)\n        }\n        Err(e) => Verdict::Hold(format!("{unread}',
         "aptos::tests::a_refused_aptos_job_ends_by_its_nonce",
     ),
     m(
         "near-policy-refusal-reads-no-nonce",
         "adapters/near.rs",
-        "        let Ok(w) = self.work(job) else {\n            let Some(op)",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let Ok(w) = self.work(job) else {\n            let Some(op)",
+        "        let Ok(w) = self.work(job) else {\n            let op",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let Ok(w) = self.work(job) else {\n            let op",
         "near::tests::a_refused_near_job_ends_by_its_nonce",
     ),
     m(
@@ -1208,8 +1208,8 @@ MUTANTS = [
     m(
         "sui-policy-refusal-reads-no-nonce",
         "adapters/sui.rs",
-        "        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {",
+        "        let op = signed_op(job, MetaOp::decode, |op, _| {",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let op = signed_op(job, MetaOp::decode, |op, _| {",
         "sui::tests::a_refused_sui_job_ends_by_its_nonce",
     ),
     m(
@@ -1229,8 +1229,8 @@ MUTANTS = [
     m(
         "cosmos-policy-refusal-reads-no-nonce",
         "adapters/cosmos.rs",
-        "        let Some((contract, query, nonce)) = lane_of(job)? else {\n            return Ok(None);\n        };\n        let q",
-        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let Some((contract, query, nonce)) = lane_of(job)? else {\n            return Ok(None);\n        };\n        let q",
+        "        let Some((contract, query, nonce)) = lane_of(job, &self.chain_id)? else {\n            return Ok(None);\n        };\n        let q",
+        "        if self.unreadable(job, 0).is_some() {\n            return Ok(None);\n        }\n        let Some((contract, query, nonce)) = lane_of(job, &self.chain_id)? else {\n            return Ok(None);\n        };\n        let q",
         "cosmos::tests::a_refused_cosmos_job_ends_by_its_nonce",
     ),
     m(
@@ -1244,21 +1244,21 @@ MUTANTS = [
         "near-router-job-dead-with-nothing-read",
         "adapters/near.rs",
         "return Err(NoReading::new(crate::adapter::REFUND_SPENDS).into());",
-        "return Ok(None);",
+        "return Err(crate::adapter::NoOperation.into());",
         "near::tests::a_refused_router_job_is_never_dead",
     ),
     m(
         "gram-relay-fee-dead-with-nothing-read",
         "adapters/ton.rs",
-        "            return Ok(None);\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(",
-        '            return Ok(None);\n        }\n        if job.op.as_ref().is_some_and(|o| o["kind"] == "relay_fee") {\n            return Ok(None);\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(',
+        "        let read = |b: &[u8]| boc_parse(b).and_then(",
+        '        if job.op.as_ref().is_some_and(|o| o["kind"] == "relay_fee") {\n            return Err(crate::adapter::NoOperation.into());\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(',
         "ton::tests::a_refused_gram_relay_fee_is_never_dead",
     ),
     m(
         "hedera-policy-refusal-reads-no-nonce",
         "adapters/hedera.rs",
-        "        let w = w.or_else(|e| e.downcast::<PolicyRefused>().map(|p| *p.work));\n",
-        "",
+        "Err(e) => *e.downcast::<PolicyRefused>().map_err(|_| NoOperation)?.work,",
+        "Err(_) => return Err(NoOperation.into()),",
         "hedera::tests::a_refused_hedera_job_ends_by_its_nonce",
     ),
     m(
@@ -1299,8 +1299,8 @@ MUTANTS = [
     m(
         "gram-nonce-of-another-network",
         "adapters/ton.rs",
-        "(m.network != self.global_id).then_some",
-        "false.then_some",
+        "let here = m.network == self.global_id && m.op == 1;",
+        "let here = m.op == 1;",
         "ton::tests::a_refused_gram_job_ends_by_its_nonce",
     ),
     m(
@@ -1338,6 +1338,140 @@ MUTANTS = [
         COUNT,
         COUNT_LEASE,
         LANE + "an_own_row_put_back_unsigned_was_not_sent",
+    ),
+    m(
+        "refused-job-of-no-reading-dead",
+        "adapter.rs",
+        'Ok(None) => Verdict::Consumed(Some(sent.unknown(&format!("{why}; {NO_NONCE}")))),',
+        "Ok(None) => Verdict::Dead(why),",
+        LANE + "a_content_refusal_ends_by_what_was_sent",
+    ),
+    m(
+        "refused-simulation-of-no-reading-dead",
+        "adapter.rs",
+        "if matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>",
+        "if false && matches!(no_reading(adapter.op_consumed(job).await), Ok(None)) =>",
+        LANE + "a_sent_job_without_a_read_never_ends_dead_on_its_next_claim",
+    ),
+    m(
+        "deadline-of-no-reading-dead",
+        "adapter.rs",
+        "(None, Ok(None)) => match read {",
+        "(None, Ok(None)) if false => match read {",
+        LANE + "a_deadline_ends_dead_only_where_the_nonce_was_read",
+    ),
+    m(
+        "deadline-of-no-reading-by-the-wrong-end",
+        "adapter.rs",
+        "(true, true) => guard::EXPIRED.to_string(),",
+        "(false, true) => guard::EXPIRED.to_string(),",
+        LANE + "a_deadline_ends_dead_only_where_the_nonce_was_read",
+    ),
+    m(
+        "undecodable-family-job-as-no-reading",
+        "adapter.rs",
+        ".and_then(|b| decode(&b).ok()).ok_or(NoOperation)?;",
+        '.and_then(|b| decode(&b).ok()).ok_or_else(|| NoReading::new("undecodable"))?;',
+        LANE + "every_family_ends_a_refused_job_by_what_was_read",
+    ),
+    m(
+        "cosmos-nonce-of-another-network",
+        "adapters/cosmos.rs",
+        'if p["network"] != chain_id {',
+        'if false && p["network"] != chain_id {',
+        "cosmos::tests::a_refused_cosmos_job_ends_by_its_nonce",
+    ),
+    m(
+        "cosmos-nonce-by-the-unsigned-op-kind",
+        "adapters/cosmos.rs",
+        "let p = job.op.as_ref().and_then(|op| payload_of(op).ok());",
+        'let p = job.op.as_ref().filter(|o| o["op_kind"] == "pay").and_then(|op| payload_of(op).ok());',
+        "cosmos::tests::a_refused_cosmos_job_ends_by_its_nonce",
+    ),
+    m(
+        "gram-nonce-by-the-unsigned-op-kind",
+        "adapters/ton.rs",
+        "        let read = |b: &[u8]| boc_parse(b).and_then(",
+        '        if job.op.as_ref().is_none_or(|o| o["op_kind"] != "pay") {\n            return Ok(None);\n        }\n        let read = |b: &[u8]| boc_parse(b).and_then(',
+        "ton::tests::op_consumed_reads_the_lane_nonce_for_pay_only",
+    ),
+    m(
+        "gram-nonce-of-another-op",
+        "adapters/ton.rs",
+        "let here = m.network == self.global_id && m.op == 1;",
+        "let here = m.network == self.global_id;",
+        "ton::tests::a_refused_gram_job_ends_by_its_nonce",
+    ),
+    m(
+        "soroban-unlisted-contract-reads-no-nonce",
+        "adapters/soroban.rs",
+        "        let (a, c) = (call.args.as_slice(), &call.contract_address);\n        if f.class",
+        "        if !listed(&call, f, &self.relay_fee) {\n            return Ok(None);\n        }\n        let (a, c) = (call.args.as_slice(), &call.contract_address);\n        if f.class",
+        "soroban::tests::a_refused_soroban_job_ends_by_its_nonce",
+    ),
+    m(
+        "soroban-op-kind-reads-no-nonce",
+        "adapters/soroban.rs",
+        "job.op.as_ref().map(|op| ua_call(&known_fields(op)))",
+        "job.op.as_ref().map(ua_call)",
+        "soroban::tests::a_refused_soroban_job_ends_by_its_nonce",
+    ),
+    m(
+        "soroban-unknown-function-as-no-operation",
+        "adapters/soroban.rs",
+        "ua_call(&known_fields(op)).is_err() && !unknown_function(op)",
+        "ua_call(&known_fields(op)).is_err()",
+        "soroban::tests::a_refused_soroban_job_ends_by_its_nonce",
+    ),
+    m(
+        "soroban-host-nonce-past-its-ledger-unused",
+        "adapters/soroban.rs",
+        "if at > u64::from(c.signature_expiration_ledger) {",
+        "if false && at > u64::from(c.signature_expiration_ledger) {",
+        "soroban::tests::a_refused_signed_op_ends_by_the_hosts_nonce",
+    ),
+    m(
+        "soroban-contract-of-another-network-unused",
+        "adapters/soroban.rs",
+        "if there.is_none() {",
+        "if false && there.is_none() {",
+        "soroban::tests::a_refused_signed_op_ends_by_the_hosts_nonce",
+    ),
+    m(
+        "hedera-unknown-entry-as-no-operation",
+        "adapters/hedera.rs",
+        "            Err(e) if e.is::<NoReading>() => return Err(e),\n",
+        "",
+        "hedera::tests::a_hedera_entry_of_another_release_is_no_reading",
+    ),
+    m(
+        "hedera-job-of-many-orders-as-no-operation",
+        "adapters/hedera.rs",
+        "match crate::mark::of_many(&w.data) {",
+        "match false && crate::mark::of_many(&w.data) {",
+        "hedera::tests::a_hedera_job_answers_by_its_own_mark",
+    ),
+    m(
+        "default-verdict-asks-again-for-no-operation",
+        "adapter.rs",
+        "match recorded(self.op_consumed(job).await) {",
+        "match self.op_consumed(job).await {",
+        "soroban::tests::a_refused_registry_write_is_dead_at_once",
+    ),
+    m(
+        "gram-endpoint-failure-as-no-reading",
+        "adapters/ton.rs",
+        """                json!({"address": addr.raw(), "method": method, "stack": stack}),
+            )
+            .await?;""",
+        """                json!({"address": addr.raw(), "method": method, "stack": stack}),
+            )
+            .await
+            .map_err(|e| match e.is::<HttpStatus>() {
+                true => NoReading::new(format!("{e:#}")).into(),
+                false => e,
+            })?;""",
+        "ton::tests::a_status_of_the_endpoint_is_a_failed_read",
     ),
 ]
 

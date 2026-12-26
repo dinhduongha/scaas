@@ -21,7 +21,10 @@ use serde_json::{json, Value};
 
 use super::evm::EvmAdapter;
 use crate::abi::decode_revert;
-use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    Built, ChainAdapter, Expiry, Family, Head, Lane, NoOperation, NoReading, Rejected, Signed,
+    TxStatus,
+};
 use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
@@ -208,11 +211,17 @@ impl ChainAdapter for HederaAdapter {
 
     /// R80: meta-tx ⇒ `mtxNonce(from, batch)` (both structs share the lane); job `call` ⇒ không biết.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let w = work_from_job(job, self.inner.fee_recipient);
-        let w = w.or_else(|e| e.downcast::<PolicyRefused>().map(|p| *p.work));
-        let Some(w) = w.ok().filter(|w| !w.marks().is_empty()) else {
-            return Ok(None);
+        let w = match work_from_job(job, self.inner.fee_recipient) {
+            Ok(w) => w,
+            Err(e) if e.is::<NoReading>() => return Err(e),
+            Err(e) => *e.downcast::<PolicyRefused>().map_err(|_| NoOperation)?.work,
         };
+        if w.marks().is_empty() {
+            return match crate::mark::of_many(&w.data) {
+                true => Ok(None),
+                false => Err(NoOperation.into()),
+            };
+        }
         // scaas-rpc T14b (F3): a verdict rests on endpoint 0 only; any failover answer behind it is unread
         let chain = self.inner.lane(0)?;
         let mark = chain.failover_answers();
@@ -389,7 +398,7 @@ impl ChainAdapter for HederaAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use alloy::primitives::B256;
     use alloy::rpc::types::{Block, Log, TransactionReceipt};
@@ -1147,8 +1156,7 @@ mod tests {
     /// too. It is never `dead` and never back in the queue: another relayer may have landed the same call.
     #[tokio::test]
     async fn an_unreadable_hedera_job_in_flight_waits_for_its_slot() {
-        let mut payload = job(now() + 600);
-        payload["kind"] = json!("of a later release");
+        let payload = undecodable();
         // the state, then what its reason says
         let unknown = |why| Some(("consumed", why));
         for (name, moves, count, lands, own, want, fills) in [
@@ -1248,8 +1256,7 @@ mod tests {
             (true, Some(false), "dead", ""),
             (true, None, "consumed", "unknown: not known whether"),
         ] {
-            let mut j = job(now() + 600);
-            j["kind"] = json!("of a later release");
+            let mut j = undecodable();
             if let Some(sent) = sent {
                 j["sent"] = json!(sent);
             }
@@ -1266,16 +1273,51 @@ mod tests {
         }
     }
 
-    /// NODE-LANE-0009: a payee-fee field refuses the job, whose subject's nonce is read first.
+    /// A struct job whose nonce is no number.
+    fn undecodable() -> Value {
+        let mut j = job(now() + 600);
+        j["m"]["batch"] = json!("of a later release");
+        j
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`. A job says no network: its token has no code here.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let mut later = job(now() + 600);
+        later["kind"] = json!("of a later release");
+        let mut ends = vec![];
+        for (j, no_nonce) in [
+            (later.clone(), false),
+            (undecodable(), false),
+            (later, true),
+        ] {
+            let net = Net {
+                balance: "0x1",
+                no_nonce,
+                ..Default::default()
+            };
+            let (states, s) = step_with(net, j).await;
+            ends.push((states, last_error(&s)));
+        }
+        ends
+    }
+
+    /// NODE-LANE-0009: a payee-fee field, or a kind of a later release, refuses the job, whose subject's nonce is read first.
     #[tokio::test]
     async fn a_refused_hedera_job_ends_by_its_nonce() {
-        for (undeclared, nonce, state, why) in [
-            (false, 1, "consumed", "unknown"),
-            (false, 0, "dead", "PAYEE_FEE_REFUSED"),
-            (true, 0, "consumed", "unknown: not known whether"),
-        ] {
+        let refused = [
+            ("payee_fee", "1", "PAYEE_FEE_REFUSED"),
+            ("kind", "of a later release", "unknown job kind"),
+        ];
+        let rows = refused.iter().flat_map(|r| {
+            [
+                (r, false, 1, "consumed", "unknown"),
+                (r, false, 0, "dead", ""),
+                (r, true, 0, "consumed", "unknown: not known whether"),
+            ]
+        });
+        for ((field, value, refusal), undeclared, nonce, state, why) in rows {
             let mut j = job(now() + 600);
-            j["payee_fee"] = json!("1");
+            j[*field] = json!(value);
             let net = Net {
                 balance: "0x1",
                 mtx_nonce: nonce,
@@ -1286,7 +1328,7 @@ mod tests {
             let e = last_error(&s);
             assert_eq!(states, [state], "{undeclared} {nonce}: {e}");
             assert!(e.starts_with(why), "{e}");
-            assert_eq!(e.contains("PAYEE_FEE_REFUSED"), nonce == 0, "{e}");
+            assert_eq!(e.contains(refusal), nonce == 0, "{e}");
             assert!(s.lock().unwrap().sent.is_empty());
         }
     }
@@ -1469,8 +1511,7 @@ mod tests {
     /// payload the node cannot read, may have landed: `consumed` "unknown", never `dead`.
     #[tokio::test]
     async fn a_used_hedera_slot_is_judged_by_the_subject_nonce() {
-        let mut unreadable = job(now() + 600);
-        unreadable["kind"] = json!("of a later release");
+        let unreadable = undecodable();
         for until in [now() - 600, now() + 600] {
             for (name, payload, count, nonce, want) in [
                 ("behind", job(until), 6, 0, None),
@@ -1948,8 +1989,8 @@ mod tests {
         assert_eq!(a.op_consumed(&job).await.unwrap(), Some(true), "control");
     }
 
-    /// A job without an envelope answers by its own mark, here the account's owner nonce, at both reads; a call that names none has no
-    /// read.
+    /// A job without an envelope answers by its own mark, here the account's owner nonce, at both reads; a call that names none is no
+    /// operation, and an operator's job of many orders has no reading.
     #[tokio::test]
     async fn a_hedera_job_answers_by_its_own_mark() {
         let until = (now() + 600).to_string();
@@ -1960,10 +2001,14 @@ mod tests {
         let deploy = json!({"id": 7, "kind": "call", "op": {"entry": "deploy", "token": at, "validUntil": until,
             "args": {"firstKey": {"kind": 0, "x": z, "y": z, "rpIdHash": z, "originHash": z},
                 "guardian": format!("{:#x}", Address::ZERO)}}});
+        let settle = crate::abi::ISCaaSDex::mtxSettleCall { s: vec![] };
+        let settle = alloy::sol_types::SolCall::abi_encode(&settle);
+        let many = crate::submit::tests::call_job(7, DEX, settle);
         for (j, nonce, want) in [
             (&owner, 1, Some(true)),
             (&owner, 0, Some(false)),
             (&deploy, 1, None),
+            (&many, 1, None),
         ] {
             let (a, _, _) = adapter(Net {
                 balance: "0x1",
@@ -1971,12 +2016,35 @@ mod tests {
                 ..Default::default()
             })
             .await;
+            let harmless = j == &deploy;
             let j: Job = serde_json::from_value(j.clone()).unwrap();
-            assert_eq!(a.op_consumed(&j).await.unwrap(), want);
+            let read = a.op_consumed(&j).await;
+            let none = read.as_ref().is_err_and(|e| e.is::<NoOperation>());
+            assert_eq!(none, harmless);
+            assert_eq!(read.ok().flatten(), want);
             let read = a.expiry(&j, 0).await.unwrap();
             assert_eq!(matches!(read, Expiry::Spent), want == Some(true));
             assert_eq!(matches!(read, Expiry::Unspent(..)), want == Some(false));
         }
+    }
+
+    /// An entry of another release is an operation whose nonce this build cannot find: no reading, so `consumed` as unknown.
+    #[tokio::test]
+    async fn a_hedera_entry_of_another_release_is_no_reading() {
+        let mut j = open_job(now() + 600);
+        j["op"]["entry"] = json!("ofALaterRelease");
+        let net = Net {
+            balance: "0x1",
+            ..Default::default()
+        };
+        let (states, s) = step_with(net, j).await;
+        let e = last_error(&s);
+        assert_eq!(states, ["consumed"], "{e}");
+        assert!(
+            e.starts_with("unknown: ") && e.contains("UNKNOWN_ENTRY"),
+            "{e}"
+        );
+        assert!(e.ends_with("; not sent by this node"), "{e}");
     }
 
     /// F3: the lane sequence is endpoint 0's only. Control: endpoint 0 up answers 7.

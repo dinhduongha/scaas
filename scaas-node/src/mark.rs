@@ -431,7 +431,8 @@ const REGISTRY: &str =
     "the registry refuses a second one, or it changes nothing: the state it asks for is there";
 const ANYONE: &str = "carries no signature: anyone may send it, and a second one changes nothing";
 
-/// The entries without a one-shot mark, each with why a `dead` of it misleads nobody into signing twice.
+/// The entries without a one-shot mark, each with the reason. A `dead` of one misleads nobody into signing twice, but of [`MANY`]:
+/// [`of_many`] ends those as unknown.
 pub const NO_MARK: &[(&str, &str)] = &[
     ("mtxSettle", MANY),
     ("mtxExchange", MANY),
@@ -467,6 +468,16 @@ pub const NO_MARK: &[(&str, &str)] = &[
     ("storeMessage", ANYONE),
     ("addVaultWraps", ANYONE),
 ];
+
+/// Whether `data` calls an operator's job of many orders: no mark says how it ended, and landing it twice is not harmless, so it has no
+/// reading (NODE-LANE-0009).
+pub fn of_many(data: &[u8]) -> bool {
+    let named = |entry: &str| NO_MARK.iter().any(|n| n.0 == entry && n.1 == MANY);
+    data.get(..4).is_some_and(|sel| {
+        let mut rows = crate::typed::rows().iter();
+        rows.any(|r| r.selector[..] == *sel && named(r.entry))
+    })
+}
 
 #[cfg(test)]
 mod tests {

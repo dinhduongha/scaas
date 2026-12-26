@@ -429,22 +429,22 @@ MUTANTS = [
     m(
         "hedera-job-without-a-lane-not-asked",
         "adapters/hedera.rs",
-        "w.ok().filter(|w| !w.marks().is_empty())",
-        "w.ok().filter(|w| w.meta.is_some())",
+        "        if w.marks().is_empty() {",
+        "        if w.meta.is_none() {",
         "adapters::hedera::tests::a_hedera_job_answers_by_its_own_mark",
     ),
     m(
         "undeclared-refusal-dead",
         "submit.rs",
-        "match sent != SentBefore::No && !over",
-        "match matches!(sent, SentBefore::Yes(_)) && !over",
+        "let open = sent != SentBefore::No && !over",
+        "let open = matches!(sent, SentBefore::Yes(_)) && !over",
         LN + "a_refused_job_that_may_have_been_sent_is_never_dead",
     ),
     m(
         "sent-job-refused-dead",
         "submit.rs",
-        "match sent != SentBefore::No && !over",
-        "match sent == SentBefore::Unsaid && !over",
+        "let open = sent != SentBefore::No && !over",
+        "let open = sent == SentBefore::Unsaid && !over",
         LN + "a_refused_job_that_may_have_been_sent_is_never_dead",
     ),
     m(
@@ -457,8 +457,8 @@ MUTANTS = [
     m(
         "evm-policy-refusal-as-unreadable",
         "submit.rs",
-        "if let Ok(p) = e.downcast::<PolicyRefused>() {",
-        "if let Some(p) = e.downcast::<PolicyRefused>().ok().filter(|_| false) {",
+        "                    let e = match e.downcast::<PolicyRefused>() {\n                        Ok(p) => {",
+        "                    let e = match e.downcast::<PolicyRefused>() {\n                        Ok(p) if true => anyhow::Error::from(p),\n                        Ok(p) => {",
         "submit::tests::a_refused_evm_job_ends_by_its_nonce",
     ),
     m(
@@ -492,8 +492,8 @@ MUTANTS = [
     m(
         "evm-fee-field-reads-no-nonce",
         "submit.rs",
-        "        Ok(w) => PolicyRefused::new(fee, w).into(),",
-        "        Ok(_) => fee,",
+        "        Ok(w) => PolicyRefused::new(why, w).into(),",
+        "        Ok(_) => why,",
         "submit::tests::a_refused_evm_job_ends_by_its_nonce",
     ),
     m(
@@ -523,6 +523,55 @@ MUTANTS = [
         "_ if sent != Sent::No => {",
         "_ if false && sent != Sent::No => {",
         "adapter::tests::an_expired_own_row_that_was_sent_is_not_dead_without_a_record",
+    ),
+    m(
+        "evm-unknown-kind-reads-no-nonce",
+        "submit.rs",
+        'job.kind.as_deref() == Some("ua_metatx") || !known_kind(job) {',
+        'job.kind.as_deref() == Some("ua_metatx") {',
+        "submit::tests::a_refused_evm_job_ends_by_its_nonce",
+    ),
+    m(
+        "evm-job-of-many-orders-dead",
+        "submit.rs",
+        "match (crate::mark::of_many(&w.data), open) {",
+        "match (false && crate::mark::of_many(&w.data), open) {",
+        "submit::tests::an_operation_without_a_nonce_is_never_dead",
+    ),
+    m(
+        "evm-harmless-call-as-no-reading",
+        "submit.rs",
+        "match (crate::mark::of_many(&w.data), open) {",
+        "match (w.marks().is_empty(), open) {",
+        "submit::tests::an_operation_without_a_nonce_is_never_dead",
+    ),
+    m(
+        "evm-unknown-entry-dead",
+        "submit.rs",
+        "None if e.is::<NoReading>() =>",
+        "None if false && e.is::<NoReading>() =>",
+        "submit::tests::an_operation_without_a_nonce_is_never_dead",
+    ),
+    m(
+        "evm-pay-meta-mismatch-reads-no-nonce",
+        "submit.rs",
+        "Some(why) => Err(PolicyRefused::new(why, w).into()),",
+        "Some(why) => anyhow::bail!(why),",
+        "submit::tests::a_refused_evm_job_ends_by_its_nonce",
+    ),
+    m(
+        "evm-retired-entry-reads-no-nonce",
+        "typed.rs",
+        "            let mut pay = op.clone();\n",
+        "            if op.is_object() {\n                bail!(why);\n            }\n            let mut pay = op.clone();\n",
+        "submit::tests::a_refused_evm_job_ends_by_its_nonce",
+    ),
+    m(
+        "uncacheable-key-dead-with-its-nonce-used",
+        "guard.rs",
+        "    match consumed(chain, w).await {\n        Ok(Some(used)) => return landed(w, used),\n        Ok(None) => {}",
+        '    if reason.starts_with("UAKeyCache") {\n        return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));\n    }\n    match consumed(chain, w).await {\n        Ok(Some(used)) => return landed(w, used),\n        Ok(None) => {}',
+        "submit::tests::an_uncacheable_key_ends_by_the_nonce",
     ),
 ]
 

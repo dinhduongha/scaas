@@ -21,7 +21,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed, TxStatus,
+    recorded, Built, ChainAdapter, Expiry, Family, Head, Lane, NoOperation, NoReading, Rejected,
+    Signed, TxStatus,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -85,16 +86,15 @@ pub fn account_address(prefix: &str, pk33: &[u8]) -> String {
     bech32(prefix, &Ripemd160::digest(Sha256::digest(pk33)))
 }
 
-/// The lane a `pay` job spends: the token, its `QueryMsg::Nonce` and the op's nonce; `None`: another op, whose replay guard this
-/// is not.
-fn lane_of(job: &Job) -> Result<Option<(String, Value, u64)>> {
-    let Some(op) = job.op.as_ref().filter(|o| o["op_kind"] == "pay") else {
-        return Ok(None);
-    };
+/// The lane that the payload spends: the token, its `QueryMsg::Nonce` and the op's nonce; `None`: another op than `pay`, whose replay
+/// guard this is not. The signed op decides, never the job's `op_kind`.
+fn lane_of(job: &Job, chain_id: &str) -> Result<Option<(String, Value, u64)>> {
+    let p = job.op.as_ref().and_then(|op| payload_of(op).ok());
+    let (_, p) = p.filter(|p| p.1["op"].is_string()).ok_or(NoOperation)?;
+    if p["network"] != chain_id {
+        return Err(NoReading::new("its payload is of another chain").into());
+    }
     // of a job this node refuses as well, so nothing of it was checked: the contract goes into the gateway's path
-    let Ok((_, p)) = payload_of(op) else {
-        return Ok(None);
-    };
     let contract = p["contract"].as_str();
     let contract = contract.filter(|c| c.bytes().all(|b| b.is_ascii_alphanumeric()));
     let (Some(nonce), Some(contract)) = (p["nonce"].as_u64(), contract) else {
@@ -1170,7 +1170,7 @@ impl ChainAdapter for CosmosAdapter {
     /// R80: `pay` ⇒ `QueryMsg::Nonce {owner, lane}` (`NONCES[(from, lane)]` của token) so với nonce đã ký. Token =
     /// `payload.contract` (một job relay-fee gửi tới router, không phải token).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some((contract, query, nonce)) = lane_of(job)? else {
+        let Some((contract, query, nonce)) = lane_of(job, &self.chain_id)? else {
             return Ok(None);
         };
         let q = base64::engine::general_purpose::URL_SAFE.encode(query.to_string());
@@ -1205,7 +1205,8 @@ impl ChainAdapter for CosmosAdapter {
     async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
         let until = self.job_valid_until(job);
         let (height, t) = self.head_at().await?;
-        let Some((contract, query, nonce)) = lane_of(job)? else {
+        let lane_read = recorded(lane_of(job, &self.chain_id))?;
+        let Some((contract, query, nonce)) = lane_read else {
             let key = self.lanes.get(lane);
             let key = key.ok_or_else(|| anyhow!("no lane {lane}"))?;
             let mut q = vec![];
@@ -1466,7 +1467,7 @@ impl ChainAdapter for CosmosAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
 
@@ -2500,11 +2501,9 @@ mod tests {
 
     /// A plain pay of 10 to an account (no executor needed), nonce 0.
     fn plain_pay() -> Job {
-        let mut o = job(
-            "x",
-            &token(),
-            &pay_payload(&[1; 32], &[2; 32], 0, "", &bech32("wasm", &[0x44; 20]), 10),
-        );
+        let mut p = pay_payload(&[1; 32], &[2; 32], 0, "", &bech32("wasm", &[0x44; 20]), 10);
+        p["network"] = json!("c-1"); // `adapter_rpc`'s
+        let mut o = job("x", &token(), &p);
         o.as_object_mut().unwrap().remove("kind");
         o["op_kind"] = json!("pay");
         Job {
@@ -2892,8 +2891,10 @@ mod tests {
             );
         }
         assert!(read("", json!("77"), 0, &pay).await.is_err(), "no time");
+        // the signed op decides, not the job's own `op_kind`
         let mut other = plain_pay();
-        other.op.as_mut().unwrap()["op_kind"] = json!("relay_fee");
+        let signed = of_another(json!({"op": other.op}), "op", json!("relay_fee"));
+        other.op = Some(signed["op"].clone());
         for next in [0, 300] {
             let r = read(past, json!("77"), next, &other).await.unwrap();
             assert_eq!(r, Expiry::NoRead(until, true, Some(next), None));
@@ -2981,7 +2982,7 @@ mod tests {
         p["contract"] = json!("../../../cosmos/auth/v1beta1/accounts/x");
         job["op"]["payload"] = json!(alloy::hex::encode(p.to_string()));
         job["op"]["kind"] = json!("of a later release");
-        crate::adapter::tests::ends_by_content(&a, &job, "unknown op.kind").await;
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
@@ -2992,6 +2993,26 @@ mod tests {
         (p["nonce"], p["valid_until"]) = (json!(nonce), json!(until));
         op["payload"] = json!(alloy::hex::encode(p.to_string()));
         json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (url, _) = gateway(None).await;
+        let a = adapter_on(&[&url]);
+        let mut job = nonce_pay(1, 2_000_000_000);
+        job["op"]["kind"] = json!("of a later release");
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let elsewhere = of_another(nonce_pay(0, 2_000_000_000), "network", json!("other-1"));
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+    }
+
+    /// `job` with `field` of its signed payload as `v`.
+    fn of_another(mut job: Value, field: &str, v: Value) -> Value {
+        let mut p = payload_of(&job["op"]).unwrap().1;
+        p[field] = v;
+        job["op"]["payload"] = json!(alloy::hex::encode(p.to_string()));
+        job
     }
 
     /// NODE-LANE-0009: a `MetaOp` that reads, refused for another release's kind or for signing no deadline: its nonce is read first.
@@ -3008,6 +3029,21 @@ mod tests {
         crate::adapter::tests::ends_by_its_nonce(&a, &down, &kind, "unknown op.kind").await;
         crate::adapter::tests::ends_by_its_nonce(&a, &down, &unsigned, "signs no valid_until")
             .await;
+        // the signed op decides, never the job's `op_kind`; another network, another op and another contract's text have no reading here
+        let renamed = |n| {
+            let mut job = kind(n);
+            job["op"]["op_kind"] = json!("revoke");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &renamed, "unknown op.kind").await;
+        for (field, v) in [
+            ("network", json!("other-1")),
+            ("op", json!("revoke")),
+            ("contract", json!("no/address")),
+        ] {
+            let job = of_another(kind(0), field, v);
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
     }
 
     /// Row N8: a fee bound to another lane of this node is that lane's to send, not a payload this build cannot read. Control: bound to a

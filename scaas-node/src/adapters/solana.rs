@@ -1783,14 +1783,11 @@ impl ChainAdapter for SolanaAdapter {
     /// R80: `pay` ⇒ `LanePda.next` (8 byte sau discriminator; chưa tạo hoặc đã dọn = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         // the lane is an account of this program, under the payer's own Account only
-        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+        let op = signed_op(job, MetaOp::decode, |op, _| {
             let here =
                 op.network == self.network && account_of(&self.program, &op.from) == op.contract;
             (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and program")
-        })?
-        else {
-            return Ok(None);
-        };
+        })?;
         let pda = find_pda(&[b"lane", &op.contract, &op.lane], &self.program).0;
         let lane = self.account_data(&pda, "confirmed").await?;
         Ok(Some(self.lane_next(&pda, lane)? > op.nonce))
@@ -2100,7 +2097,7 @@ impl SolanaAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::typed::Bound;
     use proptest::prelude::*;
@@ -3850,14 +3847,12 @@ mod tests {
         json!({"lamports": 890_880, "owner": b58(&owner), "data": [data, "base64"]})
     }
 
-    /// NODE-LANE-0009: a pay that reads, refused for another token in the job: its lane is read first. One of another network, or on another
-    /// program's Account, has no reading here.
-    #[tokio::test]
-    async fn a_refused_solana_job_ends_by_its_nonce() {
+    /// An endpoint whose lane, whatever its address, is at `next`.
+    async fn lane_at(next: u8) -> String {
         let mut lane = [0u8; 16];
-        lane[8] = 1;
+        lane[8] = next;
         let lane = funded(key(PROGRAM).unwrap(), &lane);
-        let url = crate::adapters::stub(move |_, b| {
+        crate::adapters::stub(move |_, b| {
             let r = match b["method"].as_str().unwrap() {
                 "getGenesisHash" => json!(NETWORK),
                 "getAccountInfo" => json!({"context": {"slot": 9}, "value": lane}),
@@ -3865,16 +3860,43 @@ mod tests {
             };
             (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
         })
-        .await;
-        let (a, down) = (adapter_on(&[&url]), adapter_on(&[DOWN]));
-        let pay = |op: MetaOp| {
-            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
-            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
-            job
+        .await
+    }
+
+    /// [`pay_job`] with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+        job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+        job
+    }
+
+    fn base() -> MetaOp {
+        MetaOp::decode(&alloy::hex::decode(PAYLOAD.trim()).unwrap()).unwrap()
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let a = adapter_on(&[&lane_at(0).await]);
+        let mut job = pay_of(MetaOp { nonce: 0, ..base() });
+        job["op"]["extra"]["asset"] = json!(b58(&[9; 32]));
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let elsewhere = MetaOp {
+            nonce: 0,
+            network: [9; 32],
+            ..base()
         };
-        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD.trim()).unwrap()).unwrap();
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere)]).await
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another token in the job: its lane is read first. One of another network, or on another
+    /// program's Account, has no reading here.
+    #[tokio::test]
+    async fn a_refused_solana_job_ends_by_its_nonce() {
+        let url = lane_at(1).await;
+        let (a, down) = (adapter_on(&[&url]), adapter_on(&[DOWN]));
         let job = |nonce| {
-            let mut job = pay(MetaOp { nonce, ..base() });
+            let mut job = pay_of(MetaOp { nonce, ..base() });
             job["op"]["extra"]["asset"] = json!(b58(&[9; 32]));
             job
         };
@@ -3891,7 +3913,7 @@ mod tests {
                 ..base()
             },
         ] {
-            crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
+            crate::adapter::tests::ends_without_a_reading(&a, &pay_of(other)).await;
         }
     }
 

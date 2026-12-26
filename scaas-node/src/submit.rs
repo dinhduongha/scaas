@@ -446,6 +446,16 @@ impl std::fmt::Display for PolicyRefused {
 
 impl std::error::Error for PolicyRefused {}
 
+/// How a job ends that gives no `Work`: `dead` where it says no operation and was never sent, unknown where it is an operation whose nonce
+/// this build cannot find ([`NoReading`]).
+fn unread_work(sent: &SentBefore, e: &anyhow::Error, why: String) -> (&'static str, String) {
+    match crate::adapter::unread_claim(sent, &why) {
+        Some(e) => ("consumed", e),
+        None if e.is::<NoReading>() => ("consumed", sent.unknown(&why)),
+        None => ("dead", why),
+    }
+}
+
 /// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-0010 (R84): the unbound `relayer` /
 /// `feeRecipient` are normalized here (`fee_recipient` = `[[chains]] fee_recipient`), never relayed as the job carries them.
 /// The dedup key is the typed digest of what is built here (`guard::fill_digest`), never the job's `digest` field.
@@ -453,35 +463,39 @@ pub fn work_from_job(job: &Job, fee_recipient: Option<Address>) -> Result<Work> 
     work_from_job_with(job, fee_recipient, &crate::service::Types::default())
 }
 
-/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-0025) is built only here.
+/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-0025) is built only here. A job
+/// refused for its shape is read all the same: [`PolicyRefused`] where it says an operation.
 pub fn work_from_job_with(
     job: &Job,
     fee_recipient: Option<Address>,
     services: &crate::service::Types,
 ) -> Result<Work> {
-    let Err(fee) = refuse_payee_fee_fields(job) else {
+    let Err(why) = refuse_shape(job) else {
         return job_work(job, fee_recipient, services);
     };
     Err(match job_work(job, fee_recipient, services) {
-        Ok(w) => PolicyRefused::new(fee, w).into(),
+        Ok(w) => PolicyRefused::new(why, w).into(),
         Err(e) => match e.downcast::<PolicyRefused>() {
-            Ok(p) => PolicyRefused::new(fee, *p.work).into(),
-            Err(_) => fee,
+            Ok(p) => PolicyRefused::new(why, *p.work).into(),
+            Err(e) if e.is::<NoReading>() => NoReading::new(why).into(),
+            Err(_) => why,
         },
     })
 }
 
-fn job_work(
-    job: &Job,
-    fee_recipient: Option<Address>,
-    services: &crate::service::Types,
-) -> Result<Work> {
-    // T17 (one job-kind rule): an EVM job is `metatx`, `ua_metatx` or `call`; any other kind is refused, never guessed.
-    if let Some(k) = job
-        .kind
-        .as_deref()
-        .filter(|k| !matches!(*k, "metatx" | "ua_metatx" | "call"))
-    {
+/// T17 (one job-kind rule): an EVM job is `metatx`, `ua_metatx` or `call`; any other kind is refused, never guessed.
+fn known_kind(job: &Job) -> bool {
+    matches!(
+        job.kind.as_deref(),
+        None | Some("metatx" | "ua_metatx" | "call")
+    )
+}
+
+/// What this node refuses a job for whatever its op or struct says.
+fn refuse_shape(job: &Job) -> Result<()> {
+    refuse_payee_fee_fields(job)?;
+    if !known_kind(job) {
+        let k = job.kind.as_deref().unwrap_or_default();
         anyhow::bail!("unknown job kind {k:?} (metatx | ua_metatx | call)");
     }
     if job.call.is_some() || job.calldata.is_some() || job.data.is_some() {
@@ -497,10 +511,30 @@ fn job_work(
     {
         return Err(hex_refused("data"));
     }
+    if job.op.is_some()
+        && (job.metatx.is_some()
+            || job.m.is_some()
+            || job.signature.is_some()
+            || job.auth.is_some()
+            || job.token.is_some())
+    {
+        anyhow::bail!(
+            "BAD_PAYLOAD: an op job is {{kind, op}}: token, signature and auth live in the op"
+        );
+    }
+    Ok(())
+}
+
+fn job_work(
+    job: &Job,
+    fee_recipient: Option<Address>,
+    services: &crate::service::Types,
+) -> Result<Work> {
     if let Some(op) = &job.op {
         return op_work(job, op, fee_recipient, services);
     }
-    if job.kind.as_deref() == Some("ua_metatx") {
+    // a transfer struct under a kind this node does not know (refused by `refuse_shape`) still says its nonce
+    if job.kind.as_deref() == Some("ua_metatx") || !known_kind(job) {
         return ua_work(job, fee_recipient);
     }
     if job.metatx.is_some() {
@@ -550,16 +584,6 @@ fn op_work(
     fee_recipient: Option<Address>,
     services: &crate::service::Types,
 ) -> Result<Work> {
-    if job.metatx.is_some()
-        || job.m.is_some()
-        || job.signature.is_some()
-        || job.auth.is_some()
-        || job.token.is_some()
-    {
-        anyhow::bail!(
-            "BAD_PAYLOAD: an op job is {{kind, op}}: token, signature and auth live in the op"
-        );
-    }
     let (w, ua) = work_of_op_with(Some(job.id), op, fee_recipient, services)?;
     // R43: the per-kind call table: a merged entry (a `UA*` struct) is a `ua_metatx` job, an address entry a `metatx` one
     if (job.kind.as_deref() == Some("ua_metatx")) != ua {
@@ -647,24 +671,31 @@ fn work_of_op_with(
     fee_recipient: Option<Address>,
     services: &crate::service::Types,
 ) -> Result<(Work, bool)> {
-    let p = Op::parse_with(op, fee_recipient, services)?;
+    let (p, refused) = match Op::parse_with(op, fee_recipient, services) {
+        Ok(p) => (p, None),
+        Err(e) => {
+            let r = e.downcast::<crate::typed::OpRefused>()?;
+            (*r.op, Some(r.why))
+        }
+    };
     let ua = p.row.ua();
     let meta = p.meta();
-    Ok((
-        Work {
-            job_id,
-            to: p.to,
-            data: p.data,
-            valid_until: p.valid_until,
-            envelope_until: p.valid_until,
-            enforced_until: p.enforced_until,
-            meta,
-            marks: p.marks,
-            entry: true,
-            typed: Some(p.typed),
-        },
-        ua,
-    ))
+    let w = Work {
+        job_id,
+        to: p.to,
+        data: p.data,
+        valid_until: p.valid_until,
+        envelope_until: p.valid_until,
+        enforced_until: p.enforced_until,
+        meta,
+        marks: p.marks,
+        entry: true,
+        typed: Some(p.typed),
+    };
+    match refused {
+        Some(why) => Err(PolicyRefused::new(why, w).into()),
+        None => Ok((w, ua)),
+    }
 }
 
 /// A `ua_metatx` struct job (job-api.md, CTR-UA-0026, CTR-MTX-0030): `{token, m, auth}`, relayed as `mtxExecuteTransfer` of the
@@ -2695,11 +2726,16 @@ impl Submitter {
             guard::UA_KEY_NOT_CACHEABLE,
         ];
         let sent = self.sent_before(w);
-        let (state, reason) =
-            match sent != SentBefore::No && !over.iter().any(|r| reason.starts_with(r)) {
-                true => ("consumed", sent.unknown(&reason)),
-                false => ("dead", reason),
-            };
+        let open = sent != SentBefore::No && !over.iter().any(|r| reason.starts_with(r));
+        let (state, reason) = match (crate::mark::of_many(&w.data), open) {
+            // each order keeps its own record, and nobody read them
+            (true, _) => {
+                let why = format!("{reason}; {}", crate::adapter::NO_NONCE);
+                ("consumed", sent.unknown(&why))
+            }
+            (false, true) => ("consumed", sent.unknown(&reason)),
+            (false, false) => ("dead", reason),
+        };
         if let Some(id) = w.job_id {
             self.report(id, state, None, None, Some(reason)).await;
         }
@@ -3260,10 +3296,7 @@ impl Submitter {
                 Ok(w) => w,
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
-                    let (state, why) = match crate::adapter::unread_claim(&sent, &why) {
-                        Some(e) => ("consumed", e),
-                        None => ("dead", why),
-                    };
+                    let (state, why) = unread_work(&sent, &e, why);
                     if self.lease(id).await {
                         self.report(id, state, None, None, Some(why)).await;
                     }
@@ -3377,20 +3410,19 @@ impl Submitter {
                 Ok(w) => self.submit(w).await,
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
-                    if let Ok(p) = e.downcast::<PolicyRefused>() {
-                        self.failover_mark = self.chain.failover_answers();
-                        // past its deadline that is why it ends, as at the guard
-                        match p.work.envelope_until < now() {
-                            true => self.refused(&p.work, guard::EXPIRED.into()).await,
-                            false => self.fail(&p.work, why).await,
+                    let e = match e.downcast::<PolicyRefused>() {
+                        Ok(p) => {
+                            self.failover_mark = self.chain.failover_answers();
+                            // past its deadline that is why it ends, as at the guard
+                            match p.work.envelope_until < now() {
+                                true => self.refused(&p.work, guard::EXPIRED.into()).await,
+                                false => self.fail(&p.work, why).await,
+                            }
+                            continue;
                         }
-                        continue;
-                    }
-                    let (state, why) =
-                        match crate::adapter::unread_claim(&SentBefore::row(&job), &why) {
-                            Some(e) => ("consumed", e),
-                            None => ("dead", why),
-                        };
+                        Err(e) => e,
+                    };
+                    let (state, why) = unread_work(&SentBefore::row(&job), &e, why);
                     let _ = self.report(job.id, state, None, None, Some(why)).await;
                 }
             }
@@ -5290,7 +5322,8 @@ pub(crate) mod tests {
         )
         .await;
         assert!(
-            st == "dead" && e.starts_with("CHAIN_UID_MISMATCH"),
+            // this adapter reads no nonce on the generic runner
+            st == "consumed" && e.starts_with("unknown: CHAIN_UID_MISMATCH"),
             "control: {st}: {e}"
         );
         let (st, e) = run(
@@ -5317,7 +5350,7 @@ pub(crate) mod tests {
         )
         .await;
         assert!(
-            st == "dead" && e.starts_with("MetaTxBadNonce("),
+            st == "consumed" && e.starts_with("unknown: MetaTxBadNonce("),
             "control: {st}: {e}"
         );
     }
@@ -5610,6 +5643,28 @@ pub(crate) mod tests {
                 matches!(&r, Verdict::Requeue(e) if *e == tagged),
                 "{name}: {r:?}"
             );
+        }
+    }
+
+    /// CTR-UA-0065: the registry that refuses a key's cache says that this call never lands, not that no other did: a job with a nonce is
+    /// `dead` under `UA_KEY_NOT_CACHEABLE` only where it reads unused.
+    #[tokio::test]
+    async fn an_uncacheable_key_ends_by_the_nonce() {
+        use crate::guard::Verdict;
+        for (nonce, dead) in [(0, true), (1, false)] {
+            let (url, _) = fake_evm(Evm {
+                mtx_nonce: Some(nonce),
+                ..Default::default()
+            })
+            .await;
+            let key = PrivateKeySigner::random();
+            let chain = crate::chain::tests::pinned_chain(&test_cfg(&url), key).unwrap();
+            let w = work_from_job(&serde_json::from_value(job(7)).unwrap(), None).unwrap();
+            let v = revert_verdict(&chain, &w, "UAKeyCache(305)".into()).await;
+            let named =
+                matches!(&v, Verdict::Dead(e) if e.starts_with(guard::UA_KEY_NOT_CACHEABLE));
+            assert_eq!(named, dead, "{v:?}");
+            assert_eq!(matches!(v, Verdict::Consumed(_)), !dead, "{v:?}");
         }
     }
 
@@ -6580,7 +6635,7 @@ pub(crate) mod tests {
             None,
         )
         .await;
-        assert_eq!((st.as_str(), sent), ("dead", 0));
+        assert_eq!((st.as_str(), sent), ("consumed", 0));
         assert!(err.contains("UNKNOWN_ENTRY"), "{err}");
         // a row on a target it does not name: `mtxSettle` on a registered token
         let settle = settle_calldata();
@@ -6590,8 +6645,8 @@ pub(crate) mod tests {
             Some(TOKEN),
         )
         .await;
-        assert_eq!(st, "dead");
-        assert!(err.starts_with("CALL_TARGET_REFUSED"), "{err}");
+        assert_eq!(st, "consumed");
+        assert!(err.starts_with("unknown: CALL_TARGET_REFUSED"), "{err}");
         // a meta-transaction on a contract of another chain
         let (st, err, sent, _) = run(
             Evm {
@@ -7585,7 +7640,7 @@ pub(crate) mod tests {
         for (j, want) in [
             (deploy_job(9, x), "dead"),
             (deploy_job(9, af), "broadcast"),
-            (call_job(9, x, settle.clone()), "dead"),
+            (call_job(9, x, settle.clone()), "consumed"),
             (call_job(9, dex, settle.clone()), "broadcast"),
             (owner_job(9, tf), "dead"),
             (owner_job(9, x), "broadcast"),
@@ -7655,14 +7710,14 @@ pub(crate) mod tests {
         .await;
         assert_eq!(
             (r[0].0.as_str(), rpc.lock().unwrap().sent.len()),
-            ("dead", 0),
+            ("consumed", 0), // many orders in one job: no reading (`mark::MANY`)
             "{r:?}"
         );
         // ARCH-POS-0033 (owner 2026-11-30): a settlement job draws at most `DEX_SETTLE_STATE_GAS` of state gas beyond the
         // 2^24 regular, whatever max_gas_per_tx and the block allow: a settlement that settles only above it is refused,
         // nothing sent (a hostile token's reservoir draw, TokenCall); one that settles at it is sent within it
         let allowed = guard::MAX_TX_GAS + guard::DEX_SETTLE_STATE_GAS;
-        for (from, want) in [(allowed + 1, "dead"), (allowed, "broadcast")] {
+        for (from, want) in [(allowed + 1, "consumed"), (allowed, "broadcast")] {
             let (r, rpc) = outcomes(
                 Evm {
                     settle_from: from,
@@ -13964,7 +14019,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             .await;
             let mut payload = job(7);
             if case.ends_with("unknown payload") {
-                payload["kind"] = json!("of a later release");
+                payload = undecodable();
             }
             let fake = || Fake {
                 tokens: toks(),
@@ -14255,7 +14310,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// NODE-LANE-0009: a DEX plan's own `validUntil` passed: the deadline its end names is the earliest of its legs' orders, and past
-    /// that one it is expired.
+    /// that one it is expired. As unknown both: nothing read says whether another sender landed the plan.
     #[tokio::test]
     async fn a_plan_ends_on_the_earliest_deadline_of_its_legs() {
         let (maker, taker) = (now() + 300, now() + 900);
@@ -14271,8 +14326,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 ..Default::default()
             };
             let (state, why, next) = expiry_look(j, e).await;
-            assert_eq!((state.as_str(), next), ("dead", None), "{why}");
-            assert!(why.starts_with(want), "{why}");
+            assert_eq!((state.as_str(), next), ("consumed", None), "{why}");
+            assert!(why.starts_with(&format!("unknown: {want}")), "{why}");
+            assert!(why.ends_with("; not sent by this node"), "{why}");
             let named = why.contains(&format!("sign the deadline {maker}:"));
             assert_eq!(named, head == maker, "{why}");
         }
@@ -14468,7 +14524,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     job(7)
                 };
                 if case.ends_with("unknown payload") {
-                    payload["kind"] = json!("of a later release");
+                    payload = undecodable();
                 }
                 let (url, rpc) = fake_evm(Evm {
                     mtx_nonce: Some(0),
@@ -14532,7 +14588,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         ] {
             let mut payload = job(7);
             if !readable {
-                payload["kind"] = json!("of a later release");
+                payload = undecodable();
             }
             let (url, rpc) = fake_evm(Evm {
                 mtx_nonce: Some(0),
@@ -14579,8 +14635,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (true, None, "consumed", unsaid),
         ] {
             let (url, rpc) = fake_evm(Evm::default()).await;
-            let mut j = job(7);
-            j["kind"] = json!("of a later release");
+            let mut j = undecodable();
             if let Some(sent) = sent {
                 j["sent"] = json!(sent);
             }
@@ -14604,8 +14659,37 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// NODE-LANE-0009: a job this node refuses by a rule of its own though its payload reads (a payee-fee field, a pay's hex `meta`, an
-    /// entry of the other job kind): its nonce is read first. Used, `consumed`; unused, `dead` with the refusal, or `consumed` where it
+    /// A struct job whose nonce is no number.
+    fn undecodable() -> Value {
+        let mut j = job(7);
+        j["m"]["batch"] = json!("of a later release");
+        j
+    }
+
+    /// This lane's row of `every_family_ends_a_refused_job_by_what_was_read`. A job says no network: its token has no code here.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let mut later = job(7);
+        later["kind"] = json!("of a later release");
+        let mut ends = vec![];
+        for (j, no_nonce) in [
+            (later.clone(), false),
+            (undecodable(), false),
+            (later, true),
+        ] {
+            let e = Evm {
+                mtx_nonce: Some(0),
+                no_nonce,
+                ..Default::default()
+            };
+            let (r, _) = outcomes(e, vec![j], |_| {}).await;
+            let states = r.iter().map(|x| x.0.clone()).collect();
+            ends.push((states, r.last().unwrap().1.clone()));
+        }
+        ends
+    }
+
+    /// NODE-LANE-0009: a job this node refuses by a rule of its own though its payload reads (a payee-fee field, a pay's hex `meta`, a kind
+    /// of a later release, hex beside the struct or the op, an entry of the other job kind): its nonce is read first. Used, `consumed`; unused, `dead` with the refusal, or `consumed` where it
     /// is not known whether it was sent; unread, back in the queue. The same of one tracked at a restart. Nothing of it is sent.
     #[tokio::test]
     async fn a_refused_evm_job_ends_by_its_nonce() {
@@ -14615,11 +14699,21 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             j
         };
         let mut other_kind = call_job(7, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000));
+        let mut beside = other_kind.clone();
+        beside["signature"] = json!("0x01");
+        let mismatch = pay_job(7, structured(), |t| t.entryRef = B256::repeat_byte(0x42));
+        let mut retired = pay_job(7, structured(), |_| {});
+        retired["op"]["entry"] = json!("mtxPayMeta");
         other_kind["kind"] = json!("metatx");
         for (j, why) in [
             (with("payee_fee"), "PAYEE_FEE_REFUSED"),
             (with("receiver_fee"), "RECEIVER_FEE_REFUSED"),
             (with("meta"), "HEX_ARGS_REFUSED"),
+            (with("kind"), "unknown job kind"),
+            (with("calldata"), "HEX_DATA_REFUSED"),
+            (beside, "BAD_PAYLOAD: an op job is"),
+            (mismatch, "PAY_META_MISMATCH"),
+            (retired, "ENTRY_RETIRED"),
             (other_kind, "OP_KIND_MISMATCH"),
         ] {
             let read = work_from_job(&serde_json::from_value(j.clone()).unwrap(), None);
@@ -14676,6 +14770,39 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             rpc.lock().unwrap().receipts.insert(filler.0, true);
             s.track().await;
             assert_eq!(states(&o), [want], "tracked");
+        }
+    }
+
+    /// NODE-LANE-0009: an operation whose nonce this build cannot find is unknown, also when never sent: an entry of another
+    /// release, a job of many orders (past its deadline: `a_plan_ends_on_the_earliest_deadline_of_its_legs`). Control: a call that anyone may repeat has nothing to read.
+    #[tokio::test]
+    async fn an_operation_without_a_nonce_is_never_dead() {
+        let settle = |until: u64| {
+            let s = crate::abi::ISCaaSDex::mtxSettleCall { s: vec![] };
+            let mut j = call_job(7, Address::repeat_byte(0x4d), s.abi_encode());
+            j["op"]["validUntil"] = json!(until.to_string());
+            j
+        };
+        let mut later = settle(now() + 600);
+        later["op"]["entry"] = json!("mtxOfALaterRelease");
+        let write = payment_writes()[0].1.clone();
+        let harmless = payment_job(Address::repeat_byte(0x4d), write, now() + 600);
+        for (j, state, why) in [
+            (settle(now() + 600), "consumed", "CALL_TARGET_REFUSED"),
+            (later, "consumed", "UNKNOWN_ENTRY"),
+            (harmless, "dead", "CALL_TARGET_REFUSED"),
+        ] {
+            let (r, rpc) = outcomes(Evm::default(), vec![j], |_| {}).await;
+            assert_eq!(states_of(&r), [state], "{why}: {r:?}");
+            assert!(r[0].1.contains(why), "{why}: {r:?}");
+            let unknown = r[0].1.starts_with("unknown: ");
+            let never = r[0].1.ends_with("; not sent by this node");
+            assert_eq!(
+                (unknown, never),
+                (state == "consumed", state == "consumed"),
+                "{r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }
 

@@ -1836,21 +1836,19 @@ impl ChainAdapter for SuiAdapter {
 
     /// R80: `pay` ⇒ `Account.lanes[lane]` (Table, dynamic field; vắng = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+        let op = signed_op(job, MetaOp::decode, |op, _| {
             (op.op != OP_PAY).then_some("its payload is no pay")
-        })?
-        else {
-            return Ok(None);
-        };
+        })?;
         let a = self
             .rpc_first(
                 "sui_getObject",
                 json!([addr_hex(&op.contract), {"showContent": true}]),
             )
             .await?;
-        // no Account there, so no lane of it was used
+        // the node does not know `Root.network`, so an Account that is not here may be another network's
         if matches!(a["error"]["code"].as_str(), Some("notExists" | "deleted")) {
-            return Ok(Some(false));
+            let what = format!("no account {} on this network", addr_hex(&op.contract));
+            return Err(NoReading::new(what).into());
         }
         let table = &a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"];
         let Some(table) = table.as_str() else {
@@ -2089,7 +2087,7 @@ impl ChainAdapter for SuiAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
 
@@ -2999,23 +2997,20 @@ mod tests {
         }
     }
 
-    /// submit-lanes.md#expiry-hold: no Account at the address, or a deleted one, is an unused lane: past the deadline out of reach, as
-    /// any unspent Sui lane. An object that is no Account answers no reading; an answer with neither is unread.
+    /// submit-lanes.md#expiry-hold: no Account at the address, or a deleted one, is no reading of a lane: the node does not know the network
+    /// that the bytes sign, so the Account may be another network's. The same of an object that is no Account; an answer with
+    /// neither is unread.
     #[tokio::test]
-    async fn a_missing_account_is_an_unused_lane() {
+    async fn a_missing_account_is_no_reading() {
         let error = |code: &str| json!({"error": {"code": code}});
         let time_ms =
             (1 + journal_adapter("http://r", &tmp_dir("none")).job_valid_until(&pay_job())) * 1000;
-        for (account, unused, no_reading) in [
-            (error("notExists"), true, false),
-            (error("deleted"), true, false),
-            (
-                json!({"data": {"content": {"dataType": "package"}}}),
-                false,
-                true,
-            ),
-            (error("displayError"), false, false),
-            (json!({}), false, false),
+        for (account, no_reading) in [
+            (error("notExists"), true),
+            (error("deleted"), true),
+            (json!({"data": {"content": {"dataType": "package"}}}), true),
+            (error("displayError"), false),
+            (json!({}), false),
         ] {
             let (url, _f) = fake_sui(FakeSui {
                 time_ms,
@@ -3028,15 +3023,46 @@ mod tests {
                 a.op_consumed(&pay_job()).await,
                 a.expiry(&pay_job(), 0).await,
             );
-            if unused {
-                assert_eq!(op.unwrap(), Some(false), "{account}");
-                assert_eq!(read.unwrap(), Expiry::OutOfReach, "{account}");
-                continue;
-            }
             for e in [op.unwrap_err(), read.unwrap_err()] {
                 assert_eq!(e.is::<NoReading>(), no_reading, "{account}: {e:#}");
             }
         }
+    }
+
+    /// [`pay_job`] with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+        job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+        job
+    }
+
+    fn base() -> MetaOp {
+        MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap()
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (url, _f) = fake_sui(FakeSui {
+            lane_next: Some(0),
+            ..Default::default()
+        })
+        .await;
+        let a = journal_adapter(&url, &tmp_dir("refused-ends"));
+        let mut job = pay_of(MetaOp { nonce: 0, ..base() });
+        job["op"]["kind"] = json!("of a later release");
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let (url, _g) = fake_sui(FakeSui {
+            account: Some(json!({"error": {"code": "notExists"}})),
+            ..Default::default()
+        })
+        .await;
+        let b = journal_adapter(&url, &tmp_dir("refused-ends-absent"));
+        let mut ends =
+            crate::adapter::tests::ends_of(&a, [job.clone(), undecodable, job.clone()]).await;
+        // this chain does not name its network in what the node reads: the Account is not there
+        ends[2] = crate::adapter::tests::claimed(&b, job, false).await;
+        ends
     }
 
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another entry than `pay` has no reading here.
@@ -3050,14 +3076,8 @@ mod tests {
         let ((url, _f), (dead, _g)) = (fake_sui(lane(false)).await, fake_sui(lane(true)).await);
         let a = journal_adapter(&url, &tmp_dir("refused"));
         let down = journal_adapter(&dead, &tmp_dir("refused-down"));
-        let pay = |op: MetaOp| {
-            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
-            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
-            job
-        };
-        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
         let job = |nonce| {
-            let mut job = pay(MetaOp { nonce, ..base() });
+            let mut job = pay_of(MetaOp { nonce, ..base() });
             job["op"]["kind"] = json!("of a later release");
             job
         };
@@ -3067,7 +3087,7 @@ mod tests {
             op: OP_PAY + 1,
             ..base()
         };
-        crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
+        crate::adapter::tests::ends_without_a_reading(&a, &pay_of(other)).await;
     }
 
     /// Row N4: a lane's field that was answered and holds no number reads no nonce, so it holds nothing. Control: an answer without it.

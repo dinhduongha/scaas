@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::abi::{UAMetaTransfer, UASig};
+use crate::adapter::NoReading;
 use crate::metatx::{native, UaMtx};
 use crate::typed::{self, Op, Typed};
 
@@ -424,12 +425,15 @@ pub fn op(o: &Map<String, Value>, entry: &str, types: &Types) -> Result<Op> {
         .ok_or_else(|| anyhow!("BAD_PAYLOAD: op.token missing"))?;
     let s = crate::metatx::addr(s).map_err(|e| anyhow!("BAD_PAYLOAD: op.token: {e}"))?;
     let entries = types.entries.get(&s).ok_or_else(|| {
-        anyhow!("CALL_TARGET_REFUSED: {s:#x} is no [[chains.services]] service of this chain")
+        NoReading::new(format!(
+            "CALL_TARGET_REFUSED: {s:#x} is no [[chains.services]] service of this chain"
+        ))
     })?;
-    let e = entries
-        .iter()
-        .find(|x| x.entry == entry)
-        .ok_or_else(|| anyhow!("UNKNOWN_ENTRY: {entry:?} is no entry of service {s:#x}"))?;
+    let e = entries.iter().find(|x| x.entry == entry).ok_or_else(|| {
+        NoReading::new(format!(
+            "UNKNOWN_ENTRY: {entry:?} is no entry of service {s:#x}"
+        ))
+    })?;
     let args = o
         .get("args")
         .and_then(Value::as_object)

@@ -565,10 +565,6 @@ pub(crate) async fn revert_verdict(
     if reason.starts_with("UAKeyNotCached") {
         return Verdict::Requeue(format!("{UA_KEY_NOT_CACHED}: {reason}"));
     }
-    // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes
-    if reason.starts_with("UAKeyCache") {
-        return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));
-    }
     // Review Focus 5 (spec 2026-11-19-registry-verify-only-kinds §5, N13): a starved registry check is gas, never the job's
     // answer: a resend sized by a fresh simulation (up to `txGasCap`) may land, so the job waits
     if reason.starts_with("UAVerifyGas") {
@@ -601,6 +597,11 @@ pub(crate) async fn revert_verdict(
         Ok(None) => {}
         Err(e) if e.is::<NoReading>() => return unanswered(e),
         Err(e) => return Verdict::Requeue(format!("{}: {e:#}", w.mark_view())),
+    }
+    // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes. After the
+    // nonce, as any refusal: the key may have signed under another generation
+    if reason.starts_with("UAKeyCache") {
+        return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));
     }
     // round 3s (spec 2026-11-10-token-lists.md §9, Fable P3-8): the job's own subject off the allow list or on the deny list:
     // refused by name, not waiting as a liftable refusal

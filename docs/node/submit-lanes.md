@@ -644,8 +644,14 @@ job's bytes as the node rebuilt them**, read from their named fields: a signed t
    node's own transactions for the job is unsettled the job stays `broadcast`, never `dead`.
 2. **Then the job ends**, once every transaction of the node's own for the job is settled (its outer nonce spent by a
    receipt, or never journaled; a family without a gap-filler: [point 4](#expiry-family-read)). The job's consumption is read at the latest block, one read on one endpoint, the block
-   named by its hash ([the expiry read](#expiry-read)). Spent: `consumed`. Not spent, or an entry with no read: `dead`,
-   with one of two reasons, judged on that same block:
+   named by its hash ([the expiry read](#expiry-read)). Spent: `consumed`. Not spent, or an entry that has nothing to
+   read because a second one changes nothing: `dead`, with one of two reasons, judged on that same block. An operation
+   whose use nothing read tells (an operator's job of many orders, an entry or a kind this build does not know, on the
+   families every kind without a consumption read): `consumed`, its error `unknown: <the same reason>; no record of this
+   kind tells whether another sender landed it; not sent by this node`. The chain's time proves that nobody can land it
+   any more, not that nobody did (controller call 2026-12-26; owner: no, the owner may override; BUILT on branch
+   `node-sui-epoch`, UNAUDITED; `adapter::tests::a_deadline_ends_dead_only_where_the_nonce_was_read`,
+   `submit::tests::an_operation_without_a_nonce_is_never_dead`). The two reasons:
    - **"expired before submit"** when the block is past the deadline the bytes sign: its timestamp past a signed time,
      its number past a signed block number, either of the two for bytes that sign both. The contract refuses the
      bytes in every later block, so they cannot land.
@@ -677,13 +683,13 @@ The signed deadline per kind, and what is read:
 | A PQZ debit | a time and a block number | its envelope's time and its statement's `validUntilBlock`, whichever the chain reaches first (BUILT); a verdict's `validUntil` is no deadline of the bytes (`PQZ_VERDICT_EXPIRED` requeues, BUILT) |
 | A pool entry | a block number | its `validUntilBlock` (BUILT, at the latest block), with the pool job's own rule: a final block, and its own record (a nullifier, a deposit record) as the consumption ([NODE-JOB-0030](job-api.md#NODE-JOB-0030), [NODE-JOB-0031](job-api.md#NODE-JOB-0031)) |
 | `updateMsig`, `setPqzScopedKey` | a block number | the registry's `validUntilBlock` (`UAMsigExpired`, `UAPqzRecordExpired`); no record is read: the block alone. Any other bytes that sign a `validUntilBlock` (a PQZ or Zether statement, an owner rollover) are judged the same way, beside their envelope's time where they have one. A block whose header carries `l1BlockNumber` (Arbitrum, where the contracts' `block.number` is the parent chain's) is judged on that number alone, the one the contracts see (BUILT; from Arbitrum's public documentation, not read from a live chain) |
-| `mtxHybrid`, `mtxHybridVia` | a time | the earliest `validUntil` of the plan's legs (the taker's and every maker's order): one atomic call, and every pull of a leg refuses an order past it (`OrderExpired`: the token's `mtxTrade`, `TradeLib.precheck` for an outside token). No read: the block alone |
-| `mtxSettle` | a time | a settlement is atomic, so its deadline is the earliest of its legs'; the call is refused only when no settlement lands (`NothingSettled`), so a job of several settlements ends at the latest of those. No read |
-| `mtxExchange`, `mtxExchangeVia`, `mtxExchangeBatch` | a time | a plan is atomic and every order in it is pulled under the same check, so its deadline is the earliest of its legs' orders; a batch is refused only when no plan settles (`NothingSettled`), so it ends at the latest of its plans' (BUILT). No read: the block alone |
+| `mtxHybrid`, `mtxHybridVia` | a time | the earliest `validUntil` of the plan's legs (the taker's and every maker's order): one atomic call, and every pull of a leg refuses an order past it (`OrderExpired`: the token's `mtxTrade`, `TradeLib.precheck` for an outside token). No reading: `consumed`, `unknown:` with the reason by the block |
+| `mtxSettle` | a time | a settlement is atomic, so its deadline is the earliest of its legs'; the call is refused only when no settlement lands (`NothingSettled`), so a job of several settlements ends at the latest of those. No reading: `consumed`, `unknown:` with the reason by the block |
+| `mtxExchange`, `mtxExchangeVia`, `mtxExchangeBatch` | a time | a plan is atomic and every order in it is pulled under the same check, so its deadline is the earliest of its legs' orders; a batch is refused only when no plan settles (`NothingSettled`), so it ends at the latest of its plans' (BUILT). No reading: `consumed`, `unknown:` with the reason by the block |
 | The order cancels: `mtxCancelOrder`, `mtxCancelOrders` | none | the chain enforces no deadline on a cancel; no read (the cancel has no lane of its own): the settled outer nonce alone |
 | The registry's writes: `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`, `setKemKey`, `setPqzKey`, `storePqzPop`, `storePqzScopedPop`, `acceptMembership`, `cacheExpandedKey` | none | no read (the node reads no record, version or slot of the registry): the settled outer nonce alone |
 | The payment writes `setPaymentKemKey`, `setPaymentRequest` | none | as the registry's; their refusals keep waiting until the job's `validUntil` ([NODE-LANE-0023](#NODE-LANE-0023)), which then ends the job `SEND_WINDOW_CLOSED` |
-| PqChat and PqVault writes | none | no read; a write that already landed shows as the contract's own refusal in the simulation (`PqChatNonceUsed`), `dead` by name before any deadline; otherwise the settled outer nonce alone |
+| PqChat and PqVault writes | none | read by the write's own scope nonce (`mark.rs`: the scope of its session, epoch, message, vault or item): used, `consumed`, also where the simulation refuses the write by name (`PqChatNonceUsed`); unused, `dead` `SEND_WINDOW_CLOSED`. A write that anyone may send unsigned (`storeMessage`, `addWraps`, `addVaultWraps`, the paths) has nothing to read: the settled outer nonce alone (BUILT) |
 | `deploy`, a direct `createPublicWraps`: no subject signature | none | `createPublicWraps`: its own simulation (what is left to create), then `dead` `SEND_WINDOW_CLOSED` as every job whose bytes sign none, the sends it made named beside the reason (BUILT); `deploy`: no read |
 | A family operation | a time; Soroban: and a ledger number | the signed op's `valid_until`, the field the contract compares with its clock; Soroban: a `ua_metatx`'s `valid_until` argument, a `signed_op`'s root argument (seconds) and its auth entry's `signatureExpirationLedger`, a ledger number judged as a block number, whichever the chain reaches first. Never the time bound of the node's own transaction; a family job names no second deadline |
 
@@ -1094,7 +1100,9 @@ first: `consumed`. Then two cases, which hold for a refused build before the dea
 - *The endpoint answers, and the answer is no reading of this job's nonce* (the contract refuses the query, the
   address is no token, the family's read is PLANNED, or it cannot be made for this content): no timer ends such
   a job, since a timer would end good jobs in an outage, and its end does not wait. A job known never sent ends
-  at once, at its first claim, `consumed` with `unknown:` and "not sent by this node". One in flight stays
+  at once, at its first claim, `consumed` with `unknown:` and "not sent by this node". An adapter that says nothing of a
+  job gives this answer: `dead` with nothing read needs the adapter's own word that the job is no operation that has a
+  nonce (`NoOperation`: its bytes do not decode, or its entry changes nothing a second time). One in flight stays
   `broadcast` while its transaction is followed ([point 4](#expiry-family-read)) and then ends `consumed`
   with `unknown:` and the hash: a followed job whose contract gives no reading of its nonce counts as one with
   no record of how it ended. A claimed one, sent or perhaps sent, ends at once `consumed` with `unknown:`:
@@ -1112,22 +1120,24 @@ on Hedera and the families; a job sent, or one of a source that does not declare
 [its names](#family-end-names). It is neither held nor put back, where such a row was put back until its
 deadline and held without end after it. No refusal read after the nonce was asked is an exception
 (`PQZ_KEY_STALE`, `PQZ_KEY_REUSED`, `AUDITOR_KEY_MOVED`, `ROLLOVER_SIGNED_ONLY` and the like): it shows that
-the bytes cannot land any more, not that nobody landed them before. Two `dead` stay, neither on a nonce that
-nobody read: `UA_KEY_NOT_CACHEABLE`, given without asking the nonce (the registry refuses the key's cache for
-good), and a job with no nonce at all (an order's fill, a plain call) that was never sent, `dead` by its
-refusal as before. Only the first endpoint's answer counts: on the EVM lane such an end is put back under
+the bytes cannot land any more, not that nobody landed them before. `UA_KEY_NOT_CACHEABLE` is such a refusal too: it is
+given after the nonce was read. One `dead` stays with nothing read: a job never sent that changes nothing a second time
+(a registry write, a cancel, an unsigned call). An operator's job of many orders is not one: it ends as unknown. Only
+the first endpoint's answer counts: on the EVM lane such an end is put back under
 `FAILOVER_ANSWER` when a failover endpoint answered one of its reads. Tests:
 `submit::tests::{a_contract_without_a_nonce_holds_no_job, a_refusal_on_a_failover_answer_is_requeued}`,
 `hedera::tests::a_hedera_token_without_code_holds_no_lane`, each with the control of an RPC that does not
 answer.
 
-`SEND_WINDOW_CLOSED` is answered where the read answered "unspent, not past", for a never sent job of a kind
-with no record, and for bytes that sign no deadline ([the deadline rule](#expiry-deadline)), nowhere else. A
+`dead` `SEND_WINDOW_CLOSED` is answered where the read answered "unspent, not past", and for bytes that sign no
+deadline whose nonce read unused or that have nothing to read ([the deadline rule](#expiry-deadline)), nowhere else; for
+a job with no reading the same words stand behind `unknown:`, `consumed`. A
 missing contract is an
 answer and is read as one: on Cosmos from the store at the named height (`/store/wasm/key`, the key `0x02` and
 the address: code 0 and an empty value), never from an error's text, and a pruned height stays the first case.
-It is an unused lane: unspent past the deadline, `dead`. On Sui a missing or deleted account is an unused lane
-too, and its job ends as every Sui job whose nonce is not seen spent (point 2). Hedera's expiry read is the
+It is an unused lane: unspent past the deadline, `dead`. On Sui a missing or deleted account is no
+reading: the adapter does not know the network that the bytes sign, so the account may be another network's. The job
+ends `consumed` with `unknown:`, as every Sui job past its deadline whose nonce is not seen spent (point 2). Hedera's expiry read is the
 EVM's pinned one. On the pull path the source hands out its 50 oldest rows, which the node cannot change: so
 only a job that was, or may have been, sent is ever held there for a reason of its own (its deadline not past;
 a transaction of it pending; GRAM's missing read), never one an outsider can make for nothing. An endpoint

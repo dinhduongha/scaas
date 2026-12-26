@@ -3352,14 +3352,11 @@ impl ChainAdapter for AlgorandAdapter {
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         // the payload names its token by the app's address, the job alone by its id
         let token = |o: &Value| app_id_str(o["contract"].as_str().unwrap_or_default()).ok();
-        let Some(op) = signed_op(job, MetaOp::decode, |op, o| {
+        let op = signed_op(job, MetaOp::decode, |op, o| {
             let here = token(o).is_some_and(|t| app_address(t) == op.contract);
             (op.op != OP_PAY || op.network != self.network || !here)
                 .then_some("its payload is no pay of this chain on the job's contract")
-        })?
-        else {
-            return Ok(None);
-        };
+        })?;
         let app = job.op.as_ref().and_then(token).unwrap_or_default();
         let next = match self.box_value(app, &lane_box(&op)).await? {
             Some(v) => be_u64(&v).map_err(|e| NoReading::new(format!("the lane's box: {e:#}")))?,
@@ -3760,7 +3757,7 @@ impl ChainAdapter for AlgorandAdapter {
     }
 }
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::typed::Bound;
     use std::sync::{Arc, Mutex as M};
@@ -6553,12 +6550,8 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             .boxes
             .insert((TOKEN, name), 1u64.to_be_bytes().to_vec());
         assert_eq!(a.op_consumed(&j).await.unwrap(), Some(true));
-        assert_eq!(
-            a.op_consumed(&job(json!({"payload": "0x00"})))
-                .await
-                .unwrap(),
-            None
-        );
+        let e = a.op_consumed(&job(json!({"payload": "0x00"}))).await;
+        assert!(e.unwrap_err().is::<crate::adapter::NoOperation>());
     }
 
     proptest::proptest! {
@@ -6663,6 +6656,30 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         (AlgorandAdapter::new(&c, &[lane0()]).unwrap(), w)
     }
 
+    /// The vectors' pay with this op on this app, as the pull path hands it.
+    fn pay_of(app: u64, op: MetaOp) -> Value {
+        let mut o = o_op(&op, &auth_of("pay"), json!({}));
+        o["contract"] = json!(app.to_string());
+        json!({"id": 5, "kind": "signed_op", "op": o})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (a, _) = adapter_after(world(), &[]).await;
+        let pay = |network: [u8; 32]| MetaOp {
+            nonce: 0,
+            contract: app_address(TOKEN),
+            network,
+            ..pay_op()
+        };
+        let mut job = pay_of(TOKEN, pay(pay_op().network));
+        job["op"]["kind"] = json!("of a later release");
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let elsewhere = pay_of(TOKEN, pay([9; 32]));
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+    }
+
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or whose job names an app
     /// that is not the payload's, is unknown; a token this node is not configured for is read all the same has no reading here.
     #[tokio::test]
@@ -6681,14 +6698,9 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         }
         let (a, _) = adapter_after(w, &[]).await;
         let (down, _) = adapter_after(world(), &[DOWN]).await;
-        let pay = |app: u64, op: MetaOp| {
-            let mut o = o_op(&op, &auth_of("pay"), json!({}));
-            o["contract"] = json!(app.to_string());
-            json!({"id": 5, "kind": "signed_op", "op": o})
-        };
         let on = |app: u64, nonce| {
             let contract = app_address(app);
-            pay(
+            pay_of(
                 app,
                 MetaOp {
                     nonce,
@@ -6711,8 +6723,8 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             ..pay_op()
         };
         for job in [
-            pay(TOKEN, elsewhere),
-            pay(
+            pay_of(TOKEN, elsewhere),
+            pay_of(
                 OTHER,
                 MetaOp {
                     nonce: 0,

@@ -1374,14 +1374,11 @@ impl ChainAdapter for AptosAdapter {
     /// R80: `pay` ⇒ view `meta::lane_nonce(from, lane)` (Account chưa mở ⇒ chưa gì bị tiêu thụ).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         // the lane is read in this package, which knows the payer's own Account only
-        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+        let op = signed_op(job, MetaOp::decode, |op, _| {
             let here =
                 op.chain_id == self.chain_id && account_of(&self.package, &op.from) == op.contract;
             (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and package")
-        })?
-        else {
-            return Ok(None);
-        };
+        })?;
         Ok(Some(self.lane_next(&op).await?.0 > op.nonce))
     }
 
@@ -1679,7 +1676,7 @@ impl ChainAdapter for AptosAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::typed::Bound;
     use proptest::prelude::*;
@@ -2901,19 +2898,39 @@ mod tests {
         ledger_abort: false,
     };
 
+    /// [`pay_job`] with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+        job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+        job
+    }
+
+    fn base() -> MetaOp {
+        MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap()
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let a = adapter_after(OPEN, &[]).await;
+        let mut job = pay_of(MetaOp { nonce: 1, ..base() });
+        job["op"]["kind"] = json!("of a later release");
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let elsewhere = MetaOp {
+            nonce: 0,
+            chain_id: 9,
+            ..base()
+        };
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(elsewhere)]).await
+    }
+
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another chain, or on another package's Account, has no reading here.
     #[tokio::test]
     async fn a_refused_aptos_job_ends_by_its_nonce() {
         let a = adapter_after(OPEN, &[]).await;
         let down = adapter_after(OPEN, &[DOWN]).await;
-        let pay = |op: MetaOp| {
-            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
-            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
-            job
-        };
-        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
         let job = |nonce| {
-            let mut job = pay(MetaOp { nonce, ..base() });
+            let mut job = pay_of(MetaOp { nonce, ..base() });
             job["op"]["kind"] = json!("of a later release");
             job
         };
@@ -2930,7 +2947,7 @@ mod tests {
                 ..base()
             },
         ] {
-            crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
+            crate::adapter::tests::ends_without_a_reading(&a, &pay_of(other)).await;
         }
     }
 

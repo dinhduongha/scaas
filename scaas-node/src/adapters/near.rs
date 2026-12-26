@@ -2944,13 +2944,10 @@ impl ChainAdapter for NearAdapter {
     /// may name any contract: one view of it, and what it answers instead of a nonce is [`NoReading`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         let Ok(w) = self.work(job) else {
-            let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+            let op = signed_op(job, MetaOp::decode, |op, _| {
                 (op.op != OP_PAY || op.network != self.network)
                     .then_some("its payload is no pay of this chain")
-            })?
-            else {
-                return Ok(None);
-            };
+            })?;
             let next = self.view(&op.contract, "lane_nonce", &lane_args(&op)).await;
             let next = match next {
                 Err(e) if cause_of(&e).is_none_or(|c| !NO_VIEW.contains(&c)) => return Err(e),
@@ -3383,7 +3380,7 @@ impl ChainAdapter for NearAdapter {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
     use std::sync::{Arc, Mutex};
@@ -7805,6 +7802,28 @@ mod tests {
         (NearAdapter::new(&c, &[lane0()]).unwrap(), w)
     }
 
+    /// The vectors' pay with this op, as the pull path hands it.
+    fn pay_of(op: MetaOp) -> Value {
+        json!({"id": 5, "kind": "signed_op",
+               "op": o_op(&op, &auth_bytes(&row("pay")["auth"]), json!({}))})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let (a, _) = adapter_after(pay_world(), &[]).await;
+        let pay = |network: [u8; 32]| MetaOp {
+            nonce: 0,
+            valid_until: crate::submit::now() + 600,
+            network,
+            ..op_of("pay")
+        };
+        let mut job = pay_of(pay(op_of("pay").network));
+        job["op"]["kind"] = json!("of a later release");
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        crate::adapter::tests::ends_of(&a, [job, undecodable, pay_of(pay([9; 32]))]).await
+    }
+
     /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or of a contract that answers
     /// none, is unknown; a token this node is not configured for is read all the same has no reading here.
     #[tokio::test]
@@ -7816,13 +7835,9 @@ mod tests {
         }
         let (a, _) = adapter_after(w, &[]).await;
         let (down, _) = adapter_after(pay_world(), &[DOWN]).await;
-        let pay = |op: MetaOp| {
-            json!({"id": 5, "kind": "signed_op",
-                   "op": o_op(&op, &auth_bytes(&row("pay")["auth"]), json!({}))})
-        };
         let on = |token: &str, nonce| {
             let (contract, valid_until) = (token.to_string(), crate::submit::now() + 600);
-            pay(MetaOp {
+            pay_of(MetaOp {
                 nonce,
                 contract,
                 valid_until,
@@ -7843,7 +7858,7 @@ mod tests {
             network: [9; 32],
             ..op_of("pay")
         };
-        crate::adapter::tests::ends_without_a_reading(&a, &pay(elsewhere)).await;
+        crate::adapter::tests::ends_without_a_reading(&a, &pay_of(elsewhere)).await;
     }
 
     /// NODE-LANE-0009: a router's relay fee that reads has no reading of its nonce: refused by its content or by its simulation it ends as

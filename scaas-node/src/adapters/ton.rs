@@ -2962,27 +2962,18 @@ impl ChainAdapter for TonAdapter {
         ))
     }
 
-    /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
-    /// là còn chờ) và mandate không trả lời (review M6).
+    /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. The signed op decides,
+    /// never the job's `op_kind`: another op is no reading (a revoke waits while `next == nonce + 1`).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        if job.op.as_ref().is_none_or(|o| o["op_kind"] != "pay") {
-            return Ok(None);
-        }
         let read = |b: &[u8]| boc_parse(b).and_then(|c| parse_metaop(&c));
         // a relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status)
-        let Some(m) =
-            crate::adapter::signed_op(job, read, |m, o| match o["kind"] == "relay_fee" {
-                true => Some(crate::adapter::REFUND_SPENDS),
-                false => {
-                    (m.network != self.global_id).then_some("its payload is no pay of this chain")
-                }
-            })?
-        else {
-            return Ok(None);
-        };
-        if m.op != 1 {
-            return Ok(None);
-        }
+        let m = crate::adapter::signed_op(job, read, |m, o| match o["kind"] == "relay_fee" {
+            true => Some(crate::adapter::REFUND_SPENDS),
+            false => {
+                let here = m.network == self.global_id && m.op == 1;
+                (!here).then_some("its payload is no pay of this chain")
+            }
+        })?;
         let next = self
             .api
             .run_get(
@@ -3299,7 +3290,7 @@ fn left_pad32(v: &str) -> Result<[u8; 32]> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::signer::Curve;
 
@@ -4132,8 +4123,13 @@ mod tests {
                 want,
                 "next {next}"
             );
-            assert_eq!(a.op_consumed(&job("pay", 4)).await.unwrap(), None, "revoke");
-            assert_eq!(a.op_consumed(&job("mandate_pay", 1)).await.unwrap(), None);
+            // the signed code decides, never the job's `op_kind`
+            let e = a.op_consumed(&job("pay", 4)).await.unwrap_err();
+            assert!(e.is::<NoReading>(), "revoke: {e:#}");
+            assert_eq!(
+                a.op_consumed(&job("mandate_pay", 1)).await.unwrap(),
+                a.op_consumed(&job("pay", 1)).await.unwrap()
+            );
         }
     }
 
@@ -6242,31 +6238,44 @@ mod tests {
         crate::adapter::tests::ends_by_content(&a, &job, "bad payload").await;
     }
 
+    /// [`pay_job`]'s plain pay with this deadline, nonce, network and op code, as the pull path hands it.
+    fn pay_of(ahead: u64, nonce: u64, network: i32, code: u8) -> Value {
+        let (job, mut m) = pay_job([3; 32], [4; 32], nonce, 1, json!({}));
+        m.valid_until = crate::submit::now() + ahead;
+        (m.network, m.op) = (network, code);
+        let cell = metaop_cell(&m);
+        let mut op = job.op.unwrap();
+        op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
+        op["digest"] = json!(hex0x(&cell.hash()));
+        json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let mut job = pay_of(600, 0, -239, 1);
+        job["op"]["digest"] = json!(hex0x(&[7; 32]));
+        let mut undecodable = job.clone();
+        undecodable["op"]["payload"] = json!("00");
+        let elsewhere = pay_of(600, 0, -3, 1);
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere]).await
+    }
+
     /// NODE-LANE-0009: a cell that reads, refused for a digest that is not its own, for another contract in the job, or for a deadline past
     /// `LANE_TTL`: its lane, at the contract the cell signs, is read first.
     #[tokio::test]
     async fn a_refused_gram_job_ends_by_its_nonce() {
         let a = adapter(&fake_api(lane_at(1)).await);
-        let pay = |ahead: u64, nonce: u64, network: i32| {
-            let (job, mut m) = pay_job([3; 32], [4; 32], nonce, 1, json!({}));
-            m.valid_until = crate::submit::now() + ahead;
-            m.network = network;
-            let cell = metaop_cell(&m);
-            let mut op = job.op.unwrap();
-            op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
-            op["digest"] = json!(hex0x(&cell.hash()));
-            json!({"id": 5, "kind": "signed_op", "op": op})
-        };
         let set = |field: &'static str, to: String| {
             move |n| {
-                let mut job = pay(600, n, -239);
+                let mut job = pay_of(600, n, -239, 1);
                 job["op"][field] = json!(to);
                 job
             }
         };
         let digest = set("digest", hex0x(&[7; 32]));
         let contract = set("contract", format!("0:{}", "5e".repeat(32)));
-        let far = |n| pay(LANE_TTL_S + 600, n, -239);
+        let far = |n| pay_of(LANE_TTL_S + 600, n, -239, 1);
         for (job, why) in [
             (&digest as &dyn Fn(u64) -> Value, "does not hash"),
             (&contract, "does not match the job"),
@@ -6274,7 +6283,22 @@ mod tests {
         ] {
             crate::adapter::tests::ends_by_its_nonce(&a, &adapter(DOWN), job, why).await;
         }
-        crate::adapter::tests::ends_without_a_reading(&a, &pay(600, 0, -3)).await;
+        // of another network; an op of another code, which the unsigned `op_kind` calls a pay
+        for other in [pay_of(600, 0, -3, 1), pay_of(600, 0, -239, 4)] {
+            crate::adapter::tests::ends_without_a_reading(&a, &other).await;
+        }
+    }
+
+    /// Whatever the status, one other than 2xx is the endpoint's failure and the read is asked again: a contract that has no such getter,
+    /// or an address without code, is a 200 with its exit code.
+    #[tokio::test]
+    async fn a_status_of_the_endpoint_is_a_failed_read() {
+        for (code, no_reading) in [(200, true), (404, false), (429, false), (500, false)] {
+            let answer = json!({"exit_code": 11, "stack": []});
+            let url = crate::adapters::stub(move |_, _| (code, answer.clone())).await;
+            let e = adapter(&url).op_consumed(&signed_pay()).await.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{code}: {e:#}");
+        }
     }
 
     /// NODE-LANE-0009: a relay fee that reads has no reading of its nonce: refused by its content or, with no router configured here, at its
