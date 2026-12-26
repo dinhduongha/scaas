@@ -432,8 +432,9 @@ the row's own state is read at:** read after it, a transaction that lands betwee
 past while its row still looks live, and the relayer would be freed beside a payment that landed. Sent from one
 account, moved to a gateway and then sent from a second, the row stays held while the first account's nonce
 still stands, whatever became of the second's transaction. A row without the field is unknown, and held to that
-block bound, only if it carries a transaction of an own account; a row no own account sent is not held by this
-rule. A new row starts with an empty list: absent and empty stay apart. Known limit: after a failover another
+block bound, only if it carries a transaction of an own account; a row that no own account sent and that waits for no
+first send is not held by this rule. A new row starts with an empty list: absent and empty stay apart. Known limit:
+after a failover another
 endpoint may see two accounts of one client asked for together. *Tests:* `pool_relayer_held_by_first_account` (two
 own accounts, the first's transaction pending: `NoFreeRelayer` after the second's failed and is final, and after a
 restart; a nonce read with no answer: held; controls: the first's nonce past at a final block, and the block
@@ -802,8 +803,13 @@ a PQZ payment of one id are two payments, each under its family's name.
 2. **The rows decide, at the review and at the prepare.** Of the rows and the stub of the name: (a) *one landed* (a row
    Ended `landed`, or a stub that says so): the payment is made. Zether answers `PaymentLanded`; PQZ answers `PayIdPaid`
    until the person confirms. `PayIdPaid` names the landed operations and, beside them, each operation of the payment
-   whose own nonce is spent and is not a landed one's (c): that one must be confirmed too, since nobody can say that it
-   was not paid, so a confirmation of the landed ones alone opens no further build (controller call 2026-12-26; review
+   whose own lane and nonce is spent and is not a landed one's (c): that one must be confirmed too, since nobody can say
+   that it was not paid, so a confirmation of the landed ones alone opens no further build. "Nonce" here, in (4) and
+   in (8) is the lane with the number, as [OPL-0005](#OPL-0005) compares them (chain, contract, account, batch and
+   target), never the number alone: two accounts may both be at 5. A stub of the payment that says landed or nonce
+   spent is always named too, by its payment name, also beside operations still kept: it holds no lane and nonce, so
+   it excuses no kept operation, and a pruned landing is not lost from the answer once a spent operation is named
+   (controller calls 2026-12-26; review rows T-1, T-2; review
    row S-2). For this payment that confirmation speaks only of what the chain decided: it opens
    nothing while an attempt of it may still land; what it says of another payment of the reference is (8). (b) *One may
    still land* (a row past its commitment point that the chain has not decided (4):
@@ -864,15 +870,17 @@ a PQZ payment of one id are two payments, each under its family's name.
    for good: the name, the reference's keyed name where the payment carried one (8) and, in one byte, how the
    payment ended: landed; a balance nonce spent, the end not proven; or
    nothing spent by it, which is an expiry and a note spent by another call alike (2c). Landed wins over the other two,
-   and the spent nonce over the third. **"Landed wins" is true of attempts that share one nonce,** where the landing
-   is what spent it. An attempt of the same payment on another nonce, spent with its end not proven, is not answered
-   by that landing: while its row is kept it is named beside the landed ones (2a). The stub has one byte and one
-   name for the whole payment, so after the prune the landing stands for all of its attempts: the spent one's
-   operation is named no more, and the payment is handed back by its one payment name. That is a stated limit. A stub
-   holds the set of reference names of the rows its byte speaks of: a
-   payment paid anew may carry another reference (an invoice issued again has a fresh salt), so two attempts on
-   one spent nonce leave two names, since nobody can say which was paid. An attempt that spent nothing leaves
-   none, and a stronger end replaces the byte and the set together. So a stub answers what its rows would have
+   and the spent nonce over the third. **"Landed wins" is true of attempts that share one lane and nonce,** where the
+   landing is what spent it. An attempt of the same payment on another lane or nonce, spent with its end not proven, is
+   not answered by that landing: while its row is kept it is named beside the landed ones (2a). The stub has one byte
+   and one name for the whole payment, so after the prune the landing stands for all of its pruned attempts: the spent
+   one's operation is named no more, and the payment is handed back by its one payment name, which is named whenever
+   the stub says landed or nonce spent (2a). That is a stated limit. **A stub holds the reference name of every
+   attempt that landed or whose nonce was spent** (review row T-3): a payment paid anew may carry another reference
+   (an invoice issued again has a fresh salt), so two such attempts leave two names, since nobody can say which was
+   paid, and the reference of a spent attempt still warns (8) after a landing was pruned beside it. An attempt that
+   spent nothing leaves none. A stronger end replaces the byte and drops no name of an attempt that landed or was
+   spent: at worst the stub warns once too often. So a stub answers what its rows would have
    answered, and no
    answer says more than
    is known. **A decided row is small:** once the chain decided it, a row drops its proof, its ciphertexts and its
@@ -949,9 +957,9 @@ a PQZ payment of one id are two payments, each under its family's name.
      yes or no (ruled 2026-12-26): `PayIdPaid` names the operations, as the review (`pqz_tax_fit`) does, the
      caller hands back the ids it was shown, and the prepare answers `PayIdPaid` again, naming them, when one
      that warns is not among those handed back. That holds for the payment's own landed operation (2a), for its
-     own operation whose nonce is spent and is not a landed one's (2a), and for another payment of its reference.
-     A payment the store knows by its stub alone has no operation id left
-     (4): it is named by its payment name, which the stub holds, and handed back so. The two differ in form, an
+     own operation whose lane and nonce is spent and is not a landed one's (2a), and for another payment of its
+     reference. A stub has no operation id (4): one that says landed or nonce spent is named by its payment name,
+     which the stub holds, also beside operations still kept, and handed back so. The two differ in form, an
      operation id being a UUID and a payment name `pqz:` or `zether:` with 32 hex digits, so neither is taken for
      the other.
    - *Hidden sets.* A hidden set's review sees the main rows too, and its row is written to its session. Its
