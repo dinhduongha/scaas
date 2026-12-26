@@ -1088,9 +1088,18 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     })
 }
 
+/// What a review says of this seed's other payments.
+pub(crate) struct Others {
+    /// [`others`]' first answer
+    pub last_account: Option<W>,
+    /// the references, salt and `payNo`, of those on the same token that landed and whose rows are gone
+    pub paid: Vec<(W, W)>,
+}
+
 /// The tax account of this seed's latest other payment to the same seller on the same token: from whichever of its accounts; from a
 /// note of that pool, by the shelf `notes`; and by its row among `rows`, whoever of the seed owned it, its record kept or lost.
-pub(crate) async fn last_account(
+/// With it the references of those that landed, as far as their records are kept.
+pub(crate) async fn others(
     sdk: &Sdk,
     seed: &OpenSeed,
     #[cfg(feature = "zether-anon")] notes: Option<(
@@ -1100,13 +1109,15 @@ pub(crate) async fn last_account(
     own: &str,
     now: &Kept,
     rows: &[state::Row],
-) -> Result<Option<W>, SdkError> {
+) -> Result<Others, SdkError> {
     let mut others = vec![];
-    for (k, v) in state::kept_taxes(sdk).await? {
+    let (taxes, landed) = state::kept_taxes(sdk).await?;
+    for (k, v) in taxes {
         let from = Sealed::deserialize(&v).ok().map(|s| unhex(&s.from));
         let from = from.and_then(|f| W::try_from(f.ok()?).ok());
         if let Some(ua) = from.filter(|_| k.starts_with("zether:") && k != own) {
-            others.extend(Sealed::open(&sealer(seed, ua)?, &k, &v)?);
+            let r = Sealed::open(&sealer(seed, ua)?, &k, &v)?;
+            others.extend(r.map(|r| (k, r)));
         }
     }
     #[cfg(feature = "zether-anon")]
@@ -1130,14 +1141,17 @@ pub(crate) async fn last_account(
                 continue;
             };
             let v = at.get(&n).await?;
-            others.extend(v.and_then(|v| pool_record(h, &name, &v)));
+            let r = v.and_then(|v| pool_record(h, &name, &v));
+            others.extend(r.map(|r| (name, r)));
         }
     }
+    others.retain(|(_, r)| (&r.read.chain, r.read.token) == (&now.chain, now.token));
+    let paid = others.iter().filter(|(n, _)| landed.contains(n));
+    let paid = paid.filter_map(|(_, r)| r.meta).collect();
     let kept = others
         .into_iter()
-        .filter(|r| !r.built.is_empty())
-        .map(|r| r.read)
-        .filter(|r| (&r.chain, r.token, r.payee) == (&now.chain, now.token, now.payee))
+        .filter(|(_, r)| !r.built.is_empty() && r.read.payee == now.payee)
+        .map(|(_, r)| r.read)
         .map(|r| (r.block, r.tax_account));
     let token = hex(&now.token);
     let named = rows.iter().filter_map(|r| {
@@ -1147,5 +1161,9 @@ pub(crate) async fn last_account(
         let account = || super::zether_tax::tax_account_of(r);
         (of && here && to()).then(|| Some((r.from_block, account()?)))?
     });
-    Ok(kept.chain(named).max_by_key(|r| r.0).map(|r| r.1))
+    let last = kept.chain(named).max_by_key(|r| r.0);
+    Ok(Others {
+        last_account: last.map(|r| r.1),
+        paid,
+    })
 }

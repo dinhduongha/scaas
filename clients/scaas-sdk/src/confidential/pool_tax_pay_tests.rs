@@ -369,6 +369,24 @@ impl S {
         self.t.d.g.lock().unwrap().intent = Some((200, job));
     }
 
+    /// The kept records as they are of notes of the balance's own UA: a review from a balance reads that one's shelf.
+    async fn as_of_the_balance(&self) {
+        use crate::confidential::{pool::spend, pool_notes, pool_store as store};
+        let r = &self.t.d.r;
+        let at = At::of(self.sdk(), "local", &r.token).unwrap();
+        let of = |ua| spend(self.sdk(), &r.seed, ua, at.chain_uid, at.token).unwrap();
+        let ((set, from), (_, to)) = (of(r.ua), of(self.ua(FEE2)));
+        let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
+        let all = names(&shelf).await.unwrap();
+        let to_shelf = at.shelf(&r.seed, &set, self.ua(FEE2)).unwrap();
+        for one in all.iter().filter(|n| format!("{n:?}").contains("tax-")) {
+            let text = store::get(&shelf, one).await.unwrap().unwrap();
+            let v: Value = pool_notes::open(&from, 2, &text).unwrap();
+            let text = pool_notes::seal(&to, 2, &v).unwrap();
+            store::put(&to_shelf, one, &text).await.unwrap();
+        }
+    }
+
     /// The record of the only payment is lost.
     async fn lose_record(&self) {
         let r = &self.t.d.r;
@@ -1111,23 +1129,38 @@ async fn zpool_tax_cross_route_pay_id_warning() {
         assert!(trace(s.c()).is_empty(), "nothing read");
         let api = s.t.d.r.api();
         let warned = |v: &ZetherTaxReview| of(v, "warning.paid").is_some();
-        let (a, b) = if note_first {
+        let (op, a, b) = if note_first {
             let a = s.review(&note).await.unwrap();
-            s.t.d.send(&s.pay(&note, &a.confirm).await.unwrap()).await;
-            (a, api.zether_tax_review(balance, None).await.unwrap())
+            let op = s.t.d.send(&s.pay(&note, &a.confirm).await.unwrap()).await;
+            let b = api.zether_tax_review(balance.clone(), None).await.unwrap();
+            (op, a, b)
         } else {
             let a = api.zether_tax_review(balance.clone(), None).await.unwrap();
-            let p = api.prepare_zether_tax_payment(balance, a.confirm.clone());
-            s.t.d.send(&p.await.unwrap()).await;
+            let p = api.prepare_zether_tax_payment(balance.clone(), a.confirm.clone());
+            let op = s.t.d.send(&p.await.unwrap()).await;
             // the balance's sealed record is the same seed's: the note's route opens it for the seller's last tax account
             s.tax_account(FEE);
             let b = s.review(&note).await.unwrap();
             assert!(of(&b, "warning.taxAccount").is_some());
-            (a, b)
+            (op, a, b)
         };
         assert_eq!((warned(&a), warned(&b)), (false, true), "{note_first}");
-        let other = s.note(V).await;
-        assert!(!warned(&s.review(&s.ask("fresh", other)).await.unwrap()));
+        let fresh = s.ask("fresh", s.note(V).await);
+        assert!(!warned(&s.review(&fresh).await.unwrap()));
+        // its row gone and the wallet started again: its sealed record still has the reference
+        s.ended_long_ago(&op, "landed").await;
+        if note_first {
+            s.as_of_the_balance().await;
+        }
+        let again = s.t.d.r.reopened().await;
+        let api = again.confidential();
+        let b = match note_first {
+            true => api.zether_tax_review(balance, None).await,
+            false => api.zether_anon_tax_review(note, None).await,
+        };
+        assert!(warned(&b.unwrap()), "{note_first}: after the prune");
+        let fresh = api.zether_anon_tax_review(fresh, None).await.unwrap();
+        assert!(!warned(&fresh), "{note_first}: another reference");
     }
 }
 

@@ -14,7 +14,7 @@ use super::zether::{
 };
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{
-    last_account, pay_name, refresh, sealed, sealer, Ask, Built, Chosen, Place, Record, Slot,
+    others, pay_name, refresh, sealed, sealer, Ask, Built, Chosen, Others, Place, Record, Slot,
     ZetherTaxChange,
 };
 use super::{call, handle, read, set, ZETHER_KIND};
@@ -522,7 +522,7 @@ pub(super) struct Paying<'a> {
     pub auditor: Option<&'a Chosen>,
     pub auditor_check: u8,
     pub seal: ZetherTaxSeal,
-    pub last_account: Option<W>,
+    pub others: Others,
 }
 
 impl Paying<'_> {
@@ -607,7 +607,8 @@ impl Paying<'_> {
         }
         let token = hex(&r.token);
         let t = self.tries;
-        if paid(&t.rows, &t.name, &r.chain, &token, &hex(&id)) {
+        let gone = k.meta.is_some_and(|m| self.others.paid.contains(&m));
+        if gone || paid(&t.rows, &t.name, &r.chain, &token, &hex(&id)) {
             let v = "a payment of this wallet already carries this reference";
             fields.push(own("warning.paid", v.into()));
         }
@@ -621,7 +622,7 @@ impl Paying<'_> {
             };
             fields.push(own("warning.record", v.into()));
         }
-        if let Some(last) = self.last_account.filter(|a| *a != r.tax_account) {
+        if let Some(last) = self.others.last_account.filter(|a| *a != r.tax_account) {
             fields.push(own("warning.taxAccount", hex(&last)));
         }
         Ok((reference, fields))
@@ -727,7 +728,7 @@ impl ZetherTaxPayment {
         (from, fee): (W, Option<HiddenFee>),
         (uid, now): (&str, u64),
         tries: Tries,
-        last_account: Option<W>,
+        others: Others,
     ) -> Result<Plan, SdkError> {
         let pay = self.pay.amounts(&k, &from, uid, now)?;
         let r = &k.read;
@@ -742,7 +743,7 @@ impl ZetherTaxPayment {
             auditor: auditor.as_ref(),
             auditor_check: self.auditor_check,
             seal: self.reference.seal,
-            last_account,
+            others,
         };
         let (reference, fields) = of.side()?;
         let form = of.form(TaxForm {
@@ -821,7 +822,7 @@ async fn plan(
         let at = super::pool_deposit::At::of(sdk, &r.chain, &r.token)?;
         let (set, h) = super::pool::spend(sdk, &r.seed, from, at.chain_uid, at.token)?;
         let shelf = at.shelf(&r.seed, &set, from)?;
-        last_account(
+        others(
             sdk,
             &seed,
             Some((&shelf, &h)),
@@ -832,7 +833,7 @@ async fn plan(
         .await?
     };
     #[cfg(not(feature = "zether-anon"))]
-    let last = last_account(sdk, &seed, &slot.name, &k.read, &tries.rows).await?;
+    let last = others(sdk, &seed, &slot.name, &k.read, &tries.rows).await?;
     let at = (chain_profile.chain_uid.as_str(), sdk.now());
     k.meta = meta;
     r.plan(k, (from, fee), at, tries, last)

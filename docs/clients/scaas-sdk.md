@@ -501,6 +501,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   one may land, a later build takes its nonce or its note, by the rule of `rebuilds` above; another nonce, another note, the other
   route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
   since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
+  review of a reference that another payment of this wallet was sent under carries `warning.paid`, also once that one's row is gone,
+  as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
+  review from a balance looks at those of the balance's own UA). A
   review whose record is lost carries `warning.record`; a record of another token or chain is a lost one, which that review writes
   over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes over the
   record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with nothing

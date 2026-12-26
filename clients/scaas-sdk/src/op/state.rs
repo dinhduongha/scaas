@@ -699,12 +699,14 @@ pub(crate) async fn kept_tax(sdk: &Sdk, payment: &str) -> Result<Option<Value>, 
     Ok(load(sdk).await?.1.tax.get(payment).cloned())
 }
 
-/// Every kept record of a taxed payment, by its name.
+/// Every kept record of a taxed payment, by its name; and the payments with a pruned operation that landed.
 #[cfg(feature = "zether")]
 pub(crate) async fn kept_taxes(
     sdk: &Sdk,
-) -> Result<std::collections::BTreeMap<String, Value>, SdkError> {
-    Ok(load(sdk).await?.1.tax)
+) -> Result<(std::collections::BTreeMap<String, Value>, Vec<String>), SdkError> {
+    let st = load(sdk).await?.1;
+    let landed = st.payments.into_iter().filter(|p| p.1 == End::Landed);
+    Ok((st.tax, landed.map(|p| p.0).collect()))
 }
 
 /// Keeps `v` as the record of the taxed payment `payment` in the place of `was`, the text of the one it was made from (`None`:
