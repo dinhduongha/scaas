@@ -522,8 +522,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
-  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; the two saving rows are not
-  measured yet, so every credit counts as a first one.
+  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
+  the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
+  counts as a first one.
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice.

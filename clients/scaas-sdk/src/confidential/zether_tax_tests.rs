@@ -2139,6 +2139,37 @@ async fn ztax_fit_payment_at_the_boundary() {
     assert_eq!(f.fits, [TaxFitOffer::WithoutEnvelope]);
 }
 
+/// ZTX-0030: a chain whose table has the payment's form but not another part of it says nothing of the fit: refused by name before
+/// the proof. Without the form's row nothing is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_fit_missing_part_named() {
+    type Edit = fn(&mut GasRows);
+    let edits: [(&str, Edit, &str); 4] = [
+        ("whole", |_| (), "Ok"),
+        ("the signer's", |g| g.verify.clear(), "GasUnquoted"),
+        (
+            "the transaction's",
+            |g| g.base.retain(|b| b.entry != "transaction"),
+            "GasUnquoted",
+        ),
+        ("the form's", |g| g.base.retain(|b| b.entry != ENTRY), "Ok"),
+    ];
+    for (what, edit, want) in edits {
+        let t = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
+        let mut p = t.chain_profile.clone();
+        edit(&mut p.gas);
+        let s = open(p, MemoryStore::new()).await;
+        let import = ImportWords {
+            label: "main".into(),
+            words: sec(REPO),
+            vault_passphrase: sec(PASS),
+        };
+        let seed = s.vault().import_words(import).await.unwrap().id;
+        let t = T { s, seed, ..t };
+        assert_eq!(code(t.review(&t.pay("a")).await), want, "{what}");
+    }
+}
+
 /// OPL-0010, 3: of two builds of one id, prepared before either was sent, one is sent: from this process or another on the same
 /// store, on the same lane or another. The other writes nothing and sends nothing; so does a review that another call overtook.
 #[tokio::test(flavor = "multi_thread")]
