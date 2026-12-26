@@ -762,7 +762,8 @@ impl Op {
                     put_back(&sdk, &prepared);
                     return Err(e);
                 }
-                // the write ahead: nothing signed has left the SDK yet (ruling A); a Pending row of this lane and nonce ends
+                // the write ahead: nothing signed has left the SDK yet (ruling A), but to a `Linea` chain profile's endpoint for its
+                // fees ([`signed_quote`]); a Pending row of this lane and nonce ends
                 // in the same write (OPL-0005 (a))
                 let opened = prepared.t.attempt.get();
                 let beside = opened.and_then(|o| o.beside.as_deref());

@@ -3,7 +3,8 @@
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
 REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
-KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records).
+KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
+an endpoint is shown before the row is written).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -19,6 +20,7 @@ FEATURES = (
     "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,"
     "pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton"
 )
+QUOTE = "clients/scaas-sdk/src/op/quote.rs"
 STATE = "clients/scaas-sdk/src/op/state.rs"
 ZTAX = "clients/scaas-sdk/src/confidential/zether_tax.rs"
 PTAX = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
@@ -300,6 +302,23 @@ TASKS["KEPT"] = [
         ],
         MOVED,
         "sent, expired",
+    ),
+]
+
+L1FEE = sdk("--lib", "op::tests::no_signature_leaves_for_the_l1_fee")
+
+TASKS["L1FEE"] = [
+    (
+        "the-signed-bytes-are-asked",
+        [(QUOTE, "        _ => probe(signed),", "        _ => calldata.to_vec(),")],
+        L1FEE,
+        "unsigned",
+    ),
+    (
+        "the-unsigned-length-is-asked",
+        [(QUOTE, "        _ => probe(signed),", "        _ => probe(unsigned),")],
+        L1FEE,
+        "of its length",
     ),
 ]
 

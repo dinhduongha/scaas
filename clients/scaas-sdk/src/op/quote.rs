@@ -537,7 +537,6 @@ pub(crate) struct QuoteInputs {
 /// The size of [`QuoteInputs`]'s first L1 probe.
 const PROBE: usize = 1024;
 
-#[cfg(any(feature = "pqz", feature = "zether"))]
 /// `n` bytes of a public keccak stream: incompressible, so its L1 figure bounds that of any calldata of its size.
 fn probe(n: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(n.saturating_add(32));
@@ -862,7 +861,7 @@ pub(crate) async fn signed_quote(
     let (_, _, pool) = evm(sdk, chain)?;
     let block = pool.block_gas().await.map_err(sim)?;
     above_caps(&sdk.limits, &c.chain_profile, regular, gas, block.limit)?;
-    // an L1 data fee is of the signed calldata (plan T38): read again even when the gas did not move
+    // an L1 data fee is of the signed calldata's length (plan T38): read again even when the gas did not move
     if gas == q.gas_limit && regular == q.regular_gas && c.chain_profile.l1_fee.is_none() {
         return Ok(q.clone());
     }
@@ -873,7 +872,13 @@ pub(crate) async fn signed_quote(
         gas_from,
         ..q.clone()
     };
-    with_l1(sdk, chain, &mut out, to, U256::ZERO, calldata).await?;
+    // asked over as many public bytes: no row binds the signed ones yet. Linea's estimate runs the call and refuses one that
+    // reverts, so it alone is asked over the call itself
+    let asked = match c.chain_profile.l1_fee {
+        Some(crate::L1Fee::Linea) => calldata.to_vec(),
+        _ => probe(signed),
+    };
+    with_l1(sdk, chain, &mut out, to, U256::ZERO, &asked).await?;
     Ok(out)
 }
 

@@ -1421,6 +1421,44 @@ async fn quote_makes_no_signature() {
     );
 }
 
+/// A self-relay's L1 cost is asked again at the submit, before the row is written: over as many bytes as the signed calldata has,
+/// and never over the signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_signature_leaves_for_the_l1_fee() {
+    let call = "0x00000000000000000000000000000000000000c8";
+    let oracle = "0x420000000000000000000000000000000000000f";
+    let words = format!("0x{:064x}{:064x}{:064x}", 7_000, 1, 1);
+    for (model, to, selector, answer) in [
+        (crate::L1Fee::InEstimate, call, "0x77d488a2", &words[..]),
+        (crate::L1Fee::OpStack, oracle, "0x49948e0e", &words[..66]),
+    ] {
+        let what = format!("{model:?}");
+        let t = setup(0, |pr, _| pr.l1_fee = Some(model)).await;
+        let answer = (to.into(), selector.into(), answer.into());
+        t.chain.lock().unwrap().answers.push(answer);
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+        let sig = signature_of(&p);
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+        t.chain.lock().unwrap().requests.clear();
+        let op = t.sdk.op().submit(p, q).await.unwrap();
+        sent_txs(&t, 1).await;
+        let wire = t.chain.lock().unwrap().requests.clone();
+        let asked: Vec<_> = wire.iter().filter(|b| b.contains(selector)).collect();
+        assert!(!asked.is_empty(), "{what}: asked at the submit");
+        assert!(!asked.iter().any(|b| b.contains(&sig)), "{what}: unsigned");
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        let size = format!("{:064x}", unhex(&row.calldata).unwrap().len());
+        if what == "InEstimate" {
+            assert!(asked.iter().all(|b| b.contains(&size)), "of its length");
+        }
+        // control: the simulation after the write carries it
+        assert!(wire
+            .iter()
+            .any(|b| b.contains("eth_estimateGas") && b.contains(&sig)));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn submit_signs_once_on_each_path() {
     let t = setup(1, |_, _| {}).await;
