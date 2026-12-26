@@ -806,7 +806,10 @@ async fn failed_source_is_left_with_all_it_gave() {
             prune_at(&a, RUN + 9, 1, |cc| cc.finalized -= 2);
         }
         let w = over_nodes(&[&a, &b], scaas_rpc::Policy::Failover).await;
-        assert_eq!(w.scan().await.notes, want, "fails {fails}");
+        let limit = std::time::Duration::from_secs(120);
+        let got = tokio::time::timeout(limit, w.scan()).await;
+        let got = got.expect("the failed source asked again and again");
+        assert_eq!(got.notes, want, "fails {fails}");
         assert_eq!(asked(&b, 0), usize::from(fails));
     }
 }

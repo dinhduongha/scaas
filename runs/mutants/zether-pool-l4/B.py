@@ -74,7 +74,7 @@ TASKS["B"] = [
     # who gives the runs
     ("later-runs-from-any-source", [(_R, "Some(g) => Source::These(g),", "Some(_) => Source::Any,")], _GROUP, "another node's word taken"),
     ("failed-source-s-runs-kept", [(_R, "            Err(SdkError::Rpc(e)) => return self.leave(SdkError::Rpc(e)).map(|()| None),\n            got => got?,", "            Err(SdkError::Rpc(e)) => {\n                self.leave(SdkError::Rpc(e))?;\n                self.at(from, None).await?\n            }\n            got => got?,")], _LEFT, "fails true"),
-    ("failed-source-asked-again", [(_R, "        failed.push(these);\n", "        let _ = these;\n")], _LEFT, "failed_source_is_left_with_all_it_gave"),
+    ("failed-source-asked-again", [(_R, "        failed.push(these);\n", "        let _ = these;\n")], _LEFT, "the failed source asked again and again"),
     ("standstill-never-ends", [(_R, "if r.more && self.src.stuck == PINS {", "if r.more && self.src.stuck == u32::MAX {")], _STILL, "source_without_progress_over_three_pins_is_left"),
     ("standstill-after-two-pins", [(_R, "const PINS: u32 = 3;", "const PINS: u32 = 2;")], _STILL, "the third of them"),
     ("standstill-counts-the-lists-alone", [(_R, "        (delivery_count, delivery_from),\n        (deposit_count, deposit_from),", "        (delivery_count, delivery_count),\n        (deposit_count, deposit_from),")], _REPLAY, "EndpointAllFailed"),
