@@ -185,9 +185,9 @@ async fn register_unsigned_call_is_a_refusal_check() {
     let (r, ws) = ready(&t, ED25519, Default::default()).await;
     // the estimate would be another figure
     t.chain.lock().unwrap().gas = 77_000_000;
-    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let q = acc.quote_registry_write(ws[0].clone()).await;
     let plan = ws[0].registration_gas().unwrap();
-    let q = q.unwrap();
+    let q = q.expect("the table's figure").unwrap();
     assert_eq!(Some(q.gas_limit), plan.steps[0].gas, "the table's figure");
     for (what, data) in [
         ("a family unlisted since", select("PaymentKemFamily(uint8)")),
@@ -248,8 +248,9 @@ async fn set_payment_kem_key_goes_to_the_holder() {
     let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
     assert!(v.writes().is_empty(), "published at the holder");
     record(0);
-    let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
-    assert_eq!(e.code(), "Revert", "a target other than the holder");
+    let e = acc.quote_registry_write(ws[0].clone()).await;
+    let e = e.expect_err("a target other than the holder");
+    assert_eq!(e.code(), "Revert");
     let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
     let there = acc.prepare_register(v).await.unwrap();
     assert_eq!(format!("{:#x}", there[0].to), format!("0x{FIRST}"));
@@ -429,8 +430,8 @@ fn asked(t: &T, from: usize, sig: &str) -> usize {
 }
 
 /// (9): on `OpStack` the L1 fee of a write is a bound from its length: at or above the chain's fee of the signed transaction,
-/// with its own signature, all zero bytes or random ones in its place, and no byte of the write asked about; the oracle's
-/// bound at the plain length is not one. An oracle not on Fjord: the fee of `0xff` bytes alone.
+/// with its own signature, all zero bytes or random ones in its place, or every byte of it random, and no byte of the write
+/// asked about; the oracle's bound at the plain length is not one. An oracle not on Fjord: the fee of `0xff` bytes alone.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_l1_fee_bound_holds_for_any_signature_bytes() {
     for on in [true, false] {
@@ -475,6 +476,9 @@ async fn the_l1_fee_bound_holds_for_any_signature_bytes() {
         let zeros = raw.replace(&sig, &"00".repeat(b.len()));
         getrandom::getrandom(&mut b).unwrap();
         let random = raw.replace(&sig, hex(&b).trim_start_matches("0x"));
+        let mut any = unhex(&raw).unwrap();
+        getrandom::getrandom(&mut any).unwrap();
+        let any = hex(&any);
         let cost = |tx: &str| {
             let tx = unhex(tx).unwrap();
             if on {
@@ -483,7 +487,12 @@ async fn the_l1_fee_bound_holds_for_any_signature_bytes() {
                 flat(&tx)
             }
         };
-        for (what, tx) in [("its own", &raw), ("zeros", &zeros), ("random", &random)] {
+        for (what, tx) in [
+            ("its own", &raw),
+            ("zeros", &zeros),
+            ("random", &random),
+            ("every byte random", &any),
+        ] {
             assert!(fee >= cost(tx), "{on} {what}: {fee} < {}", cost(tx));
         }
         assert!(
@@ -1093,9 +1102,16 @@ async fn every_write_of_a_review_is_held_to_both_caps() {
         .await
         .unwrap()
         .unwrap();
+    // the same figures over a block they are 70 % of: under both of its transaction's own bounds, above the share
+    t.chain.lock().unwrap().block_gas_limit = q.gas_limit / 70 * 100;
+    let e = acc.quote_registry_write(ws[0].clone()).await;
+    let e = e.expect_err("the share at the quote");
+    assert_eq!(e.code(), "GasAboveBlockShare");
+    t.chain.lock().unwrap().block_gas_limit = BIG;
     q.gas_limit = BIG / 100 * 70;
     let e = acc.submit_registry_write(ws[0].clone(), q.clone()).await;
-    assert_eq!(e.unwrap_err().code(), "GasAboveBlockShare");
+    let e = e.expect_err("the share at the submit");
+    assert_eq!(e.code(), "GasAboveBlockShare");
     t.chain.lock().unwrap().gas = BIG / 100 * 70;
     // its regular part is above the transaction cap first
     let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();

@@ -9,6 +9,7 @@
 )]
 use super::*;
 use crate::confidential::pool::spend;
+use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_store::by_id::shelf;
 use crate::confidential::pool_store::tests::{pool_of, with_seed, Recording};
 use crate::confidential::pool_store::Scope;
@@ -38,10 +39,6 @@ fn on(chains: &[(W, &[u64])]) -> BTreeMap<W, Listed> {
             (*c, l)
         })
         .collect()
-}
-
-fn code<X: std::fmt::Debug>(r: Result<X, SdkError>) -> &'static str {
-    r.unwrap_err().code()
 }
 
 /// `f` within a minute, else a failure that names `what`: a store with one lock for every name (`MemoryStore`) stops a caller
@@ -100,8 +97,9 @@ async fn dedications_confirmed_and_kept() {
             "before the confirmation"
         );
     }
-    let bad = confirm(&at, &h, &[e(&uid, &token, 3)], &listed).await;
-    assert_eq!(code(bad), "Argument");
+    let third = [e(&uid, &token, 3)];
+    let bad = within("a refused list", confirm(&at, &h, &third, &listed));
+    assert_eq!(code(bad.await), "Argument");
     assert_eq!(held(&at, &h).await.unwrap(), Held::default());
     let first = [e(&uid, &token, 2)];
     let got = within("a confirmation", confirm(&at, &h, &first, &listed));
@@ -113,6 +111,8 @@ async fn dedications_confirmed_and_kept() {
     let two = confirm(&at, &h, &[e(&uid, &U, 5)], &more).await.unwrap();
     two.may_issue(&uid, &token, 2).unwrap();
     two.may_issue(&uid, &U, 5).unwrap();
+    let r = two.may_issue(&uid, &U, 2);
+    assert_eq!(code(r), "KemVersionDedicated", "the first entry kept");
     assert!(!store.holds_in_clear(&U), "the list sealed");
     // an empty list on another device of the seed
     let (sdk, seed) = with_seed(Arc::new(Recording::default())).await;

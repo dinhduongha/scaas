@@ -294,7 +294,7 @@ async fn review_register_signs_and_sends_nothing() {
     assert_eq!(rest(&signed[0].review()), rest(r));
     assert!(row(&signed[0].review(), "args.pop").len() > 2);
     // signed once; a value of another SDK
-    let again = acc.prepare_register(v).await.unwrap_err();
+    let again = acc.prepare_register(v).await.expect_err("signed once");
     assert_eq!(again.code(), "PreparedUnknown");
     let other = setup(BIG, Limits::default()).await;
     let theirs = other
