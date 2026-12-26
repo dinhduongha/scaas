@@ -280,16 +280,34 @@ struct Item<'a> {
     topic: Option<&'a Value>,
 }
 
-/// The relayer the item is bound to and that lane's label, `None` when it is no lane of ours (NODE-JOB-0008).
-fn bound_lane<'a>(c: &'a GwChain, e: &Value) -> Option<(Address, Option<&'a String>)> {
+/// The relayer an item is bound to, and the label of that lane.
+type Bound<'a> = Option<(Address, &'a String)>;
+
+/// NODE-JOB-0008: the lane a bound item is for; `None` for an open one, relayer 0 included. A relayer that is no lane of the chain is
+/// `RELAYER_NOT_OURS`; a lane list that is empty or names no address says nothing about the relayer, and has its own name.
+fn bound_lane<'a>(c: &'a GwChain, e: &Value) -> Result<Bound<'a>, Reply> {
     let mode = &e["mode"];
-    let mode = mode.as_u64().or_else(|| mode.as_str()?.parse().ok())?;
-    if mode & u64::from(crate::metatx::MODE_RESTRICT_RELAYER) == 0 {
-        return None;
+    let mode = mode.as_u64().or_else(|| mode.as_str()?.parse().ok());
+    let restricted = mode.unwrap_or(0) & u64::from(crate::metatx::MODE_RESTRICT_RELAYER) != 0;
+    let relayer = e["relayer"].as_str().and_then(|r| r.parse().ok());
+    let relayer: Address = relayer.unwrap_or_default();
+    if !restricted || relayer == Address::ZERO {
+        return Ok(None);
     }
-    let relayer: Address = e["relayer"].as_str()?.parse().ok()?;
-    let ours = |l: &&String| l.parse() == Ok(relayer);
-    Some((relayer, c.queue.labels.values().find(ours)))
+    let lanes: Option<Vec<(Address, &String)>> = (c.queue.labels.values())
+        .map(|l| Some((l.parse().ok()?, l)))
+        .collect();
+    let Some(lanes) = lanes.filter(|l| !l.is_empty()) else {
+        return Err(refuse(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "LANES_UNKNOWN",
+            "the node's lanes on this chain are not known",
+        ));
+    };
+    match lanes.into_iter().find(|l| l.0 == relayer) {
+        Some(l) => Ok(Some(l)),
+        None => Err(bad(format!("RELAYER_NOT_OURS: {relayer:#x}"))),
+    }
 }
 
 /// NODE-GW-0011: the item admitted, then its row committed, then the answer. The lane finds the row in the store.
@@ -299,7 +317,7 @@ async fn relay(c: &GwChain, mut w: Work, item: Item<'_>) -> Reply {
     use crate::store::{now_ms, Accept};
     let (mark, until) = (c.chain.failover_answers(), w.envelope_until);
     let bound = bound_lane(c, item.envelope);
-    let id = match admit(c, &mut w, &item, bound).await {
+    let id = match admit(c, &mut w, &item, &bound).await {
         Ok(id) => id,
         Err(r) if r.0.is_client_error() && c.chain.failover_answers() != mark => {
             return unavailable(crate::adapters::evm::failover_answer(
@@ -321,7 +339,7 @@ async fn relay(c: &GwChain, mut w: Work, item: Item<'_>) -> Reply {
         payload,
         valid_until: i64::try_from(until).unwrap_or(i64::MAX),
         valid_until_block: None,
-        lane_hint: bound.and_then(|b| b.1.cloned()),
+        lane_hint: bound.ok().flatten().map(|b| b.1.clone()),
         bus_scope: "restricted".into(),
         private_window_secs: 0,
     };
@@ -375,7 +393,7 @@ async fn admit(
     c: &GwChain,
     w: &mut Work,
     item: &Item<'_>,
-    bound: Option<(Address, Option<&String>)>,
+    bound: &Result<Bound<'_>, Reply>,
 ) -> Result<alloy::primitives::B256, Reply> {
     let digest = crate::guard::fill_digest(&c.chain, w).await;
     let id = w.digest().unwrap_or_else(|| w.call_key());
@@ -412,9 +430,9 @@ async fn admit(
     // `PQZ_FEE_MISMATCH` is the job's own (422 here), though the lane keeps such a job queued (a decrease may restore the word)
     c.guard.pqz_fill(&c.chain, w).await.map_err(fill_reply)?;
     let from = match bound {
-        Some((r, None)) => return Err(bad(format!("RELAYER_NOT_OURS: {r:#x}"))),
-        Some((r, _)) => r,
-        None => c.chain.address(),
+        Err(r) => return Err(r.clone()),
+        Ok(Some((r, _))) => *r,
+        Ok(None) => c.chain.address(),
     };
     let sim = c.chain.simulate_from(from, w.to, w.data.clone()).await;
     sim.map_err(sim_reply)?;
@@ -1332,6 +1350,14 @@ mod tests {
         code: &'static str,
         tokens: Vec<Address>,
     ) -> (Router, Rows, Arc<Mutex<Vec<String>>>) {
+        gateway_with(code, tokens, |_| {}).await
+    }
+
+    async fn gateway_with(
+        code: &'static str,
+        tokens: Vec<Address>,
+        change: impl FnOnce(&mut OwnQueue),
+    ) -> (Router, Rows, Arc<Mutex<Vec<String>>>) {
         let log: Arc<Mutex<Vec<String>>> = Default::default();
         let l2 = log.clone();
         let uid = crate::typed::testkit::vectors()["ops"]["Wrap"]["domains"]["token"]["domain"]
@@ -1394,7 +1420,8 @@ mod tests {
             ..Default::default()
         };
         let tokens = Arc::new(RwLock::new(tokens));
-        let rx = Rows::new(&cfg.chain_key()).await;
+        let mut rx = Rows::new(&cfg.chain_key()).await;
+        change(Arc::get_mut(&mut rx.queue).expect("not shared yet"));
         let gw = GwChain {
             chain: Arc::new(
                 crate::chain::tests::pinned_chain(
@@ -2201,8 +2228,9 @@ mod tests {
         assert_eq!(far.len(), 1, "nothing inserted at the cap");
     }
 
-    /// NODE-GW-0011: an item bound to a relayer is hinted to that lane and simulated from it at intake; one bound to an address that
-    /// is no lane is refused by the guard's name, nothing queued.
+    /// NODE-GW-0011, NODE-JOB-0008: an item bound to a relayer is hinted to that lane and simulated from it at intake; one bound to an
+    /// address that is no lane is `RELAYER_NOT_OURS`, with no simulation; relayer 0, restricted or not, is open; with the lane list
+    /// empty or unreadable the refusal has its own name, and an open item is still taken.
     #[tokio::test]
     async fn bound_item_is_simulated_from_its_hinted_lane() {
         let (_, _, _, key) = served();
@@ -2210,32 +2238,39 @@ mod tests {
             key.address().into_word(),
             Address::repeat_byte(0x5e).into_word(),
         );
-        for (relayer, ok) in [
-            (Rows::LANE.to_string(), true),
-            (format!("{:#x}", Address::repeat_byte(0xbb)), false),
+        let other = format!("{:#x}", Address::repeat_byte(0xbb));
+        let zero = format!("{:#x}", Address::ZERO);
+        let ours = vec![Rows::LANE];
+        for (mode, relayer, lanes, want) in [
+            (1, Rows::LANE, ours.clone(), "hinted"),
+            (1, &other, ours.clone(), "RELAYER_NOT_OURS"),
+            (1, &zero, ours.clone(), "open"),
+            (0, &zero, ours, "open"),
+            (1, &other, vec![], "LANES_UNKNOWN"),
+            (1, Rows::LANE, vec!["not an address"], "LANES_UNKNOWN"),
+            (0, &zero, vec![], "open"),
         ] {
-            let (app, rx, log, _) = door_of(1).await;
+            let (app, rx, log) = gateway_with("0x", vec![served().1], |q| {
+                let l = lanes.iter().enumerate();
+                q.labels = l.map(|(i, l)| (format!("n#{i}"), l.to_string())).collect();
+            })
+            .await;
             let body = ua_body_with(from, to, |m| {
-                (m["mode"], m["relayer"]) = (json!(1), json!(relayer));
+                (m["mode"], m["relayer"]) = (json!(mode), json!(relayer));
             });
             let (st, b) = ua_post(&app, &body).await;
+            let ok = matches!(want, "hinted" | "open");
+            assert_eq!(st == StatusCode::ACCEPTED, ok, "{want} {relayer}: {b}");
+            assert_eq!(calls(&log, "eth_estimateGas"), usize::from(ok), "{want}");
             if !ok {
-                assert_eq!(st, StatusCode::BAD_REQUEST, "{b}");
-                assert!(
-                    b["error"].as_str().unwrap().contains("RELAYER_NOT_OURS"),
-                    "{b}"
-                );
+                assert!(b.to_string().contains(want), "{want}: {b}");
                 continue;
             }
-            assert_eq!(st, StatusCode::ACCEPTED, "{b}");
-            assert_eq!(
-                calls(&log, &format!("from {}", Rows::LANE)),
-                1,
-                "{:?}",
-                log.lock().unwrap()
-            );
             let row = rx.row(b["intent_id"].as_str().unwrap()).await.unwrap();
-            assert_eq!(row.lane_hint.as_deref(), Some(Rows::LANE));
+            let hinted = want == "hinted";
+            assert_eq!(row.lane_hint.as_deref(), hinted.then_some(Rows::LANE));
+            let sims = calls(&log, &format!("from {}", Rows::LANE));
+            assert_eq!(sims, usize::from(hinted), "{want}: the sender");
         }
     }
 

@@ -15747,6 +15747,24 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    /// No row, no send, for a replacement too: a hash the store does not keep is not sent, and the next round sends one it keeps.
+    #[tokio::test]
+    async fn a_replacement_the_store_does_not_keep_is_not_sent() {
+        let d = Door::new(unspent()).await;
+        d.put(&transfer(1, now() + 600), now() + 600).await;
+        let mut s = d.lane().await;
+        s.poll_outbox().await;
+        let block = "CREATE TRIGGER t BEFORE INSERT ON pool_nonce_tx BEGIN SELECT RAISE(ABORT, 'full'); END";
+        crate::external_pull::tests::sql(&d.db, block).await;
+        s.track().await;
+        assert_eq!(d.hashes().len(), 1);
+        crate::external_pull::tests::sql(&d.db, "DROP TRIGGER t").await;
+        s.track().await;
+        let sent = d.hashes();
+        assert_eq!(sent.len(), 2, "the control");
+        assert_eq!(d.kept(0).await.last().unwrap().1, sent[1]);
+    }
+
     /// A restart after a replacement (H1, then H2): the row settles by whichever hash landed: H1 mined, H2 mined, H1 reverted with
     /// the nonce spent or not. A row whose gap-filler is out is followed by gap-fillers alone, under the stored reason.
     #[tokio::test]

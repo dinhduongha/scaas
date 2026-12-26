@@ -1256,6 +1256,18 @@ pub(crate) async fn step_once(
         },
     };
     let _guard = inflight.with_hold(_guard, hold);
+    // NODE-GW-0011 "At lease": an own-queue row's consumption read before its deadline, the guard and the simulation
+    if job.id < 0 {
+        let v = match adapter.op_consumed(&job).await {
+            Ok(Some(true)) => Some(Verdict::Consumed(None)),
+            Ok(_) => None,
+            Err(e) => Some(Verdict::Requeue(format!("op_consumed: {e:#}"))),
+        };
+        if let Some(v) = v {
+            let back = end(external_pull, job.id, v).await;
+            return Ok(back.map_or(Step::Done, Step::Retry));
+        }
+    }
     // NODE-LANE-0009: past its deadline a family's job is not built or sent: one read of the chain ends it
     let until = adapter.job_valid_until(&job);
     if !evm_rules(adapter) && until != 0 && now() > until {
@@ -1755,6 +1767,93 @@ pub(crate) mod tests {
             .contains("sequence mismatch"));
     }
 
+    /// NODE-GW-0011 on a family's lane: at lease the consumption read comes before the build, an unreadable one puts the row back; a
+    /// row past its deadline ends by one read of the chain and through a lease, the breaker open or not, an unread one is held.
+    #[tokio::test]
+    async fn an_own_row_on_a_family_lane_is_read_first_and_ends_with_the_breaker_open() {
+        use crate::external_pull::tests::own_store;
+        use crate::typed::Bound;
+        let t = now() - 60;
+        let unspent = |past| Some(Expiry::Unspent(Bound::Time(t), past));
+        for (until, consumed, deaf, read, want, why) in [
+            (now() + 600, Some(true), 0, None, "consumed", ""),
+            (now() + 600, Some(false), 9, None, "queued", "op_consumed"),
+            (t, Some(false), 0, unspent(true), "dead", guard::EXPIRED),
+            (
+                t,
+                Some(false),
+                0,
+                unspent(false),
+                "dead",
+                guard::SEND_WINDOW_CLOSED,
+            ),
+            (t, Some(false), 0, Some(Expiry::Spent), "consumed", ""),
+            (t, Some(false), 9, None, "queued", ""),
+        ] {
+            let st = own_store("sui:t", "sui", "pk:aa").await;
+            let op = serde_json::json!({"family": "sui", "valid_until": until});
+            let payload = op.to_string().into_bytes();
+            let new = crate::store::NewJob {
+                namespace: crate::external_pull::GATEWAY_NAMESPACE.into(),
+                origin: crate::store::Origin {
+                    scope: "gateway".into(),
+                    producer: "gateway".into(),
+                    key: "0x07".into(),
+                    generation: 0,
+                },
+                client_ref: None,
+                chain_key: "sui:t".into(),
+                kind: "signed_op".into(),
+                digest: Some([7; 32]),
+                payload_hash: alloy::primitives::keccak256(&payload).0,
+                payload,
+                valid_until: until as i64,
+                valid_until_block: None,
+                lane_hint: None,
+                bus_scope: "restricted".into(),
+                private_window_secs: 0,
+            };
+            let at = 1_000 * (until as i64 - 700);
+            let crate::store::Accept::Created(row) = st.accept(&new, at).await.unwrap() else {
+                panic!("not inserted")
+            };
+            let (pull, _) = fake_external_pull(Fake {
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            let pull = pull.with_queue(crate::external_pull::OwnQueue {
+                store: st.clone(),
+                chain_key: "sui:t".into(),
+                labels: [("n#0".to_string(), "pk:aa".to_string())].into(),
+                mem: Default::default(),
+            });
+            let a = Racy {
+                consumed_unreadable: deaf.into(),
+                reads: std::sync::Mutex::new([read].into()),
+                ..racy(true, consumed, &[], &[])
+            };
+            let k = Mutex::new(Breaker::new(crate::config::BreakerCfg {
+                gas_budget_per_hour: Some(1),
+                ..Default::default()
+            }));
+            let late = until == t;
+            if late {
+                k.lock().unwrap().spend(now(), 9);
+            }
+            step_once(&a, &pull, 0, "n#0", Some(&k), &InflightSet::default())
+                .await
+                .unwrap();
+            let row = st.job(row.uid).await.unwrap().unwrap();
+            let error = row.last_error.unwrap_or_default();
+            assert_eq!(row.state.as_str(), want, "{error}");
+            assert!(error.starts_with(why), "{error}");
+            assert_eq!(a.builds.load(std::sync::atomic::Ordering::SeqCst), 0);
+            let held = pull.held_until(-row.uid).is_some();
+            assert_eq!(held, late && want == "queued", "held only when unread");
+        }
+    }
+
     /// Plan T28: a `~gateway` job runs on the family's lane through the same calls as a pulled one: leased by the lane's label,
     /// `signed` journaled with its nonce, back to `queued` on a refused broadcast (the Mock's `Rejected`), nothing reported to the
     /// pull path; after a restart a row leased and never signed goes back to the queue.
@@ -1797,7 +1896,7 @@ pub(crate) mod tests {
         .expect("lane held")
         .unwrap());
         let row = st.job(uid).await.unwrap().unwrap();
-        assert_eq!((row.state, row.attempt_count), (State::Queued, 0));
+        assert_eq!((row.state, row.attempt_count), (State::Queued, 1));
         assert!(row
             .last_error
             .unwrap_or_default()

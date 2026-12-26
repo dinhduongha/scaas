@@ -402,7 +402,8 @@ CREATE TABLE sponsor_usage (                          -- buckets: day (cost), ho
 ```
 
 <a id="door-store"></a>**The durable doors' rows** (schema version 5; the migration **BUILT** on SQLite, `0004_pool.sql`, on
-branch `node-pool-store`, UNAUDITED; what the doors do with it **SPECIFIED**, plan SH-1;
+branch `node-pool-store`, UNAUDITED; what the doors do with it **BUILT** on
+branch `node-evm-door`, UNAUDITED;
 [NODE-GW-0011](gateway.md#NODE-GW-0011)). The `job` table of versions 2 to 4 checked
 `kind IN ('metatx', 'call', 'signed_op', 'tombstone')` and `(digest IS NULL) = (kind IN ('call', 'tombstone'))`; the
 migration brings both to the SQL above: `kind` also admits `ua_metatx` (digest-bearing) and

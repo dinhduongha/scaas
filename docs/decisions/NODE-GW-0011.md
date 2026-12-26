@@ -8,8 +8,8 @@ answered `200` with the stored state before anything is simulated; the queue is 
 (`429 QUOTA`); a restart loses no accepted item; nothing is sent without a committed `signed` row; no gateway route cancels a
 row; a row that has a journal entry is never `dead` by the clock: it leaves `signed` / `broadcast` only by a receipt at
 its outer nonce, and only the gap-filler's puts it back in the queue.
-**Status.** SPECIFIED (the pool round's shared part SH-1); the code is the in-memory queue of gateway.md's Transitional
-sentence.
+**Status.** BUILT on branch `node-evm-door` (the pool round's shared part SH-1), UNAUDITED; the in-memory queue is in
+`scaas-node/legacy/evm-door/`.
 **Why.** The pool rules of door A rest on a journaled door ("Build when", both pool node specs), and the built door loses an
 accepted item at a restart and has no durable digest guard. The family door of plan T28 already is that mechanism; the EVM
 doors take it, with no second one.
@@ -30,3 +30,5 @@ Change (2026-12-26, controller call; owner: no; status: SPECIFIED): the expiry s
 Change (2026-12-26, controller call; owner: no; status: SPECIFIED): the expiry step's deadline is the one the chain enforces on the row's bytes, by [NODE-LANE-0009](NODE-LANE-0009.md)'s Change of the same day: the row's `valid_until`, when sooner, only stops its sends; a row that waits for a later signed deadline, or whose read failed, is held with the time of its next check and skipped until then; a row whose bytes carry no signed deadline ends at its own `valid_until`, `dead` with `SEND_WINDOW_CLOSED`.
 
 Change (2026-12-26, controller calls; from the recheck of `f8d4e7a52`, rows RC-3 and RC-4; owner: no, the owner may override; status: SPECIFIED): the expiry step follows [NODE-LANE-0009](NODE-LANE-0009.md)'s one rule for every row, which replaces the hold of the Change above. The consumption read is taken at the latest block; not spent, the row is `dead`, "expired before submit" when that block is past the deadline its bytes sign, else `SEND_WINDOW_CLOSED` with the signed deadline named, or that the bytes sign none. No row waits for a deadline or for a block past it; a row is held, with the time of its next check, only under `EXPIRY_UNREAD`. In flight, a lane nonce found used with no receipt of a kept hash after the second ask: a row with a consumption read is `consumed` when spent and `queued` when not; a row with none is `consumed` with kind `unknown` and the hashes sent; no row is dropped unreported.
+
+Change (2026-12-26, the build of plan SH-1; owner: no; status: BUILT on branch `node-evm-door`, UNAUDITED): the rule and its Changes above are the code, for `/v1/op` and `/v1/ua-metatx`, and for the lease, the expiry step and the cap of `/v1/ops`; a later generation of a `dead` row stays with plan SH-8. An item bound to a relayer that is no lane of the chain is refused at the door by [NODE-JOB-0008](NODE-JOB-0008.md)'s name, `RELAYER_NOT_OURS`, before the simulation. An item with relayer 0 is open and never refused so; a lane list that is empty or unreadable is `503 LANES_UNKNOWN`, since it says nothing about the relayer.

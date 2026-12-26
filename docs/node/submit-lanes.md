@@ -85,7 +85,7 @@ Code changes when lanes run from the store (current behaviour after the job seam
 | `report(…) -> bool` to the client | `store.transition(uid, from, to, fields) -> Ok \| Moved{state, tx_hash} \| Unknown(err)` |
 | Journal `signed` over HTTP before `send_raw`; `false` ⇒ `retry` queue | see [journal](#journal) |
 | Start / `recover_lane` from the client's in-flight list + `journal_max_nonce` | `store.inflight(chain, lane)` = `leased` job rows plus `signed/broadcast` **`outer_tx` rows** ([NODE-LANE-0012](#NODE-LANE-0012)); `plan()` tracks/replaces per outer tx, `Inflight.job_id` becomes the outer tx key, a `Work` carries its items; state mapped `leased → "nonce_leased"` at this boundary (`nonce.rs` matches the literal); `journal_max = lane.journal_max`. Transitional: union with the legacy in-flight list; **start refuses** when the legacy journal is unreachable and the chain has ever been `pull` |
-| Gateway: unjournaled `Work`, digest `None`, in-memory `mpsc` | the gateway INSERTs a job in `~gateway` (origin key = `intent_id`, node-computed digest) and fires the chain's `Notify` ([gateway.md](gateway.md)). **Safety gain**: door A becomes journaled and G2-guarded |
+| Gateway: the target, by the lanes' poll instead of a `Notify` ([NODE-GW-0011](gateway.md#NODE-GW-0011)) | the gateway INSERTs a job in `~gateway` (origin key = `intent_id`, node-computed digest) and fires the chain's `Notify` ([gateway.md](gateway.md)). **Safety gain**: door A becomes journaled and G2-guarded |
 
 ## 2. Signer
 
@@ -542,11 +542,8 @@ is SPECIFIED, not built). A lease put back with zero sends is no attempt: a refu
 ([NODE-LANE-0009](#NODE-LANE-0009)'s `queued` classes, `AUDITOR_REFUSED` and a waiting `AUDITOR_KEY_MOVED` among them), a
 transport or read failure, a digest in flight elsewhere. Such a job waits until its `validUntil` or a spent nonce and is
 never ended by the cap: a payment refused for its auditor may still land with the same bytes (ABS-0012). A job whose own
-row never reaches `signed` (a direct public-wraps job: its sends are rows of their own) counts none. **Until the durable
-door is built** (plan SH-1) the store counts every lease and takes the count back on a put-back the lane marks uncounted
-(`attempt_count − 1`; [job-api.md](job-api.md#states) states that built form in its states table and two notes); the
-build moves the count to `leased → signed` and drops the uncounted put-back with it, since a count taken back from a
-lease that added none would go below 0, and changes those lines with the code. Each family doc keeps its own code → class table (Hedera, Aptos,
+row never reaches `signed` (a direct public-wraps job: its sends are rows of their own) counts none. (The count is BUILT with
+the durable door, branch `node-evm-door`, UNAUDITED: `attempt_is_counted_at_signed_only`.) Each family doc keeps its own code → class table (Hedera, Aptos,
 Solana, Cosmos, Soroban, Sui, GRAM). A genuinely transient billed failure costs the payer a re-sign after two tries.
 
 <a id="grief"></a><a id="NODE-LANE-0015"></a>**NODE-LANE-0015** — **Per-subject grief score, node-wide, every family.**

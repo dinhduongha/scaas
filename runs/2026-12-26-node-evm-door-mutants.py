@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The mutants of the durable EVM door (NODE-GW-0011, NODE-LANE-0014, plan SH-1) on branch node-evm-door: each rule taken back, one at
+a time. runs/mutants_lib.py on scripts/mutant_guard.py; record runs/2026-12-26-node-evm-door-mutants.txt (full output in the
+git-ignored .log).
+Usage: python3 runs/2026-12-26-node-evm-door-mutants.py check | run [name ...]. UNAUDITED tooling."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from mutants_lib import main
+
+S = "scaas-node/src/"
+
+
+def m(name, file, old, new, test):
+    run = f"cd scaas-node && ../scripts/capped cargo test --locked -j 2 --lib -- {test}"
+    return (name, [(S + file, old, new)], run, test.split("::")[-1])
+
+
+GW = "gateway::tests::"
+LN = "submit::tests::"
+HINT = "\\\n                           AND (lane_hint IS NULL OR lane_hint = ?) AND valid_until >= ? ORDER BY updated_at, uid LIMIT ?"
+MUTANTS = [
+    m(
+        "door-202-before-commit",
+        "gateway.rs",
+        "        Err(e) => store_busy(e),\n    }\n}\n\nfn store_busy",
+        '        Err(_) => ok(StatusCode::ACCEPTED, "queued"),\n    }\n}\n\nfn store_busy',
+        GW + "evm_door_store_failure_answers_503_nothing_queued",
+    ),
+    m(
+        "door-second-post-simulated-again",
+        "gateway.rs",
+        "            Ok(Some(row)) => {\n",
+        "            Ok(Some(row)) if false => {\n",
+        GW + "evm_door_item_is_a_gateway_row_and_a_second_post_answers_its_state",
+    ),
+    m(
+        "door-other-bytes-refused",
+        "gateway.rs",
+        "        Ok(Accept::IdempotencyMismatch { uid }) => store",
+        "        Ok(Accept::IdempotencyMismatch { uid }) if uid < 0 => store",
+        GW + "same_digest_other_bytes_racing_one_row_second_200",
+    ),
+    m(
+        "door-bound-item-simulated-from-the-first-lane",
+        "gateway.rs",
+        "        Ok(Some((r, _))) => *r,\n",
+        "        Ok(Some(_)) => c.chain.address(),\n",
+        GW + "bound_item_is_simulated_from_its_hinted_lane",
+    ),
+    m(
+        "door-relayer-zero-refused",
+        "gateway.rs",
+        "    if !restricted || relayer == Address::ZERO {",
+        "    if !restricted {",
+        GW + "bound_item_is_simulated_from_its_hinted_lane",
+    ),
+    m(
+        "door-unknown-lanes-called-not-ours",
+        "gateway.rs",
+        "    let Some(lanes) = lanes.filter(|l| !l.is_empty()) else {",
+        "    let Some(lanes) = Some(lanes.unwrap_or_default()) else {",
+        GW + "bound_item_is_simulated_from_its_hinted_lane",
+    ),
+    m(
+        "intents-serves-foreign-origin",
+        "store/sqlite.rs",
+        '"SELECT * FROM job WHERE namespace = ? AND origin_scope = ? AND origin_producer = ? AND origin_key = ? \\\n'
+        "                           ORDER BY generation DESC LIMIT 1",
+        "\"SELECT * FROM job WHERE ? <> '' AND origin_scope = ? AND origin_producer = ? AND origin_key = ? \\\n"
+        "                           ORDER BY generation DESC LIMIT 1",
+        GW + "evm_door_digest_live_elsewhere_answers_200_and_no_foreign_row",
+    ),
+    m(
+        "door-insert-past-the-cap",
+        "store/sqlite.rs",
+        "        if live >= max {",
+        "        if live > max {",
+        GW + "evm_door_at_the_live_job_cap_answers_quota_nothing_inserted",
+    ),
+    m(
+        "cap-counted-over-all-chains",
+        "store/sqlite.rs",
+        "AND (?1 <> '~gateway' OR chain_key = ?2)",
+        "AND (?1 <> '' OR chain_key = ?2)",
+        "ops_door_cap_is_per_chain",
+    ),
+    m(
+        "lane-send-before-journal",
+        "store/sqlite.rs",
+        "nonce_tx_in(&mut tx, chain_key, lane, nonce, hash, kind, job_uid).await?;",
+        "let _ = nonce_tx_in(&mut tx, chain_key, lane, nonce, hash, kind, job_uid).await;",
+        LN + "a_replacement_the_store_does_not_keep_is_not_sent",
+    ),
+    m(
+        "queue-query-without-the-hint",
+        "store/sqlite.rs",
+        HINT,
+        HINT.replace("lane_hint = ?", "lane_hint <> ?"),
+        LN + "row_hinted_to_another_lane_is_not_offered",
+    ),
+    m(
+        "queue-ordered-by-uid",
+        "store/sqlite.rs",
+        "ORDER BY updated_at, uid LIMIT ?",
+        "ORDER BY uid LIMIT ?",
+        LN + "ten_waiting_rows_do_not_hold_the_window",
+    ),
+    m(
+        "attempt-counted-at-lease",
+        "store/sqlite.rs",
+        "(CASE WHEN ?1 = 'signed' THEN 1 ELSE 0 END)",
+        "(CASE WHEN ?1 = 'leased' THEN 1 ELSE 0 END)",
+        "external_pull::tests::attempt_is_counted_at_signed_only",
+    ),
+    m(
+        "expired-row-dead-without-the-consumption-read",
+        "submit.rs",
+        "            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into()).await;\n            let behind",
+        "            let v = guard::Verdict::Dead(guard::EXPIRED.into());\n            let behind",
+        LN + "expired_row_never_leased_ends_dead_or_consumed",
+    ),
+    m(
+        "expiry-step-behind-the-breaker",
+        "submit.rs",
+        "        self.end_expired().await;\n",
+        "        if self.accepting() {\n            self.end_expired().await;\n        }\n",
+        LN + "expired_row_never_leased_ends_dead_or_consumed",
+    ),
+    m(
+        "expiry-step-starts-over-each-round",
+        "external_pull.rs",
+        "        after(Some(last.map_or(0, |r| r.uid)));\n",
+        "        after(Some(last.map_or(0, |_| 0)));\n",
+        LN + "unreadable_expired_rows_do_not_hold_the_expiry_step",
+    ),
+    m(
+        "held-row-in-the-step",
+        "submit.rs",
+        "                guard::Verdict::Hold(_, next) => self.external_pull.hold(id, next),\n                guard::Verdict::Requeue(_) => {}",
+        "                guard::Verdict::Hold(_, _) => {}\n                guard::Verdict::Requeue(_) => {}",
+        LN + "expired_row_never_leased_ends_dead_or_consumed",
+    ),
+    m(
+        "lost-end-not-written-again",
+        "external_pull.rs",
+        "            owed.push(Owed { uid, report, seen });\n",
+        "            let _ = (&mut owed, Owed { uid, report, seen });\n",
+        LN + "an_end_lost_by_the_store_is_written_by_the_next_round",
+    ),
+    m(
+        "row-queued-before-the-gap-filler-receipt",
+        "submit.rs",
+        "                s.refused = Some((s.hashes.len(), why));\n            }\n            let door",
+        "                s.refused = Some((s.hashes.len(), why));\n"
+        "                let id = s.work.as_ref().and_then(|w| w.job_id);\n"
+        '                self.report(id.unwrap(), "queued", None, None, None).await;\n            }\n            let door',
+        LN + "a_signed_row_is_queued_only_at_its_gap_filler",
+    ),
+    m(
+        "replacement-hash-not-kept",
+        "submit.rs",
+        "                    let kept = self.keep(*id, n, h, why.as_deref()).await;\n",
+        "                    let kept = match why {\n"
+        "                        None => Ok(()),\n"
+        "                        _ => self.keep(*id, n, h, why.as_deref()).await,\n"
+        "                    };\n",
+        LN + "replaced_row_after_a_restart_settles_by_any_of_its_hashes",
+    ),
+    m(
+        "lease-without-the-consumption-read",
+        "submit.rs",
+        "            }\n            match self.consumed(&w).await {\n                Ok(true) => return self.report_consumed(&w).await,\n",
+        "            }\n            match self.consumed(&w).await {\n                Ok(true) if w.job_id.is_none() => {}\n                Ok(true) => {}\n",
+        LN + "consumption_is_read_before_the_deadline_and_the_simulation",
+    ),
+    m(
+        "paused-chain-leases",
+        "external_pull.rs",
+        "            Some(q) if q.serves(&chain) && !q.paused() => {",
+        "            Some(q) if q.serves(&chain) => {",
+        LN + "a_paused_chain_leases_no_row",
+    ),
+    m(
+        "digest-in-flight-not-read-past",
+        "submit.rs",
+        "                self.digests.held(),\n",
+        "                0,\n",
+        LN + "row_with_its_digest_in_flight_is_skipped_and_read_past",
+    ),
+]
+
+if __name__ == "__main__":
+    main("node-evm-door", MUTANTS, prefix="2026-12-26")
