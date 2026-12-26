@@ -39,6 +39,7 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::Ordering::Relaxed;
 
 /// The most bytes an opening's text may have: PQP-0115's resend is seven named hex fields of fixed length, under 4 KiB.
 const OPENING_MAX: usize = 8 << 10;
@@ -297,7 +298,8 @@ impl<'a> On<'a> {
 /// How a scan's read ended: what it holds, and the facts of the block it is whole at, or why it stopped.
 pub(crate) struct Read {
     pub st: State,
-    pub end: Result<Facts, SdkError>,
+    /// with the source of its last pin
+    pub end: Result<(Facts, Vec<usize>), SdkError>,
 }
 
 /// The kept read `was` on to the end of every list: at the next source of PKR-0005's round, then through the list, at most
@@ -310,6 +312,9 @@ pub(crate) async fn read(
     was: &State,
     auditor: bool,
 ) -> Result<Read, SdkError> {
+    // a record it holds did not read: every list from position 0, at another source first
+    let zero = was.pos.unread.then(|| afresh(was));
+    let was = zero.as_ref().unwrap_or(was);
     let mut st = was.clone();
     st.keys.begin();
     let mut tried: Vec<Vec<usize>> = vec![];
@@ -344,7 +349,10 @@ pub(crate) async fn read(
                     } else {
                         (st.pos.asked, st.pos.silent) = (vec![], None);
                     }
-                    return Ok(Read { st, end: Ok(*f) });
+                    return Ok(Read {
+                        st,
+                        end: Ok((*f, src)),
+                    });
                 }
                 Stop::Spent(e) => return Ok(Read { st, end: Err(e) }),
                 Stop::Fresh => {
@@ -407,6 +415,26 @@ fn delivered(deposit_no: u64, leaf: u32) -> Id {
     match deposit_no {
         NO_DEPOSIT => Id::Leaf(leaf),
         n => Id::Deposit(n),
+    }
+}
+
+/// The answer `a` over the records `c`; none where one of them does not read: they go back to `left` in halves, and the one record that
+/// fails by itself is left out.
+fn one_apart<'c, T>(
+    w: &Words<'_>,
+    a: Result<Value, SdkError>,
+    c: &'c [T],
+    left: &mut Vec<&'c [T]>,
+) -> Result<Option<Value>, SdkError> {
+    match a {
+        Err(e) if w.unread(&e) => {
+            let (first, rest) = c.split_at(c.len() / 2);
+            if !first.is_empty() {
+                left.extend([rest, first]);
+            }
+            Ok(None)
+        }
+        a => a.map(Some),
     }
 }
 
@@ -491,7 +519,8 @@ impl Words<'_> {
             Id::Deposit(n) => *n < self.f.deposits,
         };
         let of: Vec<_> = of.into_iter().filter(|(i, ..)| seen(i)).collect();
-        for c in of.chunks(self.chunk()) {
+        let mut left: Vec<_> = of.chunks(self.chunk()).rev().collect();
+        while let Some(c) = left.pop() {
             let ids: Vec<Id> = c.iter().map(|(i, ..)| *i).collect();
             let texts: Vec<&str> = c.iter().map(|(.., t)| t.as_str()).collect();
             let a = self
@@ -499,7 +528,10 @@ impl Words<'_> {
                     set(&mut b, "kept", json!(texts))?;
                     self.who.h.call("poolScan", &b, &PqzPoolHandles::default())
                 })
-                .await?;
+                .await;
+            let Some(a) = one_apart(self, a, c, &mut left)? else {
+                continue;
+            };
             let held = c.iter().map(|(i, mark, t)| (key(i), (*mark, t.clone())));
             self.opened(a, held.collect(), out)?;
         }
@@ -604,7 +636,8 @@ impl Words<'_> {
             (!out.notes.contains_key(&key(&id))).then_some((i, id))
         });
         let records: Vec<(usize, Id)> = records.collect();
-        for c in records.chunks(self.chunk()) {
+        let mut left: Vec<_> = records.chunks(self.chunk()).rev().collect();
+        while let Some(c) = left.pop() {
             #[cfg(test)]
             self.who
                 .sdk
@@ -621,7 +654,10 @@ impl Words<'_> {
                     set(&mut b, "versions", json!(versions))?;
                     self.who.h.call("poolScan", &b, &PqzPoolHandles::default())
                 })
-                .await?;
+                .await;
+            let Some(a) = one_apart(self, a, c, &mut left)? else {
+                continue;
+            };
             self.opened(a, BTreeMap::new(), out)?;
         }
         Ok(())
@@ -681,7 +717,10 @@ impl Words<'_> {
         if !matches!(self.who.tier, Tier::Incoming | Tier::Version(_)) {
             for (no, d) in (0..self.f.deposits).zip(&self.h.deposits) {
                 if d.depositor.0 == self.who.ua && !of.notes.contains_key(&(0, no)) {
-                    out.push(self.own(no).await?);
+                    out.push(match self.own(no).await {
+                        Err(e) if self.unread(&e) => Line::unread(no),
+                        l => l?,
+                    });
                 }
             }
         }
@@ -949,7 +988,7 @@ pub(crate) async fn scan(
         ua: on.who.ua,
     };
     let Read { mut st, end } = read(&reader, &was, false).await?;
-    let f = match end {
+    let (f, src) = match end {
         Ok(f) => f,
         Err(e) => {
             // the read stopped: its place is kept, nothing else of it (PKR-0006); a store fault would hide why it stopped
@@ -1063,6 +1102,10 @@ pub(crate) async fn scan(
         received: received.clone(),
     };
     let refused_lists = asp.refused.clone();
+    // what no root proves and does not read is not kept as read
+    if w.unread.load(Relaxed) {
+        (st.pos.unread, st.pos.asked) = (true, vec![src]);
+    }
     st.held.evidence = now;
     st.pos.tried.clone_from(&f.versions);
     kept.commit(&on.at, &st, Some(seen), staged, removed)

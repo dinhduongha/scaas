@@ -12,6 +12,7 @@ use super::super::world::*;
 use super::*;
 use crate::confidential::receive::AnonPayee;
 use crate::op::{KeyRef, SubmitPath};
+use scaas_rpc::Policy;
 use scaas_ua::facade::pqz_pool::PqzPoolSpendWords;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering::SeqCst;
@@ -286,6 +287,47 @@ async fn first_relayer_refuses_second_build_bound_to_the_second_both_live() {
     let before = o.now().await;
     o.nothing(o.next(&a, None).await, "Argument", &before, "ended")
         .await;
+}
+
+/// PKR-0006: one false record of the first node of the list costs that node's answer alone. Where it was found at once the next node is
+/// asked on what was kept before, where it was kept since the last scan everything is read once more from position 0; the same
+/// install scans, and withdraws, with no proof spent on the way.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lying_first_node_stops_no_withdraw() {
+    for lie in ["completion", "past the list", "deposit"] {
+        let mut o = Ops::new(false, &[2]).await;
+        let (a, _) = (
+            o.w.sim.sunk(5, false, (1, 5)),
+            o.w.sim.sunk(6, false, (1, 6)),
+        );
+        o.w.land();
+        let first = o.w.second().await;
+        let url = o.w.node.url.clone();
+        o.w.reopen(&[&first.url, &url], Policy::Failover).await;
+        if lie == "deposit" {
+            first.s.lock().unwrap().deposits[1].salt.0[0] ^= 1;
+            o.w.scan().await;
+        }
+        o.w.sim.completed(&a);
+        o.w.land();
+        let mut now = o.w.node.s.lock().unwrap().clone();
+        assert_eq!(now.completions, [1]);
+        match lie {
+            "completion" => now.completions = vec![2],
+            "past the list" => now.completions = vec![900],
+            _ => {}
+        }
+        *first.s.lock().unwrap() = now;
+        let at = o.w.node.c.lock().unwrap().finalized;
+        first.c.lock().unwrap().finalized = at;
+        let r = o.w.try_scan().await;
+        assert_eq!(code(r), "ok", "{lie}");
+        assert_eq!(o.w.sdk.proofs.load(SeqCst), 0, "{lie}");
+        let urls = o.urls.clone();
+        o.w.over(&urls).await;
+        let p = o.prepare(o.ask(o.by(0, 2))).await;
+        assert_eq!(code(p), "ok", "{lie}");
+    }
 }
 
 /// PQP-0093: the caller's own fee and the user's own account in place of the announced terms, each what the proof binds; that

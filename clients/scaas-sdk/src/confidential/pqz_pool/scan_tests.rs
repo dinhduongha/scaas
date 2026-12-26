@@ -782,7 +782,8 @@ async fn a_line_goes_on_after_a_merged_hidden_withdraw() {
             w.audited([0xa0; 32], None);
             w.audited_next([0xa1; 32]);
         }
-        let me = wallet(OWNER).pqz_pool_spend(OWNER_UA).unwrap();
+        let own = wallet(OWNER);
+        let me = own.pqz_pool_spend(OWNER_UA).unwrap();
         let a = w.sim.public(1_000);
         let b = w.merged(&a, 300, &me);
         w.land();
@@ -812,7 +813,8 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
     for (what, back) in [("payee", 1 + 8 + 32 + VP + 1), ("version", 2)] {
         let mut w = World::owner(false).await;
         w.keyed(1);
-        let me = wallet(OWNER).pqz_pool_spend(OWNER_UA).unwrap();
+        let own = wallet(OWNER);
+        let me = own.pqz_pool_spend(OWNER_UA).unwrap();
         let (a, _) = (w.sim.public(1_000), w.sim.public(70));
         w.merged(&a, 300, &me);
         w.land();
@@ -830,6 +832,13 @@ async fn an_unreadable_payout_stops_its_own_line_alone() {
         w.node.c.lock().unwrap().code.insert(ptr, good);
         let good = w.restored(OWNER).await;
         assert_eq!(good.notes[0].live_value, value(689), "{what}: the control");
+        // the same install, once a node answers right: what did not read is asked for again, and then no more
+        w.later();
+        assert_eq!(w.scan().await.notes, good.notes, "{what}: healed");
+        w.asked();
+        w.later();
+        w.scan().await;
+        assert!(!w.asked().contains(&"leaves 0+3".into()), "{what}: once");
     }
 }
 

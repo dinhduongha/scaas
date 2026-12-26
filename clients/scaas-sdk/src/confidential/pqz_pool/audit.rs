@@ -17,8 +17,8 @@ use super::door::{free, set, Handle, Tier, W};
 use super::kept::Kept;
 use super::lines::Words;
 use super::pages::{
-    blob_versions, link_slot, spend_slot, token_json, Digest, Facts, KeyAt, Reader, Spend, HIDDEN,
-    LANDED, RUN,
+    blob_versions, link_slot, paid_to, spend_slot, token_json, Digest, Facts, KeyAt, Reader, Spend,
+    HIDDEN, LANDED, RUN,
 };
 use super::records::{keep, kept, Kind, Name};
 use super::scan::{On, PqzAnonScanRequest, Read as Scanned};
@@ -531,6 +531,19 @@ impl Pool<'_> {
         l.get(i).copied()
     }
 
+    /// Whom `s` pays, where the chain says it: a step A's and a linked public withdraw's record, a hidden payout's blob.
+    async fn payee(&self, s: &Spend) -> Result<Option<W>, SdkError> {
+        let n = &s.nullifier;
+        if !n.recipient.is_zero() || (s.stepA.recipient.is_zero() && n.outBlob.is_zero()) {
+            return Ok((!n.recipient.is_zero()).then_some(n.recipient.0));
+        }
+        let code = match s.stepA.recipient.is_zero() {
+            true => self.w.kept.code(self.w.h, &n.outBlob).await?,
+            false => vec![],
+        };
+        Ok(paid_to(s, &code))
+    }
+
     /// What `s` paid.
     async fn paid(&self, s: &Spend) -> Result<PqzAnonAuditAmount, SdkError> {
         // a taxed payout's blob has another layout (PPX-0043), told by its event alone: no key and no byte of it is used. Its
@@ -767,7 +780,7 @@ async fn audit(
     let (kept, was) = Kept::load(&on.at, &pool, true).await?;
     let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
     let f = match end {
-        Ok(f) => f,
+        Ok((f, _)) => f,
         Err(e) => {
             kept.commit(&on.at, &st, None, vec![], BTreeSet::new())
                 .await?;
@@ -864,11 +877,10 @@ async fn audit(
             None if had.contains(&key) => stale.push(key),
             _ => {}
         }
-        let to = [s.nullifier.recipient.0, s.stepA.recipient.0];
         out.spends.push(PqzAnonAuditSpend {
             nullifier_key: hex(&key),
             kind: s.nullifier.kind,
-            recipient: to.iter().find(|u| **u != [0; 32]).map(|u| hex(u)),
+            recipient: p.payee(s).await?.map(|u| hex(&u)),
             fee: s.nullifier.fee.to_string(),
             amount: p.paid(s).await?,
             link,

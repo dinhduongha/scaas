@@ -237,6 +237,9 @@ pub(crate) struct Pos {
     pub silent: Option<usize>,
     /// the reader's payment KEM versions every kept delivery was tried under
     pub tried: Vec<(u64, W)>,
+    /// a kept record did not read: the next scan reads every list from position 0
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// What a scan keeps of the public state.
@@ -342,7 +345,7 @@ pub(crate) enum End {
     Failed(SdkError),
     /// what was read is no prefix of this source's canonical state: from position 0 at it
     Fresh,
-    /// what was read gives another tree than the block's roots
+    /// what was read gives another tree than the block's roots, or its records contradict what this source answers of them
     Untrue,
 }
 
@@ -393,6 +396,17 @@ pub(crate) fn blob_versions(code: &[u8]) -> Option<Vec<u64>> {
             .map(|b| u64::from_be_bytes(*b))
             .collect(),
     )
+}
+
+/// Whom the payout of the spend `s` is for, `code` its blob's: a step A's record names it; a merged or a ragequit's hidden payout
+/// names it in the blob alone (`_payoutBlob`: `STOP ‖ salt ‖ P(u) ‖ P(v)` once or twice `‖ to`), as the nullifier's `recipient` is a
+/// linked public withdraw's. A node's word until the wallet's own payout seed, which takes it, gives the blob's ciphertext again.
+pub(crate) fn paid_to(s: &Spend, code: &[u8]) -> Option<W> {
+    if !s.stepA.recipient.is_zero() {
+        return Some(s.stepA.recipient.0);
+    }
+    let from = 1 + 16 + PKP + VP * blob_versions(code)?.len();
+    code.get(from..from + 32)?.try_into().ok()
 }
 
 /// The head's rings, each newest first: what a proof is made against, never a note shown.
@@ -866,6 +880,7 @@ impl Reader<'_> {
                 }
                 Ok(Taken::Restart) => return Ok(End::Fresh),
                 Ok(Taken::Failed) => return Ok(End::Failed(node_fault())),
+                Ok(Taken::Untrue) => return Ok(End::Untrue),
                 Err(e @ SdkError::PoolReleaseUnsupported) => return Err(e),
                 Err(e) => lost = Some((a.number, e)),
             }
@@ -924,12 +939,17 @@ impl Reader<'_> {
             }
             for s in recs.iter().filter(|s| !s.nullifier.outBlob.is_zero()) {
                 let n = &s.nullifier;
+                // an earlier entry of its key had it too: what it records was taken then
+                let Some(code) = codes.get(&n.outBlob) else {
+                    continue;
+                };
                 let auditor = f.auditors.get(n.auditorEpoch as usize).copied();
-                let uas = [Some(n.recipient.0), auditor].into_iter().flatten();
-                pos.named.extend(uas.clone());
-                let code = codes.get(&n.outBlob).or_else(|| h.codes.get(&n.outBlob));
-                let v = code.and_then(|c| blob_versions(c)).unwrap_or_default();
-                pos.recorded.extend(uas.zip(v));
+                let v = blob_versions(code).unwrap_or_default();
+                for (ua, v) in [paid_to(s, code), auditor].into_iter().zip(v) {
+                    let Some(ua) = ua else { continue };
+                    pos.named.insert(ua);
+                    pos.recorded.insert((ua, v));
+                }
             }
             // a landed link's auditor at the version its ciphertext is under, for every reader
             for l in recs.iter().map(|s| &s.link).filter(|l| l.linked) {
@@ -941,7 +961,9 @@ impl Reader<'_> {
             h.codes.extend(codes);
             h.spends.extend(recs);
         }
-        self.moved(pin, f, h, pos).await?;
+        if !self.moved(pin, f, h, pos).await? {
+            return Ok(Taken::Untrue);
+        }
         self.recorded(pin, f, h, pos).await?;
         let followed = followed(h, f);
         let (pool, space, line) = (self.pool, f.space, &f.line[..]);
@@ -1100,14 +1122,15 @@ impl Reader<'_> {
         Ok(unit.await?.0)
     }
 
-    /// The deposit records that moved behind the cursor (module doc), each page of them read again whole at the pin.
+    /// The deposit records that moved behind the cursor (module doc), each page of them read again whole at the pin. `false`: what is
+    /// held and what this source answers contradict each other; which of the two is false is not known.
     async fn moved(
         &self,
         pin: &Pin<'_>,
         f: &Facts,
         h: &mut Held,
         pos: &mut Pos,
-    ) -> Result<(), SdkError> {
+    ) -> Result<bool, SdkError> {
         let excluded = pos.epoch != Some(f.epoch);
         let sweep = f.time >= pos.swept.saturating_add(SWEEP);
         let done = h.completions.get(pos.applied..).unwrap_or_default();
@@ -1132,9 +1155,9 @@ impl Reader<'_> {
         let mut fresh: Vec<(u64, Vec<Deposit>)> = vec![];
         for p in pages {
             let from = p * PAGE;
-            // a page past what was read names no deposit of it: the source's completion log is false
+            // a page past what was read names no deposit of it: a completion log is false
             if from >= last {
-                return Err(node_fault());
+                return Ok(false);
             }
             fresh.push((
                 from,
@@ -1150,7 +1173,7 @@ impl Reader<'_> {
                     ..new.clone()
                 };
                 if same != *old || new.status < old.status {
-                    return Err(node_fault());
+                    return Ok(false);
                 }
                 *old = new;
             }
@@ -1160,7 +1183,7 @@ impl Reader<'_> {
                 .get(*no as usize)
                 .is_some_and(|d| d.status == LANDED)
         }) {
-            return Err(node_fault());
+            return Ok(false);
         }
         if excluded {
             (pos.epoch, pos.assoc) = (Some(f.epoch), Value::Null);
@@ -1169,7 +1192,7 @@ impl Reader<'_> {
             pos.swept = f.time;
         }
         pos.applied = h.completions.len();
-        Ok(())
+        Ok(true)
     }
 
     /// The key-version list of every UA the new pages named, and the key at every version their blobs record.

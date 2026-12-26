@@ -76,7 +76,7 @@ struct Parent {
     /// the link's: its commitment and its fee
     link: Option<(Value, u64)>,
     deposit_no: u64,
-    /// the auditor of its epoch
+    /// the auditor of the epoch of what is owed first: the link's, else step A's
     auditor: Option<W>,
     /// its last block while it may still land; none once its record is in a committed scan
     until: Option<u64>,
@@ -93,6 +93,12 @@ impl Parent {
     fn of(s: &Spend, nf: &str, no: u64, auditors: &[W]) -> Parent {
         let (a, l) = (&s.stepA, &s.link);
         let commit = el(&l.linkCommit);
+        let link = (commit != El::ZERO && !l.linked).then(|| (digest(commit), l.feeL));
+        // the nullifier's own epoch is its payout's: 0 until that is there
+        let epoch = match link {
+            Some(_) => l.auditorEpoch,
+            None => a.auditorEpoch,
+        };
         Parent {
             nullifier: nf.into(),
             salt: hex(s.nullifier.salt.as_slice()).into(),
@@ -100,9 +106,9 @@ impl Parent {
                 let memo = hex(a.wMemo.as_slice()).into();
                 (digest(el(&a.cw)), memo, a.recipient.0, a.feeB)
             }),
-            link: (commit != El::ZERO && !l.linked).then(|| (digest(commit), l.feeL)),
+            link,
             deposit_no: no,
-            auditor: auditors.get(s.nullifier.auditorEpoch as usize).copied(),
+            auditor: auditors.get(epoch as usize).copied(),
             until: None,
             request: None,
         }

@@ -12,7 +12,9 @@
 // when a wallet's spends in one pool pass ~10^4
 use super::door::{set, Handle, Tier};
 use super::kept::Kept;
-use super::pages::{blob_versions, el, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK};
+use super::pages::{
+    blob_versions, el, paid_to, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK,
+};
 use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
@@ -27,6 +29,7 @@ use scaas_ua::wallet::Error;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// A deposit delivery's leaf index while the deposit is in the sink; a change's deposit number.
 const NO_LEAF: u32 = u32::MAX;
@@ -53,6 +56,8 @@ pub(crate) struct Words<'a> {
     spends: BTreeMap<B256, &'a Spend>,
     /// each deposit's delivery record
     delivered: BTreeMap<u64, usize>,
+    /// a record did not read, by itself or with the wallet's own words: no root proves it, so the next scan asks for it again
+    pub unread: AtomicBool,
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
@@ -123,6 +128,26 @@ pub(crate) struct Line {
 
 crate::text::name_only!(Found, Sealed, Spent, Note, Line);
 
+impl Line {
+    /// The own deposit `no` whose record does not read.
+    pub(crate) fn unread(no: u64) -> Line {
+        let root = Note {
+            position: None,
+            v: None,
+            passed: false,
+            spent: None,
+        };
+        Line {
+            deposit_no: no,
+            received: None,
+            notes: vec![root],
+            end: End::Waiting,
+            nullifier: None,
+            entry: None,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Row {
@@ -182,6 +207,13 @@ impl Row {
 }
 
 impl<'a> Words<'a> {
+    /// Whether `e` says that the words handed do not hold together: one record's fault, which stops its own line alone.
+    pub(crate) fn unread(&self, e: &SdkError) -> bool {
+        let bad = matches!(e, SdkError::Argument | SdkError::Ua(Error::Argument));
+        self.unread.fetch_or(bad, Relaxed);
+        bad
+    }
+
     pub(crate) fn new(
         who: &'a Who<'a>,
         (kept, h, f): (&'a Kept<'a>, &'a Held, &'a Facts),
@@ -200,6 +232,7 @@ impl<'a> Words<'a> {
                 .filter(|(_, d)| d.depositNo != NO_DEPOSIT)
                 .map(|(i, d)| (d.depositNo, i))
                 .collect(),
+            unread: AtomicBool::new(false),
         }
     }
 
@@ -477,7 +510,14 @@ impl<'a> Words<'a> {
                 .last()
                 .and_then(|n| n.position)
                 .ok_or(SdkError::Internal)?;
-            let row = self.step(&l, &entry, at, s).await?;
+            let row = match self.step(&l, &entry, at, s).await {
+                // it is spent, and by what does not read: waited for, no balance, and no other line's to stop
+                Err(e) if self.unread(&e) => {
+                    l.end = End::Waiting;
+                    break;
+                }
+                r => r?,
+            };
             // the first note of the answer is the line's last one, spent
             l.notes.pop();
             l.end = row.end()?;
@@ -503,10 +543,13 @@ impl<'a> Words<'a> {
             "w": n.w, "fee": n.fee, "feeB": s.stepA.feeB, "feeL": s.link.feeL, "salt": hex(n.salt.as_slice()),
             "vMemo": n.vMemo, "cw": hex(el(&s.stepA.cw).as_slice()), "wMemo": hex(s.stepA.wMemo.as_slice()),
             "hidden": hidden});
-        if hidden {
-            if let Some(p) = self.paid(s).await? {
-                set(&mut spend, "paid", p)?;
-            }
+        let bare = spend.clone();
+        let paid = match hidden {
+            true => self.paid(s).await?,
+            false => None,
+        };
+        if let Some(p) = &paid {
+            set(&mut spend, "paid", p.clone())?;
         }
         let mut b = self.base();
         for (k, v) in [
@@ -531,7 +574,19 @@ impl<'a> Words<'a> {
             set(&mut b, k, v)?;
         }
         let none = PqzPoolHandles::default();
-        let (mut row, mut carries) = self.call(&b, &none)?;
+        let mut first = self.call(&b, &none);
+        if paid.is_some() && matches!(&first, Ok((row, _)) if row.end()? == End::Dropped) {
+            first = Err(SdkError::Argument);
+        }
+        // a payout that the wallet's own seed does not encrypt again is a node's false word: the line goes on without it, by its
+        // change's own memo or waiting
+        let (mut row, mut carries) = match first {
+            Err(e) if paid.is_some() && self.unread(&e) => {
+                set(&mut b, "spends", json!([bare]))?;
+                self.call(&b, &none)?
+            }
+            r => r?,
+        };
         let Some(position) = row.waits_for_deliveries() else {
             return Ok(row);
         };
@@ -564,7 +619,7 @@ impl<'a> Words<'a> {
         Ok(row)
     }
 
-    /// A merged hidden payout's words with the keys at its recorded versions; none where a key is not held.
+    /// A merged hidden payout's words with the keys at its recorded versions; none where one is not held.
     async fn paid(&self, s: &Spend) -> Result<Option<Value>, SdkError> {
         let n = &s.nullifier;
         let code = self.kept.code(self.h, &n.outBlob).await?;
@@ -574,7 +629,8 @@ impl<'a> Words<'a> {
             .auditors
             .get(n.auditorEpoch as usize)
             .filter(|a| **a != [0; 32]);
-        let uas = [Some(&n.recipient.0), auditor];
+        let to = paid_to(s, &code);
+        let uas = [to.as_ref(), auditor];
         let names = [
             ["recipient", "keyVersion", "pqzKey", "openKem"],
             [
@@ -587,7 +643,8 @@ impl<'a> Words<'a> {
         let mut keys = json!({});
         for ((version, ua), [who, at, key, open]) in versions.iter().zip(uas).zip(names) {
             let Some(ua) = ua else { return Ok(None) };
-            let Some(k) = self.kept.key(self.h, ua, *version).await? else {
+            let k = self.kept.key(self.h, ua, *version).await?;
+            let Some(k) = k.filter(|k| k.key != "0x") else {
                 return Ok(None);
             };
             set(&mut keys, who, hex(ua).into())?;

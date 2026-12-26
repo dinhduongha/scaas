@@ -195,6 +195,8 @@ pub(crate) enum Taken {
     Failed,
     /// a length below a cursor of another source: the read starts again from position 0 at this one
     Restart,
+    /// what is held and the source's answers contradict each other
+    Untrue,
 }
 
 /// What the kept answers say of a UA's part, for what uses it (PKR-0005).

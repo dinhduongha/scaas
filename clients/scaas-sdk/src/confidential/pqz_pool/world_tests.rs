@@ -815,7 +815,7 @@ impl World {
         c.code.insert(low(payout_ptr(key)), hex::encode_prefixed(b));
     }
     /// The wallet's own `n` pays [`OTHER`] `w` by a merged hidden withdraw: the blob as `scaas-ua` encrypts it, to the key that
-    /// [`World::keyed`] gave every UA, the auditor's copy with it where the token has one.
+    /// [`World::keyed`] gave every UA, the auditor's copy with it where the token has one, to a key of its own.
     pub(super) fn merged(&mut self, n: &N, w: u64, by: &PqzPoolSpend) -> N {
         let (salt, nf) = (self.sim.salt(), self.sim.nf(by, n));
         let next = self
@@ -825,12 +825,18 @@ impl World {
         let pk = hex::encode_prefixed(wallet(PAYEE).pqz_key(0, 0).unwrap().pk());
         let mut to = json!({"recipient": hex::encode_prefixed(OTHER), "keyVersion": one, "pqzKey": pk,
             "salt": hex::encode_prefixed(salt)});
-        if let Some(ua) = self.node.s.lock().unwrap().auditor {
+        let auditor = self.node.s.lock().unwrap().auditor;
+        if let Some(ua) = auditor {
             let of = to.as_object_mut().unwrap();
             of.insert("auditor".into(), hex::encode_prefixed(ua).into());
             of.insert("auditorKeyVersion".into(), one.into());
             let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
-            of.insert("auditorKey".into(), hex::encode_prefixed(own).into());
+            of.insert("auditorKey".into(), hex::encode_prefixed(&own).into());
+            // the registry has that key as the auditor's own
+            let at = Address::repeat_byte(0x4c);
+            self.node.s.lock().unwrap().keyed_apart = Some((ua, at));
+            let code = hex::encode_prefixed([&[0u8][..], &own].concat());
+            self.node.c.lock().unwrap().code.insert(low(at), code);
         }
         let keys = PqzPoolPayoutKeys::read(&to).unwrap();
         let p = by.vectors_payout(&token(), PqzPoolPayoutOp::Withdraw, &nf, &keys, w);
