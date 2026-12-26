@@ -109,6 +109,6 @@ TASKS["Z23"] = [
             )
         ],
         node("ztax_job_reproduces_calldata"),
-        "tax_request",
+        "/op/args/args: [(",
     ),
 ]

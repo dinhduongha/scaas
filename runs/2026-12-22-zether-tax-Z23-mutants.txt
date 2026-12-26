@@ -1,0 +1,19 @@
+# Z23 mutants at commit dee4a2d38 (name | outcome | test)
+z23-zether-not-priced | killed | ../scripts/capped cargo test --lib -- ztax_fee_floor_below_quote_refused
+z23-the-payee-of-another-leg | killed | ../scripts/capped cargo test --lib -- ztax_fee_payee_not_operator_refused
+z23-the-key-hashed-without-its-tag | killed | ../scripts/capped cargo test --lib -- ztax_fee_payee_not_operator_refused
+z23-a-key-of-zeros-is-a-leg | killed | ../scripts/capped cargo test --lib -- ztax_no_fee_leg_relayed_under_converting_rule
+z23-each-part-converted-apart | killed | ../scripts/capped cargo test --lib -- ztax_fee_floor_scale
+z23-the-floor-counted-with-no-ua-named | killed | ../scripts/capped cargo test --lib -- ztax_fee_pub_reaches_operator
+z23-the-rate-part-left-out | killed | ../scripts/capped cargo test --lib -- tax_fee_floor_rule_rows
+z23-the-rate-part-rounded-up | killed | ../scripts/capped cargo test --lib -- tax_fee_floor_rule_rows
+z23-the-kind-not-asked | killed | ../scripts/capped cargo test --lib -- ztax_kind2_token_refused
+z23-the-pool-entry-on-any-kind | killed | ../scripts/capped cargo test --lib -- ztax_kind2_token_refused
+z23-zether-on-the-pqz-kinds | killed | ../scripts/capped cargo test --lib -- ztax_kind2_token_refused
+z23-an-unread-kind-is-final | killed | ../scripts/capped cargo test --lib -- ztax_kind2_token_refused
+z23-hex-records-not-named | killed | ../scripts/capped cargo test --lib -- ztax_hex_args_refused
+z23-an-unknown-field-passed-over | killed elsewhere | ../scripts/capped cargo test --lib -- ztax_job_reproduces_calldata
+14 mutants, 13 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# Z23 mutants at commit dee4a2d38 (name | outcome | test)
+z23-an-unknown-field-passed-over | killed | ../scripts/capped cargo test --lib -- ztax_job_reproduces_calldata
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
