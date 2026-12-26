@@ -879,20 +879,32 @@ fn tax_key_cache() {
         gone.vectors_party(&PAYEE, &mut cache),
         tax(TaxRefusal::KeyRegistrationUnverified)
     );
-    // one word of a kept entry changed, its key bytes among them: not used
-    type Bend = fn(&mut scaas_ua::facade::pqz::KeyEntry);
-    let bends: [(&str, Bend); 4] = [
-        ("the key", |e| e.key[0] ^= 1),
-        ("the key's hash", |e| e.pqz_key_hash[0] ^= 1),
-        ("the message", |e| e.message[0] ^= 1),
-        ("the proof system", |e| e.proof_system_id[0] ^= 1),
-    ];
-    for (what, f) in bends {
-        let mut e = cache.entries().to_vec();
-        f(&mut e[0]);
-        assert!(!KeyCache::from_entries(e).holds(&r, &PAYEE), "{what}");
+    // an entry of a file is checked here once, by the read's own key and proof, whoever wrote it. Another key under every word of the
+    // record, its own hash and message right, is one that only the proof tells
+    let kept = cache.entries().to_vec();
+    let mut x = r.clone();
+    x.parties[0] = registered(PAYEE, SHARED, 0x55, 1);
+    let mut other = KeyCache::default();
+    x.vectors_party(&PAYEE, &mut other).unwrap();
+    let mut forged = other.entries().to_vec();
+    assert_ne!(forged[0].key, kept[0].key);
+    (forged[0].ptr, forged[0].pop_hash) = (kept[0].ptr, kept[0].pop_hash);
+    for (what, file) in [("its own", kept.clone()), ("forged", forged)] {
+        let mut c = KeyCache::from_entries(file);
+        assert!(!c.holds(&r, &PAYEE), "{what}");
+        assert_eq!(
+            hit.vectors_party(&PAYEE, &mut c),
+            tax(TaxRefusal::ReadUnverified),
+            "{what}: the read must bring the bytes"
+        );
+        let n = verifies();
+        for _ in 0..2 {
+            let got = r.vectors_party(&PAYEE, &mut c);
+            assert_eq!(got, Ok((1, key.clone())), "{what}");
+            assert_eq!(verifies(), n + 1, "{what}: once");
+        }
+        assert!(c.holds(&r, &PAYEE) && c.entries() == kept, "{what}");
     }
-    assert!(KeyCache::from_entries(cache.entries().to_vec()).holds(&r, &PAYEE));
 
     // nothing is written of a failed check, nor of a key the registry verified itself
     let mut bad = r.clone();

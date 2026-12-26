@@ -2,7 +2,7 @@
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
 REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
-CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared).
+CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -253,6 +253,22 @@ TASKS["CLEARED"] = [
         CLEARED,
         "step1.contains",
     ),
+]
+
+PKEYS = "clients/ua-rs/src/facade/pqz/tax_read.rs"
+KEYFILE = (
+    "cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline "
+    "--no-default-features --features wallet,zether,pqz,pqz-set-n2304-kmax4096,fam-evm,vectors --test tax_build -- --exact tax_key_cache"
+)
+
+TASKS["KEYFILE"] = [
+    (
+        "a-file-is-taken-as-checked",
+        [(PKEYS, "            imported: entries.clone(),", "            imported: vec![],")],
+        KEYFILE,
+        "its own",
+    ),
+    ("a-file-is-checked-at-every-use", [(PKEYS, "        self.imported.retain(|x| *x != e);\n", "")], KEYFILE, "once"),
 ]
 
 TASKS["S13"] = [

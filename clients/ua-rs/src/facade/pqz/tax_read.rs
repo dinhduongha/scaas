@@ -151,6 +151,8 @@ pub struct KeyEntry {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyCache {
     entries: Vec<KeyEntry>,
+    /// those of `entries` that came from a file and were not checked here yet
+    imported: Vec<KeyEntry>,
 }
 
 /// The scope words of a party's record on `r`'s token: `(class, scope)`; `None` for the registry key.
@@ -180,13 +182,16 @@ impl KeyCache {
     pub fn entries(&self) -> &[KeyEntry] {
         &self.entries
     }
-    /// The entries of the wallet's file, each taken as checked (the result of a check is what R27 lets a wallet keep): the file must
-    /// be one that nobody else can write, sealed or authenticated by the wallet.
+    /// The entries of the wallet's file. A file says nothing of who wrote it, and an entry holds no proof: [`Self::holds`] none of
+    /// them before the first payment to its UA here brought the key and its proof and checked both.
     pub fn from_entries(entries: Vec<KeyEntry>) -> Self {
-        Self { entries }
+        Self {
+            imported: entries.clone(),
+            entries,
+        }
     }
 
-    /// The entry written under exactly the words `r` gives for `ua`, its bytes hashed again.
+    /// The entry checked here and written under exactly the words `r` gives for `ua`, its bytes hashed again.
     fn find(&self, r: &BuildRead, ua: &Word, k: &KeyRecord) -> Option<&KeyEntry> {
         let at = scope(r)?;
         self.entries.iter().find(|e| {
@@ -195,6 +200,7 @@ impl KeyCache {
                 && (e.version, e.ptr, e.pop_hash) == (k.version, k.ptr, k.pop_hash)
                 && e.proof_system_id == PQZL_ID
                 && registration(r, ua, k.version, at, &e.key) == Some((e.message, e.pqz_key_hash))
+                && !self.imported.contains(e)
         })
     }
 
@@ -215,6 +221,7 @@ impl KeyCache {
     }
 
     fn keep(&mut self, e: KeyEntry) {
+        self.imported.retain(|x| *x != e);
         self.entries.retain(|x| {
             (x.chain_uid, x.registry, x.ua, x.key_class, x.scope)
                 != (e.chain_uid, e.registry, e.ua, e.key_class, e.scope)
