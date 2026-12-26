@@ -62,6 +62,19 @@ JOBS = {
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     # the router's SDK gas row, which PqzPoolGas's exclusion row reads (Fable G-3)
     + ["clients/scaas-sdk/gas/reference/GovernanceRouter.json"]
+    # test_pool_ceilings.py and ragequitfit.py self-test (contract-evm-build) and what they read outside the paths above
+    + [
+        f"pqz-core/nethermind/{f}"
+        for f in (
+            "pool_ceilings.py",
+            "test_pool_ceilings.py",
+            "pool-ceilings.json",
+            "pool-prices.json",
+            "pool-evm-bounds/bounds.json",
+            "corpus.py",
+            "calibrate.sh",
+        )
+    ]
     + VENDOR,
     "contract-soroban": ["smartcontracts/soroban/"] + SC + RT,
     "contract-solana": ["smartcontracts/solana/"] + SC + RT,
@@ -596,6 +609,8 @@ if __name__ == "__main__":
     for p in ("pqz-core/nethermind/runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json",
               "clients/scaas-sdk/gas/reference/GovernanceRouter.json"):  # fmt: skip
         assert needed([p])["contract-evm"], p
+    for f in ("pool_ceilings.py", "test_pool_ceilings.py", "pool-ceilings.json", "pool-prices.json", "pool-evm-bounds/bounds.json"):  # fmt: skip
+        assert needed([f"pqz-core/nethermind/{f}"])["contract-evm"], f
     assert not needed(["pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md"])["contract-evm"]
     # the script tests run genesis-hash.py --check and every Python producer of chain_uid over eth.py and the genesis files
     for p in ("genesis-hash.py", "eth.py", "scaas-testnet/genesis.json", "scaas-testnet/reset4-rescue-vault.json"):
