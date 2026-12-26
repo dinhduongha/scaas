@@ -58,7 +58,8 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// The review of a taxed payment before its proof: its figures against the chain's limits, and what of it may still land with
   /// its last moment. The first call of a payment reads what it is built from and keeps it, every later one takes that record.
-  /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`; one carries no warning, so where this answers
+  /// Proves nothing. [`Self::prepare_pqz_tax_payment`]'s refusals but `LaneCommitted`, and `PayIdPaid`, which it answers with
+  /// [`PqzTaxReview::paid`]; one carries no warning, so where this answers
   /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
   Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r});
 
@@ -86,6 +87,15 @@ abstract class Confidential implements RustOpaqueInterface {
     required TaxInvoice invoice,
     TaxOpened? opened,
   });
+
+  /// The taxed payments the holder made from its balance, from its send counter `from` on, at most 64 counters a call, other
+  /// debits passed over: the parties, the class, `payId`, the balance each left, the amounts where the token keeps its memo and
+  /// the reference it carries. For a holder restored from its seed; a payment made from the pool is not here. Start the call
+  /// after `next` on a clock of your own, not when this one returns: that moment tells a node how long the keys took.
+  /// `TokenUncatalogued`, `ChainProfileMismatch`, `PqzSetMismatch`; `PqzOpeningUnsupported`: a token with its own key and no
+  /// opening, whose key only the holder's own acceptance makes; `Argument`: `from` past the holder's counter, or a signer
+  /// that is no PQZ holder's UA key; the pool's codes.
+  Future<PqzTaxSent> pqzTaxSent({required PqzTaxSentRequest r});
 
   /// Prepares `UAPrepareAcc` (`value`: the `half`).
   Future<ArcPrepared> preparePqzPrepareAcc({required PqzAccountOp r});
@@ -284,6 +294,13 @@ abstract class Confidential implements RustOpaqueInterface {
     required ZetherTaxPayment r,
     String? reported,
   });
+
+  /// The taxed payments the account made from its balance, from its send counter `from` on, at most 64 counters a call,
+  /// other payments passed over: the parties, the amounts, the class, `payId` and the reference of each envelope. For a holder
+  /// restored from its seed; a payment made from the pool is not here. Start the call after `next` on a clock of your own,
+  /// not when this one returns: that moment tells a node how long the amounts took to find. `TokenUncatalogued`: no token with
+  /// tax classes; `Argument`: `from` past the account's counter, or a table size there is none of; the pool's codes.
+  Future<ZetherTaxSent> zetherTaxSent({required ZetherTaxSentRequest r});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PqzVerdictRequest>>
@@ -627,8 +644,9 @@ class PqzTaxPayment {
   /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
   final bool readAgreed;
 
-  /// the person saw that this reference, or this payment, is already paid and goes on
-  final bool paidConfirmed;
+  /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+  /// goes on
+  final List<String> paidConfirmed;
 
   const PqzTaxPayment({
     required this.signer,
@@ -787,13 +805,20 @@ class PqzTaxReview {
   final TaxFit? fit;
 
   /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-  /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+  /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+  /// `warning.paid`, what was handed back of `paid`
   final List<ReviewField> warnings;
 
-  const PqzTaxReview({this.fit, required this.warnings});
+  /// the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+  /// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+  /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+  /// payment's own name
+  final List<String> paid;
+
+  const PqzTaxReview({this.fit, required this.warnings, required this.paid});
 
   @override
-  int get hashCode => fit.hashCode ^ warnings.hashCode;
+  int get hashCode => fit.hashCode ^ warnings.hashCode ^ paid.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -801,7 +826,8 @@ class PqzTaxReview {
       other is PqzTaxReview &&
           runtimeType == other.runtimeType &&
           fit == other.fit &&
-          warnings == other.warnings;
+          warnings == other.warnings &&
+          paid == other.paid;
 }
 
 /// Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
@@ -817,6 +843,176 @@ enum PqzTaxSeal {
 
   static Future<PqzTaxSeal> default_() =>
       ScaasSdk.instance.api.scaasSdkConfidentialPqzTaxSealDefault();
+}
+
+/// The taxed payments between `from` and `next`, a payment from the pool not among them.
+class PqzTaxSent {
+  final List<PqzTaxSentPayment> payments;
+
+  /// counters whose words do not hold together, or that this holder's key did not make: named, never a value
+  final Uint64List refused;
+
+  /// what the next call takes as `from`
+  final BigInt next;
+
+  /// the holder's last counter is read
+  final bool complete;
+
+  /// the final block all of it was read at
+  final BigInt block;
+  final String blockHash;
+
+  const PqzTaxSent({
+    required this.payments,
+    required this.refused,
+    required this.next,
+    required this.complete,
+    required this.block,
+    required this.blockHash,
+  });
+
+  @override
+  int get hashCode =>
+      payments.hashCode ^
+      refused.hashCode ^
+      next.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxSent &&
+          runtimeType == other.runtimeType &&
+          payments == other.payments &&
+          refused == other.refused &&
+          next == other.next &&
+          complete == other.complete &&
+          block == other.block &&
+          blockHash == other.blockHash;
+}
+
+/// What a payment's memo says it moved: decimal, in shielded units.
+class PqzTaxSentAmounts {
+  final String net;
+  final String tax;
+  final String hiddenFee;
+
+  const PqzTaxSentAmounts({
+    required this.net,
+    required this.tax,
+    required this.hiddenFee,
+  });
+
+  @override
+  int get hashCode => net.hashCode ^ tax.hashCode ^ hiddenFee.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxSentAmounts &&
+          runtimeType == other.runtimeType &&
+          net == other.net &&
+          tax == other.tax &&
+          hiddenFee == other.hiddenFee;
+}
+
+/// One taxed payment the holder made, as its record and its key say. The holder's key vouches for `send_counter` and
+/// `balance_left` alone. The parties, `tax_class`, `pay_id` and `amounts` are as good as the nodes that answered: the memo has no
+/// tag of its own, so a node that lies can show others. Where they decide something, read by the agreement of nodes (the chain
+/// profile's majority option).
+class PqzTaxSentPayment {
+  final BigInt sendCounter;
+  final String entryRef;
+  final int taxClass;
+  final String payee;
+  final String taxAccount;
+
+  /// `None`: no hidden fee
+  final String? feePayee;
+  final String payId;
+
+  /// the balance the payment left, decimal, in shielded units
+  final String balanceLeft;
+
+  /// `None`: the token keeps no memo, or this one does not name the payment's parties
+  final PqzTaxSentAmounts? amounts;
+  final TaxSentReference reference;
+
+  const PqzTaxSentPayment({
+    required this.sendCounter,
+    required this.entryRef,
+    required this.taxClass,
+    required this.payee,
+    required this.taxAccount,
+    this.feePayee,
+    required this.payId,
+    required this.balanceLeft,
+    this.amounts,
+    required this.reference,
+  });
+
+  @override
+  int get hashCode =>
+      sendCounter.hashCode ^
+      entryRef.hashCode ^
+      taxClass.hashCode ^
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      feePayee.hashCode ^
+      payId.hashCode ^
+      balanceLeft.hashCode ^
+      amounts.hashCode ^
+      reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxSentPayment &&
+          runtimeType == other.runtimeType &&
+          sendCounter == other.sendCounter &&
+          entryRef == other.entryRef &&
+          taxClass == other.taxClass &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          feePayee == other.feePayee &&
+          payId == other.payId &&
+          balanceLeft == other.balanceLeft &&
+          amounts == other.amounts &&
+          reference == other.reference;
+}
+
+/// The taxed payments of one PQZ holder to list, by its own send counter.
+class PqzTaxSentRequest {
+  /// the holder's UA key
+  final KeyRef signer;
+  final String chain;
+  final String token;
+
+  /// the first counter to read: 0 after a restore, then the last answer's `next`
+  final BigInt from;
+
+  const PqzTaxSentRequest({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.from,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^ chain.hashCode ^ token.hashCode ^ from.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxSentRequest &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          from == other.from;
 }
 
 /// `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
@@ -2040,6 +2236,170 @@ enum ZetherTaxSeal {
 
   static Future<ZetherTaxSeal> default_() =>
       ScaasSdk.instance.api.scaasSdkConfidentialZetherTaxSealDefault();
+}
+
+/// The taxed payments between `from` and `next`, a payment from the pool not among them.
+class ZetherTaxSent {
+  final List<ZetherTaxSentPayment> payments;
+
+  /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+  final Uint64List refused;
+
+  /// what the next call takes as `from`
+  final BigInt next;
+
+  /// the account's last counter is read
+  final bool complete;
+
+  /// the final block all of it was read at
+  final BigInt block;
+  final String blockHash;
+
+  const ZetherTaxSent({
+    required this.payments,
+    required this.refused,
+    required this.next,
+    required this.complete,
+    required this.block,
+    required this.blockHash,
+  });
+
+  @override
+  int get hashCode =>
+      payments.hashCode ^
+      refused.hashCode ^
+      next.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxSent &&
+          runtimeType == other.runtimeType &&
+          payments == other.payments &&
+          refused == other.refused &&
+          next == other.next &&
+          complete == other.complete &&
+          block == other.block &&
+          blockHash == other.blockHash;
+}
+
+/// One taxed payment the account made, as its record and its key say. Amounts are decimal, in shielded units.
+class ZetherTaxSentPayment {
+  final BigInt sendCounter;
+  final String entryRef;
+  final int taxClass;
+  final String payee;
+  final String taxAccount;
+
+  /// `None`: no hidden fee
+  final String? feePayee;
+  final String payId;
+  final String net;
+  final String tax;
+  final String hiddenFee;
+
+  /// what the envelopes to the payee and to the tax account hold
+  final TaxSentReference payeeReference;
+  final TaxSentReference taxReference;
+
+  const ZetherTaxSentPayment({
+    required this.sendCounter,
+    required this.entryRef,
+    required this.taxClass,
+    required this.payee,
+    required this.taxAccount,
+    this.feePayee,
+    required this.payId,
+    required this.net,
+    required this.tax,
+    required this.hiddenFee,
+    required this.payeeReference,
+    required this.taxReference,
+  });
+
+  @override
+  int get hashCode =>
+      sendCounter.hashCode ^
+      entryRef.hashCode ^
+      taxClass.hashCode ^
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      feePayee.hashCode ^
+      payId.hashCode ^
+      net.hashCode ^
+      tax.hashCode ^
+      hiddenFee.hashCode ^
+      payeeReference.hashCode ^
+      taxReference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxSentPayment &&
+          runtimeType == other.runtimeType &&
+          sendCounter == other.sendCounter &&
+          entryRef == other.entryRef &&
+          taxClass == other.taxClass &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          feePayee == other.feePayee &&
+          payId == other.payId &&
+          net == other.net &&
+          tax == other.tax &&
+          hiddenFee == other.hiddenFee &&
+          payeeReference == other.payeeReference &&
+          taxReference == other.taxReference;
+}
+
+/// The taxed payments of one Zether account to list, by its own send counter.
+class ZetherTaxSentRequest {
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+
+  /// the first counter to read: 0 after a restore, then the last answer's `next`
+  final BigInt from;
+
+  /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+  final int? tableBits;
+  final int? boundBits;
+
+  const ZetherTaxSentRequest({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    required this.from,
+    this.tableBits,
+    this.boundBits,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      from.hashCode ^
+      tableBits.hashCode ^
+      boundBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherTaxSentRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          from == other.from &&
+          tableBits == other.tableBits &&
+          boundBits == other.boundBits;
 }
 
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether

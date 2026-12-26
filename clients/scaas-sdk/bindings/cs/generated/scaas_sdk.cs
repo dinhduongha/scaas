@@ -1660,6 +1660,10 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -3229,6 +3233,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc(ulong @ptr,RustBuffer @r
     );
 
@@ -3582,6 +3597,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(ulong @ptr,RustBuffer @r,RustBuffer @reported
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(ulong @ptr,RustBuffer @r
     );
 
     #if NET8_0_OR_GREATER
@@ -8432,6 +8458,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
     );
 
@@ -8785,6 +8822,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent(
     );
 
     #if NET8_0_OR_GREATER
@@ -11588,6 +11636,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent();
+            if (checksum != 60923) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent` checksum `60923`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc();
             if (checksum != 32978) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc` checksum `32978`, library returned `{checksum}`");
@@ -11783,6 +11837,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review();
             if (checksum != 64749) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review` checksum `64749`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent();
+            if (checksum != 54375) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent` checksum `54375`, library returned `{checksum}`");
             }
         }
         {
@@ -15981,6 +16041,8 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<TaxSellerMatch> PqzTaxSellerMatch(TaxReceived @received, TaxInvoice @invoice, TaxOpened? @opened);
     /// <exception cref="SdkException"></exception>
+    Task<PqzTaxSent> PqzTaxSent(PqzTaxSentRequest @r);
+    /// <exception cref="SdkException"></exception>
     Task<Prepared> PreparePqzPrepareAcc(PqzAccountOp @r);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> PreparePqzRollOver(PqzAccountOp @r);
@@ -16046,6 +16108,8 @@ internal interface IConfidential {
     Task<ZetherTaxMatch> ZetherTaxMatch(ZetherTaxReceived @credit, ZetherTaxMeant @meant);
     /// <exception cref="SdkException"></exception>
     Task<ZetherTaxReview> ZetherTaxReview(ZetherTaxPayment @r, string? @reported);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherTaxSent> ZetherTaxSent(ZetherTaxSentRequest @r);
 }
 /// <summary>
 /// Zether and PQZ (spec §9).
@@ -16306,6 +16370,28 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeTaxSellerMatch.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzTaxSent> PqzTaxSent(PqzTaxSentRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(thisPtr, FfiConverterTypePqzTaxSentRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzTaxSent.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -17032,6 +17118,28 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeZetherTaxReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherTaxSent> ZetherTaxSent(ZetherTaxSentRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(thisPtr, FfiConverterTypeZetherTaxSentRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherTaxSent.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -29885,7 +29993,8 @@ class FfiConverterTypePqzTaxChange: FfiConverterRustBuffer<PqzTaxChange> {
 /// `TAX_READ_UNVERIFIED` where the chain profile lists fewer than three
 /// </param>
 /// <param name="PaidConfirmed">
-/// the person saw that this reference, or this payment, is already paid and goes on
+/// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+/// goes on
 /// </param>
 internal record PqzTaxPayment (
     KeyRef Signer, 
@@ -29917,9 +30026,10 @@ internal record PqzTaxPayment (
     /// </summary>
     bool ReadAgreed, 
     /// <summary>
-    /// the person saw that this reference, or this payment, is already paid and goes on
+    /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
+    /// goes on
     /// </summary>
-    bool PaidConfirmed
+    string[] PaidConfirmed
 ) {
 }
 
@@ -29942,7 +30052,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
             ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream),
-            PaidConfirmed: FfiConverterBoolean.INSTANCE.Read(stream)
+            PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream)
         );
     }
 
@@ -29962,7 +30072,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed)
-            + FfiConverterBoolean.INSTANCE.AllocationSize(value.PaidConfirmed);
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed);
     }
 
     public override void Write(PqzTaxPayment value, BigEndianStream stream) {
@@ -29980,7 +30090,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
             FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
-            FfiConverterBoolean.INSTANCE.Write(value.PaidConfirmed, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.PaidConfirmed, stream);
     }
 }
 
@@ -30146,7 +30256,14 @@ class FfiConverterTypePqzTaxReread: FfiConverterRustBuffer<PqzTaxReread> {
 /// </param>
 /// <param name="Warnings">
 /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-/// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+/// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+/// `warning.paid`, what was handed back of `paid`
+/// </param>
+/// <param name="Paid">
+/// the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+/// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+/// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+/// payment's own name
 /// </param>
 internal record PqzTaxReview (
     /// <summary>
@@ -30155,9 +30272,17 @@ internal record PqzTaxReview (
     TaxFit? Fit, 
     /// <summary>
     /// what to be wary of: `warning.live`, the operations of this payment that may still land, each with its deadline (unix
-    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost
+    /// seconds) and nothing built of it before; `warning.record`, what an operation of it was built from was lost;
+    /// `warning.paid`, what was handed back of `paid`
     /// </summary>
-    ReviewField[] Warnings
+    ReviewField[] Warnings, 
+    /// <summary>
+    /// the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
+    /// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+    /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+    /// payment's own name
+    /// </summary>
+    string[] Paid
 ) {
 }
 
@@ -30167,19 +30292,271 @@ class FfiConverterTypePqzTaxReview: FfiConverterRustBuffer<PqzTaxReview> {
     public override PqzTaxReview Read(BigEndianStream stream) {
         return new PqzTaxReview(
             Fit: FfiConverterOptionalTypeTaxFit.INSTANCE.Read(stream),
-            Warnings: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream)
+            Warnings: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
+            Paid: FfiConverterSequenceString.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(PqzTaxReview value) {
         return 0
             + FfiConverterOptionalTypeTaxFit.INSTANCE.AllocationSize(value.Fit)
-            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Warnings);
+            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Warnings)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Paid);
     }
 
     public override void Write(PqzTaxReview value, BigEndianStream stream) {
             FfiConverterOptionalTypeTaxFit.INSTANCE.Write(value.Fit, stream);
             FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Warnings, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Paid, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The taxed payments between `from` and `next`, a payment from the pool not among them.
+/// </summary>
+/// <param name="Refused">
+/// counters whose words do not hold together, or that this holder's key did not make: named, never a value
+/// </param>
+/// <param name="Next">
+/// what the next call takes as `from`
+/// </param>
+/// <param name="Complete">
+/// the holder's last counter is read
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at
+/// </param>
+internal record PqzTaxSent (
+    PqzTaxSentPayment[] Payments, 
+    /// <summary>
+    /// counters whose words do not hold together, or that this holder's key did not make: named, never a value
+    /// </summary>
+    ulong[] Refused, 
+    /// <summary>
+    /// what the next call takes as `from`
+    /// </summary>
+    ulong Next, 
+    /// <summary>
+    /// the holder's last counter is read
+    /// </summary>
+    bool Complete, 
+    /// <summary>
+    /// the final block all of it was read at
+    /// </summary>
+    ulong Block, 
+    string BlockHash
+) {
+}
+
+class FfiConverterTypePqzTaxSent: FfiConverterRustBuffer<PqzTaxSent> {
+    public static FfiConverterTypePqzTaxSent INSTANCE = new FfiConverterTypePqzTaxSent();
+
+    public override PqzTaxSent Read(BigEndianStream stream) {
+        return new PqzTaxSent(
+            Payments: FfiConverterSequenceTypePqzTaxSentPayment.INSTANCE.Read(stream),
+            Refused: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
+            Next: FfiConverterUInt64.INSTANCE.Read(stream),
+            Complete: FfiConverterBoolean.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzTaxSent value) {
+        return 0
+            + FfiConverterSequenceTypePqzTaxSentPayment.INSTANCE.AllocationSize(value.Payments)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.Refused)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Next)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Complete)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash);
+    }
+
+    public override void Write(PqzTaxSent value, BigEndianStream stream) {
+            FfiConverterSequenceTypePqzTaxSentPayment.INSTANCE.Write(value.Payments, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.Refused, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Next, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Complete, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a payment's memo says it moved: decimal, in shielded units.
+/// </summary>
+internal record PqzTaxSentAmounts (
+    string Net, 
+    string Tax, 
+    string HiddenFee
+) {
+}
+
+class FfiConverterTypePqzTaxSentAmounts: FfiConverterRustBuffer<PqzTaxSentAmounts> {
+    public static FfiConverterTypePqzTaxSentAmounts INSTANCE = new FfiConverterTypePqzTaxSentAmounts();
+
+    public override PqzTaxSentAmounts Read(BigEndianStream stream) {
+        return new PqzTaxSentAmounts(
+            Net: FfiConverterString.INSTANCE.Read(stream),
+            Tax: FfiConverterString.INSTANCE.Read(stream),
+            HiddenFee: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzTaxSentAmounts value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Net)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Tax)
+            + FfiConverterString.INSTANCE.AllocationSize(value.HiddenFee);
+    }
+
+    public override void Write(PqzTaxSentAmounts value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Net, stream);
+            FfiConverterString.INSTANCE.Write(value.Tax, stream);
+            FfiConverterString.INSTANCE.Write(value.HiddenFee, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One taxed payment the holder made, as its record and its key say. The holder's key vouches for `send_counter` and
+/// `balance_left` alone. The parties, `tax_class`, `pay_id` and `amounts` are as good as the nodes that answered: the memo has no
+/// tag of its own, so a node that lies can show others. Where they decide something, read by the agreement of nodes (the chain
+/// profile's majority option).
+/// </summary>
+/// <param name="FeePayee">
+/// `None`: no hidden fee
+/// </param>
+/// <param name="BalanceLeft">
+/// the balance the payment left, decimal, in shielded units
+/// </param>
+/// <param name="Amounts">
+/// `None`: the token keeps no memo, or this one does not name the payment's parties
+/// </param>
+internal record PqzTaxSentPayment (
+    ulong SendCounter, 
+    string EntryRef, 
+    byte TaxClass, 
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// `None`: no hidden fee
+    /// </summary>
+    string? FeePayee, 
+    string PayId, 
+    /// <summary>
+    /// the balance the payment left, decimal, in shielded units
+    /// </summary>
+    string BalanceLeft, 
+    /// <summary>
+    /// `None`: the token keeps no memo, or this one does not name the payment's parties
+    /// </summary>
+    PqzTaxSentAmounts? Amounts, 
+    TaxSentReference Reference
+) {
+}
+
+class FfiConverterTypePqzTaxSentPayment: FfiConverterRustBuffer<PqzTaxSentPayment> {
+    public static FfiConverterTypePqzTaxSentPayment INSTANCE = new FfiConverterTypePqzTaxSentPayment();
+
+    public override PqzTaxSentPayment Read(BigEndianStream stream) {
+        return new PqzTaxSentPayment(
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            BalanceLeft: FfiConverterString.INSTANCE.Read(stream),
+            Amounts: FfiConverterOptionalTypePqzTaxSentAmounts.INSTANCE.Read(stream),
+            Reference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzTaxSentPayment value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BalanceLeft)
+            + FfiConverterOptionalTypePqzTaxSentAmounts.INSTANCE.AllocationSize(value.Amounts)
+            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.Reference);
+    }
+
+    public override void Write(PqzTaxSentPayment value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterString.INSTANCE.Write(value.BalanceLeft, stream);
+            FfiConverterOptionalTypePqzTaxSentAmounts.INSTANCE.Write(value.Amounts, stream);
+            FfiConverterTypeTaxSentReference.INSTANCE.Write(value.Reference, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The taxed payments of one PQZ holder to list, by its own send counter.
+/// </summary>
+/// <param name="Signer">
+/// the holder's UA key
+/// </param>
+/// <param name="From">
+/// the first counter to read: 0 after a restore, then the last answer's `next`
+/// </param>
+internal record PqzTaxSentRequest (
+    /// <summary>
+    /// the holder's UA key
+    /// </summary>
+    KeyRef Signer, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the first counter to read: 0 after a restore, then the last answer's `next`
+    /// </summary>
+    ulong From
+) {
+}
+
+class FfiConverterTypePqzTaxSentRequest: FfiConverterRustBuffer<PqzTaxSentRequest> {
+    public static FfiConverterTypePqzTaxSentRequest INSTANCE = new FfiConverterTypePqzTaxSentRequest();
+
+    public override PqzTaxSentRequest Read(BigEndianStream stream) {
+        return new PqzTaxSentRequest(
+            Signer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            From: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzTaxSentRequest value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Signer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.From);
+    }
+
+    public override void Write(PqzTaxSentRequest value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Signer, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.From, stream);
     }
 }
 
@@ -40716,6 +41093,229 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 
 
 /// <summary>
+/// The taxed payments between `from` and `next`, a payment from the pool not among them.
+/// </summary>
+/// <param name="Refused">
+/// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+/// </param>
+/// <param name="Next">
+/// what the next call takes as `from`
+/// </param>
+/// <param name="Complete">
+/// the account's last counter is read
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at
+/// </param>
+internal record ZetherTaxSent (
+    ZetherTaxSentPayment[] Payments, 
+    /// <summary>
+    /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+    /// </summary>
+    ulong[] Refused, 
+    /// <summary>
+    /// what the next call takes as `from`
+    /// </summary>
+    ulong Next, 
+    /// <summary>
+    /// the account's last counter is read
+    /// </summary>
+    bool Complete, 
+    /// <summary>
+    /// the final block all of it was read at
+    /// </summary>
+    ulong Block, 
+    string BlockHash
+) {
+}
+
+class FfiConverterTypeZetherTaxSent: FfiConverterRustBuffer<ZetherTaxSent> {
+    public static FfiConverterTypeZetherTaxSent INSTANCE = new FfiConverterTypeZetherTaxSent();
+
+    public override ZetherTaxSent Read(BigEndianStream stream) {
+        return new ZetherTaxSent(
+            Payments: FfiConverterSequenceTypeZetherTaxSentPayment.INSTANCE.Read(stream),
+            Refused: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
+            Next: FfiConverterUInt64.INSTANCE.Read(stream),
+            Complete: FfiConverterBoolean.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherTaxSent value) {
+        return 0
+            + FfiConverterSequenceTypeZetherTaxSentPayment.INSTANCE.AllocationSize(value.Payments)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.Refused)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Next)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Complete)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash);
+    }
+
+    public override void Write(ZetherTaxSent value, BigEndianStream stream) {
+            FfiConverterSequenceTypeZetherTaxSentPayment.INSTANCE.Write(value.Payments, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.Refused, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Next, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Complete, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One taxed payment the account made, as its record and its key say. Amounts are decimal, in shielded units.
+/// </summary>
+/// <param name="FeePayee">
+/// `None`: no hidden fee
+/// </param>
+/// <param name="PayeeReference">
+/// what the envelopes to the payee and to the tax account hold
+/// </param>
+internal record ZetherTaxSentPayment (
+    ulong SendCounter, 
+    string EntryRef, 
+    byte TaxClass, 
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// `None`: no hidden fee
+    /// </summary>
+    string? FeePayee, 
+    string PayId, 
+    string Net, 
+    string Tax, 
+    string HiddenFee, 
+    /// <summary>
+    /// what the envelopes to the payee and to the tax account hold
+    /// </summary>
+    TaxSentReference PayeeReference, 
+    TaxSentReference TaxReference
+) {
+}
+
+class FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSentPayment> {
+    public static FfiConverterTypeZetherTaxSentPayment INSTANCE = new FfiConverterTypeZetherTaxSentPayment();
+
+    public override ZetherTaxSentPayment Read(BigEndianStream stream) {
+        return new ZetherTaxSentPayment(
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Net: FfiConverterString.INSTANCE.Read(stream),
+            Tax: FfiConverterString.INSTANCE.Read(stream),
+            HiddenFee: FfiConverterString.INSTANCE.Read(stream),
+            PayeeReference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream),
+            TaxReference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherTaxSentPayment value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Net)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Tax)
+            + FfiConverterString.INSTANCE.AllocationSize(value.HiddenFee)
+            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.PayeeReference)
+            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.TaxReference);
+    }
+
+    public override void Write(ZetherTaxSentPayment value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterString.INSTANCE.Write(value.Net, stream);
+            FfiConverterString.INSTANCE.Write(value.Tax, stream);
+            FfiConverterString.INSTANCE.Write(value.HiddenFee, stream);
+            FfiConverterTypeTaxSentReference.INSTANCE.Write(value.PayeeReference, stream);
+            FfiConverterTypeTaxSentReference.INSTANCE.Write(value.TaxReference, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The taxed payments of one Zether account to list, by its own send counter.
+/// </summary>
+/// <param name="From">
+/// the first counter to read: 0 after a restore, then the last answer's `next`
+/// </param>
+/// <param name="TableBits">
+/// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+/// </param>
+internal record ZetherTaxSentRequest (
+    string Seed, 
+    uint Account, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the first counter to read: 0 after a restore, then the last answer's `next`
+    /// </summary>
+    ulong From, 
+    /// <summary>
+    /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits
+) {
+}
+
+class FfiConverterTypeZetherTaxSentRequest: FfiConverterRustBuffer<ZetherTaxSentRequest> {
+    public static FfiConverterTypeZetherTaxSentRequest INSTANCE = new FfiConverterTypeZetherTaxSentRequest();
+
+    public override ZetherTaxSentRequest Read(BigEndianStream stream) {
+        return new ZetherTaxSentRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterUInt32.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            From: FfiConverterUInt64.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherTaxSentRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.From)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+    }
+
+    public override void Write(ZetherTaxSentRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.From, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
 /// UA), the proof valid until block `valid_until_block`.
 /// </summary>
@@ -44757,7 +45357,8 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
-    /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
+    /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19). A taxed payment, and the list of those made, answers
+    /// it too for a token with its own key and no opening: no call takes the holder's acceptance of that key yet.
     /// </summary>
     public class PqzOpeningUnsupported: SdkException {
         public PqzOpeningUnsupported(string message): base(message) {}
@@ -45192,13 +45793,6 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// a payment under a reference this wallet has already paid: built only once the person has confirmed it
-    /// </summary>
-    public class PayIdPaid: SdkException {
-        public PayIdPaid(string message): base(message) {}
-    }
-    
-    /// <summary>
     /// the terms, the accounts or the keys of a kept taxed payment changed: shown, and nothing is encrypted anew until confirmed
     /// </summary>
     public class TaxReadUnconfirmed: SdkException {
@@ -45428,6 +46022,14 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
+    /// it. The operations that say so, all of which are handed back (OPL-0010, 8).
+    /// </summary>
+    public class PayIdPaid: SdkException {
+        public PayIdPaid(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -45569,44 +46171,44 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 118: return new SdkException.QrAmountNotAllowed(FfiConverterString.INSTANCE.Read(stream));
             case 119: return new SdkException.QrAmountNotScaled(FfiConverterString.INSTANCE.Read(stream));
             case 120: return new SdkException.InvoiceUnsigned(FfiConverterString.INSTANCE.Read(stream));
-            case 121: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
-            case 122: return new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
-            case 123: return new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.Read(stream));
-            case 124: return new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.Read(stream));
-            case 125: return new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.Read(stream));
-            case 126: return new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.Read(stream));
-            case 127: return new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.Read(stream));
-            case 128: return new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.Read(stream));
-            case 129: return new SdkException.NoFittingPath(FfiConverterString.INSTANCE.Read(stream));
-            case 130: return new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.Read(stream));
-            case 131: return new SdkException.ProofNotValid(FfiConverterString.INSTANCE.Read(stream));
-            case 132: return new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.Read(stream));
-            case 133: return new SdkException.AuditorNotListed(FfiConverterString.INSTANCE.Read(stream));
-            case 134: return new SdkException.AuditorNotAssigned(FfiConverterString.INSTANCE.Read(stream));
-            case 135: return new SdkException.PaymentLanded(FfiConverterString.INSTANCE.Read(stream));
-            case 136: return new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.Read(stream));
-            case 137: return new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.Read(stream));
-            case 138: return new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
-            case 139: return new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.Read(stream));
-            case 140: return new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.Read(stream));
-            case 141: return new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.Read(stream));
-            case 142: return new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.Read(stream));
-            case 143: return new SdkException.AspListRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 144: return new SdkException.OpeningRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 145: return new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 146: return new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 147: return new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
-            case 148: return new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
-            case 149: return new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.Read(stream));
-            case 150: return new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.Read(stream));
-            case 151: return new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.Read(stream));
-            case 152: return new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.Read(stream));
-            case 153: return new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
-            case 154: return new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 155: return new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.Read(stream));
-            case 156: return new SdkException.StateFull(FfiConverterString.INSTANCE.Read(stream));
-            case 157: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 158: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 121: return new SdkException.TaxReadUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
+            case 122: return new SdkException.PoolSpendEventUnknown(FfiConverterString.INSTANCE.Read(stream));
+            case 123: return new SdkException.AnonDepositUnavailable(FfiConverterString.INSTANCE.Read(stream));
+            case 124: return new SdkException.AnonPayeeDepositUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 125: return new SdkException.AnonBlockTooSmall(FfiConverterString.INSTANCE.Read(stream));
+            case 126: return new SdkException.AnonContinuationUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 127: return new SdkException.AnonExitUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 128: return new SdkException.NoFittingPath(FfiConverterString.INSTANCE.Read(stream));
+            case 129: return new SdkException.RecipientUnverified(FfiConverterString.INSTANCE.Read(stream));
+            case 130: return new SdkException.ProofNotValid(FfiConverterString.INSTANCE.Read(stream));
+            case 131: return new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 132: return new SdkException.AuditorNotListed(FfiConverterString.INSTANCE.Read(stream));
+            case 133: return new SdkException.AuditorNotAssigned(FfiConverterString.INSTANCE.Read(stream));
+            case 134: return new SdkException.PaymentLanded(FfiConverterString.INSTANCE.Read(stream));
+            case 135: return new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.Read(stream));
+            case 136: return new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.Read(stream));
+            case 137: return new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
+            case 138: return new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.Read(stream));
+            case 139: return new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.Read(stream));
+            case 140: return new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.Read(stream));
+            case 141: return new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 142: return new SdkException.AspListRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 143: return new SdkException.OpeningRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 144: return new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 145: return new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 146: return new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
+            case 147: return new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
+            case 148: return new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 149: return new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.Read(stream));
+            case 150: return new SdkException.TaxRefusalStands(FfiConverterString.INSTANCE.Read(stream));
+            case 151: return new SdkException.RollOverNeeded(FfiConverterString.INSTANCE.Read(stream));
+            case 152: return new SdkException.PoolReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
+            case 153: return new SdkException.PoolIndexRefused(FfiConverterString.INSTANCE.Read(stream));
+            case 154: return new SdkException.PaymentNonceSpent(FfiConverterString.INSTANCE.Read(stream));
+            case 155: return new SdkException.StateFull(FfiConverterString.INSTANCE.Read(stream));
+            case 156: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 157: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 158: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
             case 159: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
             case 160: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
@@ -45980,118 +46582,118 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.InvoiceUnsigned:
                 stream.WriteInt(120);
                 break;
-            case SdkException.PayIdPaid:
+            case SdkException.TaxReadUnconfirmed:
                 stream.WriteInt(121);
                 break;
-            case SdkException.TaxReadUnconfirmed:
+            case SdkException.PoolSpendEventUnknown:
                 stream.WriteInt(122);
                 break;
-            case SdkException.PoolSpendEventUnknown:
+            case SdkException.AnonDepositUnavailable:
                 stream.WriteInt(123);
                 break;
-            case SdkException.AnonDepositUnavailable:
+            case SdkException.AnonPayeeDepositUnfit:
                 stream.WriteInt(124);
                 break;
-            case SdkException.AnonPayeeDepositUnfit:
+            case SdkException.AnonBlockTooSmall:
                 stream.WriteInt(125);
                 break;
-            case SdkException.AnonBlockTooSmall:
+            case SdkException.AnonContinuationUnfit:
                 stream.WriteInt(126);
                 break;
-            case SdkException.AnonContinuationUnfit:
+            case SdkException.AnonExitUnfit:
                 stream.WriteInt(127);
                 break;
-            case SdkException.AnonExitUnfit:
+            case SdkException.NoFittingPath:
                 stream.WriteInt(128);
                 break;
-            case SdkException.NoFittingPath:
+            case SdkException.RecipientUnverified:
                 stream.WriteInt(129);
                 break;
-            case SdkException.RecipientUnverified:
+            case SdkException.ProofNotValid:
                 stream.WriteInt(130);
                 break;
-            case SdkException.ProofNotValid:
+            case SdkException.HandoffMismatch:
                 stream.WriteInt(131);
                 break;
-            case SdkException.HandoffMismatch:
+            case SdkException.AuditorNotListed:
                 stream.WriteInt(132);
                 break;
-            case SdkException.AuditorNotListed:
+            case SdkException.AuditorNotAssigned:
                 stream.WriteInt(133);
                 break;
-            case SdkException.AuditorNotAssigned:
+            case SdkException.PaymentLanded:
                 stream.WriteInt(134);
                 break;
-            case SdkException.PaymentLanded:
+            case SdkException.KemKeyNotOwn:
                 stream.WriteInt(135);
                 break;
-            case SdkException.KemKeyNotOwn:
+            case SdkException.KemVersionDedicated:
                 stream.WriteInt(136);
                 break;
-            case SdkException.KemVersionDedicated:
+            case SdkException.KemDedicationsUnconfirmed:
                 stream.WriteInt(137);
                 break;
-            case SdkException.KemDedicationsUnconfirmed:
+            case SdkException.AnonRequestForeign:
                 stream.WriteInt(138);
                 break;
-            case SdkException.AnonRequestForeign:
+            case SdkException.AnonRequestNone:
                 stream.WriteInt(139);
                 break;
-            case SdkException.AnonRequestNone:
+            case SdkException.AnonRequestUnverified:
                 stream.WriteInt(140);
                 break;
-            case SdkException.AnonRequestUnverified:
+            case SdkException.KemHashMismatch:
                 stream.WriteInt(141);
                 break;
-            case SdkException.KemHashMismatch:
+            case SdkException.AspListRefused:
                 stream.WriteInt(142);
                 break;
-            case SdkException.AspListRefused:
+            case SdkException.OpeningRefused:
                 stream.WriteInt(143);
                 break;
-            case SdkException.OpeningRefused:
+            case SdkException.CustodyAttestationRefused:
                 stream.WriteInt(144);
                 break;
-            case SdkException.CustodyAttestationRefused:
+            case SdkException.AnonTierRefused:
                 stream.WriteInt(145);
                 break;
-            case SdkException.AnonTierRefused:
+            case SdkException.RegistryReleaseUnsupported:
                 stream.WriteInt(146);
                 break;
-            case SdkException.RegistryReleaseUnsupported:
+            case SdkException.ViewKeyCheckUnconfirmed:
                 stream.WriteInt(147);
                 break;
-            case SdkException.ViewKeyCheckUnconfirmed:
+            case SdkException.AnonRecipientKeyMismatch:
                 stream.WriteInt(148);
                 break;
-            case SdkException.AnonRecipientKeyMismatch:
+            case SdkException.NoFreeRelayer:
                 stream.WriteInt(149);
                 break;
-            case SdkException.NoFreeRelayer:
+            case SdkException.TaxRefusalStands:
                 stream.WriteInt(150);
                 break;
-            case SdkException.TaxRefusalStands:
+            case SdkException.RollOverNeeded:
                 stream.WriteInt(151);
                 break;
-            case SdkException.RollOverNeeded:
+            case SdkException.PoolReleaseUnsupported:
                 stream.WriteInt(152);
                 break;
-            case SdkException.PoolReleaseUnsupported:
+            case SdkException.PoolIndexRefused:
                 stream.WriteInt(153);
                 break;
-            case SdkException.PoolIndexRefused:
+            case SdkException.PaymentNonceSpent:
                 stream.WriteInt(154);
                 break;
-            case SdkException.PaymentNonceSpent:
+            case SdkException.StateFull:
                 stream.WriteInt(155);
                 break;
-            case SdkException.StateFull:
+            case SdkException.Tax:
                 stream.WriteInt(156);
                 break;
-            case SdkException.Tax:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(157);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.PayIdPaid:
                 stream.WriteInt(158);
                 break;
             case SdkException.Ua:
@@ -47223,6 +47825,90 @@ class FfiConverterTypeTaxKnown : FfiConverterRustBuffer<TaxKnown>{
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxKnown.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// The reference of a payment its payer lists again, as its envelope or sealed form still holds it.
+/// </summary>
+internal record TaxSentReference {
+    
+    /// <summary>
+    /// the payment carries none
+    /// </summary>
+    public record NoEnvelope: TaxSentReference {}
+    
+    
+    /// <summary>
+    /// it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
+    /// </summary>
+    public record Unavailable: TaxSentReference {}
+    
+    
+    public record Opened (
+        InvoiceReference Reference
+    ) : TaxSentReference {}
+    
+
+    
+}
+
+class FfiConverterTypeTaxSentReference : FfiConverterRustBuffer<TaxSentReference>{
+    public static FfiConverterRustBuffer<TaxSentReference> INSTANCE = new FfiConverterTypeTaxSentReference();
+
+    public override TaxSentReference Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new TaxSentReference.NoEnvelope(
+                );
+            case 2:
+                return new TaxSentReference.Unavailable(
+                );
+            case 3:
+                return new TaxSentReference.Opened(
+                    FfiConverterTypeInvoiceReference.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxSentReference.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(TaxSentReference value) {
+        switch (value) {
+            case TaxSentReference.NoEnvelope variant_value:
+                return 4;
+            case TaxSentReference.Unavailable variant_value:
+                return 4;
+            case TaxSentReference.Opened variant_value:
+                return 4
+                    + FfiConverterTypeInvoiceReference.INSTANCE.AllocationSize(variant_value.Reference);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxSentReference.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(TaxSentReference value, BigEndianStream stream) {
+        switch (value) {
+            case TaxSentReference.NoEnvelope variant_value:
+                stream.WriteInt(1);
+                break;
+            case TaxSentReference.Unavailable variant_value:
+                stream.WriteInt(2);
+                break;
+            case TaxSentReference.Opened variant_value:
+                stream.WriteInt(3);
+                FfiConverterTypeInvoiceReference.INSTANCE.Write(variant_value.Reference, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxSentReference.Write()", value));
         }
     }
 }
@@ -48450,6 +49136,37 @@ class FfiConverterOptionalTypePqzHiddenFee: FfiConverterRustBuffer<PqzHiddenFee?
         } else {
             stream.WriteByte(1);
             FfiConverterTypePqzHiddenFee.INSTANCE.Write((PqzHiddenFee)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzTaxSentAmounts: FfiConverterRustBuffer<PqzTaxSentAmounts?> {
+    public static FfiConverterOptionalTypePqzTaxSentAmounts INSTANCE = new FfiConverterOptionalTypePqzTaxSentAmounts();
+
+    public override PqzTaxSentAmounts? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzTaxSentAmounts.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzTaxSentAmounts? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzTaxSentAmounts.INSTANCE.AllocationSize((PqzTaxSentAmounts)value);
+        }
+    }
+
+    public override void Write(PqzTaxSentAmounts? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzTaxSentAmounts.INSTANCE.Write((PqzTaxSentAmounts)value, stream);
         }
     }
 }
@@ -50411,6 +51128,52 @@ class FfiConverterSequenceTypePqzTaxChange: FfiConverterRustBuffer<PqzTaxChange[
 
 
 
+class FfiConverterSequenceTypePqzTaxSentPayment: FfiConverterRustBuffer<PqzTaxSentPayment[]> {
+    public static FfiConverterSequenceTypePqzTaxSentPayment INSTANCE = new FfiConverterSequenceTypePqzTaxSentPayment();
+
+    public override PqzTaxSentPayment[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzTaxSentPayment[length];
+        var readFn = FfiConverterTypePqzTaxSentPayment.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzTaxSentPayment[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzTaxSentPayment.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzTaxSentPayment[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzTaxSentPayment.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts[]> {
     public static FfiConverterSequenceTypePublicWrapFacts INSTANCE = new FfiConverterSequenceTypePublicWrapFacts();
 
@@ -51048,6 +51811,52 @@ class FfiConverterSequenceTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTa
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeZetherTaxReceived.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSentPayment[]> {
+    public static FfiConverterSequenceTypeZetherTaxSentPayment INSTANCE = new FfiConverterSequenceTypeZetherTaxSentPayment();
+
+    public override ZetherTaxSentPayment[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherTaxSentPayment[length];
+        var readFn = FfiConverterTypeZetherTaxSentPayment.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherTaxSentPayment[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherTaxSentPayment.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherTaxSentPayment[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherTaxSentPayment.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
