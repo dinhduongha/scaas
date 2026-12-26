@@ -1,0 +1,32 @@
+# PQZ ops 16 and 17 calibrated at n2304-kmax4096 (CTR-PQZ-0011 #tax-calibration), default set. UNAUDITED. The passes:
+# pqz-core/nethermind/runs/2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-{op16,mds,p2}.txt; the figures recomputed from them:
+# 2026-12-26-tax-n2304-kmax4096-prices.json (2026-12-26-tax-calib.py). Part A is the commit that installs these prices.
+#
+# Part A: ops 16 and 17
+step | commit | rc | counts
+forge test/as/confidential/PqzTaxGas, test/pqz/pool/PqzPoolTaxGas, computed pins | A | 1 | 6 passed, 1 failed (the eight S0 pins of PqzTaxGas)
+forge test/as/confidential/PqzTax*, test/pqz/pool/PqzPoolTax*, measured pins | A | 0 | 294 passed, 0 failed, 0 skipped
+plugin SpecTests (run-tests.sh, FullyQualifiedName~SpecTests; libpqz_ffi.so 4a3967fb, the calibrated one) | A | 0 | 57 passed, 0 failed
+scripts/format.sh --check sol py yaml js cs lint | A | 0 | ok
+#
+# PqzTaxGas, regular gas: old | computed from the price's change | measured, pinned (state unmoved in every row)
+S0F0A0 env 0 | 7,675,206 | 7,294,206 | 7,294,190
+S0F0A1 env 0 | 7,977,785 | 7,696,785 | 7,696,776
+S0F0A1 env 1 | 8,013,465 | 7,732,465 | 7,732,456
+S0F0A1 env 2 | 8,048,900 | 7,767,900 | 7,767,891
+S0F1A0 env 0 | 8,379,729 | 10,193,729 | 10,193,726
+S0F1A1 env 0 | 9,452,875 | 10,236,875 | 10,236,829
+S0F1A1 env 1 | 9,491,725 | 10,275,725 | 10,275,679
+S0F1A1 env 2 | 9,539,067 | 10,323,067 | 10,323,021
+# Computed and measured differ by one amount per price (16, 9, 3, 46): the stand-in RowBurner burns in a loop of fixed steps, and where
+# its last step ends depends on the price. The S1 rows (no precompile call) are unmoved.
+#
+# PqzPoolTaxGas: no pin moves, the EIP-7976 calldata floor binds. The execution under it, op 17 at its row's price (measured with
+# 6,000,000 added to the price, taken off again):
+# form | pinned regular | execution | under the floor by | under 2^24 by
+S0F0A0 env 0 | 14,363,544 | 10,212,287 | 4,151,257 | 6,564,929
+S0F1A0 env 0 | 14,414,744 | 11,582,680 | 2,832,064 | 5,194,536
+S0F0A1 env 0 | 14,375,832 | 10,952,082 | 3,423,750 | 5,825,134
+S0F0A1 env 2 | 14,592,920 | 11,046,940 | 3,545,980 | 5,730,276
+S0F1A1 env 0 | 14,433,176 | 12,496,359 | 1,936,817 | 4,280,857
+S0F1A1 env 2 | 14,650,264 | 12,598,053 | 2,052,211 | 4,179,163

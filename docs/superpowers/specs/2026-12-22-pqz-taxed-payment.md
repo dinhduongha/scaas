@@ -1,6 +1,6 @@
 # PQZ taxed confidential payment, part 1: the shared rule block and `R_TX_TAX`
 
-**Status:** SPECIFIED; the core (L0, L1) and the token entry (§5, L2) are built, UNAUDITED, and §8's table of the two limits is measured at the default set, op 16 at a provisional price; the L4 SDK is BUILT for a holder of a registry key ([scaas-sdk.md](../../clients/scaas-sdk.md) says what is left); every other section names its own status. Revised 2026-12-22 after its first review (rulings
+**Status:** SPECIFIED; the core (L0, L1) and the token entry (§5, L2) are built, UNAUDITED, and §8's table of the two limits is measured at the default set, op 16 at its calibrated price ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration)); the L4 SDK is BUILT for a holder of a registry key ([scaas-sdk.md](../../clients/scaas-sdk.md) says what is left); every other section names its own status. Revised 2026-12-22 after its first review (rulings
 verified before the fixes, ARCH-POS-0037): PTX-0014 is new; PTX-0002, -0005, -0008, -0012, -0013, -0022, -0033 to
 -0035, -0040, §6, §8 and O3 changed. Second revision, owner rulings of 2026-12-22: a token holds several tax classes
 and the class of a payment comes from the seller's signed request (PTX-0006, PTX-0015, R11; replaced since by R29: the buyer names it and no request reaches the chain); the envelope carries
@@ -1742,7 +1742,7 @@ lists the new specs; the two records exist for each of the 32 form-and-set pairs
 
 - **Precompile:** op 16 `TRANSFER-TAX` (ops 1–15 are taken, PQP-0050 to PQP-0054), framed as ops 1–7, served under
   `PQZL_TAX_ID` only; `PQZL_TAX_SPLIT_ID` answers `…00` there. Its gas rows in `pqz-core/nethermind/chain/engine-pqz.json` are calibrated on measured
-  verify time; no timing run starts without asking the owner. The Nethermind plugin gains the op.
+  verify time (`n2304-kmax4096`: [CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration); the other sets provisional); no timing run starts without asking the owner. The Nethermind plugin gains the op.
 - **Verifier service:** `pqz-offchain` `verify_offchain` dispatches both tax ids; the verdict binds the op, the id and
   the statement as for op 1; `scaas-pqz-verifier` serves it with the same refusals. For a taxed statement (word 0
   the op tag of PTX-0021) the service compares word 1 with the token's tax id of its opening flag, read from the
@@ -2550,9 +2550,9 @@ named. Every figure in this spec is one of: **[derived]**, with its working show
 **[estimate]** below.
 
 All of this is for `n2304-kmax4096` (R12), auditor on, the dearest relay path, and is [estimate], but for the table of
-the two limits, which is measured (2026-12-24, `PqzTaxGas.t.sol`, `runs/2026-12-22-pqz-tax-gas.txt`): the whole relayed
-transaction, with op 16 at the provisional price of its row in the node's own schedule (`chain/engine-pqz.json`, not
-calibrated), a buyer never debited with one shield pending, KYC off, and the payment KEM records mocked.
+the two limits, which is measured (2026-12-26, `PqzTaxGas.t.sol`, `runs/2026-12-26-pqz-tax-calibration.txt`): the whole relayed
+transaction, with op 16 at the calibrated price of its row in the node's own schedule (`chain/engine-pqz.json`,
+[CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#tax-calibration)), a buyer never debited with one shield pending, KYC off, and the payment KEM records mocked.
 
 **Proof size:** `(0,0)` about 53 KB, `(0,1)` 71 KB, `(1,0)` 69 KB, `(1,1)` 87 KB, against `MAX_PROOF` 98,304 B.
 Basis: the codegen sizes in the set's `e-s1.txt` (`tx` 48,724 B, `txs` 63,990 B, `burn` 47,844 B). A randomness
@@ -2570,15 +2570,15 @@ limits, information only: the decision is PTX-0041's, from the chain's own limit
 
 | Form `(S, F)` | Envelopes | Regular (cap 16.78) | State | Regular + state | 60 M block | 100 M block |
 |---|---|---|---|---|---|---|
-| `(0,0)` registry-key, no hidden fee | 0 / 1 / 2 | 7.97 / 8.00 / 8.04 | 22.49 / 25.08 / 27.66 | 30.46 / 33.08 / 35.70 | fits | fits |
-| `(0,1)` registry-key, hidden fee | 0 / 1 / 2 | 9.44 / 9.48 / 9.52 | 43.60 / 46.18 / 48.76 | 53.04 / 55.66 / 58.29 | fits; with two envelopes 1.7 M to spare | fits |
-| `(1,0)` opening token, no hidden fee | no `payNo` / the sealed reference | 7.40 / 7.41 | 50.33 / 50.45 | 57.73 / 57.86 | fits, with about 2 M to spare | fits |
-| `(1,1)` opening token, hidden fee | no `payNo` / the sealed reference | 9.78 / 9.78 | 76.48 / 76.60 | 86.25 / 86.38 | **does not fit** | fits |
+| `(0,0)` registry-key, no hidden fee | 0 / 1 / 2 | 7.70 / 7.73 / 7.77 | 22.49 / 25.08 / 27.66 | 30.19 / 32.81 / 35.43 | fits | fits |
+| `(0,1)` registry-key, hidden fee | 0 / 1 / 2 | 10.24 / 10.28 / 10.32 | 43.60 / 46.18 / 48.76 | 53.84 / 56.46 / 59.09 | fits; with two envelopes 0.9 M to spare | fits |
+| `(1,0)` opening token, no hidden fee | no `payNo` / the sealed reference | 7.41 / 7.41 | 50.33 / 50.45 | 57.74 / 57.86 | fits, with about 2 M to spare | fits |
+| `(1,1)` opening token, hidden fee | no `payNo` / the sealed reference | 9.78 / 9.79 | 76.48 / 76.60 | 86.26 / 86.39 | **does not fit** | fits |
 
 Plainly: on an opening token at this set a taxed payment with `payNo` on chain measures 57.9 M with the
 auditor on, under a 60 M block (the reference adds about 0.13 M where the envelope added 2.7 M); the margin is
 about 2 M. A hidden fee there needs a block of about 90 M. The buyer's own check is beside this: the dearest form of a
-registry-key token leaves it 16,777,216 − (9,523,524 − 151,718) = 7,405,410 regular gas, and the registry admits an
+registry-key token leaves it 16,777,216 − (10,323,021 − 151,718) = 6,605,913 regular gas, and the registry admits an
 `msig` of a dearer check (it counts the cheapest debit, CTR-PQZ-0012), which can send op 1 and not this form; the client
 then refuses that form by name (PTX-0041).
 
@@ -2591,7 +2591,7 @@ bytes:
   packed `u`, a leg, two openings and the proof's growth.
 - **Regular, `S = 0`** (a `PRECOMPILE` token): interpolated on proof size between two measured relayed debits, the
   burn (7,468,098, proof 45,857 B) and op 7 `M = 8` with the auditor (13,827,060, proof 80,289 B). The op 16
-  precompile row is not calibrated, so this is the weakest figure of the table.
+  precompile row was not calibrated then, so this was the weakest figure of the table.
 - **State:** the measured state gas of the built op 1 (21,612,780 on a registry-key token, 47,218,860 on an opening
   token) plus 1,530 per added stored byte and 97,920 per added slot. The measured op 1 already pays its own tail
   (49 B with the auditor), so the taxed main blob's tail adds 8 B to it and the fee blob's 17 B. The blob records add about 0.1 M per blob and

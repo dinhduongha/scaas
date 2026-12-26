@@ -350,6 +350,8 @@ RUNS_READ = {
     "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
         "nethermind-plugin"
     ],
+    # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
+    "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
     # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
     # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
     # contract-evm's output
@@ -698,6 +700,7 @@ if __name__ == "__main__":
             for i in (1, 2, 3)
         ),
         "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
+        "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json",
     ):
         assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
     assert needed(["pqz-core/nethermind/chain/copy-genesis.py"])["pqz"]

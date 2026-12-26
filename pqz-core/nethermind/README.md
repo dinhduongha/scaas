@@ -220,7 +220,9 @@ and one of each op 17 variant per matrix, so every row is timed on a proof of it
 `pool-ceilings.json`: no disposition is printed. `runs/2026-12-26-tax-calib.py` is the whole measurement of one set
 (`PQZ_SET`, the image `taxcal-<set>`): its header states the rows, the controls and the rule; `run` resumes per step,
 refuses a busy host, and ends with the prices; `install` writes them into `chain/`. `STEP=<name>` and `RUNS=<dir>` name a
-part of a pass and its output directory for `calibrate.sh`; `Calibrate --no-pq` leaves the PQ verify rows out.
+part of a pass and its output directory for `calibrate.sh`; `Calibrate --no-pq` leaves the PQ verify rows out. Measured and
+installed at `n2304-kmax4096` on 2026-12-26, the rows and the passes:
+[CTR-PQZ-0011](../../docs/decisions/CTR-PQZ-0011.md#tax-calibration); the other three sets are not measured.
 
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the

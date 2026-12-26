@@ -281,7 +281,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `pqz-core/nethermind/chain/engine-pqz.json`, UNAUDITED; no live chain runs it before the owner's next reset). The
   genesis schedule carries the ML-DSA prices 111,712 / 151,712 / 203,712, each + 6 per message word
   ([CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#calibration-raise)). Schedule 1 adds the PQZ pool's rows (ops 8 to 12
-  and 14, 2,439,000 to 11,004,000 + 3 per word), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
+  and 14, 2,439,000 to 11,004,000 + 3 per word), the taxed payments' (ops 16 and 17, 4,836,000 to 11,105,000 + 3 per
+  word, calibrated 2026-12-26: [CTR-PQZ-0011](../decisions/CTR-PQZ-0011.md#tax-calibration)), `poolSelftestGas`, the Merkle hash op 13's four fixed prices (71,000
   to 90,000) and two Falcon precompiles: `FNDSA512` `0x000000000000000000000000000000005caa0015` (18,000 + 64 per
   message word) and `FNDSA1024` `0x000000000000000000000000000000005caa0016` (21,904 + 64 per message word), input
   `pk ‖ sig ‖ msg` with the round-3 padded signature, always a 32-byte word
