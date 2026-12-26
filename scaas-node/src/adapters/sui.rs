@@ -1339,15 +1339,8 @@ impl SuiAdapter {
                 Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => false,
                 Ok(TxStatus::Pending) => true,
                 Ok(TxStatus::Unknown) => {
-                    let o = self.rpc_first("sui_getObject", json!([p.gas, {}])).await?;
-                    let v = o["data"]["version"]
-                        .as_str()
-                        .and_then(|v| v.parse().ok())
-                        .or_else(|| o["data"]["version"].as_u64());
-                    let live = match v {
-                        Some(v) => v <= p.gas_version,
-                        None => o["error"]["code"] != "deleted",
-                    };
+                    let (v, deleted) = self.coin_version(&p.gas).await?;
+                    let live = v.map_or(!deleted, |v| v <= p.gas_version);
                     if live {
                         if let Err(e) = self.execute(&p.tx, &p.sig).await {
                             tracing::warn!(chain = %self.key, lane, digest = %p.digest, "re-send of journaled tx: {e:#}");
@@ -1493,18 +1486,25 @@ impl SuiAdapter {
         })
     }
 
-    /// Whether the epoch a journaled transaction was signed for has ended on the first endpoint: no validator takes it any more.
-    async fn epoch_ended(&self, tx_id: &str) -> Result<bool> {
+    /// The version the first endpoint shows of a gas coin, and whether it says the coin is deleted.
+    async fn coin_version(&self, id: &str) -> Result<(Option<u64>, bool)> {
+        let o = self.rpc_first("sui_getObject", json!([id, {}])).await?;
+        let v = str_or_num(&o["data"]["version"]).and_then(|v| v.parse().ok());
+        Ok((v, o["error"]["code"] == "deleted"))
+    }
+
+    /// The journaled transaction `tx_id`, when the epoch it was signed for has ended on the first endpoint: no validator takes it.
+    async fn epoch_ended(&self, tx_id: &str) -> Result<Option<Pending>> {
         for lane in 0..self.lanes.len() {
-            let all = self.pending(lane)?;
-            if let Some(p) = all.iter().find(|p| p.digest == tx_id) {
+            let mut all = self.pending(lane)?.into_iter();
+            if let Some(p) = all.find(|p| p.digest == tx_id) {
                 return Ok(match p.expires {
-                    Some(e) => self.epoch(true).await? > e,
-                    None => false,
+                    Some(e) if self.epoch(true).await? > e => Some(p),
+                    _ => None,
                 });
             }
         }
-        Ok(false)
+        Ok(None)
     }
 
     async fn build_on(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
@@ -1954,17 +1954,20 @@ impl ChainAdapter for SuiAdapter {
         self.execute(&B64.encode(tx), &B64.encode(sig)).await
     }
 
-    /// `Rejected`: not in the ledger, and the epoch it was signed for has ended, so the network never runs it (NET-SUI-0010).
+    /// `Rejected`: the network never runs it (NET-SUI-0010). The first endpoint alone says so, in this order: the epoch it was signed
+    /// for has ended; it is not found; its gas coin is at the version it was signed on. Not found alone may be a pruned one that ran:
+    /// that one moved its coin, and stays `Unknown`.
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
         let mut st: Result<TxStatus> = self.status_once(tx_id).await;
-        if matches!(st, Ok(TxStatus::Unknown)) && self.epoch_ended(tx_id).await? {
-            // asked again: it may have landed before the epoch ended, after the first look
-            st = match self.status_once(tx_id).await {
-                Ok(TxStatus::Unknown) => {
-                    Err(Rejected("the epoch it was signed for has ended".into()).into())
+        if matches!(st, Ok(TxStatus::Unknown)) {
+            if let Some(p) = self.epoch_ended(tx_id).await? {
+                st = self.status_once(tx_id).await;
+                if matches!(st, Ok(TxStatus::Unknown))
+                    && self.coin_version(&p.gas).await?.0 == Some(p.gas_version)
+                {
+                    bail!(Rejected("the epoch it was signed for has ended".into()));
                 }
-                st => st,
-            };
+            }
         }
         // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
@@ -2338,6 +2341,10 @@ mod tests {
         epoch: u64,
         /// the transaction's status from this read on (`status_reads`): success
         lands_at: u32,
+        /// the coin 0xaa is a version on from this status read on
+        moves_at: u32,
+        /// no checkpoint is answered (503)
+        no_checkpoint: bool,
         lane_next: Option<u64>,
         unmoved: Vec<(Addr, u64)>,
         /// the answer for 0xaa has no object, by this code
@@ -2355,7 +2362,11 @@ mod tests {
                 return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
             let p = &b["params"];
-            let r = match b["method"].as_str().unwrap_or_default() {
+            let method = b["method"].as_str().unwrap_or_default();
+            if f.no_checkpoint && method.contains("Checkpoint") {
+                return axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            let r = match method {
                 "sui_getChainIdentifier" => json!("4c78adac"),
                 "sui_getLatestCheckpointSequenceNumber" => json!("9"),
                 "sui_getCheckpoint" => {
@@ -2377,7 +2388,8 @@ mod tests {
                     json!({"error": {"code": f.gas_error}})
                 }
                 "sui_getObject" if p[0] == addr_hex(&[0xaa; 32]) => {
-                    json!({"data": {"version": f.gas_version.to_string()}})
+                    let moved = f.moves_at > 0 && f.status_reads >= f.moves_at;
+                    json!({"data": {"version": (f.gas_version + u64::from(moved)).to_string()}})
                 }
                 "sui_getObject" if p[1]["showContent"] == true => {
                     json!({"data": {"content": {"fields": {"lanes": {"fields": {"id": {"id": "0x1a"}}}}}}})
@@ -2639,6 +2651,58 @@ mod tests {
                 }
                 r => panic!("{case}: {r:?}"),
             }
+        }
+    }
+
+    /// Not found after its epoch ended is no proof by itself: a pruned transaction that ran moved its coin, and an endpoint that shows
+    /// an earlier version, or no coin, is behind.
+    #[tokio::test]
+    async fn an_ended_transaction_never_ran_only_while_its_coin_stands() {
+        for (version, moves_at, gas_error, never) in [
+            (7, 0, None, true),
+            (8, 0, None, false),
+            (7, 2, None, false), // moved by the time of the second "not found"
+            (6, 0, None, false),
+            (7, 0, Some("notExists"), false),
+            (7, 0, Some("deleted"), false),
+        ] {
+            let dir = tmp_dir("epoch-coin");
+            let old = crash_after_sign(&dir).await;
+            let (url, _f) = fake_sui(FakeSui {
+                gas_version: version,
+                moves_at,
+                gas_error,
+                epoch: 2,
+                ..Default::default()
+            })
+            .await;
+            let tx = addr_hex(&tx_digest(&old));
+            match journal_adapter(&url, &dir).tx_status(&tx).await {
+                Err(e) if never => assert!(e.downcast_ref::<Rejected>().is_some(), "{e:#}"),
+                Ok(TxStatus::Unknown) if !never => {}
+                r => panic!("{version} {moves_at} {gas_error:?}: {r:?}"),
+            }
+        }
+    }
+
+    /// The epoch is the first endpoint's too: inside `build`, whose reads fail over, another endpoint's later epoch frees no coin.
+    #[tokio::test]
+    async fn another_endpoints_epoch_ends_no_transaction() {
+        for (no_checkpoint, freed) in [(true, false), (false, true)] {
+            let dir = tmp_dir("epoch-other");
+            crash_after_sign(&dir).await;
+            let at = |no_checkpoint| FakeSui {
+                gas_version: 7,
+                epoch: 2,
+                no_checkpoint,
+                coins: vec![([0xaa; 32], 7, 5_000_000_000)],
+                ..Default::default()
+            };
+            let ((one, _f), (two, _g)) =
+                (fake_sui(at(no_checkpoint)).await, fake_sui(at(false)).await);
+            let a = adapter_on(&[one, two], &dir);
+            assert_eq!(a.build(&pay_job(), 0).await.is_ok(), freed);
+            assert_eq!(a.pending(0).unwrap().is_empty(), freed);
         }
     }
 

@@ -14,6 +14,8 @@ F = "scaas-node/src/adapters/sui.rs"
 BYTES = "pay_tx_bytes_vector"
 ENDED = "a_transaction_whose_epoch_ended_frees_its_coin_and_its_job"
 RESTART = "a_job_whose_transactions_epoch_ended_is_queued_at_the_restart"
+COIN = "an_ended_transaction_never_ran_only_while_its_coin_stands"
+OTHER = "another_endpoints_epoch_ends_no_transaction"
 UNREAD = "an_ended_unreadable_jobs_coin_stays_reserved"
 
 
@@ -28,22 +30,43 @@ MUTANTS = [
     m("valid-in-the-current-epoch-only", "expires.saturating_add(1);", "expires.saturating_add(0);", ENDED),
     m(
         "ended-an-epoch-early",
-        "Some(e) => self.epoch(true).await? > e,",
-        "Some(e) => self.epoch(true).await? >= e,",
+        "Some(e) if self.epoch(true).await? > e => Some(p),",
+        "Some(e) if self.epoch(true).await? >= e => Some(p),",
         ENDED,
     ),
-    m("never-ended", "Some(e) => self.epoch(true).await? > e,", "Some(_) => false,", ENDED),
+    m(
+        "never-ended",
+        "Some(e) if self.epoch(true).await? > e => Some(p),",
+        "Some(e) if e == u64::MAX => Some(p),",
+        ENDED,
+    ),
     m(
         "an-earlier-builds-taken-as-ended",
-        "                    None => false,\n",
-        "                    None => true,\n",
+        "match p.expires {",
+        "match p.expires.or(Some(0)) {",
         ENDED,
     ),
     m(
         "status-not-asked-again",
-        "st = match self.status_once(tx_id).await {",
-        "st = match Ok(TxStatus::Unknown) {",
+        "st = self.status_once(tx_id).await;",
+        "st = Ok(TxStatus::Unknown);",
         ENDED,
+    ),
+    m(
+        "epoch-of-any-endpoint",
+        "Some(e) if self.epoch(true).await? > e => Some(p),",
+        "Some(e) if self.epoch(false).await? > e => Some(p),",
+        OTHER,
+    ),
+    m("coin-not-asked", ".await?.0 == Some(p.gas_version)", ".await.is_ok()", COIN),
+    m("coin-behind-taken-as-standing", ".await?.0 == Some(p.gas_version)", ".await?.0 <= Some(p.gas_version)", COIN),
+    m(
+        "coin-asked-before-the-transaction",
+        "                st = self.status_once(tx_id).await;\n                if matches!(st, Ok(TxStatus::Unknown))\n"
+        "                    && self.coin_version(&p.gas).await?.0 == Some(p.gas_version)\n",
+        "                let v = self.coin_version(&p.gas).await?.0;\n                st = self.status_once(tx_id).await;\n"
+        "                if matches!(st, Ok(TxStatus::Unknown)) && v == Some(p.gas_version)\n",
+        COIN,
     ),
     m(
         "ended-one-gone-from-the-record-at-the-start",

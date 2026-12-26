@@ -342,11 +342,14 @@ coin, over restarts too, also when its payload cannot be read; `scaas_lane_reser
 `outer_tx` rows (the directory does not follow the owner lock on failover).
 
 The epoch expiration is on branch `node-sui-epoch` (UNAUDITED, not compiled). The epoch is the latest checkpoint's; the
-journal entry keeps the one signed (`expires`). An unseen transaction has ended when the first endpoint's checkpoint is of a
-later epoch and the transaction, asked again after that, is still not found. An entry an earlier build wrote names no
+journal entry keeps the one signed (`expires`). An unseen transaction has ended when the first endpoint alone
+answers, in this order: a checkpoint of a later epoch; the transaction still not found; its gas coin at the version it was
+signed on. Not found alone is no proof, since a pruned node also answers it for a transaction that ran: that one moved its
+coin, and a moved or deleted coin ends the entry as before, its job as one not seen. An entry an earlier build wrote names no
 epoch: its bytes never expire and its coin stays reserved as before. A job whose payload cannot be read ends once its
 transaction was unseen until the end of the next epoch, counted in checkpoint epochs. Not yet run on a network. Tests:
 `sui::tests::{pay_tx_bytes_vector, a_transaction_whose_epoch_ended_frees_its_coin_and_its_job,
+an_ended_transaction_never_ran_only_while_its_coin_stands, another_endpoints_epoch_ends_no_transaction,
 a_job_whose_transactions_epoch_ended_is_queued_at_the_restart, an_ended_unreadable_jobs_coin_stays_reserved}`.
 
 Tests: `sui::tests::{an_ended_jobs_coin_is_not_signed_again, a_journal_entry_leaves_only_when_it_can_run_no_more,
