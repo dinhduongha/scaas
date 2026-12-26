@@ -146,7 +146,10 @@
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
 #                          cargo deny --locked --all-features check in ua-rs; cargo deny --locked --all-features --config <ua-rs>/deny.toml check in ua-c, ua-cxx, ua-qt,
 #                          ua-dart-frb/rust and zether-prover (cargo-deny 0.22.1; T21 L68: the three binding locks too);
-#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
+#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0);
+#                          cargo check --locked of the crates no other job compiles: smartcontracts/evm/script/pqz/wallet, clients/ua-rs/fuzz,
+#                          pqz-core/nethermind/fresh-proofs, clients/pqchat-core/ffi (over an empty src/frb_generated.rs), and
+#                          pqz-core/pqzh/ligero/wasm for wasm32-unknown-unknown. Research crates and spikes are compiled by no job
 #   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); python3 -m unittest tests.test_vectors tests.test_wallet tests.test_pool tests.test_pqz_pool
 #                          (the wallet over libscaas_ua_c, no_oracle included; test_pool: the Zether pool's rows, test_pqz_pool: the PQZ pool's, the secret ones through ua-c's test-only library)
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); go vet ./...;
@@ -2036,6 +2039,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: wasm32-unknown-unknown
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
           tool: cargo-deny@0.22.1,cargo-audit@0.23.0
@@ -2060,6 +2064,18 @@ jobs:
             # shellcheck disable=SC2086 # $ignore is a list of flags
             (cd "$d" && cargo audit $ignore)
           done
+      # Tools and libraries no other job compiles: a field added to a ua-rs struct broke pqz-wallet-sim unseen until the on-chain
+      # run of 2026-12-27. pqchat-core-ffi's glue is generated at check time only (its bind gate, local); an empty file stands
+      # in for it here, so this holds the hand-written part alone
+      - name: cargo check --locked of the crates no other job compiles
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/unbuilt
+        run: |
+          : > clients/pqchat-core/ffi/src/frb_generated.rs
+          for d in smartcontracts/evm/script/pqz/wallet clients/ua-rs/fuzz pqz-core/nethermind/fresh-proofs clients/pqchat-core/ffi; do
+            cargo check --locked --manifest-path "$d/Cargo.toml" || { echo "::error::cargo check failed: $d"; exit 1; }
+          done
+          cargo check --locked --target wasm32-unknown-unknown --manifest-path pqz-core/pqzh/ligero/wasm/Cargo.toml
 
   ua-cxx:
     needs: changes
