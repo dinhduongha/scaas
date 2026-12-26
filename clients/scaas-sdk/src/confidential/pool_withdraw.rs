@@ -27,9 +27,8 @@ use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::op::follow;
-use crate::op::pool_door::{
-    intent_id, relayers, status, Attempt, Door, Ends, Job, PoolRow, Priced,
-};
+use crate::op::pool_door::{intent_id, relayers, status, Door, Job, Priced};
+use crate::op::row::{Ends, PoolAttempt, PoolRow};
 use crate::op::state::{self, Row};
 use crate::op::{
     evm, field, final_block, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
@@ -278,7 +277,7 @@ async fn kept(sdk: &Arc<Sdk>, row: &Row) -> Result<Option<Choice>, SdkError> {
     Ok(None)
 }
 
-pub(super) fn attempt(row: &Row) -> Option<&Attempt> {
+pub(super) fn attempt(row: &Row) -> Option<&PoolAttempt> {
     row.pool.as_ref()?.attempt.as_ref()
 }
 
@@ -820,7 +819,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
             b.now.kept.spends.len() as u64,
         ),
         until: b.until,
-        attempt: Some(Attempt {
+        attempt: Some(PoolAttempt {
             group,
             n: u32::try_from(n).map_err(|_| SdkError::Internal)?,
             deliveries: b.now.cursor.delivery,

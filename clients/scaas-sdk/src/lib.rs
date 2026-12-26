@@ -87,6 +87,7 @@ pub mod op;
     not(feature = "evm")
 ))]
 pub(crate) mod op {
+    pub(crate) mod row;
     pub(crate) mod state;
 }
 pub mod platform;

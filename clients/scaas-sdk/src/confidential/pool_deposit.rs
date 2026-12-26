@@ -19,7 +19,8 @@ use super::pool_store::{put, Name, Scope, Shelf};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::{read, ZETHER_KIND};
-use crate::op::pool_door::{relayers, Door, Ends, PoolRow, Priced};
+use crate::op::pool_door::{relayers, Door, Priced};
+use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, Draft, Key, KeyRef, Op, Prepared, Reads,
     ReviewField, Source,

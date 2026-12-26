@@ -16,7 +16,7 @@ use super::words::{
 use super::zether::{auditor_on, named, ZetherAuditorChoice, ZetherAuditorOf};
 use super::ZETHER_KIND;
 use crate::line::{view_at, At};
-use crate::op::rebuild::{names, CHANGED, LIMIT, REJECTED};
+use crate::op::row::{names, CHANGED, LIMIT, REJECTED};
 use crate::op::{addr20, evm, hex, state, unhex};
 use crate::tax::terms::{
     classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,

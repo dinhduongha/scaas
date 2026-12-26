@@ -107,13 +107,13 @@ pub(crate) struct Row {
     /// got the job and is told nothing of it (ZPX §6.1)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub posted: Vec<String>,
-    /// what a pool entry prepared by this SDK committed to and what ends it ([`super::pool_door::PoolRow`]); `None` on every
+    /// what a pool entry prepared by this SDK committed to and what ends it ([`super::row::PoolRow`]); `None` on every
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pool: Option<super::pool_door::PoolRow>,
+    pub pool: Option<super::row::PoolRow>,
     /// of a payment that may be built again ([`super::rebuild`]); absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attempt: Option<super::rebuild::Attempt>,
+    pub attempt: Option<super::row::Attempt>,
     /// of a taxed payment: its name ([`Paying::name`]), one for every try of it on either route; absent from every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payment: Option<String>,
@@ -619,7 +619,7 @@ pub(crate) async fn refuse(sdk: &Sdk, row: &Row, why: &str) -> Result<(), SdkErr
 /// Whether each live operation among `ops` on the lane and nonce of `row`, `own` not counted, is one of `beside`, refused.
 pub(crate) fn alone(ops: &[Row], row: &Row, own: &str, beside: &[String]) -> bool {
     let live = |r: &&Row| r.op != own && r.holds_nonce() && r.same_nonce(row);
-    let open = |r: &Row| beside.contains(&r.op) && super::rebuild::refused(r);
+    let open = |r: &Row| beside.contains(&r.op) && super::row::refused(r);
     ops.iter().filter(live).all(open)
 }
 
@@ -823,4 +823,46 @@ async fn update_if<T>(
         }
     }
     Err(SdkError::StoreConflict)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The item as a build with `evm`, `zether` and `zether-anon` writes it: a pool payment, then a refused payment that may be
+    /// built again.
+    const STORED: &str = concat!(
+        r#"{"rev":7,"ops":[{"op":"a","chain":"local","entry":"mtxPoolPayWithTax","struct":"PoolPay","kind":"zether","#,
+        r#""contract":"0x01","from":"","batch":"","nonce":"","valid_until":900,"digest":"0x02","op_json":null,"calldata":"0x","#,
+        r#""raw":null,"tx_id":null,"tx_nonce":null,"path":"gateway","payer":null,"from_block":3,"state":"sent","detail":"Queued","#,
+        r#""landed":null,"relayer_bound":true,"gas_limit":null,"signer_kind":null,"unsigned_len":null,"members":null,"#,
+        r#""ended_at":null,"message":{"p":{"fee":"2"}},"extra":null,"basis":null,"fact":null,"door":"d","posted":["d"],"#,
+        r#""pool":{"paid":["0x03",2],"ends":{"Withdraw":{"nf":"0x04","leaf":"0x05","fee":2,"amount":null,"#,
+        r#""credit":["0x06","0x07"],"delivery":null,"taxed":{"public":"2","hidden":["0x08","1"]}}},"from":[4,5],"until":900,"#,
+        r#""attempt":{"group":"g","n":1,"deliveries":6,"roots":["0x09","0x0a"],"variants":["v"],"dead":false}},"payment":"n"},"#,
+        r#"{"op":"b","chain":"local","entry":"mtxConfidentialTransfer","struct":"UAZetherTransfer","kind":"zether","#,
+        r#""contract":"0x01","from":"0x0b","batch":"0","nonce":"4","valid_until":900,"digest":"0x0c","op_json":{"k":1},"#,
+        r#""calldata":"0x0d","raw":null,"tx_id":null,"tx_nonce":null,"path":"gateway","payer":null,"from_block":3,"#,
+        r#""state":"sent","detail":"GivenUpByEveryNode","landed":null,"relayer_bound":false,"gas_limit":null,"#,
+        r#""signer_kind":321,"unsigned_len":4,"members":null,"ended_at":null,"message":{"auditorUA":"0x0e"},"extra":null,"#,
+        r#""refusal":"execution reverted: AuditorNotListed","basis":null,"fact":null,"attempt":{"group":"0x0f","tag":"0x10"},"#,
+        r#""read_at":9}],"cursors":{},"registrations":{}}"#,
+    );
+
+    /// A row is read whole or not at all, so every build reads what another one wrote and writes it back byte for byte, one without
+    /// `evm` too; the refused attempt is still known as one a payment is built again beside.
+    #[test]
+    fn a_stored_pool_row_and_payment_are_kept_by_every_build() {
+        let st: State = serde_json::from_str(STORED).expect("a stored item is read");
+        assert_eq!(serde_json::to_string(&st).unwrap(), STORED);
+        let [pool, payment] = &st.ops[..] else {
+            panic!("two rows");
+        };
+        assert!(pool.pool.is_some());
+        assert!(!alone(&st.ops, payment, "", &[]));
+        assert!(alone(&st.ops, payment, "", &["b".into()]));
+        let mut other = payment.clone();
+        other.refusal = Some("another reason".into());
+        assert!(!alone(&[other], payment, "", &["b".into()]));
+    }
 }

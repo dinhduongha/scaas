@@ -220,7 +220,7 @@ fn changed(row: &state::Row) -> bool {
     let Some(why) = row.refusal.as_deref() else {
         return false;
     };
-    CHANGED.iter().any(|e| crate::op::rebuild::names(why, e))
+    CHANGED.iter().any(|e| crate::op::row::names(why, e))
 }
 
 impl super::Confidential {
