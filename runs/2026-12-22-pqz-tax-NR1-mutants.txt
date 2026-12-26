@@ -70,3 +70,19 @@ hedera-a-lower-nonce-is-a-used-slot | killed | ../scripts/capped cargo test --li
 hedera-a-used-slot-without-a-read-queued | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
 hedera-a-slot-used-on-one-round | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
 14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# NR1 mutants at commit d21b209d1 (name | outcome | test)
+an-unread-expiry-is-dead | killed | ../scripts/capped cargo test --lib -- an_expired_hedera_job_waits_on_a_relay_without_pinned_reads
+hedera-fill-before-the-deadline | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-slot-never-filled | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-job-dead-before-its-slot-is-taken | killed | ../scripts/capped cargo test --lib -- an_unreadable_hedera_job_in_flight_waits_for_its_slot
+hedera-a-refused-fill-unsaid | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-refused-fill-said-each-time | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-refused-resend-drops-the-sent-fill | killed | ../scripts/capped cargo test --lib -- a_refused_resend_keeps_the_hedera_filler_sent_before
+hedera-a-fill-sent-each-round | killed | ../scripts/capped cargo test --lib -- a_refused_resend_keeps_the_hedera_filler_sent_before
+hedera-a-sent-fill-forgotten | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-sent-fill-read-as-another | killed | ../scripts/capped cargo test --lib -- an_unseen_hedera_transaction_gives_its_slot_to_a_filler
+hedera-a-fill-from-an-unfunded-lane | killed | ../scripts/capped cargo test --lib -- a_refused_hedera_filler_leaves_the_job_broadcast_by_name
+hedera-a-lower-nonce-is-a-used-slot | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-used-slot-without-a-read-queued | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+hedera-a-slot-used-on-one-round | killed | ../scripts/capped cargo test --lib -- a_used_hedera_slot_is_judged_by_the_subject_nonce
+14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded
