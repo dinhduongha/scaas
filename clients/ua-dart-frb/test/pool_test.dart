@@ -1436,7 +1436,7 @@ void main() {
         sets++;
       }
     }
-    eq([(st['histories'] as List).length, sets, handles, notes], [17, 28, 118, 1061], 'counts');
+    eq([(st['histories'] as List).length, sets, handles, notes], [19, 30, 126, 1061], 'counts');
     done();
   });
 
