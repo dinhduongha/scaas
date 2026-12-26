@@ -22,4 +22,4 @@ second mechanism: nothing below the client changes, and with no list nothing cha
 **Cost if wrong.** The same signed operation sent from two accounts, the second paying gas for nothing; a default that
 moves to an account the user did not pick; a pool withdrawal linked to the user's usual account without the user's
 word.
-**Source.** Calls of this spec, 2026-12-27 (owner: no, the owner may override); [research](../research/2026-12-26-gas-fee-accounts.md) §3 to §6; [spec](../superpowers/specs/2026-12-27-gas-fee-accounts-chat-chains.md) §3, §5, and §6 for what is left out because it needs code below the client layer.
+**Source.** Controller calls 2026-12-27 (owner: no, the owner may override); [research](../research/2026-12-26-gas-fee-accounts.md) §3 to §6; [spec](../superpowers/specs/2026-12-27-gas-fee-accounts-chat-chains.md) §3, §5, and §6 for what is left out because it needs code below the client layer.

@@ -20,4 +20,4 @@ messages' chain ([CLI-TUI-0034](CLI-TUI-0034.md)); a send has one payer.
 default, and the owner's direction removes a question instead of adding one.
 **Cost if wrong.** A default that sends messages to a chain the user did not see; a store kind added later that keeps
 a message only in a log.
-**Source.** Calls of this spec, 2026-12-27 (owner: no, the owner may override); [research](../research/2026-12-26-pqchat-session-and-store-chains.md) §2 to §5; [spec](../superpowers/specs/2026-12-27-gas-fee-accounts-chat-chains.md) §4, §5.
+**Source.** Controller calls 2026-12-27 (owner: no, the owner may override); [research](../research/2026-12-26-pqchat-session-and-store-chains.md) §2 to §5; [spec](../superpowers/specs/2026-12-27-gas-fee-accounts-chat-chains.md) §4, §5.

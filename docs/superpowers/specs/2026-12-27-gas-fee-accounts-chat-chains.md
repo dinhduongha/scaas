@@ -10,8 +10,8 @@ a chain family. A chat's user chooses the chain of the session and the chain of 
 **Source.** The owner's direction of 2026-12-26, recorded with the state of the code in
 [research/2026-12-26-gas-fee-accounts.md](../../research/2026-12-26-gas-fee-accounts.md) and
 [research/2026-12-26-pqchat-session-and-store-chains.md](../../research/2026-12-26-pqchat-session-and-store-chains.md).
-The notes' open proposals are settled below by this spec's own calls, each in a means rule (owner: no, the owner may
-override). Read at `dev` `89f02cfa2` and, for the terminal client, at branch `scaas-tui` `b5c5c1fa3` (not merged);
+The notes' open proposals are settled below by controller calls of 2026-12-27, each in a means rule (owner: no, the
+owner may override). Read at `dev` `89f02cfa2` and, for the terminal client, at branch `scaas-tui` `b5c5c1fa3` (not merged);
 nothing was run.
 
 ## 1. Rules
