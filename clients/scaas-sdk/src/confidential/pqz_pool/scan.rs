@@ -78,7 +78,7 @@ pub struct PqzAnonAspLists {
 
 /// A pool amount (PQP-0117 "Display states"), the smallest unit, decimal: known; `unknown`, never to be counted; or
 /// `unverified`, a hidden amount read on a line of unknown value.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAmount {
     Value { amount: String },
@@ -160,7 +160,7 @@ pub enum PqzAnonOwes {
 }
 
 /// A spend on a note's line.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonSpend {
@@ -173,7 +173,7 @@ pub struct PqzAnonSpend {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonNote {
@@ -194,6 +194,8 @@ pub struct PqzAnonNote {
     pub k: Option<u32>,
     pub spends: Vec<PqzAnonSpend>,
 }
+
+crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonNote);
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

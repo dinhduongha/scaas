@@ -150,7 +150,7 @@ pub(crate) fn child_bound(parent: u64, child: u64, margin: u64) -> Result<(), Sd
 }
 
 /// The amounts of a withdraw as the user confirmed them, kept sealed with the operation and never in its public row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Amounts {
     /// the note's value
@@ -160,6 +160,8 @@ pub(crate) struct Amounts {
     /// the change the payer chose for a passed one; `None`: whatever is left
     pub q: Option<u64>,
 }
+
+crate::text::name_only!(Amounts);
 
 impl Amounts {
     /// The change value handed to the proving call under `f`: the chosen one, never what the fees leave in its place. `Argument`,

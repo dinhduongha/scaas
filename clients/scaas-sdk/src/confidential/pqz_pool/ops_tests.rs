@@ -16,6 +16,7 @@ fn row(class: Class, ends: Ends) -> PoolRow {
         relayer: None,
         door: None,
         ends,
+        from: (0, 0),
         until: Some(UNTIL),
     }
 }

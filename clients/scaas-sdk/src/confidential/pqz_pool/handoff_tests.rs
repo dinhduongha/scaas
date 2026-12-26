@@ -24,6 +24,8 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::wallet::pqz_pool_typed_data;
 use std::sync::OnceLock;
 
+type W = [u8; 32];
+
 const KIND: u16 = 0x0131;
 const AMOUNT: u64 = 1_234_567;
 const UNTIL: u64 = 950;

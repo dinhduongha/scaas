@@ -1443,3 +1443,20 @@ async fn a_view_keys_export_waits_for_its_check_and_its_versions() {
     knows(&w, &list(&[1, 2])).await;
     assert_eq!(code(c.pqz_anon_view_key_terms(shared, None).await), "Ok");
 }
+
+/// CLI-SDK-0002: an amount, a note and what names a payment print as their type alone.
+#[test]
+fn debug_prints_no_amount_and_no_note() {
+    let spend = PqzAnonSpend {
+        nullifier: "0x11".into(),
+        amount: PqzAnonAmount::Value {
+            amount: "98765".into(),
+        },
+        hidden: true,
+        owes: None,
+    };
+    assert_eq!(format!("{spend:?}"), "PqzAnonSpend");
+    assert_eq!(format!("{:?}", spend.amount), "PqzAnonAmount");
+    let link = crate::confidential::pqz_pool::audit::Link::Read(98_765);
+    assert_eq!(format!("{link:?}"), "Link");
+}

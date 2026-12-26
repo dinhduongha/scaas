@@ -10,7 +10,7 @@
 //! for an op on `target`, read as `mtxNonceFor`), the CREATE3 preview ([`Admin::create3_address`]), the rescue vault
 //! ([`Admin::sign_rescue_vault`]) and an auditor's consents ([`Admin::sign_zether_auditor_consent`], [`Admin::sign_zether_auditor_list_consent`],
 //! [`Admin::sign_pqz_auditor_consent`]). Off by default. UNAUDITED.
-use crate::op::{addr20, evm, hex, key_opened, unhex, KeyRef, Op, Prepared, ReviewField, Source};
+use crate::op::{addr20, evm, hex, key_opened, KeyRef, Op, Prepared, ReviewField, Source};
 use crate::wallet::ops::{draft, from_of, id32, ids, kind_of, put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -612,6 +612,8 @@ impl Admin {
                 let from = from_of(&sdk, &req.signer, "UASetAuditorUA").await?;
                 #[cfg(not(feature = "pqz"))]
                 let _ = from;
+                #[cfg(not(feature = "zether"))]
+                let _ = list;
                 match kind {
                     #[cfg(feature = "pqz")]
                     "pqz" => {
@@ -666,7 +668,7 @@ impl Admin {
                         let out = key.call(cmd, q.to_string().as_bytes())?;
                         let v: Value = serde_json::from_str(&out).map_err(|_| SdkError::Internal)?;
                         let pop = v.get("pop").and_then(Value::as_str).ok_or(SdkError::Internal)?;
-                        unhex(pop)?;
+                        crate::op::unhex(pop)?;
                         Ok(pop.to_string())
                     }
                     _ => Err(SdkError::FeatureMissing),

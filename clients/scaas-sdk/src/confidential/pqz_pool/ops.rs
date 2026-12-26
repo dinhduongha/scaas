@@ -121,6 +121,8 @@ pub(crate) struct PoolRow {
     /// the one gateway a relayer-bound entry goes to, by its source id
     pub door: Option<String>,
     pub ends: Ends,
+    /// the first deposit and the first spend record it can have written
+    pub from: super::facts::From,
     /// its `validUntilBlock`; `None`: a registry write or a native send has no block bound
     pub until: Option<u64>,
 }
@@ -194,7 +196,7 @@ pub(crate) struct Deposit {
 }
 
 /// One final read: whole ordered pages, never a read keyed by a note.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Final {
     pub block: u64,
     pub spends: Vec<Spent>,

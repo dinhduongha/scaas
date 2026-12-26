@@ -19,7 +19,7 @@ pub(crate) struct Handoff {
 }
 
 /// What the depositor's wallet knows and reads itself, at one final block.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Judge {
     pub pool: Pool,
     /// the UA that signs
@@ -35,6 +35,8 @@ pub(crate) struct Judge {
     /// the most bytes a proof of op 12's relation at the token's set takes
     pub proof_max: usize,
 }
+
+crate::text::name_only!(Judge);
 
 /// The fields a `PqzPoolRagequit` has.
 const FIELDS: [&str; 12] = [

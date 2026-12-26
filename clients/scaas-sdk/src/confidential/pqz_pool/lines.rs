@@ -56,7 +56,7 @@ pub(crate) struct Words<'a> {
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Found {
     pub identity: Value,
@@ -70,14 +70,14 @@ pub(crate) struct Found {
 }
 
 /// A sealed entry as `ua-rs` returns it.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Sealed {
     pub identity: Value,
     pub mark: u8,
     pub entry: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Spent {
     pub nullifier: String,
@@ -87,7 +87,7 @@ pub(crate) struct Spent {
 }
 
 /// A note of a line.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Note {
     pub position: Option<u32>,
     /// none: unknown to this handle
@@ -108,7 +108,7 @@ pub(crate) enum End {
 }
 
 /// A line over a read.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Line {
     pub deposit_no: u64,
     /// a received note's root, by its delivery's identity; none: an own deposit's
@@ -119,6 +119,8 @@ pub(crate) struct Line {
     pub nullifier: Option<String>,
     entry: Option<String>,
 }
+
+crate::text::name_only!(Found, Sealed, Spent, Note, Line);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

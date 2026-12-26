@@ -336,14 +336,14 @@ pub(crate) fn node_fault() -> SdkError {
 }
 
 /// The pages `(from, count)` of the positions `from..to`.
-fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
+pub(super) fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
     (from..to)
         .step_by(PAGE as usize)
         .map(move |f| (f, PAGE.min(to - f)))
 }
 
 /// `r` as a page of `n` records.
-fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> {
+pub(super) fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> {
     match r.len() as u64 == n {
         true => Ok(r),
         false => Err(malformed(at, "a pool page short of its count")),

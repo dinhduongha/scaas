@@ -434,7 +434,7 @@ pub struct Sdk {
     #[cfg(all(test, feature = "zether-anon"))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// the tests' count of the pool scans that began to try and to match what they read
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) trials: std::sync::atomic::AtomicU32,
     /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
     #[cfg(all(test, feature = "zether-anon"))]
@@ -858,7 +858,7 @@ impl Sdk {
             signs: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, feature = "zether-anon"))]
             proofs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, feature = "zether-anon"))]
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             trials: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, feature = "zether-anon"))]
             proved_auditor: Mutex::default(),

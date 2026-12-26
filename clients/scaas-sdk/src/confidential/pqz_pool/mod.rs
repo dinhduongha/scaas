@@ -11,6 +11,7 @@ pub(crate) mod carrier;
 pub(crate) mod custody;
 pub(crate) mod deposit;
 pub(crate) mod door;
+pub(crate) mod facts;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod gas;

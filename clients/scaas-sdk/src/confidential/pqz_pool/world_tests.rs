@@ -103,6 +103,8 @@ pub(super) struct Served {
     pub blocks: BTreeSet<u64>,
     /// how often the list of the reader's payment KEM versions was asked for
     pub kem_reads: Arc<AtomicUsize>,
+    /// every UA's next nonce on the token
+    pub nonce: usize,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -312,6 +314,9 @@ impl Served {
                 pqzPopHash: B256::ZERO,
                 proven: true,
             }),
+            _ if d[..] == crate::op::nonce_call("pqz", &OWNER_UA, U256::ZERO, None)[..] => {
+                be(self.nonce)
+            }
             // the rotation lists: empty
             _ if d
                 == &hex::decode(&fake_chain::keccak_hex(b"pqzRotationCount()")[..10]).unwrap()
