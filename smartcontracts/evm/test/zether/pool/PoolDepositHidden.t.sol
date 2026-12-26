@@ -203,6 +203,20 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertEq(z.balanceOf(MetaTxLib.SHIELD_POOL), pool - fee * SCALE, "fee units out of SHIELD_POOL");
     }
 
+    /// CTR-ZTH-0005: the token itself is no beneficiary, on a kind 1, 10 and 11 token each, before the transfer's proof;
+    /// beside it another native id gets past to the proof, which the changed statement fails.
+    function test_beneficiaryTokenItself_refused() public {
+        for (uint256 i; i < 6; ++i) {
+            Row memory r = _row(i);
+            r.m.beneficiaryUA = MetaTxLib.pad(r.t);
+            _sign(r);
+            _expect(r, abi.encodeWithSignature("TransferToSelf()"));
+            r.m.beneficiaryUA = nid(address(0xFEE0));
+            _sign(r);
+            _expect(r, _sel(IZetherToken.ProofRejected.selector));
+        }
+    }
+
     /// Row 3: commit-reveal; the record and the sender memo zether-prover sealed (its `toUA_1 = 0` inside, sealed to the
     /// sender: L0's `transfer_pool.json` pins the plaintext) stored as sent.
     function test_acceptedDeposit_commitReveal() public {
