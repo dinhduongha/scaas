@@ -947,10 +947,14 @@ second name for it: the deadline is looked at first, so a job past its deadline 
 too. It keeps the rules [above](#sent-before-refused-build) and [the gate](#settle-sent). With its mark read unused, a
 row with `sent: true` ends `consumed` with `unknown: <refusal>; sent before`, and a row of a pull source that does not
 declare `relay_poll_sent` ends `consumed` with `unknown: not known whether a transaction was sent; <refusal>`
-([job-api.md](job-api.md#unreadable-in-flight)). `dead` stays in three cases: past the deadline as the chain's clock
-reads it; `SEND_WINDOW_CLOSED` (ruled 2026-12-26: the error names how long the bytes stay valid, and the payer signs
-again on the same nonce, so at most one lands); and `UA_KEY_NOT_CACHEABLE`, given after the nonce read unused: the registry can never
-hold that key's cache, so the transaction cannot run.
+([job-api.md](job-api.md#unreadable-in-flight)). `dead` stays in three cases, each only with the mark read unused or
+for a job with no mark by design: past the deadline as the chain's clock reads it; `SEND_WINDOW_CLOSED` (ruled
+2026-12-26: the error names how long the bytes stay valid, and the payer signs again on the same nonce, so at most
+one lands); and `UA_KEY_NOT_CACHEABLE`, given after the nonce's read, a used one being `consumed`: the registry can
+never hold that key's cache, so the transaction cannot run. **Past its deadline with no reading** a job that this
+node never sent ends `consumed` with `unknown:` and the same reason, never `dead`
+([the one rule for every job's end by time](#expiry-deadline); controller call 2026-12-26): the chain's time proves
+that nobody can land it later, not that nobody did.
 
 (2) **A refusal by content.** A payload that decodes and that this node refuses by its content (a payee-fee or
 receiver-fee field, a hex `salt` or `meta`, an entry of the other job kind (`OP_KIND_MISMATCH`), an `op.kind` of
