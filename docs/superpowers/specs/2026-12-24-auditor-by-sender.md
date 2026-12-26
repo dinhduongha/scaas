@@ -329,7 +329,8 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   configured chain; one block final by the chain profile's rule, named by number and hash in the answer; storage
   words, and code held to its hash, never views; a token the chain's factory catalogues with a PQZ kind; the
   list of nodes, a discovered node only under the majority option with at least three
-  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). Every word is marked as feeding a decryption
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The nodes of the list learn which entry was read. Every
+  word is marked as feeding a decryption
   ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): `entryPtr` and the entry's blob, for a taxed payment
   the main blob with its record and the fee blob where the record names one; the entry's auditor words
   (ABS-0008); the token's modes, its creation with bit 32 and its key class among them; the registered key record
@@ -339,9 +340,12 @@ built in `ua-rs` first ([PQZ L6 plan](../plans/2026-12-09-pqz-anonymity-l6.md), 
   at the block, is a refusal with nothing decrypted.
 - **The key and its version.** The entry's own record decides, never the token's present auditor (ABS-0008): the
   auditor from the entry's words, the key version from the blob's tail. The call uses the caller's key of that
-  version and of the token's class, the scoped handle on an opening token
-  ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)), and holds the registered record of that
-  version equal to it before the key is used. Refused before the secret is used: an entry without auditor copies
+  version and of the token's class, from the token's creation words read at the block and never from a blob: the
+  registry key on a registry-key token, the token's own key on an own-key token without the opening, the scoped
+  handle on an opening token ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The registry key
+  is handed no word of an own-key token (ARCH-POS-0013; review row PP-1). The call holds the registered record of
+  that version equal to the key before the key is used. Refused before the secret is used: an entry without auditor
+  copies
   (a token of mode NONE, a payment with the auditor off), one recorded to another auditor, a version the named
   key is not of, and an entry whose record words the read did not supply. The answer names the recorded auditor
   and the version. The call tries no second key and no other version.

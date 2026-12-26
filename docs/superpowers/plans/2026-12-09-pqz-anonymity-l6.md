@@ -195,7 +195,7 @@ refusal of PQP-0122 (review P-1).
 
 Sized per AGENTS.md "Verify" and the round rule (owner 2026-11-18): a task runs its own suites, its mutants and
 every pin it moves; the full matrix runs once, at the round's end. No file of the PQZ gate's paths is edited, so the
-gate is not run by this plan; Part E's Task 22 adds a row to a vector file and names its steps.
+gate is not run by this plan; Part E's Task 22 adds rows to a vector file and names its steps.
 
 - **G-cli** (every CLI task), from `clients/scaas-cli`: `../../scripts/capped cargo test --locked --features
   dev-chain-profiles --test cli` (the task's tests; the whole file before the task's commit), `../../scripts/capped
@@ -260,7 +260,7 @@ Roles are the spec's; names are controller call 1.
 | `docs/clients/scaas-cli.md`, `docs/clients/scaas-sdk.md`, the L6 spec's status line, `docs/superpowers/specs/README.md` | the pool's commands and rows written in, status tags | 17 |
 | `runs/2026-12-09-pqz-pool-l6-*`, `runs/mutants/pqz-pool-l6/` | the mutant runner and lists, the records, the baseline, the summary | every task |
 | `clients/ua-rs/src/facade/pqz_pool/` and its tests; `clients/scaas-sdk/src/confidential/pqz_pool/`, `src/admin/` (the deposits, the ragequit, the ASP root, the resend, with their unit tests); one line a call in `tests/binding.rs`'s `PQZ_POOL_UNTIL_L6` | lane S: what `ua-rs` and the SDK still owe | 20, 21 |
-| `clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz-pool/<set>/trees.json`, the test of the SDK's list reader | lane S: the ASP list's bytes as a vector row | 22 |
+| `clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz-pool/<set>/trees.json`, `scripts/vector_refusals.py` with its self-test, the test of the SDK's list reader | lane S: the ASP list's bytes as vector rows, a list of their own | 22 |
 | `clients/ua-rs/src/facade/pqz.rs`, `src/facade/pqz/`, `src/pqz3k/handle/` and their tests (an auditor's reader where one is missing); the call's file under `clients/scaas-sdk/src/confidential/` with its unit tests; its line in `PQZ_POOL_UNTIL_L6` | lane S: an auditor's read of a balance entry | 23 |
 
 ## Controller calls (the owner may override each)
@@ -285,7 +285,7 @@ Roles are the spec's; names are controller call 1.
    (`dev-chain-profiles`), with L4's pool state and counters, on a `PRECOMPILE` token. A real chain runs only in
    Task 18.
 5. **This layer generates no vector row** and reads none: the CLI and the bindings hold no byte format. Task 22
-   is lane S's, below this layer, and adds one.
+   is lane S's, below this layer, and adds a list of rows.
 6. **No size record.** The three builds gain no feature here; what the pool adds to the `scaas` binary and the
    libraries is L4's code under a feature already linked. Task 1 records the sizes once, old → new against the
    last recorded figure, as a fact for the owner, and gates nothing on it.
@@ -949,12 +949,15 @@ stays `Argument` with them (controller call 2026-12-26).
 
 **Required properties:**
 
+- **The two custody calls are public** under PQP-0116's names, `pqz_anon_custody_attest` and
+  `pqz_anon_custody_check` (at the base both are the SDK's own; review row PP-4), as the Zether plan's Task 24.
 - **A deposit by an `msig`**, hidden and public, for a request, for a payee UA alone and for the `msig` itself.
   The building member builds the deposit and its attestation (role 1; PQP-0090, PQP-0112). Each cosigner runs the
-  custody
-  check on the deposit it is asked to approve, with the payee it is shown, before it signs, and signs over the
-  building member's attestation, never a struct it could not rebuild. Who can spend, recover and ragequit the note
-  is shown as PQP-0090 has it. The deposit lands under the `msig`'s signature at its current structure.
+  custody check on the deposit it is asked to approve, with the payee it is shown, before it signs, and signs
+  the deposit only after the check of the attestation holds, never a struct it could not rebuild. **A cosigner's
+  slot is signed through `ua-rs`'s built cosigner calls, which take the verified attestation:** no call that
+  takes none signs a member's slot of a pool deposit. Who can spend, recover and ragequit the note is shown as
+  PQP-0090 has it. The deposit lands under the `msig`'s signature at its current structure.
 - **A root posted by an `msig` that is the pool's `aspUA`.** Each member is shown PQP-0114's row before it signs;
   a root holds no note, so no custody role is asked. The root lands under the `msig`'s signature at its current
   structure.
@@ -971,14 +974,15 @@ stays `Argument` with them (controller call 2026-12-26).
   of two seeds: `pqz_anon_deposit_by_msig_lands` (hidden and public, the three payee forms); `…_cosigner_checks_first`
   (the
   refusals above, each beside the deposit that lands); `pqz_anon_ragequit_by_msig_lands` (the deposit above,
-  left by its ragequit); `pqz_anon_asp_root_by_msig_lands`, with a withdraw that
+  left by its ragequit); `pqz_anon_ragequit_sign_by_msig` (the cooperative exit of a note the `msig` deposited,
+  signed by its members, each shown the row); `pqz_anon_asp_root_by_msig_lands`, with a withdraw that
   proves against the posted root; `pqz_anon_pool_signer_not_a_holder` (the `msig` that is not PQ-eligible and
   the native key); `…_structure_changed` (the changed structure).
 
 - [ ] **Step 1: tests** as above. Red: `Argument`.
 - [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
-- [ ] **Step 5: Mutants** (`POOL_TASK=20`): `msig-deposit-cosigner-unchecked` (a cosigner's signature without the
-  custody check), `msig-custody-payee-not-compared`, `msig-structure-from-an-earlier-read`,
+- [ ] **Step 5: Mutants** (`POOL_TASK=20`): `msig-deposit-cosigner-unchecked` (a cosigner's slot signed by a call
+  that takes no verified attestation), `msig-custody-payee-not-compared`, `msig-structure-from-an-earlier-read`,
   `pool-signer-holder-check-dropped`, `asp-root-row-not-shown`, `msig-ragequit-still-argument`, each killed by its
   test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T20: an msig as a depositor and as the ASP`.
@@ -1003,8 +1007,9 @@ stays `Argument` with them (controller call 2026-12-26).
   again**, in the resend's wire form as its vector rows hold it (PQP-0115). It seals only the opening of a
   payment this seed made, rebuilt from the seed and the payment's kept terms: for another's, or for terms it
   cannot rebuild, `Argument` and nothing sealed.
-- **`pqz_anon_resend_opening`** takes the token and the payment by the opening or the delivery's position, and
-  returns the bytes for any off-chain channel. The SDK sends them nowhere, and the call makes no request for the
+- **`pqz_anon_resend_opening`** takes the token and the own payment by its delivery's position (a hidden deposit
+  by its number), never an opening, and returns the bytes for any off-chain channel. The SDK sends them nowhere, and
+  the call makes no request for the
   payee's key and none that depends on the opening. It is on the confirm side and refused on a view handle
   (`AnonTierRefused`).
 - **The payee's import closes the loop.** `pqz_anon_import_opening` of the bytes gives the merged note the
@@ -1017,7 +1022,8 @@ stays `Argument` with them (controller call 2026-12-26).
 - [ ] **Step 1: tests** as above. Red: no such call.
 - [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=21`): `resend-key-read-again` (the payee's key taken from a registry read),
-  `resend-latest-version` (sealed to the UA's latest version), `resend-foreign-opening`, `resend-sent-by-sdk`
+  `resend-latest-version` (sealed to the UA's latest version), `resend-foreign-opening` (an opening that is not
+  rebuilt from the seed is sealed), `resend-sent-by-sdk`
   (one request added), each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T21: the payer's resend`.
 
@@ -1026,7 +1032,8 @@ stays `Argument` with them (controller call 2026-12-26).
 ### Task 22: The bytes of a `NAMED_ASP` list as a vector row (PQP-0038 "The list's bytes"; PQP-0092)
 
 **Files:** Modify `clients/clientkeys/scripts/pqz-pool-vectors.mjs` and, by that generator alone,
-`smartcontracts/vectors/pqz-pool/<set>/trees.json`; the test of the SDK's list reader under
+`smartcontracts/vectors/pqz-pool/<set>/trees.json`; `scripts/vector_refusals.py` and
+`scripts/test_vector_refusals.py` (the new list's line); the test of the SDK's list reader under
 `clients/scaas-sdk/src/confidential/pqz_pool/`.
 
 **Waits for:** nothing of this plan; it may run beside Tasks 20 and 21 only as the same agent's next task (one
@@ -1034,11 +1041,15 @@ lane).
 
 **Required properties:**
 
-- **The row.** Each `asp` row of `trees.json` gains its list in PQP-0038's byte form (one record a leaf,
-  `u32be(position) ‖ label`, 68 bytes, no header), beside the labels and the root it has. Accepted rows hold a
-  list in ascending order and the same list in another order, with one root. Each refused form has its row
-  beside its accept twin: an empty list, a length that is no whole number of records, a label word that is not
-  below `q`, a position named twice.
+- **The rows are a list of their own** in `trees.json` (`aspFile`; review row PP-3). The `asp` list, its rows and
+  its count stay as they are: every signer reads it row by row and pins its count, and a partial record has no
+  form there. Each new row holds a list in PQP-0038's byte form (one record a leaf, `u32be(position) ‖ label`, 68
+  bytes, no header) with its root. Accepted rows hold a list in ascending order and the same list in another
+  order, with one root. Each refused form has its row beside its accept twin: an empty list, a length that is no
+  whole number of records, a label word that is not below `q`, a position named twice.
+- **The refusal list knows the new list.** `scripts/vector_refusals.py` gains its line, per pool set, with the
+  readers that exist at the task's base (the SDK's reader; a signer that has no entry point for the bytes is
+  named so), and `--check` and the script's self-test are green.
 - **Generated, never edited by hand**, by the generator that writes the file, at every pool set it writes;
   `--check` is green on an unchanged tree and red on a row edited by hand.
 - **Read by every reader of the bytes.** The SDK's list reader parses each row and rebuilds the row's root, and
@@ -1075,10 +1086,12 @@ adds none.
 
 **Required properties:**
 
-- **`ua-rs` first: one reader for each entry and token class.** Step 1 records, at the task's base, which of the
-  five cells has a reader: op 1 and the taxed payment, each on a token without the opening and on an opening
-  token, and op 7 on a token without the opening (an opening token has no op 7,
-  [CTR-PQZ-0039](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0039)). A cell without one gets it in `ua-rs`,
+- **`ua-rs` first: one reader for each entry and token class.** Step 1 records, at the task's base, which cell
+  has a reader: op 1 and the taxed payment, each on a registry-key token, on an own-key token without the opening
+  and on an opening token, and op 7 on the two classes without the opening (an opening token has no op 7,
+  [CTR-PQZ-0039](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0039)). "A token without the opening" is two key
+  classes, and the registry key is handed no word of an own-key token (review row PP-1). A cell without one gets it in
+  `ua-rs`,
   under the rule its built siblings hold: the entry's record decides the auditor and the version, an entry that
   is not the handle's is refused before the key is used, a copy that does not pass is unreadable and never a
   number. A reader that needs a relation, a transcript or a byte form no rule gives is a row for the controller,
@@ -1091,13 +1104,14 @@ adds none.
 - **Nothing kept and nothing printed:** no row, record or cursor in the store; no amount, reference or key
   version of the result in a log line, an event or a `Debug` output (CLI-SDK-0002).
 
-- [ ] **Step 1: the record of the five cells,** then tests first (SDK, against the local chain with the verifier
-  fake where the token asks for it): `pqz_audit_read_opens_the_named_entry` (each of the five cells: op 1; op 7
+- [ ] **Step 1: the record of the cells,** then tests first (SDK, against the local chain with the verifier
+  fake where the token asks for it): `pqz_audit_read_opens_the_named_entry` (each of the cells: op 1; op 7
   with a decoy, every leg and the decoy's 0; a taxed payment with a hidden fee, `N`, `T`, `F`, on an opening
   token with the reference; and an entry made before the auditor's key rotated, read under the version its blob
   names); `pqz_audit_read_refuses_before_the_key` (mode NONE; the auditor off; an entry recorded to another
-  auditor; a registered record at the blob's version that is not the caller's key; a record word withheld: each
-  refused with the key-use counter at 0; the control reads);
+  auditor; a registered record at the blob's version that is not the caller's key; a record word withheld; an
+  own-key token's entry read with the registry key of the same seed; a contract the factory does not catalogue
+  whose words name this auditor: each refused with the key-use counter at 0; the control reads);
   `pqz_audit_read_unreadable_is_reported` (one copy made not to pass: unreadable at its place, the other legs
   returned, never 0); `pqz_audit_read_same_requests` (the request traces of an entry that reads, of one with an
   unreadable copy and of one refused at the key are equal, and none has a request after a reader ran);
@@ -1107,8 +1121,9 @@ adds none.
 - [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=23`): `audit-read-present-auditor` (the token's present auditor in the
   place of the entry's record), `audit-read-version-not-compared`, `audit-read-unreadable-as-zero`,
-  `audit-read-word-from-a-view`, `audit-read-request-after-the-reader`, `audit-read-leg-from-the-caller`, each
-  killed by its test.
+  `audit-read-word-from-a-view`, `audit-read-request-after-the-reader`, `audit-read-leg-from-the-caller`,
+  `audit-read-key-class-not-the-token's` (the class taken from the blob or from the caller's key),
+  `audit-read-token-not-catalogued` (the catalogue read dropped), each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T23: an auditor's read of a balance entry`.
 
 **Closes:** ABS-0017 for the cells a reader exists for; the list auditor's cells with the auditor-by-sender
@@ -1228,7 +1243,7 @@ the same test, and the summary line names it (review P-9). The `OFFCHAIN` token'
   commit body.
 - **The generators are heavy and pinned.** One language per run through `scripts/capped`; a generator's version
   is not moved by this plan.
-- **No PQZ gate, no forge suite, no `proofSystemId` moves; no vector moves but Task 22's row,** with the steps it names.
+- **No PQZ gate, no forge suite, no `proofSystemId` moves; no vector moves but Task 22's rows,** with the steps it names.
 
 ## What belongs to L7
 
