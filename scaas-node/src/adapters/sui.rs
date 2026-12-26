@@ -1759,7 +1759,10 @@ impl ChainAdapter for SuiAdapter {
         }
         let next = str_or_num(&f["data"]["content"]["fields"]["value"])
             .and_then(|v| v.parse::<u64>().ok())
-            .ok_or_else(|| anyhow!("bad lane nonce {f}"))?;
+            .ok_or_else(|| match f["data"]["content"].is_object() {
+                true => NoReading::new(format!("bad lane nonce {f}")).into(),
+                false => anyhow!("bad lane nonce {f}"),
+            })?;
         Ok(Some(next > w.op.nonce))
     }
 
@@ -2239,6 +2242,8 @@ mod tests {
         unmoved: Vec<(Addr, u64)>,
         /// the answer for 0xaa has no object, by this code
         gas_error: Option<&'static str>,
+        /// The answer for the lane's field, in place of `lane_next`'s.
+        field: Option<Value>,
     }
     type FakeShared = std::sync::Arc<std::sync::Mutex<FakeSui>>;
 
@@ -2281,6 +2286,7 @@ mod tests {
                 "sui_getObject" if p[1]["showContent"] == true => {
                     json!({"data": {"content": {"fields": {"lanes": {"fields": {"id": {"id": "0x1a"}}}}}}})
                 }
+                "suix_getDynamicFieldObject" if f.field.is_some() => f.field.clone().unwrap(),
                 "suix_getDynamicFieldObject" => match f.lane_next {
                     Some(n) => json!({"data": {"content": {"fields": {"value": n.to_string()}}}}),
                     None => json!({"error": {"code": "dynamicFieldNotFound"}}),
@@ -2738,6 +2744,29 @@ mod tests {
             for e in [op.unwrap_err(), read.unwrap_err()] {
                 assert_eq!(e.is::<NoReading>(), no_reading, "{account}: {e:#}");
             }
+        }
+    }
+
+    /// Row N4: a lane's field that was answered and holds no number reads no nonce, so it holds nothing. Control: an answer without it.
+    #[tokio::test]
+    async fn a_lane_value_that_is_no_number_is_no_reading() {
+        for (field, no_reading) in [
+            (
+                json!({"data": {"content": {"fields": {"value": "none"}}}}),
+                true,
+            ),
+            (json!({"data": {"content": {"fields": {}}}}), true),
+            (json!({"data": null}), false),
+            (json!({"error": {"code": "displayError"}}), false),
+        ] {
+            let (url, _f) = fake_sui(FakeSui {
+                field: Some(field.clone()),
+                ..Default::default()
+            })
+            .await;
+            let a = journal_adapter(&url, &tmp_dir("field"));
+            let e = a.op_consumed(&pay_job()).await.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{field}: {e:#}");
         }
     }
 
