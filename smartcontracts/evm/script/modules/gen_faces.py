@@ -303,12 +303,18 @@ ZETHER_TAX_ERRORS = [
     f"    error {e};"
     for e in [
         "BadTaxSigma()",
+        "PageTooLarge(uint256 n)",
     ]
 ]
 ZETHER_TAX_EVENTS = [
     "    event PoolPaidWithTax(bytes32 indexed nullifier, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, bytes32 relayer, uint64 fee, uint32 changeIndex, bytes32 payId, uint8 taxClass);",
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
 ]
+
+# Review S3-02: what every confidential kind's libraries raise when a data contract fails (`SSTORE2`), and the PQZ kinds' when a
+# signature check is short of gas (`UAKinds`)
+STORE_ERRORS = ["    error SSTORE2WriteFailed();"]
+STARVED_ERRORS = ["    error UAVerifyGas();"]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
@@ -368,6 +374,10 @@ def abi_iface(k):
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS
         ev += REG3S_EVENTS
+    if "Zether" in k or "Pqz" in k:
+        er += STORE_ERRORS
+    if "Pqz" in k:
+        er += STARVED_ERRORS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS

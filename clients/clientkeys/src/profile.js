@@ -246,7 +246,7 @@ export function itemJson(rev, sealed) {
  *  a name at most once in both lists (`ProfileFormat`), at most 65,536 entries (`ProfilePartFull`). `pruned` (part `pqchat`,
  *  controller 2026-11-28 call 3): each session's pruned-epoch watermark `[session, epoch]`, a session at most once
  *  (`ProfileFormat`), each an entry; the field is absent when the list is empty. */
-export function manifestJson(part, rev, items, tombstones, pruned = []) {
+export function manifestJson(part, rev, items, tombstones, pruned = [], pool = {}) {
   const names = [...items, ...tombstones].map(([n]) => n);
   if (new Set(names).size !== names.length) throw new ProfileError("ProfileFormat", "manifest");
   if (new Set(pruned.map(([s]) => s)).size !== pruned.length) throw new ProfileError("ProfileFormat", "manifest");
@@ -261,7 +261,74 @@ export function manifestJson(part, rev, items, tombstones, pruned = []) {
     tombstones: sorted(tombstones),
   };
   if (pruned.length) m.pruned = sorted(pruned);
+  const trees = Object.keys(pool).sort(cmpUtf8);
+  if (trees.length && (part !== "sdk" || !trees.every((t) => POOL_TREES.includes(t))))
+    throw new ProfileError("ProfileFormat", "pool roots");
+  if (trees.length) m.pool = Object.fromEntries(trees.map((t) => [t, { rev: pool[t].rev, sha256: pool[t].sha256 }]));
   return JSON.stringify(m);
+}
+
+// ------------------------------------------------------------------ pool records in a profile (CLI-UPR-0019)
+
+export const POOL_PAGE_FORMAT = "scaas.profile-pool-page";
+/** The trees, in their order in part `sdk`'s manifest `pool` (`"pool":{"pqz":…,"zether":…}`, absent without a root). */
+export const POOL_TREES = ["pqz", "zether"];
+/** The part label a tree's records are sealed and named under. */
+export const poolLabel = (tree) => `pool.${tree}`;
+/** Page `id` of `tree` at `rev`: the item name (part `profile`) of its slot, one of two by the rev's parity. */
+export const poolPageName = (tree, id, rev) => `pool:${tree}:${id}:${rev % 2}`;
+const POOL_KEY = 64;
+const hexDigit = (c) => typeof c === "string" && /^[0-9a-f]$/.test(c);
+const headOk = (r, h) =>
+  Number.isSafeInteger(r) && r >= 1 && r <= 2 ** 53 && typeof h === "string" && /^[0-9a-f]{32}$/.test(h);
+/** A page's plaintext (CLI-UPR-0019): a leaf (`items`, `tombstones` as a manifest's, no child) or an internal page
+ *  (`children`: `[digit, rev, sha256]`, sorted by digit, its id below 64 digits); anything else `VaultFormat`. */
+export function poolPageJson(tree, id, rev, items, tombstones, children) {
+  const names = [...items, ...tombstones].map(([n]) => n);
+  if (new Set(names).size !== names.length) throw new ProfileError("VaultFormat", "pool page");
+  if (names.length > 65536) throw new ProfileError("ProfilePartFull");
+  const digits = children.map(([c]) => c);
+  const ok =
+    POOL_TREES.includes(tree) &&
+    /^[0-9a-f]{0,64}$/.test(id) &&
+    Number.isSafeInteger(rev) &&
+    rev >= 0 &&
+    (!children.length || (!names.length && id.length < POOL_KEY)) &&
+    digits.every(hexDigit) &&
+    new Set(digits).size === digits.length &&
+    children.every(([, r, h]) => headOk(r, h));
+  if (!ok) throw new ProfileError("VaultFormat", "pool page");
+  const sorted = (l) => [...l].sort((a, c) => cmpUtf8(a[0], c[0])).map(([n, r]) => [n, r]);
+  return JSON.stringify({
+    format: POOL_PAGE_FORMAT,
+    v: 1,
+    tree,
+    id,
+    rev,
+    items: sorted(items),
+    tombstones: sorted(tombstones),
+    children: [...children].sort((a, c) => cmpUtf8(a[0], c[0])).map(([c, r, h]) => [c, r, h]),
+  });
+}
+/** The page `json` read as page `id` of `tree` at `rev`: only the canonical form of a page [`poolPageJson`] writes, else
+ *  `VaultFormat`. */
+export function poolPageParse(json, tree, id, rev) {
+  let j;
+  try {
+    j = JSON.parse(json);
+  } catch {
+    throw new ProfileError("VaultFormat", "pool page");
+  }
+  const keys = ["format", "v", "tree", "id", "rev", "items", "tombstones", "children"];
+  if (!j || typeof j !== "object" || Object.keys(j).join() !== keys.join())
+    throw new ProfileError("VaultFormat", "pool page");
+  if (j.format !== POOL_PAGE_FORMAT || j.v !== 1 || j.tree !== tree || j.id !== id || j.rev !== rev)
+    throw new ProfileError("VaultFormat", "pool page");
+  const digits = j.children.map(([c]) => c);
+  if (digits.some((c, i) => i > 0 && cmpUtf8(digits[i - 1], c) >= 0))
+    throw new ProfileError("VaultFormat", "pool page");
+  poolPageJson(tree, id, rev, j.items, j.tombstones, j.children);
+  return j;
 }
 /** The first 16 bytes of SHA-256 of a file, lower-case hex (the anchor's `sha256`). */
 export const digest16 = (file) => bytesToHex(sha256(file).subarray(0, 16));

@@ -4,6 +4,7 @@
 # default cell, which has feature pqz).
 _KEM = f"{UA}/src/wallet/kem.rs"
 _T9 = ua_test("--features vectors --test zether_pool_payment_kem")
+_T9Z = ua_test("--features zether,vectors --test zether_pool_payment_kem zether_key")
 _T9R = ua_test("--features vectors --test registration_entries")
 _T9P = ua_test("--test registration_entries")
 TASKS["9"] = [
@@ -85,5 +86,24 @@ TASKS["9"] = [
         [(_KEM, "if r.ua != ua || r.kem_pk != k.kem_pk() || r.kem_pk_hash != k.kem_pk_hash() {", "if false {")],
         _T9R,
         "sign_refuses_altered_fields",
+    ),
+    # a Zether UA's own record, signed by its Zether key (ZAP-0074's payment-KEM row)
+    (
+        "pkem-zether-terms-unchecked",
+        [(_KEM, "    kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n    key.record_digest()", "    let _ = shown;\n    key.record_digest()")],
+        _T9Z,
+        "zether_key_signs_its_own_payment_kem_record",
+    ),
+    (
+        "pkem-zether-foreign-key",
+        [(_KEM, "    if payment_kem_of(secret, ua, key.family, key.version)?.kem_pk_hash() != key.kem_pk_hash() {\n", "    if payment_kem_of(secret, key.ua, key.family, key.version)?.kem_pk_hash() != key.kem_pk_hash() {\n")],
+        _T9Z,
+        "another UA's key",
+    ),
+    (
+        "pkem-zether-purpose",
+        [(f"{UA}/src/facade/zether.rs", "&crate::ua_portable::purpose_payment_kem(),", '&zether_prover::schnorr::purpose_tag("zether-pool"),')],
+        _T9Z,
+        "family 1",
     ),
 ]

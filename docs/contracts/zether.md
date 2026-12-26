@@ -940,7 +940,7 @@ takes **any UA, the native id of an address included**, under the recipient rule
 zero beneficiary pays no fee. A padded address that is neither pool, or a registered SIGNING derived UA, is paid
 `fee · shieldScale` from `SHIELD_POOL` on its public balance; a registered Zether UA is such a UA, so it is paid as
 before. Anything else is refused with the unshield's own errors: `SHIELD_POOL` `ShieldPoolNotPayable`, `UA_POOL`
-`UAPoolNotPayable`, the token itself by the move, a derived UA that is not a registered SIGNING UA by the ledger's
+`UAPoolNotPayable`, the token itself `TransferToSelf` (also with a fee of 0, where nothing moves), a derived UA that is not a registered SIGNING UA by the ledger's
 one receiver rule. The check that the beneficiary is registered as `zether-bls12381` (`AccountNotRegistered`)
 guarded the confidential credit of before plan 5h, which no longer exists, and leaves. Nothing else moves: `fee`
 stays `confidentialFee()` and public in the statement; the relation, the statement bytes and the `proofSystemId`s

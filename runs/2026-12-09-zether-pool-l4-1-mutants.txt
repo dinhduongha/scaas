@@ -1,0 +1,4 @@
+# 1 mutants at commit 396711a8b (name | outcome | test)
+feat-anon-without-zether | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test feature_tree zether_anon_feature
+code-two-spellings | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test config every_pool_refusal_has_one_code
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

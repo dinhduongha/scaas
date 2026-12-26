@@ -29,6 +29,7 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
 
     function setUp() public {
         _hiddenScenario();
+        _rotatedToken();
         _hLoad();
     }
 
@@ -51,12 +52,14 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
 
     // ------------------------------------------------------------------ accepted (ZAP-0063)
 
-    /// Rows 0 to 3: `FULL` with the copy (`BUNDLE`), `NONE` without (`COMPACT`), `OPTIONAL` with and without. Each: the
+    /// Rows 0 to 3 and 7: `FULL` with the copy (`BUNDLE`), `NONE` without (`COMPACT`), `OPTIONAL` with and without, and
+    /// without at a replaced auditor key (epoch 1, which the statement names with no copy either). Each: the
     /// record `(3, changeIndex, 0, fee)` with `withdrawMemos[nf] = wMemo`; `R_w` read back (inline or by its pointer)
     /// with `keyEpoch` and the auditor key; `(cW, dW)` into alice's pending (`pendingSeq + 1`); `totalShielded` down by
     /// `fee` only; the relayer paid `fee · scale`; the change leaf inserted.
     function test_acceptedPerAuditorMode() public {
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 k; k < 5; ++k) {
+            uint256 i = k == 4 ? 7 : k;
             HRow memory r = _hrow(i);
             (uint256 s0, uint256 f0) = (_shielded(r.t), NormalZetherToken(r.t).balanceOf(RELAYER));
             uint64 n0 = IZetherPool(r.t).poolNextIndex();
@@ -79,7 +82,7 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
             _eq(c.dW, r.credit.dW, "dW");
             _eq(c.cWa, r.credit.cWa, "cWa");
             _eq(c.dWa, r.credit.dWa, "dWa");
-            assertEq(c.keyEpoch, 0, "keyEpoch, the token's auditorEpoch");
+            assertEq(c.keyEpoch, i == 7 ? 1 : 0, "keyEpoch, the token's auditorEpoch");
             assertEq(c.auditorKey, NormalZetherToken(r.t).auditorKey(), "that epoch's auditor key");
             IZetherToken.AccountState memory a1 = NormalZetherToken(r.t).accountState(alice.ua);
             assertEq(a1.pendingSeq, a0.pendingSeq + 1, "pendingSeq + 1");

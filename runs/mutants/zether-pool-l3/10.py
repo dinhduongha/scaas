@@ -28,7 +28,7 @@ TASKS["10"] = [
         "box-unsealed",
         [
             (
-                _K,
+                f"{UA}/src/wallet/store_seal.rs",
                 "    let ct = aead_seal(Alg::Aes256Gcm, key, iv, aad, plain)?;",
                 "    let ct = [plain, &[0u8; 16][..]].concat();",
             )
@@ -155,8 +155,9 @@ TASKS["10"] = [
             (_K, "            || entries.iter().any(|e| e.len() != POOL_ENTRY_LEN)\n", ""),
             (
                 _K,
-                "                .collect::<Result<Vec<Entry>>>()\n        })?;\n",
-                "                .collect::<Result<Vec<Entry>>>()\n        })?;\n"
+                # re-anchored: the parse is `open_all`'s since the box fixes of 2026-12-22
+                "&self.box_aad(), entries))?;\n",
+                "&self.box_aad(), entries))?;\n"
                 "        if entries.len() > POOL_KEPT_MAX || entries.iter().any(|e| e.len() != POOL_ENTRY_LEN) {\n"
                 "            return Err(Error::Argument);\n        }\n",
             ),

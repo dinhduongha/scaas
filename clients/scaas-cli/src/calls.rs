@@ -3,7 +3,7 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, Cx, Fail, Out, H};
+use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::*;
@@ -16,7 +16,7 @@ use scaas_sdk::op::{
 };
 use scaas_sdk::pqchat_keys::*;
 use scaas_sdk::pqchat_records::*;
-use scaas_sdk::tax::invoice::TaxInvoice;
+use scaas_sdk::tax::invoice::{IssuedInvoice, TaxInvoice};
 use scaas_sdk::tax::seller::{TaxOpened, TaxReceived};
 use scaas_sdk::user_profile::{
     ConfirmDeleteProfile, ConfirmDeleteUnbacked, ConfirmDeleteUnreadable, ConfirmExportProfile,
@@ -36,6 +36,10 @@ use std::sync::Arc;
 
 /// SDK calls without a command of their own, each with its reason.
 pub const EXCLUDED: &[(&str, &str)] = &[
+    (
+        "Op::end_preview",
+        "ends a wasm32 watch's pause for a prepare that is not submitted (BCF-0006); this program is native and one command long",
+    ),
     (
         "AppPrepared::sign",
         "signed inside `app-core prepare-app-record` / `prepare-pqvault-record`, after the confirm on its review (T26 A-5)",
@@ -118,7 +122,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
     (
         "invoice::invoice_payment",
-        "the rule behind `confidential prepare-pqz-tax-payment` with an invoice; no chain read",
+        "the rule behind `confidential prepare-pqz-tax-payment` and `zether-tax-review` with an invoice; no chain read",
     ),
     (
         "seller::seller_match",
@@ -642,8 +646,14 @@ calls! { cx;
         if !plan.warnings.is_empty() { crate::print_warnings(cx, &plan.warnings)?; }
         vec![plan.write]
     };
-    "account prepare-register" "Account::prepare_register" (r: Register) @op => sdk(cx)?.account().prepare_register(r).await?;
-    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => { let q = sdk(cx)?.account().quote_registry_write(write.0).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
+    "account review-register" "Account::review_register" (r: Register) => { let v = sdk(cx)?.account().review_register(r).await?; let shown = unsigned(&v); handle(v, shown) };
+    "account prepare-register" "Account::prepare_register" (r: Register) @op => {
+        let acc = sdk(cx)?.account();
+        let v = acc.review_register(r).await?;
+        cx.confirm(unsigned(&v))?;
+        acc.prepare_register(v).await?
+    };
+    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => match sdk(cx)?.account().quote_registry_write(write.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => Out::Json(json!({"landed": true})) };
     "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm(json!({"review": review(&write.0.review()), "quote": quote.0, "write": write.0.id(), "chain": write.0.chain(), "entry": write.0.entry(), "ua": write.0.ua()}))?;
         { let op = sdk(cx)?.account().submit_registry_write(write.0, quote.0).await?; cx.sent(op).await }
@@ -671,6 +681,10 @@ calls! { cx;
     "subject-key secp256k1" "SubjectKeyArgs::secp256k1" {address: String} => js(SubjectKeyArgs::secp256k1(&address)?);
     "registration-blob from-json" "RegistrationBlob::from_json" {text: String} => js(RegistrationBlob::from_json(&text)?);
     "registration-blob to-json" "RegistrationBlob::to_json" (b: RegistrationBlob) => named("json", b.to_json()?);
+    "unsigned-registration chain" "UnsignedRegistration::chain" {registration: H<Arc<UnsignedRegistration>>} => named("chain", registration.0.chain());
+    "unsigned-registration ua" "UnsignedRegistration::ua" {registration: H<Arc<UnsignedRegistration>>} => named("ua", registration.0.ua());
+    "unsigned-registration writes" "UnsignedRegistration::writes" {registration: H<Arc<UnsignedRegistration>>} => named("writes", registration.0.writes());
+    "unsigned-registration families-left-out" "UnsignedRegistration::families_left_out" {registration: H<Arc<UnsignedRegistration>>} => named("families_left_out", registration.0.families_left_out());
     "registry-write id" "RegistryWrite::id" {write: H<Arc<RegistryWrite>>} => named("id", write.0.id());
     // the registry line of ua-rs-sign (merged 6e7e71142): the bound registry's walk and its targets
     "account ua-line" "Account::ua_line" {chain: String, ua: String} => { let l = sdk(cx)?.account().ua_line(chain, ua).await?; let v = serde_json::json!({"holder": l.holder, "kind": l.kind, "pqz_home": l.pqz_home}); handle(l, v) };
@@ -792,13 +806,19 @@ calls! { cx;
     // ---- confidential
     "confidential zether-key" "Confidential::zether_key" {seed: String, account: u32} => js(sdk(cx)?.confidential().zether_key(seed, account).await?);
     "confidential zether-balance" "Confidential::zether_balance" (r: ZetherBalanceRequest) => js(sdk(cx)?.confidential().zether_balance(r).await?);
+    "confidential zether-tax-review" "Confidential::zether_tax_review" {payment: ZetherTaxPayment, reported: Option<String>} => js(sdk(cx)?.confidential().zether_tax_review(payment, reported).await?);
+    "confidential prepare-zether-tax-payment" "Confidential::prepare_zether_tax_payment" {payment: ZetherTaxPayment, confirm: String} @op => sdk(cx)?.confidential().prepare_zether_tax_payment(payment, confirm).await?;
+    "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
+    "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
+    "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) => js(sdk(cx)?.confidential().zether_tax_invoice(r).await?);
+    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
     "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
-    "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: TaxInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
-    "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {payment: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(payment, fee_payee).await?);
-    "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {payment: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(payment, confirm).await?);
+    "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
+    "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(signer, payment, payee, fee_payee).await?);
+    "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);
     "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzTaxReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
     "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
@@ -1200,6 +1220,7 @@ calls! { cx;
     };
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
+    "import-review warnings" "ImportReview::warnings" {review: H<Arc<ImportReview>>} => named("warnings", review.0.warnings());
     "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
     "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
     "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
@@ -1289,6 +1310,7 @@ pub const NO_PROFILE: &[&str] = &[
     "profile import",
     "import-review name",
     "import-review hidden",
+    "import-review warnings",
     "import-review settings",
     "import-review seeds",
     "import-review accounts",

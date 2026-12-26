@@ -196,6 +196,8 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         wrappers: vec![WRAPPER.into()],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };

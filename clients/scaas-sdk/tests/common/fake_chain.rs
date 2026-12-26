@@ -138,6 +138,10 @@ pub struct Chain {
     /// a test's own answer to a JSON-RPC request, asked first: `Some` answers it (`{"result": …}` or `{"error": …}`), `None`
     /// leaves it to the fake (public wraps plan A8: answers that depend on a call's gas, sender and block)
     pub on_rpc: Option<RpcHook>,
+    /// `GET /v1/intents/{id}`'s answer (status, body) (zether-pool L4 T18); `None`: 404
+    pub intent: Option<(u16, Value)>,
+    /// every path of `GET /v1/intents/{id}`, as received
+    pub intent_gets: Vec<String>,
 }
 
 /// [`Chain::on_rpc`]: the chain and the whole request.
@@ -200,6 +204,8 @@ impl Default for Chain {
             gateway_gets: 0,
             tx_count: 0,
             on_rpc: None,
+            intent: None,
+            intent_gets: vec![],
         }
     }
 }
@@ -263,7 +269,7 @@ pub fn number_of_hash(h: &str) -> Option<u64> {
         .and_then(|v| v.checked_sub(0x7000))
 }
 
-fn block(c: &Chain, n: u64) -> Value {
+pub fn block(c: &Chain, n: u64) -> Value {
     let z = format!("0x{}", "00".repeat(32));
     let mut b = json!({"timestamp": format!("{:#x}", c.timestamp), "difficulty": "0x0", "extraData": "0x",
         "gasLimit": format!("{:#x}", c.block_gas_limit), "baseFeePerGas": format!("{:#x}", c.base_fee),
@@ -703,6 +709,8 @@ pub async fn serve(c: Fake) -> String {
     let url = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move {
         while let Ok((mut s, _)) = l.accept().await {
+            // an answer goes out in two writes: held back, each request would wait for the client's delayed ACK (40 ms)
+            s.set_nodelay(true).unwrap();
             let c = c.clone();
             tokio::spawn(async move {
                 let mut buf = Vec::new();
@@ -746,6 +754,11 @@ pub async fn serve(c: Fake) -> String {
                         if path.ends_with("/v1/gateway") {
                             c.gateway_gets += 1;
                             (200, c.gw_info.clone())
+                        } else if path.contains("/v1/intents/") {
+                            c.intent_gets.push(path.clone());
+                            c.intent
+                                .clone()
+                                .unwrap_or((404, json!({"code": "NOT_FOUND"})))
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies
                                 .push(String::from_utf8_lossy(&body).to_string());
@@ -819,6 +832,52 @@ pub async fn serve(c: Fake) -> String {
         }
     });
     url
+}
+
+/// `to` answers as `from` does now: its words, views, code, nonce and domain, and each word of `slots` (one of `from`'s, one of
+/// `to`'s) at that contract: a second token.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn twin(c: &Fake, from: &str, to: &str, (at, slots): (&str, [String; 2])) {
+    let mut c = c.lock().unwrap();
+    let words: Vec<_> = c.storage.iter().filter(|(k, _)| k.0 == from).collect();
+    let words = words
+        .into_iter()
+        .map(|(k, v)| ((to.into(), k.1.clone()), v.clone()));
+    let words: Vec<_> = words.collect();
+    c.storage.extend(words);
+    let [one, two] = slots;
+    if let Some(v) = c.storage.get(&(at.into(), one)).cloned() {
+        c.storage.insert((at.into(), two), v);
+    }
+    let views: Vec<_> = c.answers.iter().filter(|a| a.0 == from).cloned().collect();
+    c.answers
+        .extend(views.into_iter().map(|(_, d, r)| (to.into(), d, r)));
+    if let Some(v) = c.code.get(from).cloned() {
+        c.code.insert(to.into(), v);
+    }
+    if let Some(v) = c.nonces.get(from).copied() {
+        c.nonces.insert(to.into(), v);
+    }
+    if let Some(v) = c.domains.get(from).cloned() {
+        c.domains.insert(to.into(), v);
+    }
+}
+
+/// Makes `c` another chain, its contracts, domains and gateway that one's: its `chain_uid`.
+#[allow(dead_code)] // the taxed payments' suites only
+pub fn elsewhere(c: &Fake) -> String {
+    let mut c = c.lock().unwrap();
+    c.genesis = format!("0x{}", "77".repeat(32));
+    let (was, now) = (uid(), uid_of(&c.genesis));
+    for code in c.code.values_mut() {
+        *code = code.replace(&was[2..], &now[2..]);
+    }
+    for d in c.domains.values_mut() {
+        d.1 = now.clone();
+    }
+    let gw = c.gw_info.to_string().replace(&was, &now);
+    c.gw_info = serde_json::from_str(&gw).unwrap();
+    now
 }
 
 pub fn fake() -> Fake {

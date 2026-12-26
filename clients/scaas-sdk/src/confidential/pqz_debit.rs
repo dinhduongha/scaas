@@ -46,9 +46,12 @@ type W = [u8; 32];
 const HEADER: usize = 640;
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 
+// CLI-SDK-0002: a log line never holds the amount, nor which legs are decoys and how many
+crate::text::name_only!(PqzTransfer, PqzLeg, PqzTransferMulti);
+
 /// `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
 /// version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzTransfer {
@@ -64,7 +67,7 @@ pub struct PqzTransfer {
 }
 
 /// One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzLeg {
@@ -75,7 +78,7 @@ pub struct PqzLeg {
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
 /// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzTransferMulti {
@@ -354,6 +357,7 @@ impl super::Confidential {
     }
 
     async fn pqz_debit(&self, mut d: Debit) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {

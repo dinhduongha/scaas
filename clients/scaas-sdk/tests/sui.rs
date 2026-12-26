@@ -209,6 +209,8 @@ fn chain_profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         tokens: vec![token(&reg(0), "USDC", 6), token(&reg(1), "VND", 0)],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Sui {
             graphql: graphql.iter().map(|u| endpoint(u)).collect(),

@@ -1,0 +1,8 @@
+# J mutants at commit 743274eae (name | outcome | test)
+epoch-only-with-the-copy | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw hidden_copy_follows_auditor_copy
+group-request-below-the-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_display
+zether-group-door-ignores-the-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_display group_request_at_the_count_alone
+zether-cosign-door-ignores-the-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_display group_request_at_the_count_alone
+pqz-group-door-ignores-the-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed group_request_at_the_count_alone
+pqz-cosign-door-ignores-the-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed group_request_at_the_count_alone
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -600,10 +600,20 @@ export function custodyVectors(rows) {
   const hashOf = (n, v) => hex(sc.kem(n, v).kemPkHash);
   const msg = (member, role, recordDigest) => ({ msig: sc.msig, member: member.id, role, recordDigest });
   const role2 = (m, rec) => attest(m, msg(m, 2, kd(rec)));
+  // what a role-1 or role-2 cosigner hands `poolCustodyCheck`: the record itself in the door's named fields, never its
+  // digest; `asked` stays as the digest that call rebuilds
+  const doorDomain = { contract: sc.token, chainId: DOMAIN.chainId, chainUid: DOMAIN.salt };
+  const records = {
+    [depA]: { domain: doorDomain, deposit: ownDeposit },
+    [depAX]: { domain: doorDomain, deposit: sc.deposit("A", PAYEES.X) },
+    [kd(kemA1)]: { ...kemA1, kemPkHash: hashOf("A", 1n) },
+    [kd(kemB1)]: { ...kemB1, kemPkHash: hashOf("B", 1n) },
+  };
   const check = (name, role, asked, attestation, outcome, extra = {}) => ({
     name,
     role,
     asked,
+    ...(records[asked] ? { record: records[asked] } : {}),
     attestation,
     ...extra,
     outcome,
@@ -727,7 +737,7 @@ export function custodyVectors(rows) {
       "self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
       "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a " +
       "UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two " +
-      "building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
+      "building seeds (the msig derived from its first structure, scenario.first; review E-5); checks: the cosigner's check (asked: the digest it rebuilds, for roles 1 and 2 from record, the fields handed to poolCustodyCheck; the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
       "kept for the version and the registry's kemPkHash word for it; a row's membersRead replaces scenario.members, its " +
       "structures (as poolCustodyCheck reads them: version null the current structure, tag its version, a number that version; a numbered one without the current, or two of one (id, version): Argument) are none otherwise; outcome verified with the member shown, Argument, " +
       "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +

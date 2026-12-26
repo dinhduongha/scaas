@@ -23,8 +23,9 @@ TASKS["18"] = [
         [
             (
                 _RS,
-                '    let proof = plonk::prove(pk, &c).map_err(|_| SigmaError::Input("the ragequit proof"));',
-                '    let proof = plonk::prove_seeded(pk, &c, &[], [7; 32])\n        .map(|p| p.0)\n        .map_err(|_| SigmaError::Input("the ragequit proof"));',
+                "        let (mut rng, _) = rngs(&mut seed)?;\n        plonk::prove_blinded(&mut rng, pk, &c, &[], &[], None)\n",
+                "        *seed = [7; 32];\n        let (mut rng, _) = rngs(&mut seed)?;\n"
+                "        plonk::prove_blinded(&mut rng, pk, &c, &[], &[], None)\n",
             )
         ],
         _RQB,

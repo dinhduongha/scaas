@@ -130,6 +130,8 @@ pub fn chain_profile(rpc: Vec<EndpointConfig>) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -142,9 +144,14 @@ pub async fn sdk(p: ChainProfile) -> (Arc<Sdk>, String) {
 
 /// [`sdk`] with its store (the operations' rows).
 pub async fn sdk_with(p: ChainProfile) -> (Arc<Sdk>, String, Arc<MemoryStore>) {
+    sdk_on(vec![p]).await
+}
+
+/// [`sdk_with`] on several chains.
+pub async fn sdk_on(chain_profiles: Vec<ChainProfile>) -> (Arc<Sdk>, String, Arc<MemoryStore>) {
     let store = MemoryStore::new();
     let s = Sdk::open(SdkConfig {
-        chain_profiles: vec![p],
+        chain_profiles,
         store: store.clone(),
         authenticator: None,
         rp_id: None,

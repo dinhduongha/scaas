@@ -20,20 +20,30 @@ use pqz_world::*;
 use scaas_sdk::confidential::{PqzTaxPay, PqzTaxPayment, PqzTaxReceivedRequest, PqzTaxSeal};
 use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
 use scaas_sdk::tax::invoice::{
-    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSignature, TaxChoice, TaxInvoice,
+    InvoiceChoice, InvoiceOffer, InvoiceReference, InvoiceSigned, IssuedInvoice, TaxChoice,
+    TaxInvoice,
 };
 use scaas_sdk::tax::seller::{
     seller_match, TaxDifference as D, TaxKnown, TaxOpened, TaxReceived, TaxSellerMatch,
 };
 use scaas_sdk::tax::TaxClassView;
 use scaas_sdk::SdkError;
+use scaas_ua::facade::pqz_pool::PqzPoolRecordScope;
+use scaas_ua::wallet::Wallet;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tax_world::*;
 
 const ZERO: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
+/// The payment's read, kept, then the payment built from it.
 async fn pay(w: &World, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
+    w.s.confidential().pqz_tax_fit(r.clone()).await?;
+    build(w, r).await
+}
+
+/// The payment built from its kept read, not reviewed again.
+async fn build(w: &World, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkError> {
     w.s.confidential().prepare_pqz_tax_payment(r).await
 }
 
@@ -51,7 +61,7 @@ async fn job(w: &World, p: Arc<Prepared>) -> Value {
             .await
             .unwrap();
     w.s.op().submit(p, q).await.unwrap();
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         if let Some(b) = c.lock().unwrap().bodies.get(before) {
             return serde_json::from_str(b).unwrap();
         }
@@ -63,7 +73,7 @@ async fn job(w: &World, p: Arc<Prepared>) -> Value {
 /// The stored row `op` once its state or detail says it was tried.
 async fn tried(w: &World, op: &str) -> Value {
     use scaas_sdk::vault::SecureStore;
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         let i = w.store.get("sdk.state".into(), "test".into()).await;
         let v: Value = serde_json::from_slice(&i.unwrap().unwrap().bytes).unwrap();
         let rows = v["ops"].as_array().unwrap();
@@ -74,6 +84,33 @@ async fn tried(w: &World, op: &str) -> Value {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
     panic!("{op} was never tried");
+}
+
+/// The operations' item changed by `f` as another process or damage would.
+async fn edit(w: &World, f: impl FnOnce(&mut Value)) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let name = || "sdk.state".to_owned();
+    let i = w.store.get(name(), "test".into()).await.unwrap().unwrap();
+    let mut v: Value = serde_json::from_slice(&i.bytes).unwrap();
+    f(&mut v);
+    v["rev"] = json!(i.rev + 1);
+    let b = serde_json::to_vec(&v).unwrap();
+    let put = w
+        .store
+        .put_if(name(), Some(i.rev), b, StorePolicy::default());
+    put.await.unwrap();
+}
+
+/// `p` sent through the gateway: its operation.
+async fn sent(w: &World, p: Arc<Prepared>) -> String {
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    let op = w.s.op().submit(p, q).await.unwrap();
+    assert_eq!(tried(w, &op).await["state"], "sent");
+    op
 }
 
 /// `p` sent by the holder's own transaction.
@@ -256,7 +293,11 @@ async fn tax_mode_shown_as_the_issuer_set_it() {
     let p = pay(&w, w.pay("a")).await.unwrap();
     assert_eq!(of(&p, "payment.taxMode"), "2");
     let cf = w.s.confidential();
-    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), invoice());
+    let i = IssuedInvoice {
+        invoice: invoice(),
+        signed: None,
+    };
+    let offer = cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i);
     assert_eq!(offer.await.unwrap().classes[0].mode, Some(2));
 }
 
@@ -301,6 +342,15 @@ fn again(w: &World) -> PqzTaxPayment {
     r
 }
 
+/// The last operation sent can no longer land.
+async fn over(w: &World) {
+    edit(w, |v| {
+        let all = v["ops"].as_array_mut().unwrap();
+        all.last_mut().unwrap()["state"] = json!("expired");
+    })
+    .await;
+}
+
 /// Refuses every estimate with `data` until told otherwise.
 fn refuse(w: &World, data: Option<Vec<u8>>) {
     w.all(|c| {
@@ -330,6 +380,10 @@ async fn tax_rebuild_after_change_fresh_salt() {
         ("TaxTermsMismatch()", 0),
         ("FeeFloorMismatch()", 0),
         ("ConfTaxClassRetired(uint8)", 1),
+        ("ConfTaxNotConfigured()", 0),
+        ("AccountNotRegistered(bytes32)", 1),
+        ("PayEnvelopeNoKey(bytes32,uint64)", 2),
+        ("KeyReused(bytes32)", 1),
         ("AuditorNotListed(bytes32)", 1),
         ("AuditorKeyMoved(bytes32,uint64,uint64)", 3),
     ]
@@ -344,6 +398,8 @@ async fn tax_rebuild_after_change_fresh_salt() {
         let r = tried(&w, &op).await;
         assert_eq!(r["detail"], "SimRefused", "{sig}: {}", r["refusal"]);
         refuse(&w, None);
+        assert_eq!(code(build(&w, again(&w)).await), "LaneCommitted", "{sig}");
+        over(&w).await;
         assert_eq!(
             code(pay(&w, again(&w)).await),
             "TaxReadUnconfirmed",
@@ -353,10 +409,9 @@ async fn tax_rebuild_after_change_fresh_salt() {
             continue;
         }
         w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
-        let cf = w.s.confidential();
-        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        let n = w.reread("a", None).await.unwrap();
         assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-        cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+        w.confirm("a", n.confirm).await.unwrap();
         let p = pay(&w, again(&w)).await.unwrap();
         assert_eq!(of(&p, "payment.taxAccount"), hx(&ua(4)));
         assert_ne!(of(&p, "args.salt"), salt);
@@ -364,7 +419,7 @@ async fn tax_rebuild_after_change_fresh_salt() {
 }
 
 /// The same refusal by the gateway a relayed payment goes to: its code, words and data are kept, and nothing is built again before a
-/// new read. A gateway's word does not silence the warning for a payment that may still land.
+/// new read. A gateway's word does not free a payment that may still land.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_rebuild_after_a_gateways_refusal() {
     let w = one_node().await;
@@ -391,13 +446,15 @@ async fn tax_rebuild_after_a_gateways_refusal() {
     );
     let why = w.s.op().refusal(op).await.unwrap().unwrap();
     assert!(why.starts_with("SIMULATION_REVERT 0x"), "{why}");
-    assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-    let n = w.s.confidential().pqz_tax_reread("a".into(), None).await;
+    let n = w.reread("a", None).await;
     assert!(n.unwrap().changes.is_empty());
-    assert_eq!(code(pay(&w, again(&w)).await), "PayIdPaid");
-    let mut r = again(&w);
-    r.paid_confirmed = true;
-    pay(&w, r).await.unwrap();
+    let r = PqzTaxPayment {
+        paid_confirmed: true,
+        ..again(&w)
+    };
+    assert_eq!(code(build(&w, r).await), "LaneCommitted");
+    over(&w).await;
+    pay(&w, again(&w)).await.unwrap();
 }
 
 /// Two payments built on one state: the token refuses the second as a statement its holder did not sign (`AuthRejected()`), which a
@@ -413,17 +470,17 @@ async fn tax_second_in_flight_refused_then_rebuilt() {
         assert_eq!(tried(&w, &op).await["detail"], "SimRefused");
         assert!(w.s.op().refusal(op).await.unwrap().is_some());
         refuse(&w, None);
+        over(&w).await;
         if rotated {
             w.all(|c| set_party(c, &ua(0), KIND, 0, 2));
         }
         assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-        let cf = w.s.confidential();
-        let n = cf.pqz_tax_reread("a".into(), None).await.unwrap();
+        let n = w.reread("a", None).await.unwrap();
         let items: Vec<_> = n.changes.iter().map(|c| c.item.clone()).collect();
         if rotated {
             assert_eq!(items, [format!("key {}", hx(&ua(0)))]);
             assert_eq!(code(pay(&w, again(&w)).await), "TaxReadUnconfirmed");
-            cf.pqz_tax_confirm("a".into(), n.confirm).await.unwrap();
+            w.confirm("a", n.confirm).await.unwrap();
         } else {
             assert!(items.is_empty(), "{items:?}");
         }
@@ -504,6 +561,7 @@ async fn tax_fit_before_the_proof() {
             .pqz_tax_fit(over("c"))
             .await
             .unwrap()
+            .fit
             .unwrap();
     // the fit's read is the payment's one read
     let reads = w.asked::<confTaxClassesCall>();
@@ -514,10 +572,11 @@ async fn tax_fit_before_the_proof() {
     // an audited payment of a token with an auditor list writes its auditor's word (ABS-0008), one part more
     w.all(|c| set_auditor(c, &ua(4), 1));
     let a = w.s.confidential().pqz_tax_fit(over("d")).await;
-    assert_eq!(a.unwrap().unwrap().total_gas, f.total_gas + 26_000_000);
+    let a = a.unwrap().fit.unwrap();
+    assert_eq!(a.total_gas, f.total_gas + 26_000_000);
 }
 
-/// A signed invoice of 100 at 10 %, its reference `(5a…, 9a…)`.
+/// An invoice of 100 at 10 %, its reference `(5a…, 9a…)`, that says of itself that it is signed.
 fn invoice() -> TaxInvoice {
     TaxInvoice {
         chain_uid: fake_chain::uid(),
@@ -532,14 +591,29 @@ fn invoice() -> TaxInvoice {
             salt: hx(&[0x5a; 32]),
             pay_no: hx(&[0x9a; 32]),
         }),
-        signature: InvoiceSignature::Valid,
     }
 }
 
+/// `i` without a signature, which the person confirmed.
 fn from_invoice(w: &World, id: &str, i: TaxInvoice) -> PqzTaxPayment {
+    let mut r = from_issued(
+        w,
+        id,
+        IssuedInvoice {
+            invoice: i,
+            signed: None,
+        },
+    );
+    if let PqzTaxPay::Invoice { choice, .. } = &mut r.pay {
+        choice.unsigned_confirmed = true;
+    }
+    r
+}
+
+fn from_issued(w: &World, id: &str, invoice: IssuedInvoice) -> PqzTaxPayment {
     let mut r = w.pay(id);
     r.pay = PqzTaxPay::Invoice {
-        invoice: i,
+        invoice,
         choice: InvoiceChoice {
             price: None,
             pay: Some(TaxChoice::Class { id: 1 }),
@@ -549,11 +623,82 @@ fn from_invoice(w: &World, id: &str, i: TaxInvoice) -> PqzTaxPayment {
     r
 }
 
+/// [`invoice`] of a seller with a P-256 key (kind 0x0101), signed by it; the seller is a party of the token on every node.
+fn issued(w: &World) -> IssuedInvoice {
+    use p256::ecdsa::signature::Signer as _;
+    use scaas_ua::facade::pay_request as qr;
+    const P256: u16 = 0x0101;
+    let k = p256::ecdsa::SigningKey::from_slice(&scaas_ua::sha256(b"scaas-sdk.invoice")).unwrap();
+    let key = k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec();
+    let to = scaas_ua::derive_ua(P256, &key, false).unwrap();
+    w.all(|c| {
+        set_party(c, &to, P256, 0, 1);
+        set_tax_account(c, &to, &ua(2));
+    });
+    let invoice = TaxInvoice {
+        to: hx(&to),
+        ..invoice()
+    };
+    let word = |s: &str| unhex(s).try_into().unwrap();
+    let digest = qr::TaxInvoice {
+        chain_uid: word(&invoice.chain_uid),
+        chain_id: fake_chain::CHAIN_ID,
+        token: unhex(TOKEN).try_into().unwrap(),
+        to,
+        amount: Some(100),
+        tax: qr::InvoiceTax::Rate(100_000),
+        reference: Some(([0x5a; 32], [0x9a; 32])),
+        valid_until: invoice.valid_until,
+        payer: None,
+    }
+    .digest()
+    .unwrap();
+    let m = scaas_ua::ua_message(P256, &scaas_ua::pay_request_purpose_tag(), &digest).unwrap();
+    let sig: p256::ecdsa::Signature = k.sign(&m);
+    IssuedInvoice {
+        invoice,
+        signed: Some(InvoiceSigned {
+            kind: P256,
+            key: hx(&key),
+            signature: hx(&sig.normalize_s().to_bytes()),
+        }),
+    }
+}
+
+/// OPL-0010, 6: the payment, its fit and its offer check the invoice's signature themselves, before anything is read: what the
+/// caller says of it counts nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_invoice_checked_by_review() {
+    let w = one_node().await;
+    let good = issued(&w);
+    let mut forged = good.clone();
+    forged.invoice.to = hx(&ua(0));
+    let cf = w.s.confidential();
+    let asked = log(&w.nodes[0]).len();
+    let r = from_issued(&w, "a", forged.clone());
+    assert_eq!(code(pay(&w, r.clone()).await), "QrSignatureInvalid");
+    assert_eq!(code(cf.pqz_tax_fit(r).await), "QrSignatureInvalid");
+    let offer = |i: &IssuedInvoice| cf.pqz_invoice_offer("local".into(), hx(&ua(1)), i.clone());
+    assert_eq!(code(offer(&forged).await), "QrSignatureInvalid");
+    assert_eq!(log(&w.nodes[0]).len(), asked, "nothing read");
+    // no signature
+    let bare = IssuedInvoice {
+        signed: None,
+        ..good.clone()
+    };
+    assert!(!offer(&bare).await.unwrap().signed && offer(&good).await.unwrap().signed);
+    let r = from_issued(&w, "a", bare);
+    assert_eq!(code(pay(&w, r).await), "InvoiceUnsigned");
+    let p = pay(&w, from_issued(&w, "a", good)).await.unwrap();
+    assert_eq!(of(&p, "invoice"), "signed");
+}
+
 /// Nothing of the invoice is on the wire but the payee, the token, `payId` and the class.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_invoice_nothing_onchain() {
     let w = one_node().await;
-    let p = pay(&w, from_invoice(&w, "a", invoice())).await.unwrap();
+    let i = issued(&w);
+    let p = pay(&w, from_issued(&w, "a", i.clone())).await.unwrap();
     assert_eq!(of(&p, "invoice"), "signed");
     assert_eq!(
         (of(&p, "payment.net"), of(&p, "payment.tax")),
@@ -564,12 +709,10 @@ async fn tax_invoice_nothing_onchain() {
     assert!(!b.contains(&bare(&[0x5a; 32])) && !b.contains(&bare(&[0x9a; 32])));
     // an invoice whose signature failed builds nothing and asks nothing
     let asked = log(&w.nodes[0]).len();
-    let mut i = invoice();
-    i.signature = InvoiceSignature::Invalid;
-    assert_eq!(
-        code(pay(&w, from_invoice(&w, "b", i)).await),
-        "QrSignatureInvalid"
-    );
+    let mut i = i;
+    i.invoice.amount = Some("99".into());
+    let r = from_issued(&w, "b", i);
+    assert_eq!(code(pay(&w, r).await), "QrSignatureInvalid");
     assert_eq!(log(&w.nodes[0]).len(), asked);
 }
 
@@ -604,10 +747,528 @@ async fn tax_warns_a_payment_on_its_way() {
             .unwrap();
     let op = w.s.op().submit(p, q).await.unwrap();
     assert_eq!(tried(&w, &op).await["state"], "sent");
-    assert_eq!(code(pay(&w, again(&w)).await), "PayIdPaid");
+    assert_eq!(code(build(&w, again(&w)).await), "LaneCommitted");
     let mut other = w.pay("b");
     other.batch = "1".into();
     pay(&w, other).await.unwrap();
+}
+
+/// OPL-0010, 3: of two builds of one id prepared before either was sent, on two lanes, one is sent; the other is stale and leaves
+/// nothing. Prepared again it waits for the first to end.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_two_prepares_one_payment() {
+    let w = one_node().await;
+    let one = pay(&w, w.pay("a")).await.unwrap();
+    let two = pay(&w, again(&w)).await.unwrap();
+    let q =
+        w.s.op()
+            .quote(two.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    sent(&w, one).await;
+    assert_eq!(code(w.s.op().submit(two, q).await), "PreparedStale");
+    assert_eq!(w.nodes[0].lock().unwrap().bodies.len(), 1);
+    assert_eq!(code(build(&w, again(&w)).await), "LaneCommitted");
+}
+
+/// The operations' item as the store holds it.
+async fn stored(w: &World) -> Value {
+    let mut all = Value::Null;
+    edit(w, |v| all = v.clone()).await;
+    all.as_object_mut().unwrap().remove("rev");
+    all
+}
+
+/// OPL-0010, 2, 4 and 5: the rows say that a payment is made or may still be, and after them the stub, with the record or without:
+/// while one operation may land, a refused simulation and an import included, nothing is built beside it, on any lane, from any
+/// account and whatever the person confirmed; what the chain decided waits for the person once it landed and is free once it is over.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_pqz_live_binds() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    let (op, q) = (sent(&w, p).await, q.unwrap());
+    // its own bytes go out again as they were
+    w.s.op().resend(op.clone(), q).await.unwrap();
+    let bodies = w.nodes[0].lock().unwrap().bodies.clone();
+    assert!(bodies.len() == 2 && bodies[0] == bodies[1]);
+    let held = stored(&w).await;
+    let (row, tax) = (held["ops"][0].clone(), held["tax"].clone());
+    let name = row["payment"].as_str().unwrap().to_owned();
+    // its review goes on, and says what may land and when it no longer can
+    for lost in [false, true] {
+        if lost {
+            edit(&w, |v| v["tax"] = json!({})).await;
+        }
+        let v = w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
+        let of = |k| v.warnings.iter().find(|f| f.name == k).map(|f| &f.value);
+        let (said, until) = (of("warning.live").unwrap(), row["valid_until"].to_string());
+        assert!(said.contains(&op) && said.contains(&until), "{said}");
+        assert_eq!(of("warning.record").is_some(), lost);
+    }
+    let live = "LaneCommitted";
+    for (what, state, detail, stub, want, confirmed) in [
+        ("sent", "sent", "Queued", None, live, live),
+        (
+            "its simulation refused",
+            "signed",
+            "SimRefused",
+            None,
+            live,
+            live,
+        ),
+        ("imported", "imported", "", None, live, live),
+        ("reverted", "reverted", "", None, live, live),
+        ("landed", "landed", "", None, "PayIdPaid", "Ok"),
+        ("pruned, landed", "", "", Some("l"), "PayIdPaid", "Ok"),
+        ("expired", "expired", "", None, "Ok", "Ok"),
+        ("pruned, expired", "", "", Some("e"), "Ok", "Ok"),
+    ] {
+        for lost in [false, true] {
+            let set = || {
+                edit(&w, |v| {
+                    v["tax"] = if lost { json!({}) } else { tax.clone() };
+                    v["ops"] = json!([]);
+                    if !state.is_empty() {
+                        let mut r = row.clone();
+                        (r["state"], r["detail"]) = (json!(state), json!(detail));
+                        v["ops"] = json!([r]);
+                    }
+                    v["payments"] = stub.map_or(json!({}), |s| json!({ &name: s }));
+                })
+            };
+            let mut other = again(&w);
+            other.signer = signer(&w.seed, 0);
+            for (at, r) in [
+                ("the lane", w.pay("a")),
+                ("another lane", again(&w)),
+                ("another account", other),
+            ] {
+                let what = format!("{what}, record lost {lost}, {at}");
+                let sure = PqzTaxPayment {
+                    paid_confirmed: true,
+                    ..r.clone()
+                };
+                for (r, want) in [(r, want), (sure, confirmed)] {
+                    set().await;
+                    let got = match want == live {
+                        true => build(&w, r).await,
+                        // another account holds other funds
+                        false if at == "another account" => continue,
+                        false => pay(&w, r).await,
+                    };
+                    assert_eq!(code(got), want, "{what}");
+                }
+            }
+        }
+    }
+}
+
+/// PTX-0043's refresh rule names its cases, and a revert that says no reason is none: the payment's review goes on from its record
+/// and asks nothing about the seller. The control: a refusal by a name the rule lists.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_bare_revert_reads_nothing() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    sent(&w, p).await;
+    let reads = w.asked::<confTaxClassesCall>();
+    let cf = w.s.confidential();
+    edit(&w, |v| v["ops"][0]["state"] = json!("reverted")).await;
+    let v = cf.pqz_tax_fit(w.pay("a")).await.unwrap();
+    assert!(v.warnings.iter().any(|f| f.name == "warning.live"));
+    assert_eq!(w.asked::<confTaxClassesCall>(), reads);
+    edit(&w, |v| v["ops"][0]["refusal"] = json!("TaxTermsMismatch()")).await;
+    assert_eq!(code(cf.pqz_tax_fit(w.pay("a")).await), "TaxReadUnconfirmed");
+}
+
+/// OPL-0010, 3: a prepare writes nothing: it takes the record its review kept, and with none, or with one of another question, it is
+/// not built. The build joins the record at its submit.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    pay(&w, w.pay("b")).await.unwrap();
+    let before = stored(&w).await;
+    let r = w.pay("a");
+    assert_eq!(
+        code(cf.prepare_pqz_tax_payment(r.clone()).await),
+        "TaxReadUnconfirmed"
+    );
+    assert_eq!(stored(&w).await, before, "never reviewed");
+    cf.pqz_tax_fit(r.clone()).await.unwrap();
+    let before = stored(&w).await;
+    let mut fee_too = r.clone();
+    fee_too.hidden_fee = fee(3, "5");
+    assert_eq!(
+        code(cf.prepare_pqz_tax_payment(fee_too).await),
+        "TaxReadUnconfirmed"
+    );
+    let p = cf.prepare_pqz_tax_payment(r).await.unwrap();
+    assert!(stored(&w).await == before, "a prepare wrote");
+    sent(&w, p).await;
+    assert!(stored(&w).await["tax"] != before["tax"]);
+}
+
+/// OPL-0010, 3: nor does one write what it sees of an earlier attempt: a landing or a spent nonce refuses it, and one that expired
+/// frees nothing until a review wrote it down.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing_of_the_chain() {
+    for (then, want, after) in [
+        ("lands", "PayIdPaid", "PayIdPaid"),
+        ("spent", "PaymentNonceSpent", "PaymentNonceSpent"),
+        ("passed", "LaneCommitted", "Ok"),
+    ] {
+        let w = one_node().await;
+        let op = sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+        let digest = stored(&w).await["ops"][0]["digest"].clone();
+        w.all(|c| {
+            let mut c = c.lock().unwrap();
+            match then {
+                "passed" => c.timestamp = now() + 7_200,
+                _ => drop(c.nonces.insert(TOKEN.into(), 1)),
+            }
+            if then == "lands" {
+                let (d, n) = (digest.as_str().unwrap(), c.finalized);
+                let log = fake_chain::executed_log(TOKEN, d, n, false);
+                c.logs.push(log);
+            }
+        });
+        let before = stored(&w).await;
+        let mut r = w.pay("a");
+        r.envelope.valid_until += 14_400;
+        assert_eq!(code(build(&w, r.clone()).await), want, "{then}");
+        assert!(stored(&w).await == before, "{then}: a prepare wrote");
+        let fit = w.s.confidential().pqz_tax_fit(r.clone()).await;
+        assert_eq!(code(fit), after, "{then}");
+        let state = stored(&w).await["ops"][0]["state"].clone();
+        assert_ne!(
+            state, before["ops"][0]["state"],
+            "{then}: its review does, {op}"
+        );
+        assert_eq!(code(build(&w, r).await), after, "{then}");
+    }
+}
+
+/// OPL-0010, 2 and 4: one landed, and of a second one the person confirmed another call spent the nonce: the payment was paid, so a
+/// further one takes the same confirmation, from the rows or from what the pruning left of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_landing_outlives_a_spent_nonce() {
+    let w = one_node().await;
+    sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    let row = stored(&w).await["ops"][0].clone();
+    for left in ["landed first", "landed last", "pruned"] {
+        edit(&w, |v| {
+            let of = |op: &str, state: &str| {
+                let mut r = row.clone();
+                (r["op"], r["state"]) = (json!(op), json!(state));
+                r
+            };
+            let name = row["payment"].as_str().unwrap();
+            v["payments"] = json!({});
+            v["ops"] = match left {
+                "landed first" => json!([of("1", "landed"), of("2", "consumed")]),
+                "landed last" => json!([of("1", "consumed"), of("2", "landed")]),
+                _ => json!([]),
+            };
+            if left == "pruned" {
+                v["payments"] = json!({ name: "l" });
+            }
+        })
+        .await;
+        for (paid_confirmed, want) in [(false, "PayIdPaid"), (true, "Ok")] {
+            let r = PqzTaxPayment {
+                paid_confirmed,
+                ..again(&w)
+            };
+            let fit = w.s.confidential().pqz_tax_fit(r).await;
+            assert_eq!(code(fit), want, "{left}");
+        }
+    }
+}
+
+/// OPL-0010, 4: a nonce spent with no landing in sight does not say that the payment was not made: no second one under its id,
+/// whatever was confirmed, from the row or from what the pruning left of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_consumed_two_meanings() {
+    let w = one_node().await;
+    sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    let row = stored(&w).await["ops"][0].clone();
+    for pruned in [false, true] {
+        edit(&w, |v| {
+            let mut r = row.clone();
+            r["state"] = json!("consumed");
+            v["ops"] = if pruned { json!([]) } else { json!([r]) };
+            let name = row["payment"].as_str().unwrap();
+            v["payments"] = if pruned {
+                json!({ name: "c" })
+            } else {
+                json!({})
+            };
+        })
+        .await;
+        for paid_confirmed in [false, true] {
+            let r = PqzTaxPayment {
+                paid_confirmed,
+                ..again(&w)
+            };
+            let cf = w.s.confidential();
+            assert_eq!(
+                code(cf.pqz_tax_fit(r.clone()).await),
+                "PaymentNonceSpent",
+                "{pruned}"
+            );
+            assert_eq!(
+                code(cf.prepare_pqz_tax_payment(r).await),
+                "PaymentNonceSpent",
+                "{pruned}"
+            );
+        }
+        pay(&w, w.pay("b")).await.unwrap();
+    }
+}
+
+/// OPL-0010, 1 and 5: neither the caller's id nor what the payment is built from stands in the store, before the send and after; a
+/// record that is lost is said so beside an operation it does not hold, decided or not.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_name_keyed() {
+    let (w, id) = (one_node().await, "order-7f3a");
+    let p = pay(&w, w.pay(id)).await.unwrap();
+    assert!(shown(&p, "warning.record").is_none());
+    let payee = hx(&ua(0))[2..].to_owned();
+    // the control: what is looked for below is found where it was written
+    for clear in [id, &payee] {
+        edit(&w, |v| v["cursors"] = json!({ clear: 1 })).await;
+        assert!(stored(&w).await.to_string().contains(clear), "{clear}");
+        edit(&w, |v| v["cursors"] = json!({})).await;
+    }
+    let text = stored(&w).await.to_string();
+    assert!(!text.contains(id), "the id in clear");
+    assert!(
+        !text.contains(&payee) && !text.contains(&json!(ua(0)).to_string()),
+        "the payee in clear"
+    );
+    sent(&w, p).await;
+    assert!(
+        !stored(&w).await.to_string().contains(id),
+        "the id in clear, sent"
+    );
+    // keyed from the seed's words: the name under another seed is another
+    let name = |w: &Wallet| {
+        let of = [b"payment/", &ua(0)[..], id.as_bytes()].concat();
+        let h = w.pqz_pool_spend([0; 32]).unwrap();
+        let digits = h.pool_store_name(&PqzPoolRecordScope::Ua, &of).unwrap();
+        json!(format!("pqz:{}", &hx(&digits)[2..]))
+    };
+    let held = stored(&w).await["ops"][0]["payment"].clone();
+    assert_eq!(name(&Wallet::from_mnemonic(PQ_KAT, "").unwrap()), held);
+    assert_ne!(name(&Wallet::generate().unwrap().0), held);
+    edit(&w, |v| v["ops"][0]["state"] = json!("expired")).await;
+    let p = pay(&w, w.pay(id)).await.unwrap();
+    assert!(shown(&p, "warning.record").is_none(), "the record holds it");
+    edit(&w, |v| v["tax"] = json!({})).await;
+    let p = pay(&w, w.pay(id)).await.unwrap();
+    assert!(shown(&p, "warning.record").is_some());
+}
+
+/// OPL-0010, 5: a record that does not open is a lost one though nothing was sent of it: the review that reads anew says so, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_broken_record_is_said() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    let said = async || {
+        let v = cf.pqz_tax_fit(w.pay("a")).await.unwrap();
+        v.warnings.iter().any(|f| f.name == "warning.record")
+    };
+    assert!(!said().await);
+    edit(&w, |v| {
+        for (_, r) in v["tax"].as_object_mut().unwrap() {
+            *r = json!("{}");
+        }
+    })
+    .await;
+    assert!(said().await);
+    assert!(!said().await, "once");
+}
+
+/// Two sellers may give the same number: one id to two payees is two payments, and neither is told that the other is paid.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_id_is_per_payee() {
+    let w = one_node().await;
+    w.all(|c| set_tax_account(c, &ua(4), &ua(2)));
+    sent(&w, pay(&w, w.pay("1001")).await.unwrap()).await;
+    let mut other = w.pay("1001");
+    other.batch = "1".into();
+    if let PqzTaxPay::Amounts { payee, .. } = &mut other.pay {
+        *payee = hx(&ua(4));
+    }
+    sent(&w, pay(&w, other).await.unwrap()).await;
+    assert_eq!(code(build(&w, w.pay("1001")).await), "LaneCommitted");
+    // a new read and its word are of one payee's too
+    let c = w.s.confidential();
+    let (by, id, to) = (w.pay("1001").signer, || "1001".to_owned(), hx(&ua(3)));
+    let n = c.pqz_tax_reread(by.clone(), id(), to.clone(), None).await;
+    assert_eq!(code(n), "Argument");
+    w.all(|c| set_tax_account(c, &ua(0), &ua(4)));
+    let n = w.reread("1001", None).await.unwrap();
+    let other = c.pqz_tax_confirm(by, id(), to, n.confirm.clone()).await;
+    assert_eq!(code(other), "Argument");
+    w.confirm("1001", n.confirm).await.unwrap();
+}
+
+/// OPL-0010, 1, 2 and 5: one id to one payee is one payment, whatever the token. A record of another token is a lost one: a prepare
+/// asks for a review, the review reads anew, writes over it and says so. What was sent on that token answers first.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_record_of_another_token_is_lost() {
+    for chain in ["local", "far"] {
+        another_token_or_chain(chain).await;
+    }
+}
+
+async fn another_token_or_chain(chain: &str) {
+    let w = two_chains().await;
+    let two = match chain {
+        "local" => second_token(&w),
+        _ => TOKEN.to_owned(),
+    };
+    let other = || PqzTaxPayment {
+        chain: chain.into(),
+        token: two.clone(),
+        ..w.pay("a")
+    };
+    let fit = async |r| w.s.confidential().pqz_tax_fit(r).await;
+    let lost = |v: &scaas_sdk::confidential::PqzTaxReview| {
+        v.warnings.iter().any(|f| f.name == "warning.record")
+    };
+    // seen on the wrong token, nothing sent
+    assert!(!lost(&fit(w.pay("a")).await.unwrap()));
+    assert_eq!(code(build(&w, other()).await), "TaxReadUnconfirmed");
+    assert!(lost(&fit(other()).await.unwrap()));
+    build(&w, other()).await.unwrap();
+    assert!(!lost(&fit(other()).await.unwrap()));
+    // the first token again: that one's record is the lost one now
+    assert_eq!(code(build(&w, w.pay("a")).await), "TaxReadUnconfirmed");
+    // of two builds prepared before either was sent one is sent
+    let late = pay(&w, other()).await.unwrap();
+    let first = pay(&w, w.pay("a")).await.unwrap();
+    let q = w.s.op().quote(late.clone(), SubmitPath::Gateway).await;
+    let op = sent(&w, first).await;
+    let late = w.s.op().submit(late, q.unwrap()).await;
+    assert_eq!(code(late), "PreparedStale");
+    assert_eq!(stored(&w).await["ops"].as_array().unwrap().len(), 1);
+    // what was sent there binds the payment here, its record kept or not
+    let held = stored(&w).await;
+    for tax in [held["tax"].clone(), json!({})] {
+        edit(&w, |v| v["tax"] = tax.clone()).await;
+        assert_eq!(code(build(&w, other()).await), "LaneCommitted");
+        let v = fit(other()).await.unwrap();
+        let live = v.warnings.iter().find(|f| f.name == "warning.live");
+        assert!(live.unwrap().value.contains(&op) && lost(&v));
+        assert_eq!(code(build(&w, other()).await), "LaneCommitted");
+    }
+    for (state, want) in [
+        ("landed", "PayIdPaid"),
+        ("consumed", "PaymentNonceSpent"),
+        ("expired", "Ok"),
+    ] {
+        edit(&w, |v| {
+            (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state))
+        })
+        .await;
+        assert_eq!(code(fit(other()).await), want, "{state}");
+    }
+}
+
+/// OPL-0010, 4: with no room for its row a payment is refused before its proof, and at its submit; nothing gives way to it, nothing
+/// is sent, and the same build is sent once there is room.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_full_store() {
+    let w = one_node().await;
+    w.s.confidential().pqz_tax_fit(w.pay("a")).await.unwrap();
+    let room = |left: Option<usize>| {
+        edit(&w, move |v| {
+            v["cursors"] = json!({});
+            if let Some(left) = left {
+                let key = "x".repeat((16 << 20) - v.to_string().len() - left);
+                v["cursors"] = json!({key: 1});
+            }
+        })
+    };
+    let held = async || {
+        let v = stored(&w).await;
+        (v["ops"].clone(), v["tax"].clone())
+    };
+    let before = held().await;
+    room(Some(10_000)).await;
+    assert_eq!(code(build(&w, w.pay("a")).await), "StateFull");
+    room(None).await;
+    let p = build(&w, w.pay("a")).await.unwrap();
+    let op = w.s.op();
+    let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    room(Some(10_000)).await;
+    let full = op.submit(p.clone(), q.clone()).await;
+    assert_eq!(code(full), "StateFull");
+    assert_eq!(held().await, before);
+    assert!(w.nodes[0].lock().unwrap().bodies.is_empty());
+    room(None).await;
+    op.submit(p, q).await.unwrap();
+}
+
+/// OPL-0010, 4: a row that may land keeps every byte; once the chain decided it, it keeps no proof, ciphertext or calldata, and says
+/// what it said of the payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_decided_row_is_small() {
+    fn longest(v: &Value) -> usize {
+        match v {
+            Value::String(s) => s.len(),
+            Value::Array(a) => a.iter().map(longest).max().unwrap_or(0),
+            Value::Object(o) => o.values().map(longest).max().unwrap_or(0),
+            _ => 0,
+        }
+    }
+    let w = one_node().await;
+    sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+    let live = stored(&w).await["ops"][0].clone();
+    // the read of another payment is a write of the item
+    let c = w.s.confidential();
+    let mut b = w.pay("b");
+    b.batch = "1".into();
+    c.pqz_tax_fit(b).await.unwrap();
+    let held = stored(&w).await;
+    assert_eq!(held["ops"][0], live, "it may land");
+    for (state, want) in [
+        ("landed", "PayIdPaid"),
+        ("expired", "Ok"),
+        ("consumed", "PaymentNonceSpent"),
+    ] {
+        edit(&w, |v| {
+            v["ops"] = json!([live]);
+            v["ops"][0]["state"] = json!(state);
+        })
+        .await;
+        c.pqz_tax_fit(w.pay(state)).await.unwrap();
+        let row = stored(&w).await["ops"][0].clone();
+        println!(
+            "a landed PQZ balance row: {} of {} bytes",
+            row.to_string().len(),
+            live.to_string().len()
+        );
+        assert!(longest(&row) <= 128, "{state}: {}", longest(&row));
+        for k in [
+            "/digest",
+            "/payment",
+            "/message/args/payId",
+            "/message/args/salt",
+        ] {
+            assert_eq!(row.pointer(k), live.pointer(k), "{k}");
+        }
+        assert_eq!(code(pay(&w, w.pay("a")).await), want);
+    }
+    println!(
+        "a kept PQZ record: {} bytes",
+        held["tax"][live["payment"].as_str().unwrap()]
+            .to_string()
+            .len()
+    );
 }
 
 /// A token of the off-chain verifier: refused by name, nothing proven.

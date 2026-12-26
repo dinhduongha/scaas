@@ -409,7 +409,7 @@ fn tax_token_rules() {
         ("tax: a party word is not its key's UA", |s| {
             s.block.fee_payee = [1; 32]
         }),
-        ("tax: a direct call with a binding word", |s| {
+        ("tax: a direct call whose word is not its auditor's", |s| {
             s.header.binding = Binding::Unwrap([1; 32])
         }),
         ("a memo hash exactly on commit-reveal", |s| {
@@ -435,8 +435,17 @@ fn tax_token_rules() {
         p
     };
     for check in 0..3 {
-        prove(&Gens::wide(), &direct(&o, check, true), 5);
+        let (st, _) = prove(&Gens::wide(), &direct(&o, check, true), 5);
+        TaxStatement::<C>::decode(&st)
+            .unwrap()
+            .token_rules(&o)
+            .unwrap();
     }
+    // with the copies the token writes the auditor's word: none is no payment of its
+    let mut s = st.clone();
+    s.header.binding = Binding::Direct;
+    let name = "tax: a direct call whose word is not its auditor's";
+    assert_eq!(s.token_rules(&o), Err(ZError::BadStatement(name)));
     for (y, check, copies) in [(o, 3, true), (key(8).y, 0, true), (o, 0, false)] {
         assert_eq!(
             refused(&direct(&y, check, copies)),
@@ -447,7 +456,6 @@ fn tax_token_rules() {
         if !copies {
             s.y_a = G::<C>::zero();
         }
-        let name = "tax: a direct call with a binding word";
         assert_eq!(s.token_rules(&o), Err(ZError::BadStatement(name)));
     }
 }
@@ -514,7 +522,8 @@ fn tax_refused_before_the_salt() {
         f(&mut p);
         assert_eq!(refused(&p), ZError::Tax("RECIPIENT_KEY_MISMATCH"));
     }
-    let edits: [Edit; 10] = [
+    let edits: [Edit; 11] = [
+        |p| p.header.binding = Binding::Direct,
         |p| p.relay_fee = None,
         |p| p.block.fee_payee = [0; 32],
         |p| p.tax_class = 0,

@@ -13,6 +13,8 @@ use scaas_ua::facade::zether_pool::link::{LinkCredit, LinkLabel, LinkRead};
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use zether_prover::curve::{decode_point, encode_point, Bls12381, Fr};
+use zether_prover::elgamal::encrypt;
 
 type Word = [u8; 32];
 
@@ -358,4 +360,212 @@ fn caller_bytes_beside_the_words_refused() {
     let mut v = ok;
     v["ua"] = json!(h32(&auditor(X_AUD2).ua()));
     refused_before_the_key("another reader's ua", || a.pool_link_read(&v, &s.labels()));
+}
+
+// --- `zetherPoolDepositRead` (ZAP-0074): the hidden deposits' copies over the same histories ---
+
+impl Set {
+    /// The `poolDeposit` request of the deposit at `index` for the reader `k`, its transfer's copy made at `epoch`
+    /// (the chain keeps the epoch of a present copy alone; every one here is left out, its word 0).
+    fn deposit_req(&self, k: &ZetherKey, index: u64, epoch: u64) -> Value {
+        let z = |n: u8| field_of("zether", n);
+        let ls = plus(&scaas_ua::keccak256(&field(73)), index);
+        let label = self.word(&ls);
+        let base = at(&label, &field(72));
+        let one = |s: Word| json!({"slot": h32(&s), "word": h32(&self.word(&s))});
+        let r = self.word(&plus(&base, 1));
+        let ptr = self.word(&at(&r, &z(10)));
+        let (modes, epoch) = (self.word(&z(0)), idx(epoch));
+        let key = match epoch[28..] == modes[6..10] {
+            true => z(5),
+            false => at(&epoch, &z(16)),
+        };
+        let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": self.h["chainUid"],
+            "token": self.h["token"], "block": 0, "psid": h32(&self.word(&z(6))), "ua": h32(&k.ua()),
+            "index": index, "labelWords": [one(ls)],
+            "depositWords": [one(base), one(plus(&base, 1)), one(plus(&base, 2))],
+            "entryWords": self.bytes_words(&at(&r, &z(9))), "entryPtr": h32(&ptr),
+            "modes": h32(&modes), "entryAuditorMeta": h32(&epoch), "entryAuditorUA": h32(&[0; 32]), "auditorKeyWords": self.bytes_words(&key),
+            "tableBits": 18, "boundBits": 20});
+        if ptr[12..] != [0; 20] {
+            v["blob"] = self.blob(&ptr[12..]);
+            v["memoWords"] = self.bytes_words(&at(&r, &z(11)));
+        }
+        v
+    }
+
+    /// Each deposit's position whose `source` is hidden.
+    fn hidden(&self) -> Vec<u64> {
+        let of = |l: &Word| self.word(&plus(&at(l, &field(72)), 2));
+        let labels = self.labels();
+        (0..labels.len() as u64)
+            .filter(|i| of(&labels[*i as usize])[23] == 1)
+            .collect()
+    }
+}
+
+fn deposit_refused(what: &str, k: &ZetherKey, v: &Value) {
+    let before = vectors_key_uses();
+    let r = k.pool_deposit_read(v);
+    assert_eq!(r.err(), Some(Error::Argument), "{what}");
+    assert_eq!(vectors_key_uses(), before, "{what}: the key unused");
+}
+
+/// `v`'s inline record with `copy` (`C_a ‖ D_a`) in its leg to the pool's sink, its token's `auditorMode` at `mode`: the
+/// histories' own deposits leave the copy out (`OPTIONAL`), and the read checks words, not the entry's proof.
+fn with_copy(s: &Set, v: &Value, copy: &[u8], mode: u8) -> Value {
+    let mut v = v.clone();
+    let mut m = w32(&v["modes"]);
+    m[10] = mode;
+    v["modes"] = json!(h32(&m));
+    // the shared auditor of its epoch; said so beside it where the token has a list (byte 26 of the modes)
+    let mut meta = w32(&v["entryAuditorMeta"]);
+    meta[31 - 5] = m[31 - 26];
+    v["entryAuditorMeta"] = json!(h32(&meta));
+    let words = v["entryWords"].as_array_mut().unwrap();
+    let mut r: Vec<u8> = words[1..].iter().flat_map(|w| hx(&w["word"])).collect();
+    let uid = w32(&s.h["chainUid"]);
+    let token: [u8; 20] = hx(&s.h["token"]).try_into().unwrap();
+    let sink = encode_point(&zether_prover::pool::h_pool(&uid, &token));
+    let leg = r.windows(128).position(|w| w == sink).unwrap();
+    r[leg + 384..leg + 640].copy_from_slice(copy);
+    for (w, c) in words[1..].iter_mut().zip(r.chunks(32)) {
+        w["word"] = json!(h32(c));
+    }
+    v
+}
+
+/// The copy of `amount` for the auditor `k`.
+fn copy_for(k: &ZetherKey, amount: u64) -> Vec<u8> {
+    let y = decode_point::<Bls12381>(&k.y()).unwrap();
+    let ct = encrypt(&y, amount, &Fr::<Bls12381>::from(99u64)).unwrap();
+    [encode_point(&ct.c), encode_point(&ct.d)].concat()
+}
+
+/// Every hidden deposit of the histories, spent or not, inline or by its SSTORE2 record: its own label, and `absent` with
+/// the key unused, as the token's auditor is `OPTIONAL` and their copies are left out. A copy is read by its epoch's
+/// auditor alone, a zero one too; above the device's bound is `above bound`, never `absent`.
+#[test]
+fn hidden_deposits_read_by_their_auditor() {
+    let (a, a2) = (auditor(X_AUD), auditor(X_AUD2));
+    let mut epochs = [0, 0];
+    for name in ["lineage_bundle", "lineage_compact", "link_lineage"] {
+        let s = set(name);
+        let last = w32(&s.deposit_req(&a, 0, 0)["modes"])[9];
+        for (i, epoch) in s.hidden().into_iter().flat_map(|i| [(i, 0), (i, last)]) {
+            let (own, other) = if epoch == 0 { (&a, &a2) } else { (&a2, &a) };
+            let v = s.deposit_req(own, i, u64::from(epoch));
+            let before = vectors_key_uses();
+            let want = (s.labels()[i as usize], LinkCredit::Absent);
+            assert_eq!(own.pool_deposit_read(&v).unwrap(), want, "{name} {i}");
+            assert_eq!(vectors_key_uses(), before, "absent: the key unused");
+            epochs[usize::from(epoch)] += 1;
+            if name == "lineage_compact" {
+                continue;
+            }
+            for (amount, bound, want) in [
+                (4_321, 20, LinkCredit::Value(4_321)),
+                (0, 20, LinkCredit::Value(0)),
+                (4_321, 1, LinkCredit::AboveBound),
+            ] {
+                let mut v = with_copy(&s, &v, &copy_for(own, amount), 1);
+                v["boundBits"] = json!(bound);
+                assert_eq!(own.pool_deposit_read(&v).unwrap().1, want, "{name} {i}");
+            }
+            let v = with_copy(
+                &s,
+                &s.deposit_req(other, i, u64::from(epoch)),
+                &copy_for(other, 5),
+                1,
+            );
+            deposit_refused("another epoch's auditor", other, &v);
+        }
+    }
+    assert!(epochs[0] > 0 && epochs[1] > 0, "both epochs: {epochs:?}");
+}
+
+/// ZAP-0074: a copy left out under `FULL`, half a copy, any read under `NONE`, and words that do not belong together are
+/// one refusal before the key.
+#[test]
+fn deposit_copy_refused_before_the_key() {
+    let (s, a) = (set("lineage_bundle"), auditor(X_AUD));
+    let i = s.hidden()[0];
+    let (bare, copy) = (s.deposit_req(&a, i, 0), copy_for(&a, 250));
+    let ok = with_copy(&s, &bare, &copy, 2);
+    a.pool_deposit_read(&ok).unwrap();
+    let half = [&copy[..128], &[0; 128][..]].concat();
+    deposit_refused(
+        "left out under FULL",
+        &a,
+        &with_copy(&s, &bare, &[0; 256], 1),
+    );
+    deposit_refused("half a copy", &a, &with_copy(&s, &bare, &half, 2));
+    deposit_refused("no auditor", &a, &with_copy(&s, &bare, &copy, 0));
+    deposit_refused(
+        "no auditor, no copy",
+        &a,
+        &with_copy(&s, &bare, &[0; 256], 0),
+    );
+
+    let word_of = |v: &mut Value, k: &str, j: usize, f: &dyn Fn(&mut Word)| {
+        let mut w = w32(&v[k][j]["word"]);
+        f(&mut w);
+        v[k][j]["word"] = json!(h32(&w));
+    };
+    let mut edits: Vec<(&str, Value)> = vec![];
+    let mut edit = |what, k: &str, j, f: &dyn Fn(&mut Word)| {
+        let mut v = ok.clone();
+        word_of(&mut v, k, j, f);
+        edits.push((what, v));
+    };
+    edit("another label", "labelWords", 0, &|w| w[31] ^= 1);
+    edit("another depositor", "depositWords", 0, &|w| w[31] ^= 1);
+    edit("another reference", "depositWords", 1, &|w| w[31] ^= 1);
+    edit("another counter", "depositWords", 2, &|w| w[21] ^= 1);
+    edit("a public source", "depositWords", 2, &|w| w[23] = 2);
+    for (what, v) in &edits {
+        deposit_refused(what, &a, v);
+    }
+    let next = s.deposit_req(&a, s.hidden()[1], 0);
+    for k in ["index", "entryWords", "entryAuditorMeta", "entryAuditorUA"] {
+        let mut v = ok.clone();
+        v[k] = match k {
+            "entryAuditorMeta" | "entryAuditorUA" => json!(h32(&idx(1))),
+            _ => next[k].clone(),
+        };
+        deposit_refused(k, &a, &v);
+    }
+    // a transfer without a leg to the sink: the pool of another token
+    let mut v = ok.clone();
+    v["token"] = set("lineage_compact").h["token"].clone();
+    deposit_refused("another token", &a, &v);
+    // no ciphertext beside the words
+    for k in ["cAud", "dAud", "entry", "fromUA", "sendCounter"] {
+        let mut v = ok.clone();
+        v[k] = json!(h32(&[0; 32]));
+        deposit_refused(k, &a, &v);
+    }
+}
+
+/// A copy the device has no memory to read is the call's fault, never the record's refusal: the spend's and the deposit's.
+#[test]
+fn device_fault_is_no_refusal() {
+    let (s, a) = (set("bound_bundle"), auditor(X_AUD));
+    let at = s.spends().iter().position(|x| x.1 == 3).unwrap() as u64;
+    let bundle = set("lineage_bundle");
+    let i = bundle.hidden()[0];
+    let copy = copy_for(&a, 5);
+    let mut deposit = with_copy(&bundle, &bundle.deposit_req(&a, i, 0), &copy, 1);
+    // a size no test of this process holds in memory
+    deposit["tableBits"] = json!(19);
+    let mut link = s.req(&a, at, 0);
+    link["tableBits"] = json!(19);
+    zether_prover::elgamal::set_mem_available(Some(0));
+    let got = (
+        a.pool_link_read(&link, &s.labels()).err(),
+        a.pool_deposit_read(&deposit).err(),
+    );
+    zether_prover::elgamal::set_mem_available(None);
+    let fault = Some(Error::InternalFault);
+    assert_eq!(got, (fault, fault));
 }

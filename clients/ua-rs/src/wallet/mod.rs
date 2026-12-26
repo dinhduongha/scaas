@@ -77,6 +77,7 @@ pub(crate) mod custody_rule;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/delivery_kdf.rs"]
 pub(crate) mod delivery_kdf;
+// the sealed index, the item names and the payment tag of the caller's store, one for both pool families
 #[cfg(feature = "zether")]
 mod pool;
 #[cfg(feature = "app-core")]
@@ -95,6 +96,8 @@ pub mod pqvault;
 mod pqz_group;
 #[cfg(feature = "key-handles")]
 mod profile;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) mod store_seal;
 // the published-request check, one for both pool families (pqz-pool L3 controller call 6, Task 7)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/published.rs"]
@@ -148,6 +151,10 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+#[cfg(feature = "zether")]
+pub use eip712::pool_statement_typed_data;
+#[cfg(feature = "zether")]
+pub(crate) use eip712::pool_type_string;
 #[cfg(feature = "pqz")]
 pub(crate) use eip712::pqz_verify_request_typed_data;
 #[cfg(feature = "pqz")]
@@ -161,14 +168,15 @@ pub use eip712::{
 };
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
-#[cfg(feature = "zether")]
-pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use group_record::{sign_group_kem_record, sign_group_request, DepositSignature, RecordSigner};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use issue::{NotOwnSeed, RequestShown};
+#[cfg(feature = "wallet")]
+#[cfg(feature = "zether")]
+pub(crate) use kem::own_record_digest;
 #[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemRecord, KemVersionShown, PaymentKemKey,
@@ -219,8 +227,8 @@ pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown
 pub use pool::{
     vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,
     vectors_delivery_aad, vectors_delivery_key, vectors_open_with, vectors_pool_entry_parses,
-    vectors_pool_fs, vectors_pool_key_uses, vectors_pool_views, vectors_record_key_aad,
-    vectors_seal_to, vectors_view_key_parse, PoolChain,
+    vectors_pool_fs, vectors_pool_key_uses, vectors_pool_views, vectors_pool_word_reads,
+    vectors_record_key_aad, vectors_seal_to, vectors_view_key_parse, PoolChain,
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
@@ -241,9 +249,11 @@ pub use pool::{DeliveryRecord, ImportOut, PoolPages, ResendFrom, Resent, ScanNot
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "zether")]
 pub use pool::{
-    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
-    RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+    KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, PoolTaxCredit,
+    PoolTaxPaid, ReceivedCredit, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
+#[cfg(feature = "zether")]
+pub use pool::{PoolTaxArgs, PoolTaxPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes};
 #[cfg(feature = "pqz")]
 pub use pqz_group::{
     BackupWarning, ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup,
@@ -309,7 +319,7 @@ pub(crate) use {
 };
 
 use crate::UAError;
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use kem::kem_pk_check;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use policy::metatx_sig;

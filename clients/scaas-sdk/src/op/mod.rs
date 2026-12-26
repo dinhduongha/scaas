@@ -6,11 +6,14 @@
 //! the send runs on as a task and reports as `Event::OpState`. An operation ends only on a chain fact. UNAUDITED.
 pub(crate) mod bls_multi;
 pub(crate) mod external;
-mod follow;
+pub(crate) mod follow;
 pub(crate) mod gas;
 mod handoff;
+pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
+pub(crate) mod rebuild;
+pub(crate) mod row;
 pub(crate) mod state;
 pub(crate) mod submit;
 #[cfg(test)]
@@ -18,14 +21,20 @@ mod tests;
 
 pub use crate::events::{InFlight, OpState};
 pub use bls_multi::BlsMultiPart;
+#[cfg(feature = "zether-anon")]
+pub(crate) use gas::NATIVE_EVM;
 pub use gas::{GasFrom, GasSources};
 pub use handoff::{ImportExpect, SignedOpBlob, HANDOFF_MAX};
+#[cfg(feature = "zether-anon")]
+pub use pool_door::ConfirmPayerLink;
 #[cfg(feature = "dex")]
 pub(crate) use prepared::flatten;
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) use prepared::Reads;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 pub use prepared::{Prepared, ReviewField, Source};
+#[cfg(feature = "zether")]
+pub(crate) use quote::Limits;
 pub use quote::{SubmitPath, SubmitQuote};
 pub use submit::ConfirmImportedResign;
 

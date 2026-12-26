@@ -47,7 +47,8 @@ pub use profile::{MatrixStore, OpenProfile, ProfileEvent, ProfileInfo, Profiles,
 pub use reseal::{ConfirmMigratedKeystore, Step};
 pub use settings::ProfileSettings;
 pub use store::{
-    Core, CoreOpen, Item, Manifest, Plain, ProfilePart, RawPart, WriteGuard, PART_MAX,
+    Core, CoreOpen, Item, Manifest, Plain, PoolPage, PoolTree, ProfilePart, RawPart, WriteGuard,
+    PART_MAX,
 };
 
 macro_rules! codes {

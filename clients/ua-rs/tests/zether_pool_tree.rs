@@ -123,6 +123,54 @@ fn note_tree_path_row() {
     );
 }
 
+/// A followed leaf's carry does not enter a run's root, so a run whose path does not fold to the root beside it is refused
+/// (the class of PQZ L3 Task 10's review): one carried sibling changed, on the note tree and on the association tree, in
+/// a run with no page and in one that appends. The control: the carry as returned, its path folding to the root.
+#[test]
+fn changed_carried_sibling_refused() {
+    let t = rows();
+    let leaves = inserted_leaves(&t);
+    let labels: Vec<DepositPosition> = leaves
+        .iter()
+        .map(|l| DepositPosition {
+            label: *l,
+            excluded: false,
+        })
+        .collect();
+    type Tree<'a> = &'a dyn Fn(&TreeState, usize, usize, &PathFollow) -> Result<TreeRun, Error>;
+    let notes: Tree<'_> = &|s, a, b, f| note_tree(s, &[&page(&leaves[a..b])], Some(f));
+    let assoc: Tree<'_> = &|s, a, b, f| association_tree(s, &[&labels[a..b]], Some(f));
+    let n = leaves.len();
+    for (name, tree, leaf) in [
+        ("notes", notes, leaves[2]),
+        ("association", assoc, association_leaf(&leaves[2]).unwrap()),
+    ] {
+        let first = tree(&TreeState::empty(), 0, 4, &PathFollow::new(2)).unwrap();
+        let carry = first.follow.clone().unwrap();
+        for to in [4, n] {
+            let run = tree(&first.state, 4, to, &carry).unwrap();
+            let path = run.path().unwrap();
+            assert_eq!(path_root(&leaf, 2, &path).unwrap(), run.root, "{name} {to}");
+            for leaf in [None, Some(leaves[0])] {
+                let mut bad = carry.clone();
+                bad.leaf = leaf;
+                assert!(
+                    matches!(tree(&first.state, 4, to, &bad), Err(Error::Argument)),
+                    "{name} {to}: the leaf {leaf:?} accepted"
+                );
+            }
+            for h in 0..2 {
+                let mut bad = carry.clone();
+                bad.siblings[h].as_mut().unwrap()[31] ^= 1;
+                assert!(
+                    matches!(tree(&first.state, 4, to, &bad), Err(Error::Argument)),
+                    "{name} {to}: a changed sibling at level {h} accepted"
+                );
+            }
+        }
+    }
+}
+
 /// The association rows: three labels, the exclusion of index 1 (its `siblings` are the label's path), two inserts
 /// after it, the path of index 0; the excluded tree equals the tree rebuilt from scratch with the leaf at 0.
 #[test]
@@ -306,6 +354,7 @@ fn tree_call_has_no_ref_output() {
     } = state;
     let PathFollow {
         index: _,
+        leaf: _,
         siblings: _,
     } = follow.unwrap();
     let t = rows();

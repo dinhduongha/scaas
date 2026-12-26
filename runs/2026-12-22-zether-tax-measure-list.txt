@@ -1,0 +1,8 @@
+# The taxed Zether payment from the balance: what is still to measure (plan 2026-12-22-zether-taxed-payment, Task Z25 step 2)
+# No run was made for this list. A timing run is the owner's to ask for, with the other heavy sessions stopped. UNAUDITED code.
+item of the spec's §8 | state | where
+1. a 64-bit and a 128-bit range proof alone on the one-MSM verifier; a 64-bit one folded over 128 | open | forge, one row each
+2. every form, direct and relayed, envelopes 0 to 2, first credits, occupied pending, after a rollover, KYC on and off | in part | 2026-12-22-zether-tax-gas-summary.txt: the twelve forms, relayed, auditor on, first credits, envelopes on three; open: auditor off, direct, occupied, rolled over, KYC on. The SDK's rows zether.point-held and zether.counters-held have no figure, so its fit prices every credit as a first one
+3. prover time and memory: a 128-bit proof, the dearest form; native, wasm32, a phone | open | the owner's word first
+4. runtime and init size of each unit; deploy cost of the inner-product verifier and the second generator store | sizes: size-baseline/; deploy cost open | a forge or local-chain row, regular and state apart
+5. the levers (T1 at 32 bits; one aggregated proof for Y and Z) | not wanted today: no form is over the cap (dearest 7,476,787 of 16,777,216 regular) | nothing to run

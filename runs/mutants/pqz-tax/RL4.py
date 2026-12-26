@@ -5,6 +5,7 @@
 _P = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 _R = "clients/scaas-sdk/src/confidential/tax_read.rs"
 _S = "clients/scaas-sdk/src/confidential/tax_seller.rs"
+_SHARED = "clients/scaas-sdk/src/confidential/tax_shared.rs"
 _O = "clients/scaas-sdk/src/op/state.rs"
 _G = "clients/scaas-sdk/src/op/submit.rs"
 _M = "clients/scaas-sdk/src/tax/seller.rs"
@@ -34,7 +35,15 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax",
             "tax_warns_a_payment_on_its_way",
-            [(_P, '|| ((r.state != "signed" || r.detail != "SimRefused")', '|| (r.state == "landed"')],
+            [(_P, "x.pays(&slot.name) && x.may_land()", 'x.pays(&slot.name) && x.state == "landed"')],
+        ),
+    ),
+    (
+        "T-2-reference-of-another-landed-row-alone",
+        *_rl4(
+            "--test confidential_tax",
+            "tax_warns_paid_pay_id",
+            [(_P, '(r.state == "landed" || r.may_land()) && !r.pays(name)', 'r.state == "landed" && !r.pays(name)')],
         ),
     ),
     (
@@ -50,7 +59,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_tax_read",
             "tax_agreement_needs_three_nodes",
-            [(_R, "if majority && nodes < 3 {", "if majority && nodes < 1 {")],
+            [(_SHARED, "if majority && nodes < 3 {", "if majority && nodes < 1 {")],
         ),
     ),
     (
@@ -66,7 +75,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_pqz",
             "a_late_refusal_never_covers_a_sent_row",
-            [(_O, "*now.filter(|now| read.unmoved(now))? = row.clone();", "*now? = row.clone();")],
+            [(_O, "now.filter(|now| read.unmoved(now))?.become_copy(row);", "now?.become_copy(row);")],
         ),
     ),
     (
@@ -77,9 +86,9 @@ TASKS["RL4"] = [
             [
                 (
                     _O,
-                    "        *now.filter(|now| read.unmoved(now))? = row.clone();",
-                    "        match now {\n            Some(now) if read.unmoved(now) => *now = row.clone(),\n"
-                    "            Some(_) => return None,\n            None => st.ops.push(row.clone()),\n        }",
+                    "        now.filter(|now| read.unmoved(now))?.become_copy(row);",
+                    "        match now {\n            Some(now) if read.unmoved(now) => now.become_copy(row),\n"
+                    "            Some(_) => return None,\n            None => ops.push(row.clone()),\n        }",
                 )
             ],
         ),
@@ -117,7 +126,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--lib",
             "a_paid_payments_salts_outlive_the_unused_reads",
-            [(_O, ".find(|(_, v)| !of_a_row(v))", ".find(|(_, v)| of_a_row(v) || !of_a_row(v))")],
+            [(_O, "free(true).or_else(|| free(false))", "free(true).filter(|_| false).or_else(|| self.tax.keys().next().cloned())")],
         ),
     ),
     (

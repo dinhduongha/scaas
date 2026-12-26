@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 
 import {IOpenFactory} from "../../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../../../src/factory/IFactoryToken.sol";
+import {GovernanceBits} from "../../../../src/governance/GovernanceBits.sol";
+import {IGovernance} from "../../../../src/governance/IGovernance.sol";
 import {MetaTxLib} from "../../../../src/common/MetaTxLib.sol";
 import {NormalZetherToken} from "../../../../src/zether/NormalZetherToken.sol";
 import {ZetherTypes} from "../../../../src/zether/ZetherTypes.sol";
@@ -10,6 +12,8 @@ import {IZetherPool} from "../../../../src/zether/pool/IZetherPool.sol";
 import {IZetherToken} from "../../../../src/zether/IZetherToken.sol";
 import {ZetherPoolTypes} from "../../../../src/zether/pool/ZetherPoolTypes.sol";
 import {EnvKit} from "../../../helpers/EnvKit.sol";
+import {nid} from "../../../helpers/Ids.sol";
+import {ZetherKeys} from "../../helpers/ZetherKeys.sol";
 import {PoolWithdrawBase} from "./PoolWithdrawFixture.t.sol";
 
 /// @notice zether-pool L2 Task 22 (the L2 plan's controller call 25): the scenario the entry-bound hidden-amount withdraw
@@ -19,13 +23,16 @@ import {PoolWithdrawBase} from "./PoolWithdrawFixture.t.sol";
 ///         H2 `OPTIONAL` / `BUNDLE` (two), H3 `OPTIONAL` / `COMPACT` with the auditor link (one, circuit 9). The rows
 ///         (`_hcase`) withdraw 600 hidden to alice (a registered Zether UA), fee 5 to `RELAYER`; the auditor copy as the
 ///         row says; row 5 the credit over another value (`sigmaValue`), row 6 a credit under a key that is not the
-///         recipient's (the token's auditor key, `otherKey`). The proofs are the pool crate's
+///         recipient's (the token's auditor key, `otherKey`); row 7 without the copy on H4 (`_rotatedToken`), `OPTIONAL`
+///         with its auditor key replaced once: the statement names epoch 1. The proofs are the pool crate's
 ///         (`smartcontracts/vectors/zether-pool/hidden-entries.json`). UNAUDITED.
 abstract contract PoolHiddenBase is PoolWithdrawBase {
-    uint256 constant HROWS = 7;
+    uint256 constant HROWS = 8;
     uint64 constant W = 600;
 
     address[4] htok;
+    /// H4 ([`_rotatedToken`]), of the suites that ask for it alone.
+    address rtok;
 
     struct HCase {
         string name;
@@ -47,6 +54,28 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
                 _deposit(htok[t], _rho(t, i));
             }
         }
+    }
+
+    /// H4 after `_hiddenScenario`: `OPTIONAL` / `BUNDLE`, its auditor key replaced once (epoch 1), one deposit.
+    function _rotatedToken() internal {
+        IFactoryToken.ZetherPoolConfig memory z = _zp(1);
+        z.denominations = new uint64[](1);
+        z.denominations[0] = V;
+        IFactoryToken.TokenConfig memory c = _pcfg(2, true, z);
+        (c.conf.auditorMode, c.conf.disclosureMode) = (2, 0);
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures) = (nid(address(this)), 0);
+        rtok = factory.createToken(IOpenFactory.TokenKind(2), _release(2, SET_OK), abi.encode(c), bytes32(++saltN));
+        bytes32 uid = EnvKit.codeUidOf(rtok);
+        NormalZetherToken t = NormalZetherToken(rtok);
+        t.mint(dAddr, 100 * V * SCALE, uid);
+        IGovernance(rtok).grantRole(GovernanceBits.AUDITOR, nid(address(this)), uid);
+        t.setAuditorKey(ZetherKeys.pub(0xB0D1E5, bls), 1, _auditorPop(t, 0xB0D1E5, 1), uid);
+        _deposit(rtok, _rho(4, 0));
+    }
+
+    function _tokenOf(HCase memory c) internal view returns (address) {
+        return c.tokenIx == 4 ? rtok : htok[c.tokenIx];
     }
 
     /// Kind 2, `CUSTOM` with `V`, auditor mode `aMode` (a key unless `NONE`), disclosure mode `dMode`, the link as `link`.
@@ -73,6 +102,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         if (i == 4) c = HCase("linked", 3, 0, true, "");
         if (i == 5) c = HCase("value_mismatch", 0, 1, true, '{"sigmaValue": 7}');
         if (i == 6) c = HCase("other_key", 0, 2, true, '{"otherKey": true}');
+        if (i == 7) c = HCase("optional_without_rotated", 4, 0, false, "");
     }
 
     function _aliceKey() internal view returns (bytes memory) {
@@ -86,7 +116,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     /// key `yRcpt` (row 6: the token's auditor key), the token's auditor key and epoch, `creditCopy`, the forgery.
     function _hfixtureRow(uint256 i) internal view returns (string memory r) {
         HCase memory c = _hcase(i);
-        address t = htok[c.tokenIx];
+        address t = _tokenOf(c);
         (, bytes32 uid) = _separator(t);
         (uint32 epoch,,,,) = NormalZetherToken(t).auditorState();
         bytes memory ya = NormalZetherToken(t).auditorKey();
@@ -200,7 +230,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         HCase memory c = _hcase(i);
         assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
         ZetherPoolTypes.ZetherPoolDelivery memory none;
-        r = _hrowAt(i, htok[c.tokenIx], c.tokenIx == 3, none);
+        r = _hrowAt(i, _tokenOf(c), c.tokenIx == 3, none);
     }
 
     /// Row `i` of `hrows` on token `t`, the auditor link as `on` says, with the delivery `d`; its `ctx` the library's.
@@ -252,6 +282,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
 contract PoolHiddenFixtureTest is PoolHiddenBase {
     function setUp() public {
         _hiddenScenario();
+        _rotatedToken();
     }
 
     function test_writeHiddenFixture() public {

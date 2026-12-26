@@ -20,22 +20,23 @@
 //! tree's leaf count, is stale (dropped from the returned set, named); one whose word the call was not given is returned
 //! as it was. Record types (one byte in the record's AAD): 1 a deposit's public data, 2 a paid request, 3 an issued
 //! request, 4 the dedication entries, 5 a pending `setPaymentRequest`, 6 an approved role-2 attestation, 7 a `check`
-//! confirmation; `recordScope` 0 the handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the
-//! AAD; the spend handle only). A record call returns the plaintext; a kept entry's call never does. UNAUDITED.
+//! confirmation, 8 a line's public outputs, 9 an owed step (ZAP-0074's Change of 2026-12-22 (6)), 10 the index of the
+//! caller's store (owner 2026-12-25; its own two calls alone, never the record calls'); `recordScope` 0 the
+//! handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the AAD; the spend handle only). A record call
+//! returns the plaintext; a kept entry's call never does. UNAUDITED.
 use super::delivery::{Note, Rd};
 use super::{canonical, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether::BOX_MAX;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
-use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
-use crate::wallet::{bounded, Error, Result, MAX_PT};
-use base64ct::{Base64UrlUnpadded, Encoding};
-use rand_core::{OsRng, RngCore};
-use serde_json::{json, Value};
+use crate::wallet::aead::hkdf_sha256;
+use crate::wallet::store_seal::{self, form_len, fresh_iv, open_form, seal_form};
+use crate::wallet::{Error, Result, MAX_PT};
 use zeroize::Zeroizing;
 
 /// A kept entry's mark (fix rounds 3 and 4): a received note's `ρ` its delivery record opens again.
 pub const POOL_MARK_REOPENABLE: u8 = 1;
-/// The live opening of a line past its first spend (Task 22).
+/// The live opening of a line past its first spend (Task 22), and at the root of an own deposit and of a followed
+/// `CREATOR` deposit with no spend (ZAP-0074's Change of 2026-12-22 (1)).
 pub const POOL_MARK_HEAD: u8 = 2;
 /// Under `LINEAGE`, the opening of a deposit this handle built for another owner (Task 16).
 pub const POOL_MARK_OUTGOING: u8 = 3;
@@ -48,20 +49,19 @@ pub const POOL_MARK_HEAD_UNKNOWN: u8 = 5;
 pub const POOL_POSITION_UNKNOWN: u64 = u64::MAX;
 /// A kept entry's plaintext length.
 pub const POOL_ENTRY_PLAIN: usize = 1 + 8 + 8 + 32 + 32 + 1 + 4 + 32;
-/// Base64url, unpadded.
-const fn b64(n: usize) -> usize {
-    (4 * n).div_ceil(3)
-}
 /// A kept entry's length: `{"ct":"…","iv":"…"}` of a 12-byte IV and the entry's ciphertext with its 16-byte tag.
-pub const POOL_ENTRY_LEN: usize = 7 + b64(POOL_ENTRY_PLAIN + 16) + 8 + b64(12) + 2;
+pub const POOL_ENTRY_LEN: usize = form_len(POOL_ENTRY_PLAIN);
 /// The most entries one call takes (controller call 12: so that this count beside a page run at its bound fits the
 /// command reader's cap, `facade::zether::CMD_MAX`; a caller with more lines follows them in further calls).
 pub const POOL_KEPT_MAX: usize = 1_024;
 /// The SDK's record types.
-pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=7;
+pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=9;
 
+/// The record type of the index of the caller's store, outside [`POOL_RECORD_TYPES`]: no record call seals or opens one.
+const INDEX_RECORD: u8 = 10;
 pub(super) const BOX: &[u8] = b"SCAAS-ZAP-BOX-V1";
 pub(super) const RECORD: &[u8] = b"SCAAS-ZAP-RECORD-V1";
+const STORE_NAME: &[u8] = b"SCAAS-ZAP-STORE-NAME-V1";
 
 thread_local! {
     static PARSES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -134,47 +134,23 @@ pub(super) fn record_aad_of(
     .concat()
 }
 
-fn fresh_iv() -> Result<[u8; 12]> {
-    let mut iv = [0u8; 12];
-    OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
-    Ok(iv)
-}
-
-/// The form `{iv, ct}` of `plain`.
-fn seal_form(key: &[u8; 32], aad: &[u8], plain: &[u8], iv: &[u8; 12]) -> Result<String> {
-    let ct = aead_seal(Alg::Aes256Gcm, key, iv, aad, plain)?;
-    Ok(json!({
-        "iv": Base64UrlUnpadded::encode_string(iv),
-        "ct": Base64UrlUnpadded::encode_string(&ct),
-    })
-    .to_string())
-}
-
-/// The plaintext of the form `s` (at most `max` bytes): `Argument` for another shape, `Aead` for a tag that does not
-/// verify under `key` and `aad`.
-fn open_form(key: &[u8; 32], aad: &[u8], s: &str, max: usize) -> Result<Zeroizing<Vec<u8>>> {
-    let Value::Object(o) = bounded::json(s.as_bytes(), max, 1)? else {
-        return Err(Error::Argument);
-    };
-    let field = |k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .and_then(|s| Base64UrlUnpadded::decode_vec(s).ok())
-            .ok_or(Error::Argument)
-    };
-    if o.len() != 2 {
-        return Err(Error::Argument);
-    }
-    let iv: [u8; 12] = field("iv")?.try_into().map_err(|_| Error::Argument)?;
-    aead_open(Alg::Aes256Gcm, key, &iv, aad, &field("ct")?)
-}
-
 /// A kept entry as sealed.
 pub(super) struct Entry {
     pub(super) mark: u8,
     pub(super) position: u64,
     pub(super) note: Note,
     pub(super) owner: Word,
+}
+
+/// The entries `entries` opened, in order, in a list of its full size from the start (one that grew would leave earlier
+/// `ρ` uncleared on the heap).
+fn open_all(key: &[u8; 32], aad: &[u8], entries: &[String]) -> Result<Vec<Entry>> {
+    let mut out = Vec::with_capacity(entries.len());
+    for e in entries {
+        PARSES.with(|n| n.set(n.get() + 1));
+        out.push(entry_of(&open_form(key, aad, e, POOL_ENTRY_LEN)?)?);
+    }
+    Ok(out)
 }
 
 fn entry_plain(mark: u8, position: u64, note: &Note, owner: &Word) -> Zeroizing<Vec<u8>> {
@@ -319,17 +295,8 @@ pub(super) trait Pocket {
         // re-review RR2-2 (T21 L82): the opened entries' `ρ` rebuild their leaves after the guard: leased to the last use
         let _lease = self.lease();
         key_used();
-        let opened = self.with_branch(|ps| {
-            let key = self.box_key(ps)?;
-            let aad = self.box_aad();
-            entries
-                .iter()
-                .map(|e| {
-                    PARSES.with(|n| n.set(n.get() + 1));
-                    entry_of(&open_form(&key, &aad, e, POOL_ENTRY_LEN)?)
-                })
-                .collect::<Result<Vec<Entry>>>()
-        })?;
+        let opened =
+            self.with_branch(|ps| open_all(&*self.box_key(ps)?, &self.box_aad(), entries))?;
         crate::wallet::store::copied();
         let mut out = KeptRead::default();
         for (i, (e, s)) in opened.iter().zip(entries).enumerate() {
@@ -379,16 +346,7 @@ pub(super) trait Pocket {
             return Ok(Vec::new());
         }
         key_used();
-        self.with_branch(|ps| {
-            let (key, aad) = (self.box_key(ps)?, self.box_aad());
-            entries
-                .iter()
-                .map(|e| {
-                    PARSES.with(|n| n.set(n.get() + 1));
-                    entry_of(&open_form(&key, &aad, e, POOL_ENTRY_LEN)?)
-                })
-                .collect()
-        })
+        self.with_branch(|ps| open_all(&*self.box_key(ps)?, &self.box_aad(), entries))
     }
 
     /// One of the SDK's records (ZAP-0078's kept records that are no opening) sealed under this handle: `record_type` of
@@ -486,6 +444,31 @@ impl ZetherPoolSpend {
         record: &str,
     ) -> Result<Zeroizing<Vec<u8>>> {
         Pocket::open_record(self, record_type, ua_scope, record)
+    }
+
+    /// The index of the caller's store (which item holds which record; owner 2026-12-25) in the record form, under its own
+    /// type; `Argument` for one longer than 11 MiB.
+    pub fn seal_index(&self, ua_scope: bool, plaintext: &[u8]) -> Result<String> {
+        let aad = self.record_aad(INDEX_RECORD, ua_scope);
+        self.with_seed(|ps| {
+            store_seal::seal_index(&*self.record_key(ps, ua_scope)?, &aad, plaintext)
+        })
+    }
+
+    /// The plaintext of an index [`Self::seal_index`] sealed: `Aead` for one of another wallet, UA or scope, a record, or one
+    /// changed; `Argument` for another shape.
+    pub fn open_index(&self, ua_scope: bool, index: &str) -> Result<Zeroizing<Vec<u8>>> {
+        key_used();
+        let aad = self.record_aad(INDEX_RECORD, ua_scope);
+        self.with_seed(|ps| store_seal::open_index(&*self.record_key(ps, ua_scope)?, &aad, index))
+    }
+
+    /// The name of the item of the caller's store that is found without an index, for the caller's `of`: 16 bytes of
+    /// `HKDF(poolSeed, "", "SCAAS-ZAP-STORE-NAME-V1" ‖ chainUid ‖ token ‖ of)`. They tell nothing of `of` without the seed.
+    pub fn store_name(&self, of: &[u8]) -> Result<[u8; 16]> {
+        self.with_seed(|ps| {
+            store_seal::store_name(ps, STORE_NAME, &self.chain_uid, &self.token, of)
+        })
     }
 
     /// The name of an outgoing entry this handle sealed (Task 16; controller call 12, R5-1): its label and the leaf rebuilt

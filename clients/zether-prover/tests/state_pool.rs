@@ -123,6 +123,35 @@ fn pool_layout_is_the_pin() {
     }
 }
 
+/// ZAP-0010: the deposit record's packed word, every field read at its row, the sender's counter not zero and each value
+/// filling its field: no field reads a neighbour's byte.
+#[test]
+fn deposit_word_read_by_its_rows() {
+    let fields: [(&str, u64); 4] = [
+        ("deposits[V].leafIndex", 0xF1F2_F3F4),
+        ("deposits[V].source", 2),
+        ("deposits[V].excluded", 1),
+        ("deposits[V].sendCounter", 0xE1E2_E3E4_E5E6_E7E8),
+    ];
+    let row = |l: &str| POOL_LAYOUT.iter().find(|r| r.0 == l).copied().expect(l);
+    // as solc packs `leafIndex ‖ depositIndex ‖ source ‖ excluded ‖ sendCounter` from the low end
+    let mut word = [0u8; 32];
+    word[14..22].copy_from_slice(&0xE1E2_E3E4_E5E6_E7E8u64.to_be_bytes());
+    word[22] = 1;
+    word[23] = 2;
+    word[24..28].copy_from_slice(&0xD1D2_D3D4u32.to_be_bytes());
+    word[28..].copy_from_slice(&0xF1F2_F3F4u32.to_be_bytes());
+    for (l, want) in fields {
+        let (_, slot, inner, byte, width) = row(l);
+        assert_eq!((slot, inner), (72, 2), "{l}");
+        let end = 32 - byte;
+        let got = word[end - width..end]
+            .iter()
+            .fold(0u64, |a, b| a << 8 | u64::from(*b));
+        assert_eq!(got, want, "{l}");
+    }
+}
+
 /// `w` from the slots on both forms, at the bound and `above bound` (the prover's `DecryptBound`).
 #[test]
 fn credit_read_from_its_slots() {

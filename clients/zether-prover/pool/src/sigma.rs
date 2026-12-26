@@ -53,6 +53,8 @@ const HIDDEN_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawH
 pub enum SigmaError {
     /// The call's inputs (named).
     Input(&'static str),
+    /// The operating system's generator failed: a fault of the device, never of the inputs.
+    Rng,
     /// The PLONK prover or the circuit refused.
     Prover,
     /// A derived challenge of 0 (a retry is a new call).
@@ -384,12 +386,25 @@ pub fn header_states(d: &Domain, stmt: &[u8; 32]) -> [[u8; 32]; 4] {
         .map(|init| run(init, d, stmt, vec![]).1.states[3])
 }
 
-/// Fresh seed bytes from the operating system's generator.
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    static NO_SEED: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Test only: whether the operating system's generator fails on this thread.
+#[cfg(feature = "test-hooks")]
+pub fn fail_os_seed(on: bool) {
+    NO_SEED.with(|x| x.set(on));
+}
+
 /// Fresh seed bytes from the operating system's generator, in storage wiped on drop (review CX3 C-2).
 pub(crate) fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
+    #[cfg(feature = "test-hooks")]
+    if NO_SEED.with(core::cell::Cell::get) {
+        return Err(SigmaError::Rng);
+    }
     let mut s = zeroize::Zeroizing::new([0u8; 32]);
-    getrandom::getrandom(&mut s[..])
-        .map_err(|_| SigmaError::Input("the operating system's generator"))?;
+    getrandom::getrandom(&mut s[..]).map_err(|_| SigmaError::Rng)?;
     Ok(s)
 }
 
@@ -821,18 +836,18 @@ pub struct DepositBytes {
 }
 
 /// A proof's decoding refusal (review F-5: a word `>= r` named apart from a point).
-fn proof_err(c: crate::strict::Check) -> SigmaError {
+pub(crate) fn proof_err(c: crate::strict::Check) -> SigmaError {
     SigmaError::Input(match c {
         crate::strict::Check::Scalar => "proof: a scalar",
         _ => "proof: a point",
     })
 }
 
-fn g1_in(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
+pub(crate) fn g1_in(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
     g1_from_bytes(b).map_err(|_| SigmaError::Input(name))
 }
 
-fn fr_in(b: &[u8; 32], name: &'static str) -> Result<Fr, SigmaError> {
+pub(crate) fn fr_in(b: &[u8; 32], name: &'static str) -> Result<Fr, SigmaError> {
     fr_from_be32(b).ok_or(SigmaError::Input(name))
 }
 
@@ -1768,7 +1783,7 @@ pub struct WithdrawStmtBytes {
 }
 
 /// A point that may be `O` (128 zero bytes): the credit's absent copy `(cWa, dWa)` and its `a3`, `a4` (ZAP-0062 (7)).
-fn g1_or_o(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
+pub(crate) fn g1_or_o(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
     if b.iter().all(|x| *x == 0) {
         return Ok(G1Affine::zero());
     }
@@ -1826,7 +1841,7 @@ impl core::fmt::Debug for WithdrawWitBytes {
 }
 
 impl WithdrawWitBytes {
-    fn parse(&self) -> Result<WithdrawWit, SigmaError> {
+    pub(crate) fn parse(&self) -> Result<WithdrawWit, SigmaError> {
         let mut path = [Fr::zero(); DEPTH];
         let mut asp_path = [Fr::zero(); DEPTH];
         for (o, i) in path.iter_mut().zip(&self.path) {
@@ -1889,6 +1904,39 @@ pub struct LinkBytes {
     pub pok: [u8; 224],
 }
 
+impl LinkBytes {
+    pub(crate) fn of(l: &AuditorLink) -> LinkBytes {
+        LinkBytes {
+            c_a: g1_bytes(&l.c_a),
+            d_a: g1_bytes(&l.d_a),
+            ccp: g1_bytes(&l.ccp),
+            a1: g1_bytes(&l.a1),
+            a2: g1_bytes(&l.a2),
+            a3: g1_bytes(&l.a3),
+            z_l: fr_bytes(&l.z_l),
+            z_t: fr_bytes(&l.z_t),
+            z_r0: fr_bytes(&l.z_r0),
+            z_r1: fr_bytes(&l.z_r1),
+            pok: l.pok.to_bytes(),
+        }
+    }
+    pub(crate) fn parse(&self) -> Result<AuditorLink, SigmaError> {
+        Ok(AuditorLink {
+            c_a: g1_in(&self.c_a, "cA")?,
+            d_a: g1_in(&self.d_a, "dA")?,
+            ccp: g1_in(&self.ccp, "cCp")?,
+            a1: g1_in(&self.a1, "link a1")?,
+            a2: g1_in(&self.a2, "link a2")?,
+            a3: g1_in(&self.a3, "link a3")?,
+            z_l: fr_in(&self.z_l, "zL")?,
+            z_t: fr_in(&self.z_t, "zT")?,
+            z_r0: fr_in(&self.z_r0, "zR0")?,
+            z_r1: fr_in(&self.z_r1, "zR1")?,
+            pok: OpeningPok::from_bytes(&self.pok)?,
+        })
+    }
+}
+
 /// [`WithdrawProof`] in bytes: the public words the contract reads (`w` on the public-amount variants, `wMemo` on the
 /// hidden ones, `aspRoot` with association; the others zero), the statement digest, the proof (ZAP-0070), the credit
 /// with its Σ (hidden) and the auditor link (linked). `fee` and `poolId` are the statement's.
@@ -1934,19 +1982,7 @@ impl WithdrawBytes {
                 z_r1: fr_bytes(&s.z_r1),
                 pok: s.pok.to_bytes(),
             }),
-            link: o.link.as_ref().map(|l| LinkBytes {
-                c_a: g1_bytes(&l.c_a),
-                d_a: g1_bytes(&l.d_a),
-                ccp: g1_bytes(&l.ccp),
-                a1: g1_bytes(&l.a1),
-                a2: g1_bytes(&l.a2),
-                a3: g1_bytes(&l.a3),
-                z_l: fr_bytes(&l.z_l),
-                z_t: fr_bytes(&l.z_t),
-                z_r0: fr_bytes(&l.z_r0),
-                z_r1: fr_bytes(&l.z_r1),
-                pok: l.pok.to_bytes(),
-            }),
+            link: o.link.as_ref().map(LinkBytes::of),
         }
     }
 
@@ -1989,22 +2025,7 @@ impl WithdrawBytes {
             }
             None => None,
         };
-        let link = match &self.link {
-            Some(l) => Some(AuditorLink {
-                c_a: g1_in(&l.c_a, "cA")?,
-                d_a: g1_in(&l.d_a, "dA")?,
-                ccp: g1_in(&l.ccp, "cCp")?,
-                a1: g1_in(&l.a1, "link a1")?,
-                a2: g1_in(&l.a2, "link a2")?,
-                a3: g1_in(&l.a3, "link a3")?,
-                z_l: fr_in(&l.z_l, "zL")?,
-                z_t: fr_in(&l.z_t, "zT")?,
-                z_r0: fr_in(&l.z_r0, "zR0")?,
-                z_r1: fr_in(&l.z_r1, "zR1")?,
-                pok: OpeningPok::from_bytes(&l.pok)?,
-            }),
-            None => None,
-        };
+        let link = self.link.as_ref().map(LinkBytes::parse).transpose()?;
         Ok(WithdrawProof {
             public: WithdrawPublic {
                 root: fr_in(&self.root, "root")?,
@@ -2158,7 +2179,8 @@ fn ragequit_circuit(
 
 /// A ragequit's proof (circuits 16, 17) in bytes by P4's plain prover, its blinding from the operating system (ZAP-0068);
 /// the circuit's assignment wiped after. `Input`: another `circuitId`, a key not pinned to it, public words not seven or
-/// a word `≥ r`, a witness the relation refuses (the prover's own quotient check: no proof leaves).
+/// a word `≥ r`, a witness the relation refuses (the prover's own quotient check: no proof leaves). `Rng`: the
+/// generator failed.
 pub fn prove_ragequit_bytes(
     pk: &ProvingKey,
     id: u8,
@@ -2166,9 +2188,13 @@ pub fn prove_ragequit_bytes(
     wit: &RagequitWitBytes,
 ) -> Result<Vec<u8>, SigmaError> {
     let mut c = ragequit_circuit(pk, id, public, wit)?;
-    let proof = plonk::prove(pk, &c).map_err(|_| SigmaError::Input("the ragequit proof"));
+    let proof = os_seed().and_then(|mut seed| {
+        let (mut rng, _) = rngs(&mut seed)?;
+        plonk::prove_blinded(&mut rng, pk, &c, &[], &[], None)
+            .map_err(|_| SigmaError::Input("the ragequit proof"))
+    });
     plonk::wipe(&mut c, &mut []);
-    Ok(proof?.to_bytes())
+    Ok(proof?.0.to_bytes())
 }
 
 /// Test only: [`prove_ragequit_bytes`] from `seed` (P6; the generator's rows).

@@ -206,6 +206,77 @@ fn payment_kem_record_signed() {
     );
 }
 
+/// ZAP-0074's payment-KEM row, "a Zether UA's Schnorr included": a Zether key signs its own UA's record of either family by
+/// the checked call, verified as the registry checks it, by the command of the facade too. `Argument`, nothing signed: each
+/// shown term changed alone, another UA's key, another seed's key for this UA. The raw `uaSig` command still refuses the
+/// purpose (a digest shows no term).
+#[cfg(feature = "zether")]
+#[test]
+fn zether_key_signs_its_own_payment_kem_record() {
+    use scaas_ua::facade::zether::USE_CONF;
+    use scaas_ua::facade::zether_pool::cmd::{pool_call, PoolHandles};
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let w = wallet("pq_kat");
+    let k = w.zether_key(60, 0, USE_CONF).unwrap();
+    let ua = k.ua();
+    for family in [1, 2] {
+        let pk = w.payment_kem_key(ua, family, 1).unwrap();
+        let ok = |sig: &[u8], version: u64| {
+            check_payment_kem_record(
+                0x0141,
+                &k.y(),
+                &ua,
+                family,
+                version,
+                &pk.kem_pk(),
+                sig,
+                NO_MEMBERS,
+            )
+        };
+        let sig = k.sign_payment_kem_record(&pk, &shown(&pk)).unwrap();
+        assert!(ok(&sig, 1).is_ok(), "family {family}");
+        assert_eq!(ok(&sig, 2).err(), Some(scaas_ua::UAError::Unauthorized));
+        let mut terms = [shown(&pk), shown(&pk), shown(&pk)];
+        terms[0].family = 3 - family;
+        terms[1].version = 2;
+        terms[2].kem_pk_hash[0] ^= 1;
+        for t in &terms {
+            assert_eq!(
+                k.sign_payment_kem_record(&pk, t).err(),
+                Some(Error::Argument),
+                "{t:?}"
+            );
+        }
+        let h = PoolHandles {
+            zether: Some(&k),
+            payment_kem: Some(&pk),
+            ..Default::default()
+        };
+        let t = shown(&pk);
+        let body = serde_json::json!({"shown": {"family": t.family, "version": t.version,
+            "kemPkHash": format!("0x{}", hex::encode(t.kem_pk_hash)), "custodyTerms": false}});
+        let out = pool_call("poolSignPaymentKemRecord", body.to_string().as_bytes(), &h).unwrap();
+        let v: Value = serde_json::from_str(&out).unwrap();
+        assert!(ok(&bytes(&v["signature"]), 1).is_ok(), "the command");
+    }
+    let other = w.payment_kem_key([7; 32], 1, 1).unwrap();
+    assert_eq!(
+        k.sign_payment_kem_record(&other, &shown(&other)).err(),
+        Some(Error::Argument),
+        "another UA's key"
+    );
+    let theirs = wallet("bip39_test").payment_kem_key(ua, 1, 1).unwrap();
+    assert_eq!(
+        k.sign_payment_kem_record(&theirs, &shown(&theirs)).err(),
+        Some(Error::Argument),
+        "another seed's key for the same UA"
+    );
+    let raw = serde_json::json!({"curve": "bls12381", "purpose": "payment-kem",
+        "digest": format!("0x{}", "11".repeat(32))});
+    assert!(k.call("uaSig", raw.to_string().as_bytes()).is_err());
+}
+
 /// `lock()` revokes the payment KEM key's handle: its secret is unreadable after it (`KeyRevoked`).
 #[cfg(feature = "vectors")]
 #[test]

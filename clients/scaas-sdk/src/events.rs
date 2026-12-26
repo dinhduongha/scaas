@@ -48,6 +48,17 @@ pub enum Event {
         chain: String,
         items: Vec<crate::wallet::HistoryItem>,
     },
+    /// A scan at a final block found a change of a received note of the pool of `token` (ZAP-0078): `root` its leaf
+    /// position. Ids and public data alone; none for a hidden set, nor for a delivery that is no note of the account. A
+    /// scan that reads the pool again from its first record repeats the events of what it finds.
+    #[cfg(feature = "zether-anon")]
+    ZetherAnonNoteChanged {
+        account: String,
+        chain: String,
+        token: String,
+        root: u64,
+        change: ZetherAnonNoteChange,
+    },
     /// Another process changed `sdk.state` (R17): its `rev` now.
     StateChanged {
         rev: u64,
@@ -61,6 +72,20 @@ pub enum Event {
     /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
     /// protected open removes it (review A-7, plan W7). No field.
     ProfileKeychainStale,
+}
+
+/// What happened to a received note of a Zether pool.
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum ZetherAnonNoteChange {
+    /// a delivery opened to a note of this account
+    Received,
+    /// its line ended by a ragequit: the depositor's (`CREATOR`), or the cooperative exit
+    Revoked,
+    /// its label left the association set, or every held list of the window
+    Excluded,
 }
 
 /// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final

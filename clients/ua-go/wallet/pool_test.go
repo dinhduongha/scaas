@@ -263,7 +263,7 @@ func TestPoolCommandsAreTheFacadeList(t *testing.T) {
 		}
 	}
 	eq(t, "the list", got, names)
-	eq(t, "count", len(names), 53)
+	eq(t, "count", len(names), 54)
 }
 
 func TestPoolRefusalsAtTheDoor(t *testing.T) {
@@ -892,9 +892,9 @@ func TestPoolCustodyRows(t *testing.T) {
 		var asked obj
 		switch n32(r["role"]) {
 		case 1:
-			asked = obj{"deposit": obj{"digest": r["asked"], "payee": r["payee"]}}
+			asked = obj{"deposit": merge(o(r["record"]), obj{"payee": r["payee"]})}
 		case 2:
-			asked = obj{"kemRecord": obj{"digest": r["asked"]}}
+			asked = obj{"kemRecord": r["record"]}
 		default:
 			var req any
 			for _, q := range o(sc["requests"]) {
@@ -1211,7 +1211,7 @@ func TestPoolStateRead(t *testing.T) {
 			sets++
 		}
 	}
-	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{17, 28, 118, 1061})
+	eq(t, "counts", []any{len(rows(st["histories"])), sets, handles, notes}, []any{19, 30, 126, 1061})
 }
 
 // --- the proving keys (loaded once a process: after TestPoolKeysThroughTheABI) ---
