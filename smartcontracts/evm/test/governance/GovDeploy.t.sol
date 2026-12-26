@@ -676,9 +676,10 @@ contract GovDeployTest is Test {
         // CTR-GOV-0028 (the five admin stubs take `chainUid_`): 19,652 -> 19,743 B; round 3zb + 3zc (the six supply-cap stubs,
         // the holder entries' chain word, CTR-GOV-0028 Change / -30): 19,743 -> 19,988 B; code-format F2 (`bytecode_hash =
         // "none"`, the metadata hash leaves the code): 19,988 -> 19,947 B; bls-multi Task 5 (kind 0x0121 joins SIGNING and
-        // MEMBER, +16 B on every token: the inlined kind-set test): 19,947 -> 19,963 B
-        h.limitCode(19_962);
-        vm.expectRevert(bytes("WrappedToken runtime 19963 B > chain code limit 19962 B (CHAIN_CODE_LIMIT, CTR-GOV-19)"));
+        // MEMBER, +16 B on every token: the inlined kind-set test): 19,947 -> 19,963 B; contract-missing-items (the row
+        // moved down to the measured size, no contract changed): 19,963 -> 19,140 B
+        h.limitCode(19_139);
+        vm.expectRevert(bytes("WrappedToken runtime 19140 B > chain code limit 19139 B (CHAIN_CODE_LIMIT, CTR-GOV-19)"));
         h.requireGas("WrappedToken");
     }
 
