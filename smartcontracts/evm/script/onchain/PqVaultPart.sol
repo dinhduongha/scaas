@@ -119,8 +119,8 @@ abstract contract PqVaultPart is OnchainBase {
             a1,
             address(va),
             abi.encodeCall(IPqVault.initialize, (bytes32(0))),
-            IPqVault.PqVaultInitialized.selector,
-            "PqVault.initialize a second time (PqVaultInitialized)"
+            IPqVault.PqVaultNotFactory.selector,
+            "PqVault.initialize by an account that is not the factory (PqVaultNotFactory)"
         );
     }
 

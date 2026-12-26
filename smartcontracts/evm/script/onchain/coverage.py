@@ -307,6 +307,22 @@ def _records(out, n):
     )
 
 
+def _labelled(out, n, book, own):
+    """Every record of net `n`, its contracts named and the names kept in the file: a local call deploys anew, and the next
+    one's books name other addresses (the GovernanceRouter's is not the same on two chains), so a note over several calls
+    has the names only from the records."""
+    for p in sorted(_records(out, n)):
+        rows = [json.loads(x) for x in open(p)]
+        for r in rows:
+            r["label"] = r.get("label") or book.get(r["to"], "")
+            bk = own.get(r.get("script", ""), book)
+            if "frames" in r:
+                r["frames"] = [[*f[:4], "".join(f[4:]) or bk.get(f[0], "")] for f in r["frames"]]
+        with open(p, "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+        yield from rows
+
+
 def table(a):
     if a.set:  # deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): the set these runs targeted
         sys.path.insert(0, os.path.join(EVM, "script"))
@@ -336,12 +352,11 @@ def table(a):
         for e in c["entries"]:  # recount only the nets asked for; another net's tally stays
             e["runs"] = {k: v for k, v in e.get("runs", {}).items() if k not in a.net}
     for n in a.net:
-        for r in (json.loads(x) for p in sorted(_records(a.out, n)) for x in open(p)):
+        for r in _labelled(a.out, n, books[n], own[n]):
             if r["status"] == 2:
                 continue  # a negative refused as expected: listed in the note, not counted as a call
-            hits = [(r.get("label") or books[n].get(r["to"], ""), r["sel"], "outer", r["status"])]
-            bk = own[n].get(r.get("script", ""), books[n])
-            hits += [(bk.get(t, ""), s, "inner", ok) for t, s, _, ok in r.get("frames", [])]
+            hits = [(r["label"], r["sel"], "outer", r["status"])]
+            hits += [(lb, s, "inner", ok) for _, s, _, ok, lb in r.get("frames", [])]
             for lb, s, how, ok in hits:
                 for e in lab.get(lb, {}).get("entries", []):
                     if e["sel"] == s:

@@ -101,6 +101,13 @@ def note(tmp):
         want(run(args)[0] == 1, "note: a PQZ entry not called without --no-pqz fails")
         rc, out = run([*args, "--no-pqz", "no node"])
         want(rc == 0 and "(0 without a reason)" in out, "note: every entry called or with its reason passes")
+        json.dump({}, open(reasons, "w"))
+        rows = [row | {"label": "", "frames": [["0x02", "00000002", "CALL", 1]], "script": "g"}]
+        open(rec, "w").write(json.dumps(rows[0]) + "\n")
+        for b in ({"0x01": "X", "0x02": "X"}, {"0x03": "X"}):  # the next local call's book: other addresses
+            json.dump(b, open(book, "w"))
+            out = run([*args, "--no-pqz", "no node"])[1]
+        want("(0 without a reason)" in out, "note: a call keeps its names when the next one's book has others")
     finally:
         os.remove(book)
 
