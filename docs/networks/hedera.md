@@ -263,7 +263,7 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 |---|---|---|---|
 | `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | used | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-0009](../node/submit-lanes.md#NODE-LANE-0009)) |
 | `INSUFFICIENT_GAS` in a receipt, `MAX_CHILD_RECORDS_EXCEEDED` | yes | used | `Reverted` (final) — no parameter change makes the next attempt different |
-| `INVALID_ACCOUNT_ID`, `CONSENSUS_GAS_EXHAUSTED` | yes | unused | never `Reverted` (was `Reverted` with the row above, which was wrong: the transaction never ran); built again as the paragraph below says |
+| `INVALID_ACCOUNT_ID`, `CONSENSUS_GAS_EXHAUSTED` | yes | unused | never `Reverted` (was `Reverted` with the row above, which was wrong: the transaction never ran); built again one a pause as `WRONG_NONCE` is, to the job's deadline: the chain's throttle, and an account of the lane or of the relay that is missing |
 | `INVALID_SIGNATURE` | yes | either | the nonce's read decides (the paragraph below); never `Reverted` on the code alone |
 | `WRONG_NONCE` | yes (node fee) | unused | requeue with the committed nonce re-read, one build a pause; never `Reverted` (the paragraph below; was: once, the second time ⇒ `Reverted`) |
 | `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every other relay precheck error (`submit_outcome`) | no | not established as a result at consensus; `INSUFFICIENT_GAS` as a precheck refusal: unused | requeue (free), still bounded by `chain.max_attempts` |
@@ -296,8 +296,11 @@ be its own count, raised at every receipt whatever the result, so the node asks 
 answer only where the head read before and after are within the relay's range of each other; else unread (read at
 relay v0.83.2 and mirror v0.169.1, not run). A code that leaves no receipt (the relay's `-32003`) is no receipt yet
 and ends by the slot's own path ([NET-HED-0008](#NET-HED-0008)), not by this table. Of the codes that leave the
-nonce unused, only one beyond a job's fields, as `WRONG_NONCE` is (the nonce is the node's field), is rebuilt every
-pause. One that a job's fields may force past the simulation counts as the job's until the `solo` run shows
+nonce unused, three are beyond a job's fields and are rebuilt every pause, to the job's deadline, with no second
+failure refused by the node (controller call 2026-12-27): `WRONG_NONCE` (the nonce is the node's field),
+`CONSENSUS_GAS_EXHAUSTED` (the chain's throttle) and `INVALID_ACCOUNT_ID` (the lane's account, or the relay's own, is
+missing; the node warns the operator of it once, naming the lane). Any other that a job's fields may force past the
+simulation counts as the job's until the `solo` run shows
 otherwise: one rebuild, and its second such failure is the node's own refusal, ended after the mark's read
 (NODE-LANE-0026, point 2; review row ALL-11). A relay's refusal of the send keeps the hash the same way.
 
