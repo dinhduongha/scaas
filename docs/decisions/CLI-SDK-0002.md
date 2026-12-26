@@ -26,3 +26,26 @@ including the copy the generated binding glue makes before the Rust body runs.
 Change (2026-12-16, owner: no, status: SPECIFIED; re-review 6, Codex and Opus L6-14). Each field of the receive crosses
 into wasm as a byte-slice parameter the generated glue copies, never as a JS value the Rust code copies inside wasm, so
 the [browser custody rule](../clients/scaas-sdk.md#pool-web-custody)'s check of copies sees every copy into wasm memory.
+
+Change (2026-12-26, controller call; review rows S2-01, S2-02, F3-3 and F3-5 of the Zether L4 round; owner: no, the
+owner may override). The rule's last sentence, on what no error, event, log line or `Debug` output carries, covers
+the hidden values of a confidential payment, named here: a hidden amount (a balance, a leg, a note's value, a
+hidden fee or tax); a payment's reference (`payNo`) and its salt; a note's salt; how many legs of a transfer are
+decoys, and which; what ties a note to its deposit. A value the chain shows is not one: a shield's, an unshield's
+and a public transfer's amount, a ciphertext, a salt once it is posted. A type that holds a hidden value prints
+its name, an enum its variant, and never the field. A `Debug` text that is hashed and never written out (the
+payment body's, under a derived salt) is no output of this rule. Status: BUILT for amounts, references, salts and
+decoy counts in the types of `scaas-sdk`, `ua-rs`, `zether-prover` and the Zether pool crate that hold one
+(`cfb6a5613`, `fb184fc5f`; `a_log_line_holds_no_hidden_value`, `a_log_line_holds_no_hidden_value_of_pqz`,
+`amounts_print_no_value`), UNAUDITED; the tie of a note to its deposit has no test of its own: SPECIFIED.
+
+**Plaintext copies in memory, best effort.** A buffer of the SDK or of `ua-rs` that held a hidden amount, a
+reference or a salt in clear is cleared when it is no longer needed: it is sized before it is filled, so that no
+earlier part is left behind, and zeroed on drop. This is weaker than `SecretBytes` and is no guarantee: an amount
+is no key, the API takes and answers it as a plain string that its caller owns, and a copy made by a JSON tree,
+by a binding's glue, by the allocator or by the compiler is outside it. No test can show that memory was cleared;
+the test is a check of the sources (`a_kept_plaintext_is_in_no_command`: a kept record's plaintext goes to the
+handle as bytes, never through a command's JSON). Status: BUILT for the words a payment's tag is made of, a kept
+record, a taxed payment's record and its confirmation, and the Zether and PQZ request bodies (`6e4a83363`),
+UNAUDITED; SPECIFIED for the copies review row F3-5 names (the debit of the PQZ pool's hidden deposit, the
+answers of the pool's commands, a hex decode that grows its buffer).
