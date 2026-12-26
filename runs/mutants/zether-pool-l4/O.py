@@ -19,7 +19,7 @@ _OQ = "--test confidential_tax "
 TASKS["O"] = [
     ("submit-does-not-compare", [(_OS, "if now.as_ref() != paying.map(|p| &p.seen) {", "if now.is_some() != paying.is_some() {")], sdk_test(_OB + "taxpay_two_prepares_one_payment", POOL), "PreparedStale"),
     ("record-written-over-another", [(_OS, "(now.as_deref() == was).then(|| st.keep_tax(payment, v))", "(now.is_some() || was.is_none()).then(|| st.keep_tax(payment, v))")], sdk_test(_OB + "taxpay_two_prepares_one_payment", POOL), "PreparedStale"),
-    ("row-pruned-without-a-stub", [(_OS, "*held = end.max(*held);", "*held = end.max(*held);\n            payments.remove(name);")], sdk_test(_OB + "taxpay_retry_after_prune", POOL), "left"),
+    ("row-pruned-without-a-stub", [(_OS, "*held = end.max(*held);", "*held = end.max(*held);\n            payments.remove(name);")], sdk_test(_OB + "taxpay_retry_after_prune", POOL), "failed: landed"),
     ("stub-keeps-only-landed-or-not", [(_OS, "\"expired\" => Some(End::Expired),", "\"expired\" => Some(End::Consumed),")], sdk_test(_OB + "taxpay_retry_after_prune", POOL), "PaymentNonceSpent"),
     ("lost-record-is-never-built", [(_OT, "self.rows.iter().filter(|r| r.pays(&self.name))", "self.rows.iter().filter(|r| r.pays(&self.name) && r.imported)")], sdk_test(_OB + "taxpay_lost_record_rows_bind", POOL), "a lost record is said"),
     ("lost-record-is-never-built-from-a-note", [(_OT, "self.rows.iter().filter(|r| r.pays(&self.name))", "self.rows.iter().filter(|r| r.pays(&self.name) && r.imported)")], sdk_test(_OP + "taxpay_lost_record_rows_bind", POOL), "another note"),
