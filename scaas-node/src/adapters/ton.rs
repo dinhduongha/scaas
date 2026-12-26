@@ -1698,8 +1698,9 @@ impl Api {
     }
 
     /// Get-method; numeric results only (`num` entries, `0x…` hex or decimal). An exit code other than 0 is the contract's answer, no
-    /// reading; every status but 200 is a failed read. That TON Center answers a missing getter (11) or an account without code
-    /// (-13) with 200 and the exit code is known from reports of its users (ston-fi/sdk issue 44), unread at the source.
+    /// reading; every status but a 2xx is a failed read, held. TON Center's own handler was not read: that an account without code
+    /// or a missing getter comes back as an exit code (users report -13, ston-fi/sdk issue 44, its cause unconfirmed) and not as
+    /// an error status is an assumption. Were it wrong, such a job would be held, never `dead`.
     pub async fn run_get(
         &self,
         addr: &Addr,
