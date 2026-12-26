@@ -8,3 +8,7 @@ link-credit-epoch-from-link | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 link-above-bound-as-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
 link-caller-bytes-path | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
 8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 23 mutants at commit 4d88d6e08 (name | outcome | test)
+link-above-bound-as-absent | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933513958, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

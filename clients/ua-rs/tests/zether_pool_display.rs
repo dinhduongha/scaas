@@ -7,8 +7,8 @@
 use scaas_ua::facade::zether_pool::typed::{self, PoolDomain};
 use scaas_ua::ua_portable::{MsigMember, MsigStructure, PaymentRequestRecord};
 use scaas_ua::wallet::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, sign_scaas,
-    sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
+    check_exclude, sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request,
+    sign_scaas, sign_scaas_bls_multi, AspRootShown, CustodyRecord, CustodyShown, DepositSignature,
     DepositSigner, Error, ExcludeShown, Expect, KemVersionShown, KeyRef, NativeKey, Network,
     PaymentKemRecord, RecordSigner, RegistrationOptions, RequestShown, SignRequest, Signer, Slot,
     TypedData, UaKey, Wallet, ZetherPoolSpend,
@@ -17,6 +17,8 @@ use scaas_ua::{derive_ua, purpose_tag, ua_message, Domain};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[path = "support/exclusion_msig.rs"]
+mod exclusion_msig;
 #[path = "support/request_counts.rs"]
 mod request_counts;
 
@@ -210,6 +212,17 @@ fn exclusion_row() {
     let key = w.ua_key(0x0108, 0, 0).unwrap();
     let c = Counted::new(&key);
     let (router, chain_id, uid, m, digest) = exclusion();
+    let of = |m: &Value| typed::exclude(&router, chain_id, &uid, m).unwrap();
+    let digest_of = |m: &Value| of(m).signed.unwrap().digest().unwrap();
+    assert_eq!(digest_of(&m), digest, "the vector's digest");
+    // the row's `from` and chain word are fillers: its key's own, and the domain's
+    let m = {
+        let mut m = m;
+        m["from"] = json!(hw(&derive_ua(0x0108, &key.key_data(), false).unwrap()));
+        m["chainUid"] = json!(hw(&uid));
+        m
+    };
+    let digest = digest_of(&m);
     let shown = ExcludeShown {
         label: hexb(&m["label"]).try_into().unwrap(),
         reference: hexb(&m["ref"]).try_into().unwrap(),
@@ -263,10 +276,20 @@ fn exclusion_row() {
         (Some(Error::Argument), 0),
         "exclusion: a fee (fee mode NONE)"
     );
+    for (what, k) in [("another id", "from"), ("another chain", "chainUid")] {
+        let mut x = m.clone();
+        x[k] = json!(hw(&[1; 32]));
+        let s = ExcludeShown {
+            chain_uid: hexb(&x["chainUid"]).try_into().unwrap(),
+            ..shown
+        };
+        let e = (sign(&x, &s).err(), c.count());
+        assert_eq!(e, (Some(Error::Argument), 0), "exclusion: {what}");
+    }
     let s = sign(&m, &shown).expect("exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "exclusion under metatx over the vector digest"
+        "exclusion under metatx over its digest"
     );
     let mut relayed = m.clone();
     relayed["relayer"] = json!("0x00000000000000000000000000000000000000aa");
@@ -274,15 +297,62 @@ fn exclusion_row() {
     let s = sign(&relayed, &shown).expect("relayed exclusion signed");
     assert!(
         verifies(&key, "metatx", &digest, &s.signature),
-        "relayed exclusion over the vector digest"
+        "relayed exclusion over the same digest"
     );
     let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let e = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).err();
+    assert_eq!(e, Some(Error::Argument), "a native key for a UA");
+    let mut m = m;
+    let mut id = [0; 32];
+    id[12..].copy_from_slice(&native_addr(&nat));
+    m["from"] = json!(hw(&id));
+    let digest = digest_of(&m);
     let s = sign_exclude(&nat, &router, chain_id, &uid, &m, &shown).expect("native exclusion");
     assert!(
         scaas_ua::verify::native_ecdsa(&native_addr(&nat), &digest, &s.signature),
         "a native id over the digest itself"
     );
     assert!(s.key_data.is_empty() && s.members.is_empty());
+}
+
+/// The same row signed by the members of an `msig` (CTR-GOV-0038): its checks are [`check_exclude`]'s, which takes no key.
+#[test]
+fn exclusion_by_an_msigs_members() {
+    let (router, chain_id, uid, mut m, _) = exclusion();
+    m["fee"] = json!("0");
+    m["chainUid"] = json!(hw(&uid));
+    let shown = ExcludeShown {
+        label: hexb(&m["label"]).try_into().unwrap(),
+        reference: hexb(&m["ref"]).try_into().unwrap(),
+        chain_uid: hexb(&m["chainUid"]).try_into().unwrap(),
+    };
+    let from = |id: &Word| {
+        let mut m = m.clone();
+        m["from"] = json!(hw(id));
+        m
+    };
+    let check = |m: &Value, s: &ExcludeShown| check_exclude(&router, chain_id, &uid, m, s);
+    let wrong = ExcludeShown {
+        label: [1; 32],
+        ..shown
+    };
+    assert_eq!(check(&m, &wrong).err(), Some(Error::Argument), "the label");
+    exclusion_msig::members_sign(
+        &wallet(),
+        |id| check(&from(id), &shown).unwrap(),
+        |id| Expect::Op {
+            op: "UAZetherPoolExclude".into(),
+            contract: router,
+            chain_id,
+            chain_uid: uid,
+            message: from(id),
+            max_fee: "0".into(),
+            fee_recipient: None,
+            relayer: None,
+            now: 1,
+            max_window: u64::MAX / 2,
+        },
+    );
 }
 
 /// The count of UA-key signatures made (feature `vectors`), else 0: "nothing signed" where a `UaKey` signs itself.

@@ -6,3 +6,7 @@ box-recheck-ignores-leaf-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capp
 box-recheck-ignores-deposit-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_entry_past_the_canonical_end_unmatched
 box-recheck-record-leaf-index-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_entry_rechecked_after_replay
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 16 mutants at commit 4d88d6e08 (name | outcome | test)
+box-key-one-branch-for-all-tiers | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_box_of_another_handle_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933533846, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

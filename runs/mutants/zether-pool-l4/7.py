@@ -96,14 +96,14 @@ TASKS["7"] = [
         "scan-rematches-an-unchanged-nullifier",
         [(_N, 'now.filter(|n| n != nf)', 'now')],
         sdk_test(f"{_NT}::scan_ends_on_a_line_returned_waiting", POOL),
-        'assertion failed: !stuck.is_empty()',
+        'each matched once a scan',
     ),
     (
         # the nullifier a match gains is not compared
         "scan-first-match-only",
         [(_N, 'self.watch(root, now, ordinal + 1);', 'let _ = now;')],
         sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
-        'assertion `left == right` failed',
+        'a line spent twice',
     ),
     (
         # a waiting line's floor ignored
@@ -131,7 +131,7 @@ TASKS["7"] = [
         "scan-spend-ordinal-lost",
         [(_N, '"ordinal", json!(ordinal)', '"ordinal", json!(0)')],
         sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
-        'assertion `left == right` failed',
+        'failed\n  left: String("0x',
     ),
     (
         # a reread drops what it cannot write again
@@ -152,14 +152,14 @@ TASKS["7"] = [
         "scan-rereads-spends-for-a-waiting-line",
         [(_N, '    let mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n', '    let mut mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n    if let (Some(m), Some(st)) = (&mut mark, State::load(on, &of, &stored).await?) {\n        if st.lines.values().any(|l| l.at.is_some()) {\n            m.cursor.spend = 0;\n        }\n    }\n')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
-        'assertion `left == right` failed',
+        'the new spends alone',
     ),
     (
         # the spend pages read from the last ordinal a line holds
         "scan-reads-spends-from-a-kept-ordinal",
         [(_N, '    let mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n', '    let mut mark = from.as_ref().map(Checkpoint::mark).transpose()?;\n    if let (Some(m), Some(st)) = (&mut mark, State::load(on, &of, &stored).await?) {\n        let last = |l: &Line| fld(&l.line, "spends").as_array()?.last()?.get("ordinal")?.as_u64();\n        m.cursor.spend = st.lines.values().filter_map(last).max().unwrap_or(m.cursor.spend);\n    }\n')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
-        'assertion `left == right` failed',
+        'the new spends alone',
     ),
     (
         # kept pages short of the checkpoint used
@@ -187,7 +187,7 @@ TASKS["7"] = [
         "behind-read-discards-the-checkpoint",
         [(_R, 'if at.number < m.number {', 'if false {')],
         sdk_test(f"{_NT}::read_behind_the_checkpoint_changes_nothing", POOL),
-        'a read behind',
+        'said to be behind',
     ),
     (
         # a discarded checkpoint read on from its position
@@ -236,33 +236,33 @@ TASKS["7"] = [
         "notes-full-tier-spendable",
         [(_N, 'Tier::Full => S::Watched,', 'Tier::Full => S::Spendable,')],
         sdk_test(f"{_NT}::full_view_handle_shows_the_lines_watched", POOL),
-        '',
+        '  left: Spendable\n right: Spendable',
     ),
     (
         # an incoming handle shows a received note at its value
         "notes-incoming-as-balance",
         [(_C, '"liveV": if nf.is_null() { json!("unknown") } else { v.clone() },', '"liveV": v.clone(),')],
         sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
-        'assertion `left == right` failed',
+        ' right: (Received, Unknown)',
     ),
     (
         # an incoming handle keeps line records
         "notes-incoming-as-a-line-record",
         [(_N, '            Tier::Incoming => DEPOSIT_RECORD,\n', '')],
         sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
-        'assertion `left == right` failed',
+        ' right: 0\n',
     ),
     (
         # a view handle's scan of another pool or UA taken
         "scan-view-of-another-pool",
         [(_N, 'if of != (ua, chain_uid, token) || r.account.is_some() {', 'if false {')],
         sdk_test(f"{_NT}::view_scan_of_another_pool_or_account_refused", POOL),
-        '',
+        'another UA',
     ),
     (
         # a completed trial that finds no match not counted
         "scan-coverage-skips-nonmatch",
-        [(_N, 'coverage.insert(k.clone(), done.max(p.delivery_count));', 'if st.lines.len() > before.len() {\n                coverage.insert(k.clone(), done.max(p.delivery_count));\n            }')],
+        [(_N, 'coverage.insert(k.clone(), done.max(p.delivery_count));', 'if st.lines.iter().any(|(r, l)| !before.contains_key(r) && fld(&l.line, "outcome").get("received").is_some()) {\n                coverage.insert(k.clone(), done.max(p.delivery_count));\n            }')],
         sdk_test(f"{_NT}::foreign_delivery_reads_as_an_own_one", POOL),
         'own false',
     ),

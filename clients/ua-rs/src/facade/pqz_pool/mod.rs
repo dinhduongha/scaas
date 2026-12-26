@@ -116,7 +116,7 @@ pub use recover::{
     PqzPoolRecoverRead, PqzPoolRecovered, PqzPoolRecoveredLine, PqzPoolSpendWords,
     PqzPoolSpentNote, PqzPoolWaits, POOL_RECOVER_BLOBS_MAX,
 };
-pub use relayed::{sign_envelope, sign_exclude, PqzPoolStep1Ref};
+pub use relayed::{check_exclude, sign_envelope, sign_exclude, PqzPoolStep1Ref};
 #[cfg(feature = "vectors")]
 pub use request::vectors_pqz_pool_published_pieces;
 pub use request::{

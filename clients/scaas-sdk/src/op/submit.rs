@@ -171,7 +171,7 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     Ok((sig_json(p, &s.key_data, &s.signature)?, extra))
 }
 
-/// An `msig` signer (`KeyRef::Msig`): its `UASig{"", "", members}` by `account::msig` under the entry's check, for a `UA*` entry
+/// An `msig` signer (`KeyRef::Msig`): its `UASig{"", "", members}` by `account::msig` under the operation's check, for a `UA*` entry
 /// only (an `msig` has no native or account form, no owner statement).
 #[cfg(feature = "account")]
 async fn sign_msig(
@@ -190,10 +190,10 @@ async fn sign_msig(
     if !ua_form || plan.contains("@bytes") || p.t.owner.is_some() {
         return Err(SdkError::Argument);
     }
+    let check = crate::account::msig::Check::of(sdk, p)?;
     #[cfg(test)]
     sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let s =
-        crate::account::msig::sign_typed(sdk, &p.chain(), ua, slots, &p.t.td, &p.t.expect).await?;
+    let s = crate::account::msig::sign_typed(sdk, &p.chain(), ua, slots, &check).await?;
     serde_json::from_str(&scaas_ua::json::uasig_json(&s)).map_err(|_| SdkError::Internal)
 }
 

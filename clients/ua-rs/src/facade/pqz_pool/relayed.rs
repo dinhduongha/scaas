@@ -23,8 +23,8 @@ use crate::facade::pqz::{
 };
 use crate::ua_portable::UASig;
 use crate::wallet::{
-    confirmed, encode_atom, from_hex, metatx_sig, pqz_auth_typed_data, scaas_typed_data, signer_id,
-    to_hex, Error, Expect, Result, Signer, TypedData,
+    confirmed, encode_atom, from_hex, pqz_auth_typed_data, scaas_typed_data, to_hex,
+    CheckedExclusion, Error, Expect, Result, Signer, TypedData,
 };
 use pqz_ffi::stmt as st;
 use serde_json::{json, Value};
@@ -173,11 +173,9 @@ pub fn sign_envelope(
     by.sign_under("metatx", &signed)
 }
 
-/// The `UASig` of the router's `UAPqzPoolExclude` `message` (every field by name) in the router's domain `(router, chain_id,
-/// chain_uid)` by `key`, a holder of bit 5 `FREEZE` (PQP-0037, CTR-GOV-0034), once `shown` names every field of it: a UA key
-/// under `PURPOSE_METATX`, a native EVM key over the digest itself. `Argument`: an exclusion `from` another id than the key's, a
-/// zero `ref`, a fee (fee mode `NONE`), a chain word that is not the domain's, a value its type refuses; `PolicyRefused`: a term
-/// that differs or is not shown, an unbound relayer or fee recipient. Nothing signed on a refusal.
+/// The `UASig` of the exclusion [`check_exclude`] takes by `key`, a holder of bit 5 `FREEZE` (PQP-0037, CTR-GOV-0034): a UA key
+/// under `PURPOSE_METATX`, a native EVM key over the digest itself. `Argument`: an exclusion `from` another id than the key's.
+/// Nothing signed on a refusal.
 pub fn sign_exclude(
     key: &dyn Signer,
     router: &[u8; 20],
@@ -186,15 +184,25 @@ pub fn sign_exclude(
     message: &Value,
     shown: &Expect,
 ) -> Result<UASig> {
+    check_exclude(router, chain_id, chain_uid, message, shown)?.sign(key)
+}
+
+/// The router's `UAPqzPoolExclude` `message` (every field by name) in the router's domain `(router, chain_id, chain_uid)`, once
+/// `shown` names every field of it: what its holder's key signs ([`sign_exclude`]), or each member of an `msig` holder
+/// ([`CheckedExclusion::sign_slot`]). `Argument`: a zero `ref`, a fee (fee mode `NONE`), a chain word that is not the domain's, a
+/// value its type refuses; `PolicyRefused`: a term that differs or is not shown, an unbound relayer or fee recipient.
+pub fn check_exclude(
+    router: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+    shown: &Expect,
+) -> Result<CheckedExclusion> {
     let td = scaas_typed_data(EXCLUDE, None, router, chain_id, chain_uid, message)?;
     let m = td.message();
-    if word(m, "from")? != signer_id(&key.key_ref())?
-        || word(m, "ref")? == [0; 32]
-        || encode_atom("uint256", m.get("fee"))? != [0; 32]
-        || word(m, "chainUid")? != *chain_uid
-    {
+    if word(m, "ref")? == [0; 32] || encode_atom("uint256", m.get("fee"))? != [0; 32] {
         return Err(Error::Argument);
     }
     let digest = op_confirmed(&td, EXCLUDE, shown)?;
-    metatx_sig(key, &td, &digest)
+    CheckedExclusion::new(td, digest)
 }

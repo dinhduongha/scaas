@@ -39,3 +39,8 @@ dep-hidden-payee-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 dep-hidden-label-source | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden signed_after_proving
 dep-hidden-outgoing-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden shown_terms_changed_by_one_refused
 39 mutants, 39 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 16 mutants at commit 4d88d6e08 (name | outcome | test)
+dep-cosign-single-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit msig_slots_sign_over_the_attestation
+dep-sign-before-proof | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden signed_after_proving
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933498683, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

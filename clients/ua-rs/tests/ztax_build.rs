@@ -85,6 +85,22 @@ fn ztax_builds_the_entry() {
     }
 }
 
+/// Two proofs of one payment: another salt, so other legs, and no point or word of one proof in the other.
+#[test]
+fn ztax_two_proofs_of_one_payment() {
+    let x = world();
+    let (r, p) = (x.read(), payment(&x));
+    let [a, b] = [(); 2].map(|()| x.pay(&r, &p).unwrap());
+    assert!(valid(&a) && valid(&b));
+    let salt = |p| statement(p).header.salt;
+    assert_ne!(salt(&a), salt(&b), "the salts of two payments");
+    let (x, y) = (a.proof(), b.proof());
+    assert_eq!(x.len(), y.len());
+    for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+        assert_ne!(x, y, "part {i} of two proofs of one payment repeated");
+    }
+}
+
 /// ABS-0011: what the header binds of the auditor, and the words the debit is refused by.
 #[test]
 fn ztax_debit_and_binding() {

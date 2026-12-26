@@ -211,19 +211,26 @@ fn record(
     enabled: u64,
     accepted: u64,
 ) {
+    for (call, out) in record_answers(first, now, version, enabled, accepted) {
+        answer(t, registry, call, out);
+    }
+}
+
+/// What a registry answers of that record: `(call prefix, answer)`, for any fake chain.
+pub(crate) fn record_answers(
+    first: &[u8],
+    now: &[u8],
+    version: u64,
+    enabled: u64,
+    accepted: u64,
+) -> Vec<(String, String)> {
     let ua = hex(&scaas_ua::derive_ua(MSIG, first, false).unwrap());
-    let ua = &ua[2..];
+    let view = |sig: &str, out: String| (format!("{}{}", sel(sig), &ua[2..]), out);
     let mut kd = alloy::hex::encode(first);
     while !kd.len().is_multiple_of(64) {
         kd.push('0');
     }
     let reg = format!("0x{}{}{}{kd}", w(0x120), w(0x40), w(first.len() as u64));
-    answer(
-        t,
-        registry,
-        format!("{}{ua}", sel("registrationOf(bytes32)")),
-        reg,
-    );
     let s = MsigStructure::from_key_data(now).unwrap();
     let mut o = format!(
         "0x{}{}{}{}",
@@ -240,25 +247,15 @@ fn record(
             w(u64::from(m.weight))
         );
     }
-    answer(t, registry, format!("{}{ua}", sel("msigOf(bytes32)")), o);
-    answer(
-        t,
-        registry,
-        format!("{}{ua}", sel("msigStateOf(bytes32)")),
-        format!("0x{}{}{}", w(version), w(enabled), w(accepted)),
-    );
-    answer(
-        t,
-        registry,
-        format!("{}{ua}", sel("isRegistered(bytes32)")),
-        format!("0x{}", w(1)),
-    );
-    answer(
-        t,
-        registry,
-        format!("{}{ua}", sel("memberSigHashOf(bytes32,uint256)")),
-        format!("0x{}", "ab".repeat(32)),
-    );
+    let state = format!("0x{}{}{}", w(version), w(enabled), w(accepted));
+    let hash = format!("0x{}", "ab".repeat(32));
+    vec![
+        view("registrationOf(bytes32)", reg),
+        view("msigOf(bytes32)", o),
+        view("msigStateOf(bytes32)", state),
+        view("isRegistered(bytes32)", format!("0x{}", w(1))),
+        view("memberSigHashOf(bytes32,uint256)", hash),
+    ]
 }
 
 fn ua_ref(t: &T, kind: u16, index: u32) -> KeyRef {
@@ -361,7 +358,7 @@ async fn msig_minimal_sets() {
     let sign = |kd: &[u8], slots: Vec<MsigSlot>| {
         let (sdk, ua) = (t.sdk.clone(), scaas_ua::derive_ua(MSIG, kd, false).unwrap());
         let (td, ex) = (&td, &ex);
-        async move { uasig(&sdk, "local", &ua, &slots, td, ex).await }
+        async move { uasig(&sdk, "local", &ua, &slots, &Check::Entry(td, ex)).await }
     };
     let verify = |kd: &[u8], s: &UASig| {
         let ua = scaas_ua::derive_ua(MSIG, kd, false).unwrap();
@@ -610,7 +607,7 @@ async fn update_msig_current() {
     let purpose = scaas_ua::purpose_tag("metatx").unwrap();
     let (op, ex, digest) = cancel(&ua, 9);
     let by_current = [member(&t, 1, MLDSA65, 1), member(&t, 3, FNDSA512, 0)];
-    let s = uasig(&t.sdk, "local", &ua, &by_current, &op, &ex)
+    let s = uasig(&t.sdk, "local", &ua, &by_current, &Check::Entry(&op, &ex))
         .await
         .unwrap();
     let en: [u8; 32] = U256::from(0b1011).to_be_bytes();
@@ -636,11 +633,20 @@ async fn update_msig_current() {
     let td = TypedData::from_json(row["typedData"].to_string().as_bytes()).unwrap();
     let any = Expect::Any(scaas_ua::wallet::AllowAnyTypedData);
     assert_eq!(
-        code(sign_typed(&t.sdk, "local", &hex(&ua), &by_current, &td, &any).await),
+        code(
+            sign_typed(
+                &t.sdk,
+                "local",
+                &hex(&ua),
+                &by_current,
+                &Check::Entry(&td, &any)
+            )
+            .await
+        ),
         "Argument"
     );
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &quorum(), &op, &ex).await),
+        code(uasig(&t.sdk, "local", &ua, &quorum(), &Check::Entry(&op, &ex)).await),
         "MsigSlotInactive",
         "a disabled slot"
     );
@@ -954,7 +960,8 @@ async fn msig_members_apart() {
     );
     let purpose = scaas_ua::purpose_tag("metatx").unwrap();
     let (td, ex, digest) = cancel(&ua, 5);
-    let one = Asked::of(&t.sdk, "local", &ua, &td, &ex).await.unwrap();
+    let check = Check::Entry(&td, &ex);
+    let one = Asked::of(&t.sdk, "local", &ua, &check).await.unwrap();
     // the fndsa512 slot on its own device
     let (vs, _) = views(&t.sdk, "local", &[ua]).await.unwrap();
     let m = slot_sig(
@@ -995,7 +1002,9 @@ async fn msig_members_apart() {
             member: j.clone(),
         },
     ];
-    let s = uasig(&t.sdk, "local", &ua, &slots, &td, &ex).await.unwrap();
+    let s = uasig(&t.sdk, "local", &ua, &slots, &Check::Entry(&td, &ex))
+        .await
+        .unwrap();
     assert_eq!(
         se.n.load(std::sync::atomic::Ordering::SeqCst),
         1,
@@ -1036,7 +1045,7 @@ async fn msig_members_apart() {
         },
     ];
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &wrong, &td, &ex).await),
+        code(uasig(&t.sdk, "local", &ua, &wrong, &Check::Entry(&td, &ex)).await),
         "Argument"
     );
     let twice = vec![
@@ -1050,8 +1059,8 @@ async fn msig_members_apart() {
         },
     ];
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &twice, &td, &ex).await),
-        "Argument"
+        code(uasig(&t.sdk, "local", &ua, &twice, &Check::Entry(&td, &ex)).await),
+        "UAPoP"
     );
     // F1 / T10: a slot from another device over another digest (its own preparation), one naming nothing, one past a
     // bound: each refused before the local device is asked; the bound's edges beside them
@@ -1068,9 +1077,16 @@ async fn msig_members_apart() {
     let at = |w: Vec<MsigSlot>| {
         let t = &t;
         let (td, ex) = (&td, &ex);
-        async move { code(uasig(&t.sdk, "local", &ua, &w, td, ex).await) }
+        async move { code(uasig(&t.sdk, "local", &ua, &w, &Check::Entry(td, ex)).await) }
     };
     assert_eq!(at(with(bound(&[6u8; 32]))).await, "PreparedStale");
+    // a set that cannot stand, the local device's slot in it: twice, alone below the threshold
+    let device = MsigSlot::Member {
+        index: si,
+        key: row.clone(),
+    };
+    assert_eq!(at(vec![device.clone(), device.clone()]).await, "UAPoP");
+    assert_eq!(at(vec![device]).await, "UAPoP");
     // M5: another `ua`, another `purpose` (the same digest): each its own stale case
     let renamed = |k: &str, v: String| {
         let mut x: serde_json::Value = serde_json::from_str(&j).unwrap();
@@ -1114,7 +1130,7 @@ async fn msig_members_apart() {
     record(&t, REGISTRY, &kd, &kd, 0, 0b11, 1 << fi);
     let n = se.n.load(std::sync::atomic::Ordering::SeqCst);
     assert_eq!(
-        code(uasig(&t.sdk, "local", &ua, &slots, &td, &ex).await),
+        code(uasig(&t.sdk, "local", &ua, &slots, &Check::Entry(&td, &ex)).await),
         "MsigSlotInactive"
     );
     assert_eq!(
@@ -1158,7 +1174,7 @@ async fn tax_msig_uses_checked_call() {
         let counted = || se.n.load(std::sync::atomic::Ordering::SeqCst);
         let sign = async |td: &TypedData, ex: &Expect| {
             let before = counted();
-            let r = code(uasig(&t.sdk, "local", &ua, &slots, td, ex).await);
+            let r = code(uasig(&t.sdk, "local", &ua, &slots, &Check::Entry(td, ex)).await);
             (r, counted() - before)
         };
         let ok = ("Ok", 1);

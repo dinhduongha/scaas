@@ -5,3 +5,7 @@ view-request-without-the-check | killed (timeout 600 s) | CARGO_INCREMENTAL=0 ..
 view-export-above-its-tier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_view::tests::view_handle_call_table
 view-request-past-an-unknown-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_view::tests::unknown_version_refuses_a_view_handle
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit c67ca2622 (name | outcome | test)
+view-request-without-the-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_view::tests::unconfirmed_check_issues_nothing
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51965796705, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

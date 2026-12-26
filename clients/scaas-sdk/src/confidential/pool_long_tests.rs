@@ -4,6 +4,7 @@
 use super::*;
 use crate::confidential::pool_read::tests::{fake_chain, note_root};
 use crate::confidential::pool_read::RUN;
+use crate::confidential::pool_receive::tests::code;
 use crate::confidential::words::be;
 
 /// `w` with its byte field `label` holding `v`.
@@ -46,6 +47,14 @@ pub(super) fn lengthen(w: &W1, n: u64, filler: impl Fn(u64) -> u64) {
     put_word(&w.c, &t, &slot("roots[0]"), &note_root(&leaves));
     let c = with_field(counters, "nextIndex", n);
     put_word(&w.c, &t, &slot("nextIndex"), &with_field(c, "rootCount", 1));
+}
+
+/// The count `label` of `w`'s pool one lower.
+fn one_fewer(w: &W1, label: &str) {
+    let (t, at) = (token(w), slot(label));
+    let c = get_word(&w.c, &t, &at);
+    let (n, _) = crate::confidential::pool_deposit::tests::counted(c, label);
+    put_word(&w.c, &t, &at, &with_field(c, label, n - 1));
 }
 
 thread_local! {
@@ -211,20 +220,40 @@ async fn unfinished_read_commits_nothing() {
 }
 
 /// A newer block that does not hold the runs read as its prefix (another leaf below them, fewer leaves, another block at the
-/// height they were read at): the read starts again from position 0 at that block, and shows its notes.
+/// height they were read at; the same leaves, which their root says, and one delivery, spend or deposit fewer, which no root
+/// does): the read starts again from position 0 at that block, and shows its notes.
 #[tokio::test(flavor = "multi_thread")]
 async fn newer_block_of_another_prefix_restarts_the_read() {
     use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
     let want = fresh("import_lines", "full").await;
-    for what in ["another leaf", "shorter", "another block"] {
+    for what in [
+        "another leaf",
+        "shorter",
+        "another block",
+        "a delivery fewer",
+        "a spend fewer",
+        "a deposit fewer",
+    ] {
         let w = long("import_lines", "full", 2 * RUN + 1).await;
         // the other branch's words, taken from a pool of its own
         let other = long("import_lines", "full", 2 * RUN + 1).await;
         match what {
             "shorter" => lengthen(&other, 20, |i| i),
             "another leaf" => lengthen(&other, 2 * RUN + 1, |i| i + u64::from(i == 100)),
+            "a delivery fewer" => one_fewer(&other, "deliveryCount"),
+            "a spend fewer" => one_fewer(&other, "spendCount"),
+            "a deposit fewer" => {
+                let n = positions(&other.c, &token(&other)).len() as u64;
+                let at = slot("depositLabels.length");
+                put_word(&other.c, &token(&other), &at, &be(n - 1));
+            }
             _ => {}
         }
+        // what a read of that branch alone shows
+        let want = match what.ends_with("fewer") {
+            true => other.scan().await.notes,
+            false => want.clone(),
+        };
         let words = other.c.lock().unwrap().storage.clone();
         let undone = Arc::new(AtomicBool::new(false));
         let now = undone.clone();
@@ -516,19 +545,20 @@ async fn bytes_changed_in_an_earlier_run_are_tried_again() {
 /// The control: at a leaf of nobody's beside it, refused.
 #[tokio::test(flavor = "multi_thread")]
 async fn opening_in_a_later_run_is_imported_in_it() {
-    let w = long("import_lines", "unspent", 2 * RUN).await;
-    let mut r = lost(&w, 0);
-    let t = token(&w);
-    let at = |i: u64| keyed("leaves[U]", &be(i));
-    let own = u64::from_str_radix(&r["leafIndex"].as_str().unwrap()[2..], 16).unwrap();
-    put_word(&w.c, &t, &at(RUN + 5), &get_word(&w.c, &t, &at(own)));
-    let leaves: Vec<W> = (0..2 * RUN).map(|i| get_word(&w.c, &t, &at(i))).collect();
-    put_word(&w.c, &t, &slot("roots[0]"), &note_root(&leaves));
-    r["leafIndex"] = json!(crate::text::hex(&(RUN + 6).to_be_bytes()));
-    let e = take(&w, &r).await.unwrap_err();
-    assert!(matches!(e, SdkError::OpeningRefused), "{e:?}");
-    r["leafIndex"] = json!(crate::text::hex(&(RUN + 5).to_be_bytes()));
-    assert_eq!(take(&w, &r).await.unwrap().root, RUN + 5);
+    // each on a wallet of its own: a refused one leaves its scan's checkpoint, and the next read starts behind the leaf
+    for (leaf, want) in [(RUN + 6, "OpeningRefused"), (RUN + 5, "Ok")] {
+        let w = long("import_lines", "unspent", 2 * RUN).await;
+        let mut r = lost(&w, 0);
+        let t = token(&w);
+        let at = |i: u64| keyed("leaves[U]", &be(i));
+        let own = u64::from_str_radix(&r["leafIndex"].as_str().unwrap()[2..], 16).unwrap();
+        put_word(&w.c, &t, &at(RUN + 5), &get_word(&w.c, &t, &at(own)));
+        let leaves: Vec<W> = (0..2 * RUN).map(|i| get_word(&w.c, &t, &at(i))).collect();
+        put_word(&w.c, &t, &slot("roots[0]"), &note_root(&leaves));
+        r["leafIndex"] = json!(crate::text::hex(&leaf.to_be_bytes()));
+        let got = take(&w, &r).await.inspect(|n| assert_eq!(n.root, leaf));
+        assert_eq!(code(got), want, "in the second run");
+    }
 }
 
 /// A note of 7 paid to `w`'s UA under its payment KEM key of `version`, the leaf `leaf` of a [`crowd`]: the leaf, the delivery
@@ -766,6 +796,8 @@ async fn failed_source_is_left_with_all_it_gave() {
     for fails in [true, false] {
         let a = long("import_lines", "full", 2 * RUN + 1).await;
         let b = long("import_lines", "full", 2 * RUN + 1).await;
+        // how often `a` was asked for its final block since it failed
+        let asks = Arc::new(std::sync::Mutex::new(None));
         if fails {
             for code in a.c.lock().unwrap().code.values_mut() {
                 if code.len() == 2 + 2 * 1_695 {
@@ -773,10 +805,31 @@ async fn failed_source_is_left_with_all_it_gave() {
                     code.replace_range(code.len() - 2.., last);
                 }
             }
-            prune_at(&a, RUN + 9, 1, |cc| cc.finalized -= 2);
+            let gone = asks.clone();
+            prune_at(&a, RUN + 9, 1, move |cc| {
+                cc.finalized -= 2;
+                *gone.lock().unwrap() = Some(0);
+            });
+            // asked a second time it serves again: a scan that comes back to it ends, and is told by the count
+            let prev = a.c.lock().unwrap().on_rpc.take();
+            let n = asks.clone();
+            a.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+                let last = r["method"] == "eth_getBlockByNumber" && r["params"][0] == "finalized";
+                let again = n.lock().unwrap().as_mut().is_some_and(|n| {
+                    *n += usize::from(last);
+                    *n > 1
+                });
+                match again {
+                    true => None,
+                    false => prev.as_ref().and_then(|f| f(cc, r)),
+                }
+            }));
         }
         let w = over_nodes(&[&a, &b], scaas_rpc::Policy::Failover).await;
-        assert_eq!(w.scan().await.notes, want, "fails {fails}");
+        let got = w.scan().await.notes;
+        let n = *asks.lock().unwrap();
+        assert_eq!(n, fails.then_some(1), "asks of the failed source");
+        assert_eq!(got, want, "fails {fails}");
         assert_eq!(asked(&b, 0), usize::from(fails));
     }
 }

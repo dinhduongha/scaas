@@ -1866,13 +1866,18 @@ async fn landed(sdk: &Arc<Sdk>, op: &str) {
     let mut last = None;
     for _ in 0..60 {
         let s = sdk.op().state(op.to_string()).await.unwrap();
-        if s.is_terminal() {
-            last = Some(s);
+        let ended = s.is_terminal();
+        last = Some(s);
+        if ended {
             break;
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
-    assert!(matches!(last, Some(OpState::Landed { .. })), "{last:?}");
+    let why = sdk.op().refusal(op.to_string()).await;
+    assert!(
+        matches!(last, Some(OpState::Landed { .. })),
+        "{last:?}: {why:?}"
+    );
 }
 
 /// Plan Task 17 (spec 2026-11-19-bls12381-multi §4, §5.4, §8.4), on anvil with the deploy's registry (0x0121 enabled where
@@ -3250,7 +3255,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         amount: "5000".into(),
         envelope: env(),
     });
-    pool_self_relay(&sdk, &seed, shield.await.unwrap()).await;
+    pool_self_relay(&sdk, &seed, shield.await.unwrap(), 3_000_000).await;
     let roll = conf.prepare_zether_roll_over(ZetherRollOver {
         signer: key0(&seed),
         chain: "anvil".into(),
@@ -3260,7 +3265,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         n: "1".into(),
         envelope: env(),
     });
-    pool_self_relay(&sdk, &seed, roll.await.unwrap()).await;
+    pool_self_relay(&sdk, &seed, roll.await.unwrap(), 3_000_000).await;
     let doors = conf.zether_anon_relayers("anvil".into(), token.clone());
     let p = conf.zether_anon_deposit_hidden(ZetherAnonDepositHidden {
         seed: seed.clone(),
@@ -3412,17 +3417,17 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     }
 }
 
-/// `p`, no pool entry, self-relayed by the seed's EVM key 0 to its landing, at the app's own gas figure.
+/// `p`, no pool entry, self-relayed by the seed's EVM key 0 to its landing, at the app's own gas figure `gas`.
 #[cfg(feature = "zether-anon")]
-async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepared>) {
+async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepared>, gas: u64) {
     let path = SubmitPath::SelfRelay { payer: key0(seed) };
-    let q = sdk.op().quote_with_gas(p.clone(), path, 3_000_000).await;
+    let q = sdk.op().quote_with_gas(p.clone(), path, gas).await;
     let op = sdk.op().submit(p, q.unwrap()).await.unwrap();
     landed(sdk, &op).await;
 }
 
 /// Zether anonymity L4 Task 34, over [`PoolGate`]: on a regulated token under `CHAIN_DERIVED`, whose `FREEZE` holder is an
-/// `msig` UA (the only UA kind that role takes), the holder excludes a deposit's label through the router; the depositor's
+/// `msig` UA (CTR-GOV-0038: any holder may be given the role at level 0), the holder excludes a deposit's label through the router; the depositor's
 /// scan shows the note excluded, and its ragequit lands. UNAUDITED.
 #[cfg(all(feature = "zether-anon", feature = "account"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3560,7 +3565,8 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     let ZetherAnonExclusion::Router(p) = got.await.unwrap() else {
         panic!("a UA has no transaction of its own")
     };
-    pool_self_relay(&sdk, &seed, p).await;
+    // two ed25519 members, each verified in software, over the path's 32 hashes: 5.9 M gas measured
+    pool_self_relay(&sdk, &seed, p, 8_000_000).await;
     let after = conf.zether_anon_scan(scan()).await.unwrap().notes.remove(0);
     assert_eq!(
         (after.label, after.state),

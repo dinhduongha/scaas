@@ -69,6 +69,10 @@ pub(crate) mod issue;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/group_record.rs"]
 pub(crate) mod group_record;
+// an exclusion whose checks are done and who signs it, one for both pool families (CTR-GOV-0034)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/exclusion.rs"]
+pub(crate) mod exclusion;
 // the custody attestation's rule, one for both pool families (pqz-pool L3 controller call 6, Task 9)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/custody_rule.rs"]
@@ -151,14 +155,14 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) use eip712::encode_atom;
 #[cfg(feature = "zether")]
 pub use eip712::pool_statement_typed_data;
 #[cfg(feature = "zether")]
 pub(crate) use eip712::pool_type_string;
 #[cfg(feature = "pqz")]
 pub(crate) use eip712::pqz_verify_request_typed_data;
-#[cfg(feature = "pqz")]
-pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
 #[cfg(feature = "wallet")]
@@ -168,6 +172,10 @@ pub use eip712::{
 };
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
+#[cfg(feature = "pqz")]
+pub(crate) use eip712::{pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use exclusion::CheckedExclusion;
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -210,6 +218,8 @@ pub use pool::vectors_deposit_hidden_row;
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_ragequit_row;
 #[cfg(feature = "zether")]
+pub use pool::{check_exclude, sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
+#[cfg(feature = "zether")]
 pub use pool::{
     cosign_deposit_public, Delivery, DepositShown, DepositSigner, KeptNote, KeptRead, Opened,
     OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery, ZetherPoolSpend,
@@ -219,8 +229,6 @@ pub use pool::{
 };
 #[cfg(feature = "zether")]
 pub use pool::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
-#[cfg(feature = "zether")]
-pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]

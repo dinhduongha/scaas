@@ -12,3 +12,11 @@ rq-native-registry-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped
 rq-creator-nf-from-nk | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit_exit creator_proof_from_an_incoming_key_opening
 rq-generic-route-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes generic_route_refuses_the_pool_structs
 12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 18 mutants at commit 4d88d6e08 (name | outcome | test)
+rqb-product-seeded | survived | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit byte_entry
+1 mutants, 0 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933503809, 1 cell; the test was too weak for this row, not the code wrong.
+# 18 mutants at commit f62fdeecd (name | outcome | test)
+rqb-product-seeded | killed | CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit byte_entry
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51944323700, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

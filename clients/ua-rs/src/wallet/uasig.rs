@@ -53,7 +53,7 @@ pub fn stored_kind(kind: u16) -> bool {
 }
 
 /// The id `r` signs for as itself: a native EVM key's native id, a UA key's derived UA.
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn signer_id(r: &KeyRef) -> Result<[u8; 32]> {
     match r {
         KeyRef::Ua { kind, key_data } => Ok(derive_ua(*kind, key_data, false)?),
