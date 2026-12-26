@@ -34,6 +34,7 @@ use crate::adapter::NoReading;
 use crate::chain::{BlockGas, Chain, SimError};
 use crate::config::ChainCfg;
 use crate::external_pull::Sent;
+use crate::mark::Mark;
 use crate::metatx::{Mtx, UaMtx};
 use crate::submit::Work;
 use crate::typed::{self, Bound};
@@ -397,11 +398,61 @@ pub enum Verdict {
     Dead(String),
 }
 
-/// R80: `mtxNonce(from, batch) > nonce`: the meta-tx's subject nonce is used (by whom: `classify`). `Ok(false)` for a job without
-/// an envelope. An RPC error is `Err`: no conclusion (fail closed).
-pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
-    let Some(m) = &w.meta else { return Ok(false) };
-    chain.nonce_spent(m).await
+/// R80: what says that `w`'s one-shot mark is used, [`Work::marks`]; `None`: unused, or the job has none. An RPC error is `Err`: no
+/// conclusion (fail closed). The one reading for a refusal, a receipt, a tracked nonce, a lease and a deadline.
+pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<Option<String>> {
+    let marks = w.marks();
+    let Some(own) = marks.first() else {
+        return Ok(None);
+    };
+    match chain.mark_used(own).await? {
+        true => Ok(Some(own_used(&marks))),
+        false => inner_used(chain, &marks).await,
+    }
+}
+
+fn own_used(marks: &[Mark]) -> String {
+    let relay = match marks.len() {
+        1 => "",
+        _ => ": this relay cannot land",
+    };
+    format!("unknown: {} says that it is used{relay}", marks[0].view)
+}
+
+/// A relay fee's inner call, the fee's nonce unused: anyone may land that call alone, so the unused fee does not say how the job ended.
+async fn inner_used(chain: &Chain, marks: &[Mark]) -> anyhow::Result<Option<String>> {
+    use anyhow::Context;
+    let Some(m) = marks.get(1) else {
+        return Ok(None);
+    };
+    let used = chain.mark_used(m).await.context("the inner call")?;
+    Ok(used.then(|| {
+        format!(
+            "unknown: the inner call is used ({}), the relay fee's nonce is not: the call may have landed without this fee, and \
+                this relay cannot land",
+            m.view
+        )
+    }))
+}
+
+/// The end of a job whose mark is used: its event names who used a lane's nonce, `used` says it for any other mark.
+pub(crate) fn landed(w: &Work, used: String) -> Verdict {
+    Verdict::Consumed(w.meta.is_none().then_some(used))
+}
+
+/// [`Chain::spent_past`] of `w`. A relay fee's inner call is read after it, at the latest block: past the fee's deadline this relay
+/// cannot land, so that mark needs no pinned one.
+pub async fn spent_past(
+    chain: &Chain,
+    w: &Work,
+    until: Option<Bound>,
+) -> anyhow::Result<(Option<String>, bool)> {
+    let marks = w.marks();
+    let (used, past) = chain.spent_past(marks.first(), until).await?;
+    Ok(match used {
+        true => (Some(own_used(&marks)), past),
+        false => (inner_used(chain, &marks).await?, past),
+    })
 }
 
 /// The registry's `setPaymentKemKey` or `setPaymentRequest` calldata (the round 3 class rule's rows).
@@ -477,15 +528,21 @@ pub(crate) async fn revert_verdict(
     let named = crate::abi::gov_word(&reason, "MetaTxExpired", "validUntil").map(Bound::Time);
     if closed || named.is_some() {
         let until = named.or(w.enforced_until);
-        return match chain.spent_past(w.meta.as_ref(), until).await {
-            Ok((true, _)) => Verdict::Consumed(None),
-            Ok((false, true)) => Verdict::Dead(reason),
-            Ok((false, false)) if closed => Verdict::Dead(window_closed(w.enforced_until)),
-            Ok((false, false)) => {
+        let read = match spent_past(chain, w, until).await {
+            Err(e) => match consumed(chain, w).await {
+                // a used mark is final at any block, also on a node that refuses the pinned read
+                Ok(Some(used)) => return landed(w, used),
+                _ => Err(e),
+            },
+            ok => ok,
+        };
+        return match read {
+            Ok((Some(used), _)) => landed(w, used),
+            Ok((None, true)) => Verdict::Dead(reason),
+            Ok((None, false)) if closed => Verdict::Dead(window_closed(w.enforced_until)),
+            Ok((None, false)) => {
                 Verdict::Requeue(format!("{reason}: the latest block is not past it"))
             }
-            // a spent nonce is final at any block, also on a node that refuses the pinned read
-            Err(_) if matches!(consumed(chain, w).await, Ok(true)) => Verdict::Consumed(None),
             Err(e) if e.is::<NoReading>() => unanswered(e),
             Err(e) => Verdict::Hold(
                 format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
@@ -540,10 +597,10 @@ pub(crate) async fn revert_verdict(
         return Verdict::Consumed(Some("already_invalidated".into()));
     }
     match consumed(chain, w).await {
-        Ok(true) => return Verdict::Consumed(None),
-        Ok(false) => {}
+        Ok(Some(used)) => return landed(w, used),
+        Ok(None) => {}
         Err(e) if e.is::<NoReading>() => return unanswered(e),
-        Err(e) => return Verdict::Requeue(format!("mtxNonce: {e:#}")),
+        Err(e) => return Verdict::Requeue(format!("{}: {e:#}", w.mark_view())),
     }
     // round 3s (spec 2026-11-10-token-lists.md §9, Fable P3-8): the job's own subject off the allow list or on the deny list:
     // refused by name, not waiting as a liftable refusal
@@ -2562,6 +2619,24 @@ fn wrap_order(data: &[u8]) -> bool {
     data.starts_with(&SEL_WRAP_ORDER)
 }
 
+/// The digest under which the contract `at` records an order of struct hash `hash`.
+pub(crate) async fn order_digest(
+    chain: &Chain,
+    at: Address,
+    hash: B256,
+    dex: bool,
+) -> Result<B256, Refusal> {
+    if !dex {
+        return pull_digest(chain, at, hash).await;
+    }
+    let uid = chain
+        .uid()
+        .await
+        .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
+    let name = typed::domain_name("dex").expect("a kind");
+    Ok(typed::salted_digest(name, chain.number, at, uid, hash))
+}
+
 /// The digest of a struct signed for `token`, a contract that the op's `contract` does not name: a service pull's (proposed
 /// NODE-JOB-0025, the `UAMetaTransfer`) or a wrap order's (the underlying). The salted domain's name is read from the token
 /// (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
@@ -3431,7 +3506,7 @@ pub(crate) mod tests {
             for kind in ["token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory", "gov_router", "pqchat", "pqvault", "pqchatstore"] {
                 let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
                     derived_signer: false, derived_side: false };
-                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, entry: true, typed: Some(t) };
+                let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, marks: vec![], entry: true, typed: Some(t) };
                 let e = g.check(&chain, &w).await.unwrap_err();
                 assert!(matches!(&e, Refusal::Policy(r) if r.starts_with("CALL_TARGET_REFUSED")), "{s} on {kind}: {e:?}");
             }
@@ -3485,6 +3560,7 @@ pub(crate) mod tests {
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             };
@@ -3568,6 +3644,7 @@ pub(crate) mod tests {
             envelope_until: 4_000_000_000,
             enforced_until: Some(typed::Bound::Time(4_000_000_000)),
             meta: Some(crate::submit::MetaRef::of_ua(token, &m, None)),
+            marks: vec![],
             entry: false,
             typed: Some(
                 crate::submit::transfer_typed(
@@ -3609,6 +3686,7 @@ pub(crate) mod tests {
             envelope_until: 0,
             enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
+            marks: vec![],
             entry,
             typed: None,
         };
@@ -5835,6 +5913,16 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             fill_digest(&chain, &mut w).await.unwrap();
             let digest = format!("{:#x}", w.digest().unwrap());
             let theirs = d["token"]["digest"].as_str().unwrap();
+            // its record is under the same digest, on the underlying
+            let [m] = &w.marks[..] else {
+                panic!("{:?}", w.marks)
+            };
+            let crate::mark::Ask::Order { hash, dex: false } = m.ask else {
+                panic!("{m:?}")
+            };
+            assert_eq!(serde_json::json!(m.at), at(underlying));
+            let record = order_digest(&chain, m.at, hash, false).await.unwrap();
+            assert_eq!(format!("{record:#x}"), digest, "{kind} over {underlying}");
             match good {
                 true => {
                     assert!(read.is_ok(), "{kind} over {underlying}: {read:?}");
@@ -5849,6 +5937,27 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 }
             }
         }
+    }
+
+    /// A liquidity order's record is under the DEX's own digest of it.
+    #[tokio::test]
+    async fn a_liquidity_order_is_recorded_under_its_dex_digest() {
+        let v = crate::typed::testkit::vectors();
+        let (chain, _) = at_registry_zero(&v).await;
+        let dex = Address::repeat_byte(0xde);
+        let op = crate::typed::testkit::factory_kind_op("dex", "mtxLiquidity", dex);
+        let (w, _) = crate::submit::work_of_op(Some(1), &op, None).unwrap();
+        let p = ISCaaSDex::mtxLiquidityCall::abi_decode(&w.data).unwrap().p;
+        let uid = chain.uid().await.unwrap();
+        let name = typed::domain_name("dex").unwrap();
+        let d = crate::dex::domain(name, chain.number, dex, uid);
+        let crate::mark::Ask::Order { hash, dex: true } = w.marks[0].ask else {
+            panic!("{:?}", w.marks)
+        };
+        assert_eq!(
+            order_digest(&chain, dex, hash, true).await.unwrap(),
+            crate::dex::liquidity_order_hash(&d, &p.order)
+        );
     }
 
     fn chain_uid_of(v: &serde_json::Value) -> Option<B256> {
@@ -6073,6 +6182,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -6827,6 +6937,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -6957,6 +7068,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(typed::Typed {
                     pay_meta_len: 0,
@@ -7332,6 +7444,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         envelope_until: 0,
                         enforced_until: Some(typed::Bound::Time(0)),
                         meta: None,
+                        marks: vec![],
                         entry: true,
                         typed: Some(t),
                     },
@@ -7459,6 +7572,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }
@@ -7618,6 +7732,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             envelope_until: 0,
             enforced_until: Some(typed::Bound::Time(0)),
             meta: None,
+            marks: vec![],
             entry: true,
             typed: Some(typed::Typed {
                 pay_meta_len: 0,
@@ -8351,6 +8466,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 envelope_until: 0,
                 enforced_until: Some(typed::Bound::Time(0)),
                 meta: None,
+                marks: vec![],
                 entry: true,
                 typed: Some(t),
             }

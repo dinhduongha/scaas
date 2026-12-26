@@ -208,16 +208,16 @@ impl ChainAdapter for HederaAdapter {
 
     /// R80: meta-tx ⇒ `mtxNonce(from, batch)` (both structs share the lane); job `call` ⇒ không biết.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some(m) = work_from_job(job, self.inner.fee_recipient)
+        let Some(w) = work_from_job(job, self.inner.fee_recipient)
             .ok()
-            .and_then(|w| w.meta)
+            .filter(|w| !w.marks().is_empty())
         else {
             return Ok(None);
         };
         // scaas-rpc T14b (F3): a verdict rests on endpoint 0 only; any failover answer behind it is unread
         let chain = self.inner.lane(0)?;
         let mark = chain.failover_answers();
-        let spent = chain.nonce_spent(&m).await?;
+        let spent = crate::guard::consumed(chain, &w).await?.is_some();
         if chain.failover_answers() != mark {
             bail!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again");
         }
@@ -248,15 +248,15 @@ impl ChainAdapter for HederaAdapter {
         Ok((t, crate::adapter::UNREAD_S))
     }
 
-    /// The EVM's pinned read (NODE-LANE-0009, submit-lanes.md#expiry-read). A job without a subject nonce, or whose bytes sign no
+    /// The EVM's pinned read (NODE-LANE-0009, submit-lanes.md#expiry-read). A job without a one-shot mark, or whose bytes sign no
     /// deadline: no record tells how a transaction of ours ended.
     async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
         let w = work_from_job(job, self.inner.fee_recipient)?;
         let chain = self.inner.lane(0)?;
-        let (spent, past) = chain.spent_past(w.meta.as_ref(), w.enforced_until).await?;
-        Ok(match (spent, &w.meta, w.enforced_until) {
-            (true, ..) => Expiry::Spent,
-            (_, Some(_), Some(until)) => Expiry::Unspent(until, past),
+        let (spent, past) = crate::guard::spent_past(chain, &w, w.enforced_until).await?;
+        Ok(match (spent, !w.marks().is_empty(), w.enforced_until) {
+            (Some(_), ..) => Expiry::Spent,
+            (_, true, Some(until)) => Expiry::Unspent(until, past),
             (_, _, until) => Expiry::NoRead(
                 until.unwrap_or(Bound::Time(w.valid_until)),
                 past,
@@ -1922,6 +1922,37 @@ mod tests {
         })
         .await;
         assert_eq!(a.op_consumed(&job).await.unwrap(), Some(true), "control");
+    }
+
+    /// A job without an envelope answers by its own mark, here the account's owner nonce, at both reads; a call that names none has no
+    /// read.
+    #[tokio::test]
+    async fn a_hedera_job_answers_by_its_own_mark() {
+        let until = (now() + 600).to_string();
+        let at = format!("{:#x}", Address::repeat_byte(0x70));
+        let z = format!("{:#x}", B256::ZERO);
+        let owner = json!({"id": 7, "kind": "call", "op": {"entry": "mtxExecuteAsOwner", "contract": "account", "token": at,
+            "validUntil": until, "args": {"data": "0x", "nonce": "0", "validUntil": until, "sig": format!("0x{}", "11".repeat(65))}}});
+        let deploy = json!({"id": 7, "kind": "call", "op": {"entry": "deploy", "token": at, "validUntil": until,
+            "args": {"firstKey": {"kind": 0, "x": z, "y": z, "rpIdHash": z, "originHash": z},
+                "guardian": format!("{:#x}", Address::ZERO)}}});
+        for (j, nonce, want) in [
+            (&owner, 1, Some(true)),
+            (&owner, 0, Some(false)),
+            (&deploy, 1, None),
+        ] {
+            let (a, _, _) = adapter(Net {
+                balance: "0x1",
+                mtx_nonce: nonce,
+                ..Default::default()
+            })
+            .await;
+            let j: Job = serde_json::from_value(j.clone()).unwrap();
+            assert_eq!(a.op_consumed(&j).await.unwrap(), want);
+            let read = a.expiry(&j, 0).await.unwrap();
+            assert_eq!(matches!(read, Expiry::Spent), want == Some(true));
+            assert_eq!(matches!(read, Expiry::Unspent(..)), want == Some(false));
+        }
     }
 
     /// F3: the lane sequence is endpoint 0's only. Control: endpoint 0 up answers 7.

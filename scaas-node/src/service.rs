@@ -506,6 +506,7 @@ pub fn op(o: &Map<String, Value>, entry: &str, types: &Types) -> Result<Op> {
         valid_until: t.validUntil.saturating_to(),
         enforced_until: Some(typed::Bound::Time(t.validUntil.saturating_to())),
         gov_target: None,
+        marks: vec![],
     })
 }
 

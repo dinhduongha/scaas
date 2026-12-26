@@ -923,8 +923,8 @@ MUTANTS = [
     m(
         "evm-fill-back-in-the-queue",
         "submit.rs",
-        "                    r if r.is_some()\n                        || tree\n",
-        "                    r if r.is_some()\n                        || true\n                        || tree\n",
+        "                    (r, _)\n                        if r.is_some()\n                            || tree\n",
+        "                    (r, _)\n                        if r.is_some()\n                            || true\n                            || tree\n",
         "submit::tests::an_evm_fill_is_sent_once",
     ),
     m(

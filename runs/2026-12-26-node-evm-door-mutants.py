@@ -172,8 +172,8 @@ MUTANTS = [
     m(
         "lease-without-the-consumption-read",
         "submit.rs",
-        "            }\n            match self.consumed(&w).await {\n                Ok(true) => return self.report_consumed(&w).await,\n",
-        "            }\n            match self.consumed(&w).await {\n                Ok(true) => {}\n",
+        "            }\n            match self.consumed(&w).await {\n                Ok(Some(used)) => return self.report_consumed(&w, used).await,\n",
+        "            }\n            match self.consumed(&w).await {\n                Ok(Some(_)) => {}\n",
         LN + "consumption_is_read_before_the_deadline_and_the_simulation",
     ),
     m(
@@ -186,7 +186,7 @@ MUTANTS = [
     m(
         "policy-refusal-dead-on-a-used-nonce",
         "submit.rs",
-        "            Ok(true) => guard::Verdict::Consumed(None),\n            Ok(false) => guard::Verdict::Dead(reason),\n",
+        "            Ok(Some(used)) => guard::landed(w, used),\n            Ok(None) => guard::Verdict::Dead(reason),\n",
         "            Ok(_) => guard::Verdict::Dead(reason),\n",
         LN + "a_policy_refusal_reads_the_nonce_first",
     ),
@@ -200,7 +200,7 @@ MUTANTS = [
     m(
         "policy-refusal-dead-on-a-failed-read",
         "submit.rs",
-        '            Err(e) => guard::Verdict::Hold(\n                format!("mtxNonce: {e:#}; {reason}"),\n'
+        '            Err(e) => guard::Verdict::Hold(\n                format!("{}: {e:#}; {reason}", w.mark_view()),\n'
         "                now() + guard::UNREAD_WAIT,\n            ),\n",
         "            Err(_) => guard::Verdict::Dead(reason),\n",
         LN + "a_policy_refusal_reads_the_nonce_first",
@@ -208,7 +208,7 @@ MUTANTS = [
     m(
         "policy-refusal-of-a-failed-read-not-held",
         "submit.rs",
-        '            Err(e) => guard::Verdict::Hold(\n                format!("mtxNonce: {e:#}; {reason}"),\n'
+        '            Err(e) => guard::Verdict::Hold(\n                format!("{}: {e:#}; {reason}", w.mark_view()),\n'
         "                now() + guard::UNREAD_WAIT,\n            ),\n",
         '            Err(e) => guard::Verdict::Requeue(format!("mtxNonce: {e:#}; {reason}")),\n',
         LN + "a_policy_refusal_reads_the_nonce_first",
@@ -233,15 +233,15 @@ MUTANTS = [
     m(
         "refused-used-nonce-without-its-digest",
         "submit.rs",
-        "        _ = guard::fill_digest(&self.chain, &mut w).await;\n        let Some(m) = &w.meta else { return };",
-        "        w.job_id = w.job_id;\n        let Some(m) = &w.meta else { return };",
+        "        _ = guard::fill_digest(&self.chain, &mut w).await;\n        let Some(m) = &w.meta else {",
+        "        w.job_id = w.job_id;\n        let Some(m) = &w.meta else {",
         LN + "a_refused_job_whose_nonce_is_used_says_by_what",
     ),
     m(
         "nonce-out-of-gas-read-as-an-outage",
         "chain.rs",
-        "            SimError::Transport(r) if starved(&r) => none(r),\n",
-        "            SimError::Transport(r) if starved(&r) && false => none(r),\n",
+        "            Err(SimError::Transport(r)) if starved(&r) => Ok(Err(r)),\n",
+        "            Err(SimError::Transport(r)) if starved(&r) && false => Ok(Err(r)),\n",
         "chain::tests::a_nonce_view_that_runs_out_of_its_gas_gives_no_reading",
     ),
     m(
@@ -292,6 +292,76 @@ MUTANTS = [
         '    if t.contract == "service" || order {',
         '    if t.contract == "service" || (order && false) {',
         "guard::tests::a_wrap_order_signs_in_the_domain_of_its_underlying",
+    ),
+    m(
+        "relay-fee-without-its-mark",
+        "mark.rs",
+        '        ("mtxRelayFee", _) => call(\n',
+        '        ("mtxRelayFee", _) if false => call(\n',
+        "mark::tests::every_row_has_a_mark_or_a_reason",
+    ),
+    m(
+        "record-one-below-its-mark",
+        "mark.rs",
+        "? > self.above)",
+        "? >= self.above)",
+        LN + "a_refused_job_ends_by_the_record_it_signs",
+    ),
+    m(
+        "inner-call-mark-not-carried",
+        "typed.rs",
+        "            marks.extend(c.meta().as_ref().map(Mark::nonce));\n",
+        "",
+        LN + "a_refused_relay_fee_says_which_nonce_is_used",
+    ),
+    m(
+        "inner-call-mark-not-read-at-the-deadline",
+        "guard.rs",
+        "        false => (inner_used(chain, &marks).await?, past),\n",
+        "        false => (None, past),\n",
+        LN + "an_expired_relay_fee_whose_inner_call_landed_is_consumed",
+    ),
+    m(
+        "used-record-reported-as-a-nonce",
+        "guard.rs",
+        "    Verdict::Consumed(w.meta.is_none().then_some(used))",
+        "    Verdict::Consumed(w.meta.is_none().then_some(used).filter(|_| false))",
+        LN + "a_refused_job_ends_by_the_record_it_signs",
+    ),
+    m(
+        "stuck-job-without-a-lane-not-asked",
+        "submit.rs",
+        "if let Some(w) = s.work.clone().filter(|w| !w.marks().is_empty()) {",
+        "if let Some(w) = s.work.clone().filter(|w| w.meta.is_some()) {",
+        LN + "a_relay_fee_in_flight_ends_by_its_inner_calls_mark",
+    ),
+    m(
+        "tree-set-ended-by-its-records-mark",
+        "submit.rs",
+        '        if tree_entry(&w.data) == Some("commit") {\n            return Ok(None);',
+        '        if tree_entry(&w.data) == Some("none") {\n            return Ok(None);',
+        LN + "a_stuck_piece_of_a_tree_set_is_not_ended_by_the_records_mark",
+    ),
+    m(
+        "dex-order-read-in-a-tokens-domain",
+        "guard.rs",
+        "    if !dex {\n        return pull_digest",
+        "    if !dex || true {\n        return pull_digest",
+        "guard::tests::a_liquidity_order_is_recorded_under_its_dex_digest",
+    ),
+    m(
+        "asp-nonce-of-another-word",
+        "mark.rs",
+        "ASP_WORD: usize = 6;",
+        "ASP_WORD: usize = 7;",
+        "chain::tests::an_asp_roots_nonce_is_of_the_pools_asp",
+    ),
+    m(
+        "hedera-job-without-a-lane-not-asked",
+        "adapters/hedera.rs",
+        "            .filter(|w| !w.marks().is_empty())\n",
+        "            .filter(|w| w.meta.is_some())\n",
+        "adapters::hedera::tests::a_hedera_job_answers_by_its_own_mark",
     ),
     m(
         "paused-chain-leases",

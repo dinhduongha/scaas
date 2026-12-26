@@ -13,9 +13,10 @@ use alloy::transports::TransportError;
 use anyhow::{anyhow, Result};
 use scaas_rpc::evm::EvmPool;
 
-use crate::abi::{decode_revert, IMtxIds, IToken, IUALedger};
+use crate::abi::{decode_revert, IToken, IUALedger};
 use crate::adapter::NoReading;
 use crate::config::ChainCfg;
+use crate::mark::{self, Ask, Mark};
 use crate::submit::MetaRef;
 use crate::typed::Bound;
 
@@ -53,39 +54,18 @@ pub struct Chain {
     final_choice: scaas_rpc::pool::BlockChoice,
 }
 
-/// The view of `m`'s next nonce, by the contract's kind ([`Chain::subject_nonce`]); each returns one `uint256`.
-fn nonce_call(m: &MetaRef) -> (Address, Bytes) {
-    let data = if let Some(target) = m.gov_target.filter(|_| m.from[..12] != [0u8; 12]) {
-        crate::abi::IGovRouterNonce::mtxNonceForCall {
-            target,
-            from: m.from,
-            lane: m.batch,
-        }
-        .abi_encode()
-    } else if m.addr_nonce {
-        IToken::mtxNonceCall {
-            from: Address::from_word(m.from),
-            batch: m.batch,
-        }
-        .abi_encode()
-    } else {
-        IMtxIds::mtxNonceCall {
-            from: m.from,
-            batch: m.batch,
-        }
-        .abi_encode()
-    };
-    (m.token, data.into())
-}
-
-/// The gas of one read of a job's nonce: the contract is the job's own choice, and a view of ours that reads one record of storage
-/// takes under a tenth of it. A contract that needs more gives no reading; it is not an endpoint that does not answer.
+/// The gas of one read of a job's mark: the contract is the job's own choice. Of the views of ours, read in the contracts, the dearest
+/// is the Zether pool's `poolAspRoots`: 31 cold slots, about 65,000 gas; the others read one record. A contract that needs more gives no reading; it is not an endpoint that does not answer.
 const NONCE_GAS: u64 = 1_000_000;
 
 fn starved(answer: &str) -> bool {
     ["out of gas", "gas required exceeds allowance"]
         .iter()
         .any(|t| answer.contains(t))
+}
+
+fn failover_read(view: &str) -> anyhow::Error {
+    anyhow!("FAILOVER_ANSWER: {view} read on a failover endpoint (the first endpoint did not answer); read again")
 }
 
 type At = scaas_rpc::pool::ReadAt<B256>;
@@ -492,52 +472,77 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// The subject's next nonce on its lane (R80), by the contract's kind (ua-mtx-merge plan T14): `mtxNonce(bytes32 id, batch)`
-    /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-0026: an address envelope's `from` padded),
-    /// a contract that refuses it, or an address without code, answers no reading ([`NoReading`]);
-    /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-0033): `mtxNonceFor(target,
-    /// from, batch)`, the map of the registry the router checks it on (a native id has one map, `mtxNonce`).
-    pub async fn subject_nonce(&self, m: &MetaRef) -> Result<U256> {
-        let (to, data) = nonce_call(m);
-        let none = |e: String| NoReading::new(format!("mtxNonce: {e}")).into();
+    /// One bounded read of a contract that the job names: `Err` of the inner result when the contract gives none.
+    async fn record_read(&self, to: Address, data: Bytes) -> Result<Result<Bytes, String>> {
         let tx = TransactionRequest::default()
             .with_to(to)
             .with_input(data)
             .with_gas_limit(NONCE_GAS);
-        let out = self.call_tx(tx).await.map_err(|e| match e {
-            SimError::Revert(r) => none(r),
-            SimError::Transport(r) if starved(&r) => none(r),
-            e => anyhow!("{e}"),
-        })?;
-        U256::abi_decode(&out).map_err(|e| none(e.to_string()))
+        match self.call_tx(tx).await {
+            Ok(out) => Ok(Ok(out)),
+            Err(SimError::Revert(r)) => Ok(Err(r)),
+            Err(SimError::Transport(r)) if starved(&r) => Ok(Err(r)),
+            Err(e) => Err(anyhow!("{e}")),
+        }
     }
 
-    /// R80: `m`'s subject nonce is spent (`mtxNonce > nonce`). Fable recheck 7 R7-1: a "not spent" read while a failover endpoint
+    /// The call that reads `m`; an order's digest and the pool's `aspUA` are read first.
+    async fn mark_call(&self, m: &Mark) -> Result<Bytes> {
+        let none = |e: String| NoReading::new(format!("{}: {e}", m.view));
+        Ok(match &m.ask {
+            Ask::Call(data) => data.clone(),
+            Ask::Order { hash, dex } => {
+                let h = crate::guard::order_digest(self, m.at, *hash, *dex).await;
+                let h = h.map_err(|e| match e {
+                    crate::guard::Refusal::Policy(r) => none(r).into(),
+                    crate::guard::Refusal::Transport(r) if starved(&r) => none(r).into(),
+                    crate::guard::Refusal::Transport(r) => anyhow!("{r}"),
+                })?;
+                IToken::pulledCall { orderHash: h }.abi_encode().into()
+            }
+            Ask::AspNonce { batch } => {
+                let asked = mark::IPqzMarks::poolConfigCall {}.abi_encode();
+                let config = self.record_read(m.at, asked.into()).await?.map_err(none)?;
+                let asp = mark::word_at(&config, mark::ASP_WORD).map_err(none)?;
+                mark::nonce_of(asp.into(), *batch).into()
+            }
+        })
+    }
+
+    /// R80: `m` is used ([`crate::mark`]). A contract that refuses the view, answers something else, needs more than [`NONCE_GAS`], or
+    /// an address without code gives no reading ([`NoReading`]). Fable recheck 7 R7-1: a "not used" read while a failover endpoint
     /// answered is no verdict (it may be a block behind another relayer's landing): `Err`, which every caller treats as unread;
-    /// a "spent" stands (a nonce only grows). No reading there is no verdict either.
-    pub async fn nonce_spent(&self, m: &MetaRef) -> Result<bool> {
-        let mark = self.failover_answers();
-        let spent = self.subject_nonce(m).await.map(|n| n > m.nonce);
-        if !matches!(spent, Ok(true)) && self.failover_answers() != mark {
-            return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
+    /// a "used" stands (a mark is never taken back). No reading there is no verdict either.
+    pub async fn mark_used(&self, m: &Mark) -> Result<bool> {
+        let before = self.failover_answers();
+        let read = async {
+            let data = self.mark_call(m).await?;
+            let out = self.record_read(m.at, data).await?;
+            let used = out.and_then(|out| m.used(&out));
+            used.map_err(|e| NoReading::new(format!("{}: {e}", m.view)).into())
+        };
+        let used = read.await;
+        if !matches!(used, Ok(true)) && self.failover_answers() != before {
+            return Err(failover_read(m.view));
         }
-        spent
+        used
     }
 
     /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
-    /// subject's nonce used, and the block past `until`, the deadline the bytes sign (inclusive: a block at `until` still takes them).
+    /// mark used, and the block past `until`, the deadline the bytes sign (inclusive: a block at `until` still takes them).
     /// One logical read on one endpoint: its latest block named by hash, that block's own timestamp and number and the nonce in its
-    /// state, so unspent and past is final. `m` `None` (a job with no subject nonce): the block alone; with no `until` either,
-    /// nothing is asked. "Not spent" on a failover endpoint's answer stays unread, as [`Chain::nonce_spent`]'s.
-    pub async fn spent_past(
-        &self,
-        m: Option<&MetaRef>,
-        until: Option<Bound>,
-    ) -> Result<(bool, bool)> {
+    /// state, so unspent and past is final. `m` `None` (a job with no mark): the block alone; with no `until` either,
+    /// nothing is asked. "Not spent" on a failover endpoint's answer stays unread, as [`Chain::mark_used`]'s.
+    pub async fn spent_past(&self, m: Option<&Mark>, until: Option<Bound>) -> Result<(bool, bool)> {
         if m.is_none() && until.is_none() {
             return Ok((false, false));
         }
         let (mark, pool) = (self.failover_answers(), &self.pool);
+        let ask = match m {
+            Some(m) => Some((m, self.mark_call(m).await?)),
+            None => None,
+        };
+        let ask = ask.as_ref();
         let (spent, past) = pool
             .read_at_block(
                 scaas_rpc::pool::BlockChoice::Latest,
@@ -546,37 +551,37 @@ impl Chain {
                     let p = pool.endpoint(at.endpoint, at.deadline);
                     let (time, number) = block_head(&p, &at).await?;
                     let past = until.is_some_and(|u| u.past(time, number));
-                    let Some(m) = m else {
+                    let Some((m, data)) = ask else {
                         return Ok((Ok(false), past));
                     };
-                    let (to, data) = nonce_call(m);
                     let out = p
                         .call(
                             TransactionRequest::default()
-                                .with_to(to)
-                                .with_input(data)
+                                .with_to(m.at)
+                                .with_input(data.clone())
                                 .with_gas_limit(NONCE_GAS),
                         )
                         .block(scaas_rpc::evm::pinned(&at))
                         .await;
-                    let next = match out.map_err(|e| classify(&e)) {
-                        Ok(out) => U256::abi_decode(&out).map_err(|e| e.to_string()),
+                    let used = match out.map_err(|e| classify(&e)) {
+                        Ok(out) => m.used(&out),
                         Err(SimError::Revert(r)) => Err(r),
                         Err(SimError::Transport(r)) if starved(&r) => Err(r),
                         Err(SimError::Transport(e)) => return Err(read_failed(&at, &e)),
                     };
-                    Ok((next.map(|n| n > m.nonce), past))
+                    Ok((used, past))
                 },
             )
             .await
             .map_err(|e| anyhow!("{e}"))?
             .value;
+        let view = m.map_or("the block", |m| m.view);
         if spent != Ok(true) && self.failover_answers() != mark {
-            return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
+            return Err(failover_read(view));
         }
         match spent {
             Ok(spent) => Ok((spent, past)),
-            Err(e) => Err(NoReading::new(format!("mtxNonce: {e}")).into()),
+            Err(e) => Err(NoReading::new(format!("{view}: {e}")).into()),
         }
     }
 
@@ -864,6 +869,14 @@ pub(crate) mod tests {
     }
 
     /// A fake RPC answering each request with `f(request)` (a `result` or an `error` member), counting the requests.
+    /// The word that [`Mark::nonce`] compares.
+    async fn next_nonce(c: &Chain, m: &MetaRef) -> U256 {
+        let k = Mark::nonce(m);
+        let data = c.mark_call(&k).await.unwrap();
+        let out = c.record_read(k.at, data).await.unwrap().unwrap();
+        mark::word_at(&out, 0).unwrap()
+    }
+
     pub(crate) async fn fake_rpc(
         f: fn(&Value) -> Value,
     ) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
@@ -1197,18 +1210,20 @@ pub(crate) mod tests {
             "control: the first endpoint's head does"
         );
         assert_eq!(
-            c.subject_nonce(&MetaRef {
-                token: Address::ZERO,
-                from: B256::ZERO,
-                batch: U256::ZERO,
-                nonce: U256::ZERO,
-                digest: None,
-                ua: true,
-                addr_nonce: false,
-                gov_target: None
-            })
-            .await
-            .unwrap(),
+            next_nonce(
+                &c,
+                &MetaRef {
+                    token: Address::ZERO,
+                    from: B256::ZERO,
+                    batch: U256::ZERO,
+                    nonce: U256::ZERO,
+                    digest: None,
+                    ua: true,
+                    addr_nonce: false,
+                    gov_target: None
+                }
+            )
+            .await,
             U256::from(5),
             "the subject nonce view fails over too"
         );
@@ -1243,17 +1258,20 @@ pub(crate) mod tests {
         let (unspent, _) = fake_rpc(at(3)).await;
         let (spent, _) = fake_rpc(at(4)).await;
         assert!(
-            !chain_of(&[&unspent]).nonce_spent(&m).await.unwrap(),
+            !chain_of(&[&unspent])
+                .mark_used(&Mark::nonce(&m))
+                .await
+                .unwrap(),
             "control: the first endpoint's answer"
         );
         let e = chain_of(&["http://127.0.0.1:9", &unspent])
-            .nonce_spent(&m)
+            .mark_used(&Mark::nonce(&m))
             .await
             .unwrap_err();
         assert!(e.to_string().starts_with("FAILOVER_ANSWER"), "{e:#}");
         assert!(
             chain_of(&["http://127.0.0.1:9", &spent])
-                .nonce_spent(&m)
+                .mark_used(&Mark::nonce(&m))
                 .await
                 .unwrap(),
             "spent on a failover endpoint stands"
@@ -1292,10 +1310,69 @@ pub(crate) mod tests {
         let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
         for (url, read) in [(&loops, false), (&down, true)] {
             let c = chain_of(&[url]);
-            let now = c.nonce_spent(&m).await.unwrap_err();
-            let past = c.spent_past(Some(&m), Some(Bound::Time(1))).await;
+            let now = c.mark_used(&Mark::nonce(&m)).await.unwrap_err();
+            let past = c
+                .spent_past(Some(&Mark::nonce(&m)), Some(Bound::Time(1)))
+                .await;
             for e in [now, past.unwrap_err()] {
                 assert_eq!(!e.is::<NoReading>(), read, "{e:#}");
+            }
+        }
+    }
+
+    /// An ASP root's nonce is of the UA that the pool names: `poolConfig()` first, then that UA's nonce. A token without a pool gives no
+    /// reading.
+    #[tokio::test]
+    async fn an_asp_roots_nonce_is_of_the_pools_asp() {
+        alloy::sol! {
+            struct PoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+                bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        }
+        const ASP: B256 = B256::repeat_byte(0xa5);
+        const BATCH: U256 = U256::from_limbs([9, 0, 0, 0]);
+        fn answer(r: &Value, with_pool: bool, next: u64) -> Value {
+            let call = &r["params"][0];
+            let data = call["input"].as_str().or(call["data"].as_str());
+            if r["method"] != "eth_call" {
+                return json!({"result": "0x10"});
+            }
+            let nonce = alloy::hex::encode_prefixed(mark::nonce_of(ASP, BATCH));
+            if data == Some(&nonce) {
+                return json!({"result": format!("0x{next:064x}")});
+            }
+            let config = PoolConfig {
+                mode: 1,
+                hashMatrix: 1,
+                hashKind: 1,
+                ragequitMode: 1,
+                associationMode: 1,
+                aspUA: ASP,
+                auditorLink: true,
+                denominations: vec![5],
+                maxFee: 6,
+            };
+            let config = config.abi_encode();
+            let n = if with_pool { config.len() } else { 32 };
+            json!({"result": alloy::hex::encode_prefixed(&config[..n])})
+        }
+        let m = Mark {
+            at: Address::repeat_byte(0x70),
+            view: "mtxNonce",
+            ask: Ask::AspNonce { batch: BATCH },
+            word: 0,
+            above: U256::from(3),
+        };
+        let rows: [(fn(&Value) -> Value, Option<bool>); 3] = [
+            (|r| answer(r, true, 4), Some(true)),
+            (|r| answer(r, true, 3), Some(false)),
+            (|r| answer(r, false, 4), None),
+        ];
+        for (rpc, want) in rows {
+            let (url, _) = fake_rpc(rpc).await;
+            match (chain_of(&[&url]).mark_used(&m).await, want) {
+                (Ok(got), Some(want)) => assert_eq!(got, want),
+                (Err(e), None) => assert!(e.is::<NoReading>(), "{e:#}"),
+                (read, want) => panic!("{read:?} {want:?}"),
             }
         }
     }
@@ -1354,12 +1431,12 @@ pub(crate) mod tests {
         .await;
         for (m, name) in [(Some(&m), "a nonce"), (None, "a `call` job")] {
             let read = chain_of(&[&at])
-                .spent_past(m, Some(Bound::Time(T)))
+                .spent_past(m.map(Mark::nonce).as_ref(), Some(Bound::Time(T)))
                 .await
                 .unwrap();
             assert_eq!(read, (false, false), "{name}: a head at the deadline");
             let read = chain_of(&[&past])
-                .spent_past(m, Some(Bound::Time(T)))
+                .spent_past(m.map(Mark::nonce).as_ref(), Some(Bound::Time(T)))
                 .await
                 .unwrap();
             assert_eq!(
@@ -1370,7 +1447,10 @@ pub(crate) mod tests {
         }
         let read = |urls: &[&str]| {
             let c = chain_of(urls);
-            async move { c.spent_past(Some(&m), Some(Bound::Time(T))).await }
+            async move {
+                c.spent_past(Some(&Mark::nonce(&m)), Some(Bound::Time(T)))
+                    .await
+            }
         };
         assert_eq!(read(&[&spent]).await.unwrap(), (true, true));
         assert_eq!(
@@ -1455,17 +1535,17 @@ pub(crate) mod tests {
         );
         let t = Some(Address::repeat_byte(0x70));
         assert_eq!(
-            c.subject_nonce(&m(derived, t)).await.unwrap(),
+            next_nonce(&c, &m(derived, t)).await,
             U256::from(7),
             "derived, router op: mtxNonceFor"
         );
         assert_eq!(
-            c.subject_nonce(&m(native, t)).await.unwrap(),
+            next_nonce(&c, &m(native, t)).await,
             U256::from(3),
             "native: mtxNonce"
         );
         assert_eq!(
-            c.subject_nonce(&m(derived, None)).await.unwrap(),
+            next_nonce(&c, &m(derived, None)).await,
             U256::from(3),
             "no router target: mtxNonce"
         );
@@ -1988,7 +2068,7 @@ pub(crate) mod tests {
             .meta
             .unwrap_or_else(|| panic!("{name}: no lane"));
         let (url, seen) = nonce_rpc().await;
-        let n = chain(&url, None).subject_nonce(&m).await.unwrap();
+        let n = next_nonce(&chain(&url, None), &m).await;
         let call = seen.lock().unwrap().pop().unwrap();
         assert!(seen.lock().unwrap().is_empty(), "one read");
         assert_eq!(

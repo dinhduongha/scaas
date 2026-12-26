@@ -17,9 +17,11 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
 use crate::abi::IRelayFeeRouter;
+use crate::mark::{self, Mark};
 use crate::metatx::{
     addr, check_mode, native, uint, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER,
 };
+use crate::submit::MetaRef;
 
 /// The envelope after `from` (`MetaTxLib.Envelope` without it); `E` in a row's fields expands to it.
 const ENV: [&str; 7] = [
@@ -920,7 +922,7 @@ fn type_string(name: &str, fields: &[(String, String)]) -> String {
 }
 
 /// `encodeData` of one value: a nested struct by its hash, an array by the hash of its words, `bytes` by its keccak.
-fn word(ty: &str, v: &Val) -> B256 {
+pub(crate) fn word(ty: &str, v: &Val) -> B256 {
     if let Some(el) = ty
         .strip_suffix("[]")
         .or_else(|| sized(ty).map(|(el, _)| el))
@@ -957,7 +959,11 @@ fn field_type(fields: &[(String, String)], n: &str) -> Option<String> {
 }
 
 /// The value of field `n` among a row's parsed `vals`, a dotted `a.b` as [`field_type`].
-fn field_val(fields: &[(String, String)], vals: &HashMap<String, Val>, n: &str) -> Option<Val> {
+pub(crate) fn field_val(
+    fields: &[(String, String)],
+    vals: &HashMap<String, Val>,
+    n: &str,
+) -> Option<Val> {
     let mut parts = n.split('.');
     let head = parts.next()?;
     let (mut ty, mut v) = (&fields[pos(fields, head)?].0, vals.get(head)?);
@@ -2408,7 +2414,13 @@ impl Typed {
     }
 }
 
-fn salted_digest(name: &str, chain_id: u64, contract: Address, chain_uid: B256, h: B256) -> B256 {
+pub(crate) fn salted_digest(
+    name: &str,
+    chain_id: u64,
+    contract: Address,
+    chain_uid: B256,
+    h: B256,
+) -> B256 {
     let sep = crate::dex::domain(name, chain_id, contract, chain_uid).separator();
     keccak256([&[0x19, 0x01][..], sep.as_slice(), h.as_slice()].concat())
 }
@@ -2487,6 +2499,8 @@ pub struct Op {
     pub enforced_until: Option<Bound>,
     /// A `gov_router` op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is the router's `mtxNonceFor(target, …)`.
     pub gov_target: Option<Address>,
+    /// The one-shot marks of an op without a `lane` ([`crate::mark`]): its own, and a relay fee's inner call's after the fee's.
+    pub marks: Vec<Mark>,
 }
 
 const OP_KEYS: [&str; 10] = [
@@ -2544,6 +2558,22 @@ pub static SERVICE_ROW: LazyLock<Row> = LazyLock::new(|| Row {
 });
 
 impl Op {
+    /// The op's lane, as the node reads its nonce and its event. An op is signed for `domain_of`: its target, or for a service pull
+    /// the pulled token, whose nonce and `UAMetaTransactionExecuted` they are (spec §8).
+    pub fn meta(&self) -> Option<MetaRef> {
+        let (from, batch, nonce) = self.lane?;
+        Some(MetaRef {
+            token: self.typed.domain_of,
+            from,
+            batch,
+            nonce,
+            digest: None,
+            ua: self.row.ua(),
+            addr_nonce: self.typed.contract == "account",
+            gov_target: self.gov_target,
+        })
+    }
+
     /// `op` as job-api.md: the only way a named entry reaches a lane or the gateway. No `service` entry: [`Op::parse_with`].
     pub fn parse(op: &Value, fee_recipient: Option<Address>) -> Result<Self> {
         Self::parse_with(op, fee_recipient, &crate::service::Types::default())
@@ -2870,6 +2900,16 @@ impl Op {
             pqz_verdict,
             pqz_fee,
         };
+        let own = match (lane, row.name) {
+            (Some(_), _) => None,
+            (_, "UAWrapOrder") => a.struct_hash.map(|h| mark::of_wrap_order(domain_of, h)),
+            _ => mark::of_row(row, &a.vals, token),
+        };
+        let mut marks: Vec<Mark> = own.into_iter().collect();
+        if let Some(c) = &inner {
+            marks.extend(c.meta().as_ref().map(Mark::nonce));
+            marks.extend(c.marks.iter().cloned());
+        }
         let gov_target = match contract {
             "gov_router" => a.vals.get("target").and_then(|v| v.as_address()),
             _ => None,
@@ -2883,6 +2923,7 @@ impl Op {
             valid_until,
             enforced_until,
             gov_target,
+            marks,
         })
     }
 }
@@ -3515,6 +3556,10 @@ pub mod testkit {
             *n += 1;
             if let Some(el) = ty.strip_suffix("[]") {
                 return json!([sample(el, n)]);
+            }
+            if let Some((el, len)) = ty.strip_suffix(']').and_then(|t| t.split_once('[')) {
+                let len: usize = len.parse().unwrap();
+                return (0..len).map(|_| sample(el, n)).collect();
             }
             if let Some(f) = nested(ty) {
                 return Value::Object(f.iter().map(|(t, k)| (k.clone(), sample(t, n))).collect());
