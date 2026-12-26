@@ -2605,6 +2605,25 @@ async fn taxpay_lost_record_is_said() {
     );
 }
 
+/// ZTX §6.5: another tax account than the seller's last is said with that payment's record lost: its row names both by their keys.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_last_account_from_the_row() {
+    for lost in [false, true] {
+        let t = T::one().await;
+        t.submit(t.both(&t.pay("a")).await.unwrap()).await;
+        if lost {
+            t.edit(|v| v["tax"] = json!({}));
+        }
+        let warned = async |id| {
+            let v = t.review(&t.pay(id)).await.unwrap();
+            of(&v, "warning.taxAccount")
+        };
+        assert_eq!(warned("b").await, None, "{lost}: the same account");
+        t.all(|c| set_tax_account(c, SELLER, RELAYER));
+        assert_eq!(warned("c").await, Some(hex(&ua(TAX))), "{lost}");
+    }
+}
+
 /// The longest text in `v`.
 pub(in super::super) fn longest(v: &Value) -> usize {
     match v {
@@ -2649,7 +2668,10 @@ async fn taxpay_decided_row_is_small() {
         assert!(longest(&all) <= 128, "{state}: {}", longest(&all));
         assert_eq!((&x.digest, &x.payment), (&live.digest, &live.payment));
         assert_eq!(term(&x, "payId"), term(&live, "payId"));
-        assert!(is_to(&x, &ua(SELLER)) && !is_to(&x, &ua(TAX)));
+        assert_eq!(
+            [payee_of(&x), tax_account_of(&x)],
+            [SELLER, TAX].map(|a| Some(ua(a)))
+        );
         let k = t.kept("a").await.unwrap().unwrap();
         assert_eq!(k.rows(std::slice::from_ref(&x)).len(), 1, "of the record");
     }

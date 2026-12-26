@@ -1089,7 +1089,7 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
 }
 
 /// The tax account of this seed's latest other payment to the same seller on the same token: from whichever of its accounts; from a
-/// note of that pool, by the shelf `notes` or, whoever of the seed owned it, by its row among `rows`.
+/// note of that pool, by the shelf `notes`; and by its row among `rows`, whoever of the seed owned it, its record kept or lost.
 pub(crate) async fn last_account(
     sdk: &Sdk,
     seed: &OpenSeed,
@@ -1139,13 +1139,13 @@ pub(crate) async fn last_account(
         .map(|r| r.read)
         .filter(|r| (&r.chain, r.token, r.payee) == (&now.chain, now.token, now.payee))
         .map(|r| (r.block, r.tax_account));
-    let (token, payee) = (hex(&now.token), hex(&now.payee));
+    let token = hex(&now.token);
     let named = rows.iter().filter_map(|r| {
         let of = r.payment.as_deref().is_some_and(|n| n != own);
         let here = r.chain == now.chain && r.contract.eq_ignore_ascii_case(&token);
-        let to = super::zether_tax::term(r, "payee")?.eq_ignore_ascii_case(&payee);
-        let account = unhex(super::zether_tax::term(r, "taxAccount")?).ok()?;
-        (of && here && to).then_some((r.from_block, account.try_into().ok()?))
+        let to = || super::zether_tax::payee_of(r) == Some(now.payee);
+        let account = || super::zether_tax::tax_account_of(r);
+        (of && here && to()).then(|| Some((r.from_block, account()?)))?
     });
     Ok(kept.chain(named).max_by_key(|r| r.0).map(|r| r.1))
 }

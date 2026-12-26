@@ -427,14 +427,31 @@ pub(super) fn term<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
     at.into_iter().flatten().find_map(|v| v.get(k)?.as_str())
 }
 
-/// Whether `r` pays `payee`: a payment from a note names its UA, one from a balance the key that the UA is the hash of.
-fn is_to(r: &Row, payee: &W) -> bool {
-    if let Some(p) = term(r, "payee") {
-        return p.eq_ignore_ascii_case(&hex(payee));
+/// The UA `r` pays by `leg`: a payment from a note names it by `word`, one from a balance by the key that the UA is the hash of.
+fn receiver(r: &Row, (word, leg): (&str, &str)) -> Option<W> {
+    if let Some(p) = term(r, word) {
+        return w32(p).ok();
     }
-    let y = |k| unhex(r.message.pointer(&format!("/args/net/yTo/{k}"))?.as_str()?).ok();
+    let y = |k| {
+        unhex(
+            r.message
+                .pointer(&format!("/args/{leg}/yTo/{k}"))?
+                .as_str()?,
+        )
+        .ok()
+    };
     let y: Option<Vec<Vec<u8>>> = ["x0", "x1", "y0", "y1"].map(y).into_iter().collect();
-    y.and_then(|y| scaas_ua::derive_ua(ZETHER_KIND, &y.concat(), false).ok()) == Some(*payee)
+    scaas_ua::derive_ua(ZETHER_KIND, &y?.concat(), false).ok()
+}
+
+/// The payee of `r`.
+pub(super) fn payee_of(r: &Row) -> Option<W> {
+    receiver(r, ("payee", "net"))
+}
+
+/// The tax account of `r`.
+pub(super) fn tax_account_of(r: &Row) -> Option<W> {
+    receiver(r, ("taxAccount", "tax"))
 }
 
 /// Whether another payment than `name` of this wallet on `token` has landed or may still under the reference `id`.
@@ -620,7 +637,7 @@ impl Paying<'_> {
             // the caller may have reported it: then the record says so and the row does not
             .filter(|x| match own(x) {
                 true => self.record.stands(),
-                false => x.refusal.is_some() && is_to(x, &r.payee),
+                false => x.refusal.is_some() && payee_of(x) == Some(r.payee),
             })
             .map(|x| match &x.pool {
                 Some(p) => format!("{} until block {}", x.op, p.until),
