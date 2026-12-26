@@ -893,34 +893,58 @@ a_sent_job_is_not_dead_before_the_chain_is_past_its_deadline, a_content_refusal_
 `{algorand,near}::tests::a_sent_job_inside_the_margin_is_not_dead`, each with the control of a job never sent.
 
 <a id="own-refusal"></a>**A job that the node's own policy refuses ends only after its one-shot mark was read**
-(controller calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**: (1) is written for the EVM lane and a
-nonce, commit `24230e10d` on branch `node-sui-epoch`, its fix and test names to come, and the families read already
-for a refused build; the other marks and (2) are not written). (1) On every lane a refusal of a job by the node's own
-policy (the guard, an allow-list, the configuration, a fee rule), before the job's simulation or after it, reads the
-job's mark before it ends the job. **The mark** is the one-shot record of what the subject signed or proved: a nonce,
-an order's record, a nullifier or a link record. Every entry names its mark, or stands on a list with the reason why
-it has none. A relay fee has two, read in this order: the fee's nonce at the fee token, then the inner call's own
-mark. A wrap order's mark is its order record on the underlying (`pulled`: any value but 0 is used); an owner call's
-is the account's nonce on lane 0. An operator's job of many orders, and a call that anyone may repeat, have no mark.
-Used (of a relay fee's two, either one, and the error says which): `consumed`, because the refusal says nothing of an
-operation that has executed; the job's digest is computed before the report, also where the guard refused first, so
-the report says `landed_elsewhere` or `superseded` where the chain shows it. Read and unused: `dead`, the refusal its
-error. No mark: `dead` by the refusal, as before. No reading (the contract answers none, or the read ran out of gas
-within its limit, a fixed 1,000,000): `consumed` with `unknown: <refusal>; mtxNonce: <what came back>; not sent by
-this node`, the read named as its entry names it, the one answer for every job without a reading ([the
+(controller calls 2026-12-26; owner: no, the owner may override; **SPECIFIED** in this tree: (1) is written at commit
+`7f8a09561` on branch `node-sui-epoch`, UNAUDITED, with the tests below, and the tag moves when this text and that
+code are in one tree; the families read already for a refused build; (2) and the three points under "Still to come"
+are not written). (1) On every lane a refusal of a job by the node's own policy (the guard, an allow-list, the
+configuration, a fee rule), before the job's simulation or after it, reads the job's mark before it ends the job.
+**The mark** is the one-shot record of what the subject signed or proved: a nonce, an order's record, a nullifier or a
+link record. Every entry names its mark, or stands on a list with the reason why it has none. A relay fee has two,
+read in this order: the fee's nonce at the fee token, then the inner call's own mark. A wrap order's mark is its order
+record on the underlying (`pulled`: any value but 0 is used); an owner call's is the account's nonce on lane 0. An
+operator's job of many orders, and a call that anyone may repeat, have no mark. Used: `consumed`, because the refusal
+says nothing of an operation that has executed; the job's digest is computed before the report, also where the guard
+refused first, so the report says `landed_elsewhere` or `superseded` where the chain shows it, and else `unknown:
+<view> says that it is used`, `<view>` the name of the view that was read (`mtxNonce`, `the relay fee's mtxNonce`, an
+order's or a nullifier's view by its own name). Of a relay fee's two either one ends the job, and the error says
+which: `unknown: the relay fee's mtxNonce says that it is used: this relay cannot land`, or `unknown: the inner call
+is used (<view>), the relay fee's nonce is not: the call may have landed without this fee, and this relay cannot
+land`. Read and unused: `dead`, the refusal its error. No mark: `dead` by the refusal, as before. No reading (the
+contract answers none, or the read ran out of gas within its limit, a fixed 1,000,000): `consumed` with `unknown:
+<refusal>; <view>: <what came back>; not sent by this node`, the one answer for every job without a reading ([the
 holds](#expiry-hold), second case), and never a hold. A read that failed: the job goes back `queued`, its error
-`mtxNonce: <error>; <refusal>`, and is looked at again 60 s later, with no attempt counted and no end by time; a pull
-source must not count that put-back as an attempt, or it ends a job whose mark nobody read. A job sent before, or
-perhaps sent, keeps the rules [above](#sent-before-refused-build) and [the gate](#settle-sent): nothing here ends one
-of them `dead`, and a refused job of a pull source that does not declare `relay_poll_sent` still ends `consumed`
-([job-api.md](job-api.md#unreadable-in-flight)). (2) A payload that decodes and that this node's configuration refuses
-(a service or a token it does not list, a fee bound to a payee that is no lane of it) is such a refusal, with its own
-name, and not `bad payload`, which stays for bytes that do not decode. The door's own rows read the same way
-([gateway.md](gateway.md#NODE-GW-0011)): a failed read at the lease puts the row back as before, without the 60 s, and
-past the row's deadline `EXPIRY_UNREAD` holds it; a refusal by the guard after the lease reads the mark a second time,
-since the operation may have landed in between, and a failure of that read holds the row 60 s. **For a client:**
-`consumed` says that the mark is used, not by whom. Before it signs the same intent again, a client looks for the
-job's digest on the chain.
+`<view>: <error>; <refusal>`, and is looked at again 60 s later, with no attempt counted and no end by time; a pull
+source must not count that put-back as an attempt, or it ends a job whose mark nobody read. That put-back has no
+hold's name, and `EXPIRY_UNREAD` is not a second name for it: the deadline is looked at first, so a job past its
+deadline whose read fails is under `EXPIRY_UNREAD` alone ([the holds](#expiry-hold)), and one before its deadline is
+the put-back alone. A job sent before, or perhaps sent, keeps the rules [above](#sent-before-refused-build) and [the
+gate](#settle-sent): nothing here ends one of them `dead`, and a refused job of a pull source that does not declare
+`relay_poll_sent` still ends `consumed` ([job-api.md](job-api.md#unreadable-in-flight)). (2) A payload that decodes
+and that this node's configuration refuses (a service or a token it does not list, a fee bound to a payee that is no
+lane of it) is such a refusal, with its own name, and not `bad payload`, which stays for bytes that do not decode. The
+door's own rows read the same way ([gateway.md](gateway.md#NODE-GW-0011)): a failed read at the lease puts the row
+back as before, without the 60 s, and past the row's deadline `EXPIRY_UNREAD` holds it; a refusal by the guard after
+the lease reads the mark a second time, since the operation may have landed in between, and a failure of that read
+holds the row 60 s. **For a client:** `consumed` says that the mark is used, not by whom. Before it signs the same
+intent again, a client looks for the job's digest on the chain. `dead` by a refusal says that this node did not send
+the job and will not, and that the mark was unused when it was read: it does not void what the subject signed, which
+whoever else holds it can still land until its own deadline. A client that signs anew before then signs on the same
+mark, so that at most one of the two lands.
+
+**Tests** (as named at `7f8a09561`): `mark::tests::every_row_has_a_mark_or_a_reason`;
+`submit::tests::{a_refused_job_ends_by_the_record_it_signs, a_refused_relay_fee_says_which_nonce_is_used,
+a_relay_fee_in_flight_ends_by_its_inner_calls_mark, an_expired_relay_fee_whose_inner_call_landed_is_consumed,
+a_refusal_past_the_guard_reads_the_marks, a_stuck_piece_of_a_tree_set_is_not_ended_by_the_records_mark}`;
+`guard::tests::a_liquidity_order_is_recorded_under_its_dex_digest`;
+`adapters::hedera::tests::a_hedera_job_answers_by_its_own_mark`. **Mutants the rule asks for,** each killed by one of
+them: the refusal ending the job before the read; a used mark ending `dead`; an entry with neither a mark nor a
+reason; the fee's nonce read and the inner call's mark not; no reading held instead of `consumed`; a failed read
+counted as an attempt; the door's second read dropped. **Still to come** in the code, each with its own commit and
+names: every view at a contract that a job names gets a gas limit (10,000,000; a mark's 1,000,000), a halt within it
+is the contract's answer, and a read with no answer holds the job 60 s; `superseded` is said only where the contract's
+kind and chain were read and are those the job names, else `unknown`; and the EVM lane comes under the
+`relay_poll_sent` sentence, so that a job of a source that does not declare it is `dead` there only where the end is
+proven past the deadline.
 
 <a id="settle-sent"></a>**Before a claimed job is built, its earlier transactions are asked for** (the gate
 `settle_sent`, before `build`; controller calls 2026-12-26 after the second review of branch `node-generic-lane`;
