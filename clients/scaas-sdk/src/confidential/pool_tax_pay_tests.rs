@@ -935,6 +935,33 @@ async fn zpool_tax_read_trace() {
     assert_eq!(s.now().await.1, before.1);
 }
 
+/// ABS-0009: a payment from a note reads neither the token's list nor the seller's assignment, so one it could not take changes
+/// nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_reads_no_assignment() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let mut modes = s.t.get(&ROOT);
+    modes[31 - 26] = 1;
+    s.t.put(&ROOT, &modes);
+    // the seller's own auditor, its group's, and the auditor's entry, whose key is no key
+    let (seller, listed) = (s.ua(PAYEE), [7; 32]);
+    let own = map_slot(&seller, &add(&ROOT, 21));
+    let group = map_slot(&seller, &add(&ROOT, 22));
+    let entry = map_slot(&listed, &add(&ROOT, 20));
+    s.t.put(&own, &listed);
+    s.t.put(&entry, &be(1));
+    s.t.put(&add(&entry, 1), &be(3));
+    forget(s.c());
+    let v = s.review(&s.ask("a", at)).await;
+    let read = token_slots(s.c(), &s.t.token()).0;
+    for (what, slot) in [("own", own), ("group", group), ("entry", entry)] {
+        assert!(!read.contains(&hex(&slot)), "{what}");
+    }
+    assert_eq!(code(v), "Ok");
+}
+
 /// CTR-UA-0079: as `ztax_unusable_kem_key_is_refused`, from a note.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_unusable_kem_key_is_refused() {
@@ -1734,6 +1761,50 @@ async fn taxpay_reverted_row_binds() {
     }
 }
 
+/// ZPX §6.2 over ZTX-0005: a revert that says no reason makes no read about the seller; the control is a refusal by name.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_bare_revert_reads_nothing() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let r = s.ask("a", s.note(V).await);
+    let op = s.t.d.send(&s.both(&r).await.unwrap()).await;
+    let mut row = state::row(s.sdk(), &op).await.unwrap();
+    row.state = "reverted".into();
+    row.landed = Some((1, hex(&[1; 32])));
+    state::force(s.sdk(), &row).await.unwrap();
+    s.c().lock().unwrap().requests.clear();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.about_seller(), 0, "a bare revert");
+    row.refusal = Some("TaxTermsMismatch()".into());
+    state::force(s.sdk(), &row).await.unwrap();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.reads(), 1, "a refusal by name");
+}
+
+/// ZTX-0005: a relayer's account whose key is not its own is refused by that name where no other gateway takes the payment, and
+/// one without a key stays passed over; where another takes it, the payment goes there.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_relayer_key_mismatch_named() {
+    let s = S::new(2).await;
+    let at = s.note(V).await;
+    s.takes(0, 0, Some(s.ua(FEE)));
+    let ptr = hex(&[0x90 + FEE as u8; 20]);
+    let code_of = |a: u32| hex(&[&[0u8][..], &s.t.of(a).y].concat());
+    let set = |c: String| s.c().lock().unwrap().code.insert(ptr.clone(), c);
+    let ask = |id: &str| ZetherAnonTaxPay {
+        hidden_fee: Some("7".into()),
+        ..s.ask(id, at)
+    };
+    set(code_of(FEE2));
+    assert_eq!(code(s.review(&ask("a")).await), "RECIPIENT_KEY_MISMATCH");
+    set("0x".into());
+    assert_eq!(code(s.review(&ask("b")).await), "SubmitPathNone");
+    set(code_of(FEE2));
+    s.takes(1, 0, Some(s.ua(FEE2)));
+    let v = s.review(&ask("c")).await.unwrap();
+    assert_eq!(of(&v, "gateway"), Some("1".into()));
+}
+
 /// ZTX §6.5: the seller's tax account of this seed's last payment to it is known on either route from either.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_last_account_of_either_route() {
@@ -1885,6 +1956,39 @@ async fn taxpay_failed_transaction_stays_in_flight() {
     assert_eq!(s.t.d.state(&id).await, OpState::InFlight { detail: failed });
     s.land(&p);
     assert!(s.landed(&id).await);
+}
+
+/// ZAP-0060 for a taxed payment: refused before it was sent from an own account it leaves its gateway free; once sent it does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_refused_self_relay_is_built_again() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let at = s.note(V).await;
+    let s = s.over(|c| c.gas = gas(rows())).await;
+    let r = s.ask("a", at);
+    let p = s.both(&r).await.unwrap();
+    let (payer, path) = s.own_account();
+    let op = s.sdk().op();
+    let q = op.quote(p.clone(), path).await.unwrap();
+    let from = crate::op::quote::payer_address(s.sdk(), &payer).unwrap();
+    let link = ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let needs = |n| std::mem::replace(&mut s.c().lock().unwrap().gas, n);
+    let own = needs(q.gas_limit * 2);
+    let id = op.submit_linked(p, q.clone(), link).await.unwrap();
+    for _ in 0..200 {
+        if state::row(s.sdk(), &id).await.unwrap().detail == "SimRefused" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    needs(own);
+    assert_eq!(code(s.both(&r).await), "Ok", "refused before it was sent");
+    op.resend(id, q).await.unwrap();
+    assert_eq!(s.c().lock().unwrap().sent.len(), 1);
+    let word = s.review(&r).await.unwrap().confirm;
+    assert_eq!(code(s.pay(&r, &word).await), "NoFreeRelayer", "sent");
 }
 
 /// OPL-0010, 2 (c): a note that another call spent, which its record shows, frees the payment: another note or the balance pays it.

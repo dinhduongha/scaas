@@ -743,6 +743,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         fact: None,
         verdict: None,
         door: None,
+        posted: vec![],
         pool: None,
         basis: None,
     }
@@ -1501,6 +1502,7 @@ impl Wallet {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: None,
                     basis: None,
                 };

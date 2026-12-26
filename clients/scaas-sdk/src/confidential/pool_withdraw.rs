@@ -356,7 +356,9 @@ impl Group {
             .all(|(r, _, job)| {
                 let none = *job == Job::Unknown || *job == Job::Unasked;
                 let refused = none && r.detail == "GivenUpByEveryNode";
-                let moved = *job == Job::Unknown && r.path == "self";
+                // an own account's: its gateway never got it or has no such job, and its transaction lands no more
+                let without = r.posted.is_empty() || *job == Job::Unknown;
+                let moved = r.path == "self" && without && r.self_relay_over();
                 moved || (refused && attempt(r).is_some_and(|a| !holds(head, &a.roots)))
             })
     }

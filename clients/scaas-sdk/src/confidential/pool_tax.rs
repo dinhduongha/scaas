@@ -126,7 +126,8 @@ fn fee_floor(r: &Read) -> Option<u128> {
 }
 
 /// The gateway the payment is built for and its public fee: the one the caller names, else the first that may take another
-/// attempt. `NoFreeRelayer`: each holds an earlier one; `SubmitPathNone`: none takes this payment, its hidden fee among the reasons.
+/// attempt. `NoFreeRelayer`: each holds an earlier one; `Tax(RecipientKeyMismatch)`: one names a hidden-fee account whose key is
+/// another's; `SubmitPathNone`: none takes this payment, its hidden fee among the reasons.
 fn door(
     all: Vec<TaxDoor>,
     r: &ZetherAnonTaxPay,
@@ -137,19 +138,23 @@ fn door(
     let scale: u128 = read.shield_scale.parse().map_err(|_| SdkError::Argument)?;
     let floor = fee_floor(read).and_then(|f| f.checked_mul(scale));
     let floor = floor.ok_or(SdkError::Argument)?;
-    let mut held = false;
+    let (mut held, mut mismatch) = (false, false);
     for d in all {
         if r.gateway.is_some_and(|g| g != d.gateway) {
             continue;
         }
         // a hidden fee to nobody this gateway names is counted nowhere and paid to a stranger
+        let own = d.hidden.and_then(|u| read.own_key(&u));
         let fee = match (leg, d.hidden) {
             (None, _) => None,
-            (Some(amount), Some(payee)) if read.has_key(&payee) => Some(HiddenFee {
+            (Some(amount), Some(payee)) if own == Some(true) => Some(HiddenFee {
                 payee,
                 amount: amount.into(),
             }),
-            _ => continue,
+            _ => {
+                mismatch |= own == Some(false);
+                continue;
+            }
         };
         let Some(at) = d.at(fee.map_or(0, |_| floor), scale) else {
             continue;
@@ -167,6 +172,7 @@ fn door(
     }
     Err(match held {
         true => SdkError::NoFreeRelayer,
+        false if mismatch => TaxRefusal::RecipientKeyMismatch.into(),
         false => SdkError::SubmitPathNone,
     })
 }

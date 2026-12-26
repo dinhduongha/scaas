@@ -184,6 +184,12 @@ impl Pass {
         (0..n).map(of).collect()
     }
 
+    /// How many status reads its gateways got.
+    fn told(&self) -> usize {
+        let of = |i| self.d.at(i).lock().unwrap().intent_gets.len();
+        (0..self.d.more.len() + 1).map(of).sum()
+    }
+
     fn proofs(&self) -> u32 {
         let n = &self.sdk().proofs;
         n.load(std::sync::atomic::Ordering::SeqCst)
@@ -647,6 +653,9 @@ async fn self_relay_only_on_the_confirmed_link() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         assert_eq!(s.now().await, (before.0, vec![0], 1, 1));
+        // the gateway it was built for never got it, and is not told of it (ZPX §6.1)
+        s.state(&id).await;
+        assert_eq!(s.told(), 0, "a gateway that never got the job");
         // a row its gateway holds, sent by the same account: the same bytes, no proof
         let p = s.prepare(ask(hidden, 31)).await.unwrap();
         let path = SubmitPath::SelfRelay { payer: payer(&s.d) };
@@ -660,6 +669,7 @@ async fn self_relay_only_on_the_confirmed_link() {
         s.nothing(r.await, "ConfirmationMissing", &before, "another")
             .await;
         let link = named(from.to_string());
+        let held = by.clone();
         op.resend_linked(by, q, link, None).await.unwrap();
         for _ in 0..200 {
             if s.d.r.c.lock().unwrap().sent.len() > 1 {
@@ -671,11 +681,72 @@ async fn self_relay_only_on_the_confirmed_link() {
         let proof = p.t.extra["proof"].as_str().unwrap();
         assert!(raw.contains(&proof[2..]), "the stored call's own proof");
         assert_eq!((s.proofs(), s.posts()), (before.0, before.1));
+        s.state(&held).await;
+        assert_eq!(s.told(), 1, "control: it got this one");
         s.land(&one);
         let st = s.state(&id).await;
         assert!(matches!(st.state, OpState::Landed { .. }));
         assert_eq!(st.payout_proven, hidden);
     }
+}
+
+/// ZAP-0060: a gateway is free of an attempt sent from an own account once that transaction cannot land (refused before it was sent,
+/// or final and failed) and the gateway holds no job of it; one that may still land holds its place.
+#[tokio::test(flavor = "multi_thread")]
+async fn self_relay_holds_its_gateway_while_it_may_land() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let (op, c) = (s.sdk().op(), &s.d.r.c);
+    let from = crate::op::quote::payer_address(s.sdk(), &payer(&s.d)).unwrap();
+    let link = || ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let path = || SubmitPath::SelfRelay { payer: payer(&s.d) };
+    let own = c.lock().unwrap().gas;
+    let needs = |n| c.lock().unwrap().gas = n;
+    let row = async |id: &str, detail: &str| {
+        for _ in 0..200 {
+            let r = state::row(s.sdk(), id).await.unwrap();
+            if r.detail == detail {
+                return r;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("no {detail}");
+    };
+    let next = async |id: &str| code(s.next(id).await);
+
+    let p = s.prepare(ask(false, 30)).await.unwrap();
+    let q = op.quote(p.clone(), path()).await.unwrap();
+    needs(q.gas_limit * 2);
+    let id = op.submit_linked(p, q.clone(), link()).await.unwrap();
+    row(&id, "SimRefused").await;
+    needs(own);
+    assert_eq!(next(&id).await, "Ok", "refused before it was sent");
+    op.resend(id.clone(), q.clone()).await.unwrap();
+    assert_eq!(c.lock().unwrap().sent.len(), 1);
+    assert_eq!(next(&id).await, "NoFreeRelayer", "sent");
+    needs(q.gas_limit * 2);
+    op.resend(id.clone(), q).await.unwrap();
+    let r = row(&id, "SimRefused").await;
+    needs(own);
+    assert_eq!(next(&id).await, "NoFreeRelayer", "sent before");
+    c.lock().unwrap().receipts.insert(r.tx_id.unwrap(), false);
+    assert_eq!(next(&id).await, "Ok", "final and failed");
+    assert_eq!((s.told(), s.posts()), (0, vec![0]), "it never got the job");
+
+    // its gateway got it first
+    let p = s.prepare(ask(false, 31)).await.unwrap();
+    let q = op.quote(p.clone(), path()).await.unwrap();
+    let id = s.send(s.sdk(), &p).await;
+    needs(q.gas_limit * 2);
+    let moved = op.resend_linked(id.clone(), q, link(), None);
+    moved.await.unwrap();
+    row(&id, "SimRefused").await;
+    needs(own);
+    s.job(&p, "queued", None);
+    assert_eq!(next(&id).await, "NoFreeRelayer", "its gateway holds it");
+    s.d.g.lock().unwrap().intent = None;
+    assert_eq!(next(&id).await, "Ok", "its gateway has no such job");
 }
 
 /// ZAP-0077's hidden-amount row: the key is held to the recipient's UA here, the recipient named in no read, the credit found

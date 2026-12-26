@@ -947,7 +947,8 @@ pub(crate) fn quoted(
 }
 
 /// The measured `(regular, regular + state)` gas of a key whose unsigned calldata is `len` bytes: the parts of [`quoted`]'s figure
-/// without its margin, for a decision that is no gas limit. `None`: a part without a row; `GasCountUnknown` as [`lookup_by`].
+/// without its margin, for a decision that is no gas limit. `None`: the key has no row; `GasUnquoted`: it has one and the
+/// signer or the transaction has none, so what is measured is no whole figure; `GasCountUnknown` as [`lookup_by`].
 #[cfg(feature = "zether")]
 pub(crate) fn measured(
     chain: &GasRows,
@@ -964,7 +965,13 @@ pub(crate) fn measured(
     let (Some(regular), Some(total), Some(tx)) =
         (part(true)?, part(false)?, tx_gas(chain, opt_in, tables))
     else {
-        return Ok(None);
+        let (entry, kind, _, fresh) = key;
+        let form = self::part(chain, opt_in, tables, |r| {
+            let mut rows = r.base.iter();
+            rows.any(|b| b.key() == (entry, kind, fresh) && b.variant.as_deref() == op.variant)
+                .then_some(())
+        });
+        return form.map_or(Ok(None), |_| Err(SdkError::GasUnquoted));
     };
     let bytes = u64::try_from(len).unwrap_or(u64::MAX);
     let own = bytes

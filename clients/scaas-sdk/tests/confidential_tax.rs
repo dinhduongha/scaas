@@ -864,6 +864,23 @@ async fn taxpay_pqz_live_binds() {
     }
 }
 
+/// PTX-0043's refresh rule names its cases, and a revert that says no reason is none: the payment's review goes on from its record
+/// and asks nothing about the seller. The control: a refusal by a name the rule lists.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_bare_revert_reads_nothing() {
+    let w = one_node().await;
+    let p = pay(&w, w.pay("a")).await.unwrap();
+    sent(&w, p).await;
+    let reads = w.asked::<confTaxClassesCall>();
+    let cf = w.s.confidential();
+    edit(&w, |v| v["ops"][0]["state"] = json!("reverted")).await;
+    let v = cf.pqz_tax_fit(w.pay("a")).await.unwrap();
+    assert!(v.warnings.iter().any(|f| f.name == "warning.live"));
+    assert_eq!(w.asked::<confTaxClassesCall>(), reads);
+    edit(&w, |v| v["ops"][0]["refusal"] = json!("TaxTermsMismatch()")).await;
+    assert_eq!(code(cf.pqz_tax_fit(w.pay("a")).await), "TaxReadUnconfirmed");
+}
+
 /// OPL-0010, 3: a prepare writes nothing: it takes the record its review kept, and with none, or with one of another question, it is
 /// not built. The build joins the record at its submit.
 #[tokio::test(flavor = "multi_thread")]

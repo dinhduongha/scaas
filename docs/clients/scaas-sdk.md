@@ -489,7 +489,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
   that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
-  `TAX_READ_UNVERIFIED`. It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
+  `TAX_READ_UNVERIFIED`; the nodes must agree on the whole of it, the sellers of `read_with` too. A key that is not its account's is
+  `RECIPIENT_KEY_MISMATCH` where the payment credits it; a seller's of `read_with` is `TAX_READ_UNVERIFIED`, which does not say whose.
+  It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
   `sdk.state` (an import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the
   UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
   seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a
@@ -505,18 +507,17 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
   review from a balance looks at those of the balance's own UA). A
   review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
-  which that review writes
-  over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes over the
-  record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with nothing
-  changed, or that no gateway can take
+  which that review writes over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes
+  over the record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with
+  nothing changed, or that no gateway can take
   now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
   (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
-  reports decides nothing by itself, and neither does a reverted transaction, which the review still names. A prepare writes
-  nothing, not even what it sees of an earlier operation: one that landed is `PaymentLanded`, a
-  balance's spent nonce `PaymentNonceSpent`, and an expiry, or a note that another call spent, frees nothing until a review writes
-  it (`LaneCommitted` until then). Of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain
-  decided it, and leaves its name and how it ended; until then a
-  decided one is kept without its proof, ciphertexts and calldata.
+  reports decides nothing by itself, and neither does a reverted transaction, which gives no reason and so asks for no new read;
+  the review still names it. A prepare writes nothing, not even what it sees of an earlier operation: one that landed is
+  `PaymentLanded`, a balance's spent nonce `PaymentNonceSpent`, and an expiry, or a note that another call spent, frees nothing
+  until a review writes it (`LaneCommitted` until then). Of two prepared, the `submit` of the second is `PreparedStale`. A row goes
+  only once the chain decided it, and leaves its name and how it ended; until then a decided one is kept without its proof,
+  ciphertexts and calldata.
   `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
 - **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
   (`other_store_payments`, in the answer of `import_words` and in `ImportReview::warnings`), and the app tells the user: what another
@@ -529,8 +530,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **Whether it fits** is decided in both calls from the block's gas limit and the chain profile's regular cap:
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
-  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; the two saving rows are not
-  measured yet, so every credit counts as a first one.
+  written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
+  the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
+  counts as a first one.
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
@@ -728,7 +730,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
   `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
   `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
-  confirmed choice kept sealed; `Op::revise` the same with another chosen change or payout, kept at its `submit` alone;
+  confirmed choice kept sealed (an attempt sent from an own account holds its gateway until that transaction was refused before
+  it was sent, failed or was replaced); `Op::revise` the same with another chosen change or payout, kept at its `submit` alone;
   `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
   operation, never an attempt.
 - **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the

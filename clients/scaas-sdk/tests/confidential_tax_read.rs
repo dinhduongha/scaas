@@ -395,3 +395,56 @@ async fn tax_read_batch() {
     });
     assert_eq!(code(pay(&w, r).await), UNVERIFIED);
 }
+
+/// PTX-0043's batch: the requests are equal whichever of its sellers is paid, the payment KEM records an envelope asks for included.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_batch_read_hides_the_payee() {
+    let w = one_node().await;
+    let batch = [0, 3, 4];
+    w.all(|c| {
+        for (seller, account) in [(0, 2), (3, 2), (4, 3)] {
+            set_tax_account(c, &ua(seller), &ua(account));
+        }
+        for i in [0, 2, 3, 4] {
+            publish_kem(c, i, 1);
+        }
+    });
+    let cf = w.s.confidential();
+    cf.pqz_tax_fit(w.pay("warm")).await.unwrap();
+    let mut asked = vec![];
+    for paid in batch {
+        let before = log(&w.nodes[0]).len();
+        let mut r = w.pay(&format!("to {paid}"));
+        if let scaas_sdk::confidential::PqzTaxPay::Amounts { payee, .. } = &mut r.pay {
+            *payee = hx(&ua(paid));
+        }
+        r.reference = sealed(PqzTaxSeal::PayeeAndTaxAccount);
+        let others = batch.iter().filter(|a| **a != paid);
+        r.read_with = others.map(|a| hx(&ua(*a))).collect();
+        cf.pqz_tax_fit(r).await.unwrap();
+        let of = |r: &serde_json::Value| (r["method"].clone(), r["params"].clone());
+        asked.push(
+            log(&w.nodes[0])[before..]
+                .iter()
+                .map(of)
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert!(!asked[0].is_empty());
+    assert!(asked.iter().all(|a| *a == asked[0]), "the read tells");
+}
+
+/// PTX-0043: an agreement is over the whole answer, another seller's tax account included; one node that differs is outvoted.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_batch_agreed_whole() {
+    for (liars, want) in [(1, "Ok"), (2, UNVERIFIED)] {
+        let w = world(3, Class::Named, Policy::StrictMajority).await;
+        w.all(|c| set_tax_account(c, &ua(3), &ua(2)));
+        for (c, a) in w.nodes.iter().zip([0, 4]).take(liars) {
+            set_tax_account(c, &ua(3), &ua(a));
+        }
+        let mut r = w.pay("a");
+        r.read_with = vec![hx(&ua(3))];
+        assert_eq!(code(pay(&w, r).await), want, "{liars} differ");
+    }
+}

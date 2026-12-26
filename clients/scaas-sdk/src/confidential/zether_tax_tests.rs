@@ -1766,6 +1766,129 @@ async fn ztax_batch_read_hides_the_payee() {
     }
 }
 
+/// ZTX-0005: an account of the batch without a key, a seller or a seller's tax account, refuses the payment whichever is paid, after
+/// the same requests, and no second node is asked: where the requests stop would name the paid one.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_batch_refused_hides_the_payee() {
+    let batch = [SELLER, RELAYER, RELAYER2];
+    for keyless in [None, Some(SELLER), Some(RELAYER2), Some(LISTED)] {
+        let t = T::over(2, Class::Named, Policy::Failover, vec![]).await;
+        t.all(|c| {
+            register(c, LISTED);
+            for (a, tax) in [(SELLER, TAX), (RELAYER, TAX), (RELAYER2, LISTED)] {
+                set_tax_account(c, a, tax);
+            }
+            for a in [SELLER, RELAYER, RELAYER2, TAX, LISTED] {
+                publish(c, a, &[1], a);
+            }
+        });
+        t.review(&t.pay("warm")).await.unwrap();
+        if let Some(a) = keyless {
+            t.all(|c| put(c, REGISTRY, &map_slot(&ua(a), &be(0)), &[0; 32]));
+        }
+        let mut asked = vec![];
+        for paid in batch {
+            t.forget();
+            let mut r = t.pay(&format!("to {paid}"));
+            r.reference = sealed(ZetherTaxSeal::PayeeAndTaxAccount);
+            r.pay = ZetherTaxPay::Amounts {
+                payee: hex(&ua(paid)),
+                net: "100".into(),
+                tax: "10".into(),
+                class: 1,
+            };
+            let others = batch.iter().filter(|a| **a != paid);
+            r.read_with = others.map(|a| hex(&ua(*a))).collect();
+            let want = keyless.map_or("Ok", |_| UNVERIFIED);
+            let what = format!("{keyless:?} keyless, {paid} paid");
+            assert_eq!(code(t.review(&r).await), want, "{what}");
+            let all = t.nodes.iter().map(|c| {
+                let c = c.lock().unwrap();
+                let one = |r: &String| {
+                    let r: Value = serde_json::from_str(r).unwrap();
+                    json!([r["method"], r["params"]])
+                };
+                c.requests.iter().map(one).collect::<Vec<_>>()
+            });
+            asked.push(all.collect::<Vec<_>>());
+            if keyless.is_some() {
+                assert!(asked[0][1].is_empty(), "{what}: a second node");
+            }
+        }
+        for a in &asked {
+            assert!(
+                !a[0].is_empty() && *a == asked[0],
+                "{keyless:?}: the read tells"
+            );
+        }
+    }
+}
+
+/// ZTX-0005: an agreement is over the whole answer, what it leaves out of the record included: another seller's tax account and its
+/// lines of the auditor list. The control: one node that differs is outvoted.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_batch_agreed_whole() {
+    type Other = fn(&Fake, u32);
+    let others: [Other; 2] = [
+        |c, a| set_tax_account(c, RELAYER, a),
+        |c, a| list_for(c, RELAYER, a, true),
+    ];
+    for (i, other) in others.into_iter().enumerate() {
+        for (liars, want) in [(1, "Ok"), (2, UNVERIFIED)] {
+            let t = T::over(3, Class::Named, Policy::StrictMajority, vec![]).await;
+            t.all(|c| {
+                set_auditor(c, 1, AUDITOR, true);
+                set_tax_account(c, RELAYER, TAX);
+            });
+            for (c, a) in t.nodes.iter().zip([SELLER, RELAYER2]).take(liars) {
+                other(c, a);
+            }
+            let mut r = t.pay("a");
+            r.read_with = vec![hex(&ua(RELAYER))];
+            assert_eq!(code(t.review(&r).await), want, "{i}, {liars} differ");
+        }
+    }
+}
+
+/// ZTX-0005: a key that is not the one its UA is the hash of is refused by its own name, before anything is kept, and one that is
+/// not there by the read's; the same of a relayer's account that a retry adds.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_recipient_key_mismatch_named() {
+    const MISMATCH: &str = "RECIPIENT_KEY_MISMATCH";
+    let other = |t: &T, a: u32| {
+        t.all(|c| {
+            let code = [&[0u8][..], &who(LISTED).1].concat();
+            let ptr = [0x90 + a as u8; 20];
+            c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+        })
+    };
+    let none = |t: &T, a: u32| t.all(|c| put(c, REGISTRY, &map_slot(&ua(a), &be(0)), &[0; 32]));
+    for a in [SELLER, TAX, RELAYER] {
+        for (mismatch, want) in [(true, MISMATCH), (false, UNVERIFIED)] {
+            let t = T::one().await;
+            match mismatch {
+                true => other(&t, a),
+                false => none(&t, a),
+            }
+            let mut r = t.pay("a");
+            r.hidden_fee = fee(RELAYER, "5");
+            assert_eq!(code(t.review(&r).await), want, "account {a}");
+            if a != RELAYER {
+                let kept = t.kept("a").await.unwrap();
+                assert!(kept.is_none(), "account {a}: nothing kept");
+            }
+        }
+    }
+    let t = T::one().await;
+    let mut r = t.pay("a");
+    t.review(&r).await.unwrap();
+    other(&t, RELAYER);
+    r.hidden_fee = fee(RELAYER, "5");
+    assert_eq!(code(t.review(&r).await), MISMATCH, "added at a retry");
+    t.all(|c| register(c, RELAYER));
+    t.review(&r).await.unwrap();
+}
+
 fn terms_of(rate: u32) -> TaxTerms {
     terms(rate, 0, rate, 0)
 }
@@ -2056,6 +2179,37 @@ async fn ztax_fit_payment_at_the_boundary() {
     block(&t, 11_500_000);
     let f = limits(t.review(&r).await.unwrap_err());
     assert_eq!(f.fits, [TaxFitOffer::WithoutEnvelope]);
+}
+
+/// ZTX-0030: a chain whose table has the payment's form but not another part of it says nothing of the fit: refused by name before
+/// the proof. Without the form's row nothing is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_fit_missing_part_named() {
+    type Edit = fn(&mut GasRows);
+    let edits: [(&str, Edit, &str); 4] = [
+        ("whole", |_| (), "Ok"),
+        ("the signer's", |g| g.verify.clear(), "GasUnquoted"),
+        (
+            "the transaction's",
+            |g| g.base.retain(|b| b.entry != "transaction"),
+            "GasUnquoted",
+        ),
+        ("the form's", |g| g.base.retain(|b| b.entry != ENTRY), "Ok"),
+    ];
+    for (what, edit, want) in edits {
+        let t = T::over(1, Class::Named, Policy::Failover, fit_rows()).await;
+        let mut p = t.chain_profile.clone();
+        edit(&mut p.gas);
+        let s = open(p, MemoryStore::new()).await;
+        let import = ImportWords {
+            label: "main".into(),
+            words: sec(REPO),
+            vault_passphrase: sec(PASS),
+        };
+        let seed = s.vault().import_words(import).await.unwrap().id;
+        let t = T { s, seed, ..t };
+        assert_eq!(code(t.review(&t.pay("a")).await), want, "{what}");
+    }
 }
 
 /// OPL-0010, 3: of two builds of one id, prepared before either was sent, one is sent: from this process or another on the same
@@ -2389,6 +2543,22 @@ async fn taxpay_reverted_row_binds() {
         assert_eq!(code(t.both(&r).await), want, "{then}");
         assert_eq!(state::row(&t.s, &op).await.unwrap().state, end);
     }
+}
+
+/// ZTX-0005's refresh rule names its cases, and a revert that says no reason is none: the review after it asks nothing about the
+/// seller. The control: a refusal by a name the rule lists makes the one new read.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_bare_revert_reads_nothing() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    let op = t.submit(t.both(&r).await.unwrap()).await;
+    t.ended_long_ago(&op, "reverted").await;
+    t.forget();
+    t.review(&r).await.unwrap();
+    assert_eq!((t.about(SELLER), t.about(TAX)), (0, 0), "a bare revert");
+    t.refused(&op, "TaxTermsMismatch()").await;
+    t.review(&r).await.unwrap();
+    assert_eq!(t.asked::<confTaxClassesCall>(), 1, "a refusal by name");
 }
 
 /// OPL-0010, 7: what an import brings of a payment, its rows and its stubs without a record: one that landed is made, one that may

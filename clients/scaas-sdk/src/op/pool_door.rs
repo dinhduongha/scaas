@@ -521,10 +521,11 @@ fn client(sdk: &Sdk, chain: &str) -> Result<NodeClient, SdkError> {
     Ok(NodeClient::new(list.ok_or(SdkError::SubmitPathNone)?)?)
 }
 
-/// One send of the pool row `row`: the same body to the gateways it goes to, under the id the SDK computed (`row.digest`).
+/// One send of the pool row `row`: the same body to the gateways it goes to, under the id the SDK computed (`row.digest`). The
+/// row names them before the post, so one that stops after it is still asked. An error of that write posts nothing.
 pub(crate) async fn post(
     sdk: &Sdk,
-    row: &Row,
+    row: &mut Row,
     e: PoolEntry,
     chain_id: u64,
 ) -> Result<SubmitOutcome, SdkError> {
@@ -533,6 +534,16 @@ pub(crate) async fn post(
         .into_iter()
         .map(|i| i as usize)
         .collect();
+    let list = sdk.chain(&row.chain)?.gateways.clone();
+    let at = list.as_ref().map_or(&[][..], |l| l.endpoints());
+    let named = to.iter().filter_map(|i| Some(at.get(*i)?.source_id()));
+    let new: Vec<String> = named.filter(|s| !row.posted.contains(s)).collect();
+    if !new.is_empty() {
+        row.posted.extend(new);
+        if !super::state::put(sdk, row).await? {
+            return Err(SdkError::Argument); // it ended meanwhile
+        }
+    }
     Ok(client(sdk, &row.chain)?
         .submit_pool_op(chain_id, &row.op_json, &row.digest, &to)
         .await?)
@@ -548,28 +559,25 @@ pub(crate) enum Job {
     Is(IntentStatus),
 }
 
-/// What each gateway of the pool row `row` reports of its job (ZAP-0091): a hint to show beside the operation's state. It
-/// writes no row and ends nothing, `dead` and `POOL_REPROVE` included. A fee-0 row's are the gateways that list the entry
-/// now, which may not be the ones it was posted to.
+/// What each gateway the pool row `row` was posted to reports of its job (ZAP-0091): a hint to show beside the operation's state.
+/// It writes no row and ends nothing, `dead` and `POOL_REPROVE` included. No other gateway is asked: the id would tell it which
+/// operation is this wallet's (ZPX §6.1). A self-relayed row that was never posted has none, and one that left the list is passed
+/// over.
 #[cfg_attr(not(any(test, feature = "zether-anon")), allow(dead_code))]
 pub(crate) async fn status(sdk: &Sdk, row: &Row) -> Result<Vec<(u32, Job)>, SdkError> {
-    let e = pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
-    let c = client(sdk, &row.chain)?;
+    pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
     let mut out = vec![];
-    let of = match (e != PoolEntry::Fee0, row.door.as_deref()) {
+    for source in &row.posted {
+        let Ok(i) = position(sdk, &row.chain, source) else {
+            continue;
+        };
         // whatever it announces for the entry now: the job is there already
-        (true, Some(source)) => {
-            let i = position(sdk, &row.chain, source)?;
-            if announces(sdk, &row.chain, Some(i)).await.is_err() {
-                return Ok(vec![(i, Job::Unasked)]);
-            }
-            vec![i]
-        }
-        _ => gateways_of(sdk, row, e).await?,
-    };
-    for i in of {
-        let s = match c.intent_at(i as usize, &row.digest).await {
-            Ok(s) => s.map_or(Job::Unknown, Job::Is),
+        let s = match announces(sdk, &row.chain, Some(i)).await {
+            Ok(_) => client(sdk, &row.chain)?
+                .intent_at(i as usize, &row.digest)
+                .await
+                .map(|s| s.map_or(Job::Unknown, Job::Is))
+                .unwrap_or(Job::Unasked),
             Err(_) => Job::Unasked,
         };
         out.push((i, s));
