@@ -60,6 +60,8 @@ struct Place {
 pub(crate) struct Kept<'a> {
     of: Stored<'a, Pqz>,
     pub names: BTreeSet<Name>,
+    /// the read it holds is whole: what its names say is there
+    whole: bool,
     pub seen: Option<Seen>,
 }
 
@@ -188,11 +190,12 @@ impl<'a> Kept<'a> {
         let mut kept = Kept {
             of,
             names,
+            whole: false,
             seen: None,
         };
         let st = match kept.read(pool).await? {
             Some((st, seen)) => {
-                kept.seen = seen;
+                (kept.whole, kept.seen) = (true, seen);
                 st
             }
             None => State::default(),
@@ -253,13 +256,23 @@ impl<'a> Kept<'a> {
             .find(|n| matches!(n, Name::Code { ptr, .. } if *ptr == a.0 .0))
     }
 
+    /// The text of `name`, where it is the one whose hash `name` has. `VaultFormat`: it is lost or altered.
+    async fn hashed(&self, name: &Name) -> Result<String, SdkError> {
+        let text = self.of.get(name).await?;
+        let own = |t: &String| match name {
+            Name::Code { hash: h, .. } | Name::Key { hash: h, .. } => *h == hash(t),
+            _ => false,
+        };
+        text.filter(own).ok_or(SdkError::VaultFormat)
+    }
+
     /// The code of a pointer the pages named, whose reads are these of the state [`Kept::load`] gave with it.
     pub(crate) async fn code(&self, h: &Held, a: &Address) -> Result<Vec<u8>, SdkError> {
         if let Some(c) = h.codes.get(a) {
             return Ok(c.clone());
         }
         let name = self.code_name(a).ok_or(SdkError::VaultFormat)?;
-        let text = self.of.get(name).await?.ok_or(SdkError::VaultFormat)?;
+        let text = self.hashed(name).await?;
         STANDARD_NO_PAD
             .decode(text)
             .map_err(|_| SdkError::VaultFormat)
@@ -290,8 +303,7 @@ impl<'a> Kept<'a> {
         let Some(name) = self.names.iter().find(of) else {
             return Ok(None);
         };
-        let text = self.of.get(name).await?.ok_or(SdkError::VaultFormat)?;
-        parsed(&text).map(Some)
+        parsed(&self.hashed(name).await?).map(Some)
     }
 
     /// Writes `st` with `staged`, `removed` and the scan it completes, or for a stopped read (`seen` none) keeps the last one:
@@ -344,10 +356,13 @@ impl<'a> Kept<'a> {
                 })
                 .cloned(),
         );
-        // an item of that name holds those bytes already, but an entry's or a record's
-        let same = |n: &Name| {
-            self.names.contains(n) && !matches!(n, Name::Entry { .. } | Name::Record { .. })
+        // an item of that name holds those bytes already, but an entry's or a record's, one this read asked for again, and any where the
+        // kept read was not whole
+        let new = |n: &Name| {
+            use Name::{Code, Entry, Key, Record};
+            matches!(n, Entry { .. } | Record { .. } | Code { .. } | Key { .. })
         };
+        let same = |n: &Name| self.whole && self.names.contains(n) && !new(n);
         staged.retain(|(n, _)| !same(n));
         let removed: Vec<Name> = removed.into_iter().filter(|n| !keep.contains(n)).collect();
         let seen = seen.or(self.seen);

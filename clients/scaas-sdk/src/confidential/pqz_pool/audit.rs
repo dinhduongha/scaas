@@ -759,11 +759,24 @@ async fn history(
     out
 }
 
-/// The audit of `r`. `given`: an import's evidence, taken in the place of the history, which is then not read.
+/// The audit of `r`. `given`: an import's evidence, taken in the place of the history, which is then not read. Made once more from
+/// position 0 where a kept item is lost or altered, as a scan is.
 async fn audit(
     sdk: &Sdk,
     r: &PqzAnonAuditRequest,
-    given: Option<Vec<Evidence>>,
+    given: Option<&[Evidence]>,
+) -> Result<PqzAnonAudit, SdkError> {
+    match once(sdk, r, given, false).await {
+        Err(SdkError::VaultFormat) => once(sdk, r, given, true).await,
+        a => a,
+    }
+}
+
+async fn once(
+    sdk: &Sdk,
+    r: &PqzAnonAuditRequest,
+    given: Option<&[Evidence]>,
+    zero: bool,
 ) -> Result<PqzAnonAudit, SdkError> {
     let a = auditor(sdk, r)?;
     let on = On::of(sdk, &a.scan, &a.handle, Tier::Spend)?;
@@ -777,7 +790,8 @@ async fn audit(
         token,
         ua: a.ua,
     };
-    let (kept, was) = Kept::load(&on.at, &pool, true).await?;
+    let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
+    was.pos.unread |= zero;
     let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
     let f = match end {
         Ok((f, _)) => f,
@@ -850,8 +864,9 @@ async fn audit(
             .collect();
         let more: BTreeMap<W, Vec<(Evidence, bool)>> = match given {
             Some(l) => {
-                let l = l.into_iter().filter(|e| !had.contains(&e.at.nullifier_key));
-                l.map(|e| (e.at.nullifier_key, vec![(e, false)])).collect()
+                let l = l.iter().filter(|e| !had.contains(&e.at.nullifier_key));
+                l.map(|e| (e.at.nullifier_key, vec![(e.clone(), false)]))
+                    .collect()
             }
             None => history(&pool, (on.chain_uid, token), missing, (r.from_block, block)).await,
         };
@@ -954,7 +969,7 @@ impl crate::confidential::Confidential {
         self.sdk
             .spawn(async move {
                 let given = import(&exported)?;
-                audit(&sdk, &req, Some(given)).await
+                audit(&sdk, &req, Some(&given)).await
             })
             .await
     }

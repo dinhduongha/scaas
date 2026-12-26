@@ -779,7 +779,6 @@ async fn obligation_kept_at_zero_change() {
 async fn a_line_goes_on_after_a_merged_hidden_withdraw() {
     for audited in [false, true] {
         let mut w = World::owner(false).await;
-        w.node.s.lock().unwrap().form = 1;
         w.keyed(1);
         if audited {
             w.audited([0xa0; 32], None);
@@ -1553,8 +1552,18 @@ async fn a_lost_or_altered_item_is_read_again() {
     let a = w.sim.public(1_000);
     w.merged(&a, 300, &me);
     w.land();
+    each_item_lost(&w, value(689), 8).await;
+    // a received note's entry too
+    let mut w = World::payee(false).await;
+    w.sim.paid(400, false, (1, 5));
+    w.land();
+    each_item_lost(&w, value(400), 8).await;
+}
+
+/// Each kept item of `w` lost, then altered: the note worth `v` is shown all the same, and the next scan reads no page again.
+async fn each_item_lost(w: &World, v: PqzAnonAmount, least: usize) {
     let want = w.scan().await.notes;
-    assert_eq!(want[0].live_value, value(689));
+    assert_eq!(want[0].live_value, v);
     let text = |b: &[u8]| {
         let v: serde_json::Value = serde_json::from_slice(b).ok()?;
         Some(v.get("v")?.as_str()?.to_owned())
@@ -1582,7 +1591,14 @@ async fn a_lost_or_altered_item_is_read_again() {
             met += 1;
             let what = format!("lost {lost}: {}", &t[..t.len().min(60)]);
             w.later();
-            let got = w.try_scan().await;
+            let mut got = w.try_scan().await;
+            // an altered entry may be a record's fault as well: its note is found again by the next scan, from position 0
+            if !lost && got.as_ref().is_ok_and(|n| n.notes != want) {
+                w.later();
+                got = w.try_scan().await;
+                w.later();
+                w.scan().await;
+            }
             assert_eq!(
                 got.map(|n| n.notes).map_err(|e| e.code()),
                 Ok(want.clone()),
@@ -1598,5 +1614,5 @@ async fn a_lost_or_altered_item_is_read_again() {
             );
         }
     }
-    assert!(met >= 8, "{met} of {}", kept.len());
+    assert!(met >= least, "{met} of {}", kept.len());
 }

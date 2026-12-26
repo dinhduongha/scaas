@@ -250,6 +250,22 @@ pub(crate) struct State {
     pub pos: Pos,
 }
 
+impl State {
+    /// Drops the deliveries and the spends past the first `deliveries` and `spends`, before another source goes on with the read: no root
+    /// proves them, so those of a read are its last source's own (PQP-0117's Change of 2026-12-23).
+    pub(crate) fn unproved_since(&mut self, (deliveries, spends): (usize, usize)) {
+        let h = &mut self.held;
+        h.deliveries.truncate(deliveries);
+        h.spends.truncate(spends);
+        let of = h
+            .spends
+            .iter()
+            .flat_map(|s| [s.nullifier.outBlob, s.link.blob]);
+        let left: BTreeSet<Address> = of.chain(h.sinks.iter().map(Sink::blob)).collect();
+        h.codes.retain(|a, _| left.contains(a));
+    }
+}
+
 /// What a pin's source says of the token at its block, beside the lists' lengths.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Facts {

@@ -317,6 +317,9 @@ pub(crate) async fn read(
     let was = zero.as_ref().unwrap_or(was);
     let mut st = was.clone();
     st.keys.begin();
+    // the deliveries and the spends this read did not take itself
+    let taken = |s: &State| (s.held.deliveries.len(), s.held.spends.len());
+    let mut base = taken(was);
     let mut tried: Vec<Vec<usize>> = vec![];
     let (mut pins, mut untrue, mut zero) = (0, false, false);
     let mut end = node_fault();
@@ -333,13 +336,16 @@ pub(crate) async fn read(
         let Some(src) = src else {
             // the kept state gives no source's trees: every list from position 0, once
             if untrue && !zero && was.pos.at.is_some() {
-                (zero, st) = (true, afresh(&st));
+                (zero, st, base) = (true, afresh(&st), (0, 0));
                 tried.clear();
                 continue;
             }
             return Ok(Read { st, end: Err(end) });
         };
         st.pos.asked.push(src.clone());
+        if !tried.is_empty() {
+            st.unproved_since(base);
+        }
         tried.push(src.clone());
         loop {
             match reader.at_source(&src, &mut st, &mut pins, auditor).await? {
@@ -356,12 +362,13 @@ pub(crate) async fn read(
                 }
                 Stop::Spent(e) => return Ok(Read { st, end: Err(e) }),
                 Stop::Fresh => {
-                    st = afresh(&st);
+                    (st, base) = (afresh(&st), (0, 0));
                     continue;
                 }
                 Stop::Untrue => {
                     let (asked, silent) = (st.pos.asked.clone(), st.pos.silent);
                     st = if zero { State::default() } else { was.clone() };
+                    base = taken(&st);
                     st.keys.begin();
                     (st.pos.asked, st.pos.silent, untrue, end) =
                         (asked, silent, true, node_fault());
@@ -390,6 +397,8 @@ fn afresh(st: &State) -> State {
 struct Opened {
     notes: BTreeMap<Key, (Found, Sealed)>,
     unmatched: BTreeSet<Key>,
+    /// the entries whose item is not in the store
+    lost: Vec<Name>,
 }
 
 /// An [`Id`] in the order the notes are shown.
@@ -911,17 +920,20 @@ async fn issued(on: &On<'_>, kept_: &Kept<'_>) -> Result<Option<BTreeSet<(u64, u
     Ok(whole.then(|| of.collect()))
 }
 
-/// The kept entries of mark `mark`, but those of an identity in `but`.
+/// The kept entries of mark `mark`, but those of an identity whose note `o` has.
 async fn entries(
     kept: &Kept<'_>,
     mark: u8,
-    but: &BTreeMap<Key, (Found, Sealed)>,
+    o: &mut Opened,
 ) -> Result<Vec<(Id, u8, String)>, SdkError> {
     let mut out = vec![];
     for n in &kept.names {
         if let Name::Entry { of, mark: m } = n {
-            if *m == mark && !but.contains_key(&key(of)) {
-                out.extend(kept.get(n).await?.map(|t| (*of, mark, t)));
+            if *m == mark && !o.notes.contains_key(&key(of)) {
+                match kept.get(n).await? {
+                    Some(t) => out.push((*of, mark, t)),
+                    None => o.lost.push(n.clone()),
+                }
             }
         }
     }
@@ -932,8 +944,8 @@ async fn entries(
 async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
     let mut o = Opened::default();
     for mark in [POOL_ENTRY_REOPENABLE, POOL_ENTRY_IMPORTED] {
-        w.entries(entries(w.kept, mark, &o.notes).await?, &mut o)
-            .await?;
+        let of = entries(w.kept, mark, &mut o).await?;
+        w.entries(of, &mut o).await?;
     }
     Ok(o)
 }
@@ -969,15 +981,30 @@ pub(crate) async fn spent(w: &Words<'_>, nf: &str) -> Result<u64, SdkError> {
     l.map(|l| l.deposit_no).ok_or(SdkError::Argument)
 }
 
-/// One scan on `on` ([module doc](self)), with an opening to take: its notes and, of the opening, the identity it was taken at.
+/// One scan on `on` ([module doc](self)), with an opening to take: its notes and, of the opening, the identity it was taken at. A kept
+/// item that is lost or altered is public: the scan is made once more, every list from position 0.
 pub(crate) async fn scan(
     on: &On<'_>,
     r: &PqzAnonScanRequest,
     opening: Option<&Value>,
 ) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
+    match once(on, r, opening, false).await {
+        Err(SdkError::VaultFormat) => once(on, r, opening, true).await,
+        a => a,
+    }
+}
+
+/// [`scan`]; `zero`: from position 0.
+async fn once(
+    on: &On<'_>,
+    r: &PqzAnonScanRequest,
+    opening: Option<&Value>,
+    zero: bool,
+) -> Result<(PqzAnonNotes, Option<Key>), SdkError> {
     let sdk = on.who.sdk;
     let (chain_profile, _, pool) = evm(sdk, on.chain)?;
-    let (kept, was) = Kept::load(&on.at, &pool, true).await?;
+    let (kept, mut was) = Kept::load(&on.at, &pool, true).await?;
+    was.pos.unread |= zero;
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
     let factory = addr20(&factory.to_ascii_lowercase())?;
     let reader = Reader {
@@ -1007,6 +1034,10 @@ pub(crate) async fn scan(
     let block = st.pos.at.ok_or(SdkError::Internal)?;
     let w = Words::new(&on.who, (&kept, &st.held, &f), token.clone());
     let mut o = held(&w).await?;
+    // its record was tried already: only a read from position 0 tries it again
+    if !zero && !o.lost.is_empty() {
+        return Err(SdkError::VaultFormat);
+    }
     let (was_so, now) = (&st.held.evidence, w.evidence());
     let same = was_so.iter().zip(&now).take_while(|(a, b)| a == b).count();
     let tried: BTreeSet<&(u64, W)> = st.pos.tried.iter().collect();
@@ -1050,6 +1081,7 @@ pub(crate) async fn scan(
             mark: POOL_ENTRY_REOPENABLE,
         });
     }
+    removed.extend(std::mem::take(&mut o.lost));
     removed.retain(|n| kept.names.contains(n));
     let mut top: BTreeMap<u64, u32> = BTreeMap::new();
     let kept_k = kept.names.iter().filter_map(|n| match n {
