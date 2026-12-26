@@ -239,7 +239,7 @@ fn zpool_tax_envelope_kem_record_checked() {
         "no such note"
     );
     for index in [9, 0] {
-        assert_eq!(run(index, &bad), (Some(refused.clone()), 0));
+        assert_eq!(run(index, &bad), (Some(refused), 0));
     }
     assert_eq!(run(0, &good), (None, 1), "control: the good key it signed");
 }
@@ -278,4 +278,16 @@ fn zpool_tax_balance_and_link() {
         None,
     );
     assert!(matches!(got, Err(ZetherTaxError::Input(_))));
+}
+
+/// The generator that fails under the pool's prover is `Rng`, not a fault of the payment.
+#[test]
+fn zpool_tax_failed_generator_is_no_argument() {
+    let x = world();
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    zether_pool::sigma::fail_os_seed(true);
+    let got = pay(&h, &l, false, &x.read(), &payment(&x)).err();
+    zether_pool::sigma::fail_os_seed(false);
+    assert_eq!(got, Some(ZetherTaxError::Wallet(Error::Rng)));
 }

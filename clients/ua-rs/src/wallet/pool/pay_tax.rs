@@ -229,7 +229,7 @@ impl ZetherPoolSpend {
         let out = prove_tax_withdraw_bytes(keys.key(id)?, id, &statement, &wit, &payment);
         let out = out.map_err(|e| match e {
             SigmaError::Tax(name) => refused(name),
-            _ => Error::Argument.into(),
+            e => super::withdraw::pool_error(e).into(),
         })?;
         if sealed.as_ref().is_some_and(|s| s.leaf != out.change_leaf) {
             return Err(Error::Argument.into());

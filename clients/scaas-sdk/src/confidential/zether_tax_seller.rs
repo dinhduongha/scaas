@@ -21,12 +21,11 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::zether_tax::{PayRef, Receiver};
+use scaas_ua::facade::zether_tax::{PayRef, Receiver, TAXED_CREDITS_MAX};
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
+use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 
-/// The most credits one call reads.
-const CREDITS_MAX: u64 = 64;
 /// The payment KEM family of the Zether routes.
 const FAMILY: u8 = 1;
 
@@ -194,7 +193,8 @@ async fn fetch(
     let last = field(&counters, "acct[U].pendingSeq").map_err(|_| malformed(at, "layout"))?;
     let of = map_slot(ua, &slot("taxedCredits[U][3]")?);
     let mut credits = vec![];
-    for seq in (handled.saturating_add(1)..=last).take(CREDITS_MAX as usize) {
+    for before in (handled..last).take(TAXED_CREDITS_MAX) {
+        let seq = before + 1;
         let s = map_slot(&be(seq), &of);
         let entry_ref = word(pool, at, token, &s).await?;
         let index = (s, entry_ref);
@@ -290,7 +290,9 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
     }
     let handled = r.handled + raw.credits.len() as u64;
     let mut words = vec![];
-    for (seq, c) in (r.handled + 1..).zip(&raw.credits) {
+    // up to the last one read, which the counter's own end may be
+    for (before, c) in (r.handled..handled).zip(&raw.credits) {
+        let seq = before + 1;
         let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": hex(&uid), "token": hex(&token),
             "block": raw.number, "psid": hex(&raw.psid), "ua": hex(&ua), "pendingSeq": seq,
             "indexWords": slots(&[c.index])});
@@ -321,15 +323,17 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
             handled,
             complete: handled == raw.last,
         };
-        for (seq, c) in (after + 1..).zip(key.read_taxed_credits(after, &words)?) {
+        for (before, c) in (after..handled).zip(key.read_taxed_credits(after, &words)?) {
+            let seq = before + 1;
             let c = match c {
                 Ok(Some(c)) => c,
                 Ok(None) => continue,
-                // one that does not hold together hides no other
-                Err(_) => {
+                // one that does not hold together hides no other; a fault that read nothing is the call's
+                Err(Error::Argument) => {
                     out.refused.push(seq);
                     continue;
                 }
+                Err(e) => return Err(e.into()),
             };
             let k = &c.credit;
             let reference = match &c.envelope {
@@ -466,3 +470,7 @@ impl super::Confidential {
         i.checked(chain_id)
     }
 }
+
+#[cfg(all(test, feature = "zether-anon"))]
+#[path = "zether_tax_seller_tests.rs"]
+mod tests;

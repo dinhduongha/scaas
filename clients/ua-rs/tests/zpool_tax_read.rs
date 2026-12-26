@@ -542,3 +542,79 @@ fn zpool_tax_words_refused() {
     assert_eq!(got, Some(Error::Argument));
     assert_eq!(vectors_key_uses(), before);
 }
+
+/// A recovery takes at most `POOL_RUN_WORDS` transfers and as many credits, counted before any is parsed, at this entry as at the
+/// command's.
+#[test]
+fn zpool_tax_recover_counts_the_words() {
+    let x = world();
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    let sent = landed(&x, &x.pay(&x.read(), &payment(&x)).unwrap());
+    let mut transfer = sent_words(&x, &sent, [None, None]);
+    transfer.as_object_mut().unwrap().remove("taxWords");
+    let y = x.alice.y();
+    let read = |transfers: usize, credits: usize| {
+        let (t, c) = (
+            vec![transfer.clone(); transfers],
+            vec![own_words(&x, &p); credits],
+        );
+        let input = RecoverInput {
+            transfers: &t,
+            ..pool.input(&c, &y)
+        };
+        h.pool_recover(&input, None).err()
+    };
+    assert_eq!(read(16, 16), None);
+    assert_eq!(read(17, 0), Some(Error::Argument), "transfers");
+    assert_eq!(read(0, 17), Some(Error::Argument), "credits");
+}
+
+/// A fault of the device ends a recovery and an auditor's read: a record that was not read is neither `unknown` nor refused. A table
+/// size no table has is the call's own.
+#[test]
+fn zpool_tax_device_fault_is_no_answer() {
+    use zether_prover::elgamal::set_mem_available;
+    let x = world();
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    let own = x.w.zether_pool_spend(x.bob.ua, x.chain_uid(), x.token());
+    let own = own.unwrap();
+    let sent = landed(&x, &x.pay(&x.read(), &payment(&x)).unwrap());
+    let mut transfer = sent_words(&x, &sent, [None, None]);
+    transfer.as_object_mut().unwrap().remove("taxWords");
+    let y = x.alice.y();
+    let with = |v: &Value, table: u32| {
+        let mut v = v.clone();
+        v["tableBits"] = json!(table);
+        [v]
+    };
+    let credit = |table| {
+        let w = with(&words(&x, &x.bob.k, &p), table);
+        pool.read(&own, &x.bob.k, true, &w).err()
+    };
+    let transferred = |table| {
+        let t = with(&transfer, table);
+        let input = RecoverInput {
+            transfers: &t,
+            ..pool.input(&[], &y)
+        };
+        h.pool_recover(&input, None).err()
+    };
+    // a size no test of this process holds in memory
+    set_mem_available(Some(0));
+    let got = credit(19);
+    set_mem_available(None);
+    assert_eq!(got, Some(Error::InternalFault), "no memory");
+    let before = vectors_key_uses();
+    assert_eq!(credit(99), Some(Error::Argument), "no such table");
+    assert_eq!(transferred(99), Some(Error::Argument), "nor for a transfer");
+    assert_eq!(vectors_key_uses(), before);
+    assert_eq!((credit(18), transferred(18)), (None, None), "control");
+}

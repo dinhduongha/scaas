@@ -93,19 +93,34 @@ pub fn check_table_bits(table_bits: u32) -> Result<(), ZError> {
     Ok(())
 }
 
+pub(crate) const NO_MEMORY: &str = "not enough free RAM for this table_bits; pick a smaller one";
+
 /// Refuse a table that would not fit: it needs twice its size free (the table, plus the file
 /// buffer when it is saved). Unknown RAM (`None`, non-Linux) is not a refusal.
 pub fn check_ram(table_bits: u32, available: Option<u64>) -> Result<(), ZError> {
     match available {
-        Some(a) if a < 2 * table_bytes(table_bits) => Err(ZError::Bsgs(
-            "not enough free RAM for this table_bits; pick a smaller one",
-        )),
+        Some(a) if a < 2 * table_bytes(table_bits) => Err(ZError::Memory(NO_MEMORY)),
         _ => Ok(()),
     }
 }
 
+#[cfg(feature = "hazmat")]
+thread_local! {
+    static AVAILABLE: core::cell::Cell<Option<u64>> = const { core::cell::Cell::new(None) };
+}
+
+/// Test-only (feature `hazmat`): what [`mem_available`] answers on this thread; `None`: the system's own.
+#[cfg(feature = "hazmat")]
+pub fn set_mem_available(a: Option<u64>) {
+    AVAILABLE.with(|x| x.set(a));
+}
+
 /// `MemAvailable` from `/proc/meminfo` (Linux); `None` elsewhere.
 pub fn mem_available() -> Option<u64> {
+    #[cfg(feature = "hazmat")]
+    if let Some(a) = AVAILABLE.with(core::cell::Cell::get) {
+        return Some(a);
+    }
     let s = std::fs::read_to_string("/proc/meminfo").ok()?;
     let line = s.lines().find(|l| l.starts_with("MemAvailable:"))?;
     let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;

@@ -526,6 +526,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice.
   `zether_tax_credits` lists an account's taxed credits by its own `pendingSeq`, with the reference out of its envelope;
+  a table size there is none of (`Argument`) or a device out of memory (`InternalFault`) refuses the call, never a credit, and `handled` stays;
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
   (ZTX-0004).
@@ -722,7 +723,8 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
   handoff held to the chain and to a local verification before the depositor signs.
 - **Issuer and auditor:** `zether_anon_exclude`, `zether_anon_set_asp_root`, `zether_anon_audit_scan` (one auditor key's epochs:
-  the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0).
+  the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0; a table
+  size there is none of refuses the scan before anything is read).
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
 A Zether UA's own published request, a group kind's deposit, exit, exclusion and ASP root, and an `msig`'s deposit, exit and

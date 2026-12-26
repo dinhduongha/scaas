@@ -169,7 +169,8 @@ impl ZetherKey {
         let m =
             zether_prover::schnorr::ua_message::<zether_prover::curve::Bls12381>(&purpose, &digest);
         self.with_key(|k| {
-            zether_prover::schnorr::sign(k, &m, &mut rand_core::OsRng).map_err(|_| Error::Argument)
+            zether_prover::schnorr::sign(k, &m, &mut rand_core::OsRng)
+                .map_err(crate::facade::zether::prover_error)
         })
     }
 }

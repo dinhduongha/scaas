@@ -61,6 +61,7 @@ use std::sync::Arc;
 use zeroize::Zeroizing;
 use zether_prover::curve::{decode_point, decode_scalar, encode_scalar, Bls12381};
 use zether_prover::keys::ZetherKey as ProverKey;
+use zether_prover::ZError;
 
 /// The conf key's and the viewing key's `<use>` (zether-prover `USE_CONF`, `USE_DISCLOSURE`).
 pub const USE_CONF: u32 = zether_prover::keys::USE_CONF;
@@ -438,6 +439,20 @@ pub(crate) fn derive(
     })
 }
 
+/// What the prover's `e` is to a caller: a fault of the device is never `Argument`, which is read as a refusal of the values.
+pub(crate) fn prover_error(e: ZError) -> Error {
+    match e {
+        ZError::Rng => Error::Rng,
+        ZError::Memory(_) | ZError::Generators(_) => Error::InternalFault,
+        _ => Error::Argument,
+    }
+}
+
+/// [`prover_error`] of an error text of the prover's JSON commands.
+pub(crate) fn run_error(e: String) -> Error {
+    zether_prover::device_fault(&e).map_or(Error::Argument, prover_error)
+}
+
 fn b64(b: &[u8]) -> String {
     Base64UrlUnpadded::encode_string(b)
 }
@@ -498,9 +513,7 @@ impl ZetherKey {
             &crate::ua_portable::purpose_payment_kem(),
             &d,
         );
-        self.with_key(|k| {
-            zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(|_| Error::Argument)
-        })
+        self.with_key(|k| zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(prover_error))
     }
 
     /// `f` over `x` under the store's read guard: `KeyRevoked` once the wallet was locked or freed.
@@ -543,7 +556,7 @@ impl ZetherKey {
             return self.with_key(|k| {
                 zether_prover::state::run(&p, k, rng)
                     .map(|o| o.to_string())
-                    .map_err(|_| Error::Argument)
+                    .map_err(run_error)
             });
         }
         #[cfg(feature = "vectors")]
@@ -555,7 +568,7 @@ impl ZetherKey {
         self.with_key(|k| {
             zether_prover::api::call_with_key(name, &v, k, rng)
                 .map(|o| o.to_string())
-                .map_err(|_| Error::Argument)
+                .map_err(run_error)
         })
     }
 

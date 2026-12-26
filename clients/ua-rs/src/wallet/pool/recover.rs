@@ -458,7 +458,11 @@ fn hidden_value(k: &ZetherKey, p: &state::Prepared, at: &str) -> Result<PoolAmou
             .and_then(|a| a.parse().ok())
             .map_or(PoolAmount::Unknown, PoolAmount::Value),
         Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,
-        Err(_) => PoolAmount::Unknown,
+        Err(e) => match zether_prover::device_fault(&e) {
+            // nothing is known of the record: its value is not "unknown", it was not read
+            Some(e) => return Err(crate::facade::zether::prover_error(e)),
+            None => PoolAmount::Unknown,
+        },
     })
 }
 
@@ -610,6 +614,8 @@ pub(super) trait Recover: Reader {
         input.words_ok()?;
         if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX
             || input.spends.len() > RUN_MAX_PAGES * PAGE_MAX
+            || input.transfers.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
+            || input.credits.len() > crate::facade::zether_pool::cmd::POOL_RUN_WORDS
         {
             return Err(Error::Argument);
         }
@@ -635,6 +641,10 @@ pub(super) trait Recover: Reader {
         }
         if hidden.is_some_and(|k| k.ua() != self.holder()) {
             return Err(Error::Argument);
+        }
+        // a table size there is none of is the call's, never a record's `unknown`
+        for w in input.transfers.iter().chain(input.credits) {
+            state::device_bits(w).map_err(|_| Error::Argument)?;
         }
         // the transfers' words parsed, checked and rebuilt before any key (controller call 22g: `Y` is the key's, else
         // the caller's public `zether_y`; `prepare` binds the words' `ua` and `fromUA` to it)
