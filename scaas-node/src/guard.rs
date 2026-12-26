@@ -937,8 +937,8 @@ pub const ERC1271_CALL_GAS: u64 = 446_912;
 /// The gas floor of a contract signer's meta-tx whose calldata is `len` bytes (P1b note c; T17 fix 1): 21,000
 /// intrinsic (pre-Amsterdam; EIP-2780 lowers it, which only grows the margin) + 64 gas per calldata byte (the EIP-7976
 /// floor rate, the dearest calldata price, as `calldata_floor`) + `ERC1271_CALL_GAS` + 10 % of it (a larger proof or
-/// key set grows the prefix). Entries get no floor (P5 review m6, closed): a starved `SigCheck` reverts
-/// `SigCheckGasStarved`, so their estimate already covers the call.
+/// key set grows the prefix). A named entry with a lane gets it as a transfer does. One without a lane (an order's cancel, a
+/// registration) gets none: a starved `SigCheck` reverts `SigCheckGasStarved`, so its estimate already covers the call.
 pub fn erc1271_floor(len: usize) -> u64 {
     21_000 + 64 * len as u64 + ERC1271_CALL_GAS + ERC1271_CALL_GAS / 10
 }

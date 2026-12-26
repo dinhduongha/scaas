@@ -653,7 +653,7 @@ CREATE TABLE dex_replica (order_hash BLOB PRIMARY KEY, chain_key TEXT NOT NULL, 
   side TEXT NOT NULL CHECK (side IN ('ask', 'bid')), sell_amount TEXT NOT NULL, buy_amount TEXT NOT NULL,
   home_seq BIGINT NOT NULL, home_filled TEXT NOT NULL, home_closed INTEGER NOT NULL DEFAULT 0,
   chain_filled TEXT NOT NULL DEFAULT '0', chain_closed INTEGER NOT NULL DEFAULT 0, expiry BIGINT NOT NULL,
-  checked_ok INTEGER NOT NULL DEFAULT 0,                            -- unbound: our checkOrder passed
+  checked_ok INTEGER NOT NULL DEFAULT 0,                            -- unbound: our intake reads passed
   body TEXT NOT NULL, updated_at BIGINT NOT NULL);
 CREATE INDEX dex_replica_book ON dex_replica (chain_key, dex, base, quote, home_closed, chain_closed, side);
 ```
