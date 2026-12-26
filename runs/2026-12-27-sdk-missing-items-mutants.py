@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the SDK items Zether L4 left open: OPENING (MOK-0003: an `msig`'s shield to its own UA on a token with the opening),
 DECIDED (CLI-SDK-0030, Change of 2026-12-27: what a row the chain decided is kept with), TABLE (CTR-ZTH-0034, Change of
-2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof).
+2026-12-27: the prover's gas rows and their edges), PREPARE (CLI-SDK-0042: the two caps before the decryption and the proof),
+NOTHING (ZAP-0078, Change of 2026-12-27: nothing that a key decided decides a request).
 One list per task, chosen by SMI_TASK=<id>; record runs/2026-12-27-sdk-missing-items-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SMI_TASK=<id> python3 runs/2026-12-27-sdk-missing-items-mutants.py check | run [name ...]. UNAUDITED
@@ -154,6 +155,96 @@ TASKS["PREPARE"] = [
         [(CONF + "pool_deposit.rs", "    reads.fits(sdk, &r.chain, op, &signer, &Value::Null, &variants)?;\n", "")],
         POOL,
         "deposit",
+    ),
+]
+
+NOTES = CONF + "pool_notes.rs"
+RECOVER = "clients/ua-rs/src/wallet/pool/recover.rs"
+_NOTES_TEST = "confidential::pool_notes::tests::"
+REFUSED = sdk("--lib", _NOTES_TEST + "refused_spend_record_asks_what_any_reader_asks")
+HEAD = sdk("--lib", _NOTES_TEST + "head_contradicted_by_the_read_waits")
+ABOVE = sdk("--lib", "confidential::pool_read::tests::change_not_above_the_one_before_is_a_failed_read")
+TAXED = sdk("--lib", "confidential::pool_tax::tests::zpool_tax_refused_record_waits")
+
+
+def ua(name):
+    """One test of ua-rs's pool recovery."""
+    run = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors"
+    return f"cd clients/ua-rs && {run} --test zether_pool_recover -- --exact {name}"
+
+
+_WAITS = "Err(SdkError::Ua(scaas_ua::wallet::Error::Argument)) => st.waits(root, i),"
+_LIE = "            if !matches!(kind, 1 | 3 | 4) || ci <= n.at {\n                line.end = LineEnd::Waiting(ci);\n"
+_LIVE = "S::Waiting => ZetherAnonAmount::Unknown,"
+TASKS["NOTHING"] = [
+    (
+        "a-refused-tax-record-ends-the-scan",
+        [(NOTES, _WAITS, _WAITS.replace("st.waits(root, i)", "return Err(SdkError::Argument)"))],
+        TAXED,
+        "Argument",
+    ),
+    (
+        "a-refused-record-ends-the-scan",
+        [
+            (NOTES, _WAITS, _WAITS.replace("st.waits(root, i)", "return Err(SdkError::Argument)")),
+            (RECOVER, _LIE, _LIE.split("{\n")[0] + "{\n                return Err(Error::Argument);\n"),
+        ],
+        REFUSED,
+        "ours true: scan 2",
+    ),
+    (
+        "a-refused-record-ends-the-run",
+        [(RECOVER, _LIE, _LIE.split("{\n")[0] + "{\n                return Err(Error::Argument);\n")],
+        ua("change_index_not_above_the_spent_one_waits"),
+        "the run refused",
+    ),
+    (
+        "an-unlisted-version-ends-the-run",
+        [
+            (
+                RECOVER,
+                "                    Err(Error::Argument) => LineRoot::Continued,\n                    Err(e) => return Err(e),\n                },\n                spends: Vec::new(),\n                end: LineEnd::Untraversed,\n                live_v: v,",
+                "                    Err(e) => return Err(e),\n                },\n                spends: Vec::new(),\n                end: LineEnd::Untraversed,\n                live_v: v,",
+            )
+        ],
+        ua("root_entry_of_an_unlisted_version_refuses_no_run"),
+        "the run refused",
+    ),
+    (
+        "any-kind-goes-to-the-walk",
+        [(RECOVER, "!(1..=4).contains(&kind) || ", "")],
+        ua("recover_named_words_bounds"),
+        "a kind the contract writes none of",
+    ),
+    (
+        "a-false-head-shown-live",
+        [(NOTES, "l.entry_name(root).filter(is_head)?;", "l.entry_name(root).filter(|_| false)?;")],
+        HEAD,
+        "assertion `left == right` failed: 1",
+    ),
+    (
+        "a-false-head-shown-live-by-the-next-scan",
+        [(NOTES, "(l.at.is_some() || l.entry.is_some_and(|(at, _)| at >= c.next))", "l.entry.is_some_and(|(at, _)| at >= c.next)")],
+        HEAD,
+        "assertion `left == right` failed: 2",
+    ),
+    (
+        "a-waiting-line-keeps-its-live-value",
+        [(NOTES, _LIVE, "S::Waiting => amount(fld(line, \"liveV\")),")],
+        REFUSED,
+        "assertion `left == right` failed",
+    ),
+    (
+        "a-change-below-the-one-before-taken",
+        [(CONF + "pool_read.rs", "                above = Some(change_index(&rec));\n", "")],
+        ABOVE,
+        "record 1 at 3: taken",
+    ),
+    (
+        "a-change-below-the-read-taken",
+        [(CONF + "pool_read.rs", "let mut above = from.tree.next.checked_sub(1);", "let mut above = None;")],
+        ABOVE,
+        "record 0 at 2: taken",
     ),
 ]
 

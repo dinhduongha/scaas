@@ -722,8 +722,10 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
   scan too: give the notes request a smaller `table_bits`. A record or a blob of the wallet's that does not read leaves
   its line `waiting` with no amount, the scan commits, and nothing kept makes the next scan ask for more
-  ([ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27; SPECIFIED: as
-  built a spend record refused after its match ends the scan uncommitted). `zether_anon_replay` is the user's own
+  ([ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of 2026-12-27; BUILT:
+  the spend record of a wallet's note that the recovery refuses, a taxed payment's records with it, and a kept head the
+  read's leaf is not; what public words alone contradict, a kind the contract has none of or a change not above the one
+  before it, fails the read for every reader alike). `zether_anon_replay` is the user's own
   call: an app offers it from no line's state, and it is no remedy for a line that waits, which the majority option
   is.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is

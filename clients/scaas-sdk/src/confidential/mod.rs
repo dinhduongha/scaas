@@ -411,7 +411,7 @@ mod order {
     ];
     const POOL_FACADE: [&str; 8] = [
         "= roots_on(",
-        "match advance(",
+        " advance(",
         "in credits_of(",
         ".door(\"",
         "by.sign(",
