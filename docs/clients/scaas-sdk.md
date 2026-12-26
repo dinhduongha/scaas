@@ -507,8 +507,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   so that `confirm` is another word once there is one more; an earlier payment warns unless it is known to have spent nothing. Such
   a payment sent between the prepare and the `submit` makes the `submit` `PreparedStale`, a hidden set's payment beside a main one
   too, and what is confirmed is never asked again there. It warns also once that one's row is gone, then by the payment's own name,
-  as long as its record is kept (`sdk.state` holds the records of at most 64 payments, fewer past 2 MiB; a note's is kept with the notes of its UA, and a
-  review from a balance looks at those of the balance's own UA). A
+  and for good: the reference's keyed name stays in `sdk.state` beside how the payment ended, whatever became of its record (the
+  records are of at most 64 payments, fewer past 2 MiB; a note's is kept with the notes of its UA). A
   review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
   which that review writes over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes
   over the record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with

@@ -392,7 +392,7 @@ state, or at the row's block bound; the row's own words on its last transaction 
 with no record, on the self path and still `signed`, holds its relayer until its first send, unless its last
 simulation was refused
 ([the lifecycle's §4](2026-12-08-confidential-op-lifecycle.md#4-steps), "A pool row names every own
-account that sent it"; review row S-13; SPECIFIED, not built). With no such
+account that sent it"; review row S-13; BUILT, UNAUDITED). With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing, and `Op::revise` answers `NoFreeRelayer` with
 zero proofs and posts ([lifecycle §5](2026-12-08-confidential-op-lifecycle.md#5-calls-by-state); re-review 8, Z-25). **No attempt is
 proved ahead and held unsent** (the part of controller call 306 that stands, replacing 305; fix re-read 2 of

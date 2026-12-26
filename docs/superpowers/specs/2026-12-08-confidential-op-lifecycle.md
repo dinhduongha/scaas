@@ -1043,7 +1043,12 @@ of for the second reference and not for the first; two attempts of one id on one
 references, both pruned: a new id is warned of for each. Controls: a fresh reference, a first payment whose stub says
 nothing was spent and a payment without a reference warn of nothing, and the confirmed second payment is built and
 lands. The reference's name of one `payId` differs under two seeds and is equal for two accounts of one seed, and
-no stub holds `payId`. A hidden set's payment warns no main review.
+no stub holds `payId`. A hidden set's payment warns no main review. The tests that hold it, by their own names:
+`tax_warns_paid_pay_id_after_the_prune` (PQZ, from a balance), `ztax_warns_paid_pay_id_and_changed_account` (Zether,
+from a balance, across a restart), `zpool_tax_cross_route_pay_id_warning` (Zether, a note and a balance, each first),
+`a_pruned_payment_keeps_the_references_it_paid` (two references under one id), `import_keeps_what_was_paid` (the import),
+`taxpay_reference_name_keyed` (the name). No test yet: a first payment from another account of the seed, or from a
+note under another UA of it.
 `taxpay_reference_compared_at_submit`, in each family: two ids of one reference, both prepared before either is
 submitted: the second `submit` is `PreparedStale` with zero sends; on two accounts, on two notes, on a balance and
 a note, and with two SDK instances on one store. Controls: after a new review with the confirmation the second
@@ -1227,7 +1232,7 @@ that cell is for the Zether round to check against its own rules (ZAP-0077, its 
 
 Designed on 2026-12-26 (review row R2-23): **a paid reference once its row is pruned** is [OPL-0010](#OPL-0010)'s
 point 8, the reference's keyed name in the row and in the stub. It also answers for a payment made from a note
-held under another UA of the seed. SPECIFIED; the code follows in the round after Zether L4.
+held under another UA of the seed. BUILT, UNAUDITED.
 
 ## 10. Owner rulings
 

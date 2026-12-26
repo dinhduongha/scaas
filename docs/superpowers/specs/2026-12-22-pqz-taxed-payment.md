@@ -654,7 +654,7 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   entries, which it recovers from state and its seed); it adds no storage on chain, and the buyer may go on (an
   instalment repeats a `payId`, PTX-0010). What warns, which operations the warning names and the caller hands
   back, and what the `submit` compares so that two payments prepared on one reference are not both sent
-  unwarned: [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (SPECIFIED).
+  unwarned: [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (BUILT, UNAUDITED).
 - **Integrator note: a taxed seller always fills one of the two tax fields.** A request with neither leaves the
   choice, untaxed included, to the buyer.
 - **Integrator note: an order with goods of several classes** is paid as one payment per class, or under a T2
@@ -2286,16 +2286,15 @@ of its own.
 
 <a id="PTX-0045"></a>**PTX-0045 — A sender lists its own taxed payments made from a balance through one read,
 which walks its own `sendCounter` in state and opens its own debits alone** (controller call 2026-12-26; owner:
-no, the owner may override; SPECIFIED: `ua-rs` reads one past taxed debit whose words it is handed, on a token
-without the opening and on one with it; no SDK call walks the counter, so a holder restored from the seed cannot
-list what it paid). It is the PQZ call beside the Zether route's
+no, the owner may override; BUILT, UNAUDITED: `pqz_tax_sent`, `clients/scaas-sdk/tests/confidential_tax_sent.rs`).
+It is the PQZ call beside the Zether route's
 ([ZTX-0033](2026-12-22-zether-taxed-payment.md#ZTX-0033)), named by its writer in the pattern of the built PQZ
 taxed reads (`pqz_tax_…`); the two share no code path and no record.
 
 - **What the caller names.** Its own UA, by a seed's name and an account, the chain, the token, and `from`, the
   first `sendCounter` to read (0 after a restore). No blob, ciphertext, word or key data.
 - **One final block,** named by number and hash in the answer; every word read at it as storage words and code
-  hashes, never views, marked as feeding a decryption
+  hashes, never views but `holderOf` (where a recipient's KEM key is held: an address, asked by public words), marked as feeding a decryption
   ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), through the list of nodes
   ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)).
 - **The walk** is PTX-0034's sender path: from `from` to the UA's `sendCounter` at that block, at most 64

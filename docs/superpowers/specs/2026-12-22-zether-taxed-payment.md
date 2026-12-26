@@ -216,7 +216,7 @@ admit builds nothing until one is named, `TAX_CLASS_REQUIRED`; a `pay-request` t
 read a class id from the invoice, each turn one case red), `ztax_warns_paid_payId` (the wallet's
 warning before it pays a `payId` its own record holds as paid). What warns, the payments `warning.paid` names so
 that the word to confirm changes with them, and what the `submit` compares:
-[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (SPECIFIED).
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (BUILT, UNAUDITED).
 
 <a id="ZTX-0004"></a>**ZTX-0004 — The envelope on Zether.** PTX-0011 with `family = 1` (`zether-pool`) in the key
 derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHash`. Zether's own:
@@ -1339,15 +1339,15 @@ taxed build above the built table's cap is produced; the transfer builds keep th
 
 <a id="ZTX-0033"></a>**ZTX-0033 — A sender lists its own taxed payments made from a balance through one read,
 which walks its own `sendCounter` in state and opens its own entries alone** (controller call 2026-12-26; owner:
-no, the owner may override; review row R5-19; SPECIFIED: `ua-rs` recovers one payment whose words it is handed,
-and only its own test calls it; no SDK call walks the counter, so a holder restored from the seed cannot list what
-it paid). The call is `zether_tax_sent`, the mirror of the receiver's `zether_tax_credits`.
+no, the owner may override; review row R5-19; BUILT, UNAUDITED: `zether_tax_sent`,
+`clients/scaas-sdk/src/confidential/zether_tax_sent_tests.rs`). The call is `zether_tax_sent`, the mirror of the receiver's `zether_tax_credits`.
 
 - **What the caller names.** Its own Zether account, by a seed's name and an account, the chain, the token, and
   `from`, the first `sendCounter` to read (0 after a restore), with the table and the bound as the other reads
   take them. No entry, ciphertext, word or key data.
 - **One final block.** A block final by the chain profile's rule, named by number and hash in the answer. Every
-  word is read at it, as storage words and code hashes, never views, and marked as feeding a decryption
+  word is read at it, as storage words and code hashes, never views but `holderOf` (where a recipient's KEM key is
+  held: an address, asked by public words), and marked as feeding a decryption
   ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), through the list of nodes
   ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)).
 - **The walk.** From `from` to the account's `sendCounter` at that block, at most 64 counters a call. For each
