@@ -13,7 +13,7 @@ def _t(name):
 
 TASKS["I"] = [
     ("auditor-line-says-include", [(_C + "pool_withdraw.rs", 'if copy { "include" } else { "omit" }', 'if copy || b.copy.is_some() { "include" } else { "omit" }')], _t("confidential::pool_withdraw::tests::hidden_withdraw_shows_the_auditor_copy"), "mode 2"),
-    ("other-operation-on-the-note-unsaid", [(_C + "pool_withdraw.rs", "        same && !r.terminal() &&", "        same && r.terminal() &&")], _t("confidential::pool_withdraw::tests::another_operation_over_the_note_is_shown"), "called `Option::unwrap()`"),
+    ("other-operation-on-the-note-unsaid", [(_C + "pool_withdraw.rs", "        same && r.holds_nonce() &&", "        same && !r.holds_nonce() &&")], _t("confidential::pool_withdraw::tests::another_operation_over_the_note_is_shown"), "called `Option::unwrap()`"),
     ("group-not-looked-at-again", [(_C + "pool_withdraw.rs", "        if states.iter().any(over) {", "        if states.iter().all(over) {")], _t("confidential::pool_withdraw::tests::landing_between_two_looks_is_seen"), "InFlight { detail: Signed }"),
     ("exit-signed-at-the-prepare", [(_C + "pool_ragequit.rs", _OP, "    let sign = |k: &PoolHandles<'_>| Ok(scaas_ua::facade::zether_pool::cmd::pool_call(\"poolSignRagequit\", &body, k)?);\n    x.by.sign(x.at.sdk, sign)?;\n" + _OP), (_C + "pool_deposit.rs", "with this signer's key.\n    fn sign<T>(", "with this signer's key.\n    pub(crate) fn sign<T>(")], _t("confidential::pool_ragequit::tests::cooperative_exit_across_two_wallets"), "left: (2, 0)"),
     ("handoff-held-to-the-final-block", [(_C + "pool_ragequit.rs", _AT, "        && f.valid_until_block > head.saturating_sub(4);")], _t("confidential::pool_ragequit::tests::cooperative_exit_across_two_wallets"), 'left: "Ok"'),

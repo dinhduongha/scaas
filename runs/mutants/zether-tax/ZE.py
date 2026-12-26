@@ -32,13 +32,13 @@ TASKS["ZE"] = [
     ),
     (
         "any-rejected-proof-is-news",
-        [(READ_, "(names(why, REJECTED) && holds(row, b))", "names(why, REJECTED)")],
+        [(READ_, "(names(why, REJECTED) && (!row.may_land() || holds(row, b)))", "names(why, REJECTED)")],
         lib("ztax_proof_rejected_reads_once"),
         "FAILED",
     ),
     (
         "proven-again-after-an-unchanged-read",
-        [(READ_, "            r.stands = Some(why);\n", "            let _ = why;\n")],
+        [(READ_, "            true => refused.flatten().or(r.stands),", "            true => refused.flatten().and(None),")],
         lib("ztax_proof_rejected_reads_once"),
         "FAILED",
     ),

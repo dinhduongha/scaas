@@ -8,13 +8,13 @@ READ = "clients/ua-rs/src/facade/tax_read.rs"
 TASKS["ZD"] = [
     (
         "kem-record-not-checked",
-        [(READ, "if r.kind == MSIG || !cache.entries.contains(&entry) {", "if false {")],
+        [(READ, "if r.kind == MSIG || !cache.checked(&entry) {", "if false {")],
         ua("ztax_build", "ztax_envelope_kem_record_checked"),
         "FAILED",
     ),
     (
         "another-version-than-the-latest",
-        [(READ, "if r.version != latest || (", "if (")],
+        [(READ, "if r.version != latest || !hashed", "if !hashed")],
         ua("ztax_build", "ztax_envelope_latest_version"),
         "FAILED",
     ),
