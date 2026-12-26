@@ -10,3 +10,7 @@ wd-payee-k-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo t
 wd-hidden-payee-uncompared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_replaced_kem_key
 wd-payee-amount-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_another_payee_amount
 10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 17 mutants at commit 9d162ad35 (name | outcome | test)
+wd-link-nonce-coordinate-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw sigma_nonces_fresh_per_proof
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51990355583, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
