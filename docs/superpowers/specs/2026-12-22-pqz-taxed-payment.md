@@ -1529,7 +1529,7 @@ request counter red); the cache: `tax_key_cache` (PTX-0043).
 
   | Reader | Path, all in state |
   |---|---|
-  | Sender (recovery from its seed) | `sendCounter` → `entryRef` → `entryPtr` → the main blob → `taxedBlob` → `other` = the fee blob; the memo |
+  | Sender (recovery from its seed) | `sendCounter` → `entryRef` → `entryPtr` → the main blob → `taxedBlob` → `other` = the fee blob; the memo. The SDK's walk: [PTX-0045](#PTX-0045) |
   | Payee, tax account's holder | its pending slot → the main blob → `taxedBlob` (`part = 1`) → `taxClass`, `auditorUA` of the landing (the reference's key, PTX-0016), its `v`, its opening, `payId`, the envelope of its role or the sealed reference |
   | Fee payee (a relayer) | its pending slot → the fee blob → `taxedBlob` (`part = 2`) → its `v`, its opening, `auditorUA` of the landing; `other` → the main blob for the parties and `payId` |
   | Auditor, and a disclosure of any leg | `entryRef` → `entryPtr` → the main blob → `taxedBlob` → its copies and opening of the payment group, the sealed reference; `other` → the fee blob for `v_aF` and its fee-group opening |
@@ -2220,7 +2220,7 @@ batched read as the unbatched one).
 One call that reads the classes, `minAmt`, the tax account and the fee floors (with the auditor's state, the keys, their versions and their registration evidence: the build read of PTX-0043, before anything is encrypted), takes the payee and the reference from the seller's invoice when one is given (the QR `pay-request`, verified first) and the price by PTX-0015's rule (the payer's confirmed choice: the invoice's `amount` by default, the caller's when the invoice states none, never another than the invoice's beside a `tax_amount`), maps its rate or tax amount to a live class (PTX-0015), and else takes them from the caller, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or `FeeFloorMismatch` it
 re-reads and asks the wallet to sign again, never silently; on `ConfTaxClassRetired`
 it maps again, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice (token, price, the tax as a rate or as an amount, `payNo` with a fresh salt,
-expiry, signed or not) through `ua-rs` and the QR format. **For the seller** a third reads its incoming taxed credits and compares each with an invoice by PTX-0015's rule: it returns `payNo`, the amount opened, `taxClass` from the blob record with the tax words of the landing read from the landed call (`terms not read` without it, and then no match), whether that class matches the invoice's rate or amount under those words, and what is known of the tax paid (`exact`, `opened`, or `bound` with the two bounds), each beside the invoice's value, and flags a difference. Before it pays a `payId` its own record already holds as paid it warns and waits for the caller (PTX-0015). It shows the price `N`, the tax
+expiry, signed or not) through `ua-rs` and the QR format. **For the seller** a third reads its incoming taxed credits and compares each with an invoice by PTX-0015's rule: it returns `payNo`, the amount opened, `taxClass` from the blob record with the tax words of the landing read from the landed call (`terms not read` without it, and then no match), whether that class matches the invoice's rate or amount under those words, and what is known of the tax paid (`exact`, `opened`, or `bound` with the two bounds), each beside the invoice's value, and flags a difference. Before it pays a `payId` its own record already holds as paid it warns and waits for the caller (PTX-0015; a reference whose row was pruned is answered from the stub, [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), 8). It shows the price `N`, the tax
 `T`, the fee `F`, the class, its mode and its bounds, and whether the invoice is signed, before signing; sends no fee leg for a fee of 0; uses one default per token for
 `payId` (on, fresh salt) and keeps the envelope, the second envelope and, on an opening token, the sealed reference off unless asked; asked for a `payNo` on an opening token it shows that the tax account's holder and the auditor will read it. Its token-creation call
 does not change. A call sets `minAmt` (`setConfMinAmt`, direct or through the router) and warns before signing when the value leaves an outsider one possible amount against `maxShielded` and the classes in force (PTX-0005). No gas figure in code: the
@@ -2279,6 +2279,59 @@ on chain `ProofRejected`), one bound at every set, and a form that passes it at 
 `n2816-kmax65536`, §8) has no valid proof there until the measurement and a parameter ruling (R12); the same test
 asserts that a proof of 98,305 B is `ProofRejected` and that the entry's code holds no length, gas or set branch
 of its own.
+
+<a id="PTX-0045"></a>**PTX-0045 — A sender lists its own taxed payments made from a balance through one read,
+which walks its own `sendCounter` in state and opens its own debits alone** (controller call 2026-12-26; owner:
+no, the owner may override; SPECIFIED: `ua-rs` reads one past taxed debit whose words it is handed, on a token
+without the opening and on one with it; no SDK call walks the counter, so a holder restored from the seed cannot
+list what it paid). It is the PQZ call beside the Zether route's
+([ZTX-0033](2026-12-22-zether-taxed-payment.md#ZTX-0033)), named by its writer in the pattern of the built PQZ
+taxed reads (`pqz_tax_…`); the two share no code path and no record.
+
+- **What the caller names.** Its own UA, by a seed's name and an account, the chain, the token, and `from`, the
+  first `sendCounter` to read (0 after a restore). No blob, ciphertext, word or key data.
+- **One final block,** named by number and hash in the answer; every word read at it as storage words and code
+  hashes, never views, marked as feeding a decryption
+  ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), through the list of nodes
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)).
+- **The walk** is PTX-0034's sender path: from `from` to the UA's `sendCounter` at that block, at most 64
+  counters a call; for each, `entryRef` from the UA and the counter, `entryPtr`, the main blob with its record,
+  the fee blob where the record names one, and the memo on a token that keeps one. A counter whose entry is no
+  taxed payment's is passed over. The answer gives `next` and `complete`; a `from` above the UA's counter is
+  `Argument`.
+- **Every request before the key.** The words of all counters of the call, and the keys the reference was
+  sealed to at the versions the blob's tail names, are chosen by the location and by public words and are all
+  read before a key is used. After it the call asks nothing, whatever opens
+  ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+- **The reader is the token's.** A debit on a token without the opening is read under the holder's key of the
+  version it was made with; one on a token with sealed openings is read by the scoped handle of that
+  token's key class ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). Both readers are built in
+  `ua-rs`, and each refuses the other's blob before any key use:
+  that refusal is the split between the two, not a limit of the walk. The SDK takes the reader from the blob
+  record's `opening`, a public word.
+- **What it returns** for each taxed payment: its counter and `entryRef`, the class, the payee, the tax account
+  and the fee payee where there is one, `payId`, the balance the debit left, `N`, `T` and `F` where the memo
+  gives them (amounts unavailable without a memo, or with one that does not name the blob's parties), and the
+  reference, that the payment has none, or **reference unavailable** when it does not open again (a KEM key
+  replaced since: PTX-0043's accepted limit, which leaves the amounts as they are). A reference that does not open
+  never yields a `payNo`.
+- **Faults.** A debit whose words do not hold together, or whose `ownTag` is not this key's for that counter, is
+  named at its counter as refused, with nothing decrypted, and hides no other. A fault of the device or of the
+  key ends the call: nothing is reported and `next` is not moved.
+- **Nothing below the SDK changes,** and the list writes no row, record or stub and binds no payment
+  ([OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010),
+  limit (iv)).
+
+*Tests:* SDK `tax_sent_walks_the_counter` (taxed debits of each form between op 1 and op 7 debits, more than 64
+counters, on a registry-key token and on an opening token, in a store restored from the seed: two calls, `next`
+and `complete`, the parties, the class, `payId`, the balance left and the amounts as paid);
+`tax_sent_after_key_rotation` (the sender's key version + 1 after the debits: each is read under its own
+version); `tax_sent_reference_unavailable` (the recipient's KEM key replaced: unavailable and no `payNo`; the
+control re-opens it); `tax_sent_requests_before_the_key` (equal traces for a debit that opens, one whose
+reference does not and one refused; no request after a key was used); `tax_sent_final_block_only`;
+`tax_sent_fault_ends_the_call`. Mutants: the walk stops at the first counter that is no taxed payment; an opening
+token's debit is handed to the reader of a token without the opening; a refused debit hides the next; `next`
+moves past a call that failed; one request is added after a key was used.
 
 ### 6.6 L5 app cores, L6, L7 (PLANNED)
 
