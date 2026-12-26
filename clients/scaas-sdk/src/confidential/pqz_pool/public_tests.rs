@@ -15,7 +15,7 @@ use super::super::receive::tests::{answer, pqz_token};
 use super::*;
 use crate::confidential::pool_deposit::tests::D;
 use crate::confidential::pool_read::tests::fake_chain::CHAIN_ID;
-use crate::confidential::pool_read::tests::register;
+use crate::confidential::pool_read::tests::{register, REGISTRY};
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::receive::AnonReceiveRequest;
 use crate::confidential::words::be;
@@ -64,6 +64,14 @@ impl Pub {
         d.r.ua = set.wallet.ua_key(KIND, 0, 0).unwrap().ua().unwrap();
         register(&d.r.c, &d.r.ua, KIND);
         pqz_token(&d.r.c, &d.r.token, 0);
+        // the chain has the precompile of the kind: its verify row is the reference table's
+        let word = |a: u8| [&[0; 12][..], &[a; 20]].concat();
+        let says = |to: &str, call: &[u8], a| {
+            let sel = scaas_ua::keccak256(call)[..4].try_into().unwrap();
+            answer(&d.r.c, to, sel, &word(a));
+        };
+        says(REGISTRY, b"verifierOf(uint16)", 0x5e);
+        says(&hex(&[0x5e; 20]), b"PRECOMPILE()", 0x12);
         let p = Pub {
             v: Mutex::new(Views {
                 config: PqzPoolConfig {

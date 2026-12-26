@@ -143,7 +143,8 @@ async fn pool_link_prepare_requests_equal_for_every_outcome() {
     use scaas_ua::facade::pqz_pool::{Line, Spent};
     let (mut w, _) = World::signing(false, 0x0131).await;
     let (ua, t) = (w.depositors.0, token());
-    let me = wallet(OWNER).pqz_pool_spend(ua).unwrap();
+    let of = wallet(OWNER);
+    let me = of.pqz_pool_spend(ua).unwrap();
     let (n, salt) = (w.sim.public(1_000), [0x5a; 16]);
     let nf = w.sim.nf(&me, &n);
     w.sim

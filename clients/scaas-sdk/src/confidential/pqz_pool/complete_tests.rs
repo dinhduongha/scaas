@@ -31,7 +31,10 @@ fn note(v: &Value) -> Vec<String> {
     ["depositNo", "validUntilBlock"]
         .iter()
         .map(|k| of(&v[k]))
-        .chain(["w0", "w1"].iter().map(|k| of(&v["leaf"][k])))
+        .chain(["w0", "w1"].iter().map(|k| {
+            let w: alloy::primitives::U256 = of(&v["leaf"][k]).parse().unwrap();
+            w.to_string()
+        }))
         .collect()
 }
 

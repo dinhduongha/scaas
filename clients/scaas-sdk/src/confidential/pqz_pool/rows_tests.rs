@@ -86,12 +86,13 @@ fn rows_trees() {
     }
     for r in list(&v, "association") {
         let after = &r["after"];
-        let all: Vec<&Value> = [r, after]
+        let mut all: Vec<Value> = [r, after]
             .iter()
             .flat_map(|x| list(x, "deposits"))
+            .cloned()
             .collect();
         // the completion log's entries, each with its record's flag as read
-        let run = |of_row: &Value, from: Option<&Value>| {
+        let run = |of_row: &Value, all: &[Value], from: Option<&Value>| {
             let one = |n: &Value| {
                 let excluded = &all[n.as_u64().unwrap() as usize]["excluded"];
                 json!({"depositNo": n, "excluded": excluded})
@@ -111,8 +112,15 @@ fn rows_trees() {
             );
             a
         };
-        let first = run(r, None);
-        run(after, Some(&first["state"]));
+        run(r, &all, None);
+        // the inserts after it follow the row's exclusion
+        let x = r["exclusion"]["depositNo"].as_u64().unwrap() as usize;
+        all[x]["excluded"] = true.into();
+        let mut out = r.clone();
+        out["root"] = r["exclusion"]["root"].clone();
+        out["deposits"] = all[..list(r, "deposits").len()].into();
+        let first = run(&out, &all, None);
+        run(after, &all, Some(&first["state"]));
     }
     for r in list(&v, "asp") {
         let l = list(r, "list");

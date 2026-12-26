@@ -25,7 +25,7 @@ use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::*;
 use alloy::hex;
 use alloy::primitives::{Address, B256, U256};
-use alloy::sol_types::SolCall;
+use alloy::sol_types::{SolCall, SolValue};
 use fake_chain::{block, fake, serve, uid, Fake, CHAIN_ID};
 use scaas_rpc::{Class, Policy};
 use scaas_ua::facade::pqz_ffi::pool::hash as ph;
@@ -109,6 +109,10 @@ pub(super) struct Served {
     pub nonce: usize,
     /// the version of every UA's current PQZ key, at [`KEY_PTR`]; none: no UA has one
     pub keyed: Option<u64>,
+    /// the UAs of the rotation lists
+    pub rotated: Vec<W>,
+    /// the opening KEM key of every UA's scoped record: scheme, ML-KEM key, X25519 key
+    pub open_kem: Vec<u8>,
     /// the token's auditor and with it the auditor link; its key scope, on an `OFFCHAIN` token; both also in its storage words
     /// ([`World::audited`])
     pub auditor: Option<W>,
@@ -163,6 +167,16 @@ fn root_of(a: &Value) -> PqzPoolDigest {
 }
 
 impl Served {
+    /// The current-key word of every UA.
+    fn key_word(&self) -> [u8; 128] {
+        let mut word = [0u8; 128];
+        if let Some(v) = self.keyed {
+            word[24..32].copy_from_slice(&v.to_be_bytes());
+            word[44..64].copy_from_slice(KEY_PTR.as_slice());
+            (word[95], word[127]) = (7, 1);
+        }
+        word
+    }
     fn root(&self) -> PqzPoolDigest {
         let l: Vec<String> = self
             .leaves
@@ -212,6 +226,7 @@ impl Served {
             from.min(len)..(from + n as usize).min(len)
         };
         let sel: [u8; 4] = d[..4].try_into().unwrap();
+        let of = |call: &str| sel == scaas_ua::keccak256(call.as_bytes())[..4];
         Some(match sel {
             poolOnCall::SELECTOR => poolOnCall::abi_encode_returns(&true),
             poolConfigCall::SELECTOR => poolConfigCall::abi_encode_returns(&PqzPoolConfig {
@@ -335,16 +350,38 @@ impl Served {
                     proven: true,
                 })
             }
-            _ if sel == scaas_ua::keccak256(b"pqzScopedRotationCount(address)")[..4] => be(0),
+            _ if of("pqzRotationCount()") || of("pqzScopedRotationCount(address)") => {
+                be(self.rotated.len())
+            }
+            // `(scope,) start, n`: the last two words
+            _ if of("pqzRotationPage(uint256,uint256)")
+                || of("pqzScopedRotationPage(address,uint256,uint256)") =>
+            {
+                let at = |back: usize| {
+                    U256::from_be_slice(&d[d.len() - back..d.len() - back + 32]).to::<usize>()
+                };
+                let page = &self.rotated[at(64)..at(64) + at(32)];
+                let page: Vec<B256> = page.iter().map(B256::from).collect();
+                page.abi_encode()
+            }
+            _ if of("pqzKeyOf(bytes32)") || of("pqzScopedKeyOf(bytes32,address)") => {
+                self.key_word().to_vec()
+            }
+            _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self.open_kem.split_first() {
+                None => KemKey {
+                    scheme: 0,
+                    mlkemEk: Default::default(),
+                    x25519: B256::ZERO,
+                },
+                Some((scheme, k)) => KemKey {
+                    scheme: *scheme,
+                    mlkemEk: k[..k.len() - 32].to_vec().into(),
+                    x25519: B256::from_slice(&k[k.len() - 32..]),
+                },
+            }
+            .abi_encode(),
             _ if d[..] == crate::op::nonce_call("pqz", &OWNER_UA, U256::ZERO, None)[..] => {
                 be(self.nonce)
-            }
-            // the rotation lists: empty
-            _ if d
-                == &hex::decode(&fake_chain::keccak_hex(b"pqzRotationCount()")[..10]).unwrap()
-                    [..] =>
-            {
-                be(0)
             }
             _ => return None,
         })
@@ -386,8 +423,10 @@ pub(super) async fn node(s: Served) -> Node {
         c.storage
             .insert((low(FACTORY), slot), hex::encode_prefixed(rec));
         let psid = hex::encode_prefixed(ns("psid"));
-        c.storage
-            .insert((low(TOKEN), psid), format!("0x{}", "5d".repeat(32)));
+        c.storage.insert(
+            (low(TOKEN), psid),
+            hex::encode_prefixed(pqz_ffi::stmt::PQZL_ID),
+        );
         let (l, s) = (log.clone(), s.clone());
         c.on_rpc = Some(Arc::new(move |c, r| {
             let note = |t: String| l.lock().unwrap().push(t);
@@ -455,13 +494,7 @@ pub(super) async fn node(s: Served) -> Node {
                         };
                         let n = (d.len() - space.code(&[], true).len()) / 32;
                         note(format!("words of {n}"));
-                        let mut word = [0u8; 128];
-                        if let Some(v) = s.keyed {
-                            word[24..32].copy_from_slice(&v.to_be_bytes());
-                            word[44..64].copy_from_slice(KEY_PTR.as_slice());
-                            (word[95], word[127]) = (7, 1);
-                        }
-                        let words = [&[0u8][..], &word.repeat(n)].concat();
+                        let words = [&[0u8][..], &s.key_word().repeat(n)].concat();
                         return Some(json!({"result": hex::encode_prefixed(words)}));
                     };
                     let to: Address = to.parse().ok()?;
@@ -673,13 +706,18 @@ impl World {
         World::new(creator, (PAYEE, PAYEE_UA)).await
     }
 
-    /// Every UA's current PQZ key is this one, at version `v`.
+    /// Every UA's current PQZ key is this one, at version `v`; a later version than the first is a rotation in the lists.
     pub(super) fn keyed(&self, v: u64) {
         let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
         let code = hex::encode_prefixed([&[0u8][..], &pk].concat());
         let mut c = self.node.c.lock().unwrap();
         c.code.insert(low(KEY_PTR), code);
-        self.node.s.lock().unwrap().keyed = Some(v);
+        let mut s = self.node.s.lock().unwrap();
+        if s.keyed.is_some() {
+            let uas = [self.depositors.0, self.depositors.1, OWNER_UA, PAYEE_UA];
+            s.rotated.extend(uas);
+        }
+        s.keyed = Some(v);
     }
 
     /// The step A of the last spend is paid out.
@@ -696,10 +734,23 @@ impl World {
         self.spends.push((key, 4));
         self.node.s.lock().unwrap().links.insert(key, l);
     }
-    /// The token's one auditor so far is `ua`; under `scope` an `OFFCHAIN` token's.
+    /// The token's one auditor so far is `ua`; under `scope` an `OFFCHAIN` token's: the shared scope 0 with its opening, as
+    /// CTR-PQZ-0037 has it, or the token's own without one.
     pub(super) fn audited(&self, ua: W, scope: Option<Address>) {
         let mut mode = [0u8; 32];
         (mode[10], mode[9]) = (2, scope.is_some().into());
+        if let Some(scope) = scope {
+            let class = match scope.is_zero() {
+                true => "pqzOpening",
+                false => "pqzOwnKey",
+            };
+            let sets = |i: &usize| {
+                let mut w = [0; 32];
+                w[*i] = 1;
+                crate::confidential::pqz::field(&w, class) == 1
+            };
+            mode[(0..32).find(sets).unwrap()] = 1;
+        }
         let mut c = self.node.c.lock().unwrap();
         for (slot, w) in [(ns("disclosureMode"), mode), (ns("auditorUA"), ua)] {
             let at = (low(TOKEN), hex::encode_prefixed(slot));

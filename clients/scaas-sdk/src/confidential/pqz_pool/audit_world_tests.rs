@@ -55,8 +55,8 @@ impl Linked {
         let rho = derived(&me, &t, Line::RhoL(spent));
         let no = [n.no.into(), 0, 0, 0, 0, 0, 0, 0];
         let link_commit = w.sim.hist.hash().two(12, &[], &rho, &no);
-        let pk = match scope {
-            None => of.pqz_key_version(0, 0, VERSION).unwrap().pk(),
+        let (pk, kem) = match scope {
+            None => (of.pqz_key_version(0, 0, VERSION).unwrap().pk(), vec![]),
             Some(own) => {
                 let s = KeyScope {
                     account: 0,
@@ -67,14 +67,19 @@ impl Linked {
                     token: (!own.is_zero()).then_some(own.into_array()),
                     version: VERSION,
                 };
-                of.pqz_scoped_key(&s).unwrap().pk()
+                let k = of.pqz_scoped_key(&s).unwrap();
+                // the shared key goes with an opening (CTR-PQZ-0037), the token's own has none here
+                let kem = own.is_zero().then(|| k.open_kem_pk());
+                (k.pk(), kem.unwrap_or_default())
             }
         };
+        let key_scope = scope.map_or(1, |own| if own.is_zero() { 2 } else { 3 });
+        let open_kem = (!kem.is_empty()).then_some(&kem[..]);
         let record = PqzPoolKeyRecord {
-            scope: 1,
+            scope: key_scope,
             version: VERSION,
             pqz_key_hash: pqz_key_hash(&pk).unwrap(),
-            open_kem_hash: [0; 32],
+            open_kem_hash: open_kem.map_or([0; 32], scaas_ua::keccak256),
         };
         let built = me
             .prove_link(&PqzPoolLinkArgs {
@@ -90,8 +95,8 @@ impl Linked {
                     auditor_link: true,
                     withdraw_form: 2,
                     auditor: true,
-                    opening: false,
-                    key_scope: 1,
+                    opening: open_kem.is_some(),
+                    key_scope,
                     reads_agreed: true,
                 },
                 record: &PqzPoolLinkRecord {
@@ -103,7 +108,7 @@ impl Linked {
                 auditor: PqzPoolReaderKey {
                     ua,
                     key: &pk,
-                    open_kem: None,
+                    open_kem,
                     record: &record,
                 },
                 sender: PqzPoolSender {
@@ -115,6 +120,7 @@ impl Linked {
             .unwrap();
         let nf_key = key_of(&nf);
         w.audited(ua, scope);
+        w.node.s.lock().unwrap().open_kem = kem.clone();
         w.linked(
             nf_key,
             Landed {

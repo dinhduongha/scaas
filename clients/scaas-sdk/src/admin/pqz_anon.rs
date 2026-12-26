@@ -35,8 +35,9 @@ pub struct PqzAnonExclude {
     pub envelope: Envelope,
 }
 
+/// The path as the prepared message holds it, its numbers in the canonical form (decimal): [`fresh`] compares the two.
 fn digests(path: &[PqzPoolDigest]) -> Value {
-    let one = |d: &PqzPoolDigest| json!({"w0": hex(&d.w0.to_be_bytes::<32>()), "w1": hex(&d.w1.to_be_bytes::<32>())});
+    let one = |d: &PqzPoolDigest| json!({"w0": d.w0.to_string(), "w1": d.w1.to_string()});
     path.iter().map(one).collect()
 }
 
