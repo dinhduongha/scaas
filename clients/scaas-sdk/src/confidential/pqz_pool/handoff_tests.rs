@@ -24,9 +24,11 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::wallet::pqz_pool_typed_data;
 use std::sync::OnceLock;
 
+type W = [u8; 32];
+
 const KIND: u16 = 0x0131;
 const AMOUNT: u64 = 1_234_567;
-const UNTIL: u64 = 950;
+pub(in crate::confidential::pqz_pool) const UNTIL: u64 = 950;
 const VERIFIER: W = {
     let mut w = [0x33; 32];
     let mut i = 0;
@@ -38,13 +40,13 @@ const VERIFIER: W = {
 };
 
 /// A hidden self-deposit of the owner's key and its step 2, for the number 0.
-struct Real {
+pub(in crate::confidential::pqz_pool) struct Real {
     ua: W,
     pk: Vec<u8>,
     commitment: Elem,
     salt: [u8; 16],
     blob: Vec<u8>,
-    done: PqzPoolDepositComplete,
+    pub(in crate::confidential::pqz_pool) done: PqzPoolDepositComplete,
     /// the statement of the same step 2 with a later last block
     later: Vec<u8>,
 }
@@ -68,7 +70,7 @@ fn entry_ref(from: &W) -> W {
     scaas_ua::keccak256(&id.concat())
 }
 
-fn real() -> &'static Real {
+pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
     static R: OnceLock<Real> = OnceLock::new();
     R.get_or_init(|| {
         let w = wallet(OWNER);
@@ -197,7 +199,7 @@ fn real() -> &'static Real {
 }
 
 /// The owner's wallet over a pool that holds [`real`]'s step 1, on a token whose verifier is a native key at epoch 7.
-async fn world() -> World {
+pub(in crate::confidential::pqz_pool) async fn world() -> World {
     let r = real();
     let mut w = World::new(false, (OWNER, r.ua)).await;
     w.r.signer = Some(KeyRef::Ua {

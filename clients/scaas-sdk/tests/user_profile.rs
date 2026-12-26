@@ -2711,6 +2711,7 @@ async fn export_carries_no_pending_row() {
         .import_preview(ImportSource::Path(target), sec(XPASS))
         .await
         .unwrap();
+    assert_eq!(review.warnings(), [scaas_sdk::OTHER_STORE]);
     let choices = ImportChoices {
         confirm: vec![],
         kdf: Some(TEST_KDF),

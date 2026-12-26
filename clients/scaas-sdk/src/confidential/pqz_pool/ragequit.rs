@@ -1,13 +1,109 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The ragequit and the cooperative exit (PQZ anonymity L4 Task 32; PQP-0116's ragequit row, PQP-0030): what ends a ragequit, and
 //! what the depositor's wallet holds the owner's handoff to before it signs. The two wallets share no private state: everything is
-//! judged by the handoff, the token's state at one block and the two terms the depositor confirmed. The proof's own check (the
-//! statement rebuilt from the operation and the stored leaf, then verified as the token verifies it) has no call of `scaas-ua` yet;
-//! until it does nothing here signs. UNAUDITED.
-use super::door::{Pool, W};
-use super::ops::Ends;
-use crate::SdkError;
-use serde_json::Value;
+//! judged by the handoff, the token's state in the pages of a scan and the two terms the depositor confirmed; the proof by `scaas-ua`,
+//! over the statement rebuilt from the operation and the stored leaf. The depositor signs at `submit`, once it saw the review.
+//! UNAUDITED.
+use super::availability::Fit;
+use super::door::{bytes, set, Handle, Pool, Tier, W};
+use super::gas::Entry;
+use super::kept::Kept;
+use super::lines::{number, End, Words};
+use super::ops::{Class, Ends};
+use super::pages::{Reader, State};
+use super::price;
+use super::public::{finish, line, ua_key, At, Built, Place};
+use super::scan::{line_of, scan, spend_handle, On, PqzAnonNoteId, PqzAnonScanRequest};
+use super::spend::{modes_of, origin, prove, reader, units, verdict, word};
+use super::tip::Tip;
+use crate::confidential::pqz_debit::no_verdict;
+use crate::confidential::Confidential;
+use crate::op::{addr20, evm, final_block, hex, KeyRef, Op, Prepared};
+use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
+use scaas_ua::facade::pqz_pool::{
+    check_ragequit_handoff, PqzPoolDomain, PqzPoolHandoffArgs, PqzPoolToken,
+};
+use scaas_ua::wallet::Error;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonRagequit {
+    /// the depositor's pool; its `asp` stays empty
+    pub scan: PqzAnonScanRequest,
+    /// the depositor's key: it signs the operation
+    pub key: KeyRef,
+    pub note: PqzAnonNoteId,
+    /// a credit of the depositor's own PQZ account, else public units
+    pub hidden: bool,
+    /// the blocks from the head to its `validUntilBlock`
+    pub valid_blocks: u64,
+}
+
+/// What each side of a cooperative exit is shown and confirms (PQP-0114).
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonRagequitTerms {
+    /// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+    pub depositor: String,
+    /// the note's value
+    pub value: String,
+}
+
+/// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonRagequitProve {
+    pub scan: PqzAnonScanRequest,
+    pub note: PqzAnonNoteId,
+    pub confirmed: PqzAnonRagequitTerms,
+    pub valid_blocks: u64,
+}
+
+/// What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonRagequitHandoff {
+    pub chain_uid: String,
+    pub token: String,
+    pub depositor: String,
+    pub deposit_no: u64,
+    pub leaf_index: u32,
+    /// `0x` + 128 hex
+    pub nullifier: String,
+    /// 1, the public one
+    pub payout: u8,
+    pub amount: String,
+    pub key_version: u64,
+    pub salt: String,
+    pub openings_hash: String,
+    pub valid_until_block: u64,
+    pub proof: String,
+}
+
+/// `pqz_anon_ragequit_sign`: the depositor's half.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonRagequitSign {
+    /// the depositor's own pool
+    pub scan: PqzAnonScanRequest,
+    pub key: KeyRef,
+    pub handoff: PqzAnonRagequitHandoff,
+    /// the value the depositor confirmed
+    pub value: String,
+}
+
+crate::text::name_only!(
+    PqzAnonRagequit,
+    PqzAnonRagequitTerms,
+    PqzAnonRagequitProve,
+    PqzAnonRagequitHandoff,
+    PqzAnonRagequitSign
+);
 
 /// The handoff: the complete `PqzPoolRagequit` the owner proved over, and the proof.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -19,7 +115,7 @@ pub(crate) struct Handoff {
 }
 
 /// What the depositor's wallet knows and reads itself, at one final block.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Judge {
     pub pool: Pool,
     /// the UA that signs
@@ -35,6 +131,8 @@ pub(crate) struct Judge {
     /// the most bytes a proof of op 12's relation at the token's set takes
     pub proof_max: usize,
 }
+
+crate::text::name_only!(Judge);
 
 /// The fields a `PqzPoolRagequit` has.
 const FIELDS: [&str; 12] = [
@@ -103,6 +201,472 @@ pub(crate) fn ends(op: &Value) -> Result<Ends, SdkError> {
     })
 }
 
+impl PqzAnonRagequitHandoff {
+    fn of(op: &Value, proof: &Value) -> Result<Self, SdkError> {
+        let text = |k: &str| -> Result<String, SdkError> {
+            let b = super::withdraw::field(op, k)?;
+            Ok(hex(&b))
+        };
+        let n = |k: &str| super::withdraw::units(op, k);
+        Ok(PqzAnonRagequitHandoff {
+            chain_uid: text("chainUid")?,
+            token: text("token")?,
+            depositor: text("depositor")?,
+            deposit_no: n("depositNo")?,
+            leaf_index: n("leafIndex")?.try_into().map_err(|_| SdkError::Internal)?,
+            nullifier: text("nullifier")?,
+            payout: n("payout")?.try_into().map_err(|_| SdkError::Internal)?,
+            amount: n("amount")?.to_string(),
+            key_version: n("keyVersion")?,
+            salt: text("salt")?,
+            openings_hash: text("openingsHash")?,
+            valid_until_block: n("validUntilBlock")?,
+            proof: proof.as_str().ok_or(SdkError::Internal)?.into(),
+        })
+    }
+
+    /// The struct of the signed operation and its proof. `HandoffMismatch`: a nullifier of another length.
+    fn parts(&self) -> Result<Handoff, SdkError> {
+        let low = |s: &String| s.to_ascii_lowercase();
+        let nf = crate::text::unhex(&low(&self.nullifier));
+        let nf = nf.map_err(|_| SdkError::HandoffMismatch)?;
+        let (w0, w1) = nf.split_at_checked(32).ok_or(SdkError::HandoffMismatch)?;
+        let op = json!({"chainUid": low(&self.chain_uid), "token": low(&self.token),
+            "depositor": low(&self.depositor), "depositNo": self.deposit_no, "leafIndex": self.leaf_index,
+            "nullifier": {"w0": hex(w0), "w1": hex(w1)}, "payout": self.payout, "amount": self.amount,
+            "keyVersion": self.key_version, "salt": low(&self.salt), "openingsHash": low(&self.openings_hash),
+            "validUntilBlock": self.valid_until_block});
+        Ok(Handoff {
+            op,
+            proof: low(&self.proof),
+        })
+    }
+}
+
+/// What every call of this file reads before a note is named: the same whatever the note (CLI-SDK-0010).
+struct Front<'a> {
+    at: At<'a>,
+    t: super::public::Terms,
+    tip: Tip,
+    from: super::facts::From,
+    pages: Kept<'a>,
+    st: State,
+    /// the wallet's own current key, for a hidden payout
+    own: Option<super::keys::Current>,
+}
+
+async fn front<'a>(
+    sdk: &'a Arc<Sdk>,
+    r: &'a PqzAnonScanRequest,
+    on: &'a On<'a>,
+    hidden: bool,
+) -> Result<Front<'a>, SdkError> {
+    if r.asp.is_some() {
+        return Err(SdkError::Argument);
+    }
+    let at = At::of(sdk, &r.chain, &r.token)?;
+    let (chain_profile, _, pool) = evm(sdk, &r.chain)?;
+    let from = at.terms(final_block(&chain_profile)).await?.from;
+    let t = at.terms(BlockChoice::Latest).await?;
+    scan(on, r, None).await?;
+    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
+    let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
+    let reads = Reader {
+        pool: &pool,
+        factory: Address::from(addr20(&factory.to_ascii_lowercase())?),
+        chain_uid: on.chain_uid,
+        token: Address::from(on.token),
+        ua: on.who.ua,
+    };
+    let own = match hidden {
+        true => reads.own_key().await?,
+        false => None,
+    };
+    let tip = reads.tip(st.held.leaves.len()).await?;
+    Ok(Front {
+        at,
+        t,
+        tip,
+        from,
+        pages,
+        st,
+        own,
+    })
+}
+
+/// Whom a ragequit pays.
+enum To<'a> {
+    Own { hidden: bool },
+    Cooperative(&'a PqzAnonRagequitTerms),
+}
+
+/// The proving call's body for the note `id`, and its value. `Argument`: no such live note, its deposit another's than the terms say,
+/// a value of 0 or unknown to this wallet, a depositor or an auditor without a key a credit needs.
+async fn body(
+    on: &On<'_>,
+    f: &Front<'_>,
+    id: &PqzAnonNoteId,
+    to: To<'_>,
+    until: u64,
+) -> Result<(Value, u64), SdkError> {
+    let seen = f.pages.seen.clone().ok_or(SdkError::Internal)?;
+    let token = json!(f.t.token.json());
+    let w = Words::new(&on.who, (&f.pages, &f.st.held, &seen.facts), token.clone());
+    let l = line_of(&w, id).await?;
+    let d = w.deposit(l.deposit_no).ok_or(SdkError::Argument)?;
+    let own = d.depositor.0 == on.who.ua;
+    // under `CREATOR` a note passed on goes back to its depositor alone
+    let passed = l.end == End::Outgoing && own && f.tip.creator;
+    if l.end != End::Live && !passed {
+        return Err(SdkError::Argument);
+    }
+    let n = l.notes.last().ok_or(SdkError::Argument)?;
+    if n.passed != passed {
+        return Err(SdkError::Argument);
+    }
+    let v = number(n.v.as_deref().ok_or(SdkError::Argument)?)?;
+    let (at, entry) = (n.position, l.entry.clone());
+    let (at, entry) = at.zip(entry).ok_or(SdkError::Argument)?;
+    let leaf =
+        f.st.held
+            .leaves
+            .get(at as usize)
+            .ok_or(SdkError::Internal)?;
+    let to = match to {
+        To::Own { .. } if !own => return Err(SdkError::Argument),
+        To::Own { hidden: false } => json!({"public": {}}),
+        To::Own { hidden: true } => {
+            let k = f.own.as_ref().ok_or(SdkError::Argument)?;
+            let mut c = json!({"reader": reader(&on.who.ua, k)?});
+            if f.tip.auditor {
+                let (ua, k) = f.tip.reader.as_ref().ok_or(SdkError::Argument)?;
+                set(&mut c, "auditor", reader(ua, k)?)?;
+            }
+            json!({"credit": c})
+        }
+        To::Cooperative(t) => {
+            if word(&t.depositor)? != d.depositor.0 || units(&t.value)? != v {
+                return Err(SdkError::Argument);
+            }
+            json!({"cooperative": {"depositor": hex(&d.depositor.0), "value": v}})
+        }
+    };
+    let mut b = json!({
+        "token": token,
+        "domain": domain(&f.at),
+        "rules": f.tip.rules(),
+        "depositor": hex(&d.depositor.0), "depositNo": l.deposit_no,
+        "leaf": hex(leaf.as_slice()), "leafIndex": at, "leafCount": f.st.held.leaves.len() as u64,
+        "opening": {"kept": entry},
+        "to": to,
+        "validUntilBlock": until,
+    });
+    if let Some(s) = origin(&w, &f.tip, &l).await? {
+        set(&mut b, "line", s)?;
+    }
+    Ok((b, v))
+}
+
+fn domain(at: &At<'_>) -> Value {
+    json!({"contract": hex(&at.token), "chainId": at.chain_id, "chainUid": hex(&at.chain_uid)})
+}
+
+/// The operation the depositor signs at `submit`.
+struct Exit<'a> {
+    f: Front<'a>,
+    key: KeyRef,
+    kind: u16,
+    reads: crate::op::Reads,
+    op: Value,
+    out: Value,
+    proof: Value,
+    /// the note's value
+    value: u64,
+    /// made by the note's owner
+    handed: bool,
+}
+
+fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
+    let of = |k: &str| x.op.get(k).cloned().ok_or(SdkError::Internal);
+    let hidden = super::withdraw::units(&x.op, "payout")? == 2;
+    let payout = match hidden {
+        true => json!({"credit": {"keyVersion": of("keyVersion")?}}),
+        false => json!({"public": {"value": x.value}}),
+    };
+    let shown = json!({"token": hex(&x.f.at.token), "chainId": x.f.at.chain_id, "chainUid": hex(&x.f.at.chain_uid),
+        "depositor": of("depositor")?, "depositNo": of("depositNo")?, "payout": payout,
+        "validUntilBlock": of("validUntilBlock")?});
+    let mut body = json!({"domain": domain(&x.f.at), "op": x.op, "proof": x.proof, "shown": shown, "by": {"ua": 0}});
+    let call = match x.handed {
+        false => "poolSignRagequit",
+        // the owner's proof is checked again where the key is used
+        true => {
+            let i = super::withdraw::units(&x.op, "leafIndex")?;
+            let i = usize::try_from(i).map_err(|_| SdkError::Internal)?;
+            let leaf = x.f.st.held.leaves.get(i).ok_or(SdkError::Internal)?;
+            for (k, v) in [
+                ("token", x.f.t.token.json()),
+                ("creator", x.f.tip.creator.into()),
+                ("leaf", hex(leaf.as_slice()).into()),
+                ("readsAgreed", true.into()),
+            ] {
+                set(&mut body, k, v)?;
+            }
+            "poolSignRagequitHandoff"
+        }
+    };
+    let proof = x.proof.as_str().ok_or(SdkError::Internal)?;
+    let proof_hash = scaas_ua::keccak256(&crate::text::unhex(proof)?);
+    let mut review = vec![
+        line("value", &x.value.to_string()),
+        line(
+            "payout",
+            match hidden {
+                true => "a credit of the depositor's own PQZ account",
+                false => "public units of the depositor's own account",
+            },
+        ),
+        line(
+            "reveals",
+            match hidden {
+                true => "the depositor, the deposit, the note and the time",
+                false => "the depositor, the deposit, the note, its value and the time",
+            },
+        ),
+    ];
+    if x.handed {
+        review.push(line(
+            "proof",
+            "made by the note's owner, checked on this device",
+        ));
+    }
+    let until = super::withdraw::units(&x.op, "validUntilBlock")?;
+    let empty = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let p = finish(Built {
+        at: &x.f.at,
+        name: "PqzPoolRagequit",
+        class: Class::Ragequit,
+        args: json!({"r": x.op, "out": x.out, "proof": x.proof, "poolAuth": empty, "pqzVerdict": no_verdict()}),
+        message: json!({"op": x.op, "proofHash": hex(&proof_hash)}),
+        signer: x.key,
+        kind: x.kind,
+        reads: x.reads,
+        review,
+        ends: ends(&x.op)?,
+        until,
+        from: x.f.from,
+        entry: Entry::Ragequit { hidden },
+        modes: modes_of(&x.f.t, &x.f.tip),
+        place: Place::default(),
+        verdict: verdict(&x.f.t)?,
+    })?;
+    let kept = p.t.signs.set((call, bytes(&body)?.into())).is_ok();
+    kept.then_some(p).ok_or(SdkError::Internal)
+}
+
+/// A payout with no hidden part, as the entry takes it.
+fn no_output() -> Value {
+    let none = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0; 32]), "sealedSeed": "0x"});
+    json!({"u": "0x", "vRecipient": "0x", "vAuditor": "0x", "openingTo": none, "openingAuditor": none})
+}
+
+async fn reads_of(
+    sdk: &Arc<Sdk>,
+    chain: &str,
+    key: &KeyRef,
+    token: [u8; 20],
+) -> Result<crate::op::Reads, SdkError> {
+    let r = Op::reads(sdk, chain, "pqz", key, None).await?;
+    r.with_quote(sdk, chain, key, token).await
+}
+
+async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
+    let (_, ua, kind) = ua_key(sdk, &r.key).await?;
+    if ua != word(&r.scan.ua)? || r.valid_blocks == 0 {
+        return Err(SdkError::Argument);
+    }
+    let h = spend_handle(sdk, &r.scan)?;
+    let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
+    let (chain_profile, _, _) = evm(sdk, &r.scan.chain)?;
+    let f = front(sdk, &r.scan, &on, r.hidden).await?;
+    let fit = Fit::read(sdk, &r.scan.chain, f.at.token).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    let lean = sdk.lean(&r.scan.chain);
+    let modes = modes_of(&f.t, &f.tip);
+    let one = (sdk.as_ref(), &chain_profile);
+    let fits = fit.exit(one, lean.as_deref(), sdk.now(), &modes, (r.hidden, kind));
+    match fits {
+        // the public exit is not held back for want of a measured row: its quote names its own figure
+        Err(SdkError::GasUnquoted) if !r.hidden => {}
+        a => price::ragequit(&a?)?,
+    }
+    let until = f.tip.head.number.checked_add(r.valid_blocks);
+    let until = until.ok_or(SdkError::Argument)?;
+    let (b, value) = body(&on, &f, &r.note, To::Own { hidden: r.hidden }, until).await?;
+    let built = prove(sdk, spend_handle(sdk, &r.scan)?, "poolRagequit", b).await?;
+    let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
+    exit(Exit {
+        f,
+        key: r.key,
+        kind,
+        reads,
+        op: of("op")?,
+        out: Some(of("out")?)
+            .filter(|o| !o.is_null())
+            .unwrap_or_else(no_output),
+        proof: of("proof")?,
+        value,
+        handed: false,
+    })
+}
+
+async fn ragequit_prove(
+    sdk: &Arc<Sdk>,
+    r: PqzAnonRagequitProve,
+) -> Result<PqzAnonRagequitHandoff, SdkError> {
+    if r.valid_blocks == 0 {
+        return Err(SdkError::Argument);
+    }
+    let h: Handle = spend_handle(sdk, &r.scan)?;
+    let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
+    let f = front(sdk, &r.scan, &on, false).await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    let until = f.tip.head.number.checked_add(r.valid_blocks);
+    let until = until.ok_or(SdkError::Argument)?;
+    let to = To::Cooperative(&r.confirmed);
+    let (b, _) = body(&on, &f, &r.note, to, until).await?;
+    let built = prove(sdk, spend_handle(sdk, &r.scan)?, "poolRagequit", b).await?;
+    let of = |k: &str| built.get(k).ok_or(SdkError::Internal);
+    PqzAnonRagequitHandoff::of(of("op")?, of("proof")?)
+}
+
+async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Prepared>, SdkError> {
+    let (_, ua, kind) = ua_key(sdk, &r.key).await?;
+    if ua != word(&r.scan.ua)? {
+        return Err(SdkError::Argument);
+    }
+    let value = units(&r.value)?;
+    let h = spend_handle(sdk, &r.scan)?;
+    let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
+    let f = front(sdk, &r.scan, &on, false).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
+    // --- no read from here: nothing of the handoff was asked of a node ---
+    let modes = modes_of(&f.t, &f.tip);
+    let handoff = r.handoff.parts()?;
+    let seen = f.pages.seen.clone().ok_or(SdkError::Internal)?;
+    let token = f.t.token.json();
+    let w = Words::new(&on.who, (&f.pages, &f.st.held, &seen.facts), token.clone());
+    let judge = Judge {
+        pool: (f.at.chain_uid, f.at.token),
+        signer: ua,
+        value,
+        record: w
+            .deposit(r.handoff.deposit_no)
+            .map(|d| (d.depositor.0, d.status)),
+        next_index: f.st.held.leaves.len() as u64,
+        spent: w
+            .spend(&r.handoff.nullifier)
+            .map_err(|_| SdkError::HandoffMismatch)?
+            .is_some(),
+        block: f.tip.head.number,
+        proof_max: price::max_proof(Entry::Ragequit { hidden: false }, &modes)
+            .ok_or(SdkError::GasUnquoted)?,
+    };
+    handoff.check(&judge)?;
+    let leaf = f.st.held.leaves.get(r.handoff.leaf_index as usize);
+    let leaf = *leaf.ok_or(SdkError::HandoffMismatch)?;
+    let mut words = [0u64; 8];
+    for (w, b) in words.iter_mut().zip(leaf.as_slice().as_chunks::<8>().0) {
+        *w = u64::from_be_bytes(*b);
+    }
+    let (domain, creator) = (
+        PqzPoolDomain {
+            contract: f.at.token,
+            chain_id: f.at.chain_id,
+            chain_uid: f.at.chain_uid,
+        },
+        f.tip.creator,
+    );
+    let op = handoff.op.clone();
+    let proof = crate::text::unhex(&handoff.proof)?;
+    let checked = sdk.heavy(move || {
+        let a = PqzPoolHandoffArgs {
+            token: &PqzPoolToken::read(&token)?,
+            domain: &domain,
+            creator,
+            leaf: words,
+            reads_agreed: true,
+            op: &op,
+            proof: &proof,
+        };
+        match check_ragequit_handoff(&a) {
+            Ok(_) => Ok(()),
+            // the handoff's fault; a verifier that could not run says nothing of it
+            Err(Error::Argument) => Err(SdkError::HandoffMismatch),
+            Err(e) => Err(e.into()),
+        }
+    });
+    checked.await?;
+    drop(w);
+    exit(Exit {
+        f,
+        key: r.key,
+        kind,
+        reads,
+        op: handoff.op,
+        out: no_output(),
+        proof: handoff.proof.into(),
+        value,
+        handed: true,
+    })
+}
+
+impl Confidential {
+    /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
+    /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
+    /// note, one another deposited (its exit is the cooperative one), a key that is not the scan's UA's; `AnonExitUnfit`: this payout does
+    /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `GasUnquoted`: no figure
+    /// prices a hidden one; at `submit`, `SubmitPathNone`.
+    pub async fn pqz_anon_ragequit(&self, req: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit(&sdk, req).await })
+            .await
+    }
+
+    /// The owner's half of a cooperative exit: the proof that gives the whole note, publicly, to the depositor it came from, for that
+    /// depositor to sign. `confirmed` is what the owner was shown; any other terms are `Argument`, nothing proved.
+    pub async fn pqz_anon_ragequit_prove(
+        &self,
+        req: PqzAnonRagequitProve,
+    ) -> Result<PqzAnonRagequitHandoff, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit_prove(&sdk, req).await })
+            .await
+    }
+
+    /// The depositor's half: the owner's handoff, held to the token's state, the depositor's own terms and its proof before a key is
+    /// used, as an operation the depositor signs at `submit`. `HandoffMismatch`: any of them differs.
+    pub async fn pqz_anon_ragequit_sign(
+        &self,
+        req: PqzAnonRagequitSign,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { ragequit_sign(&sdk, req).await })
+            .await
+    }
+}
+
 #[cfg(test)]
 #[path = "ragequit_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "vectors"))]
+#[path = "ragequit_world_tests.rs"]
+mod world_tests;

@@ -21,7 +21,7 @@
 use super::asp::{lists, Lists};
 use super::door::{set, Handle, Tier};
 use super::kept::{Kept, Seen};
-use super::lines::{id_of, number, parsed, End, Found, Line, Sealed, Who, Words, NO_DEPOSIT};
+use super::lines::{id_of, number, parsed, End, Found, Line, Note, Sealed, Who, Words, NO_DEPOSIT};
 use super::pages::{node_fault, token_json, El, End as Stop, Facts, Reader, State, NAMED_ASP};
 use super::records::{kept, Kind, Name, PqzShelf};
 use super::request::Dedications;
@@ -78,7 +78,7 @@ pub struct PqzAnonAspLists {
 
 /// A pool amount (PQP-0117 "Display states"), the smallest unit, decimal: known; `unknown`, never to be counted; or
 /// `unverified`, a hidden amount read on a line of unknown value.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAmount {
     Value { amount: String },
@@ -160,7 +160,7 @@ pub enum PqzAnonOwes {
 }
 
 /// A spend on a note's line.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonSpend {
@@ -173,7 +173,7 @@ pub struct PqzAnonSpend {
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonNote {
@@ -194,6 +194,8 @@ pub struct PqzAnonNote {
     pub k: Option<u32>,
     pub spends: Vec<PqzAnonSpend>,
 }
+
+crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonNote);
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -706,14 +708,7 @@ impl Shown<'_> {
         if f.association != NAMED_ASP {
             return Ok(LabelState::Open);
         }
-        let b = json!({"token": self.w.token, "depositNo": l.deposit_no});
-        let a = super::door::free("poolLabel", &b, &PqzPoolHandles::default())?;
-        let label = unhex(
-            a.get("label")
-                .and_then(Value::as_str)
-                .ok_or(SdkError::Internal)?,
-        )?;
-        let label = El::try_from(label.as_slice()).map_err(|_| SdkError::Internal)?;
+        let label = super::asp::label(&self.w.token, l.deposit_no)?;
         Ok(over_window(&f.asp, |r| {
             Some(self.lists.held.get(r)?.labels.contains(&label))
         }))
@@ -895,6 +890,37 @@ async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
             .await?;
     }
     Ok(o)
+}
+
+/// The line whose live note `id` names over `w`'s words. `Argument`: none, or its note is spent, in the sink, or another owner's.
+pub(crate) async fn live(w: &Words<'_>, id: &PqzAnonNoteId) -> Result<Line, SdkError> {
+    let mine = |l: &Line| l.end == End::Live && l.notes.last().is_some_and(|n| !n.passed);
+    let l = Some(line_of(w, id).await?).filter(mine);
+    l.ok_or(SdkError::Argument)
+}
+
+/// The line `id` names, wherever it ends. `Argument`: none.
+pub(crate) async fn line_of(w: &Words<'_>, id: &PqzAnonNoteId) -> Result<Line, SdkError> {
+    let lines = w.lines(&held(w).await?).await?;
+    let own = |l: &Line| PqzAnonNoteId::Deposit {
+        deposit_no: l.deposit_no,
+    };
+    let of = |l: &Line| {
+        let r = l.received.as_ref();
+        r.map_or_else(|| own(l), |(i, _)| public(i)) == *id
+    };
+    lines.into_iter().find(of).ok_or(SdkError::Argument)
+}
+
+/// The deposit of the line one of whose notes `nf` spent, over `w`'s words. `Argument`: no note of this wallet's.
+pub(crate) async fn spent(w: &Words<'_>, nf: &str) -> Result<u64, SdkError> {
+    let by = |n: &Note| {
+        let s = n.spent.as_ref();
+        s.is_some_and(|s| s.kind != 2 && s.nullifier.eq_ignore_ascii_case(nf))
+    };
+    let lines = w.lines(&held(w).await?).await?;
+    let l = lines.iter().find(|l| l.notes.iter().any(by));
+    l.map(|l| l.deposit_no).ok_or(SdkError::Argument)
 }
 
 /// One scan on `on` ([module doc](self)), with an opening to take: its notes and, of the opening, the identity it was taken at.

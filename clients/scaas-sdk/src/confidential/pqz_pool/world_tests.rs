@@ -78,6 +78,8 @@ pub(super) struct Served {
     /// `associationMode` and the form of its tree
     pub association: u8,
     pub step: u8,
+    /// `poolWithdrawForm()`
+    pub form: u8,
     pub leaves: Vec<PqzPoolDigest>,
     pub deposits: Vec<PqzPoolDepositRecord>,
     pub completions: Vec<u64>,
@@ -103,6 +105,10 @@ pub(super) struct Served {
     pub blocks: BTreeSet<u64>,
     /// how often the list of the reader's payment KEM versions was asked for
     pub kem_reads: Arc<AtomicUsize>,
+    /// every UA's next nonce on the token
+    pub nonce: usize,
+    /// the version of every UA's current PQZ key, at [`KEY_PTR`]; none: no UA has one
+    pub keyed: Option<u64>,
 }
 
 pub(super) type Log = Arc<Mutex<Vec<String>>>;
@@ -208,6 +214,7 @@ impl Served {
             }),
             poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
             poolAssocStepCall::SELECTOR => poolAssocStepCall::abi_encode_returns(&self.step),
+            poolWithdrawFormCall::SELECTOR => poolWithdrawFormCall::abi_encode_returns(&self.form),
             poolRootsCall::SELECTOR => {
                 let mut r = self.root();
                 if self.false_root == 1 {
@@ -312,6 +319,9 @@ impl Served {
                 pqzPopHash: B256::ZERO,
                 proven: true,
             }),
+            _ if d[..] == crate::op::nonce_call("pqz", &OWNER_UA, U256::ZERO, None)[..] => {
+                be(self.nonce)
+            }
             // the rotation lists: empty
             _ if d
                 == &hex::decode(&fake_chain::keccak_hex(b"pqzRotationCount()")[..10]).unwrap()
@@ -415,7 +425,7 @@ pub(super) async fn node(s: Served) -> Node {
                     let d = p[0]["input"].as_str().or(p[0]["data"].as_str())?;
                     let d = hex::decode(d).unwrap();
                     let Some(to) = p[0]["to"].as_str() else {
-                        // a batch of current-key words: no UA has a key
+                        // a batch of current-key words
                         let space = super::keys::KeySpace {
                             registry: REG,
                             scope: None,
@@ -423,9 +433,14 @@ pub(super) async fn node(s: Served) -> Node {
                         };
                         let n = (d.len() - space.code(&[], true).len()) / 32;
                         note(format!("words of {n}"));
-                        return Some(
-                            json!({"result": hex::encode_prefixed(vec![0u8; 1 + 128 * n])}),
-                        );
+                        let mut word = [0u8; 128];
+                        if let Some(v) = s.keyed {
+                            word[24..32].copy_from_slice(&v.to_be_bytes());
+                            word[44..64].copy_from_slice(KEY_PTR.as_slice());
+                            (word[95], word[127]) = (7, 1);
+                        }
+                        let words = [&[0u8][..], &word.repeat(n)].concat();
+                        return Some(json!({"result": hex::encode_prefixed(words)}));
                     };
                     let to: Address = to.parse().ok()?;
                     let head = hash(&p[1]).is_some_and(|n| n > c.finalized);
@@ -459,6 +474,8 @@ pub(super) struct World {
     pub excluded: BTreeSet<u64>,
     /// the completion log
     pub done: Vec<u64>,
+    /// the depositors: this wallet's deposits', the other ones'
+    pub depositors: (W, W),
 }
 
 fn sec(s: &str) -> Arc<SecretBytes> {
@@ -562,6 +579,7 @@ impl World {
             creator,
             association: 1,
             step: 1,
+            form: 2,
             kems: vec![(1, hash(1))],
             ..Default::default()
         })
@@ -580,13 +598,39 @@ impl World {
             spends: vec![],
             excluded: BTreeSet::new(),
             done: vec![],
+            depositors: (OWNER_UA, OTHER),
         }
+    }
+    /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
+    pub(super) async fn signing(creator: bool, kind: u16) -> (World, crate::op::KeyRef) {
+        let of = Box::leak(Box::new(wallet(OWNER)));
+        let ua = of.ua_key(kind, 0, 0).unwrap().ua().unwrap();
+        let mut w = World::new(creator, (OWNER, ua)).await;
+        w.sim.me = of.pqz_pool_spend(ua).unwrap();
+        w.sim.full = w.sim.me.full_view().unwrap();
+        w.depositors.0 = ua;
+        let key = crate::op::KeyRef::Ua {
+            seed: w.r.seed.clone(),
+            kind,
+            account: 0,
+            index: 0,
+        };
+        (w, key)
     }
     pub(super) async fn owner(creator: bool) -> World {
         World::new(creator, (OWNER, OWNER_UA)).await
     }
     pub(super) async fn payee(creator: bool) -> World {
         World::new(creator, (PAYEE, PAYEE_UA)).await
+    }
+
+    /// Every UA's current PQZ key is this one, at version `v`.
+    pub(super) fn keyed(&self, v: u64) {
+        let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+        let code = hex::encode_prefixed([&[0u8][..], &pk].concat());
+        let mut c = self.node.c.lock().unwrap();
+        c.code.insert(low(KEY_PTR), code);
+        self.node.s.lock().unwrap().keyed = Some(v);
     }
 
     /// The step A of the last spend is paid out.
@@ -616,7 +660,7 @@ impl World {
             .map(|(no, d)| {
                 let own = self.sim.own.iter().find(|o| o.deposit_no == *no);
                 PqzPoolDepositRecord {
-                    depositor: own.map_or(OTHER, |_| OWNER_UA).into(),
+                    depositor: own.map_or(self.depositors.1, |_| self.depositors.0).into(),
                     entryRef: scaas_ua::keccak256(&no.to_be_bytes()).into(),
                     commitment: digest(&d.commitment),
                     salt: own.map_or([0; 16], |o| o.salt).into(),
@@ -793,6 +837,26 @@ impl World {
             .confidential()
             .pqz_anon_import_opening(self.r.clone(), opening)
             .await
+    }
+
+    /// The head as a withdraw reads it after the last scan, and what `f` makes of it with the kept lists.
+    pub(super) async fn at_tip<T>(
+        &self,
+        f: impl AsyncFnOnce(super::tip::Tip, &super::kept::Kept<'_>, &[El]) -> T,
+    ) -> T {
+        let h = super::scan::spend_handle(&self.sdk, &self.r).unwrap();
+        let on = super::scan::On::of(&self.sdk, &self.r, &h, super::door::Tier::Spend).unwrap();
+        let (_, _, pool) = crate::op::evm(&self.sdk, "local").unwrap();
+        let (kept, st) = super::kept::Kept::load(&on.at, &pool, true).await.unwrap();
+        let r = super::pages::Reader {
+            pool: &pool,
+            factory: FACTORY,
+            chain_uid: on.chain_uid,
+            token: TOKEN,
+            ua: on.who.ua,
+        };
+        let tip = r.tip(st.held.leaves.len()).await.unwrap();
+        f(tip, &kept, &st.held.leaves).await
     }
 
     /// The names of the kept items.

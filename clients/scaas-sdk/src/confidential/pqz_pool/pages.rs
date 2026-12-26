@@ -18,6 +18,7 @@
 //! a page. PQZ ≠ Zether. UNAUDITED.
 use super::door::{free, FAMILY};
 use super::keys::{lists, read_parts, read_words, KeySpace, Keys, Pin, Taken};
+use super::tip::Tip;
 use crate::confidential::pqz::{field, ns, PQZ_KINDS};
 use crate::confidential::words::{
     add, be, class_kind, code_within, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
@@ -36,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) mod abi {
+pub(crate) mod abi {
     alloy::sol! {
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolDigest { uint256 w0; uint256 w1; }
@@ -76,7 +77,9 @@ pub(super) mod abi {
         function poolOn() external view returns (bool);
         function poolConfig() external view returns (PqzPoolConfig);
         function poolPsid() external view returns (bytes32);
+        function poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid) external;
         function poolAssocStep() external view returns (uint8);
+        function poolWithdrawForm() external view returns (uint8);
         function poolRoots() external view returns (PqzPoolDigest[30] roots, uint64 rootCount);
         function poolAssocRoots() external view returns (PqzPoolDigest[30] roots, uint64 rootCount, uint64 assocEpoch);
         function poolAspRoots() external view returns (PqzPoolDigest[30] roots, uint64 aspSeq);
@@ -121,7 +124,7 @@ pub(crate) const TREE_RUN: usize = 2_000;
 /// the sink, 2 in the tree.
 pub(crate) const CHAIN_DERIVED: u8 = 1;
 pub(crate) const NAMED_ASP: u8 = 2;
-const CREATOR: u8 = 1;
+pub(super) const CREATOR: u8 = 1;
 pub(crate) const HIDDEN: u8 = 1;
 pub(crate) const SUNK: u8 = 1;
 pub(crate) const LANDED: u8 = 2;
@@ -282,13 +285,22 @@ enum Told {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Refusal {
+pub(super) enum Refusal {
     Uncatalogued,
     OtherChain,
     NoPool,
     ManyVersions,
     /// a registry without the rotation lists' views (PKR-0003)
     NoLists,
+}
+
+/// [`Reader::pooled`].
+pub(super) struct Pooled {
+    pub config: PqzPoolConfig,
+    pub offchain: bool,
+    pub step: u8,
+    /// the association root was written
+    pub rooted: bool,
 }
 
 impl From<Refusal> for SdkError {
@@ -336,14 +348,14 @@ pub(crate) fn node_fault() -> SdkError {
 }
 
 /// The pages `(from, count)` of the positions `from..to`.
-fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
+pub(super) fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
     (from..to)
         .step_by(PAGE as usize)
         .map(move |f| (f, PAGE.min(to - f)))
 }
 
 /// `r` as a page of `n` records.
-fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> {
+pub(super) fn whole<T>(at: &At, r: Vec<T>, n: u64) -> Result<Vec<T>, ReadError> {
     match r.len() as u64 == n {
         true => Ok(r),
         false => Err(malformed(at, "a pool page short of its count")),
@@ -419,24 +431,115 @@ pub(crate) async fn kem_versions(
     Ok(Some(versions.await?))
 }
 
+async fn rings(pool: &EvmPool, at: &At, token: Address) -> Result<Head, ReadError> {
+    let notes = view_at(pool, at, token, poolRootsCall {}).await?;
+    let assoc = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+    let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
+    Ok(Head {
+        number: at.number,
+        roots: ring(&notes.roots, notes.rootCount),
+        assoc: ring(&assoc.roots, assoc.rootCount),
+        epoch: assoc.assocEpoch,
+        asp: ring(&asp.roots, asp.aspSeq),
+    })
+}
+
 impl Reader<'_> {
     /// The rings at the head, one node's answer for all of them. The answer names no label and no leaf.
     pub(crate) async fn head(&self) -> Result<Head, SdkError> {
         let (pool, token) = (self.pool, self.token);
         let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
-            let at = &at;
-            let notes = view_at(pool, at, token, poolRootsCall {}).await?;
-            let assoc = view_at(pool, at, token, poolAssocRootsCall {}).await?;
-            let asp = view_at(pool, at, token, poolAspRootsCall {}).await?;
-            Ok(Head {
-                number: at.number,
-                roots: ring(&notes.roots, notes.rootCount),
-                assoc: ring(&assoc.roots, assoc.rootCount),
-                epoch: assoc.assocEpoch,
-                asp: ring(&asp.roots, asp.aspSeq),
-            })
+            rings(pool, &at, token).await
         });
         Ok(a.await?.value)
+    }
+
+    /// `poolWithdrawForm()` and whether the token has the auditor link.
+    pub(crate) async fn form(&self) -> Result<(u8, bool), SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let link = match self.config(&at).await? {
+                Ok((config, _, _)) => config.auditorLink,
+                Err(r) => return Ok(Err(r)),
+            };
+            let form = view_at(pool, &at, token, poolWithdrawFormCall {}).await?;
+            Ok(Ok((form, link)))
+        });
+        Ok(a.await?.value?)
+    }
+
+    /// What a withdraw of any note is proved on at the head, in one read: the token's words and rings, the leaves after the `kept`
+    /// ones, under `CHAIN_DERIVED` every deposit. The same requests whatever the note.
+    // ponytail: every deposit at one head block, as [`Self::exclusion_path`]; a cursor over kept pages when a pool outgrows a node's
+    // head window
+    pub(crate) async fn tip(&self, kept: usize) -> Result<Tip, SdkError> {
+        let (pool, token, kept) = (self.pool, self.token, kept as u64);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let at = &at;
+            let (config, slot0, space) = match self.config(at).await? {
+                Ok(c) => c,
+                Err(r) => return Ok(Err(r)),
+            };
+            let count = view_at(pool, at, token, poolNextIndexCall {}).await?;
+            if count < kept {
+                return Err(malformed(at, "a head behind the final block"));
+            }
+            let leaves = each(pages(kept, count), |(from, count)| async move {
+                let c = poolLeavesCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?, count)
+            });
+            let deposits = match config.associationMode {
+                CHAIN_DERIVED => {
+                    let n = view_at(pool, at, token, poolDepositCountCall {}).await?;
+                    let l = each(pages(0, n), |(from, count)| async move {
+                        let c = poolDepositsCall { from, count };
+                        whole(at, view_at(pool, at, token, c).await?, count)
+                    });
+                    l.await?.concat()
+                }
+                _ => vec![],
+            };
+            let auditor = field(&slot0, "auditorMode") != 0;
+            let reader = match auditor {
+                true => {
+                    let ua = word(pool, at, token, &ns("auditorUA")).await?;
+                    let key = super::keys::current(pool, at, &space, ua).await?;
+                    key.map(|k| (ua, k))
+                }
+                false => None,
+            };
+            Ok(Ok(Tip {
+                association: config.associationMode,
+                creator: config.ragequitMode == CREATOR,
+                link: config.auditorLink,
+                form: view_at(pool, at, token, poolWithdrawFormCall {}).await?,
+                step: view_at(pool, at, token, poolAssocStepCall {}).await?,
+                auditor,
+                reader,
+                opening: space.opening,
+                scope: space.number(),
+                head: rings(pool, at, token).await?,
+                leaves: leaves.await?.iter().flatten().map(el).collect(),
+                deposits,
+            }))
+        });
+        Ok(a.await?.value?)
+    }
+
+    /// The reader's own current key at the head, for a credit to itself; `None`: it has none.
+    pub(crate) async fn own_key(&self) -> Result<Option<super::keys::Current>, SdkError> {
+        let a = self
+            .pool
+            .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+                match self.config(&at).await? {
+                    Ok((_, _, space)) => Ok(Ok(super::keys::current(
+                        self.pool, &at, &space, self.ua,
+                    )
+                    .await?)),
+                    Err(r) => Ok(Err(r)),
+                }
+            });
+        Ok(a.await?.value?)
     }
 
     /// The token at `at`'s block: catalogued, of this chain, its pool on; its modes, the word of its disclosure, and where it reads
@@ -472,6 +575,102 @@ impl Reader<'_> {
             opening: field(&slot0, "pqzOpening") == 1,
         };
         Ok(Ok((config, slot0, space)))
+    }
+
+    /// What a signed direct entry reads of the token at `choice`'s block.
+    pub(crate) async fn terms(
+        &self,
+        choice: BlockChoice,
+    ) -> Result<super::public::Terms, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(choice, PURPOSE, |at| async move {
+            let at = &at;
+            let (config, _, space) = match self.config(at).await? {
+                Ok(c) => c,
+                Err(r) => return Ok(Err(r)),
+            };
+            Ok(Ok(super::public::Terms {
+                token: super::door::Token {
+                    pool: (self.chain_uid, token.into_array()),
+                    set: scaas_ua::facade::pqz::pqz_set().name,
+                    hash_matrix: config.hashMatrix,
+                    pool_psid: view_at(pool, at, token, poolPsidCall {}).await?.0,
+                },
+                association: config.associationMode,
+                creator: config.ragequitMode == CREATOR,
+                asp: config.aspUA.0,
+                asp_seq: view_at(pool, at, token, poolAspRootsCall {}).await?.aspSeq,
+                offchain: space.scope.is_some(),
+                step: view_at(pool, at, token, poolAssocStepCall {}).await?,
+                from: super::facts::start(pool, at, token).await?,
+            }))
+        });
+        Ok(a.await?.value?)
+    }
+
+    /// The token's pool words a price reads, at `at`'s block.
+    pub(super) async fn pooled(&self, at: &At) -> Result<Result<Pooled, Refusal>, ReadError> {
+        let (pool, token) = (self.pool, self.token);
+        let (config, _, space) = match self.config(at).await? {
+            Ok(c) => c,
+            Err(r) => return Ok(Err(r)),
+        };
+        let r = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+        Ok(Ok(Pooled {
+            config,
+            offchain: space.scope.is_some(),
+            step: view_at(pool, at, token, poolAssocStepCall {}).await?,
+            rooted: r.rootCount > 0,
+        }))
+    }
+
+    /// The association path an exclusion of deposit `no` names now (PQP-0037), rebuilt from the token's deposit pages and checked
+    /// against its newest association root: 32 siblings where the leaf goes in at step 1, none where at step 2. The number is in
+    /// no request of its own. `None`: a pool that is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded.
+    // ponytail: the whole list at one head block, in one read; a cursor over kept pages when a pool outgrows a node's head window
+    pub(crate) async fn exclusion_path(
+        &self,
+        no: u64,
+    ) -> Result<Option<Vec<PqzPoolDigest>>, SdkError> {
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let at = &at;
+            let (config, _, _) = match self.config(at).await? {
+                Ok(c) => c,
+                Err(r) => return Ok(Err(r)),
+            };
+            let count = view_at(pool, at, token, poolDepositCountCall {}).await?;
+            if config.associationMode != CHAIN_DERIVED || no >= count {
+                return Ok(Ok(None));
+            }
+            let rows = each(pages(0, count), |(from, count)| async move {
+                let c = poolDepositsCall { from, count };
+                whole(at, view_at(pool, at, token, c).await?, count)
+            });
+            let rows = rows.await?.concat();
+            if usize::try_from(no)
+                .ok()
+                .and_then(|i| rows.get(i))
+                .is_none_or(|d| d.excluded)
+            {
+                return Ok(Ok(None));
+            }
+            if view_at(pool, at, token, poolAssocStepCall {}).await? != 1 {
+                return Ok(Ok(Some(vec![])));
+            }
+            let of = super::door::Token {
+                pool: (self.chain_uid, token.into_array()),
+                set: scaas_ua::facade::pqz::pqz_set().name,
+                hash_matrix: config.hashMatrix,
+                pool_psid: view_at(pool, at, token, poolPsidCall {}).await?.0,
+            };
+            let r = view_at(pool, at, token, poolAssocRootsCall {}).await?;
+            let root = ring(&r.roots, r.rootCount).first().copied();
+            let path = root.and_then(|root| path_of(&of.json(), &rows, no, &root).ok());
+            path.map(|p| Ok(Some(p)))
+                .ok_or_else(|| malformed(at, "deposits that are not the association root's"))
+        });
+        Ok(a.await?.value?)
     }
 
     /// What an issuance reads of the token at one final block, and where it `offers` a hidden payout the UA's own current key record at
@@ -1059,6 +1258,85 @@ pub(crate) fn token_json(r: &Reader<'_>, f: &Facts) -> Value {
         pool_psid: f.psid,
     }
     .json()
+}
+
+/// The path of `index` in the tree that `cmd` builds of `rows`, held to `root`. Another root is [`SdkError::Internal`].
+fn tree_path<T: Serialize>(
+    (cmd, token): (&str, &Value),
+    rows: &[T],
+    index: u64,
+    root: &El,
+) -> Result<Value, SdkError> {
+    let (mut state, mut follow, mut last) = (Value::Null, json!({"index": index}), Value::Null);
+    for rows in rows.chunks(TREE_RUN) {
+        let pages: Vec<&[T]> = rows.chunks(PAGE as usize).collect();
+        let mut body = json!({"token": token, "pages": pages, "follow": follow});
+        if cmd == "poolAssociationTree" {
+            super::door::set(&mut body, "step", 1.into())?;
+            super::door::set(&mut body, "completions", json!([]))?;
+        }
+        if !state.is_null() {
+            super::door::set(&mut body, "from", state)?;
+        }
+        last = free(cmd, &body, &PqzPoolHandles::default())?;
+        let mut take = |k: &str| last.get_mut(k).map(Value::take).ok_or(SdkError::Internal);
+        (state, follow) = (take("state")?, take("follow")?);
+    }
+    if last.get("root") != Some(&json!(hex(root.as_slice()))) {
+        return Err(SdkError::Internal);
+    }
+    let p = last.get_mut("path").map(Value::take);
+    p.filter(|p| !p.is_null()).ok_or(SdkError::Internal)
+}
+
+/// The path of leaf `index` in the note tree of `leaves`, whose root is `root`.
+pub(super) fn leaf_path(
+    token: &Value,
+    leaves: impl Iterator<Item = El>,
+    index: u64,
+    root: &El,
+) -> Result<Value, SdkError> {
+    let leaves: Vec<String> = leaves.map(|l| hex(l.as_slice())).collect();
+    tree_path(("poolLeafTree", token), &leaves, index, root)
+}
+
+/// The path of deposit `no` in the association tree of `rows`, whose root is `root`. Under step 2 a pending deposit's leaf is the empty
+/// one, as an excluded one's under step 1.
+pub(super) fn deposit_path(
+    token: &Value,
+    step: u8,
+    rows: &[Deposit],
+    no: u64,
+    root: &El,
+) -> Result<Value, SdkError> {
+    let out = |d: &Deposit| d.excluded || (step == 2 && d.status != LANDED);
+    let rows: Vec<Value> = rows
+        .iter()
+        .map(|d| json!({"public": true, "excluded": out(d)}))
+        .collect();
+    tree_path(("poolAssociationTree", token), &rows, no, root)
+}
+
+/// The siblings of [`deposit_path`] under step 1.
+fn path_of(
+    token: &Value,
+    rows: &[Deposit],
+    no: u64,
+    root: &El,
+) -> Result<Vec<PqzPoolDigest>, SdkError> {
+    let p = deposit_path(token, 1, rows, no, root)?;
+    let l = p.get("siblings").and_then(Value::as_array);
+    let one = |v: &Value| {
+        let b = crate::op::unhex(v.as_str().ok_or(SdkError::Internal)?)?;
+        let (w0, w1) = b.split_at_checked(32).ok_or(SdkError::Internal)?;
+        let word =
+            |w: &[u8]| alloy::primitives::U256::try_from_be_slice(w).ok_or(SdkError::Internal);
+        Ok(PqzPoolDigest {
+            w0: word(w0)?,
+            w1: word(w1)?,
+        })
+    };
+    l.ok_or(SdkError::Internal)?.iter().map(one).collect()
 }
 
 /// Whether the trees of what `st` holds are the block's: each state goes on from the last read's.

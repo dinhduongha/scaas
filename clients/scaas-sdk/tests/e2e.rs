@@ -3120,15 +3120,14 @@ fn pool_calldata(op: &serde_json::Value, token: &str) -> String {
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
     use scaas_sdk::account::{PaymentKemAttrs, RegisterAttrs};
-    use scaas_sdk::confidential::pool_deposit::{
-        ZetherAnonDepositHidden, ZetherAnonDepositPublic, ZetherAnonPayee,
-    };
+    use scaas_sdk::confidential::pool_deposit::{ZetherAnonDepositHidden, ZetherAnonDepositPublic};
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
     use scaas_sdk::confidential::pool_withdraw::{
         ZetherAnonLeg, ZetherAnonWithdraw, ZetherAnonWithdrawHidden,
     };
     use scaas_sdk::confidential::receive::AnonReceiveRequest;
+    use scaas_sdk::confidential::AnonPayee;
     use scaas_sdk::confidential::{
         ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest, ZetherBalanceRequest,
         ZetherRollOver, ZetherShield,
@@ -3221,7 +3220,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         let p = conf.zether_anon_deposit_public(public()).await.unwrap();
         gate.lands(&sdk, "mtxPoolDepositPublic", p).await;
     }
-    let to = ZetherAnonPayee::Published { ua: payee.clone() };
+    let to = AnonPayee::Published { ua: payee.clone() };
     let shown = conf.zether_anon_payee_terms("anvil".into(), token.clone(), to.clone());
     let paid = ZetherAnonDepositPublic {
         confirmed: Some(shown.await.unwrap()),
@@ -3427,11 +3426,11 @@ async fn pool_self_relay(sdk: &Arc<Sdk>, seed: &str, p: Arc<scaas_sdk::op::Prepa
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     use scaas_sdk::account::{msig_structure, AcceptMembership, MsigMemberArgs, MsigRegister};
-    use scaas_sdk::admin::zether_anon::{ZetherAnonExclude, ZetherAnonExclusion};
+    use scaas_sdk::admin::{exclusion::AnonExclusion, zether_anon::ZetherAnonExclude};
     use scaas_sdk::confidential::pool_deposit::ZetherAnonDepositPublic;
     use scaas_sdk::confidential::pool_notes::ZetherAnonNoteRef;
     use scaas_sdk::confidential::pool_ragequit::ZetherAnonRagequit;
-    use scaas_sdk::confidential::{ZetherAnonNoteState, ZetherAnonScanRequest};
+    use scaas_sdk::confidential::AnonPayee;
     use scaas_sdk::op::MsigSlot;
     const ED25519: u16 = 0x0102;
     let (_anvil, rpc) = anvil().await;
@@ -3555,7 +3554,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
             fee_recipient: None,
         },
     });
-    let ZetherAnonExclusion::Router(p) = got.await.unwrap() else {
+    let AnonExclusion::Router(p) = got.await.unwrap() else {
         panic!("a UA has no transaction of its own")
     };
     pool_self_relay(&sdk, &seed, p).await;

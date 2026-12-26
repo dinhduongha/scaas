@@ -50,16 +50,18 @@ contract PqzTaxGasTest is PqzTaxFixture {
     ///      +15,897 (S0F0A0 7,667,434 -> 7,675,583, S0F1A1 with both envelopes 9,523,546 -> 9,539,443); state unmoved.
     ///      ABS-0006 (the consent's key version, the linked library's layout): the six audited rows of S = 0, regular + 1
     ///      (7,978,161 -> 7,978,162 to 9,539,443 -> 9,539,444).
+    ///      `UAKinds.name()` compares the derived kinds first: the eight rows of S = 0, regular -377 (7,675,583 -> 7,675,206 to
+    ///      9,539,444 -> 9,539,067).
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_675_583, 22_200_300);
-        r[1] = Row(false, false, true, 0, 7_978_162, 22_494_060);
-        r[2] = Row(false, false, true, 1, 8_013_842, 25_076_700);
-        r[3] = Row(false, false, true, 2, 8_049_277, 27_659_340);
-        r[4] = Row(false, true, false, 0, 8_380_106, 43_152_120);
-        r[5] = Row(false, true, true, 0, 9_453_252, 43_598_880);
-        r[6] = Row(false, true, true, 1, 9_492_102, 46_181_520);
-        r[7] = Row(false, true, true, 2, 9_539_444, 48_764_160);
+        r[0] = Row(false, false, false, 0, 7_675_206, 22_200_300);
+        r[1] = Row(false, false, true, 0, 7_977_785, 22_494_060);
+        r[2] = Row(false, false, true, 1, 8_013_465, 25_076_700);
+        r[3] = Row(false, false, true, 2, 8_048_900, 27_659_340);
+        r[4] = Row(false, true, false, 0, 8_379_729, 43_152_120);
+        r[5] = Row(false, true, true, 0, 9_452_875, 43_598_880);
+        r[6] = Row(false, true, true, 1, 9_491_725, 46_181_520);
+        r[7] = Row(false, true, true, 2, 9_539_067, 48_764_160);
         r[8] = Row(true, false, false, 0, 7_240_600, 47_512_620);
         r[9] = Row(true, false, true, 0, 7_408_536, 50_327_820);
         r[10] = Row(true, false, true, 1, 7_414_680, 50_450_220);

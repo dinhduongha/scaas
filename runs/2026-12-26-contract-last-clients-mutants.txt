@@ -1,0 +1,11 @@
+# clients mutants at commit cf5aab7b8 (name | outcome | test)
+N-1-error-not-declared | killed | ../scripts/capped cargo test --locked --lib -- registry_kem_key_refusals_decode_by_name
+N-2-every-node-key-admitted | killed | ../scripts/capped cargo test --locked --lib -- admission_is_the_vectors
+N-3-record-key-unchecked | killed | ../scripts/capped cargo test --locked --lib -- an_inadmissible_kem_key_is_refused
+C-1-empty-key-named-scheme | killed | dart test test/vectors_test.dart -N 'CTR-UA-0079: every admission row'
+C-3-ua-rs-refusal-folded | killed | ../../scripts/capped cargo test --locked --features app-core,vectors --test tree -- tree_refusals_beside_twins
+C-3-clientkeys-refusal-folded | killed | node --test --test-name-pattern 'C-1: a key no signed tree hash covers' test/treekem.test.js
+C-4-ua-rs-opening-key-unchecked | killed | ../../scripts/capped cargo test --locked --features app-core,vectors --test ua_portable -- scoped_key_records_read_the_current_structure
+C-4-clientkeys-opening-key-unchecked | killed | node --test --test-name-pattern 'K3-3 with CTR-UA-44' test/ua-portable.test.js
+C-5-non-canonical-pkX-sealed | killed | ../../scripts/capped cargo test --locked --features hazmat,test-hooks --test tax_build -- tax_envelope_kem_admission
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

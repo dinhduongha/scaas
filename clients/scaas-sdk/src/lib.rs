@@ -144,6 +144,11 @@ use tokio::sync::{broadcast, Semaphore};
 /// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
 
+/// What the user is told where a store begins from a seed's words or from an export (OPL-0010, limit iv): what another store sent is
+/// not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have landed and to
+/// be past its deadline. A code among the `warnings` of [`vault::Vault::import_words`]'s answer and of an import's review.
+pub const OTHER_STORE: &str = "other_store_payments";
+
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.
 pub mod bits {
     pub const VAULT: u64 = 1 << 0;
@@ -369,9 +374,9 @@ pub struct Sdk {
     /// when the set's seed locks
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) pool_session: Mutex<confidential::pool_shelf::Session>,
-    /// the pools opened in this session ([`confidential::pool_store::Opened`])
-    #[cfg(feature = "zether-anon")]
-    pub(crate) pool_opened: Mutex<confidential::pool_store::Opened>,
+    /// the pools opened in this session ([`confidential::pool_shelf::Opened`])
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) pool_opened: Mutex<confidential::pool_shelf::Opened>,
     /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
     #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
@@ -431,10 +436,10 @@ pub struct Sdk {
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
     /// the tests' count of withdraw proofs asked of `ua-rs`
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// the tests' count of the pool scans that began to try and to match what they read
-    #[cfg(all(test, feature = "zether-anon"))]
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
     pub(crate) trials: std::sync::atomic::AtomicU32,
     /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
     #[cfg(all(test, feature = "zether-anon"))]
@@ -821,7 +826,7 @@ impl Sdk {
             hidden: Mutex::new(HashMap::new()),
             #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             pool_session: Mutex::default(),
-            #[cfg(feature = "zether-anon")]
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             pool_opened: Mutex::default(),
             #[cfg(any(feature = "zether-anon", feature = "pqz"))]
             receives: Mutex::default(),
@@ -856,9 +861,9 @@ impl Sdk {
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, feature = "zether-anon"))]
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             proofs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, feature = "zether-anon"))]
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             trials: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, feature = "zether-anon"))]
             proved_auditor: Mutex::default(),

@@ -522,7 +522,7 @@ typedef struct {
 #define SCAAS_UA_ERR_SEAL_VERSION 22
 
 /**
- * "UAKemCheck": a KEM input refused by its checks (kemPk scheme, length or modulus, ciphertext length, a small-order X25519 key).
+ * "UAKemCheck": a KEM input refused by its checks (kemPk scheme, length or modulus, ciphertext length, a non-canonical or small-order X25519 key).
  */
 #define SCAAS_UA_ERR_KEM_CHECK 23
 

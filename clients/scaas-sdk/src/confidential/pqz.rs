@@ -158,7 +158,8 @@ struct Plan {
     ua: W,
     version: u64,
     op7: bool,
-    others: Vec<W>,
+    /// `None`: an operation without another party, whose auditor's key is not read
+    others: Option<Vec<W>>,
 }
 
 /// The account's part of a read, fetched only for a catalogued clone of this build's set.
@@ -269,8 +270,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         pending.push((i, e));
     }
     // the second fixed set: each named UA's current key, then the auditor's (by the token's key class, as `_creditKey`)
-    let mut names = p.others.clone();
-    if !names.is_empty() && field(&slot0, "auditorMode") != 0 {
+    let mut names = p.others.clone().unwrap_or_default();
+    if p.others.is_some() && field(&slot0, "auditorMode") != 0 {
         names.push(tok(ns("auditorUA")).await?);
     }
     let mut keys = Vec::with_capacity(names.len());
@@ -412,7 +413,7 @@ fn check(
 }
 
 /// The words of `ua`'s account of key version `version` on PQZ token `token`, at the chain profile's final block (R1 to R7), the
-/// handle's key `pk` checked against the registry's; with `others`, each one's current key and the auditor's (a debit's
+/// handle's key `pk` checked against the registry's; with `others` (none of them registered: an empty list), each one's current key and the auditor's (a debit's
 /// second set). `ChainUnknown`; `Argument`: no factory in the chain profile; `TokenUncatalogued`, `ChainProfileMismatch`,
 /// `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`, `ReceiverUnregistered`; the pool's codes.
 #[allow(clippy::too_many_arguments)]
@@ -424,7 +425,7 @@ pub(crate) async fn read(
     version: u64,
     pk: &[u8],
     op7: bool,
-    others: &[W],
+    others: Option<&[W]>,
 ) -> Result<PqzRead, SdkError> {
     let (choice, pool, uid, t, plan) = setup(sdk, chain, token, ua, version, op7, others)?;
     let (pool, plan) = (&pool, &plan);
@@ -440,7 +441,7 @@ pub(crate) async fn read(
         version,
         pk,
         op7,
-        others.len(),
+        others.map_or(0, <[W]>::len),
     )
 }
 
@@ -477,7 +478,7 @@ fn setup(
     ua: W,
     version: u64,
     op7: bool,
-    others: &[W],
+    others: Option<&[W]>,
 ) -> Result<
     (
         scaas_rpc::pool::BlockChoice,
@@ -506,7 +507,7 @@ fn setup(
         ua,
         version,
         op7,
-        others: others.to_vec(),
+        others: others.map(<[W]>::to_vec),
     };
     Ok((final_block(&chain_profile), pool, uid, t, plan))
 }
@@ -530,7 +531,7 @@ pub(crate) async fn read_all(
     max: u64,
     pk: impl Fn(u64) -> Result<Vec<u8>, SdkError>,
 ) -> Result<Vec<Result<PqzRead, SdkError>>, SdkError> {
-    let (choice, pool, uid, t, plan) = setup(sdk, chain, token, ua, 0, false, &[])?;
+    let (choice, pool, uid, t, plan) = setup(sdk, chain, token, ua, 0, false, None)?;
     let (pool, plan) = (&pool, &plan);
     let a = pool
         .read_at_block(choice, PURPOSE, |at| async move {
@@ -546,7 +547,7 @@ pub(crate) async fn read_all(
             for v in 1..=latest {
                 let p = Plan {
                     version: v,
-                    others: vec![],
+                    others: None,
                     ..*plan
                 };
                 all.push(fetch(pool, at.clone(), &p).await?);
@@ -599,6 +600,16 @@ pub(crate) fn holder(
     signer: &KeyRef,
     version: u64,
 ) -> Result<(W, (Arc<OpenSeed>, PqzKey)), SdkError> {
+    let (ua, s, account, index) = holder_ua(sdk, signer)?;
+    let k = s.wallet.pqz_key_version(account, index, version)?;
+    Ok((ua, (s, k)))
+}
+
+/// The UA of the holder `signer` with its open seed, its account and its index.
+pub(crate) fn holder_ua(
+    sdk: &Sdk,
+    signer: &KeyRef,
+) -> Result<(W, Arc<OpenSeed>, u32, u32), SdkError> {
     let KeyRef::Ua {
         seed,
         kind,
@@ -617,8 +628,7 @@ pub(crate) fn holder(
         .ua_key(*kind, *account, *index)?
         .ua()
         .ok_or(SdkError::Argument)?;
-    let k = s.wallet.pqz_key_version(*account, *index, version)?;
-    Ok((ua, (s, k)))
+    Ok((ua, s, *account, *index))
 }
 
 /// `cmd` of the PQZ facade on `req`, off the async workers under `Limits::max_concurrent_heavy`, the seed kept open meanwhile.
@@ -654,7 +664,17 @@ impl super::Confidential {
             .spawn(async move {
                 let (ua, key) = holder(&sdk, &r.signer, r.key_version)?;
                 let pk = key.1.pk();
-                let w = read(&sdk, &r.chain, &r.token, ua, r.key_version, &pk, false, &[]).await?;
+                let w = read(
+                    &sdk,
+                    &r.chain,
+                    &r.token,
+                    ua,
+                    r.key_version,
+                    &pk,
+                    false,
+                    None,
+                )
+                .await?;
                 decrypt(&sdk, key, w).await
             })
             .await

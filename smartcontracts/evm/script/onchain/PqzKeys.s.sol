@@ -23,6 +23,7 @@ import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {PqzArgs} from "../../test/pqz/helpers/PqzArgs.sol";
+import {UACall} from "../../test/ua/UACall.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
@@ -1084,8 +1085,8 @@ contract PqzKeysSetup is PqzKeysKit {
         key = new bytes(PqzCt.PK);
         (key[13], key[14], key[15]) = (bytes1(0x5c), bytes1(uint8(++keySeed >> 8)), bytes1(uint8(keySeed)));
         if (kem) {
-            (k.scheme, k.mlkemEk, k.x25519) =
-            (1, _blob(uint256(keccak256(abi.encode(ua, scope, v))), 1568), keccak256(abi.encode(ua, scope, v)));
+            bytes32 h = keccak256(abi.encode(ua, scope, v));
+            k = UACall.admitted(_blob(uint256(h), 1568), h);
         }
         pop = abi.encodePacked(keccak256(abi.encode(runSalt, ua, scope, v)));
     }
@@ -1466,7 +1467,7 @@ contract PqzKeysSetup is PqzKeysKit {
         IUARegistry(registry).setPqzKey{gas: 56_000_000}(carol, 0, key, ph, s);
         IUARegistry(registry).storePqzPop{gas: 56_000_000}(carol, 0, pop);
         vm.stopBroadcast();
-        IUARegistry.KemKey memory k = IUARegistry.KemKey(1, _blob(0x4b45, 1568), keccak256("bob kem v1"));
+        IUARegistry.KemKey memory k = UACall.admitted(_blob(0x4b45, 1568), keccak256("bob kem v1"));
         s = _uaSig(bobSeed, UAKinds.PURPOSE_KEM, UAKinds.kemRecordDigest(bob, 1, UAKinds.kemPk(k)));
         vm.broadcast(k1);
         IUARegistry(registry).setKemKey{gas: 56_000_000}(bob, 1, k, s);

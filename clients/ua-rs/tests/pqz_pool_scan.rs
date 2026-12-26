@@ -948,7 +948,11 @@ fn record_associated_data_known_answers() {
         ),
     ];
     for (i, (kind, scope, _)) in rows.iter().enumerate() {
-        let r = w.payee.pool_record_seal(*kind, scope, b"a record").unwrap();
+        // the index of the caller's store has its own call
+        let r = match *kind {
+            255 => w.payee.pool_index_seal(scope, b"a record").unwrap(),
+            kind => w.payee.pool_record_seal(kind, scope, b"a record").unwrap(),
+        };
         for (j, (_, _, aad)) in rows.iter().enumerate() {
             let want = (i == j).then(|| b"a record".to_vec());
             assert_eq!(open(&r, aad), want, "record {i} under row {j}");

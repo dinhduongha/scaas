@@ -271,6 +271,24 @@ fn backup_for_members_in_force() {
             op.w.backup_pqz_opening_key(&hash, &op.key, &r, &all[1..2], Some(1));
         assert_eq!(x.err(), Some(Error::MemberKemRecord));
     });
+    // a member's record over a key the public check refuses (bit 255 of pk_X, CTR-UA-0079): that check's name
+    let mut high = g.m[1].record.clone();
+    let KemRecord::Registration { attrs, kem_pk, .. } = &mut high else {
+        panic!("version 0 is the registration's")
+    };
+    attrs.kem.x25519[31] |= 0x80;
+    kem_pk[1600] |= 0x80;
+    let high = [MemberKem {
+        ua: all[1],
+        version: 0,
+        record: &high,
+    }];
+    read(&g, &[], |r| {
+        let r = GroupRead { kem: &high, ..r };
+        let x =
+            op.w.backup_pqz_opening_key(&hash, &op.key, &r, &all[1..2], Some(1));
+        assert_eq!(x.err(), Some(Error::KemCheck));
+    });
     // a first structure that is not the UA's own
     let two = structure(&[&g.m[0], &g.m[1]], 2);
     read(&g, &[], |r| {

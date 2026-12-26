@@ -95,6 +95,8 @@ pub enum UAError {
     KemKeyLength,
     /// First byte of a `kemPk` is not an enabled KEM scheme id (CTR-UA-0032).
     KemScheme,
+    /// A `kemPk` that fails the public admission check (`ua_portable::kem_admission`, CTR-UA-0079).
+    KemCheck,
     PqzPopHash,
     /// `setPqzKey` on a registration that already has a PQZ key (write-once).
     PqzKeySet,
@@ -133,6 +135,7 @@ impl UAError {
             UAError::KemVersion => "UAKemVersion",
             UAError::KemKeyLength => "UAKemKeyLength",
             UAError::KemScheme => "UAKemScheme",
+            UAError::KemCheck => "UAKemCheck",
             UAError::PqzPopHash => "UAPqzPopHash",
             UAError::PqzKeySet => "UAPqzKeySet",
             UAError::PqzKeyVersion => "UAPqzKeyVersion",

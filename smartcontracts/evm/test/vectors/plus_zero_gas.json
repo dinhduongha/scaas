@@ -19,10 +19,10 @@
   "transfer_wrapped": 46451,
   "transfer_wrappedPqz": 50592,
   "transfer_wrappedZether": 50615,
-  "uaExecuteTransfer_normal": 98351,
+  "uaExecuteTransfer_normal": 97597,
   "uaExecuteTransfer_normalPqz": 265112,
-  "uaExecuteTransfer_normalZether": 139890,
-  "uaExecuteTransfer_wrapped": 98427,
+  "uaExecuteTransfer_normalZether": 139513,
+  "uaExecuteTransfer_wrapped": 97673,
   "uaExecuteTransfer_wrappedPqz": 265112,
-  "uaExecuteTransfer_wrappedZether": 139836
+  "uaExecuteTransfer_wrappedZether": 139459
 }

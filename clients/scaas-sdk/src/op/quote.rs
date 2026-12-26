@@ -606,9 +606,14 @@ impl QuoteInputs {
         }
     }
 
+    #[cfg(feature = "pqz")]
+    pub(crate) fn max_fee(&self) -> u128 {
+        self.fees.0
+    }
+
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
     /// (rounded up) above it; 0 without probes.
-    fn l1_of(&self, n: usize) -> U256 {
+    pub(crate) fn l1_of(&self, n: usize) -> U256 {
         let Some((a, b)) = self.l1 else {
             return U256::ZERO;
         };
@@ -992,12 +997,24 @@ impl Op {
                     tx_nonce: 0,
                     tx_type: 0,
                 };
+                let asked = !matches!(path, SubmitPath::SelfRelay { .. });
+                let at = match gateways > 0 && door_a(&prepared) && asked {
+                    true => Some(super::pool_door::quoted(&sdk, &prepared).await),
+                    false => None,
+                };
                 let payer = match path {
+                    // a fee-0 entry no gateway lists goes by the caller's payer where it has that path
+                    SubmitPath::Auto { payer: Some(p) }
+                        if super::pool_door::self_relays(prepared.t.kind)
+                            && matches!(at, Some(Err(SdkError::SubmitPathNone))) =>
+                    {
+                        p
+                    }
                     SubmitPath::Gateway | SubmitPath::Auto { .. }
                         if gateways > 0 && door_a(&prepared) =>
                     {
-                        // a Zether pool entry's: where its post goes and no other
-                        if let Some(at) = super::pool_door::quoted(&sdk, &prepared).await? {
+                        // a pool entry's: where its post goes and no other
+                        if let Some(at) = at.transpose()?.flatten() {
                             return Ok(SubmitQuote {
                                 gateways: at,
                                 ..gateway()

@@ -21,7 +21,19 @@ pub(crate) enum Priced {
 }
 
 impl Priced {
-    fn least(self, m: &PqzPoolFeeMin) -> Option<u64> {
+    /// The priced entry of the contract function `entry`.
+    pub(crate) fn of(entry: &str) -> Option<Priced> {
+        Some(match entry {
+            "mtxPoolWithdraw" => Priced::Withdraw,
+            "mtxPoolWithdrawHidden" => Priced::WithdrawHidden,
+            "mtxPoolWithdrawStepA" => Priced::StepA,
+            "mtxPoolWithdrawStepB" => Priced::StepB,
+            "mtxPoolLink" => Priced::Link,
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn least(self, m: &PqzPoolFeeMin) -> Option<u64> {
         match self {
             Priced::Withdraw => m.fee,
             Priced::WithdrawHidden => m.fee_hidden,
@@ -56,6 +68,27 @@ pub(crate) struct Offer {
 
 /// A gateway's announce of the token: its source id, the chain's `fee_recipient` (zero: unset), its object.
 pub(crate) type Announced = (String, W, PqzPoolToken);
+
+/// What the gateways of the SDK's list announce of `token` now; one that lists no such token, or a malformed one, is passed over.
+pub(crate) async fn said(
+    sdk: &crate::Sdk,
+    chain: &str,
+    token: &[u8; 20],
+) -> Result<Vec<Announced>, SdkError> {
+    let list = sdk.chain(chain)?.gateways.clone();
+    let list = list.ok_or(SdkError::SubmitPathNone)?;
+    let all = crate::wallet::families::announces(sdk, chain, None).await?;
+    let of = |(i, c): (u32, serde_json::Value)| {
+        let t = scaas_rpc::node::pqz_pool_token(&c, token).ok()??;
+        let door = list.endpoints().get(i as usize)?.source_id();
+        let to = c.get("fee_recipient").and_then(|v| v.as_str());
+        let to = to.and_then(|a| crate::op::addr20(&a.to_ascii_lowercase()).ok());
+        let mut word = [0; 32];
+        word[12..].copy_from_slice(&to.unwrap_or_default());
+        Some((door, word, t))
+    };
+    Ok(all.into_iter().filter_map(of).collect())
+}
 
 /// What each gateway of `said`, in the list's order, takes the entry `first` for with its `owed` continuations. One that names no
 /// lane or no minimum for one of them, or a fee with no recipient, is no path. `SubmitPathNone`: none is left.
@@ -150,7 +183,7 @@ pub(crate) fn child_bound(parent: u64, child: u64, margin: u64) -> Result<(), Sd
 }
 
 /// The amounts of a withdraw as the user confirmed them, kept sealed with the operation and never in its public row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Amounts {
     /// the note's value
@@ -160,6 +193,8 @@ pub(crate) struct Amounts {
     /// the change the payer chose for a passed one; `None`: whatever is left
     pub q: Option<u64>,
 }
+
+crate::text::name_only!(Amounts);
 
 impl Amounts {
     /// The change value handed to the proving call under `f`: the chosen one, never what the fees leave in its place. `Argument`,

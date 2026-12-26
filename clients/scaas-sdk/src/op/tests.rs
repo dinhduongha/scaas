@@ -2042,6 +2042,30 @@ async fn a_refused_nonce_never_given_back_is_resent() {
     sent_txs(&t, 2).await;
 }
 
+/// Review B-3 (2026-12-26): a payer nonce signed for a send whose row was not written goes back: the payer's next quote takes it
+/// again. One whose row is written stays taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_nonce_no_row_names_goes_back() {
+    let t = setup(0, |_, _| {}).await;
+    let send = |lane: &'static str| {
+        let t = &t;
+        async move {
+            let p = prepare(t, cancel(t, "token", TOKEN, lane, "0")).await;
+            let path = SubmitPath::SelfRelay { payer: payer(t) };
+            let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+            let n = q.tx_nonce;
+            (n, code(t.sdk.op().submit(p, q).await))
+        }
+    };
+    t.store.fail_state.store(true, SeqCst);
+    let (n, r) = send("5").await;
+    assert_ne!(r, "Ok");
+    t.store.fail_state.store(false, SeqCst);
+    assert!(state::rows(&t.sdk).await.unwrap().is_empty());
+    assert_eq!(send("6").await, (n, "Ok"), "given back");
+    assert_eq!(send("7").await, (n + 1, "Ok"), "taken");
+}
+
 /// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
 /// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
 #[tokio::test(flavor = "multi_thread")]
@@ -4378,7 +4402,7 @@ fn reads(t: &T) -> usize {
 async fn mark(t: &T, op: &str, s: &str) {
     let mut r = state::row(&t.sdk, op).await.unwrap();
     r.state = s.into();
-    state::put(&t.sdk, &r).await.unwrap();
+    state::force(&t.sdk, &r).await.unwrap();
 }
 
 /// A gateway operation submitted and `sent`, with its quote.
@@ -4909,6 +4933,31 @@ async fn pending_row_of_another_chain_or_contract_is_kept() {
     }
 }
 
+/// OPL-0010: of two debits of one taxed payment that wait for a verdict on two lanes the later is the payment: the write of its row
+/// removes the other, as one on its own nonce. Another payment's stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_one_pending_row() {
+    let t = setup(1, |_, _| {}).await;
+    let (done, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &done).await.unwrap();
+    for (op, name) in [("own", "zether:1"), ("other", "zether:2")] {
+        let mut p = pending(&base, op);
+        (p.batch, p.payment) = ("88".into(), Some(name.into()));
+        state::put(&t.sdk, &p).await.unwrap();
+    }
+    let mut new = base;
+    (new.op, new.batch, new.payment) = ("new".into(), "77".into(), Some("zether:1".into()));
+    let paying = state::Paying {
+        name: "zether:1".into(),
+        seen: state::Past::default(),
+        record: None,
+    };
+    let put = state::put_new(&t.sdk, &new, None, Some(&paying));
+    put.await.unwrap();
+    assert!(state::row(&t.sdk, "own").await.is_err());
+    assert!(state::row(&t.sdk, "other").await.is_ok());
+}
+
 /// A `target` is of the lane where the nonce view takes one alone, a router's operation of a derived id (CTR-GOV-0033): another
 /// `target` is another nonce there. A token's `UARelayFee` names the call it pays for by that field, on its payer's ordinary lane.
 #[tokio::test(flavor = "multi_thread")]
@@ -4930,7 +4979,7 @@ async fn a_target_is_of_the_lane_on_a_router_alone() {
         let mut p = pending(&new, "held");
         p.message["target"] = json!(OTHER);
         state::put(&t.sdk, &p).await.unwrap();
-        state::put_new(&t.sdk, &new, None).await.unwrap();
+        state::put_new(&t.sdk, &new, None, None).await.unwrap();
         let held = state::row(&t.sdk, "held").await.is_ok();
         assert_eq!(held, kept, "{kind} {}", new.from);
     }
@@ -4996,9 +5045,7 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
 async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
     let t = setup(1, |_, _| {}).await;
     let (done, _) = sent_op(&t).await;
-    let read = pending(&state::row(&t.sdk, &done).await.unwrap(), "p");
-    let mut mine = read.clone();
-    mine.refusal = Some("VerdictRefused".into());
+    let base = state::row(&t.sdk, &done).await.unwrap();
     type Edit = fn(&mut state::Row);
     let edits: [(&str, Edit, state::Held); 4] = [
         (
@@ -5019,18 +5066,47 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
         ),
     ];
     for (what, edit, want) in edits {
+        // one row each: a state never goes back
+        let read = pending(&base, what);
+        let mut mine = read.clone();
+        mine.refusal = Some("VerdictRefused".into());
         let mut now = read.clone();
         edit(&mut now);
         state::put(&t.sdk, &now).await.unwrap();
         let got = state::put_held(&t.sdk, &mine, &read).await.unwrap();
         assert_eq!(got, want, "{what}");
-        let stored = state::row(&t.sdk, "p").await.unwrap();
+        let stored = state::row(&t.sdk, what).await.unwrap();
         let kept = if want == state::Held::Written {
             &mine
         } else {
             &now
         };
         assert_eq!(&stored, kept, "{what}");
+    }
+}
+
+/// Review E-10: a copy of a row read before a request was made never takes a later state back, whoever writes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_copy_never_takes_a_state_back() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    for (now, late, stays) in [
+        ("landed", "sent", true),
+        ("landed", "expired", true),
+        ("consumed", "sent", true),
+        ("reverted", "signed", true),
+        ("sent", "signed", true),
+        ("reverted", "landed", false),
+        ("sent", "landed", false),
+    ] {
+        let mut r = base.clone();
+        (r.op, r.state) = (format!("{now} {late}"), now.into());
+        state::put(&t.sdk, &r).await.unwrap();
+        r.state = late.into();
+        state::put(&t.sdk, &r).await.unwrap();
+        let kept = state::row(&t.sdk, &r.op).await.unwrap().state;
+        assert_eq!(kept, if stays { now } else { late }, "{}", r.op);
     }
 }
 
@@ -5042,20 +5118,53 @@ async fn a_paid_payments_salts_outlive_the_unused_reads() {
     let t = setup(1, |_, _| {}).await;
     let (op, _) = sent_op(&t).await;
     let mut r = state::row(&t.sdk, &op).await.unwrap();
-    r.message = json!({"args": {"salt": "0x5a"}});
+    r.payment = Some("a".into());
     state::put(&t.sdk, &r).await.unwrap();
-    state::keep_tax(&t.sdk, "a", &json!({"salts": ["0x5a"]}))
-        .await
-        .unwrap();
-    for i in 0..70 {
-        let v = json!({"salts": [format!("0x{i}")]});
-        state::keep_tax(&t.sdk, &format!("b{i:02}"), &v)
-            .await
-            .unwrap();
+    let names = (0..70).map(|i| format!("b{i:02}"));
+    for name in ["a".to_owned()].into_iter().chain(names) {
+        let v = json!({"salts": [&name]});
+        state::keep_tax(&t.sdk, &name, None, &v).await.unwrap();
     }
     assert!(state::kept_tax(&t.sdk, "a").await.unwrap().is_some());
     assert!(state::kept_tax(&t.sdk, "b00").await.unwrap().is_none());
     assert!(state::kept_tax(&t.sdk, "b69").await.unwrap().is_some());
+}
+
+/// OPL-0010, 4: where every kept record has a row, one whose operations are decided gives way, and none of an operation that may still
+/// land ever does: then the item holds more than its number.
+#[cfg(feature = "pqz")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_live_payments_record_never_gives_way() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    let names: Vec<String> = (0..64).map(|i| format!("b{i:02}")).collect();
+    let put = async |name: &str| {
+        let v = json!({"salts": [name]});
+        state::keep_tax(&t.sdk, name, None, &v).await.unwrap();
+    };
+    for name in &names {
+        let mut r = base.clone();
+        (r.op, r.payment) = (name.clone(), Some(name.clone()));
+        if name == "b40" {
+            r.state = "landed".into();
+        }
+        state::put(&t.sdk, &r).await.unwrap();
+        put(name).await;
+    }
+    put("c0").await;
+    let kept = async |name: &str| state::kept_tax(&t.sdk, name).await;
+    assert!(kept("b40").await.unwrap().is_none(), "decided");
+    put("c1").await;
+    assert!(kept("c0").await.unwrap().is_none(), "of no row");
+    let mut r = base.clone();
+    (r.op, r.payment) = ("c1".into(), Some("c1".into()));
+    state::put(&t.sdk, &r).await.unwrap();
+    put("c2").await;
+    for name in names.iter().map(String::as_str).chain(["c1", "c2"]) {
+        let want = name != "b40";
+        assert_eq!(kept(name).await.unwrap().is_some(), want, "{name}");
+    }
 }
 
 /// S3 §5's refused cells: `drop_unsent` of any row but a Pending one, `resend` of an ended or an imported one: `Argument`, the
@@ -5083,7 +5192,7 @@ async fn refused_cells_write_and_request_nothing() {
         if attached {
             r.verdict = Some(json!({"request": {}, "attached": {}}));
         }
-        state::put(&t.sdk, &r).await.unwrap();
+        state::force(&t.sdk, &r).await.unwrap();
         let drop = t.sdk.op().drop_unsent("row".into()).await;
         assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
         if !matches!(state, "signed" | "sent") {
@@ -5093,10 +5202,10 @@ async fn refused_cells_write_and_request_nothing() {
         assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
     }
     assert_eq!(reads(&t), before, "no request");
-    let p = pending(&base, "row");
+    let p = pending(&base, "waits");
     state::put(&t.sdk, &p).await.unwrap();
-    t.sdk.op().drop_unsent("row".into()).await.unwrap();
-    assert_eq!(code(state::row(&t.sdk, "row").await), "Argument");
+    t.sdk.op().drop_unsent("waits".into()).await.unwrap();
+    assert_eq!(code(state::row(&t.sdk, "waits").await), "Argument");
 }
 
 #[cfg(feature = "pqz")]

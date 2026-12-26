@@ -204,7 +204,7 @@ async fn issuance(
     r.issuance(offers).await
 }
 
-fn issue(
+pub(super) fn issue(
     h: &Handle,
     t: &Issuance,
     (version, k): (u64, u32),
@@ -581,4 +581,4 @@ impl crate::confidential::Confidential {
 
 #[cfg(all(test, feature = "zether-anon", feature = "vectors"))]
 #[path = "receive_tests.rs"]
-mod tests;
+pub(super) mod tests;

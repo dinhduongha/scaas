@@ -23,12 +23,11 @@
 use super::pool_read::{Cursor, Mark};
 pub(super) use super::pool_shelf::*;
 use super::words::W;
-use crate::{Sdk, SdkError};
+use crate::SdkError;
 use scaas_rpc::pool::ReadBy;
 use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
 use scaas_ua::wallet::{Error, Wallet, ZetherPoolSpend, POOL_KEPT_MAX};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::PoisonError;
 use zeroize::Zeroizing;
 
 /// What an item holds, as its index names it.
@@ -212,12 +211,6 @@ impl Family for Zether {
     fn open((key, of_ua): &Self::Key, sealed: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
         key.open_index(*of_ua, sealed)
     }
-
-    fn opened(sdk: &Sdk, id: &str, scope: &Scope) {
-        let opened = sdk.pool_opened.lock();
-        let mut opened = opened.unwrap_or_else(PoisonError::into_inner);
-        opened.insert((id.to_owned(), *scope));
-    }
 }
 
 pub(crate) type Shelf<'a> = super::pool_shelf::Shelf<'a, Zether>;
@@ -348,18 +341,6 @@ impl Checkpoint {
             },
         })
     }
-}
-
-/// The scopes whose items this session opened, each with the seed that did: how a call that names an operation alone finds
-/// the wallet that keeps its choice.
-pub(crate) type Opened = std::collections::HashSet<(String, Scope)>;
-
-/// Every trace of what a hidden set opened, dropped at its seed's lock.
-pub(super) fn forget(sdk: &Sdk, seed: &str) {
-    sdk.pool_opened
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .retain(|(s, _)| s != seed);
 }
 
 /// The item of the excluded labels `set`, named by its content's hash.

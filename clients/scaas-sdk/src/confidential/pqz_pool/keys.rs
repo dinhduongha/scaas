@@ -58,6 +58,15 @@ pub(crate) struct KeySpace {
 }
 
 impl KeySpace {
+    /// As `scaas-ua` numbers it: 1 the registry's, 2 the shared scope's, 3 the token's own.
+    pub(crate) fn number(&self) -> u8 {
+        match self.scope {
+            None => 1,
+            Some(Address::ZERO) => 2,
+            Some(_) => 3,
+        }
+    }
+
     /// The current-key view's calldata for `ua`: a selector, the UA and, for a scoped key, the scope.
     pub(crate) fn call(&self, ua: W) -> Vec<u8> {
         match self.scope {
@@ -370,6 +379,12 @@ impl Keys {
         !self.missing.is_empty()
     }
 
+    /// The version `ua`'s confirmed word names; none: no such word, or one that states no key.
+    pub(crate) fn version(&self, ua: &W) -> Option<u64> {
+        let w = self.words.get(ua).filter(|w| w.confirmed)?;
+        w.entry.map(|e| e.0)
+    }
+
     /// The part of `ua`'s current entry (its opening KEM key for `opening`).
     pub(crate) fn part(&self, ua: &W, opening: bool) -> Got<'_> {
         let Some(w) = self.words.get(ua).filter(|w| w.confirmed) else {
@@ -637,16 +652,11 @@ pub(crate) async fn current(
         ptr,
         opening,
     };
-    let scope = match space.scope {
-        None => 1,
-        Some(Address::ZERO) => 2,
-        Some(_) => 3,
-    };
     Ok(Some(Current {
-        scope,
+        scope: space.number(),
         version,
         key: part_at(pool, at, space, &of(false)).await?,
-        open_kem: match scope {
+        open_kem: match space.number() {
             1 => (vec![], [0; 32]),
             _ => part_at(pool, at, space, &of(true)).await?,
         },

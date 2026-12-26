@@ -14,6 +14,7 @@ use crate::confidential::pool_read::tests::{
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be, W};
+use crate::confidential::ZETHER_KIND;
 use crate::op::{MsigSlot, OpState, SubmitPath};
 use std::sync::atomic::Ordering::SeqCst;
 
@@ -69,8 +70,8 @@ fn request(d: &D, key: KeyRef, label: &W) -> ZetherAnonExclude {
 
 async fn routed(s: &Arc<Sdk>, q: ZetherAnonExclude) -> Result<Arc<Prepared>, SdkError> {
     match s.admin().zether_anon_exclude(q).await? {
-        ZetherAnonExclusion::Router(p) => Ok(p),
-        ZetherAnonExclusion::Direct { .. } => panic!("a UA has no transaction"),
+        AnonExclusion::Router(p) => Ok(p),
+        AnonExclusion::Direct { .. } => panic!("a UA has no transaction"),
     }
 }
 
@@ -221,7 +222,7 @@ async fn exclusion_by_a_native_holder() {
     let s = &d.r.s;
     let q = request(&d, native(&d.r.seed), &label);
     let got = s.admin().zether_anon_exclude(q.clone()).await.unwrap();
-    let ZetherAnonExclusion::Direct { review, quote } = got else {
+    let AnonExclusion::Direct { review, quote } = got else {
         panic!("a native holder's is its own")
     };
     assert!(review

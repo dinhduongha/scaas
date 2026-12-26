@@ -238,7 +238,7 @@ contract Misc is OnchainBase {
         for (uint256 i; i < 49; ++i) {
             ek = bytes.concat(ek, keccak256(abi.encode(seed, i))); // 1,568 B (ML-KEM-1024 ek)
         }
-        k = IUARegistry.KemKey(UAKinds.KEM_SCHEME_MLKEM1024_X25519, ek, keccak256(abi.encode(seed, "x25519")));
+        k = UACall.admitted(ek, keccak256(abi.encode(seed, "x25519")));
         pk = UAKinds.kemPk(k);
     }
 

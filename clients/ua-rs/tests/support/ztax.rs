@@ -78,6 +78,57 @@ pub fn holder(w: &Wallet, name: &str) -> Holder {
         k,
     }
 }
+/// A holder whose version 1 has coefficient 0 equal to `q`, which the public check refuses (CTR-UA-0079), under a signature of its own
+/// key that holds; version 2 is good. The record is signed by hand: the wallet's own call refuses such a key.
+pub fn over_q(w: &Wallet) -> Holder {
+    use scaas_ua::ua_portable::{
+        purpose_payment_kem, PAYMENT_KEM_RECORD_TYPE, PORTABLE_DOMAIN_SEPARATOR,
+    };
+    use zether_prover::curve::{
+        decode_scalar, encode_point, encode_scalar, generator, keccak256, Bls12381 as C,
+    };
+    let word = |n: u64| {
+        let mut b = [0; 32];
+        b[24..].copy_from_slice(&n.to_be_bytes());
+        b
+    };
+    let k = ZetherKey::vectors_from_secret(&word(7)).unwrap();
+    let [x, r] = [7, 9].map(|n| decode_scalar::<C>(&word(n)).unwrap());
+    let (ua, y) = (k.ua(), k.y());
+    let kem = [1, 2].map(|v| w.payment_kem_key(ua, 1, v).unwrap());
+    let mut kem_pk = [kem[0].kem_pk(), kem[1].kem_pk()];
+    let bad = &mut kem_pk[0];
+    (bad[1], bad[2]) = (0x01, bad[2] & 0xf0 | 0x0d);
+    let sig = [0, 1].map(|i| {
+        let pk = &kem_pk[i];
+        let of = [
+            keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
+            ua,
+            word(1),
+            word(i as u64 + 1),
+            word(pk[0].into()),
+            keccak256(pk),
+        ];
+        let of = keccak256(&of.concat());
+        let d = keccak256(&[&[0x19, 0x01], &PORTABLE_DOMAIN_SEPARATOR[..], &of].concat());
+        let m = zether_prover::schnorr::ua_message::<C>(&purpose_payment_kem(), &d);
+        let nonce = encode_point::<C>(&(generator::<C>() * r));
+        let e = [&b"SCAAS-ZETHER-SCHNORR-V1"[..], &nonce, &y, &m].concat();
+        let z = r + zether_prover::transcript::hash_to_scalar::<C>(&keccak256(&e)) * x;
+        UASig {
+            signature: [nonce, encode_scalar::<C>(&z).to_vec()].concat(),
+            ..UASig::default()
+        }
+    });
+    Holder {
+        k,
+        y,
+        ua,
+        kem,
+        kem_pk,
+        sig,
+    }
+}
 impl Holder {
     /// The read of this holder's payment KEM whose latest version is `version`.
     pub fn read(&self, version: u64) -> PaymentKemRead<'_> {

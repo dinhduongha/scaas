@@ -29,7 +29,7 @@ pub enum InvoiceTax {
 }
 
 /// The fields of an `amount-hidden` `pay-request`. An absent field is `None`, never a zero.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct TaxInvoice {
     /// The chain pair of the pinned profile.
     pub chain_uid: Word,
@@ -45,6 +45,13 @@ pub struct TaxInvoice {
     pub valid_until: Option<u64>,
     /// The only UA that may pay it.
     pub payer: Option<Word>,
+}
+
+/// The type alone: a log line holds neither the price nor `payNo` and its salt (ZTX-0005).
+impl core::fmt::Debug for TaxInvoice {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("TaxInvoice")
+    }
 }
 
 /// Why an invoice is refused, by the QR spec's names.

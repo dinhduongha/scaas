@@ -16,7 +16,7 @@ use super::{unhex, SubmitPath};
 use crate::wallet::families::announces;
 use crate::{Sdk, SdkError};
 use scaas_rpc::node::{
-    zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
+    pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
 };
 use serde_json::Value;
 
@@ -29,6 +29,8 @@ pub(crate) enum PoolEntry {
     DepositHidden,
     /// a signed entry that pays no relayer
     Fee0,
+    /// a spend of the PQZ pool or what it owes: its proof binds its relayer, and the row says which ([`bound_to`])
+    Bound,
 }
 
 /// The pool entry of a row or a prepared operation by its domain kind and contract function; `None`: any other operation.
@@ -41,8 +43,90 @@ pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
         ("zether", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolSetAspRoot") => {
             Some(PoolEntry::Fee0)
         }
+        // PQP-0124, PQP-0169
+        ("pqz", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolPostAspRoot") => {
+            Some(PoolEntry::Fee0)
+        }
+        // PQP-0093, PQP-0116
+        (
+            "pqz",
+            "mtxPoolWithdraw"
+            | "mtxPoolWithdrawHidden"
+            | "mtxPoolWithdrawStepA"
+            | "mtxPoolWithdrawStepB"
+            | "mtxPoolLink",
+        ) => Some(PoolEntry::Bound),
         _ => None,
     }
+}
+
+/// The one gateway the PQZ pool row `r` of `entry` on `token` goes to, once it still names the row's relayer among its lanes and asks
+/// no more than the row's fee. `SubmitPathNone`: it does not, it left the list, or the row was built for none.
+#[cfg(feature = "pqz")]
+async fn bound_to(
+    sdk: &Sdk,
+    chain: &str,
+    (token, entry): (&[u8; 20], &str),
+    r: Option<&crate::confidential::pqz_pool::ops::PoolRow>,
+) -> Result<u32, SdkError> {
+    use crate::confidential::pqz_pool::relay::Priced;
+    let r = r.ok_or(SdkError::SubmitPathNone)?;
+    let i = position(
+        sdk,
+        chain,
+        r.door.as_deref().ok_or(SdkError::SubmitPathNone)?,
+    )?;
+    let said = announces(sdk, chain, Some(i)).await?;
+    let mut said = said.iter();
+    let t = said.find_map(|(_, c)| pqz_pool_token(c, token).ok().flatten());
+    let t = t.ok_or(SdkError::SubmitPathNone)?;
+    let lane = r.relayer.is_some_and(|a| t.relayers.contains(&a));
+    let least = Priced::of(entry).and_then(|e| e.least(&t.fee_min));
+    match lane && least.is_some_and(|m| m <= r.fee) {
+        true => Ok(i),
+        false => Err(SdkError::SubmitPathNone),
+    }
+}
+
+/// [`admit`] of a spend of the PQZ pool or what it owes (PQP-0093). From an account of the user's own: the one its proof names, which
+/// the display showed at its prepare, or, for a continuation that names none, the one `link` names. `Argument`: another account, or an
+/// entry built for a gateway: the token takes it from that relayer alone.
+#[cfg(feature = "pqz")]
+async fn admit_bound(
+    sdk: &Sdk,
+    p: &Prepared,
+    path: &SubmitPath,
+    link: Option<&ConfirmPayerLink>,
+) -> Result<Option<String>, SdkError> {
+    let row = p.t.pqz_pool.get();
+    if let SubmitPath::SelfRelay { payer } = path {
+        let r = row.ok_or(SdkError::Argument)?;
+        let from = super::quote::payer_address(sdk, payer)?;
+        return match (r.relayer, r.door.is_some()) {
+            (Some(a), false) if from == a => Ok(None),
+            (None, false) => ConfirmPayerLink::check(link, sdk, payer).map(|()| None),
+            _ => Err(SdkError::Argument),
+        };
+    }
+    let of = (&p.t.entry_contract(), &*p.entry());
+    bound_to(sdk, &p.chain(), of, row).await?;
+    Ok(row.and_then(|r| r.door.clone()))
+}
+
+#[cfg(not(feature = "pqz"))]
+async fn admit_bound(
+    _: &Sdk,
+    _: &Prepared,
+    _: &SubmitPath,
+    _: Option<&ConfirmPayerLink>,
+) -> Result<Option<String>, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
+/// Whether a payer of the user's own may send the fee-0 entry of `kind`: a signed direct entry of the PQZ pool (PQP-0116 "The
+/// paths of the signed direct entries"), none of the Zether pool's (ZAP-0059).
+pub(super) fn self_relays(kind: &str) -> bool {
+    kind == "pqz"
 }
 
 /// A priced entry, before it is built for a relayer.
@@ -308,17 +392,24 @@ pub(crate) async fn tax_doors(
     }
 }
 
-/// The gateways that list the fee-0 entry `entry` for `token` (ZAP-0077). `SubmitPathNone`: none.
+/// The gateways that list the fee-0 entry `entry` of `kind`'s pool for `token` (ZAP-0077, PQP-0128). `SubmitPathNone`: none.
 pub(crate) async fn fee0_gateways(
     sdk: &Sdk,
     chain: &str,
     token: &[u8; 20],
+    kind: &str,
     entry: &str,
 ) -> Result<Vec<u32>, SdkError> {
-    let out: Vec<u32> = listed(sdk, chain, token)
-        .await?
-        .into_iter()
-        .filter(|(_, t)| t.fee0_entries.iter().any(|x| x == entry))
+    let lists = |c: &Value| {
+        let all = match kind {
+            "pqz" => pqz_pool_token(c, token).ok()??.fee0_entries,
+            _ => zether_pool_token(c, token).ok()??.fee0_entries,
+        };
+        Some(all.iter().any(|x| x == entry))
+    };
+    let said = announces(sdk, chain, None).await?.into_iter();
+    let out: Vec<u32> = said
+        .filter(|(_, c)| lists(c) == Some(true))
         .map(|(i, _)| i)
         .collect();
     if out.is_empty() {
@@ -337,7 +428,7 @@ fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
             (w.get("relayer")?, Some(super::dec(w.get("fee")?).ok()?))
         }
         PoolEntry::DepositHidden => (m.pointer("/statement/transfer/beneficiaryUA")?, None),
-        PoolEntry::Fee0 => return None,
+        PoolEntry::Fee0 | PoolEntry::Bound => return None,
     };
     let payee: [u8; 32] = unhex(payee.as_str()?).ok()?.try_into().ok()?;
     let fee = match fee {
@@ -411,6 +502,13 @@ pub(crate) async fn admit(
     let Some(e) = pool_entry(p.t.kind, &entry) else {
         return Ok(None);
     };
+    if e == PoolEntry::Bound {
+        return admit_bound(sdk, p, path, link).await;
+    }
+    if matches!(path, SubmitPath::SelfRelay { .. }) && e == PoolEntry::Fee0 && self_relays(p.t.kind)
+    {
+        return Ok(None);
+    }
     if let (PoolEntry::Withdraw, SubmitPath::SelfRelay { payer }) = (e, path) {
         ConfirmPayerLink::check(link, sdk, payer)?;
         // the bytes pay the gateway they were built for: a later post goes there alone
@@ -424,7 +522,7 @@ pub(crate) async fn admit(
             Ok(Some(door.source.clone()))
         }
         None => {
-            fee0_gateways(sdk, &chain, &p.t.entry_contract(), &entry).await?;
+            fee0_gateways(sdk, &chain, &p.t.entry_contract(), p.t.kind, &entry).await?;
             Ok(None)
         }
     }
@@ -438,11 +536,17 @@ pub(super) async fn quoted(sdk: &Sdk, p: &Prepared) -> Result<Option<Vec<u32>>, 
     let Some(e) = pool_entry(p.t.kind, &entry) else {
         return Ok(None);
     };
+    #[cfg(feature = "pqz")]
+    if e == PoolEntry::Bound {
+        let door = p.t.pqz_pool.get().and_then(|r| r.door.as_deref());
+        let door = door.ok_or(SdkError::SubmitPathNone)?;
+        return Ok(Some(vec![position(sdk, &chain, door)?]));
+    }
     let at = path_of(e, &p.t.message, p.t.door.as_ref(), &SubmitPath::Gateway)?;
     Ok(Some(match at {
         Some(door) => vec![position(sdk, &chain, &door.source)?],
         None if p.t.listing.is_some() => p.t.listing.clone().unwrap_or_default(),
-        None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), &entry).await?,
+        None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), p.t.kind, &entry).await?,
     }))
 }
 
@@ -483,7 +587,14 @@ async fn gateways_of(sdk: &Sdk, row: &Row, e: PoolEntry) -> Result<Vec<u32>, Sdk
     match e {
         PoolEntry::Fee0 => {
             let token = super::addr20(&row.contract)?;
-            fee0_gateways(sdk, &row.chain, &token, &row.entry).await
+            fee0_gateways(sdk, &row.chain, &token, &row.kind, &row.entry).await
+        }
+        #[cfg(feature = "pqz")]
+        PoolEntry::Bound => {
+            let token = super::addr20(&row.contract)?;
+            let of = (&token, row.entry.as_str());
+            let i = bound_to(sdk, &row.chain, of, row.pqz_pool.as_ref()).await?;
+            Ok(vec![i])
         }
         _ => {
             let source = row.door.as_deref().ok_or(SdkError::Internal)?;
@@ -603,4 +714,35 @@ pub(crate) async fn standalone_write(
 ) -> Result<std::sync::Arc<crate::account::RegistryWrite>, SdkError> {
     let payer = payer.ok_or(SdkError::SubmitPathNone)?;
     crate::account::keep(sdk, chain, entry, ua, args, payer, landed).await
+}
+
+impl super::Op {
+    /// The person's revision of a pool withdraw that carries a chosen change (ZAP-0059, PQP-0093): its next attempt with another
+    /// `change`, another `payout` or both, prepared as `zether_anon_withdraw_next` or `pqz_anon_withdraw_next` prepares one. Only its
+    /// `submit` replaces what the operation keeps. That call's refusals; `Argument` also for an operation without a chosen change
+    /// and for a revision the note, the fees and the two amounts do not add up for.
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub async fn revise(
+        &self,
+        op: String,
+        change: Option<String>,
+        payout: Option<String>,
+    ) -> Result<std::sync::Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let revise = Some((change, payout));
+                #[cfg(feature = "pqz")]
+                if super::state::row(&sdk, &op).await?.pqz_pool.is_some() {
+                    return crate::confidential::pqz_pool::spend::again(&sdk, &op, None, revise)
+                        .await;
+                }
+                #[cfg(feature = "zether-anon")]
+                return crate::confidential::pool_withdraw::again(&sdk, &op, revise).await;
+                #[cfg(not(feature = "zether-anon"))]
+                Err(SdkError::Argument)
+            })
+            .await
+    }
 }

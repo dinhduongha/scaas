@@ -39,7 +39,8 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
     // Task 18b: 6,059,419 -> 6,058,774 (the record's word); 6,058,774 -> 6,058,752 (the registry's dispatch with CTR-UA-0078's views)
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 6,058,752 -> 6,059,234.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_059_234;
+    /// `UAKinds.name()` compares the derived kinds first: 6,059,234 -> 6,058,857.
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_857;
     uint64 constant SANCTIONED = 1 << 16;
     /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
     uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;

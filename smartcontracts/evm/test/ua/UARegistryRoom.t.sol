@@ -39,7 +39,7 @@ contract UARegistryRoomTest is UARegistryBase {
         c[0] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mock), 1_000_000, false, 0);
         r[1] = _deploy(address(0x5ca6), chainUidA, address(0), false, BUDGET, address(0), true, c);
         bytes memory kemPk = new bytes(UAKinds.KEM_PK_LENGTH); // scheme 1: ML-KEM-1024 ‖ X25519
-        (kemPk[0], kemPk[1], kemPk[1600]) = (0x01, 0x5a, 0xa5);
+        (kemPk[0], kemPk[1], kemPk[1600]) = (0x01, 0x5a, 0x25);
         IUARegistry.UAAttrs memory a = UACall.attrs(new bytes(16_384), keccak256(hex"07"), kemPk);
         a.pqzKey[0] = 0x07;
         bytes memory pk = new bytes(1952);
@@ -101,7 +101,9 @@ contract UARegistryRoomTest is UARegistryBase {
         return string.concat(".", names[f], ".", viewNames[v]);
     }
 
-    /// The pre-split shape of `UAAttrs` (`registration_of.json`, written by `REG_OF=1` at Task 25-0).
+    /// The pre-split shape of `UAAttrs` (`registration_of.json`, written by `REG_OF=1` at Task 25-0). CTR-UA-0079: the
+    /// holder's recorded `pk_X` had bit 255 set, a key the registry now refuses, so `pqzHolder`'s rows take the two words
+    /// that the fixture's admissible key moves, as in `registration_of_v2.json`: `x25519` (0xa5 -> 0x25) and the pop.
     struct OldAttrs {
         bytes pqzKey;
         bytes32 pqzPopHash;

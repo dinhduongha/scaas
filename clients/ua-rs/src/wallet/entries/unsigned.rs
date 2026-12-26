@@ -102,3 +102,30 @@ pub fn unsigned_entry(name: &str, contract: &[u8; 20], args: &Value) -> Result<B
         message: args,
     })
 }
+
+/// The job's id of a PQZ pool entry nobody signs (PQP-0129): `keccak256(abi.encode(chainUid, token, keccak256(calldata)))` over its
+/// call with the verdict zero-valued, so it is known before a post and a renewed verdict keeps it. `Argument`: as
+/// [`unsigned_entry`], a verdict not given, or an entry that carries its signature, whose job's id is its struct's typed digest.
+pub fn unsigned_id(
+    name: &str,
+    contract: &[u8; 20],
+    chain_uid: &[u8; 32],
+    args: &Value,
+) -> Result<[u8; 32]> {
+    let known = PQZ.iter().find(|r| r.0 == name).ok_or(Error::Argument)?;
+    if known.2.contains("UASig ") {
+        return Err(Error::Argument);
+    }
+    let mut args = args.clone();
+    *args.get_mut("pqzVerdict").ok_or(Error::Argument)? = no_verdict();
+    let call = keccak256(&unsigned_entry(name, contract, &args)?.calldata);
+    let token = [&[0u8; 12][..], contract].concat();
+    Ok(keccak256(&[&chain_uid[..], &token, &call].concat()))
+}
+
+/// A `PqzSignedVerdict` of zeros.
+fn no_verdict() -> Value {
+    let z = to_hex(&[0; 32]);
+    json!({"pqzVerdict": {"token": to_hex(&[0; 20]), "chainId": "0", "proofSystemId": z, "statementHash": z, "proofHash": z,
+        "pqzVerifierEpoch": "0", "validUntil": "0"}, "sig": {"keyData": "0x", "signature": "0x", "members": []}})
+}

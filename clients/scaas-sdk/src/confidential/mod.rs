@@ -68,8 +68,8 @@ pub(crate) mod pool_shelf;
 pub mod receive;
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 pub use receive::{
-    AnonDedication, AnonOwed, AnonPaymentNotice, AnonReceive, AnonReceiveCall, AnonReceiveRequest,
-    AnonReceiveStep, AnonReceiveTerm, AnonReceived,
+    AnonDedication, AnonOwed, AnonPayee, AnonPayeeTerms, AnonPaymentNotice, AnonReceive,
+    AnonReceiveCall, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;
@@ -80,13 +80,33 @@ mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
+pub use pqz_pool::availability::PqzAnonAvailability;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::complete::PqzAnonStepTwo;
+#[cfg(feature = "pqz")]
 pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::hidden::PqzAnonDepositHidden;
+#[cfg(feature = "pqz")]
+pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::public::{PqzAnonDepositPublic, PqzAnonPostAspRoot};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::ragequit::{
+    PqzAnonRagequit, PqzAnonRagequitHandoff, PqzAnonRagequitProve, PqzAnonRagequitSign,
+    PqzAnonRagequitTerms,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::receive::PqzAnonVersions;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::scan::{
     PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
     PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::spend::{
+    PqzAnonAttempt, PqzAnonCarrier, PqzAnonPayout, PqzAnonRelayer, PqzAnonWithdraw,
+    PqzAnonWithdrawState,
 };
 #[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
@@ -156,7 +176,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// The UA kind `zether-bls12381`.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "admin"))]
 pub(crate) const ZETHER_KIND: u16 = 0x0141;
 
 /// The Zether key's `<coin>` on an EVM chain: the network's SLIP-44, EVM 60 (CLI-SGN-0010).

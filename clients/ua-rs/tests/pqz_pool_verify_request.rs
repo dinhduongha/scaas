@@ -28,7 +28,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
-use scaas_ua::wallet::entries::{unsigned_entry, unsigned_rows};
+use scaas_ua::wallet::entries::{unsigned_entry, unsigned_id, unsigned_rows};
 use scaas_ua::wallet::{
     Error, KeyRef, Network, Result, SignRequest, Signer, Slot, StoreId, UaKey, Wallet,
 };
@@ -510,6 +510,28 @@ fn a_request_has_its_direct_call() {
             x.as_object_mut().unwrap().remove(k);
             let got = unsigned_entry(r.name, &TOKEN, &x).err();
             assert_eq!(got, Some(Error::Argument), "{name}: no {k}");
+        }
+        // PQP-0129: the id of its job, whatever its verdict; a signed entry has none
+        let call = l.iter().find(|c| c["name"] == name).unwrap();
+        let Some(id) = call["intentId"].as_str() else {
+            assert_eq!(name, "mtxPoolRagequit");
+            let got = unsigned_id(r.name, &TOKEN, &[7; 32], &args);
+            assert_eq!(got, Err(Error::Argument), "{name}");
+            n += 1;
+            continue;
+        };
+        let uid: [u8; 32] = arr(&call["chainUid"]);
+        assert_eq!(hx(&unsigned_id(r.name, &TOKEN, &uid, &args).unwrap()), id);
+        let mut other = args.clone();
+        other["pqzVerdict"]["pqzVerdict"]["validUntil"] = json!("9");
+        assert_eq!(hx(&unsigned_id(r.name, &TOKEN, &uid, &other).unwrap()), id);
+        other["proof"] = json!("0x01");
+        for (c, t, a) in [
+            (&[8; 32], &TOKEN, &args),
+            (&uid, &[2; 20], &args),
+            (&uid, &TOKEN, &other),
+        ] {
+            assert_ne!(hx(&unsigned_id(r.name, t, c, a).unwrap()), id, "{name}");
         }
         n += 1;
     }

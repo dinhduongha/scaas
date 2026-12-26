@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ anonymity L4 Task 32 over the scripted pool of the scan's tests: the depositor's own ragequit, and the cooperative exit of
+//! two wallets that share no state, each over one real proof; every refusal beside it. UNAUDITED.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::ops::Ends;
+use super::super::world::*;
+use super::*;
+use std::sync::atomic::Ordering::SeqCst;
+
+const KIND: u16 = 0x0131;
+
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.err().map_or("ok", |e| e.code())
+}
+fn proofs(s: &Sdk) -> u32 {
+    s.proofs.load(SeqCst)
+}
+
+/// PQP-0030, PQP-0116: the whole live value goes back to its depositor; a passed note is its depositor's alone to take back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
+    let (mut w, key) = World::signing(false, KIND).await;
+    w.sim.public(400);
+    w.land();
+    let note = one(&w.scan().await).id.clone();
+    let ask = |hidden: bool| PqzAnonRagequit {
+        scan: w.r.clone(),
+        key: key.clone(),
+        note: note.clone(),
+        hidden,
+        valid_blocks: 100,
+    };
+    let c = w.sdk.confidential();
+    for (what, edit, e) in [
+        (
+            "no last block",
+            (|r| r.valid_blocks = 0) as fn(&mut PqzAnonRagequit),
+            "Argument",
+        ),
+        (
+            "no such note",
+            |r| r.note = PqzAnonNoteId::Deposit { deposit_no: 77 },
+            "Argument",
+        ),
+        ("another UA's scan", |r| r.scan.ua = hex(&OTHER), "Argument"),
+        // no table prices a hidden one here: it is refused, and the public one is not started for it
+        ("unpriced", |r| r.hidden = true, "GasUnquoted"),
+    ] {
+        let mut r = ask(false);
+        edit(&mut r);
+        assert_eq!(code(c.pqz_anon_ragequit(r).await), e, "{what}");
+        assert_eq!(proofs(&w.sdk), 0, "{what}");
+    }
+    let p = c.pqz_anon_ragequit(ask(false)).await.unwrap();
+    assert_eq!((p.entry(), proofs(&w.sdk)), ("mtxPoolRagequit", 1));
+    let row = p.t.pqz_pool.get().unwrap();
+    assert_eq!(row.class, Class::Ragequit);
+    assert!(matches!(row.ends, Ends::Ragequit { .. }), "{:?}", row.ends);
+    let op = &p.t.message["op"];
+    assert_eq!(op["depositor"], hex(&w.depositors.0));
+    assert_eq!(
+        units(&op["amount"].to_string().replace('"', "")).unwrap(),
+        400
+    );
+    let (call, _) = p.t.signs.get().unwrap();
+    assert_eq!(*call, "poolSignRagequit", "signed at submit, not here");
+}
+
+/// PQP-0116: the owner proves, the depositor's wallet checks by its own reads and signs; they share the handoff alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn cooperative_exit_between_two_wallets_sharing_no_state() {
+    let (depositor, key) = World::signing(false, KIND).await;
+    let mut owner = World::payee(false).await;
+    owner.depositors.1 = depositor.depositors.0;
+    owner.sim.paid(400, false, (1, 5));
+    owner.land();
+    let note = one(&owner.scan().await).id.clone();
+    let prove = PqzAnonRagequitProve {
+        scan: owner.r.clone(),
+        note: note.clone(),
+        confirmed: PqzAnonRagequitTerms {
+            depositor: hex(&depositor.depositors.0),
+            value: "400".into(),
+        },
+        valid_blocks: 100,
+    };
+    let c = owner.sdk.confidential();
+    let mut other = prove.clone();
+    other.confirmed.value = "399".into();
+    assert_eq!(code(c.pqz_anon_ragequit_prove(other).await), "Argument");
+    let mut other = prove.clone();
+    other.confirmed.depositor = hex(&OTHER);
+    assert_eq!(code(c.pqz_anon_ragequit_prove(other).await), "Argument");
+    assert_eq!(proofs(&owner.sdk), 0, "terms not shown: nothing proved");
+    // the owner is no depositor: its own ragequit is not this one
+    let h = c.pqz_anon_ragequit_prove(prove).await.unwrap();
+    assert_eq!((h.payout, &h.amount[..], proofs(&owner.sdk)), (1, "400", 1));
+
+    // the depositor's wallet: its own words, store and SDK over the same chain
+    let sdk = sdk_on(MemoryStore::new(), &[&owner.node.url]).await;
+    let seed = words_in(&sdk, OWNER).await;
+    let KeyRef::Ua {
+        kind,
+        account,
+        index,
+        ..
+    } = key
+    else {
+        panic!("a UA's key")
+    };
+    let sign = PqzAnonRagequitSign {
+        scan: request(&seed, depositor.depositors.0),
+        key: KeyRef::Ua {
+            seed,
+            kind,
+            account,
+            index,
+        },
+        handoff: h,
+        value: "400".into(),
+    };
+    let c = sdk.confidential();
+    let p = c.pqz_anon_ragequit_sign(sign.clone()).await.unwrap();
+    assert_eq!(p.entry(), "mtxPoolRagequit");
+    let (call, _) = p.t.signs.get().unwrap();
+    assert_eq!(*call, "poolSignRagequitHandoff");
+    let garble = |s: &str| {
+        let mut b = crate::text::unhex(s).unwrap();
+        let at = b.len() / 2;
+        b[at] ^= 1;
+        hex(&b)
+    };
+    type Edit = fn(&mut PqzAnonRagequitSign);
+    let edits: [(&str, Edit); 9] = [
+        ("chainUid", |r| r.handoff.chain_uid = hex(&[8; 32])),
+        ("token", |r| r.handoff.token = hex(&[8; 20])),
+        ("depositor", |r| r.handoff.depositor = hex(&OTHER)),
+        ("deposit", |r| r.handoff.deposit_no += 1),
+        ("leaf", |r| r.handoff.leaf_index += 1),
+        ("payout", |r| r.handoff.payout = 2),
+        ("amount", |r| r.handoff.amount = "399".into()),
+        ("block", |r| r.handoff.valid_until_block = 1),
+        ("value shown", |r| r.value = "399".into()),
+    ];
+    for (what, edit) in edits {
+        let mut r = sign.clone();
+        edit(&mut r);
+        let got = code(c.pqz_anon_ragequit_sign(r).await);
+        assert_eq!(got, "HandoffMismatch", "{what}");
+    }
+    // what only the proof tells
+    let mut r = sign.clone();
+    r.handoff.proof = garble(&r.handoff.proof);
+    assert_eq!(
+        code(c.pqz_anon_ragequit_sign(r).await),
+        "HandoffMismatch",
+        "proof"
+    );
+    let mut r = sign.clone();
+    r.handoff.salt = garble(&r.handoff.salt);
+    assert_eq!(
+        code(c.pqz_anon_ragequit_sign(r).await),
+        "HandoffMismatch",
+        "salt"
+    );
+}

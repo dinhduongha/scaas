@@ -422,7 +422,8 @@ library UARegistryRegLib {
     /// the registry's `txGasCap`; `UAPqzPopHash` unless a PQZ key comes with a proof hash and only with it, and given proof bytes hash to it;
     /// `UAKeyData(0x0142)` for a PQZ key of no parameter set's length; the KEM key (version 0, owner 2026-10-31):
     /// `UAKemKeyLength` for an assembled key other than the scheme-1 length (1,601 B) — for the hash commit
-    /// (`kemPkHash` ≠ 0), any key bytes next to the scheme —, `UAKemScheme` for a scheme id not enabled;
+    /// (`kemPkHash` ≠ 0), any key bytes next to the scheme —, `UAKemScheme` for a scheme id not enabled, `UAKemCheck` for
+    /// a full key the public check refuses (CTR-UA-0079);
     /// `UAKindDisabled(0x0142)` for a PQZ key on a gen 2 whose gen 1 enables 0x0142 (ruling A5-I1). The PQZ key's owner
     /// (`UAKeyInUse`) is step 7, for a proven key.
     function _attrs(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAAttrs calldata attrs, bytes calldata pqzPop)
@@ -676,11 +677,13 @@ library UARegistryRegLib {
         return UAKinds.uaOf(kind, keyData);
     }
 
-    /// Empty -> `UAKemKeyLength`; scheme id (first byte) not enabled -> `UAKemScheme`; other length -> `UAKemKeyLength`.
+    /// Empty -> `UAKemKeyLength`; scheme id (first byte) not enabled -> `UAKemScheme`; other length -> `UAKemKeyLength`; a key that
+    /// fails the public admission check -> `UAKemCheck` (CTR-UA-0079).
     function _checkKemPk(bytes memory pk) internal pure {
         if (pk.length == 0) revert IUARegistry.UAKemKeyLength(0);
         _checkKemScheme(uint8(pk[0]));
         if (pk.length != UAKinds.KEM_PK_LENGTH) revert IUARegistry.UAKemKeyLength(pk.length);
+        if (!UAKinds.kemAdmissible(pk)) revert IUARegistry.UAKemCheck();
     }
 
     function _checkKemScheme(uint8 scheme) internal pure {

@@ -75,12 +75,12 @@ impl GroupRead<'_> {
     }
 
     /// `ua` as a container's recipient: a listed member (`NotListedMember`), with the KEM key its registry record authenticates
-    /// (`MemberKemRecord`; a kind that holds none, an `msig` among them, `KemHolder`).
+    /// (`MemberKemRecord`; a key the public check refuses `KemCheck`; a kind that holds none, an `msig` among them, `KemHolder`).
     pub(crate) fn recipient(&self, s: &MsigStructure, ua: &[u8; 32]) -> Result<Recipient> {
         listed(s, ua)?;
         let k = self.kem.iter().find(|k| k.ua == *ua);
         let k = k.ok_or(Error::MemberKemRecord)?;
-        let kem_pk = stored_kem_key(ua, k.version, k.record).ok_or(Error::MemberKemRecord)?;
+        let kem_pk = stored_kem_key(ua, k.version, k.record)?.ok_or(Error::MemberKemRecord)?;
         let (KemRecord::Version { kind, key_data, .. }
         | KemRecord::Registration { kind, key_data, .. }) = k.record;
         Recipient::ua(*kind, key_data, k.version, &kem_pk)

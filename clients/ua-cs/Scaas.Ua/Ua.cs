@@ -3,6 +3,7 @@
 // The same rules live in Solidity (UAKinds.sol), JS (clientkeys ua.js), Rust (scaas-ua), Python and Go;
 // smartcontracts/vectors/ua pins all six. UNAUDITED.
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Org.BouncyCastle.Crypto.Digests;
@@ -296,9 +297,37 @@ public static partial class UA
     /// <summary><c>keccak256(0x1901 ‖ DS_P ‖ structHash)</c>: what <c>eth_signTypedData_v4</c> returns for a portable record.</summary>
     static byte[] Typed(byte[] structHash) => Keccak256(new byte[] { 0x19, 0x01 }, PortableDomainSeparator, structHash);
 
+    static readonly BigInteger P25519 = BigInteger.Pow(2, 255) - 19;
+
+    /// <summary>The canonical X25519 values of small order: 0, 1, the two of order 8, p - 1.</summary>
+    static readonly BigInteger[] X25519SmallOrder =
+    [
+        0,
+        1,
+        BigInteger.Parse("325606250916557431795983626356110631294008115727848805560023387167927233504", CultureInfo.InvariantCulture),
+        BigInteger.Parse("39382357235489614581723060781553021112529911719440698176882885853963445705823", CultureInfo.InvariantCulture),
+        P25519 - 1,
+    ];
+
+    /// <summary>The public admission check of a scheme-1 <c>kemPk</c> (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme
+    /// byte 1, 1,601 B, every 12-bit coefficient of <c>ek</c> below 3,329 (FIPS 203 §7.2), <c>pk_X</c> canonical (bit 255 clear,
+    /// below p) and of none of the five small orders. Null when admitted, else the reason. A rule on bytes only.</summary>
+    public static string? KemAdmission(byte[] kemPk)
+    {
+        if (kemPk.Length == 0 || kemPk[0] != KemSchemeMlkem1024X25519) return "wrong scheme byte";
+        if (kemPk.Length != KemPkLength) return "wrong length";
+        for (var i = 1; i < 1537; i += 3)
+            if ((kemPk[i] | (kemPk[i + 1] & 15) << 8) >= 3329 || (kemPk[i + 1] >> 4 | kemPk[i + 2] << 4) >= 3329)
+                return "modulus check";
+        var x = new BigInteger(kemPk.AsSpan(1569), isUnsigned: true); // little-endian
+        if (x >> 255 != 0) return "pkX bit 255";
+        if (x >= P25519) return "pkX not below p";
+        return X25519SmallOrder.Contains(x) ? "pkX small order" : null;
+    }
+
     /// <summary><c>hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)})</c>: version 0 … 2^64 − 1
     /// (version 0 = the key given at <c>register</c>, owner 2026-10-31), <c>kemPk</c> = scheme byte ‖ key (<c>UAKemScheme</c> for an
-    /// id other than 1, 0 included). No key (version 0, no key) is the zero record <c>UAKemRecord{ua, 0, 0, 0}</c> (TS-D2: a present
+    /// id other than 1, 0 included; <c>UAKemCheck</c> for a key <see cref="KemAdmission"/> refuses). No key (version 0, no key) is the zero record <c>UAKemRecord{ua, 0, 0, 0}</c> (TS-D2: a present
     /// record has scheme ≠ 0): the <c>kem</c> word of a <c>UAPortableRecord</c>.</summary>
     public static byte[] KemRecordHash(byte[] ua, ulong version, byte[] kemPk)
     {
@@ -306,6 +335,7 @@ public static partial class UA
         if (version == 0 && kemPk.Length == 0) return HashStruct("UAKemRecord", ua, new byte[32], new byte[32], new byte[32]);
         if (kemPk.Length > 0 && kemPk[0] != KemSchemeMlkem1024X25519) throw new UAException("UAKemScheme", kemPk[0].ToString(CultureInfo.InvariantCulture));
         if (kemPk.Length != KemPkLength) throw new UAException("UAKemKeyLength", kemPk.Length.ToString(CultureInfo.InvariantCulture));
+        if (KemAdmission(kemPk) is { } why) throw new UAException("UAKemCheck", why);
         return HashStruct("UAKemRecord", ua, Word(version), Word(kemPk[0]), Keccak256(kemPk));
     }
 

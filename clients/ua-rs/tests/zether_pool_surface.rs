@@ -28,8 +28,12 @@ a digest or a message the caller built and nothing to check it against.";
 
 /// ZAP-0076's surface: every public item of the pool's modules, per file (the `vectors_*` items and the `vectors`
 /// modules' types exist only under feature `vectors`, the test-only build).
+/// The taxed payment's two (ZPX-0003): `cmd.rs` `pool_pay_with_tax` is the withdraw's checked call for `mtxPoolPayWithTax`: it
+/// opens this handle's own note alone, takes what it encrypts to from the checked build read of the same token, and returns the
+/// entry's public arguments, the amounts its own caller gave and the note's change, never an opening or a key;
+/// `typed.rs` `pay_with_tax` hashes public fields into the statement and its `ctx`, with no handle.
 const SURFACE: &[(&str, &str)] = &[
-    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import pool_view_key_export pool_view_key_export SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
+    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load pool_pay_with_tax POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import pool_view_key_export pool_view_key_export SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
     ("facade/zether_pool/cmd/vectors.rs", "vectors_pool_call"),
     ("facade/zether_pool/keys.rs", "build CIRCUIT_LEGO from_transcript key_digest PoolKeys POOL_TRANSCRIPT_LEN vectors_key_builds vectors_test_string vectors_transcript_hashes"),
     ("facade/zether_pool/link.rs", "LinkCredit LinkLabel LinkRead pool_deposit_read pool_link_read pool_taxed_copies TaxedCopies"),
@@ -37,7 +41,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("facade/zether_pool/published.rs", "PUB_CODE_LEN_MAX PUB_CODE_MAX published_request_check published_request_step PublishedRequestStep PUB_WORDS_MAX"),
     ("facade/zether_pool/ragequit.rs", "pool_verify_ragequit"),
     ("facade/zether_pool/tree.rs", "AspEntry AspPath asp_tree association_leaf association_tree DepositPosition DEPTH empty new note_tree PAGE_MAX path PathFollow path_root RUN_MAX_PAGES TreeRun TreeState Word"),
-    ("facade/zether_pool/typed.rs", "asp_root ctx_of custody_deposit deposit_hidden deposit_public exclude PayeeTerms PoolDomain PoolTyped ragequit type_string withdraw withdraw_hidden"),
+    ("facade/zether_pool/typed.rs", "asp_root ctx_of custody_deposit deposit_hidden deposit_public exclude pay_with_tax PayeeTerms PoolDomain PoolTyped ragequit type_string withdraw withdraw_hidden"),
     ("facade/zether_pool/wire.rs", "a_k k KEM_CT KEM_PK kem_pk_hash kem_version kem_version leaf_index PaymentRequest recipient request_check Resend resend_check SEALED_NOTE vectors_decodes"),
     ("wallet/pool.rs", "address chain_uid PoolChain token ua vectors_chain vectors_creator_memo_key vectors_diversifier vectors_fresh_rho vectors_ivk_seed_v vectors_pool_fs vectors_pool_key_uses vectors_rho vectors_rho_change Word ZetherPoolSpend"),
     ("wallet/pool/custody.rs", "CustodyAsked custody_attest custody_check custody_decode CustodyRecord"),

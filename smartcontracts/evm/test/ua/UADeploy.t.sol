@@ -438,7 +438,9 @@ contract UADeployTest is Test {
         // deployed before it, is still the next gate refused
         // CTR-UA-0078: the rotation lists' forwarders moved the registry (34,386 -> 34,745 B) above the registration library
         // (34,591 B) again, whose gate is then implied by the registry's; the Aux library (35,327 B) is still the next refused
-        assertLt(rl, need);
+        // CTR-UA-0079: the KEM key check moved the registration library (34,956 B) above the registry (34,745 B); the Aux library
+        // (35,654 B), deployed before it, is still the next gate refused and implies the registration library's
+        assertGt(rl, need);
         assertLt(rl, key);
         assertLt(pl, need); // Task 25-0: the registry 35,049 -> 32,334 B, the Aux library (35,152 B) still above it
         assertGt(key, need);

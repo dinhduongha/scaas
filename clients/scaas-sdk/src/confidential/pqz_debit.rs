@@ -46,6 +46,8 @@ use std::sync::Arc;
 
 type W = [u8; 32];
 const HEADER: usize = 640;
+/// the salt in the header
+const SALT: usize = 18 * 32 + 16;
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 
 /// `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
@@ -205,6 +207,58 @@ pub(crate) fn addr_word(a: &Option<String>) -> Result<W, SdkError> {
 /// `n` bytes of the statement at `off` (`Internal`: the facade's statement is shorter).
 fn part(stmt: &[u8], off: usize, n: usize) -> Result<String, SdkError> {
     stmt.get(off..off + n).map(hex).ok_or(SdkError::Internal)
+}
+
+/// The envelope word of `ua`'s operation on the token `t` at `(batch, nonce)` (`PqzLayer._uaEnvelopeBinding`).
+pub(crate) fn binding_of(
+    (chain_id, uid, t): (u64, &W, &[u8; 20]),
+    ua: W,
+    (batch, nonce): (U256, U256),
+    e: &Envelope,
+) -> Result<W, SdkError> {
+    let word = |x: U256| x.to_be_bytes::<32>();
+    let e = PqzEnvelope {
+        from: ua,
+        batch: word(batch),
+        nonce: word(nonce),
+        valid_until: word(U256::from(e.valid_until)),
+        mode: word(U256::from(e.mode)),
+        relayer: addr_word(&e.relayer)?,
+        fee: word(dec(&json!(e.fee))?),
+        fee_recipient: addr_word(&e.fee_recipient)?,
+    };
+    Ok(envelope_binding(chain_id, uid, t, &e))
+}
+
+/// Of an op 1's `PqzTransferArgs`: the words of its statement `stmt` at the token's offsets (`PqzCore._*Buffer`), the sealed memo
+/// `sealed` and the empty openings.
+pub(crate) fn single_words(
+    args: &mut Map<String, Value>,
+    stmt: &[u8],
+    audited: bool,
+    sealed: &str,
+) -> Result<(), SdkError> {
+    let (pkl, v) = (pqz_set().pk_len, V_BYTES);
+    let off = HEADER + pkl * (2 + usize::from(audited)) + pkl + v;
+    let va = match audited {
+        true => part(stmt, off + pkl + 2 * v, v)?,
+        false => "0x".into(),
+    };
+    let empty = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0u8; 32]), "sealedSeed": "0x"});
+    for (k, x) in [
+        ("salt", json!(part(stmt, SALT, 16)?)),
+        ("u", json!(part(stmt, off, pkl)?)),
+        ("vTo", json!(part(stmt, off + pkl, v)?)),
+        ("vFrom", json!(part(stmt, off + pkl + v, v)?)),
+        ("vAuditor", json!(va)),
+        ("uFrom", json!("0x")),
+        ("sealedMemo", json!(sealed)),
+        ("openingTo", empty.clone()),
+        ("openingAuditor", empty),
+    ] {
+        args.insert(k.into(), x);
+    }
+    Ok(())
 }
 
 /// The empty `PqzSignedVerdict`: a `PRECOMPILE` token never reads it; an `OFFCHAIN` debit carries it until `submit` attaches
@@ -416,7 +470,7 @@ impl super::Confidential {
                 };
                 let op7 = matches!(d.form, Form::Multi { .. });
                 // the words first (§9.4): every check of them runs before anything else is read or proven
-                let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, &others).await?;
+                let r = read(&sdk, &d.chain, &d.token, ua, d.key_version, &pk, op7, (!others.is_empty()).then_some(&others)).await?;
                 let offchain = sfield(&r.slot0, "pqzVerifyMode") == 1;
                 let entry = scaas_ua::wallet::entries::entry_rows()
                     .into_iter()
@@ -446,22 +500,7 @@ impl super::Confidential {
                     _ => (reads, vec![]),
                 };
                 let reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
-                let word = |x: U256| x.to_be_bytes::<32>();
-                let binding = envelope_binding(
-                    chain_id,
-                    &uid,
-                    &t,
-                    &PqzEnvelope {
-                        from: ua,
-                        batch: word(batch),
-                        nonce: word(nonce),
-                        valid_until: word(U256::from(e.valid_until)),
-                        mode: word(U256::from(e.mode)),
-                        relayer: addr_word(&e.relayer)?,
-                        fee: word(dec(&json!(e.fee))?),
-                        fee_recipient: addr_word(&e.fee_recipient)?,
-                    },
-                );
+                let binding = binding_of((chain_id, &uid, &t), ua, (batch, nonce), e)?;
                 let verification = if offchain {
                     Verification::Offchain {
                         verifier_fee: r.verifier_fee,
@@ -541,7 +580,7 @@ impl super::Confidential {
                 // the arguments: the statement's parts at the token's offsets (`PqzCore._*Buffer`)
                 let (pkl, v) = (pqz_set().pk_len, V_BYTES);
                 let ct = pkl + v;
-                let salt = part(&stmt, 18 * 32 + 16, 16)?;
+                let salt = part(&stmt, SALT, 16)?;
                 let mut args = Map::new();
                 args.insert("p".into(), json!(p.to_string()));
                 args.insert("validUntilBlock".into(), json!(d.valid_until_block.to_string()));
@@ -551,23 +590,12 @@ impl super::Confidential {
                 args.insert("beneficiaryUA".into(), json!(hex(&[0u8; 32])));
                 args.insert("ownTag".into(), json!(s("ownTag")?));
                 let aud = usize::from(pk_a.is_some());
-                let empty = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0u8; 32]), "sealedSeed": "0x"});
                 let mut message = Map::new();
                 let mut vop = Map::new();
                 match &d.form {
                     Form::Single { to, .. } => {
-                        let off = HEADER + pkl * (2 + aud) + ct;
                         args.insert("toUA".into(), json!(hex(to)));
-                        args.insert("salt".into(), json!(salt));
-                        args.insert("u".into(), json!(part(&stmt, off, pkl)?));
-                        args.insert("vTo".into(), json!(part(&stmt, off + pkl, v)?));
-                        args.insert("vFrom".into(), json!(part(&stmt, off + pkl + v, v)?));
-                        let va = if aud == 1 { part(&stmt, off + pkl + 2 * v, v)? } else { "0x".into() };
-                        args.insert("vAuditor".into(), json!(va));
-                        args.insert("uFrom".into(), json!("0x"));
-                        args.insert("sealedMemo".into(), json!(sealed));
-                        args.insert("openingTo".into(), empty.clone());
-                        args.insert("openingAuditor".into(), empty);
+                        single_words(&mut args, &stmt, aud == 1, &sealed)?;
                     }
                     Form::Multi { legs, decoy_fee, .. } => {
                         // `header ‖ pk_f ‖ pk_0…pk_{M−1} ‖ [pk_a] ‖ T ‖ u_0…u_{G−1} ‖ v_0…v_{M−1} ‖ v_f ‖ [v_{a,0}…v_{a,M−1}]`

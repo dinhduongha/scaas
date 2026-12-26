@@ -323,6 +323,9 @@ own_codes! {
     PayoutBundleRequired,
     /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
     PayoutBundleMismatch,
+    /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+    /// `limits.state_retention_secs`.
+    StateFull,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

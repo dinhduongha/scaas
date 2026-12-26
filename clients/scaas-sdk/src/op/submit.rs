@@ -58,8 +58,14 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
     if p.t.name == crate::admin::zether_anon::EXCLUDE {
         crate::admin::zether_anon::fresh(sdk, p).await?;
     }
+    #[cfg(all(feature = "pqz", feature = "admin"))]
+    if p.t.name == crate::admin::pqz_anon::EXCLUDE {
+        crate::admin::pqz_anon::fresh(sdk, p).await?;
+    }
     #[cfg(feature = "zether-anon")]
     crate::confidential::pool_withdraw::fresh(sdk, p).await?;
+    #[cfg(feature = "pqz")]
+    crate::confidential::pqz_pool::tries::fresh(sdk, p).await?;
     Ok(())
 }
 
@@ -89,7 +95,7 @@ pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, S
     if p.t.ids {
         return Ok(transfer_on_ids(p.t.kind, &p.t.contract, &p.t.message, sig)?);
     }
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     if super::prepared::unsigned_entry_of(p.t.name).is_some() {
         let to = p.t.entry_contract();
         return Ok(scaas_ua::wallet::entries::unsigned_entry(
@@ -128,6 +134,12 @@ pub(crate) fn unsigned(p: &Prepared) -> Result<Built, SdkError> {
 /// an imported operation's own, made elsewhere (spec §27.5 (c)). A stored key row (a passkey, a secure-element key) signs
 /// through the platform's authenticator (`external`); [`build`] makes the entry of both.
 pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value), SdkError> {
+    #[cfg(feature = "pqz")]
+    if let Some((call, body)) = p.t.signs.get().filter(|_| p.t.kind == "pqz") {
+        let args = p.t.extra.clone();
+        return crate::confidential::pqz_pool::public::sign(sdk, &p.signer(), call, body, args)
+            .await;
+    }
     #[cfg(feature = "zether-anon")]
     if let Some((call, body)) = p.t.signs.get() {
         let key = p.signer();
@@ -165,6 +177,11 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
     #[cfg(all(feature = "zether-anon", feature = "admin"))]
     if p.t.name == crate::admin::zether_anon::EXCLUDE {
         let (key_data, signature) = crate::admin::zether_anon::sign(sdk, p, k.signer())?;
+        return Ok((sig_json(p, &key_data, &signature)?, extra));
+    }
+    #[cfg(all(feature = "pqz", feature = "admin"))]
+    if p.t.name == crate::admin::pqz_anon::EXCLUDE {
+        let (key_data, signature) = crate::admin::pqz_anon::sign(sdk, p, k.signer())?;
         return Ok((sig_json(p, &key_data, &signature)?, extra));
     }
     let s = sign_one(sdk, &k, &p.t.td, &p.t.expect).await?;
@@ -283,15 +300,47 @@ pub(crate) fn evm_tx(
     })
 }
 
-/// An EIP-1559 transaction of `quote` from its payer to `to` with `data`, signed by `scaas-ua`: the raw bytes and the id.
-pub(crate) fn sign_tx(
-    sdk: &Sdk,
+/// The payer's nonce a transaction just signed took. Dropped, it goes back, so the payer's next quote takes it again: no endpoint
+/// has the transaction. [`Taken::keep`] once its row is written.
+#[must_use]
+pub(crate) struct Taken<'a> {
+    sdk: &'a Sdk,
+    /// the payer on its chain, the nonce, and its floor before
+    at: Option<((String, String), u64, u64)>,
+}
+
+impl Taken<'_> {
+    pub(crate) fn keep(mut self) {
+        self.at = None;
+    }
+}
+
+impl Drop for Taken<'_> {
+    fn drop(&mut self) {
+        let Some((payer, nonce, before)) = self.at.take() else {
+            return;
+        };
+        let floors = self.sdk.sent_nonces.lock();
+        let mut floors = floors.unwrap_or_else(PoisonError::into_inner);
+        // not where this nonce was another's already, nor where a later one was signed since
+        if let Some(f) = floors.get_mut(&payer) {
+            if before <= nonce && *f == nonce.saturating_add(1) {
+                *f = before;
+            }
+        }
+    }
+}
+
+/// An EIP-1559 transaction of `quote` from its payer to `to` with `data`, signed by `scaas-ua`: the raw bytes, the id and the
+/// payer's nonce it took.
+pub(crate) fn sign_tx<'a>(
+    sdk: &'a Sdk,
     chain_id: u64,
     quote: &SubmitQuote,
     to: [u8; 20],
     value: U256,
     data: Vec<u8>,
-) -> Result<(Vec<u8>, String), SdkError> {
+) -> Result<(Vec<u8>, String, Taken<'a>), SdkError> {
     let SubmitPath::SelfRelay { payer } = &quote.path else {
         return Err(SdkError::Argument);
     };
@@ -303,6 +352,7 @@ pub(crate) fn sign_tx(
     let signed = k.sign_transaction(&tx)?;
     let id = hex(&scaas_ua::keccak256(&signed.raw));
     // the payer's next nonce after this one, the floor of its next quote in this session
+    let mut taken = Taken { sdk, at: None };
     if let (Some(c), Ok(from)) = (
         sdk.chain_where(|c| c.chain_profile.chain_id == Some(chain_id))
             .ok(),
@@ -312,12 +362,12 @@ pub(crate) fn sign_tx(
             .sent_nonces
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let e = n
-            .entry((c.chain_profile.key.clone(), format!("{from:#x}")))
-            .or_insert(0);
+        let payer = (c.chain_profile.key.clone(), format!("{from:#x}"));
+        let e = n.entry(payer.clone()).or_insert(0);
+        taken.at = Some((payer, nonce, *e));
         *e = (*e).max(nonce.saturating_add(1));
     }
-    Ok((signed.raw, id))
+    Ok((signed.raw, id, taken))
 }
 
 /// `submit`'s re-check of the quote it takes: a resolved path and the SDK's caps. A gateway quote, built by `quote` or by hand,
@@ -405,6 +455,13 @@ const CONFIDENTIAL: [&str; 6] = [
     "mtxPrepareAcc",
 ];
 
+/// The PQZ pool's entries on the UA nonce (`pqz_pool::ops::Class::lane`), beside [`CONFIDENTIAL`].
+const PQZ_POOL: [&str; 3] = [
+    "mtxPoolDepositHidden",
+    "mtxPoolDepositPublic",
+    "mtxPoolPostAspRoot",
+];
+
 /// OPL-0005: the confidential operations past their commitment point on `lane` and `nonce` that no chain fact has ended (each
 /// followed once, as [`earlier_on_lane`] does): one, or the attempts of one payment (ABS-0007). A Pending row holds nothing. An `imported` row is not read before
 /// [`Op::follow_imported`], so it holds its nonce until then.
@@ -419,9 +476,9 @@ pub(crate) async fn committed(
     let (contract, from) = (hex(&contract), hex(from));
     let (batch, nonce) = (batch.to_string(), nonce.to_string());
     for row in state::rows(sdk).await? {
-        let held = CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e))
-            && !row.terminal()
-            && !row.pending()
+        let pool = row.kind == "pqz" && PQZ_POOL.contains(&row.entry.as_str());
+        let held = (pool || CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e)))
+            && row.holds_nonce()
             && row.chain == chain
             && row.contract.eq_ignore_ascii_case(&contract)
             && row.from.eq_ignore_ascii_case(&from)
@@ -432,9 +489,9 @@ pub(crate) async fn committed(
             continue;
         }
         let op = Op { sdk: sdk.clone() };
-        if !op.state(row.op.clone()).await?.is_terminal() {
-            all.push(row);
-        }
+        op.state(row.op.clone()).await?;
+        let now = state::rows(sdk).await?.into_iter();
+        all.extend(now.filter(|r| r.op == row.op && r.holds_nonce()));
     }
     Ok(all)
 }
@@ -477,15 +534,16 @@ impl Op {
 
     /// [`Op::submit`] of a pool withdraw sent by the user's own account (ZAP-0059): `link` names the payer the display showed
     /// beside the withdrawal, else `ConfirmationMissing`, nothing written or sent. `Argument` for any other operation.
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub async fn submit_linked(
         &self,
         prepared: Arc<Prepared>,
         quote: SubmitQuote,
         link: pool_door::ConfirmPayerLink,
     ) -> Result<String, SdkError> {
-        use pool_door::PoolEntry::Withdraw;
-        if pool_door::pool_entry(prepared.t.kind, &prepared.entry()) != Some(Withdraw) {
+        use pool_door::PoolEntry::{Bound, Withdraw};
+        let e = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+        if !matches!(e, Some(Withdraw | Bound)) {
             return Err(SdkError::Argument);
         }
         self.submit_with(prepared, quote, Signing::Key, Some(link))
@@ -615,14 +673,15 @@ impl Op {
                     }
                     _ => quote,
                 };
-                let (raw, tx_id, payer) = match &quote.path {
+                let (raw, tx_id, payer, taken) = match &quote.path {
                     SubmitPath::SelfRelay { payer } if pending.is_some() => (
                         None,
                         None,
                         Some(format!("{:#x}", payer_address(&sdk, payer)?)),
+                        None,
                     ),
                     SubmitPath::SelfRelay { payer } => {
-                        let (raw, id) = sign_tx(
+                        let (raw, id, taken) = sign_tx(
                             &sdk,
                             chain_id,
                             &quote,
@@ -634,9 +693,10 @@ impl Op {
                             Some(hex(&raw)),
                             Some(id),
                             Some(format!("{:#x}", payer_address(&sdk, payer)?)),
+                            Some(taken),
                         )
                     }
-                    _ => (None, None, None),
+                    _ => (None, None, None, None),
                 };
                 let (from, batch, nonce) = prepared
                     .t
@@ -697,7 +757,10 @@ impl Op {
                     verdict: pending,
                     door,
                     pool: prepared.t.pool.get().cloned(),
+                    #[cfg(feature = "pqz")]
+                    pqz_pool: prepared.t.pqz_pool.get().map(|p| p.sent_by(&quote.path)),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
+                    payment: prepared.t.paying.get().map(|p| p.name.clone()),
                 };
                 #[cfg(feature = "zether-anon")]
                 let row = match crate::confidential::pool_withdraw::hidden_set(&sdk, &prepared) {
@@ -707,6 +770,13 @@ impl Op {
                         return Err(e);
                     }
                 };
+                #[cfg(feature = "pqz")]
+                if let Err(e) =
+                    crate::confidential::pqz_pool::public::keep(&sdk, &prepared, &row.op).await
+                {
+                    put_back(&sdk, &prepared);
+                    return Err(e);
+                }
                 #[cfg(feature = "zether-anon")]
                 if let Err(e) = crate::confidential::pool_deposit::keep(&sdk, &prepared).await {
                     put_back(&sdk, &prepared);
@@ -724,11 +794,19 @@ impl Op {
                 // in the same write (OPL-0005 (a))
                 let opened = prepared.t.attempt.get();
                 let beside = opened.and_then(|o| o.beside.as_deref());
-                if let Err(e) = state::put_new(&sdk, &row, beside).await {
-                    if matches!(e, SdkError::LaneCommitted) {
+                let paying = prepared.t.paying.get();
+                if let Err(e) = state::put_new(&sdk, &row, beside, paying).await {
+                    // refused for what the item holds: nothing was written
+                    if matches!(
+                        e,
+                        SdkError::LaneCommitted | SdkError::PreparedStale | SdkError::StateFull
+                    ) {
                         put_back(&sdk, &prepared);
                     }
                     return Err(e);
+                }
+                if let Some(taken) = taken {
+                    taken.keep();
                 }
                 let op = row.op.clone();
                 // an `OFFCHAIN` debit's verdict after the holder confirmed and signed and the row is written ahead: refused or
@@ -879,6 +957,7 @@ impl Op {
                     send(&sdk, row).await;
                     return Ok(());
                 }
+                let mut signed = None;
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         pool_door::resendable(&sdk, &row).await?;
@@ -890,8 +969,13 @@ impl Op {
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        // of the pool's entries a withdraw alone has a self-relay (ZAP-0059)
-                        if row.relayer_bound || (pool.is_some() && !withdraw) {
+                        // of the Zether pool's entries a withdraw alone has a self-relay (ZAP-0059)
+                        let none = pool == Some(pool_door::PoolEntry::Fee0) && row.kind == "zether";
+                        if row.relayer_bound
+                            || none
+                            || pool == Some(pool_door::PoolEntry::DepositHidden)
+                            || pool == Some(pool_door::PoolEntry::Bound)
+                        {
                             return Err(SdkError::Argument);
                         }
                         if withdraw {
@@ -906,7 +990,7 @@ impl Op {
                         let (_, chain_id, _) = evm(&sdk, &row.chain)?;
                         let to = super::addr20(&row.contract)?;
                         let quote = requoted(&sdk, &row, &quote).await?;
-                        let (raw, id) = sign_tx(
+                        let (raw, id, taken) = sign_tx(
                             &sdk,
                             chain_id,
                             &quote,
@@ -914,6 +998,7 @@ impl Op {
                             U256::ZERO,
                             unhex(&row.calldata)?,
                         )?;
+                        signed = Some(taken);
                         row.raw = Some(hex(&raw));
                         row.tx_id = Some(id);
                         row.tx_nonce = Some(quote.tx_nonce);
@@ -923,7 +1008,13 @@ impl Op {
                     }
                     _ => return Err(SdkError::Argument),
                 }
-                state::put(&sdk, &row).await?;
+                // it ended meanwhile
+                if !state::put(&sdk, &row).await? {
+                    return Err(SdkError::Argument);
+                }
+                if let Some(taken) = signed {
+                    taken.keep();
+                }
                 send(&sdk, row).await;
                 Ok(())
             })
@@ -1288,7 +1379,9 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let from = payer_address(sdk, payer)?;
     // the payer's code too (core-l0 G-1: the review quote read nothing of it)
     q.tx_nonce = payer_nonce(sdk, &row.chain, from).await?;
-    let (raw, id) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, calldata)?;
+    let (raw, id, taken) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, calldata)?;
+    // given back by [`keep`] where the row is not written
+    taken.keep();
     row.raw = Some(hex(&raw));
     row.tx_id = Some(id);
     row.tx_nonce = Some(q.tx_nonce);
@@ -1354,7 +1447,10 @@ async fn verdict_for(_: &Sdk, _: &Value) -> Result<Value, SdkError> {
 /// detail `Signed`, so `resume` sends it again.
 pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     // a payment's rebuild opens on the refusal of its last send (`super::rebuild`): none stands while this one has no answer
-    if row.attempt.is_some() && row.refusal.take().is_some() && state::put(sdk, &row).await.is_err()
+    // not written: it ended meanwhile, and is not sent again
+    if row.attempt.is_some()
+        && row.refusal.take().is_some()
+        && !state::put(sdk, &row).await.unwrap_or(false)
     {
         return;
     }
@@ -1370,7 +1466,7 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
         row.state = "sent".into();
     }
     row.detail = format!("{detail:?}");
-    if state::put(sdk, &row).await.is_ok() {
+    if state::put(sdk, &row).await.unwrap_or(false) {
         state::announce(sdk, &row, OpState::InFlight { detail });
     }
 }

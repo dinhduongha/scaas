@@ -128,9 +128,9 @@ impl D {
     }
 
     /// The payee's request at `k`, as text.
-    pub fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> ZetherAnonPayee {
+    pub fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> AnonPayee {
         let v = h.issue_request(1, k, &h.kem_pk_hash(1).unwrap()).unwrap();
-        ZetherAnonPayee::Request {
+        AnonPayee::Request {
             request: v.to_string(),
         }
     }
@@ -154,13 +154,13 @@ impl D {
         }
     }
 
-    async fn terms(&self, p: &ZetherAnonPayee) -> Result<ZetherAnonPayeeTerms, SdkError> {
+    async fn terms(&self, p: &AnonPayee) -> Result<AnonPayeeTerms, SdkError> {
         let c = self.r.api();
         c.zether_anon_payee_terms("local".into(), self.r.token.clone(), p.clone())
             .await
     }
 
-    pub async fn paying(&self, v: u64, p: ZetherAnonPayee) -> ZetherAnonDepositPublic {
+    pub async fn paying(&self, v: u64, p: AnonPayee) -> ZetherAnonDepositPublic {
         ZetherAnonDepositPublic {
             confirmed: Some(self.terms(&p).await.unwrap()),
             payee: Some(p),
@@ -419,14 +419,14 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
     ] {
         cases.push((what, q, "Argument"));
     }
-    let ZetherAnonPayee::Request { request } = good.payee.clone().unwrap() else {
+    let AnonPayee::Request { request } = good.payee.clone().unwrap() else {
         panic!()
     };
     let with = |f: &dyn Fn(&mut Value)| {
         let mut v: Value = serde_json::from_str(&request).unwrap();
         f(&mut v);
         ZetherAnonDepositPublic {
-            payee: Some(ZetherAnonPayee::Request {
+            payee: Some(AnonPayee::Request {
                 request: v.to_string(),
             }),
             ..good.clone()
@@ -444,10 +444,26 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
         "AnonRequestForeign",
     ));
     cases.push(("key", with(&|v| flip(v, "kemPk")), "KemHashMismatch"));
+    // the payee's own request over an ML-KEM key whose coefficient 0 is `q` (CTR-UA-0079)
+    let over_q = with(&|v| {
+        let mut b = unhex(v["kemPk"].as_str().unwrap()).unwrap();
+        (b[1], b[2]) = (0x01, b[2] & 0xf0 | 0x0d);
+        (v["kemPk"], v["kemPkHash"]) = (json!(hx(&b)), json!(hx(&scaas_ua::keccak256(&b))));
+    });
+    let mut shown = over_q.confirmed.clone().unwrap();
+    let AnonPayee::Request { request } = over_q.payee.as_ref().unwrap() else {
+        panic!()
+    };
+    let v: Value = serde_json::from_str(request).unwrap();
+    shown.kem_pk_hash = v["kemPkHash"].as_str().unwrap().to_owned();
+    let over_q = ZetherAnonDepositPublic {
+        confirmed: Some(shown),
+        ..over_q
+    };
     cases.push((
         "none published",
         ZetherAnonDepositPublic {
-            payee: Some(ZetherAnonPayee::Published { ua: hx(&ua) }),
+            payee: Some(AnonPayee::Published { ua: hx(&ua) }),
             ..good.clone()
         },
         "AnonRequestNone",
@@ -460,6 +476,10 @@ async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
         );
     }
     assert_eq!((signs(), d.posts()), (before, 0), "signed or sent");
+    // by the encapsulation, which the signed leaf waits for
+    let refused = api.zether_anon_deposit_public(over_q).await;
+    assert_eq!((code(refused), d.posts()), ("KemCheck", 0));
+    let before = signs();
     api.zether_anon_deposit_public(good).await.unwrap();
     assert_eq!(signs(), before + 1, "control");
 }

@@ -479,6 +479,14 @@ fn ztax_envelope_kem_record_checked() {
         x.refuses(&r, &p, tax(TaxRefusal::PayEnvelopeKeyUnverified), what);
     }
     assert!(x.pay(&x.read(), &p).is_ok(), "control");
+    // a key the public check refuses, its holder's signature over it good: that check alone refuses it
+    let mut x = x;
+    x.bob = over_q(&x.w);
+    p.payee = x.bob.ua;
+    let mut r = x.read();
+    x.refuses(&r, &p, tax(TaxRefusal::PayEnvelopeKeyUnverified), "over q");
+    r.payment_kem[0] = x.bob.read(2);
+    assert!(x.pay(&r, &p).is_ok(), "control: the good key it signed");
 }
 
 /// ZTX-0005: the cache saves the check of the very record the read gives and nothing else; an entry changes after a full check only.

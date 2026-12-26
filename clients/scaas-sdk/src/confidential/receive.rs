@@ -54,6 +54,8 @@ pub(crate) struct Publishes<'a> {
     pub listed: bool,
     pub any: bool,
     /// the versions of the registries read, in the order of their publication
+    // the PQZ list keeps none
+    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
     pub orders: &'a BTreeMap<W, Vec<u64>>,
     /// version 1 is published first
     pub v1_missing: bool,
@@ -153,6 +155,27 @@ pub struct AnonPaymentNotice {
     pub published: Option<u64>,
     /// a signed request that did not land yet: anyone may land it
     pub pending: bool,
+}
+
+/// Whom a deposit pays.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AnonPayee {
+    /// a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
+    Request { request: String },
+    /// the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
+    Published { ua: String },
+}
+
+/// A payee's terms as the person confirms them (ZAP-0075, PQP-0114).
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AnonPayeeTerms {
+    /// the recipient UA
+    pub recipient: String,
+    pub kem_version: u64,
+    pub kem_pk_hash: String,
+    pub k: u32,
+    pub a_k: String,
 }
 
 /// What one receive call is asked for.
@@ -275,7 +298,7 @@ impl AnonReceive {
 }
 
 /// What a submit did.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AnonReceived {
     /// the operation of the registry write sent
     pub op: Option<String>,
@@ -314,7 +337,7 @@ struct Owed {
 }
 
 /// A signed request that did not land yet (ZAP-0077): public data, which anyone may land while the token's count is `seq`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Pending {
     pub seq: u32,
@@ -324,6 +347,8 @@ pub(crate) struct Pending {
     pub a_k: String,
     pub signature: String,
 }
+
+crate::text::name_only!(AnonReceived, Pending, AnonPayee, AnonPayeeTerms);
 
 /// What the registry of one chain holds of the UA for this pool at its final block.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -2904,6 +2904,8 @@ async fn host_refuses(n: &Node, name: &str, f: &str, args: Value, code: u32) {
 
 /// `KemHolder` (CTR-UA-0032): an `msig` has no KEM key, at `register` or `set_kem_key`.
 const KEM_HOLDER: u32 = 14;
+/// `KemCheck` (CTR-UA-0079).
+const KEM_CHECK: u32 = 22;
 
 /// A slot kind's registered members, junk signatures of its length.
 struct Pool {
@@ -3087,6 +3089,12 @@ async fn ua_portable_relayer_table() {
         .await;
         let sig = sig_json(FNDSA512, &[0x5a; 666]);
         table_row(&n, &format!("set_pqz_key fndsa512 {set}"), "set_pqz_key", json!({"ua": h(&bare.ua()), "pqz_key": h(&attrs.pqz_key), "pqz_pop_hash": h(&attrs.pqz_pop_hash), "sig": sig, "relayer": me})).await;
+        // CTR-UA-0079: the contract itself refuses a key that fails the public key check; the next row, same write, is its control
+        let bad = KemKey {
+            x25519: [0; 32],
+            ..kem1.clone()
+        };
+        host_refuses(&n, &format!("set_kem_key fndsa512, pk_X 0 {set}"), "set_kem_key", json!({"ua": h(&bare.ua()), "version": 1, "kem": kem_json(&bad), "sig": sig, "relayer": me}), KEM_CHECK).await;
         table_row(&n, &format!("set_kem_key fndsa512 {set}"), "set_kem_key", json!({"ua": h(&bare.ua()), "version": 1, "kem": kem_json(&kem1), "sig": sig, "relayer": me})).await;
     }
     let point = |i: u8| h(&[0x40 + i; 64]);
@@ -3297,10 +3305,11 @@ async fn binds_on_host(n: &Node, what: &str, a: &Value, b: &Value) {
     assert!(refused, "{what}: {}", sim_answer(&other));
 }
 
+/// The last byte's low bit: of an `mlkem_ek` it is in the 32 B that may be any bytes, so the changed key passes the public key
+/// check (CTR-UA-0079) and the attestation alone decides.
 fn flip_field(v: &mut Value) {
     let mut b = hx(v);
-    let i = b.len() / 2;
-    b[i] ^= 1;
+    *b.last_mut().unwrap() ^= 1;
     *v = json!(h(&b));
 }
 

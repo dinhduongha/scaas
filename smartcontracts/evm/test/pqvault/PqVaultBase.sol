@@ -146,12 +146,11 @@ abstract contract PqVaultBase is UARegistryBase {
     }
 
     function _kem(uint8 seed) internal pure returns (IUARegistry.KemKey memory k) {
-        k.scheme = 1;
-        k.mlkemEk = new bytes(1568);
+        bytes memory ek = new bytes(1568);
         for (uint256 i; i < 1568; ++i) {
-            k.mlkemEk[i] = bytes1(uint8(i * 7) ^ seed);
+            ek[i] = bytes1(uint8(i * 7) ^ seed);
         }
-        k.x25519 = bytes32(uint256(seed) << 8 | 0x09);
+        k = UACall.admitted(ek, bytes32(uint256(seed) << 8 | 0x09));
     }
 
     /// An `mldsa65` UA with KEM key version 0, kept in `ids` (sorted).

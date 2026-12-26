@@ -52,7 +52,7 @@ struct Pass {
     d: D,
     /// the note's leaf
     at: u64,
-    payee: ZetherAnonPayee,
+    payee: AnonPayee,
     payee_ua: W,
 }
 

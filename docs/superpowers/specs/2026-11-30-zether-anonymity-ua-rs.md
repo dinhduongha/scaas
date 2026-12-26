@@ -652,7 +652,13 @@ label `"SCAAS-ZAP-RECORD-V1"` in place of `"SCAAS-ZAP-BOX-V1"`, and in the assoc
 scope. The scope is one pool (`chainUid`, `token`, as above) or the UA as a whole, with `chainUid` and `token` all
 zero in the key and the associated data (on the spend handle; a view handle is per pool, ZAP-0087, and keeps its
 records under its pool): a dedication list spans chains and tokens, and a role-2 attestation names a
-payment KEM version, which is per UA (ZAP-0054). The type encoding is the plan's. The record call returns the plaintext to the SDK, which a
+payment KEM version, which is per UA (ZAP-0054). A taxed payment from the balance names no pool either: what its
+payer keeps of it ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)'s kept record, the payment's
+reference among it, whose salt and `payNo` are the payee's alone) is record type 2 under the UA's scope, the type a
+note's payment has under its pool's; it is sealed as the pool's records are, and the SDK stores it in `sdk.state`
+beside the payment's operations, under the payment's keyed name
+([OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010)), that name inside the seal.
+The type encoding is the plan's. The record call returns the plaintext to the SDK, which a
 kept entry's never does, and the two forms never cross: each of these is one refusal (`Aead` or `Argument`),
 nothing returned: a kept entry handed to the record call, a record handed to a pool call as an entry, a record of
 another UA, handle tier, type or scope, and one changed in one byte. The SDK puts no `ρ`, seed or secret key in a record (a paid request's public `kemPk` is kept, ZAP-0078).
@@ -682,6 +688,12 @@ nothing of `of`. Test: `store_index_is_its_own_form` (an index longer than a rec
 same words; refused for another UA, pool, wallet and scope; each record type refused by the index call and the index by
 each record call; one byte over the bound `Argument`; the name equal after a restore, different for another UA, pool,
 wallet and `of`).
+**A third use of the keyed name** (controller call 2026-12-26; owner: no, the owner may override;
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), 1): the name of a taxed payment. The payment's name is an
+input kind of its own in the keyed name's derivation: `of` is that kind, then the payee's UA and the caller's payment
+id, on the handle of no account and no pool (`ua`, `chainUid` and `token` all zero). So it is one name for both routes
+and for every account of the seed, two payees' equal ids are two names, and no payment id gives the name of an index or
+of a head. Tests: OPL-0010's `taxpay_name_keyed` and `taxpay_id_is_per_payee`.
 
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
 delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's

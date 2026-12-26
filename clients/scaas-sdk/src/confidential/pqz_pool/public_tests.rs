@@ -1,0 +1,640 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ anonymity L4 Tasks 26 and 29: the public deposit and the ASP's root as rows of the one machine, over the fake chain and
+//! gateway of the Zether pool's own tests, its token a PQZ one. Every refusal beside its control. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::arithmetic_side_effects
+)]
+use super::super::pages::abi::*;
+use super::super::pages::LANDED;
+use super::super::receive::issue;
+use super::super::receive::tests::{answer, pqz_token};
+use super::*;
+use crate::confidential::pool_deposit::tests::D;
+use crate::confidential::pool_read::tests::fake_chain::CHAIN_ID;
+use crate::confidential::pool_receive::tests::code;
+use crate::confidential::receive::AnonReceiveRequest;
+use crate::confidential::words::be;
+use crate::events::Basis;
+use crate::op::{state, OpState, SubmitPath};
+use alloy::primitives::FixedBytes;
+use alloy::sol_types::SolCall;
+use std::sync::atomic::Ordering::SeqCst;
+use std::sync::Mutex;
+
+const FAR: u64 = 1 << 40;
+
+/// What the pool's views answer.
+#[derive(Default)]
+struct Views {
+    config: PqzPoolConfig,
+    nonce: u64,
+    deposits: Vec<PqzPoolDepositRecord>,
+    asp: Vec<Vec<u8>>,
+}
+
+struct Pub {
+    d: D,
+    v: Mutex<Views>,
+}
+
+fn el(b: &[u8]) -> PqzPoolDigest {
+    PqzPoolDigest {
+        w0: U256::from_be_slice(&b[..32]),
+        w1: U256::from_be_slice(&b[32..]),
+    }
+}
+
+/// A pool element of the small word `n`.
+fn root(n: u8) -> Vec<u8> {
+    [&be(n.into())[..], &[0; 32]].concat()
+}
+
+impl Pub {
+    /// The wallet, its token a PQZ one with a pool under `NAMED_ASP` whose ASP the wallet's UA is, and one gateway that lists `e`.
+    async fn new(e: &[&str]) -> Pub {
+        let d = D::over("lineage_bundle", "final", 1).await;
+        pqz_token(&d.r.c, &d.r.token, 0);
+        let p = Pub {
+            v: Mutex::new(Views {
+                config: PqzPoolConfig {
+                    associationMode: NAMED_ASP,
+                    aspUA: d.r.ua.into(),
+                    ..Default::default()
+                },
+                nonce: 7,
+                ..Default::default()
+            }),
+            d,
+        };
+        p.lists(e);
+        p.serve(|_| ());
+        p
+    }
+
+    fn lists(&self, e: &[&str]) {
+        let r = &self.d.r;
+        let pool = json!({"token": r.token, "design": "pqz", "relayers": [], "fee_min": {},
+            "release_margin_blocks": 0, "fee0_entries": e});
+        self.d.g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID,
+            "chain_key": "evm:31337", "chain_uid": r.uid, "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
+    }
+
+    /// `f` on the pool's state, served from here on.
+    fn serve(&self, f: impl FnOnce(&mut Views)) {
+        let mut v = self.v.lock().unwrap();
+        f(&mut v);
+        let say = |sel: [u8; 4], out: &[u8]| answer(&self.d.r.c, &self.d.r.token, sel, out);
+        say(
+            poolConfigCall::SELECTOR,
+            &poolConfigCall::abi_encode_returns(&v.config),
+        );
+        say(poolAssocStepCall::SELECTOR, &be(1));
+        let n = v.deposits.len() as u64;
+        say(poolDepositCountCall::SELECTOR, &be(n));
+        say(
+            poolDepositsCall::SELECTOR,
+            &poolDepositsCall::abi_encode_returns(&v.deposits),
+        );
+        say(
+            poolSpendsCall::SELECTOR,
+            &poolSpendsCall::abi_encode_returns(&poolSpendsReturn {
+                spends: vec![],
+                spendCount: 0,
+            }),
+        );
+        say(
+            poolLeavesCall::SELECTOR,
+            &poolLeavesCall::abi_encode_returns(&vec![el(&root(1))]),
+        );
+        let mut asp = poolAspRootsReturn {
+            roots: std::array::from_fn(|_| Default::default()),
+            aspSeq: v.asp.len() as u64,
+        };
+        for (i, r) in v.asp.iter().enumerate() {
+            asp.roots[i % 30] = el(r);
+        }
+        say(
+            poolAspRootsCall::SELECTOR,
+            &poolAspRootsCall::abi_encode_returns(&asp),
+        );
+        let assoc = poolAssocRootsReturn {
+            roots: std::array::from_fn(|_| Default::default()),
+            rootCount: 1,
+            assocEpoch: 0,
+        };
+        say(
+            poolAssocRootsCall::SELECTOR,
+            &poolAssocRootsCall::abi_encode_returns(&assoc),
+        );
+        let nonce = &scaas_ua::keccak256(b"mtxNonce(bytes32,uint256)")[..4];
+        say(nonce.try_into().unwrap(), &be(v.nonce));
+    }
+
+    fn root(&self, n: u8) -> PqzAnonPostAspRoot {
+        PqzAnonPostAspRoot {
+            key: self.d.r.req(1).key,
+            chain: "local".into(),
+            token: self.d.r.token.clone(),
+            root: hex(&root(n)),
+            batch: None,
+            valid_until_block: FAR,
+        }
+    }
+
+    fn deposit(&self, v: u64) -> PqzAnonDepositPublic {
+        PqzAnonDepositPublic {
+            seed: self.d.r.seed.clone(),
+            key: self.d.r.req(1).key,
+            chain: "local".into(),
+            token: self.d.r.token.clone(),
+            denomination: v.to_string(),
+            payee: None,
+            confirmed: None,
+            batch: None,
+            valid_until_block: FAR,
+        }
+    }
+
+    fn payer(&self) -> KeyRef {
+        let r: AnonReceiveRequest = self.d.r.req(1);
+        r.payer.unwrap()
+    }
+
+    async fn submits(&self, p: &Arc<Prepared>, path: SubmitPath) -> Result<String, SdkError> {
+        let op = self.d.r.s.op();
+        let q = op.quote(p.clone(), path).await?;
+        let id = op.submit(p.clone(), q).await?;
+        for _ in 0..200 {
+            if state::row(&self.d.r.s, &id).await?.state != "signed" {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        Ok(id)
+    }
+
+    async fn ends(&self, op: &str) -> (OpState, Option<String>) {
+        self.d.later();
+        let s = self.d.r.s.op().state(op.to_owned()).await.unwrap();
+        (s, state::row(&self.d.r.s, op).await.unwrap().refusal)
+    }
+
+    /// `p`'s deposit as the contract writes it.
+    fn lands(&self, p: &Arc<Prepared>) {
+        let m = &p.t.message;
+        let w = |v: &Value| <W>::try_from(unhex(v.as_str().unwrap()).unwrap()).unwrap();
+        let c = [w(&m["precommitment"]["w0"]), w(&m["precommitment"]["w1"])].concat();
+        let salt: [u8; 16] = unhex(m["salt"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let record = PqzPoolDepositRecord {
+            depositor: w(&m["depositor"]).into(),
+            commitment: el(&c),
+            salt: FixedBytes(salt),
+            status: LANDED,
+            ..Default::default()
+        };
+        self.serve(|v| {
+            v.deposits.push(record);
+            v.nonce += 1;
+        });
+    }
+
+    /// Another owner's request, its terms the ones to confirm.
+    async fn payee(&self, token: [u8; 20]) -> AnonPayee {
+        let r = &self.d.r;
+        let set = open_set(&r.s, &r.seed).unwrap();
+        let ua = set.wallet.ua_key(0x0101, 1, 0).unwrap().ua().unwrap();
+        let h = Handle::Spend(set.wallet.pqz_pool_spend(ua).unwrap());
+        let at = At::of(&r.s, "local", &r.token).unwrap();
+        let mut t = at.terms(BlockChoice::Latest).await.unwrap().token;
+        t.pool.1 = token;
+        let hash = set
+            .wallet
+            .payment_kem_key(ua, super::super::door::FAMILY, 1);
+        let t = super::super::pages::Issuance {
+            token: t,
+            own: None,
+        };
+        let request = issue(&h, &t, (1, 3), &hash.unwrap().kem_pk_hash()).unwrap();
+        AnonPayee::Request {
+            request: request.to_string(),
+        }
+    }
+}
+
+/// PQP-0038, PQP-0114: signed at the submit over the token and the root shown, posted to the gateway that lists the entry under
+/// the digest signed; landed by its root at a sequence of its own, never by a root that was there.
+#[tokio::test(flavor = "multi_thread")]
+async fn asp_root_posted() {
+    let p = Pub::new(&["mtxPoolPostAspRoot"]).await;
+    let (r, api) = (&p.d.r, p.d.r.s.admin());
+    let own = p.root(9);
+    p.serve(|v| v.config.aspUA = [3; 32].into());
+    let got = api.pqz_anon_post_asp_root(own.clone()).await;
+    assert_eq!(code(got), "Argument", "another UA's pool");
+    p.serve(|v| {
+        v.config.aspUA = r.ua.into();
+        v.config.associationMode = 1;
+    });
+    let got = api.pqz_anon_post_asp_root(own.clone()).await;
+    assert_eq!(code(got), "Argument", "a pool with no ASP");
+    p.serve(|v| {
+        v.config.associationMode = NAMED_ASP;
+        v.asp = vec![root(8)];
+    });
+    let short = PqzAnonPostAspRoot {
+        root: hex(&be(9)),
+        ..own.clone()
+    };
+    assert_eq!(code(api.pqz_anon_post_asp_root(short).await), "Argument");
+
+    let a = api.pqz_anon_post_asp_root(own.clone()).await.unwrap();
+    let shown = |n: &str| a.review().into_iter().find(|f| f.name == n).unwrap().value;
+    assert_eq!(
+        (shown("sequence"), shown("nonce")),
+        ("2".into(), "7".into())
+    );
+    assert_eq!(shown("contract"), r.token.to_ascii_lowercase());
+    assert_eq!(r.s.signs.load(SeqCst), 0, "signed at the submit");
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (1, 1));
+    let body = p.d.g.lock().unwrap().bodies[0].to_string();
+    assert!(body.contains(&a.id()) && body.contains("mtxPoolPostAspRoot"));
+    // the UA nonce is held: another root on it is not built, nor a transfer
+    let other = api.pqz_anon_post_asp_root(p.root(10)).await;
+    assert_eq!(code(other), "LaneCommitted");
+
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::InFlight { .. }), "{s:?}");
+    p.serve(|v| {
+        v.asp.push(root(9));
+        v.nonce += 1;
+    });
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+
+    // the same root again while it is in the ring, its nonce then used by another call of the ASP's
+    let b = api.pqz_anon_post_asp_root(own).await.unwrap();
+    let op = p.submits(&b, SubmitPath::Gateway).await.unwrap();
+    p.serve(|v| v.nonce += 1);
+    let (s, why) = p.ends(&op).await;
+    let basis = Basis::OneEndpoint;
+    assert_eq!(s, OpState::Consumed { basis });
+    assert_eq!(why.unwrap(), "root in the window by an earlier post");
+}
+
+/// PQP-0116 "The paths of the signed direct entries": a gateway that lists the entry, or the payer named; none: nothing leaves.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_signed_direct_entry_has_three_paths_or_none() {
+    let p = Pub::new(&["mtxPoolPostAspRoot"]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let a = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    let auto = |payer| SubmitPath::Auto { payer };
+    for path in [SubmitPath::Gateway, auto(None)] {
+        assert_eq!(code(p.submits(&a, path).await), "SubmitPathNone");
+    }
+    assert_eq!((p.d.posts(), r.c.lock().unwrap().sent.len()), (0, 0));
+    let op = p.submits(&a, auto(Some(p.payer()))).await.unwrap();
+    assert_eq!((p.d.posts(), r.sent(1).await.len()), (0, 1));
+    let row = state::row(&r.s, &op).await.unwrap().pqz_pool.unwrap();
+    assert_eq!(
+        (row.class, row.path),
+        (Class::PublicDeposit, Path::SelfRelay)
+    );
+    p.lands(&a);
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+    // a gateway that lists it is taken before the payer
+    p.lists(&["mtxPoolDepositPublic"]);
+    let b = api.pqz_anon_deposit_public(p.deposit(1_000)).await.unwrap();
+    p.submits(&b, auto(Some(p.payer()))).await.unwrap();
+    assert_eq!((p.d.posts(), r.sent(1).await.len()), (1, 1));
+}
+
+/// PQP-0024: a deposit for another owner under the terms confirmed; what it needs later is sealed at the submit and in clear
+/// nowhere; the row ends by the record with its own salt and commitment.
+#[tokio::test(flavor = "multi_thread")]
+async fn public_deposit_for_another_owner() {
+    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let (r, api) = (&p.d.r, p.d.r.api());
+    let token = addr20(&r.token.to_ascii_lowercase()).unwrap();
+    let to = p.payee(token).await;
+    let of = |payee: AnonPayee| api.pqz_anon_payee_terms("local".into(), r.token.clone(), payee);
+    let confirmed = of(to.clone()).await.unwrap();
+    assert_eq!((confirmed.k, confirmed.kem_version), (3, 1));
+    let paying = PqzAnonDepositPublic {
+        payee: Some(to.clone()),
+        confirmed: Some(confirmed.clone()),
+        ..p.deposit(1_000)
+    };
+    let foreign = p.payee([0x12; 20]).await;
+    assert_eq!(code(of(foreign.clone()).await), "AnonRequestForeign");
+    let mut other = confirmed.clone();
+    other.k = 4;
+    let refused = [
+        (Some(foreign), Some(confirmed.clone()), "AnonRequestForeign"),
+        (Some(to.clone()), Some(other), "Argument"),
+        (Some(to), None, "Argument"),
+        (None, Some(confirmed), "Argument"),
+    ];
+    for (payee, confirmed, want) in refused {
+        let q = PqzAnonDepositPublic {
+            payee,
+            confirmed,
+            ..paying.clone()
+        };
+        assert_eq!(code(api.pqz_anon_deposit_public(q).await), want);
+    }
+    assert_eq!(r.s.signs.load(SeqCst), 0);
+
+    let a = api.pqz_anon_deposit_public(paying).await.unwrap();
+    let names: Vec<String> = a.review().into_iter().map(|f| f.name).collect();
+    for n in ["payee.recipient", "payee.exit", "payee.locked"] {
+        assert!(names.iter().any(|x| x == n), "{n}");
+    }
+    let before = r.store.items().len();
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    assert!(r.store.items().len() > before);
+    // the row shows what the chain will; who is paid and at which address is in no item in clear
+    let (_, kept) = a.t.pqz_keep.get().unwrap().of.as_ref().unwrap();
+    for of in [&kept.request["aK"], &kept.request["recipient"]] {
+        let of = of.as_str().unwrap().trim_start_matches("0x");
+        for (k, b) in r.store.items().iter() {
+            let text = String::from_utf8_lossy(b).to_lowercase();
+            assert!(!text.contains(of) && !k.contains(of), "{k}");
+        }
+    }
+    let set = open_set(&r.s, &r.seed).unwrap();
+    let h = Handle::Spend(set.wallet.pqz_pool_spend(r.ua).unwrap());
+    let shelf_scope = &a.t.pqz_keep.get().unwrap().scope;
+    let shelf = Shelf::<Pqz>::of(&r.s, &r.seed, &set, shelf_scope).unwrap();
+    let name = record(Kind::Outgoing, kept.commitment.trim_start_matches("0x"));
+    let sealed = crate::confidential::pool_shelf::get(&shelf, &name)
+        .await
+        .unwrap();
+    let back: Outgoing = super::super::records::open(
+        &h,
+        Kind::Outgoing,
+        &record_scope(shelf_scope),
+        &sealed.unwrap(),
+    )
+    .unwrap();
+    assert_eq!(&back, kept);
+
+    // another deposit took the nonce: consumed; then its own record beside it: landed
+    p.serve(|v| v.nonce += 1);
+    let row = state::row(&r.s, &op).await.unwrap();
+    let (s, why) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Consumed { .. }), "{s:?}");
+    assert_eq!(why.unwrap(), "the nonce went to another operation");
+    state::force(&r.s, &row).await.unwrap();
+    p.lands(&a);
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+}
+
+/// A row past its block bound with nothing of it on the chain is expired; no pool entry is dropped or cancelled.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_direct_entry_expires_by_its_block() {
+    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let r = &p.d.r;
+    let until = r.c.lock().unwrap().finalized + 3;
+    let q = PqzAnonDepositPublic {
+        valid_until_block: until,
+        ..p.deposit(1_000)
+    };
+    let a = r.api().pqz_anon_deposit_public(q).await.unwrap();
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    let dropped = r.s.op().drop_unsent(op.clone()).await;
+    assert_eq!(code(dropped), "Argument");
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::InFlight { .. }), "{s:?}");
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Expired { .. }), "{s:?}");
+}
+
+/// PQP-0037, CTR-GOV-0034: the router's entry names the caller's `ref` and the deposit's own path, checked against the newest
+/// association root; a deposit since makes it stale at the quote, with nothing signed; the same call again has the new path.
+#[cfg(feature = "admin")]
+#[tokio::test(flavor = "multi_thread")]
+async fn exclusion_direct_and_through_the_router() {
+    use super::super::door::free;
+    use crate::admin::exclusion::AnonExclusion;
+    use crate::admin::pqz_anon::PqzAnonExclude;
+    use crate::wallet::ops::Envelope;
+    use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+    const ROUTER: &str = "0x5ca00000000000000000000000000000000000a7";
+
+    let p = Pub::new(&[]).await;
+    let r = &p.d.r;
+    let router = ("SCaaS GovernanceRouter".into(), r.uid.clone());
+    r.c.lock().unwrap().domains.insert(ROUTER.into(), router);
+    r.c.lock().unwrap().timestamp = r.s.now();
+    let (s, seed) = r.peer(|c| c.router = Some(ROUTER.into())).await;
+    let at = At::of(&r.s, "local", &r.token).unwrap();
+    let token = at.terms(BlockChoice::Latest).await.unwrap().token;
+    // the association tree of `flags`, and the root of the leaf at 1 over the path given
+    let tree = |flags: &[bool]| {
+        let page: Vec<Value> = (flags.iter())
+            .map(|x| json!({"public": true, "excluded": x}))
+            .collect();
+        let body = json!({"token": token.json(), "step": 1, "pages": [page], "completions": [],
+            "follow": {"index": 1}});
+        free("poolAssociationTree", &body, &PqzPoolHandles::default()).unwrap()
+    };
+    let holds = |flags: &[bool]| {
+        let t = tree(flags);
+        let root = unhex(t["root"].as_str().unwrap()).unwrap();
+        p.serve(|v| {
+            v.config.associationMode = 1;
+            v.deposits = (flags.iter())
+                .map(|x| PqzPoolDepositRecord {
+                    excluded: *x,
+                    status: LANDED,
+                    ..Default::default()
+                })
+                .collect();
+        });
+        let mut roots = poolAssocRootsReturn {
+            roots: std::array::from_fn(|_| Default::default()),
+            rootCount: 1,
+            assocEpoch: 0,
+        };
+        roots.roots[0] = el(&root);
+        let out = poolAssocRootsCall::abi_encode_returns(&roots);
+        answer(&r.c, &r.token, poolAssocRootsCall::SELECTOR, &out);
+        t["path"]["siblings"].clone()
+    };
+    let asks = |key, no| PqzAnonExclude {
+        key,
+        chain: "local".into(),
+        token: r.token.clone(),
+        deposit_no: no,
+        reference: hex(&[0xc5; 32]),
+        batch: "7".into(),
+        envelope: Envelope {
+            valid_until: r.c.lock().unwrap().timestamp + 600,
+            mode: 0,
+            relayer: None,
+            fee: "0".into(),
+            fee_recipient: None,
+        },
+    };
+    let own = |seed: &str| match r.req(1).key {
+        KeyRef::Ua { kind, .. } => KeyRef::Ua {
+            seed: seed.into(),
+            kind,
+            account: 0,
+            index: 0,
+        },
+        k => k,
+    };
+    let joined = |v: &Value| {
+        let one = |d: &Value| [&d["w0"], &d["w1"]].map(|w| w.as_str().unwrap()[2..].to_owned());
+        let l = v.as_array().unwrap().iter();
+        l.map(|d| json!(format!("0x{}", one(d).concat())))
+            .collect::<Value>()
+    };
+
+    let first = holds(&[false, false, true]);
+    let api = s.admin();
+    let got = api.pqz_anon_exclude(asks(own(&seed), 1)).await.unwrap();
+    let AnonExclusion::Router(a) = got else {
+        panic!("a UA has no transaction")
+    };
+    assert_eq!(joined(&a.t.message["path"]), first);
+    assert_eq!(a.t.message["ref"], json!(hex(&[0xc5; 32])));
+    let lines = a.review();
+    assert!(lines.iter().any(|f| f.name == "effect"));
+    s.op().quote(a.clone(), SubmitPath::Gateway).await.unwrap();
+
+    let second = holds(&[false, false, true, false]);
+    assert_ne!(first, second);
+    let got = s.op().quote(a, SubmitPath::Gateway).await;
+    assert_eq!(code(got), "PreparedStale");
+    let got = api.pqz_anon_exclude(asks(own(&seed), 1)).await.unwrap();
+    let AnonExclusion::Router(b) = got else {
+        panic!("a UA has no transaction")
+    };
+    assert_eq!(joined(&b.t.message["path"]), second);
+    let q = s.op().quote(b.clone(), SubmitPath::Gateway).await.unwrap();
+    s.op().submit(b, q).await.unwrap();
+
+    // the holder's own transaction: the same call by its fields
+    let q = asks(p.payer(), 1);
+    let got = r.s.admin().pqz_anon_exclude(q.clone()).await.unwrap();
+    let AnonExclusion::Direct { review, quote } = got else {
+        panic!("a native holder's is its own")
+    };
+    let shows = |n: &str, v: &str| review.iter().any(|f| f.name == n && f.value == v);
+    assert!(shows("depositNo", "1") && shows("ref", &q.reference));
+    let data = unhex(&quote.data).unwrap();
+    let call = poolExcludeCall::abi_decode(&data).unwrap();
+    assert_eq!((call.depositNo, call.path.len()), (1, 32));
+    assert_eq!(hex(call.chainUid.as_slice()), r.uid);
+    // step 2 keeps every node: no path is taken
+    answer(&r.c, &r.token, poolAssocStepCall::SELECTOR, &be(2));
+    let got = r.s.admin().pqz_anon_exclude(q.clone()).await.unwrap();
+    let AnonExclusion::Direct { quote, .. } = got else {
+        panic!("a native holder's is its own")
+    };
+    let call = poolExcludeCall::abi_decode(&unhex(&quote.data).unwrap()).unwrap();
+    assert!(call.path.is_empty());
+
+    let refused = |q| {
+        let api = r.s.admin();
+        async move { code(api.pqz_anon_exclude(q).await) }
+    };
+    answer(&r.c, &r.token, poolAssocStepCall::SELECTOR, &be(1));
+    assert_eq!(refused(asks(own(&r.seed), 1)).await, "SubmitPathNone");
+    for no in [2, 4] {
+        assert_eq!(refused(asks(p.payer(), no)).await, "Argument");
+    }
+    let zero = PqzAnonExclude {
+        reference: hex(&[0; 32]),
+        ..q.clone()
+    };
+    assert_eq!(refused(zero).await, "Argument");
+    // deposits that are not the root's own: no path of them is given
+    p.serve(|v| v.deposits[0].excluded = true);
+    assert_ne!(refused(q.clone()).await, "Ok");
+    p.serve(|v| v.deposits[0].excluded = false);
+    p.serve(|v| v.config.associationMode = NAMED_ASP);
+    assert_eq!(refused(q).await, "Argument");
+}
+
+/// Spec §10 "Deposit availability": step 2 at its bound against the chain's two limits, and on an `OFFCHAIN` token against the
+/// verdict of its verifier, which nobody can be asked for until the configuration names a path to a signer.
+#[tokio::test(flavor = "multi_thread")]
+async fn availability_names_what_does_not_fit() {
+    use super::super::ask::Lean;
+    use super::super::verifier::Paths;
+    use crate::confidential::pool_read::tests::{get, put as put_word};
+    use crate::confidential::verdict::slot_of;
+    use crate::confidential::PqzAnonAvailability;
+    use scaas_rpc::{Class, Endpoint, NodeList, Policy};
+    use std::collections::BTreeMap;
+
+    let p = Pub::new(&[]).await;
+    let r = &p.d.r;
+    let is = |s: &Arc<Sdk>| {
+        let api = s.confidential();
+        let t = r.token.clone();
+        async move { api.pqz_anon_availability("local".into(), t).await }
+    };
+    let yes = PqzAnonAvailability {
+        available: true,
+        entry: None,
+        quorum: None,
+        unreached: false,
+    };
+    assert_eq!(is(&r.s).await.unwrap(), yes);
+    // a lower cap of the chain's, then a lower block
+    let no = PqzAnonAvailability {
+        available: false,
+        entry: Some("mtxPoolDepositComplete".into()),
+        ..yes.clone()
+    };
+    let (low, _) = r.peer(|c| c.tx_gas_cap = Some(12_000_000)).await;
+    assert_eq!(is(&low).await.unwrap(), no);
+    let limit = std::mem::replace(&mut r.c.lock().unwrap().block_gas_limit, 12_000_000);
+    assert_eq!(is(&r.s).await.unwrap(), no);
+    r.c.lock().unwrap().block_gas_limit = limit;
+    // no row of the chain's prices it: no answer, never "available"
+    let (bare, _) = r.peer(|c| c.gas_opt_in = vec![]).await;
+    assert_eq!(code(is(&bare).await), "GasUnquoted");
+
+    let (at, b, _) = slot_of("pqzVerifyMode");
+    let mut w = get(&r.c, &r.token, &at);
+    w[31 - b] = 1;
+    put_word(&r.c, &r.token, &at, &w);
+    let mut eoa = [0; 32];
+    eoa[12..].fill(0x44);
+    put_word(&r.c, &r.token, &slot_of("pqzVerifierUA").0, &eoa);
+    let unreached = PqzAnonAvailability {
+        unreached: true,
+        ..no
+    };
+    assert_eq!(is(&r.s).await.unwrap(), unreached);
+    let e = Endpoint::new("http://127.0.0.1:9", Class::Named, None, None).unwrap();
+    let l = NodeList::new(vec![e], Policy::Failover, 5_000, 5_000, 10_000).unwrap();
+    let paths = Paths {
+        endpoints: BTreeMap::from([(eoa, scaas_rpc::verify::VerifyClient::new(l).unwrap())]),
+        ..Paths::default()
+    };
+    let lean = Arc::new(Lean {
+        paths,
+        ..Lean::default()
+    });
+    r.s.lean.lock().unwrap().insert("local".into(), lean);
+    assert_eq!(is(&r.s).await.unwrap(), yes);
+    // a token without a pool, and a node that does not answer
+    answer(&r.c, &r.token, poolOnCall::SELECTOR, &be(0));
+    assert_eq!(code(is(&r.s).await), "Argument");
+}

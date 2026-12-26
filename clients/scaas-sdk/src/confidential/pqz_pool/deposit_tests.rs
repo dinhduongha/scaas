@@ -328,13 +328,20 @@ fn an_asp_root_goes_to_the_token_confirmed() {
         seq: 41,
     };
     let (a, b) = (post(&t), post(&other));
-    let x = asp_root(&s.key, &a, &a.shown()).unwrap();
-    let y = asp_root(&s.key, &b, &b.shown()).unwrap();
-    assert_eq!(x.message["token"], hex(&TOKEN));
-    assert_eq!(y.message["token"], hex(&[0x12; 20]));
-    assert_ne!(x.signature, y.signature);
+    let x = signature("poolSignAspRoot", &s.key, &a.body(&a.shown()).unwrap()).unwrap();
+    let y = signature("poolSignAspRoot", &s.key, &b.body(&b.shown()).unwrap()).unwrap();
+    assert_eq!(a.message().unwrap()["token"], hex(&TOKEN));
+    assert_eq!(b.message().unwrap()["token"], hex(&[0x12; 20]));
+    assert_ne!(x, y);
     assert_eq!(a.next().unwrap(), 42);
-    assert!(matches!(x.ends, Ends::AspRoot { seq: 41, .. }));
+    assert!(matches!(a.ends(), Ends::AspRoot { seq: 41, .. }));
     // the display of the one, the post of the other
-    assert_eq!(code(asp_root(&s.key, &b, &a.shown())), "PolicyRefused");
+    assert_eq!(
+        code(signature(
+            "poolSignAspRoot",
+            &s.key,
+            &b.body(&a.shown()).unwrap()
+        )),
+        "PolicyRefused"
+    );
 }

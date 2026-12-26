@@ -33,7 +33,7 @@ impl std::ops::Deref for P {
     }
 }
 
-fn answer(c: &Fake, to: &str, sel: [u8; 4], out: &[u8]) {
+pub(crate) fn answer(c: &Fake, to: &str, sel: [u8; 4], out: &[u8]) {
     let mut c = c.lock().unwrap();
     let of = (to.to_ascii_lowercase(), hex(&sel));
     c.answers.retain(|(t, s, _)| (t, s) != (&of.0, &of.1));
@@ -41,7 +41,7 @@ fn answer(c: &Fake, to: &str, sel: [u8; 4], out: &[u8]) {
 }
 
 /// `token` of `c` is a PQZ token whose pool hashes by `matrix`.
-fn pqz_token(c: &Fake, token: &str, matrix: u8) {
+pub(crate) fn pqz_token(c: &Fake, token: &str, matrix: u8) {
     let mut rec = [0; 32];
     (rec[29], rec[31]) = (4, 1);
     put_word(c, FACTORY, &rec_slot(&addr20(token).unwrap()), &rec);

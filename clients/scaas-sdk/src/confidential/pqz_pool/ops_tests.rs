@@ -16,7 +16,11 @@ fn row(class: Class, ends: Ends) -> PoolRow {
         relayer: None,
         door: None,
         ends,
+        from: (0, 0),
         until: Some(UNTIL),
+        n: 0,
+        fee: 0,
+        dead: false,
     }
 }
 fn d(n: u8) -> Digest {
@@ -376,4 +380,27 @@ fn a_kept_row_reads_back_and_names_no_opening() {
     more["rho"] = "0x".into();
     assert!(serde_json::from_value::<PoolRow>(more).is_err());
     assert_ne!(group().unwrap(), group().unwrap());
+}
+
+/// A self-relayed transaction was never posted: no gateway is named for a job of it.
+#[test]
+fn a_self_relayed_row_names_no_gateway() {
+    let row = PoolRow {
+        door: Some("a".into()),
+        ..attempt(1, 91)
+    };
+    let own = crate::op::SubmitPath::SelfRelay {
+        payer: crate::op::KeyRef::Native {
+            seed: "s".into(),
+            network: "evm".into(),
+            index: 0,
+        },
+    };
+    let sent = row.sent_by(&own);
+    assert_eq!((sent.path, sent.door), (Path::SelfRelay, None));
+    let sent = row.sent_by(&crate::op::SubmitPath::Gateway);
+    assert_eq!(
+        (sent.path, sent.door.as_deref()),
+        (Path::Gateway, Some("a"))
+    );
 }

@@ -19,7 +19,7 @@ type W = [u8; 32];
 
 /// The caps of a signer the configuration names none of: `(sig_max, request_max_secs, valid_max_secs)`, VS-0005's floor and VS-0004's
 /// default, a verdict's time as short; a signer with less answers so, and is asked with shorter ones.
-const CAPS: (usize, u64, u64) = (SIG_MAX_FLOOR, 600, 600);
+pub(super) const CAPS: (usize, u64, u64) = (SIG_MAX_FLOOR, 600, 600);
 
 /// Where the signers of a chain's tokens are asked, and their operators' caps. The chain profile fills it with the pool's
 /// configuration (Task 35); until then no chain has one and every debit is `at-send`.

@@ -5,6 +5,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {PqChatTreeModel} from "./PqChatTreeModel.sol";
+import {UACall} from "../ua/UACall.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 
 /// The code review of 2026-11-24, area A (fable-A A-7): one negative test with its positive control for each guard of the
@@ -432,7 +433,7 @@ contract PqChatTreeGuardsTest is PqChatTreeModel {
 
     // ------------------------------------------------------------------ D-4: a tree session's bounds at creation
 
-    /// `n` registered `mldsa65` UAs, each with a KEM key version 0 (scheme 1; not admitted: nothing lands here), sorted.
+    /// `n` registered `mldsa65` UAs, each with a KEM key version 0 (admitted, CTR-UA-0079), sorted.
     function _many(uint256 n) internal returns (bytes32[] memory u) {
         u = new bytes32[](n);
         for (uint256 i; i < n; ++i) {
@@ -445,9 +446,9 @@ contract PqChatTreeGuardsTest is PqChatTreeModel {
                 w = keccak256(abi.encode(w));
             }
             IUARegistry.UAAttrs memory a;
-            a.kem.scheme = 1;
-            a.kem.mlkemEk = abi.encodePacked(keccak256(abi.encode("d4 ek", i)), new bytes(1536));
-            a.kem.x25519 = bytes32((i + 2) << 8 | 9);
+            a.kem = UACall.admitted(
+                abi.encodePacked(keccak256(abi.encode("d4 ek", i)), new bytes(1536)), bytes32((i + 2) << 8 | 9)
+            );
             u[i] = _register(p, ML, key, a, _pop(p, ML, key, a), "");
             keyOf_[u[i]] = key;
         }

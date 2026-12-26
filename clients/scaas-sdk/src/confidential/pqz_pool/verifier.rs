@@ -6,13 +6,14 @@
 use super::price::{lists, Admission, Cost, Encoding, Reach, Signer, Verifier};
 use crate::confidential::verdict::{holds, slot_of};
 use crate::confidential::words::word;
-use crate::line::{call_at, read_line, Line};
+use crate::line::{call_at, read_line, At, Line};
 use crate::op::{addr20, final_block, hex};
 use crate::records::MSIG;
 use crate::records::{records, Recs};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use alloy::sol_types::SolCall;
+use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
 use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAnswer};
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
@@ -55,83 +56,8 @@ pub(crate) struct Side {
 pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, Line), SdkError> {
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let (chain_profile, ..) = crate::op::evm(sdk, chain)?;
-    let side = |pool: Arc<scaas_rpc::evm::EvmPool>, at, line: Line| async move {
-        let bad = |why| crate::line::malformed(&at, why);
-        let ua = word(&pool, &at, t, &slot_of("pqzVerifierUA").0).await?;
-        let (slot, b, w) = slot_of("pqzVerifierEpoch");
-        let epoch = word(&pool, &at, t, &slot).await?;
-        let epoch = epoch.get(32 - b - w..32 - b).unwrap_or_default();
-        let epoch = epoch.iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
-        let psid = word(&pool, &at, t, &slot_of("psid").0).await?;
-        let pool_psid = call_at(&pool, &at, t, "poolPsid()", &[]).await?;
-        let pool_psid = pool_psid
-            .try_into()
-            .map_err(|_| bad("a poolPsid that is no word"))?;
-        // the kinds without the tax round have no such view, a pool-less token no pool's: no id, so no taxed entry is asked for
-        let tax = |view| {
-            let (pool, at) = (&pool, &at);
-            async move {
-                match call_at(pool, at, t, view, &[]).await {
-                    Ok(w) => Ok(W::try_from(w).ok().filter(|w| *w != [0; 32])),
-                    Err(ReadError::Revert { .. }) => Ok(None),
-                    Err(e) => Err(e),
-                }
-            }
-        };
-        let tax_psid = tax("proofSystemIdTax()").await?;
-        let pool_tax_psid = tax("poolTaxPsid()").await?;
-        let recs = records(&pool, &at, &line, ua).await?;
-        let one = |kind| {
-            let (index, weight) = (0, 1);
-            Verifier::Single(Signer {
-                index,
-                ua,
-                kind,
-                weight,
-            })
-        };
-        let verifier = match recs.members(ua) {
-            None if ua != [0; 32] && scaas_ua::in_native_space(&ua) => one(0),
-            None => return Err(ReadError::Failure(no_verifier(&at))),
-            Some((MSIG, first)) => {
-                let now = recs.msig_at(ua, None);
-                let (now, enabled, version) = now.unwrap_or((first, [0xff; 32], 0));
-                let s = MsigStructure::from_key_data(&now)
-                    .map_err(|_| bad("an msig that does not parse"))?;
-                let on = |i: u16| {
-                    let byte = enabled.get(31 - usize::from(i) / 8);
-                    byte.is_some_and(|b| b >> (i % 8) & 1 == 1) && recs.accepted(ua, i)
-                };
-                let slots = s
-                    .members
-                    .iter()
-                    .zip(0u16..)
-                    .filter(|(_, i)| *i < 256 && on(*i));
-                let slots = slots.map(|(m, index)| Signer {
-                    index,
-                    ua: m.id,
-                    kind: m.kind,
-                    weight: u64::from(m.weight),
-                });
-                Verifier::Msig {
-                    version,
-                    threshold: u64::from(s.threshold),
-                    slots: slots.collect(),
-                }
-            }
-            Some((kind, _)) => one(kind),
-        };
-        Ok(Side {
-            ua,
-            epoch,
-            psid,
-            pool_psid,
-            tax_psid,
-            pool_tax_psid,
-            verifier,
-            recs,
-        })
-    };
+    let side =
+        |pool: Arc<EvmPool>, at: At, line: Line| async move { side_at(&pool, &at, t, &line).await };
     let read = read_line(
         sdk,
         chain,
@@ -143,7 +69,91 @@ pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, L
     read.map_err(|_| SdkError::RecipientUnverified)
 }
 
-fn no_verifier(at: &crate::line::At) -> scaas_rpc::EndpointFailure {
+/// [`Side`] of the token `t` at `at`'s block.
+pub(super) async fn side_at(
+    pool: &EvmPool,
+    at: &At,
+    t: Address,
+    line: &Line,
+) -> Result<Side, ReadError> {
+    let bad = |why| crate::line::malformed(at, why);
+    let ua = word(pool, at, t, &slot_of("pqzVerifierUA").0).await?;
+    let (slot, b, w) = slot_of("pqzVerifierEpoch");
+    let epoch = word(pool, at, t, &slot).await?;
+    let epoch = epoch.get(32 - b - w..32 - b).unwrap_or_default();
+    let epoch = epoch.iter().fold(0u32, |a, b| (a << 8) | u32::from(*b));
+    let psid = word(pool, at, t, &slot_of("psid").0).await?;
+    let pool_psid = call_at(pool, at, t, "poolPsid()", &[]).await?;
+    let pool_psid = pool_psid
+        .try_into()
+        .map_err(|_| bad("a poolPsid that is no word"))?;
+    // the kinds without the tax round have no such view, a pool-less token no pool's: no id, so no taxed entry is asked for
+    let tax = |view| {
+        let (pool, at) = (pool, &at);
+        async move {
+            match call_at(pool, at, t, view, &[]).await {
+                Ok(w) => Ok(W::try_from(w).ok().filter(|w| *w != [0; 32])),
+                Err(ReadError::Revert { .. }) => Ok(None),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    let tax_psid = tax("proofSystemIdTax()").await?;
+    let pool_tax_psid = tax("poolTaxPsid()").await?;
+    let recs = records(pool, at, line, ua).await?;
+    let one = |kind| {
+        let (index, weight) = (0, 1);
+        Verifier::Single(Signer {
+            index,
+            ua,
+            kind,
+            weight,
+        })
+    };
+    let verifier = match recs.members(ua) {
+        None if ua != [0; 32] && scaas_ua::in_native_space(&ua) => one(0),
+        None => return Err(ReadError::Failure(no_verifier(at))),
+        Some((MSIG, first)) => {
+            let now = recs.msig_at(ua, None);
+            let (now, enabled, version) = now.unwrap_or((first, [0xff; 32], 0));
+            let s = MsigStructure::from_key_data(&now)
+                .map_err(|_| bad("an msig that does not parse"))?;
+            let on = |i: u16| {
+                let byte = enabled.get(31 - usize::from(i) / 8);
+                byte.is_some_and(|b| b >> (i % 8) & 1 == 1) && recs.accepted(ua, i)
+            };
+            let slots = s
+                .members
+                .iter()
+                .zip(0u16..)
+                .filter(|(_, i)| *i < 256 && on(*i));
+            let slots = slots.map(|(m, index)| Signer {
+                index,
+                ua: m.id,
+                kind: m.kind,
+                weight: u64::from(m.weight),
+            });
+            Verifier::Msig {
+                version,
+                threshold: u64::from(s.threshold),
+                slots: slots.collect(),
+            }
+        }
+        Some((kind, _)) => one(kind),
+    };
+    Ok(Side {
+        ua,
+        epoch,
+        psid,
+        pool_psid,
+        tax_psid,
+        pool_tax_psid,
+        verifier,
+        recs,
+    })
+}
+
+fn no_verifier(at: &At) -> scaas_rpc::EndpointFailure {
     let kind = scaas_rpc::FailureKind::AnswerMalformed;
     scaas_rpc::EndpointFailure::new(at.endpoint, kind, "the token names no registered verifier")
 }

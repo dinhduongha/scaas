@@ -13,6 +13,310 @@ part of 'confidential.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$PqzTaxPay {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'PqzTaxPay()';
+}
+
+
+}
+
+/// @nodoc
+class $PqzTaxPayCopyWith<$Res>  {
+$PqzTaxPayCopyWith(PqzTaxPay _, $Res Function(PqzTaxPay) __);
+}
+
+
+/// Adds pattern-matching-related methods to [PqzTaxPay].
+extension PqzTaxPayPatterns on PqzTaxPay {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PqzTaxPay_Amounts value)?  amounts,TResult Function( PqzTaxPay_Invoice value)?  invoice,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts() when amounts != null:
+return amounts(_that);case PqzTaxPay_Invoice() when invoice != null:
+return invoice(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PqzTaxPay_Amounts value)  amounts,required TResult Function( PqzTaxPay_Invoice value)  invoice,}){
+final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts():
+return amounts(_that);case PqzTaxPay_Invoice():
+return invoice(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PqzTaxPay_Amounts value)?  amounts,TResult? Function( PqzTaxPay_Invoice value)?  invoice,}){
+final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts() when amounts != null:
+return amounts(_that);case PqzTaxPay_Invoice() when invoice != null:
+return invoice(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts() when amounts != null:
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
+return invoice(_that.invoice,_that.choice);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String payee,  String net,  String tax,  int class_)  amounts,required TResult Function( TaxInvoice invoice,  InvoiceChoice choice)  invoice,}) {final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts():
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice():
+return invoice(_that.invoice,_that.choice);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String payee,  String net,  String tax,  int class_)?  amounts,TResult? Function( TaxInvoice invoice,  InvoiceChoice choice)?  invoice,}) {final _that = this;
+switch (_that) {
+case PqzTaxPay_Amounts() when amounts != null:
+return amounts(_that.payee,_that.net,_that.tax,_that.class_);case PqzTaxPay_Invoice() when invoice != null:
+return invoice(_that.invoice,_that.choice);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class PqzTaxPay_Amounts extends PqzTaxPay {
+  const PqzTaxPay_Amounts({required this.payee, required this.net, required this.tax, required this.class_}): super._();
+  
+
+ final  String payee;
+ final  String net;
+ final  String tax;
+ final  int class_;
+
+/// Create a copy of PqzTaxPay
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PqzTaxPay_AmountsCopyWith<PqzTaxPay_Amounts> get copyWith => _$PqzTaxPay_AmountsCopyWithImpl<PqzTaxPay_Amounts>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay_Amounts&&(identical(other.payee, payee) || other.payee == payee)&&(identical(other.net, net) || other.net == net)&&(identical(other.tax, tax) || other.tax == tax)&&(identical(other.class_, class_) || other.class_ == class_));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,payee,net,tax,class_);
+}
+
+@override
+String toString() {
+    return 'PqzTaxPay.amounts(payee: $payee, net: $net, tax: $tax, class_: $class_)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PqzTaxPay_AmountsCopyWith<$Res> implements $PqzTaxPayCopyWith<$Res> {
+  factory $PqzTaxPay_AmountsCopyWith(PqzTaxPay_Amounts value, $Res Function(PqzTaxPay_Amounts) _then) = _$PqzTaxPay_AmountsCopyWithImpl;
+@useResult
+$Res call({
+ String payee, String net, String tax, int class_
+});
+
+
+
+
+}
+/// @nodoc
+class _$PqzTaxPay_AmountsCopyWithImpl<$Res>
+    implements $PqzTaxPay_AmountsCopyWith<$Res> {
+  _$PqzTaxPay_AmountsCopyWithImpl(this._self, this._then);
+
+  final PqzTaxPay_Amounts _self;
+  final $Res Function(PqzTaxPay_Amounts) _then;
+
+/// Create a copy of PqzTaxPay
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? payee = null,Object? net = null,Object? tax = null,Object? class_ = null,}) {
+  return _then(PqzTaxPay_Amounts(
+payee: null == payee ? _self.payee : payee // ignore: cast_nullable_to_non_nullable
+as String,net: null == net ? _self.net : net // ignore: cast_nullable_to_non_nullable
+as String,tax: null == tax ? _self.tax : tax // ignore: cast_nullable_to_non_nullable
+as String,class_: null == class_ ? _self.class_ : class_ // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PqzTaxPay_Invoice extends PqzTaxPay {
+  const PqzTaxPay_Invoice({required this.invoice, required this.choice}): super._();
+  
+
+ final  TaxInvoice invoice;
+ final  InvoiceChoice choice;
+
+/// Create a copy of PqzTaxPay
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PqzTaxPay_InvoiceCopyWith<PqzTaxPay_Invoice> get copyWith => _$PqzTaxPay_InvoiceCopyWithImpl<PqzTaxPay_Invoice>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PqzTaxPay_Invoice&&(identical(other.invoice, invoice) || other.invoice == invoice)&&(identical(other.choice, choice) || other.choice == choice));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,invoice,choice);
+}
+
+@override
+String toString() {
+    return 'PqzTaxPay.invoice(invoice: $invoice, choice: $choice)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PqzTaxPay_InvoiceCopyWith<$Res> implements $PqzTaxPayCopyWith<$Res> {
+  factory $PqzTaxPay_InvoiceCopyWith(PqzTaxPay_Invoice value, $Res Function(PqzTaxPay_Invoice) _then) = _$PqzTaxPay_InvoiceCopyWithImpl;
+@useResult
+$Res call({
+ TaxInvoice invoice, InvoiceChoice choice
+});
+
+
+
+
+}
+/// @nodoc
+class _$PqzTaxPay_InvoiceCopyWithImpl<$Res>
+    implements $PqzTaxPay_InvoiceCopyWith<$Res> {
+  _$PqzTaxPay_InvoiceCopyWithImpl(this._self, this._then);
+
+  final PqzTaxPay_Invoice _self;
+  final $Res Function(PqzTaxPay_Invoice) _then;
+
+/// Create a copy of PqzTaxPay
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? invoice = null,Object? choice = null,}) {
+  return _then(PqzTaxPay_Invoice(
+invoice: null == invoice ? _self.invoice : invoice // ignore: cast_nullable_to_non_nullable
+as TaxInvoice,choice: null == choice ? _self.choice : choice // ignore: cast_nullable_to_non_nullable
+as InvoiceChoice,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$ZetherAuditorOf {
 
 

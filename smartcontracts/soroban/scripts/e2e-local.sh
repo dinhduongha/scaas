@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # UA-Soroban local e2e on the pinned Protocol 30 quickstart (spec §10, S17; plan T10; gate step `e2e-soroban-local`):
 # build the Wasm (capped), check the registry interface, start the quickstart (removed on every exit), then the node's
-# e2e tests `e2e_soroban` and `e2e_soroban_ua` against it (capped, one slot, -j2).
+# e2e tests `e2e_soroban` and `e2e_soroban_ua` against it (capped, in the work tree's slot, -j2).
 # env: STELLAR_URL, STELLAR_PASSPHRASE, STELLAR_FRIENDBOT, STELLAR_BIN (defaults: the local quickstart, `stellar`);
 # QS_PORT (quickstart.sh). usage: e2e-local.sh
 set -euo pipefail
@@ -36,7 +36,7 @@ trap 'exit 130' INT TERM
 
 cd "$ROOT/scaas-node"
 echo "== cargo test --test e2e_soroban"
-CAPPED_SLOTS=1 "$ROOT/scripts/capped" cargo test -j2 --test e2e_soroban -- --ignored --test-threads=1
+"$ROOT/scripts/capped" cargo test -j2 --test e2e_soroban -- --ignored --test-threads=1
 echo "== cargo test --test e2e_soroban_ua"
-CAPPED_SLOTS=1 "$ROOT/scripts/capped" cargo test -j2 --test e2e_soroban_ua -- --ignored --test-threads=1 --nocapture
+"$ROOT/scripts/capped" cargo test -j2 --test e2e_soroban_ua -- --ignored --test-threads=1 --nocapture
 echo "== e2e-local: PASS"

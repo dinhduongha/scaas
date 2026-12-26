@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ anonymity L4 Task 27: a hidden deposit's step 1 by the public calls, over the fake chain with a funded holder of the shared rows
+//! (`tests/common/pqz_world.rs`) whose token has a pool, and a gateway that is told what it lists. Every refusal beside its control.
+//! UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+#[path = "common/fake_chain.rs"]
+mod fake_chain;
+#[path = "common/pqz_world.rs"]
+mod pqz_world;
+
+use alloy::sol_types::SolCall;
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
+use pqz_world::*;
+use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden};
+use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
+use scaas_sdk::vault::{MemoryStore, SecureStore};
+use scaas_sdk::{ChainProfile, Sdk};
+use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+use scaas_ua::wallet::Wallet;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+const STEP_TWO: &str = "mtxPoolDepositComplete";
+/// The set's own, from its generated constants.
+const SET: &str = include_str!("../../../pqz-core/params/sets/n2304-kmax4096/PqzSet.sol");
+
+fn pool_id() -> W {
+    let l = SET.lines().find(|l| l.contains("PQZH_POOL_ID_MDS ="));
+    let hex = l.unwrap().split("= ").nth(1).unwrap();
+    unhex(hex.trim_end_matches(';')).try_into().unwrap()
+}
+
+alloy::sol! {
+    #[derive(Default)]
+    struct Digest { uint256 w0; uint256 w1; }
+    #[derive(Default)]
+    struct Config {
+        uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;
+        bool auditorLink; uint64[] denominations; uint64 maxFee;
+    }
+    function poolOn() external view returns (bool);
+    function poolConfig() external view returns (Config);
+    function poolPsid() external view returns (bytes32);
+    function poolAssocStep() external view returns (uint8);
+    function poolAssocRoots() external view returns (Digest[30] roots, uint64 rootCount, uint64 assocEpoch);
+    function poolAspRoots() external view returns (Digest[30] roots, uint64 aspSeq);
+    function poolDepositCount() external view returns (uint64);
+    function poolSpends(uint64 from, uint64 count) external view returns (Digest[] spends, uint64 spendCount);
+}
+
+/// A chain's own row of a step 1 that delivers.
+fn passed() -> scaas_sdk::GasBase {
+    scaas_sdk::GasBase {
+        entry: "mtxPoolDepositHidden".into(),
+        kind: "pqz".into(),
+        variant: Some("op1=pqzl,U=0,delivery=populated,step=0,path=precompile".into()),
+        fresh: true,
+        gas: 29_000_000,
+        regular: Some(5_600_000),
+        per_item_also: None,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+    }
+}
+
+struct World {
+    s: Arc<Sdk>,
+    seed: String,
+    c: Fake,
+    store: Arc<MemoryStore>,
+    /// the payee: another UA of the same words
+    a: W,
+}
+
+fn answer(c: &Fake, call: impl SolCall, ret: &[u8]) {
+    let (data, out) = (hx(&call.abi_encode()), hx(ret));
+    c.lock().unwrap().answers.push((TOKEN.into(), data, out));
+}
+
+/// What the gateway lists of the token's fee-0 entries.
+fn lists(c: &Fake, entries: &[&str]) {
+    let pool = json!({"token": TOKEN, "design": "pqz", "relayers": [], "fee_min": {}, "release_margin_blocks": 0,
+        "fee0_entries": entries});
+    c.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+        "chain_uid": uid(), "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
+}
+
+impl World {
+    async fn new(ragequit_mode: u8, edit: impl FnOnce(&mut ChainProfile)) -> World {
+        let c = fake();
+        let url = serve(c.clone()).await;
+        let mut pr = chain_profile(vec![endpoint(&url)]);
+        pr.gateways = vec![endpoint(&url)];
+        pr.gas_opt_in = vec!["reference".into()];
+        edit(&mut pr);
+        let (s, seed, store) = sdk_with(pr).await;
+        let (a, b) = (ua_of(&s, &seed, 0).await, ua_of(&s, &seed, 1).await);
+        pqz_state(&c, &b, &row("B:"));
+        {
+            let mut c = c.lock().unwrap();
+            c.timestamp = now();
+            c.block_gas_limit = 200_000_000;
+            c.domains
+                .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
+        }
+        let config = Config {
+            ragequitMode: ragequit_mode,
+            ..Default::default()
+        };
+        let none = || std::array::from_fn(|_| Digest::default());
+        answer(&c, poolOnCall {}, &be(1));
+        answer(
+            &c,
+            poolConfigCall {},
+            &poolConfigCall::abi_encode_returns(&config),
+        );
+        answer(&c, poolPsidCall {}, &pool_id());
+        answer(&c, poolAssocStepCall {}, &be(0));
+        let roots = poolAssocRootsReturn {
+            roots: none(),
+            rootCount: 1,
+            assocEpoch: 0,
+        };
+        answer(
+            &c,
+            poolAssocRootsCall {},
+            &poolAssocRootsCall::abi_encode_returns(&roots),
+        );
+        let roots = poolAspRootsReturn {
+            roots: none(),
+            aspSeq: 0,
+        };
+        answer(
+            &c,
+            poolAspRootsCall {},
+            &poolAspRootsCall::abi_encode_returns(&roots),
+        );
+        answer(&c, poolDepositCountCall {}, &be(0));
+        let spends = poolSpendsReturn {
+            spends: vec![],
+            spendCount: 0,
+        };
+        let call = poolSpendsCall { from: 0, count: 0 };
+        answer(&c, call, &poolSpendsCall::abi_encode_returns(&spends));
+        lists(&c, &[STEP_TWO]);
+        World {
+            s,
+            seed,
+            c,
+            store,
+            a,
+        }
+    }
+
+    /// The payee's request for this token.
+    fn request(&self) -> Value {
+        let w = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+        let h = w.pqz_pool_spend(self.a).unwrap();
+        let own = w.payment_kem_key(self.a, 2, 1).unwrap().kem_pk_hash();
+        let set = scaas_ua::facade::pqz::pqz_set().name;
+        let token = json!({"chainUid": uid(), "token": TOKEN, "set": set, "hashMatrix": 0, "poolPsid": hx(&pool_id())});
+        let body = json!({"token": token, "version": 1, "k": 3, "read": {"kemPkHash": hx(&own), "readsAgreed": true}});
+        let none = PqzPoolHandles::default();
+        let r = h.pool_call("poolIssueRequest", body.to_string().as_bytes(), &none);
+        serde_json::from_str(&r.unwrap()).unwrap()
+    }
+
+    fn deposit(&self, payee: Option<(AnonPayee, AnonPayeeTerms)>) -> PqzAnonDepositHidden {
+        let (payee, confirmed) = payee.unzip();
+        PqzAnonDepositHidden {
+            seed: self.seed.clone(),
+            key: signer(&self.seed, 1),
+            key_version: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            amount: "100".into(),
+            payee,
+            confirmed,
+            batch: None,
+            valid_until_block: 1_000,
+            envelope: env(),
+            payer: None,
+            submitter: false,
+        }
+    }
+
+    async fn prepare(&self, r: PqzAnonDepositHidden) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
+        self.s.confidential().pqz_anon_deposit_hidden(r).await
+    }
+
+    async fn payee(&self) -> (AnonPayee, AnonPayeeTerms) {
+        let p = AnonPayee::Request {
+            request: self.request().to_string(),
+        };
+        let api = self.s.confidential();
+        let t = api.pqz_anon_payee_terms("local".into(), TOKEN.into(), p.clone());
+        (p, t.await.unwrap())
+    }
+
+    /// The job the gateway took of `p`, and the raw state.
+    async fn send(&self, p: Arc<Prepared>) -> (Value, String) {
+        let q = self
+            .s
+            .op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+        self.s.op().submit(p, q).await.unwrap();
+        let body = self.c.lock().unwrap().bodies.last().cloned().unwrap();
+        let state = self.store.get("sdk.state".into(), "test".into()).await;
+        let state = String::from_utf8(state.unwrap().unwrap().bytes.to_vec()).unwrap();
+        let body: Value = serde_json::from_str(&body).unwrap();
+        (body["op"].clone(), state)
+    }
+
+    fn sent(&self) -> usize {
+        self.c.lock().unwrap().bodies.len()
+    }
+}
+
+fn shows(p: &Prepared, k: &str) -> Option<String> {
+    let l = p.review();
+    l.iter().find(|f| f.name == k).map(|f| f.value.clone())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn self_deposit_and_deposit_to_another_owner() {
+    let w = World::new(1, |_| ()).await;
+    let p = w.prepare(w.deposit(None)).await.unwrap();
+    assert_eq!(p.entry(), "mtxPoolDepositHidden");
+    assert_eq!(shows(&p, "payee").as_deref(), Some("self"));
+    assert_eq!(shows(&p, "request.amount").as_deref(), Some("100"));
+    let (op, state) = w.send(p).await;
+    assert_eq!(op["entry"], "mtxPoolDepositHidden");
+    let a = &op["args"];
+    assert_eq!(a["args"]["toUA"], hx(&scaas_ua::pqz_pool_sink()));
+    assert_eq!(a["delivery"]["kemCt"], "0x");
+    assert_ne!(a["pqzAuth"]["signature"], "0x");
+    assert_ne!(a["auth"], a["pqzAuth"]);
+    assert!(!state.contains("\"100\""), "the amount in the clear");
+
+    // another owner's: the confirmed terms, the delivery with its creator memo at step 1, nothing of the payee in the clear
+    let (payee, terms) = w.payee().await;
+    // no measured row stands for a populated delivery: only the chain's own prices it
+    let r = w.deposit(Some((payee, terms)));
+    assert_eq!(code(w.prepare(r).await), "GasUnquoted");
+    let w = World::new(1, |c| c.gas.base.push(passed())).await;
+    let (payee, terms) = w.payee().await;
+    let other = AnonPayeeTerms {
+        k: terms.k + 1,
+        ..terms.clone()
+    };
+    let r = w.deposit(Some((payee.clone(), other)));
+    assert_eq!(code(w.prepare(r).await), "Argument");
+    let p = w
+        .prepare(w.deposit(Some((payee, terms.clone()))))
+        .await
+        .unwrap();
+    assert!(shows(&p, "payee.revocable").is_some());
+    let (op, state) = w.send(p).await;
+    let d = &op["args"]["delivery"];
+    assert_eq!(d["kemScheme"].to_string().trim_matches('"'), "1");
+    for k in ["kemCt", "sealedNote", "creatorMemo"] {
+        assert!(d[k].as_str().unwrap().len() > 2, "{k}");
+    }
+    for clear in [&terms.a_k, &terms.recipient, "\"100\""] {
+        let clear = clear.trim_start_matches("0x");
+        assert!(!state.to_ascii_lowercase().contains(clear), "{clear}");
+    }
+}
+
+/// PQP-0091: nothing of a step 1 is proved while its step 2 has no price or nobody who takes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn step_two_has_a_price_and_a_path_before_step_one() {
+    let w = World::new(0, |_| ()).await;
+    lists(&w.c, &["mtxPoolRagequit"]);
+    assert_eq!(code(w.prepare(w.deposit(None)).await), "SubmitPathNone");
+    // a payer whose quote with the margin passes the cap of no chain of 2^24
+    let payer = Some(KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    });
+    let mut r = w.deposit(None);
+    r.payer = payer;
+    assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
+    let wide = World::new(0, |c| c.tx_gas_cap = Some(1 << 26)).await;
+    lists(&wide.c, &[]);
+    r.seed = wide.seed.clone();
+    r.key = signer(&wide.seed, 1);
+    r.payer = Some(KeyRef::Native {
+        seed: wide.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    });
+    assert_eq!(code(wide.prepare(r).await), "Ok");
+    // the app's own submitter
+    let mut r = w.deposit(None);
+    r.submitter = true;
+    assert_eq!(code(w.prepare(r).await), "Ok");
+    assert_eq!(w.sent() + wide.sent(), 0);
+
+    let tight = World::new(0, |c| c.tx_gas_cap = Some(12_000_000)).await;
+    assert_eq!(
+        code(tight.prepare(tight.deposit(None)).await),
+        "AnonDepositUnavailable"
+    );
+    assert_eq!(tight.sent(), 0);
+}

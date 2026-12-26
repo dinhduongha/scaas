@@ -467,7 +467,7 @@ def g_pqchat(pq, sd, sr, s3):
         pk = pq.ml_pk(65, seed)
         ua = E.words(E.call(reg, E.cd("uaOf(uint16,bytes)", ["w", "b"], E.MLDSA65, pk)))[0]
         ek = b"".join(E.kc(seed, b"kem", bytes([j])) for j in range(49))
-        kem = b"\x01" + ek + E.kc(seed, b"x25519")
+        kem = E.admitted(b"\x01" + ek + E.kc(seed, b"x25519"))
         pop = pq.ml_sign(65, seed, E.kc(E.TAG[E.MLDSA65], E.portable("pop", kind=E.MLDSA65, ua=ua, kemPk=kem)))
         if cache_path(E.MLDSA65):
             for p in range(2):

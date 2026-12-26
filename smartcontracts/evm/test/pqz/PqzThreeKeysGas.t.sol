@@ -252,7 +252,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
     /// The record's own transaction (`isolate`: a top-level call), read back from `lastCallGas`.
     function _setRecord(bytes32 ua, address scope, bool kem, bytes32 popHash) internal returns (uint256, uint256) {
         IUARegistry.KemKey memory k;
-        if (kem) (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(91, 1568), keccak256("x"));
+        if (kem) k = UACall.admitted(_blob(91, 1568), keccak256("x"));
         (rScope, rKem, rPopHash) = (scope, k, popHash);
         _setCall(ua);
         Vm.Gas memory g = vm.lastCallGas();

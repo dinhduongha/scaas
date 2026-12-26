@@ -19,6 +19,7 @@ import {
   pqzVerifyRequestAbi,
   pqzRequestRowAbi,
   pqzDirectCalldata,
+  pqzPoolIntentId,
   PQZ_WIRE_STRUCTS,
   pqzVerifyRequestDigest,
 } from "../src/pqz-pool.js";
@@ -502,7 +503,8 @@ test("a request's direct call is the entry's own parameters with the verdict las
     const f = read(set, "typed-signer.json");
     const wire = Object.fromEntries(f.verifyWire.map((r) => [r.name, r.request]));
     assert.equal(f.verifyCalls.length, 17);
-    for (const { name, selector, callBytes, callKeccak256 } of f.verifyCalls) {
+    let ids = 0;
+    for (const { name, selector, callBytes, callKeccak256, chainUid, intentId } of f.verifyCalls) {
       const call = pqzDirectCalldata(direct(wire[name]), f.verifyVerdict);
       assert.deepEqual(
         [hex(call.slice(0, 4)), call.length, hex(keccak_256(call))],
@@ -513,7 +515,23 @@ test("a request's direct call is the entry's own parameters with the verdict las
         assert.throws(() => pqzDirectCalldata(wire[name], f.verifyVerdict), { code: "Argument" }, `${name}: signed`);
       const { sig: _, ...unsigned } = f.verifyVerdict;
       assert.throws(() => pqzDirectCalldata(direct(wire[name]), unsigned), { code: "Argument" }, name);
+      // PQP-0129: an entry nobody signs has the id of its call, another chain, token or proof another one
+      const q = direct(wire[name]);
+      if (!("requestSig" in q)) {
+        assert.equal(intentId, undefined, name);
+        assert.throws(() => pqzPoolIntentId(`0x${"07".repeat(32)}`, q), { code: "Argument" }, name);
+        continue;
+      }
+      ids += 1;
+      assert.equal(pqzPoolIntentId(chainUid, q), intentId, name);
+      for (const [c, r] of [
+        [`0x${"08".repeat(32)}`, q],
+        [chainUid, { ...q, token: `0x${"22".repeat(20)}` }],
+        [chainUid, { ...q, proof: `${q.proof}00` }],
+      ])
+        assert.notEqual(pqzPoolIntentId(c, r), intentId, name);
     }
+    assert.equal(ids, 8);
     assert.throws(() => pqzDirectCalldata(wire.verifyTransferAmount, f.verifyVerdict), { code: "Argument" });
   }
 });

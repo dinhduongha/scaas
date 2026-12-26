@@ -17,7 +17,7 @@ use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
-use alloy::primitives::{Address, B256};
+use alloy::primitives::B256;
 use scaas_ua::facade::pqz::PQZL_SPLIT_ID;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
@@ -56,7 +56,7 @@ pub(crate) struct Words<'a> {
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Found {
     pub identity: Value,
@@ -70,14 +70,14 @@ pub(crate) struct Found {
 }
 
 /// A sealed entry as `ua-rs` returns it.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Sealed {
     pub identity: Value,
     pub mark: u8,
     pub entry: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Spent {
     pub nullifier: String,
@@ -87,7 +87,7 @@ pub(crate) struct Spent {
 }
 
 /// A note of a line.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct Note {
     pub position: Option<u32>,
     /// none: unknown to this handle
@@ -108,7 +108,7 @@ pub(crate) enum End {
 }
 
 /// A line over a read.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Line {
     pub deposit_no: u64,
     /// a received note's root, by its delivery's identity; none: an own deposit's
@@ -117,8 +117,11 @@ pub(crate) struct Line {
     pub end: End,
     /// the last note's: secret-derived, never shown, logged or sent
     pub nullifier: Option<String>,
-    entry: Option<String>,
+    /// the live note's kept entry
+    pub entry: Option<String>,
 }
+
+crate::text::name_only!(Found, Sealed, Spent, Note, Line);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -280,11 +283,7 @@ impl<'a> Words<'a> {
 
     /// A reader's key with its registry record, at the token's scope.
     fn reader(&self, ua: &W, version: u64, k: &KeyAt) -> Result<Value, SdkError> {
-        let scope = match self.f.space.scope {
-            None => 1,
-            Some(Address::ZERO) => 2,
-            Some(_) => 3,
-        };
+        let scope = self.f.space.number();
         let bytes = crate::text::unhex(&k.key)?;
         let open = k.open_kem.as_deref().filter(|k| *k != "0x");
         let hash = match open {

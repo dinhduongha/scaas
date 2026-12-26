@@ -85,7 +85,7 @@ impl Op {
                 }
                 row.state = "sent".into();
                 row.imported = true;
-                state::put(&sdk, &row).await
+                state::put(&sdk, &row).await.map(drop)
             })
             .await
     }
@@ -128,8 +128,8 @@ impl Op {
     }
 
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
-    /// `InFlight { Imported }`. `Argument`: no such operation.
+    /// is final: it is not read again, but for a taxed payment's `Reverted`, which the same bytes may still land after. An `imported`
+    /// one is not read before [`Op::follow_imported`] (user-profiles spec §10.1): `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -137,7 +137,9 @@ impl Op {
                 let mut row = state::row(&sdk, &op).await?;
                 let held = row.clone();
                 let was = stored(&row);
-                if was.is_terminal() || row.state == "imported" {
+                // of a taxed payment a revert decides nothing: its bytes may be sent again (OPL-0010)
+                let reverted = row.state == "reverted" && row.payment.is_some();
+                if (was.is_terminal() && !reverted) || row.state == "imported" {
                     return Ok(was);
                 }
                 let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
@@ -148,6 +150,8 @@ impl Op {
                     registry_state(&pool, &row, choice).await?
                 } else if row.pool.is_some() {
                     pool_state(&pool, &mut row, choice).await?
+                } else if pqz_pooled(&row) {
+                    pqz_pool_state(&pool, &mut row, choice).await?
                 } else {
                     let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
                     let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
@@ -274,6 +278,9 @@ impl Op {
                         },
                     }
                 };
+                if reverted && !now.is_terminal() {
+                    return Ok(was);
+                }
                 if now != was {
                     if now.is_terminal() {
                         row.ended_at = Some(sdk.now());
@@ -310,6 +317,81 @@ impl Op {
             })
             .await
     }
+}
+
+#[cfg(feature = "pqz")]
+fn pqz_pooled(row: &Row) -> bool {
+    row.pqz_pool.is_some()
+}
+
+#[cfg(not(feature = "pqz"))]
+fn pqz_pooled(_: &Row) -> bool {
+    false
+}
+
+#[cfg(not(feature = "pqz"))]
+async fn pqz_pool_state(
+    _: &scaas_rpc::evm::EvmPool,
+    _: &mut Row,
+    _: BlockChoice,
+) -> Result<OpState, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
+/// [`OpState`] of the PQZ pool's row `row` (PQP-0116 "When an operation ends"): every record since its prepare before any is
+/// matched, a run at a time, as [`pool_state`]; the reason a consumed one went by is the row's `refusal`.
+#[cfg(feature = "pqz")]
+async fn pqz_pool_state(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &mut Row,
+    choice: BlockChoice,
+) -> Result<OpState, SdkError> {
+    use crate::confidential::pqz_pool::{facts, ops};
+    let p = row.pqz_pool.clone().ok_or(SdkError::Internal)?;
+    let token = Address::from(super::addr20(&row.contract)?);
+    let lanes = p.ends.lane();
+    let lanes = &lanes;
+    let strict = pool.pool().policy() == Policy::StrictMajority;
+    let (mut now, mut from, mut seen) = (choice, p.from, ops::Final::default());
+    let (end, block, hash) = loop {
+        let a = pool
+            .read_at_block(now, Purpose::Plain, move |at| async move {
+                let (f, next) = facts::since(pool, &at, token, from, lanes.as_slice()).await?;
+                Ok::<_, ReadError>((f, next, format!("{:#x}", at.hash)))
+            })
+            .await?;
+        if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
+            return Ok(OpState::InFlight {
+                detail: tx_detail(pool, row, choice).await,
+            });
+        }
+        let (f, next, hash) = a.value;
+        seen = seen.and(f);
+        if let Some(next) = next {
+            from = next;
+            continue;
+        }
+        let end = p.at(&seen)?;
+        // CLI-RPC-0009, as [`pool_state`]
+        let failed = matches!(end, ops::End::Consumed(_) | ops::End::Expired);
+        if strict && failed && now != BlockChoice::Finalized {
+            (now, from, seen) = (BlockChoice::Finalized, p.from, ops::Final::default());
+            continue;
+        }
+        break (end, seen.block, hash);
+    };
+    let basis = crate::events::Basis::of(strict);
+    Ok(match end {
+        ops::End::Landed | ops::End::LandedByAnAttempt => OpState::Landed { block, hash },
+        ops::End::Consumed(why) => {
+            row.refusal = Some(why.said().into());
+            OpState::Consumed { basis }
+        }
+        ops::End::Expired => OpState::Expired { basis },
+        ops::End::Live => OpState::InFlight {
+            detail: tx_detail(pool, row, choice).await,
+        },
+    })
 }
 
 #[cfg(not(feature = "zether-anon"))]
@@ -492,7 +574,7 @@ async fn pool_state(
         let a = read(choice_now, from).await?;
         if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
             return Ok(OpState::InFlight {
-                detail: detail_of(&row.detail),
+                detail: tx_detail(pool, row, choice).await,
             });
         }
         let (s, block, hash) = a.value;
@@ -548,7 +630,7 @@ async fn pool_state(
         Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
         Ended::Expired => OpState::Expired { basis },
         Ended::Live => OpState::InFlight {
-            detail: detail_of(&row.detail),
+            detail: tx_detail(pool, row, choice).await,
         },
     })
 }

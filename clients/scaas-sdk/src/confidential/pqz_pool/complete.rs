@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Step 2 of a hidden deposit as an operation of its own (PQZ anonymity L4 Task 28; PQP-0091 with its Change of 2026-12-08): rebuilt from
+//! the seed and the chain's words of the last whole scan, so after a crash or on a new install nothing kept is needed; prepared again at
+//! each call of the app until it landed, never by a loop here. Nobody signs it and it pays no relayer: whoever has its bytes may land it
+//! (PQP-0025). PQZ != Zether. UNAUDITED.
+use super::door::Tier;
+use super::gas::Entry;
+use super::kept::Kept;
+use super::lines::Words;
+use super::ops::{Class, Ends};
+use super::pages::abi::poolDepositsCall;
+use super::pages::{token_json, whole, Reader, HIDDEN, LANDED, SUNK};
+use super::public::{finish, line, At, Built, Place};
+use super::scan::{spend_handle, On, PqzAnonScanRequest};
+use crate::confidential::pqz_debit::no_verdict;
+use crate::confidential::Confidential;
+use crate::line::view_at;
+use crate::op::{evm, final_block, hex, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
+use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
+use scaas_rpc::Purpose;
+use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// Where an own hidden deposit's step 2 stands, at the app's call.
+#[derive(Clone, Debug)]
+pub enum PqzAnonStepTwo {
+    /// the note is in the pool: nothing is owed
+    Landed,
+    /// an operation that is out may land yet: follow it, or send it again by `resend`
+    Waits { op: String },
+    /// to be sent
+    Ready { prepared: Arc<Prepared> },
+}
+
+/// The live step 2 of the deposit `no` in the SDK's own rows. One whose last block passed lands no more, followed or not.
+async fn out(sdk: &Sdk, r: &On<'_>, no: u64, block: u64) -> Result<Option<String>, SdkError> {
+    let rows = crate::op::state::rows(sdk).await?;
+    let token = hex(&r.token);
+    let live = rows.into_iter().find(|x| {
+        x.chain == r.chain
+            && x.contract.eq_ignore_ascii_case(&token)
+            && x.may_land()
+            && x.pqz_pool.as_ref().is_some_and(|p| {
+                p.until.is_none_or(|u| block <= u)
+                    && matches!(p.ends, Ends::StepTwo { deposit_no, .. } if deposit_no == no)
+            })
+    });
+    Ok(live.map(|x| x.op))
+}
+
+/// Whether the deposit `no` is in the pool now. Its record is public and names its depositor, and its step 2 names `no`: the read tells no
+/// more. A record that is not there is a node behind the scan's: not yet.
+async fn landed(sdk: &Sdk, on: &On<'_>, no: u64) -> Result<bool, SdkError> {
+    let (_, _, pool) = evm(sdk, on.chain)?;
+    let (pool, token) = (&pool, Address::from(on.token));
+    let r = pool.read_at_block(BlockChoice::Latest, Purpose::Plain, |at| async move {
+        let page = poolDepositsCall { from: no, count: 1 };
+        whole(&at, view_at(pool, &at, token, page).await?, 1)
+    });
+    let page = r.await?.value;
+    Ok(page.first().is_some_and(|d| d.status == LANDED))
+}
+
+async fn complete(
+    sdk: &Arc<Sdk>,
+    req: PqzAnonScanRequest,
+    no: u64,
+    until: u64,
+) -> Result<PqzAnonStepTwo, SdkError> {
+    // the depositor's PQZ key opens its credit; the entry itself nobody signs
+    if req.signer.is_none() {
+        return Err(SdkError::Argument);
+    }
+    let signer = KeyRef::Signed {
+        signer: req.ua.clone(),
+    };
+    let h = spend_handle(sdk, &req)?;
+    let on = On::of(sdk, &req, &h, Tier::Spend)?;
+    let (chain_profile, _, pool) = evm(sdk, &req.chain)?;
+    let (kept, st) = Kept::load(&on.at, &pool, false).await?;
+    // before a scan of this pool there is no deposit of its own to name
+    let seen = kept.seen.clone().ok_or(SdkError::Argument)?;
+    let reader = Reader {
+        pool: &pool,
+        factory: Address::ZERO,
+        chain_uid: on.chain_uid,
+        token: Address::from(on.token),
+        ua: on.who.ua,
+    };
+    let token = token_json(&reader, &seen.facts);
+    let w = Words::new(&on.who, (&kept, &st.held, &seen.facts), token.clone());
+    let own = w
+        .deposit(no)
+        .filter(|d| d.depositor.0 == on.who.ua && d.source == HIDDEN);
+    match own.ok_or(SdkError::Argument)?.status {
+        LANDED => return Ok(PqzAnonStepTwo::Landed),
+        SUNK => {}
+        // taken back, or a status this build does not know
+        _ => return Err(SdkError::Argument),
+    }
+    if landed(sdk, &on, no).await? {
+        return Ok(PqzAnonStepTwo::Landed);
+    }
+    let at = At::of(sdk, &req.chain, &req.token)?;
+    let from = at.terms(final_block(&chain_profile)).await?.from;
+    let t = at.terms(BlockChoice::Latest).await?;
+    let last = pool.read_at_block(
+        final_block(&chain_profile),
+        Purpose::Plain,
+        |at| async move { Ok(at.number) },
+    );
+    if let Some(op) = out(sdk, &on, no, last.await?.value).await? {
+        return Ok(PqzAnonStepTwo::Waits { op });
+    }
+    let (words, key) = w.step_one(no).await?;
+    let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
+        .await?
+        .with_quote(sdk, &req.chain, &signer, at.token)
+        .await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    let mut body = json!({
+        "token": token, "domain": {"contract": hex(&at.token), "chainId": at.chain_id, "chainUid": hex(&at.chain_uid)},
+        "depositNo": no, "validUntilBlock": until,
+    });
+    for k in ["creator", "commitment", "credit", "creatorMemo"] {
+        if let Some(v) = words.get(k) {
+            super::door::set(&mut body, k, v.clone())?;
+        }
+    }
+    drop(w);
+    drop((kept, st));
+    let own = spend_handle(sdk, &req)?;
+    // `scaas-ua` first opens the credit the chain gave and encrypts it again byte for byte: another one is `Argument`, nothing proved;
+    // the proof off the runtime's own threads
+    let built = sdk
+        .heavy(move || {
+            let keys = PqzPoolHandles {
+                pqz: Some(&key),
+                ..PqzPoolHandles::default()
+            };
+            own.call("poolDepositComplete", &body, &keys)
+        })
+        .await?;
+    let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
+    let (note_in, leaf) = (of("noteIn")?, of("leaf")?);
+    let leaf = unhex(leaf.as_str().ok_or(SdkError::Internal)?)?;
+    let prepared = finish(Built {
+        at: &at,
+        name: "PqzPoolNoteIn",
+        class: Class::StepTwo,
+        args: json!({"n": note_in.clone(), "proof": of("proof")?, "pqzVerdict": no_verdict()}),
+        message: note_in,
+        signer,
+        kind: NATIVE_EVM,
+        reads,
+        review: vec![
+            line("deposit", &no.to_string()),
+            line(
+                "reveals",
+                "that the deposit's note is made, never its amount",
+            ),
+        ],
+        ends: Ends::StepTwo {
+            deposit_no: no,
+            leaf,
+        },
+        until,
+        from: (no, from.1),
+        entry: Entry::DepositComplete,
+        modes: t.modes(false),
+        place: Place::default(),
+        verdict: verdict(&t, &built)?,
+    })?;
+    Ok(PqzAnonStepTwo::Ready { prepared })
+}
+
+/// The verifier's request of an `OFFCHAIN` token's step 2.
+// ponytail: not built before the shared row of `op/state.rs` is the final one: the request's signature is the depositor's own and is
+// made at `submit`, and the row is Ready from its write ahead (OPL-0005), a shape the row has not yet
+fn verdict(t: &super::public::Terms, _built: &Value) -> Result<Option<Value>, SdkError> {
+    match t.offchain {
+        false => Ok(None),
+        true => Err(SdkError::VerdictRefused),
+    }
+}
+
+impl Confidential {
+    /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
+    /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the
+    /// answer is `Landed`: a step 2 is never given up, and only its last block or changed terms of the token make a new proof.
+    /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
+    /// again as its own; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet.
+    pub async fn pqz_anon_deposit_complete(
+        &self,
+        req: PqzAnonScanRequest,
+        deposit_no: u64,
+        valid_until_block: u64,
+    ) -> Result<PqzAnonStepTwo, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { complete(&sdk, req, deposit_no, valid_until_block).await })
+            .await
+    }
+}
+
+#[cfg(all(test, feature = "vectors"))]
+#[path = "complete_tests.rs"]
+mod tests;

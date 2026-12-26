@@ -10,7 +10,7 @@ import { sha3_256 } from "@noble/hashes/sha3.js";
 import { gcm, gcmsiv } from "@noble/ciphers/aes.js";
 import { keccak_256, sha256, concatBytes, utf8ToBytes, fromHex, abiEncode } from "./bytes.js";
 import { encodeType, hashStruct, intWord } from "./evm.js";
-import { uaMessage } from "./ua.js";
+import { uaMessage, kemAdmission } from "./ua.js";
 import { verifyUA } from "./pq.js";
 import { openFile, parseArUrl } from "./arweave.js";
 
@@ -204,17 +204,12 @@ export function messageWithSig(m, sig) {
 
 // ------------------------------------------------------------------ the hybrid KEM (P14, §6.1)
 
-const Q = 3329;
-/** P14: scheme byte 1, 1,601 B (so `ek` is 1,568 B), and FIPS 203 §7.2's modulus check: `ByteEncode12(ByteDecode12(ek[0:1536]))
- *  == ek[0:1536]`, which holds iff every 12-bit coefficient is below q. Returns `{ ek, pkX }`. */
+/** P14 and CTR-UA-0079: `kemAdmission`'s whole rule (scheme byte 1, 1,601 B, FIPS 203 §7.2's modulus check, `pk_X` canonical and of
+ *  no small order), run before a key is used. Returns `{ ek, pkX }`. */
 export function checkKemPk(kemPk) {
   const pk = bytes(kemPk);
-  if (pk[0] !== 1) throw new PqChatError("wrong scheme byte");
-  if (pk.length !== 1601) throw new PqChatError("wrong length");
-  for (let i = 1; i < 1 + 1536; i += 3) {
-    if ((pk[i] | ((pk[i + 1] & 15) << 8)) >= Q || ((pk[i + 1] >> 4) | (pk[i + 2] << 4)) >= Q)
-      throw new PqChatError("modulus check");
-  }
+  const why = kemAdmission(pk);
+  if (why) throw new PqChatError(why);
   return { ek: pk.subarray(1, 1569), pkX: pk.subarray(1569) };
 }
 

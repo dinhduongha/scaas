@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! What a first spend still owes, as an operation of its own (PQZ anonymity L4 Tasks 30 and 31 as changed by the key-refresh plan's
+//! Task 7; PQP-0092, PQP-0093, PQP-0116, PKR-0003, PKR-0004): a step B, or the auditor's link, proved again from the seed and the
+//! chain's words by the spending wallet alone, at each call of the app until it landed. Before its record is in a committed scan it is
+//! built from what the first spend was proved with; afterwards from the entries that scan holds, never from a read of a destination.
+//! Its fee was fixed by the first spend: no quote that takes it is a state with its exits, and nothing is sent of itself. PQZ != Zether.
+//! UNAUDITED.
+use super::door::{set, Tier, W};
+use super::gas::Entry;
+use super::kept::Kept;
+use super::keys::{Current, Got, KeySpace, Keys};
+use super::lines::Words;
+use super::ops::{Class, End, Ends, Tx};
+use super::pages::{el, token_json, El, Reader, Spend};
+use super::public::{finish, line, At, Built, Place};
+use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
+use super::scan::{live, spend_handle, spent, On, PqzAnonScanRequest};
+use super::spend::{modes_of, pay_to, prove, reader, verdict, PqzAnonPayout};
+use super::tries::{kept, Tries};
+use super::withdraw::{field, nullifier_key, units};
+use crate::confidential::pqz_debit::no_verdict;
+use crate::confidential::Confidential;
+use crate::op::{addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
+use crate::{Sdk, SdkError};
+use alloy::primitives::Address;
+use scaas_rpc::pool::BlockChoice;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// Who sends what a spend owes.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PqzAnonOwedBy {
+    /// the next relayer of the list that takes it at its fixed fee and holds no job of it
+    Relayer,
+    /// no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+    /// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`
+    Anyone { linked: bool },
+    /// an account the person names, bound as its relayer. `linked`: as above
+    Own { account: String, linked: bool },
+}
+
+/// A way out of a fee below every quote (PQP-0093), each only on the person's word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PqzAnonOwedExit {
+    /// [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+    RecipientsAccount,
+    /// [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+    NamedAccount,
+    /// [`PqzAnonOwedBy::Own`]
+    NamedRelayer,
+    /// a later quote
+    Wait,
+}
+
+/// Where what a spend owes stands, at the app's call.
+#[derive(Clone, Debug)]
+pub enum PqzAnonOwed {
+    /// nothing is owed: the spend's payout and its link are on the chain, by the last scan
+    Landed,
+    /// no scan holds, by the present list and policy, what it is built from: after the next one
+    Waits,
+    /// the fee fixed by the first spend is below every relayer's quote
+    FeeBelowEveryQuote { exits: Vec<PqzAnonOwedExit> },
+    /// to be sent
+    Ready { prepared: Arc<Prepared> },
+}
+
+/// The words of the first spend its continuation is built from.
+struct Parent {
+    nullifier: Value,
+    salt: Value,
+    /// step B's: its commitment, its memo, its recipient, its fee
+    pays: Option<(Value, Value, W, u64)>,
+    /// the link's: its commitment and its fee
+    link: Option<(Value, u64)>,
+    deposit_no: u64,
+    /// the auditor of its epoch
+    auditor: Option<W>,
+    /// its last block while it may still land; none once its record is in a committed scan
+    until: Option<u64>,
+    /// the payee's request its step A was made for, before then
+    request: Option<Value>,
+}
+
+fn digest(e: El) -> Value {
+    hex(e.as_slice()).into()
+}
+
+impl Parent {
+    /// By its record `s` at the label `no` in a committed scan.
+    fn of(s: &Spend, nf: &str, no: u64, auditors: &[W]) -> Parent {
+        let (a, l) = (&s.stepA, &s.link);
+        let commit = el(&l.linkCommit);
+        Parent {
+            nullifier: nf.into(),
+            salt: hex(s.nullifier.salt.as_slice()).into(),
+            pays: (s.nullifier.kind == 3 && !a.consumed).then(|| {
+                let memo = hex(a.wMemo.as_slice()).into();
+                (digest(el(&a.cw)), memo, a.recipient.0, a.feeB)
+            }),
+            link: (commit != El::ZERO && !l.linked).then(|| (digest(commit), l.feeL)),
+            deposit_no: no,
+            auditor: auditors.get(s.nullifier.auditorEpoch as usize).copied(),
+            until: None,
+            request: None,
+        }
+    }
+
+    /// By the struct `op` of a first spend that is out.
+    fn sent(
+        op: &Value,
+        nf: &str,
+        no: u64,
+        auditor: Option<W>,
+        until: Option<u64>,
+    ) -> Result<Parent, SdkError> {
+        let text = |k: &str| -> Result<Value, SdkError> { Ok(hex(&field(op, k)?).into()) };
+        let has = |k: &str| op.get(k).is_some();
+        let pays = match has("cw") {
+            true => {
+                let to = field(op, "recipient")?.try_into();
+                let to: W = to.map_err(|_| SdkError::Internal)?;
+                Some((text("cw")?, text("wMemo")?, to, units(op, "feeB")?))
+            }
+            false => None,
+        };
+        let link = match has("linkCommit") && field(op, "linkCommit")? != [0; 64] {
+            true => Some((text("linkCommit")?, units(op, "feeL")?)),
+            false => None,
+        };
+        Ok(Parent {
+            nullifier: nf.into(),
+            salt: text("salt")?,
+            pays,
+            link,
+            deposit_no: no,
+            auditor,
+            until,
+            request: None,
+        })
+    }
+}
+
+/// `ua`'s key as the last scan holds it; `None`: a part `opening` asks for was not in its answers, or its word states no key.
+fn held(keys: &Keys, space: &KeySpace, ua: &W, opening: bool) -> Option<Current> {
+    let part = |o| match keys.part(ua, o) {
+        Got::Part(p) => Some((p.bytes.to_vec(), p.hash)),
+        _ => None,
+    };
+    let open_kem = match space.scope.is_some() && opening {
+        true => part(true)?,
+        false => part(true).unwrap_or_default(),
+    };
+    Some(Current {
+        scope: space.number(),
+        version: keys.version(ua)?,
+        key: part(false)?,
+        open_kem,
+    })
+}
+
+async fn owed(
+    sdk: &Arc<Sdk>,
+    r: PqzAnonScanRequest,
+    nullifier: String,
+    by: PqzAnonOwedBy,
+    valid_blocks: u64,
+) -> Result<PqzAnonOwed, SdkError> {
+    let at = At::of(sdk, &r.chain, &r.token)?;
+    let nf = nullifier.to_ascii_lowercase();
+    let key = nullifier_key(&unhex(&nf)?);
+    let linked = |l: bool| l.then_some(()).ok_or(SdkError::ConfirmationMissing);
+    match &by {
+        PqzAnonOwedBy::Relayer => {}
+        PqzAnonOwedBy::Anyone { linked: l } | PqzAnonOwedBy::Own { linked: l, .. } => linked(*l)?,
+    }
+    if valid_blocks == 0 {
+        return Err(SdkError::Argument);
+    }
+    let h = spend_handle(sdk, &r)?;
+    let on = On::of(sdk, &r, &h, Tier::Spend)?;
+    let (chain_profile, _, pool) = evm(sdk, &r.chain)?;
+    // one answer the list and the policy would not take now: nothing kept is used, and nothing is sealed under it (PKR-0003)
+    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
+    let Some(seen) = pages.seen.clone() else {
+        return Ok(PqzAnonOwed::Waits);
+    };
+    let from = at.terms(final_block(&chain_profile)).await?.from;
+    let t = at.terms(BlockChoice::Latest).await?;
+    let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
+    let reader_ = Reader {
+        pool: &pool,
+        factory: Address::from(addr20(&factory.to_ascii_lowercase())?),
+        chain_uid: on.chain_uid,
+        token: Address::from(on.token),
+        ua: on.who.ua,
+    };
+    let tip = reader_.tip(st.held.leaves.len()).await?;
+    let gateways = match by {
+        PqzAnonOwedBy::Relayer => said(sdk, &r.chain, &at.token).await?,
+        _ => vec![],
+    };
+    // the operation it belongs to, where this install made its first spend
+    let of_key = |p: &super::ops::PoolRow| match &p.ends {
+        Ends::FirstSpend { key: k, .. } | Ends::Continuation { key: k, .. } => *k == key,
+        _ => false,
+    };
+    let rows = state::rows(sdk).await?;
+    let own = rows.iter().filter(|x| x.chain == r.chain);
+    let own = own.filter_map(|x| x.pqz_pool.as_ref()).find(|p| of_key(p));
+    let tries = match own.map(|p| p.group.clone()) {
+        Some(g) => Some(Tries::read(sdk, &g).await?),
+        None => None,
+    };
+
+    let token = token_json(&reader_, &seen.facts);
+    let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
+    let auditors = &seen.facts.auditors;
+    let parent = match w.spend(&nf)? {
+        Some(s) => {
+            // the spend of a note of this wallet's own: another's is not its to prove
+            let no = spent(&w, &nf).await?;
+            Parent::of(s, &nf, no, auditors)
+        }
+        None => {
+            let t = tries.as_ref().ok_or(SdkError::Argument)?;
+            let mut out = t.all.iter().rev().filter(|a| a.tried.tx == Tx::First);
+            let a = out.find(|a| !matches!(a.tried.end, End::Expired | End::Consumed(_)));
+            let a = a.ok_or(SdkError::Argument)?;
+            let c = kept(sdk, &a.row).await?.ok_or(SdkError::Argument)?;
+            let l = live(&w, &c.ask.note).await?;
+            let until = a.row.pqz_pool.as_ref().and_then(|p| p.until);
+            let active = tip.reader.as_ref().map(|a| a.0);
+            let mut p = Parent::sent(&a.row.message, &nf, l.deposit_no, active, until)?;
+            if let PqzAnonPayout::Hidden { request } = &c.ask.payout {
+                p.request = serde_json::from_str(request).map_err(|_| SdkError::VaultFormat)?;
+            }
+            p
+        }
+    };
+    // the link first: a step B of the same record waits for it
+    let (tx, fee) = match (&parent.link, &parent.pays) {
+        (Some((_, fee)), _) => (Tx::Link, *fee),
+        (None, Some((.., fee))) => (Tx::StepB, *fee),
+        (None, None) => return Ok(PqzAnonOwed::Landed),
+    };
+    let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
+    let priced = match tx {
+        Tx::Link => Priced::Link,
+        _ => Priced::StepB,
+    };
+    let own = |a: [u8; 20]| Offer {
+        door: String::new(),
+        relayer: a,
+        fee_recipient: [0; 32],
+        fees: super::relay::Fees::default(),
+        margin: 0,
+    };
+    let (o, door) = match &by {
+        PqzAnonOwedBy::Relayer => match continues(&gateways, priced, fee, t.offchain)? {
+            Continues::FeeBelowEveryQuote(e) => {
+                return Ok(PqzAnonOwed::FeeBelowEveryQuote {
+                    exits: e.iter().map(|e| exit(*e)).collect(),
+                })
+            }
+            Continues::By(list) => match next(tx, &tried, &list, Ask::NextRelayer)? {
+                Next::Relayer(o) => (o.clone(), true),
+                Next::Own => return Err(SdkError::Internal),
+            },
+        },
+        PqzAnonOwedBy::Anyone { linked } => {
+            next(tx, &tried, &[], Ask::Own { linked: *linked })?;
+            (own([0; 20]), false)
+        }
+        PqzAnonOwedBy::Own { account, linked } => {
+            next(tx, &tried, &[], Ask::Own { linked: *linked })?;
+            (own(addr20(&account.to_ascii_lowercase())?), false)
+        }
+    };
+    let until = tip.head.number.checked_add(valid_blocks);
+    let until = until.ok_or(SdkError::Argument)?;
+    if let Some(p) = parent.until {
+        child_bound(p, until, o.margin)?;
+    }
+    let space = &seen.facts.space;
+    let auditor = match (tip.auditor || tx == Tx::Link, &parent.auditor) {
+        (false, _) => None,
+        // a link waits for the key alone, never for an opening key
+        (true, Some(ua)) => match held(&st.keys, space, ua, tip.opening && tx == Tx::StepB) {
+            Some(k) => Some(reader(ua, &k)?),
+            None => return Ok(PqzAnonOwed::Waits),
+        },
+        (true, None) => return Ok(PqzAnonOwed::Waits),
+    };
+    let mut body = json!({
+        "token": token,
+        "domain": {"contract": hex(&at.token), "chainId": at.chain_id, "chainUid": hex(&at.chain_uid)},
+        "rules": tip.rules(),
+        "record": {"nullifier": parent.nullifier, "salt": parent.salt},
+        "sender": {"relayer": hex(&o.relayer), "feeRecipient": hex(&o.fee_recipient), "validUntilBlock": until},
+    });
+    if let Some(a) = auditor {
+        set(&mut body, "auditor", a)?;
+    }
+    let record = body.get_mut("record").ok_or(SdkError::Internal)?;
+    let (call, name) = match tx {
+        Tx::Link => {
+            let (commit, _) = parent.link.clone().ok_or(SdkError::Internal)?;
+            set(record, "linkCommit", commit)?;
+            set(&mut body, "depositNo", parent.deposit_no.into())?;
+            ("poolLink", "PqzPoolLinkOpen")
+        }
+        _ => {
+            let (cw, memo, to, _) = parent.pays.clone().ok_or(SdkError::Internal)?;
+            for (k, v) in [("cw", cw), ("wMemo", memo), ("recipient", hex(&to).into())] {
+                set(record, k, v)?;
+            }
+            // the amount is the record's own memo's, which `scaas-ua` holds to its commitment
+            let to = match &parent.request {
+                Some(q) => json!({"request": pay_to(&w, &t.token, &tip, q).await?.0}),
+                None => match held(&st.keys, space, &to, tip.opening) {
+                    Some(k) => json!({"registered": reader(&to, &k)?}),
+                    None => return Ok(PqzAnonOwed::Waits),
+                },
+            };
+            set(&mut body, "to", to)?;
+            ("poolWithdrawStepB", "PqzPoolWithdrawStepB")
+        }
+    };
+    let recipient = match &parent.pays {
+        Some((_, _, to, _)) => hex(to),
+        None => hex(&on.who.ua),
+    };
+    let signer = KeyRef::Signed { signer: recipient };
+    let modes = modes_of(&t, &tip);
+    let n = tries.as_ref().map_or(0, |t| t.count(tx));
+    let group = tries.map(|t| t.id);
+    drop(w);
+    drop((pages, st));
+    let reads = Op::reads(sdk, &r.chain, "pqz", &signer, None)
+        .await?
+        .with_quote(sdk, &r.chain, &signer, at.token)
+        .await?;
+    // --- no read from here (CLI-SDK-0010) ---
+    let built = prove(sdk, h, call, body).await?;
+    let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
+    let op = of("op")?;
+    let args = match tx {
+        Tx::Link => json!({"l": op.clone(), "link": {"u": of("u")?, "v": of("v")?},
+            "proof": of("proof")?, "pqzVerdict": no_verdict()}),
+        _ => {
+            json!({"b": op.clone(), "out": of("out")?, "proof": of("proof")?, "pqzVerdict": no_verdict()})
+        }
+    };
+    let entry = match tx {
+        Tx::Link => Entry::Link,
+        _ => Entry::StepB,
+    };
+    let prepared = finish(Built {
+        at: &at,
+        name,
+        class: Class::Continuation,
+        args,
+        message: op,
+        signer,
+        kind: NATIVE_EVM,
+        reads,
+        review: vec![
+            line("spend", &nf),
+            line("fee", &fee.to_string()),
+            line("relayer", &hex(&o.relayer)),
+            line(
+                "reveals",
+                match tx {
+                    Tx::Link => "that the spend's auditor evidence is given, never what it says",
+                    _ => "that the payout's recipient is paid now, never the amount",
+                },
+            ),
+        ],
+        ends: Ends::Continuation {
+            key,
+            event: match tx {
+                Tx::Link => 4,
+                _ => 5,
+            },
+        },
+        until,
+        from,
+        entry,
+        modes,
+        place: Place {
+            group,
+            n,
+            relayer: (o.relayer != [0; 20]).then_some(o.relayer),
+            fee,
+            door: door.then_some(o.door),
+        },
+        verdict: verdict(&t)?,
+    })?;
+    Ok(PqzAnonOwed::Ready { prepared })
+}
+
+fn exit(e: Exit) -> PqzAnonOwedExit {
+    match e {
+        Exit::RecipientsAccount => PqzAnonOwedExit::RecipientsAccount,
+        Exit::NamedAccount => PqzAnonOwedExit::NamedAccount,
+        Exit::NamedRelayer => PqzAnonOwedExit::NamedRelayer,
+        Exit::Wait => PqzAnonOwedExit::Wait,
+    }
+}
+
+impl Confidential {
+    /// Prepares what the own spend under `nullifier` (a scan's, or a sent withdraw's) still owes: its auditor link, then its step B, one a
+    /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation
+    /// is an obligation: a job that read `dead`, an expired attempt or a rotated key only makes the next call prove it again.
+    /// `Argument`: no such spend of this wallet, or a last block below the first spend's by less than its relayer's margin;
+    /// `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display.
+    pub async fn pqz_anon_withdraw_owed(
+        &self,
+        req: PqzAnonScanRequest,
+        nullifier: String,
+        by: PqzAnonOwedBy,
+        valid_blocks: u64,
+    ) -> Result<PqzAnonOwed, SdkError> {
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { owed(&sdk, req, nullifier, by, valid_blocks).await })
+            .await
+    }
+}
+
+#[cfg(all(test, feature = "vectors"))]
+#[path = "owed_tests.rs"]
+mod tests;

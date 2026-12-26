@@ -334,40 +334,46 @@ impl AspPost<'_> {
     }
 }
 
-/// The post of `p`, signed by `aspUA`'s `key` once `confirmed` is [`AspPost::shown`].
-pub(crate) fn asp_root(
-    key: &dyn Signer,
-    p: &AspPost<'_>,
-    confirmed: &Value,
-) -> Result<Signed, SdkError> {
-    let (w0, w1) = p.root.split_at_checked(32).ok_or(SdkError::Argument)?;
-    let t = &p.token.pool;
-    let message = json!({"chainUid": hex(&t.0), "token": hex(&t.1), "root": {"w0": hex(w0), "w1": hex(w1)},
-        "batch": p.at.batch.to_string(), "nonce": p.at.nonce.to_string(), "validUntilBlock": p.at.until});
+impl AspPost<'_> {
+    /// The struct `mtxPoolPostAspRoot` takes. `Argument`: a root that is no pool element.
+    pub(crate) fn message(&self) -> Result<Value, SdkError> {
+        let (w0, w1) = self.root.split_at_checked(32).ok_or(SdkError::Argument)?;
+        let t = &self.token.pool;
+        Ok(
+            json!({"chainUid": hex(&t.0), "token": hex(&t.1), "root": {"w0": hex(w0), "w1": hex(w1)},
+            "batch": self.at.batch.to_string(), "nonce": self.at.nonce.to_string(), "validUntilBlock": self.at.until}),
+        )
+    }
+
+    /// What [`asp_root`] signs once `confirmed` is [`AspPost::shown`].
+    pub(crate) fn body(&self, confirmed: &Value) -> Result<Value, SdkError> {
+        Ok(
+            json!({"domain": domain(self.token, self.chain_id), "root": self.message()?, "shown": confirmed,
+            "by": {"ua": 0}}),
+        )
+    }
+
+    pub(crate) fn ends(&self) -> Ends {
+        Ends::AspRoot {
+            asp: self.at.ua,
+            batch: self.at.batch,
+            nonce: self.at.nonce,
+            root: self.root.to_vec(),
+            seq: self.seq,
+        }
+    }
+}
+
+/// The signature of `key` over `body` by the pool's signing call `cmd`.
+pub(crate) fn signature(cmd: &str, key: &dyn Signer, body: &Value) -> Result<Value, SdkError> {
     let signers = [key];
     let keys = PqzPoolHandles {
         signers: &signers,
         ..PqzPoolHandles::default()
     };
-    let body = json!({"domain": domain(p.token, p.chain_id), "root": message, "shown": confirmed,
-        "by": {"ua": 0}});
-    let mut out = free("poolSignAspRoot", &body, &keys)?;
-    let signature = match out.get_mut("ua").map(Value::take) {
-        Some(s) => s,
-        None => return Err(SdkError::Internal),
-    };
-    Ok(Signed {
-        signature,
-        message,
-        ends: Ends::AspRoot {
-            asp: p.at.ua,
-            batch: p.at.batch,
-            nonce: p.at.nonce,
-            root: p.root.to_vec(),
-            seq: p.seq,
-        },
-        delivery: None,
-    })
+    let mut out = free(cmd, body, &keys)?;
+    let s = out.get_mut("ua").map(Value::take);
+    s.ok_or(SdkError::Internal)
 }
 
 #[cfg(test)]

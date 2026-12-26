@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as ua from "../src/ua.js";
-import { hex, keccak_256, utf8ToBytes, concatBytes, word } from "../src/bytes.js";
+import { hex, fromHex, keccak_256, utf8ToBytes, concatBytes, word } from "../src/bytes.js";
 import { hashStruct, hashTypedData } from "../src/evm.js";
 import { personalSignDigest } from "../legacy/typed-signing/ua-portable-raw.js";
 import { portableJson } from "../scripts/ua-portable-vectors.mjs";
@@ -100,8 +100,8 @@ const recHand = (u, kind, pqzKeyHash, kemHash) =>
 const regHand = (recHash, pqzPopHash) => keccak_256(concatBytes(TH.UARegistration, recHash, B(pqzPopHash)));
 const pkHand = (u, pqzKeyHash) => keccak_256(concatBytes(TH.UAPqzKey, B(u), B(pqzKeyHash)));
 const pkrHand = (keyHash, pqzPopHash) => keccak_256(concatBytes(TH.UAPqzKeyRecord, keyHash, B(pqzPopHash)));
-// the shared KEM KAT (review part 2 I-C1): ua = 0x01 × 32, version 2^64 − 1, kemPk = 0x01 ‖ 1,600 zero bytes, now typed
-const KAT_KEM_DIGEST = "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07";
+// the shared KEM KAT (review part 2 I-C1): ua = 0x01 × 32, version 2^64 − 1, kemPk = 0x01 ‖ 1,599 zero bytes ‖ 9, typed
+const KAT_KEM_DIGEST = "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123";
 const zeroKem = (u) => ({ ua: u, version: 0, scheme: 0, kemPkHash: Z });
 
 const rec = (name) => P.pqzKeyRecords.find((r) => r.name === name) ?? assert.fail(`no PQZ key record ${name}`);
@@ -473,8 +473,8 @@ test("holder refusals", () => {
   );
   assert.throws(() => ua.kemRecordDigest({ ua: kem.ua, version: 2n ** 64n, kemPk: kem.kemPk }), code("UAKemVersion"));
   // the shared KATs (review part 2 I-C1): the mesh chain key and the top byte of the 8-byte KEM version word; the KEM key is
-  // scheme 1 with a zero key (0x01 ‖ 1,600 zero bytes, CTR-UA-0032)
-  const KAT_KEM_PK = new Uint8Array(1601).fill(1, 0, 1);
+  // scheme 1 (CTR-UA-0032) with an all-zero ek and a pk_X the public check admits (CTR-UA-0079)
+  const KAT_KEM_PK = new Uint8Array(1601).fill(1, 0, 1).fill(9, 1600);
   assert.equal(
     hex(ua.chainKeyHash(2n ** 40n + 7n)),
     "0x6e45d591a544f53396f6e86d49f5809196c5725f9d99dbd2ca97f9925c7ce950",
@@ -1462,6 +1462,7 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
   const first = (id) => (id === U.ua ? { kind: 0x0120, keyData: U.keyData } : keysOf(id));
   const accepted = (id, i) => id !== U.ua || ((BigInt(U.enabled) >> BigInt(i)) & 1n) === 1n;
   assert.equal(U.rows.length, 4);
+  let opened = 0;
   for (const r of U.rows) {
     const row = { ...r, ua: U.ua };
     if (!r.error) {
@@ -1476,6 +1477,19 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
         { code: "UAUnauthorized" },
         r.name,
       );
+      if (r.openKem === "0x") continue;
+      opened++;
+      // CTR-UA-0079: the opening key's own refusals, by name and before the signature; an admissible other key is the signature's
+      for (const [at, byte, code] of [
+        [1600, 0x80, "UAKemCheck"],
+        [0, 3, "UAKemScheme"],
+        [1599, 1, "UAUnauthorized"],
+      ]) {
+        const openKem = fromHex(r.openKem);
+        openKem[at] ^= byte;
+        const bad = { ...row, openKem: hex(openKem) };
+        assert.throws(() => verifyPqzScopedKeyRecord(bad, now, accepted), { code }, `${r.name}: byte ${at}`);
+      }
     } else {
       assert.throws(() => verifyPqzScopedKeyRecord(row, now, accepted), { code: r.error }, r.name);
       assert.throws(
@@ -1485,6 +1499,7 @@ test("K3-3 with CTR-UA-44, CTR-UA-74: a scoped key record of an updated msig rea
       );
     }
   }
+  assert.equal(opened, 1, "the row with an opening key");
 });
 
 test("CTR-UA-74: the reader rule's edges (ua-rs msig_tags_and_versions): the tag's forms, a stored tag, version 0 never read, threshold 0, no fallback", () => {

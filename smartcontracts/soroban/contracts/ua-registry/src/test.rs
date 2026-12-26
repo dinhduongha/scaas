@@ -267,7 +267,7 @@ pub(crate) enum Sk {
 pub(crate) fn ed(seed: u8) -> Sk {
     Sk::Ed(ed25519_dalek::SigningKey::from_bytes(&[seed; 32]))
 }
-fn p256k(seed: u8) -> p256::ecdsa::SigningKey {
+pub(crate) fn p256k(seed: u8) -> p256::ecdsa::SigningKey {
     p256::ecdsa::SigningKey::from_bytes(&[seed; 32].into()).unwrap()
 }
 /// An in-test `mldsa65` key: an in-test `msig` of a PQ majority needs a real member signature over its own digest.

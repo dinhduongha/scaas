@@ -70,7 +70,8 @@ g.U8Array32 kemRecordHash({required g.U8Array32 ua, required BigInt version, req
     g.kemRecordHash(ua: ua, version: _v(version), kemPk: kemPk);
 
 /// The typed `UAKemRecord` digest `setKemKey` signs (`UAKemVersion` for 0 or outside 1 ... 2^64 - 1,
-/// `UAKemScheme` unless the first byte is 1, `UAKemKeyLength` unless 1,601 bytes).
+/// `UAKemScheme` unless the first byte is 1, `UAKemKeyLength` unless 1,601 bytes, `UAKemCheck` when the public key check
+/// refuses it).
 g.U8Array32 kemRecordDigest({required g.U8Array32 ua, required BigInt version, required List<int> kemPk}) =>
     g.kemRecordDigest(ua: ua, version: _v(version), kemPk: kemPk);
 

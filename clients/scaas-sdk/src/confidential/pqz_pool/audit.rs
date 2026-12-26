@@ -44,12 +44,14 @@ pub(crate) enum Unread {
     LandedProofRefused,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Link {
     /// the deposit number the withdraw spent from
     Read(u32),
     Unread(Unread),
 }
+
+crate::text::name_only!(Link);
 
 /// The read of the link whose record's `words` (`poolLinkRead`'s) were taken for the auditor `ua`. `landed`: the canonical block's
 /// own link transaction for the record, as read; `None`: no node serves it, and an exported `evidence` serves without it. An error

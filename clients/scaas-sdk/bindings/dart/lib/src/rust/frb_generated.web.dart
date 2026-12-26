@@ -31,7 +31,9 @@ import 'third_party/scaas_sdk/line.dart';
 import 'third_party/scaas_sdk/op.dart';
 import 'third_party/scaas_sdk/platform.dart';
 import 'third_party/scaas_sdk/tax.dart';
+import 'third_party/scaas_sdk/tax/fit.dart';
 import 'third_party/scaas_sdk/tax/invoice.dart';
+import 'third_party/scaas_sdk/tax/seller.dart';
 import 'third_party/scaas_sdk/user_profile.dart';
 import 'third_party/scaas_sdk/vault.dart';
 import 'third_party/scaas_sdk/vault/keystore.dart';
@@ -1040,7 +1042,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzBalanceRequest dco_decode_box_autoadd_pqz_balance_request(dynamic raw);
 
   @protected
+  PqzHiddenFee dco_decode_box_autoadd_pqz_hidden_fee(dynamic raw);
+
+  @protected
   PqzShield dco_decode_box_autoadd_pqz_shield(dynamic raw);
+
+  @protected
+  PqzTaxPayment dco_decode_box_autoadd_pqz_tax_payment(dynamic raw);
+
+  @protected
+  PqzTaxReceivedRequest dco_decode_box_autoadd_pqz_tax_received_request(
+    dynamic raw,
+  );
 
   @protected
   PqzTransfer dco_decode_box_autoadd_pqz_transfer(dynamic raw);
@@ -1118,7 +1131,19 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   TaxChoice dco_decode_box_autoadd_tax_choice(dynamic raw);
 
   @protected
+  TaxClassView dco_decode_box_autoadd_tax_class_view(dynamic raw);
+
+  @protected
+  TaxFit dco_decode_box_autoadd_tax_fit(dynamic raw);
+
+  @protected
   TaxInvoice dco_decode_box_autoadd_tax_invoice(dynamic raw);
+
+  @protected
+  TaxOpened dco_decode_box_autoadd_tax_opened(dynamic raw);
+
+  @protected
+  TaxReceived dco_decode_box_autoadd_tax_received(dynamic raw);
 
   @protected
   TradeOrder dco_decode_box_autoadd_trade_order(dynamic raw);
@@ -1264,6 +1289,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole dco_decode_box_autoadd_ua_renounce_role(dynamic raw);
 
   @protected
+  UaRetireConfTaxClass dco_decode_box_autoadd_ua_retire_conf_tax_class(
+    dynamic raw,
+  );
+
+  @protected
   UaRevokeApproval dco_decode_box_autoadd_ua_revoke_approval(dynamic raw);
 
   @protected
@@ -1291,6 +1321,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetCompliance dco_decode_box_autoadd_ua_set_compliance(dynamic raw);
+
+  @protected
+  UaSetConfFeeFloors dco_decode_box_autoadd_ua_set_conf_fee_floors(dynamic raw);
+
+  @protected
+  UaSetConfMinAmt dco_decode_box_autoadd_ua_set_conf_min_amt(dynamic raw);
+
+  @protected
+  UaSetConfTaxAccount dco_decode_box_autoadd_ua_set_conf_tax_account(
+    dynamic raw,
+  );
+
+  @protected
+  UaSetConfTaxClass dco_decode_box_autoadd_ua_set_conf_tax_class(dynamic raw);
 
   @protected
   UaSetDenied dco_decode_box_autoadd_ua_set_denied(dynamic raw);
@@ -1326,6 +1370,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetProofStore dco_decode_box_autoadd_ua_set_proof_store(dynamic raw);
+
+  @protected
+  UaSetTaxAccountOf dco_decode_box_autoadd_ua_set_tax_account_of(dynamic raw);
 
   @protected
   UaSetTaxRate dco_decode_box_autoadd_ua_set_tax_rate(dynamic raw);
@@ -1784,6 +1831,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzLeg> dco_decode_list_pqz_leg(dynamic raw);
 
   @protected
+  List<PqzTaxChange> dco_decode_list_pqz_tax_change(dynamic raw);
+
+  @protected
   Uint16List dco_decode_list_prim_u_16_strict(dynamic raw);
 
   @protected
@@ -1818,6 +1868,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   List<TaxClassView> dco_decode_list_tax_class_view(dynamic raw);
+
+  @protected
+  List<TaxDifference> dco_decode_list_tax_difference(dynamic raw);
+
+  @protected
+  List<TaxFitOffer> dco_decode_list_tax_fit_offer(dynamic raw);
+
+  @protected
+  List<TaxReceived> dco_decode_list_tax_received(dynamic raw);
 
   @protected
   List<TokenBalance> dco_decode_list_token_balance(dynamic raw);
@@ -2011,6 +2070,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PasskeyCreated? dco_decode_opt_box_autoadd_passkey_created(dynamic raw);
 
   @protected
+  PqzHiddenFee? dco_decode_opt_box_autoadd_pqz_hidden_fee(dynamic raw);
+
+  @protected
   ProfileUnlock? dco_decode_opt_box_autoadd_profile_unlock(dynamic raw);
 
   @protected
@@ -2027,6 +2089,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   TaxChoice? dco_decode_opt_box_autoadd_tax_choice(dynamic raw);
+
+  @protected
+  TaxClassView? dco_decode_opt_box_autoadd_tax_class_view(dynamic raw);
+
+  @protected
+  TaxFit? dco_decode_opt_box_autoadd_tax_fit(dynamic raw);
+
+  @protected
+  TaxOpened? dco_decode_opt_box_autoadd_tax_opened(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
@@ -2115,10 +2186,34 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzBalanceRequest dco_decode_pqz_balance_request(dynamic raw);
 
   @protected
+  PqzHiddenFee dco_decode_pqz_hidden_fee(dynamic raw);
+
+  @protected
   PqzLeg dco_decode_pqz_leg(dynamic raw);
 
   @protected
   PqzShield dco_decode_pqz_shield(dynamic raw);
+
+  @protected
+  PqzTaxChange dco_decode_pqz_tax_change(dynamic raw);
+
+  @protected
+  PqzTaxPay dco_decode_pqz_tax_pay(dynamic raw);
+
+  @protected
+  PqzTaxPayment dco_decode_pqz_tax_payment(dynamic raw);
+
+  @protected
+  PqzTaxReceivedRequest dco_decode_pqz_tax_received_request(dynamic raw);
+
+  @protected
+  PqzTaxReference dco_decode_pqz_tax_reference(dynamic raw);
+
+  @protected
+  PqzTaxReread dco_decode_pqz_tax_reread(dynamic raw);
+
+  @protected
+  PqzTaxSeal dco_decode_pqz_tax_seal(dynamic raw);
 
   @protected
   PqzTransfer dco_decode_pqz_transfer(dynamic raw);
@@ -2286,7 +2381,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   TaxClassView dco_decode_tax_class_view(dynamic raw);
 
   @protected
+  TaxDifference dco_decode_tax_difference(dynamic raw);
+
+  @protected
+  TaxFit dco_decode_tax_fit(dynamic raw);
+
+  @protected
+  TaxFitOffer dco_decode_tax_fit_offer(dynamic raw);
+
+  @protected
   TaxInvoice dco_decode_tax_invoice(dynamic raw);
+
+  @protected
+  TaxKnown dco_decode_tax_known(dynamic raw);
+
+  @protected
+  TaxOpened dco_decode_tax_opened(dynamic raw);
+
+  @protected
+  TaxReceived dco_decode_tax_received(dynamic raw);
+
+  @protected
+  TaxSellerMatch dco_decode_tax_seller_match(dynamic raw);
 
   @protected
   TokenBalance dco_decode_token_balance(dynamic raw);
@@ -2430,6 +2546,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole dco_decode_ua_renounce_role(dynamic raw);
 
   @protected
+  UaRetireConfTaxClass dco_decode_ua_retire_conf_tax_class(dynamic raw);
+
+  @protected
   UaRevokeApproval dco_decode_ua_revoke_approval(dynamic raw);
 
   @protected
@@ -2455,6 +2574,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetCompliance dco_decode_ua_set_compliance(dynamic raw);
+
+  @protected
+  UaSetConfFeeFloors dco_decode_ua_set_conf_fee_floors(dynamic raw);
+
+  @protected
+  UaSetConfMinAmt dco_decode_ua_set_conf_min_amt(dynamic raw);
+
+  @protected
+  UaSetConfTaxAccount dco_decode_ua_set_conf_tax_account(dynamic raw);
+
+  @protected
+  UaSetConfTaxClass dco_decode_ua_set_conf_tax_class(dynamic raw);
 
   @protected
   UaSetDenied dco_decode_ua_set_denied(dynamic raw);
@@ -2488,6 +2619,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetProofStore dco_decode_ua_set_proof_store(dynamic raw);
+
+  @protected
+  UaSetTaxAccountOf dco_decode_ua_set_tax_account_of(dynamic raw);
 
   @protected
   UaSetTaxRate dco_decode_ua_set_tax_rate(dynamic raw);
@@ -3547,7 +3681,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzHiddenFee sse_decode_box_autoadd_pqz_hidden_fee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzShield sse_decode_box_autoadd_pqz_shield(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPayment sse_decode_box_autoadd_pqz_tax_payment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxReceivedRequest sse_decode_box_autoadd_pqz_tax_received_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PqzTransfer sse_decode_box_autoadd_pqz_transfer(SseDeserializer deserializer);
@@ -3643,7 +3792,21 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   TaxChoice sse_decode_box_autoadd_tax_choice(SseDeserializer deserializer);
 
   @protected
+  TaxClassView sse_decode_box_autoadd_tax_class_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TaxFit sse_decode_box_autoadd_tax_fit(SseDeserializer deserializer);
+
+  @protected
   TaxInvoice sse_decode_box_autoadd_tax_invoice(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened sse_decode_box_autoadd_tax_opened(SseDeserializer deserializer);
+
+  @protected
+  TaxReceived sse_decode_box_autoadd_tax_received(SseDeserializer deserializer);
 
   @protected
   TradeOrder sse_decode_box_autoadd_trade_order(SseDeserializer deserializer);
@@ -3849,6 +4012,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  UaRetireConfTaxClass sse_decode_box_autoadd_ua_retire_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaRevokeApproval sse_decode_box_autoadd_ua_revoke_approval(
     SseDeserializer deserializer,
   );
@@ -3890,6 +4058,26 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetCompliance sse_decode_box_autoadd_ua_set_compliance(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfFeeFloors sse_decode_box_autoadd_ua_set_conf_fee_floors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfMinAmt sse_decode_box_autoadd_ua_set_conf_min_amt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxAccount sse_decode_box_autoadd_ua_set_conf_tax_account(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxClass sse_decode_box_autoadd_ua_set_conf_tax_class(
     SseDeserializer deserializer,
   );
 
@@ -3943,6 +4131,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetProofStore sse_decode_box_autoadd_ua_set_proof_store(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetTaxAccountOf sse_decode_box_autoadd_ua_set_tax_account_of(
     SseDeserializer deserializer,
   );
 
@@ -4485,6 +4678,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzLeg> sse_decode_list_pqz_leg(SseDeserializer deserializer);
 
   @protected
+  List<PqzTaxChange> sse_decode_list_pqz_tax_change(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint16List sse_decode_list_prim_u_16_strict(SseDeserializer deserializer);
 
   @protected
@@ -4525,6 +4723,17 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<TaxClassView> sse_decode_list_tax_class_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<TaxDifference> sse_decode_list_tax_difference(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TaxFitOffer> sse_decode_list_tax_fit_offer(SseDeserializer deserializer);
+
+  @protected
+  List<TaxReceived> sse_decode_list_tax_received(SseDeserializer deserializer);
 
   @protected
   List<TokenBalance> sse_decode_list_token_balance(
@@ -4754,6 +4963,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzHiddenFee? sse_decode_opt_box_autoadd_pqz_hidden_fee(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProfileUnlock? sse_decode_opt_box_autoadd_profile_unlock(
     SseDeserializer deserializer,
   );
@@ -4778,6 +4992,19 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   TaxChoice? sse_decode_opt_box_autoadd_tax_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TaxClassView? sse_decode_opt_box_autoadd_tax_class_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TaxFit? sse_decode_opt_box_autoadd_tax_fit(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened? sse_decode_opt_box_autoadd_tax_opened(
     SseDeserializer deserializer,
   );
 
@@ -4876,10 +5103,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzHiddenFee sse_decode_pqz_hidden_fee(SseDeserializer deserializer);
+
+  @protected
   PqzLeg sse_decode_pqz_leg(SseDeserializer deserializer);
 
   @protected
   PqzShield sse_decode_pqz_shield(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxChange sse_decode_pqz_tax_change(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPay sse_decode_pqz_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxPayment sse_decode_pqz_tax_payment(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxReceivedRequest sse_decode_pqz_tax_received_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzTaxReference sse_decode_pqz_tax_reference(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxReread sse_decode_pqz_tax_reread(SseDeserializer deserializer);
+
+  @protected
+  PqzTaxSeal sse_decode_pqz_tax_seal(SseDeserializer deserializer);
 
   @protected
   PqzTransfer sse_decode_pqz_transfer(SseDeserializer deserializer);
@@ -5057,7 +5310,28 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   TaxClassView sse_decode_tax_class_view(SseDeserializer deserializer);
 
   @protected
+  TaxDifference sse_decode_tax_difference(SseDeserializer deserializer);
+
+  @protected
+  TaxFit sse_decode_tax_fit(SseDeserializer deserializer);
+
+  @protected
+  TaxFitOffer sse_decode_tax_fit_offer(SseDeserializer deserializer);
+
+  @protected
   TaxInvoice sse_decode_tax_invoice(SseDeserializer deserializer);
+
+  @protected
+  TaxKnown sse_decode_tax_known(SseDeserializer deserializer);
+
+  @protected
+  TaxOpened sse_decode_tax_opened(SseDeserializer deserializer);
+
+  @protected
+  TaxReceived sse_decode_tax_received(SseDeserializer deserializer);
+
+  @protected
+  TaxSellerMatch sse_decode_tax_seller_match(SseDeserializer deserializer);
 
   @protected
   TokenBalance sse_decode_token_balance(SseDeserializer deserializer);
@@ -5219,6 +5493,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   UaRenounceRole sse_decode_ua_renounce_role(SseDeserializer deserializer);
 
   @protected
+  UaRetireConfTaxClass sse_decode_ua_retire_conf_tax_class(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UaRevokeApproval sse_decode_ua_revoke_approval(SseDeserializer deserializer);
 
   @protected
@@ -5248,6 +5527,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetCompliance sse_decode_ua_set_compliance(SseDeserializer deserializer);
+
+  @protected
+  UaSetConfFeeFloors sse_decode_ua_set_conf_fee_floors(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfMinAmt sse_decode_ua_set_conf_min_amt(SseDeserializer deserializer);
+
+  @protected
+  UaSetConfTaxAccount sse_decode_ua_set_conf_tax_account(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UaSetConfTaxClass sse_decode_ua_set_conf_tax_class(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UaSetDenied sse_decode_ua_set_denied(SseDeserializer deserializer);
@@ -5287,6 +5584,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   UaSetProofStore sse_decode_ua_set_proof_store(SseDeserializer deserializer);
+
+  @protected
+  UaSetTaxAccountOf sse_decode_ua_set_tax_account_of(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UaSetTaxRate sse_decode_ua_set_tax_rate(SseDeserializer deserializer);
@@ -6677,8 +6979,26 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_hidden_fee(
+    PqzHiddenFee self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_shield(
     PqzShield self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_payment(
+    PqzTaxPayment self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_received_request(
+    PqzTaxReceivedRequest self,
     SseSerializer serializer,
   );
 
@@ -6821,8 +7141,29 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_tax_class_view(
+    TaxClassView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_fit(TaxFit self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_tax_invoice(
     TaxInvoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_opened(
+    TaxOpened self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tax_received(
+    TaxReceived self,
     SseSerializer serializer,
   );
 
@@ -7073,6 +7414,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ua_retire_conf_tax_class(
+    UaRetireConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ua_revoke_approval(
     UaRevokeApproval self,
     SseSerializer serializer,
@@ -7123,6 +7470,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_ua_set_compliance(
     UaSetCompliance self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_fee_floors(
+    UaSetConfFeeFloors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_min_amt(
+    UaSetConfMinAmt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_tax_account(
+    UaSetConfTaxAccount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_conf_tax_class(
+    UaSetConfTaxClass self,
     SseSerializer serializer,
   );
 
@@ -7189,6 +7560,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_ua_set_proof_store(
     UaSetProofStore self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ua_set_tax_account_of(
+    UaSetTaxAccountOf self,
     SseSerializer serializer,
   );
 
@@ -7863,6 +8240,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_list_pqz_leg(List<PqzLeg> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_pqz_tax_change(
+    List<PqzTaxChange> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_16_strict(
     Uint16List self,
     SseSerializer serializer,
@@ -7922,6 +8305,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_list_tax_class_view(
     List<TaxClassView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_difference(
+    List<TaxDifference> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_fit_offer(
+    List<TaxFitOffer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_tax_received(
+    List<TaxReceived> self,
     SseSerializer serializer,
   );
 
@@ -8209,6 +8610,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_pqz_hidden_fee(
+    PqzHiddenFee? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_profile_unlock(
     ProfileUnlock? self,
     SseSerializer serializer,
@@ -8241,6 +8648,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_opt_box_autoadd_tax_choice(
     TaxChoice? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_class_view(
+    TaxClassView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_fit(
+    TaxFit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_tax_opened(
+    TaxOpened? self,
     SseSerializer serializer,
   );
 
@@ -8359,10 +8784,40 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_pqz_hidden_fee(PqzHiddenFee self, SseSerializer serializer);
+
+  @protected
   void sse_encode_pqz_leg(PqzLeg self, SseSerializer serializer);
 
   @protected
   void sse_encode_pqz_shield(PqzShield self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_change(PqzTaxChange self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_pay(PqzTaxPay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_payment(PqzTaxPayment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_received_request(
+    PqzTaxReceivedRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_reference(
+    PqzTaxReference self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_tax_reread(PqzTaxReread self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_tax_seal(PqzTaxSeal self, SseSerializer serializer);
 
   @protected
   void sse_encode_pqz_transfer(PqzTransfer self, SseSerializer serializer);
@@ -8572,7 +9027,31 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_tax_class_view(TaxClassView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_tax_difference(TaxDifference self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_fit(TaxFit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_fit_offer(TaxFitOffer self, SseSerializer serializer);
+
+  @protected
   void sse_encode_tax_invoice(TaxInvoice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_known(TaxKnown self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_opened(TaxOpened self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_received(TaxReceived self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tax_seller_match(
+    TaxSellerMatch self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_token_balance(TokenBalance self, SseSerializer serializer);
@@ -8785,6 +9264,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_ua_retire_conf_tax_class(
+    UaRetireConfTaxClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ua_revoke_approval(
     UaRevokeApproval self,
     SseSerializer serializer,
@@ -8826,6 +9311,30 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_ua_set_compliance(
     UaSetCompliance self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_fee_floors(
+    UaSetConfFeeFloors self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_min_amt(
+    UaSetConfMinAmt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_tax_account(
+    UaSetConfTaxAccount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_conf_tax_class(
+    UaSetConfTaxClass self,
     SseSerializer serializer,
   );
 
@@ -8883,6 +9392,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_ua_set_proof_store(
     UaSetProofStore self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ua_set_tax_account_of(
+    UaSetTaxAccountOf self,
     SseSerializer serializer,
   );
 

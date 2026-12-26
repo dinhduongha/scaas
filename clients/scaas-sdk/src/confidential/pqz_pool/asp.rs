@@ -25,10 +25,18 @@ pub(crate) struct AspList {
     pub labels: BTreeSet<El>,
 }
 
-/// `bytes` as a list of the pool of `token`, at most `limit` of them (the caller's, checked before any is parsed). `None`
-/// (`AspListRefused`): over the limit, no whole number of records, a label with a word not below `q`, a position named twice.
-pub(crate) fn parse(token: &Value, bytes: &[u8], limit: u64) -> Option<AspList> {
-    if bytes.is_empty() || bytes.len() as u64 > limit || !bytes.len().is_multiple_of(RECORD) {
+/// The label of deposit `no` in the pool of `token`.
+pub(crate) fn label(token: &Value, no: u64) -> Result<El, SdkError> {
+    let b = json!({"token": token, "depositNo": no});
+    let a = free("poolLabel", &b, &PqzPoolHandles::default())?;
+    let l = a.get("label").and_then(Value::as_str);
+    let l = crate::text::unhex(l.ok_or(SdkError::Internal)?)?;
+    El::try_from(l.as_slice()).map_err(|_| SdkError::Internal)
+}
+
+/// The records of `bytes` by position. `None`: no whole number of them.
+fn records(bytes: &[u8]) -> Option<Vec<(u32, El)>> {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(RECORD) {
         return None;
     }
     let mut records: Vec<(u32, El)> = bytes
@@ -38,7 +46,13 @@ pub(crate) fn parse(token: &Value, bytes: &[u8], limit: u64) -> Option<AspList> 
         .collect();
     // each run's positions are above those of the runs before it
     records.sort_unstable();
-    let (mut from, mut root) = (Value::Null, Value::Null);
+    Some(records)
+}
+
+/// The root the sorted `records` rebuild and, `at` a position, that position's path.
+fn rebuilt(token: &Value, records: &[(u32, El)], at: Option<u32>) -> Option<(El, Value)> {
+    let (mut from, mut last) = (Value::Null, Value::Null);
+    let mut follow = at.map(|i| json!({"index": i}));
     for run in records.chunks(TREE_RUN) {
         let list: Vec<Value> = run
             .iter()
@@ -48,14 +62,59 @@ pub(crate) fn parse(token: &Value, bytes: &[u8], limit: u64) -> Option<AspList> 
         if !from.is_null() {
             super::door::set(&mut b, "from", from).ok()?;
         }
-        let mut a = free("poolAspTree", &b, &PqzPoolHandles::default()).ok()?;
-        (from, root) = (a.get_mut("state")?.take(), a.get_mut("root")?.take());
+        if let Some(f) = follow {
+            super::door::set(&mut b, "follow", f).ok()?;
+        }
+        last = free("poolAspTree", &b, &PqzPoolHandles::default()).ok()?;
+        from = last.get_mut("state")?.take();
+        follow = at.and_then(|_| Some(last.get_mut("follow")?.take()));
     }
-    let root = crate::text::unhex(root.as_str()?).ok()?;
+    let root = crate::text::unhex(last.get("root")?.as_str()?).ok()?;
+    Some((
+        El::try_from(root.as_slice()).ok()?,
+        last.get_mut("path")?.take(),
+    ))
+}
+
+/// `bytes` as a list of the pool of `token`, at most `limit` of them (the caller's, checked before any is parsed). `None`
+/// (`AspListRefused`): over the limit, no whole number of records, a label with a word not below `q`, a position named twice.
+pub(crate) fn parse(token: &Value, bytes: &[u8], limit: u64) -> Option<AspList> {
+    if bytes.len() as u64 > limit {
+        return None;
+    }
+    let records = records(bytes)?;
     Some(AspList {
-        root: El::try_from(root.as_slice()).ok()?,
+        root: rebuilt(token, &records, None)?.0,
         labels: records.into_iter().map(|(_, l)| l).collect(),
     })
+}
+
+/// The path of `label` in the kept list of the newest of the roots `head` that has one with it. One list at a time is in memory.
+/// `None`: no kept list of them names it.
+pub(crate) async fn path(
+    kept: &Kept<'_>,
+    token: &Value,
+    head: &[El],
+    label: &El,
+) -> Result<Option<Value>, SdkError> {
+    for r in head {
+        let of = |n: &&Name| matches!(n, Name::AspList { root, .. } if *root == r.0);
+        for n in kept.names.iter().filter(of) {
+            let Some(b) = kept.get(n).await? else {
+                continue;
+            };
+            let l = STANDARD_NO_PAD.decode(b).ok().and_then(|b| records(&b));
+            let l = l.unwrap_or_default();
+            let Some(at) = l.iter().find(|(_, x)| x == label).map(|(p, _)| *p) else {
+                continue;
+            };
+            // a store another program changed: no witness
+            if let Some((_, p)) = rebuilt(token, &l, Some(at)).filter(|(x, _)| x == r) {
+                return Ok(Some(p));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// The lists held after a read, by root, with what changes in the store and the places of the handed ones refused.

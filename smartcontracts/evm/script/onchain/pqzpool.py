@@ -779,7 +779,7 @@ def unproven(c):
         ms = sk("ml-" + n)
         mlpk = pq.ml_pk(65, ms)
         ua = E.words(E.call(reg, E.cd("uaOf(uint16,bytes)", ["w", "b"], E.MLDSA65, mlpk)))[0]
-        kem = b"\x01" + (E.kc("kem", ms) * 50)[:1600]
+        kem = E.admitted(b"\x01" + (E.kc("kem", ms) * 50)[:1600])
         rs = E.portable("reg", kind=E.MLDSA65, ua=ua, pqzKey=pk, kemPk=kem)
         proof = pq.prove(3, P.K.build_register(rs, pk), P.K.i8(s_) + P.K.i16(e_))
         for part in range(E.ML_PARTS[E.MLDSA65] if E.MLDSA65 in E.ML_CACHED else 0):

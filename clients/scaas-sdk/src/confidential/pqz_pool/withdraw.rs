@@ -109,7 +109,7 @@ pub(crate) fn nullifier_key(nf: &[u8]) -> W {
 }
 
 /// A field of a built struct as its bytes; a pool element `{w0, w1}` as its 64.
-fn field(op: &Value, k: &str) -> Result<Vec<u8>, SdkError> {
+pub(crate) fn field(op: &Value, k: &str) -> Result<Vec<u8>, SdkError> {
     let v = op.get(k).ok_or(SdkError::Internal)?;
     let one = |v: &Value| unhex(v.as_str().ok_or(SdkError::Internal)?);
     match v {
@@ -121,7 +121,7 @@ fn field(op: &Value, k: &str) -> Result<Vec<u8>, SdkError> {
     }
 }
 
-fn units(op: &Value, k: &str) -> Result<u64, SdkError> {
+pub(crate) fn units(op: &Value, k: &str) -> Result<u64, SdkError> {
     let v = op.get(k).ok_or(SdkError::Internal)?;
     let n = crate::op::dec(v).map_err(|_| SdkError::Internal)?;
     n.try_into().map_err(|_| SdkError::Internal)

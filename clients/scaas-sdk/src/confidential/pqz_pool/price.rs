@@ -62,7 +62,7 @@ pub(crate) fn max_proof(e: Entry, m: &Modes) -> Option<usize> {
 
 /// A signature's longest length for a verifier's or a member's kind, and whether every signature of the kind has it; `None`: a kind
 /// no verdict takes (CTR-PQZ-0028).
-fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
+pub(super) fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
     Some(match kind {
         // an EOA: a native id's kind in a structure is 0x0001, a record's absence 0
         0 | 0x0001 | 0x0108 => (65, true),
@@ -86,7 +86,7 @@ fn signature_len(kind: u16, member: bool) -> Option<(usize, bool)> {
 }
 
 /// A single key's `keyData` in its verdict: `x ‖ y ‖ rpIdHash`, `x ‖ y`, or none for a stored or a native key.
-fn key_data_len(kind: u16) -> usize {
+pub(super) fn key_data_len(kind: u16) -> usize {
     match kind {
         WEBAUTHN => 96,
         0x0101 | 0x0108 => 64,
@@ -94,7 +94,7 @@ fn key_data_len(kind: u16) -> usize {
     }
 }
 
-fn pad32(n: usize) -> usize {
+pub(super) fn pad32(n: usize) -> usize {
     n.next_multiple_of(32)
 }
 
@@ -266,6 +266,14 @@ impl Tx {
         self.state.saturating_add(self.slots.saturating_mul(c.slot))
     }
 
+    /// The regular and the whole gas of it, with the dearest verdict where it carries one.
+    pub(crate) fn gas(&self, c: &Chain, worst: Option<&Worst>) -> (u64, u64) {
+        let own = || self.sides(c, (0, 0));
+        let (floor, standard) = worst.map_or_else(own, |w| (w.floor, w.standard));
+        let regular = floor.max(standard);
+        (regular, regular.saturating_add(self.state(c)))
+    }
+
     /// Whether the chain takes it as it is, no verdict in it.
     pub(crate) fn fits(&self, c: &Chain) -> bool {
         c.takes(self.sides(c, (0, 0)), self.state(c))
@@ -293,6 +301,8 @@ pub(crate) enum Later {
         fee: bool,
         link_fee: bool,
     },
+    /// a ragequit, priced before it is sent: other entries can still land ahead of it
+    Ragequit { hidden: bool },
 }
 
 // ponytail: a row's measured run was its tree's first and created some of these slots itself, so they count twice (step 2: at most
@@ -323,6 +333,14 @@ pub(crate) fn fresh_slots(l: Later) -> u64 {
         } => {
             let paid = u64::from(fee) + u64::from(link_fee) + u64::from(!after_step_a);
             1 + paid + u64::from(paid > 0)
+        }
+        // the spend log, with the depositor's queue header or its public balance and the pool account's
+        Later::Ragequit { hidden } => {
+            if hidden {
+                2
+            } else {
+                3
+            }
         }
     }
 }
@@ -578,7 +596,7 @@ pub(crate) fn withdraw(later: &Availability) -> Result<(), SdkError> {
     }
 }
 
-/// A hidden ragequit, one transaction at its bound (`all` is it alone).
+/// A ragequit, one transaction at its bound (`all` is it alone).
 pub(crate) fn ragequit(it: &Availability) -> Result<(), SdkError> {
     match it {
         Availability::Available(_) => Ok(()),

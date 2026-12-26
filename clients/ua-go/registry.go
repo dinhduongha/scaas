@@ -26,7 +26,7 @@ type KemKey struct {
 }
 
 // KemKeyOf splits an assembled kemPk; empty = the empty key; a malformed key is refused as the registry does (KemRecordHash:
-// UAKemScheme, UAKemKeyLength).
+// UAKemScheme, UAKemKeyLength, UAKemCheck).
 func KemKeyOf(kemPk []byte) (KemKey, error) {
 	if len(kemPk) == 0 {
 		return KemKey{X25519: make(Hex, 32)}, nil

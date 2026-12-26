@@ -13,6 +13,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 class TaxClassView {
   final int id;
   final bool retired;
+
+  /// the mode the issuer set (1 T1 an exact rate, 2 T2 within two rates, 3 T3 above an amount); `None`: read from a landed
+  /// payment, whose call carries the words alone
+  final int? mode;
   final int rateMinPpm;
   final BigInt floor;
   final int rateMaxPpm;
@@ -21,6 +25,7 @@ class TaxClassView {
   const TaxClassView({
     required this.id,
     required this.retired,
+    this.mode,
     required this.rateMinPpm,
     required this.floor,
     required this.rateMaxPpm,
@@ -31,6 +36,7 @@ class TaxClassView {
   int get hashCode =>
       id.hashCode ^
       retired.hashCode ^
+      mode.hashCode ^
       rateMinPpm.hashCode ^
       floor.hashCode ^
       rateMaxPpm.hashCode ^
@@ -43,6 +49,7 @@ class TaxClassView {
           runtimeType == other.runtimeType &&
           id == other.id &&
           retired == other.retired &&
+          mode == other.mode &&
           rateMinPpm == other.rateMinPpm &&
           floor == other.floor &&
           rateMaxPpm == other.rateMaxPpm &&

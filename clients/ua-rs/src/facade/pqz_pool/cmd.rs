@@ -607,17 +607,24 @@ fn one<'a>(v: &'a Value, names: &[&str]) -> Result<(&'a str, &'a Value)> {
 }
 
 fn token(f: &F<'_>) -> Result<PqzPoolToken> {
-    let t = f.obj(
-        "token",
-        &["chainUid", "token", "set", "hashMatrix", "poolPsid"],
-    )?;
-    Ok(PqzPoolToken {
-        chain_uid: t.word("chainUid")?,
-        token: t.arr("token")?,
-        set: PoolSet::from_name(text(t.v("set")?)?).ok_or(Error::PqzSetMismatch)?,
-        matrix: PoolMatrix::from_u8(t.u8("hashMatrix")?).ok_or(Error::Argument)?,
-        pool_psid: t.word("poolPsid")?,
-    })
+    PqzPoolToken::read(f.v("token")?)
+}
+
+impl PqzPoolToken {
+    /// The token as every command names it, `{chainUid, token, set, hashMatrix, poolPsid}`, for a call of the crate alone
+    /// ([`check_ragequit_handoff`](super::check_ragequit_handoff)). It is the commands' own reader: every field is required and
+    /// checked as they check it, and an unknown one is refused. `Argument`: a field missing, unknown or of another form;
+    /// `PqzSetMismatch`: another set's name.
+    pub fn read(v: &Value) -> Result<PqzPoolToken> {
+        let t = of(v, &["chainUid", "token", "set", "hashMatrix", "poolPsid"])?;
+        Ok(PqzPoolToken {
+            chain_uid: t.word("chainUid")?,
+            token: t.arr("token")?,
+            set: PoolSet::from_name(text(t.v("set")?)?).ok_or(Error::PqzSetMismatch)?,
+            matrix: PoolMatrix::from_u8(t.u8("hashMatrix")?).ok_or(Error::Argument)?,
+            pool_psid: t.word("poolPsid")?,
+        })
+    }
 }
 
 fn domain_of(v: &Value) -> Result<PqzPoolDomain> {

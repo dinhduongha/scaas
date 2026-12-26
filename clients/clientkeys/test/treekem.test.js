@@ -1584,6 +1584,10 @@ test("C-1: a key no signed tree hash covers is authenticated by its registry rec
   // another key under D's signature (the record does not authenticate it), D's signature of another version
   refused("TreeKemRecord", () => build({ kemPk: f.deviceOf("H").kemPk, sig: f.kemRecOf("D").sig }));
   refused("TreeKemRecord", () => build({ kemPk: D.kemPk, sig: f.kemRecOf("D2").sig }));
+  // CTR-UA-0079: a key the public check refuses (bit 255 of pk_X) by that refusal's name, not as a record that is not authentic
+  const high = fromHex(D.kemPk);
+  high[1600] |= 0x80;
+  refused("KemCheck", () => build({ kemPk: hex(high), sig: f.kemRecOf("D").sig }));
   // creation: a member's key authenticated the same way
   const session = { ...w.genesis.record };
   delete session.wrapHashes;
@@ -1659,6 +1663,11 @@ test("a version-0 KEM key by the registration's proof of possession (fix check C
     refused("TreeKemRecord", () => tk.recordKey(other.ua, 0, rec, uaRecordOf));
     refused("TreeKemRecord", () => tk.recordKey(g.ua, 1, rec, uaRecordOf));
   }
+  // CTR-UA-0079: a registration in full over a key the public check refuses answers that check
+  const high = fromHex(key);
+  high[1600] |= 0x80;
+  const kemPk = hex(high);
+  refused("KemCheck", () => tk.recordKey(g.ua, 0, { kemPk, attrs: { ...g.attrs, kemPk }, pop: g.pop }, uaRecordOf));
   // a reader with no registration for the UA (`registrationOf` null): refused
   refused("TreeKemRecord", () => tk.recordKey(g.ua, 0, { kemPk: key }, uaRecordOf));
 });

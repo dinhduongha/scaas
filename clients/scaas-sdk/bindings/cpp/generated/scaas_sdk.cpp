@@ -348,6 +348,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role_blocking() != 13662) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_retire_conf_tax_class_blocking() != 54466) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval_blocking() != 49645) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -373,6 +376,18 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance_blocking() != 53733) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_fee_floors_blocking() != 11156) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_min_amt_blocking() != 1181) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_account_blocking() != 34729) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_conf_tax_class_blocking() != 38861) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied_blocking() != 1060) {
@@ -403,6 +418,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store_blocking() != 26262) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_account_of_blocking() != 31799) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate_blocking() != 56077) {
@@ -438,6 +456,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_admin_governance_delay_blocking() != 3765) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_power_sentences_blocking() != 30564) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent_blocking() != 53894) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -453,6 +474,24 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_blocking() != 18837) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer_blocking() != 62573) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm_blocking() != 6827) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit_blocking() != 21614) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received_blocking() != 43365) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread_blocking() != 38831) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match_blocking() != 30903) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc_blocking() != 4445) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -460,6 +499,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield_blocking() != 5050) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_tax_payment_blocking() != 580) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_blocking() != 29017) {
@@ -598,6 +640,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_deadline_blocking() != 1012) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_drop_unsent_blocking() != 51457) {
@@ -1896,6 +1941,12 @@ std::shared_ptr<Prepared> Admin::admin_ua_renounce_role_blocking(const UaRenounc
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaRenounceRole::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+std::shared_ptr<Prepared> Admin::admin_ua_retire_conf_tax_class_blocking(const UaRetireConfTaxClass &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_retire_conf_tax_class_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaRetireConfTaxClass::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::shared_ptr<Prepared> Admin::admin_ua_revoke_approval_blocking(const UaRevokeApproval &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_admin_admin_ua_revoke_approval_blocking,
@@ -1949,6 +2000,30 @@ std::shared_ptr<Prepared> Admin::admin_ua_set_compliance_blocking(const UaSetCom
         uniffi_scaas_sdk_fn_method_admin_admin_ua_set_compliance_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetCompliance::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::admin_ua_set_conf_fee_floors_blocking(const UaSetConfFeeFloors &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_fee_floors_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetConfFeeFloors::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::admin_ua_set_conf_min_amt_blocking(const UaSetConfMinAmt &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_min_amt_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetConfMinAmt::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::admin_ua_set_conf_tax_account_blocking(const UaSetConfTaxAccount &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_tax_account_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetConfTaxAccount::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::admin_ua_set_conf_tax_class_blocking(const UaSetConfTaxClass &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_set_conf_tax_class_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetConfTaxClass::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::shared_ptr<Prepared> Admin::admin_ua_set_denied_blocking(const UaSetDenied &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
@@ -2009,6 +2084,12 @@ std::shared_ptr<Prepared> Admin::admin_ua_set_proof_store_blocking(const UaSetPr
         uniffi_scaas_sdk_fn_method_admin_admin_ua_set_proof_store_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetProofStore::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::admin_ua_set_tax_account_of_blocking(const UaSetTaxAccountOf &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_admin_ua_set_tax_account_of_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUaSetTaxAccountOf::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::shared_ptr<Prepared> Admin::admin_ua_set_tax_rate_blocking(const UaSetTaxRate &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
@@ -2075,6 +2156,12 @@ std::vector<DelaySentence> Admin::governance_delay_blocking(const std::string &c
         uniffi_scaas_sdk_fn_method_admin_governance_delay_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterUInt16::lower(bit), uniffi::FfiConverterOptionalHolderKind::lower(holder), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::vector<std::string> Admin::power_sentences_blocking(uint16_t bit, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterSequenceString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_power_sentences_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterUInt16::lower(bit), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::string Admin::sign_pqz_auditor_consent_blocking(const AuditorConsent &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterString::lift(uniffi::rust_call(
@@ -2196,6 +2283,42 @@ PqzBalance Confidential::pqz_balance_blocking(const PqzBalanceRequest &r, std::s
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzBalanceRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+InvoiceOffer Confidential::pqz_invoice_offer_blocking(const std::string &chain, const std::string &buyer, const TaxInvoice &invoice, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeInvoiceOffer::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(buyer), uniffi::FfiConverterTypeTaxInvoice::lower(invoice), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+void Confidential::pqz_tax_confirm_blocking(const std::string &payment, const std::string &confirm, std::shared_ptr<CancelToken> cancel) {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(payment), uniffi::FfiConverterString::lower(confirm), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
+}
+std::optional<TaxFit> Confidential::pqz_tax_fit_blocking(const PqzTaxPayment &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalTypeTaxFit::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzTaxPayment::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::vector<TaxReceived> Confidential::pqz_tax_received_blocking(const PqzTaxReceivedRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterSequenceTypeTaxReceived::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzTaxReceivedRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzTaxReread Confidential::pqz_tax_reread_blocking(const std::string &payment, std::optional<std::string> fee_payee, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzTaxReread::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(payment), uniffi::FfiConverterOptionalString::lower(fee_payee), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+TaxSellerMatch Confidential::pqz_tax_seller_match_blocking(const TaxReceived &received, const TaxInvoice &invoice, std::optional<TaxOpened> opened, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeTaxSellerMatch::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeTaxReceived::lower(received), uniffi::FfiConverterTypeTaxInvoice::lower(invoice), uniffi::FfiConverterOptionalTypeTaxOpened::lower(opened), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::shared_ptr<Prepared> Confidential::prepare_pqz_prepare_acc_blocking(const PqzAccountOp &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc_blocking,
@@ -2213,6 +2336,12 @@ std::shared_ptr<Prepared> Confidential::prepare_pqz_shield_blocking(const PqzShi
         uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_shield_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzShield::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::prepare_pqz_tax_payment_blocking(const PqzTaxPayment &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_tax_payment_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzTaxPayment::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::shared_ptr<Prepared> Confidential::prepare_pqz_transfer_blocking(const PqzTransfer &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
@@ -2624,6 +2753,12 @@ bool Op::bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &
         uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok,
         nullptr,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(key_data), uniffi::FfiConverterTypeBlsMultiPart::lower(part)));
+}
+std::optional<uint64_t> Op::deadline_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalUInt64::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_deadline_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 void Op::drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
     uniffi::rust_call(
@@ -4388,6 +4523,70 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
         this->instance
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -9244,7 +9443,8 @@ Limits FfiConverterTypeLimits::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterUInt32::read(stream),
         FfiConverterUInt64::read(stream),
-        FfiConverterSequenceTypeNativeCap::read(stream)
+        FfiConverterSequenceTypeNativeCap::read(stream),
+        FfiConverterUInt64::read(stream)
     };
 }
 
@@ -9260,6 +9460,7 @@ void FfiConverterTypeLimits::write(RustStream &stream, const Limits &val) {
     FfiConverterUInt32::write(stream, val.event_queue);
     FfiConverterUInt64::write(stream, val.state_retention_secs);
     FfiConverterSequenceTypeNativeCap::write(stream, val.max_native_cost);
+    FfiConverterUInt64::write(stream, val.verdict_margin_secs);
 }
 
 uint64_t FfiConverterTypeLimits::allocation_size(const Limits &val) {
@@ -9275,7 +9476,8 @@ uint64_t FfiConverterTypeLimits::allocation_size(const Limits &val) {
         FfiConverterUInt64::allocation_size(val.max_valid_secs) +
         FfiConverterUInt32::allocation_size(val.event_queue) +
         FfiConverterUInt64::allocation_size(val.state_retention_secs) +
-        FfiConverterSequenceTypeNativeCap::allocation_size(val.max_native_cost);
+        FfiConverterSequenceTypeNativeCap::allocation_size(val.max_native_cost) +
+        FfiConverterUInt64::allocation_size(val.verdict_margin_secs);
     
 }
 
@@ -11005,6 +11207,45 @@ uint64_t FfiConverterTypePqzBalanceRequest::allocation_size(const PqzBalanceRequ
 }
 
 
+PqzHiddenFee FfiConverterTypePqzHiddenFee::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzHiddenFee::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzHiddenFee::lower(const PqzHiddenFee &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzHiddenFee::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzHiddenFee FfiConverterTypePqzHiddenFee::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzHiddenFee::write(RustStream &stream, const PqzHiddenFee &val) {
+    FfiConverterString::write(stream, val.payee);
+    FfiConverterString::write(stream, val.amount);
+}
+
+uint64_t FfiConverterTypePqzHiddenFee::allocation_size(const PqzHiddenFee &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.payee) +
+        FfiConverterString::allocation_size(val.amount);
+    
+}
+
+
 PqzLeg FfiConverterTypePqzLeg::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePqzLeg::read(stream);
@@ -11094,6 +11335,255 @@ uint64_t FfiConverterTypePqzShield::allocation_size(const PqzShield &val) {
         FfiConverterString::allocation_size(val.to_ua) +
         FfiConverterString::allocation_size(val.amount) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+PqzTaxChange FfiConverterTypePqzTaxChange::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzTaxChange::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzTaxChange::lower(const PqzTaxChange &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzTaxChange::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxChange FfiConverterTypePqzTaxChange::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzTaxChange::write(RustStream &stream, const PqzTaxChange &val) {
+    FfiConverterString::write(stream, val.item);
+    FfiConverterString::write(stream, val.was);
+    FfiConverterString::write(stream, val.now);
+}
+
+uint64_t FfiConverterTypePqzTaxChange::allocation_size(const PqzTaxChange &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.item) +
+        FfiConverterString::allocation_size(val.was) +
+        FfiConverterString::allocation_size(val.now);
+    
+}
+
+
+PqzTaxPayment FfiConverterTypePqzTaxPayment::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzTaxPayment::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzTaxPayment::lower(const PqzTaxPayment &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzTaxPayment::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxPayment FfiConverterTypePqzTaxPayment::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzTaxPay::read(stream),
+        FfiConverterOptionalTypePqzHiddenFee::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterTypePqzTaxReference::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterTypeEnvelope::read(stream),
+        FfiConverterSequenceString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzTaxPayment::write(RustStream &stream, const PqzTaxPayment &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterUInt64::write(stream, val.key_version);
+    FfiConverterString::write(stream, val.payment);
+    FfiConverterPqzTaxPay::write(stream, val.pay);
+    FfiConverterOptionalTypePqzHiddenFee::write(stream, val.hidden_fee);
+    FfiConverterBool::write(stream, val.audited);
+    FfiConverterTypePqzTaxReference::write(stream, val.reference);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+    FfiConverterSequenceString::write(stream, val.read_with);
+    FfiConverterBool::write(stream, val.read_agreed);
+    FfiConverterBool::write(stream, val.paid_confirmed);
+}
+
+uint64_t FfiConverterTypePqzTaxPayment::allocation_size(const PqzTaxPayment &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterUInt64::allocation_size(val.key_version) +
+        FfiConverterString::allocation_size(val.payment) +
+        FfiConverterPqzTaxPay::allocation_size(val.pay) +
+        FfiConverterOptionalTypePqzHiddenFee::allocation_size(val.hidden_fee) +
+        FfiConverterBool::allocation_size(val.audited) +
+        FfiConverterTypePqzTaxReference::allocation_size(val.reference) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope) +
+        FfiConverterSequenceString::allocation_size(val.read_with) +
+        FfiConverterBool::allocation_size(val.read_agreed) +
+        FfiConverterBool::allocation_size(val.paid_confirmed);
+    
+}
+
+
+PqzTaxReceivedRequest FfiConverterTypePqzTaxReceivedRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzTaxReceivedRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzTaxReceivedRequest::lower(const PqzTaxReceivedRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzTaxReceivedRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxReceivedRequest FfiConverterTypePqzTaxReceivedRequest::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzTaxReceivedRequest::write(RustStream &stream, const PqzTaxReceivedRequest &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterUInt64::write(stream, val.from_block);
+    FfiConverterOptionalUInt64::write(stream, val.to_block);
+}
+
+uint64_t FfiConverterTypePqzTaxReceivedRequest::allocation_size(const PqzTaxReceivedRequest &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterUInt64::allocation_size(val.from_block) +
+        FfiConverterOptionalUInt64::allocation_size(val.to_block);
+    
+}
+
+
+PqzTaxReference FfiConverterTypePqzTaxReference::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzTaxReference::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzTaxReference::lower(const PqzTaxReference &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzTaxReference::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxReference FfiConverterTypePqzTaxReference::read(RustStream &stream) {
+    return {
+        FfiConverterOptionalString::read(stream),
+        FfiConverterPqzTaxSeal::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzTaxReference::write(RustStream &stream, const PqzTaxReference &val) {
+    FfiConverterOptionalString::write(stream, val.pay_no);
+    FfiConverterPqzTaxSeal::write(stream, val.seal);
+    FfiConverterBool::write(stream, val.without);
+}
+
+uint64_t FfiConverterTypePqzTaxReference::allocation_size(const PqzTaxReference &val) {
+    
+    return 
+        FfiConverterOptionalString::allocation_size(val.pay_no) +
+        FfiConverterPqzTaxSeal::allocation_size(val.seal) +
+        FfiConverterBool::allocation_size(val.without);
+    
+}
+
+
+PqzTaxReread FfiConverterTypePqzTaxReread::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzTaxReread::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzTaxReread::lower(const PqzTaxReread &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzTaxReread::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxReread FfiConverterTypePqzTaxReread::read(RustStream &stream) {
+    return {
+        FfiConverterSequenceTypePqzTaxChange::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzTaxReread::write(RustStream &stream, const PqzTaxReread &val) {
+    FfiConverterSequenceTypePqzTaxChange::write(stream, val.changes);
+    FfiConverterString::write(stream, val.confirm);
+}
+
+uint64_t FfiConverterTypePqzTaxReread::allocation_size(const PqzTaxReread &val) {
+    
+    return 
+        FfiConverterSequenceTypePqzTaxChange::allocation_size(val.changes) +
+        FfiConverterString::allocation_size(val.confirm);
     
 }
 
@@ -13169,6 +13659,7 @@ TaxClassView FfiConverterTypeTaxClassView::read(RustStream &stream) {
     return {
         FfiConverterUInt8::read(stream),
         FfiConverterBool::read(stream),
+        FfiConverterOptionalUInt8::read(stream),
         FfiConverterUInt32::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterUInt32::read(stream),
@@ -13179,6 +13670,7 @@ TaxClassView FfiConverterTypeTaxClassView::read(RustStream &stream) {
 void FfiConverterTypeTaxClassView::write(RustStream &stream, const TaxClassView &val) {
     FfiConverterUInt8::write(stream, val.id);
     FfiConverterBool::write(stream, val.retired);
+    FfiConverterOptionalUInt8::write(stream, val.mode);
     FfiConverterUInt32::write(stream, val.rate_min_ppm);
     FfiConverterUInt64::write(stream, val.floor);
     FfiConverterUInt32::write(stream, val.rate_max_ppm);
@@ -13190,6 +13682,7 @@ uint64_t FfiConverterTypeTaxClassView::allocation_size(const TaxClassView &val) 
     return 
         FfiConverterUInt8::allocation_size(val.id) +
         FfiConverterBool::allocation_size(val.retired) +
+        FfiConverterOptionalUInt8::allocation_size(val.mode) +
         FfiConverterUInt32::allocation_size(val.rate_min_ppm) +
         FfiConverterUInt64::allocation_size(val.floor) +
         FfiConverterUInt32::allocation_size(val.rate_max_ppm) +
@@ -13305,6 +13798,177 @@ uint64_t FfiConverterTypeTaxInvoice::allocation_size(const TaxInvoice &val) {
         FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference) +
         FfiConverterOptionalUInt64::allocation_size(val.valid_until) +
         FfiConverterInvoiceSignature::allocation_size(val.signature);
+    
+}
+
+
+TaxOpened FfiConverterTypeTaxOpened::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeTaxOpened::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeTaxOpened::lower(const TaxOpened &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeTaxOpened::write(stream, val);
+
+    return std::move(buf);
+}
+
+TaxOpened FfiConverterTypeTaxOpened::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeTaxOpened::write(RustStream &stream, const TaxOpened &val) {
+    FfiConverterUInt64::write(stream, val.net);
+    FfiConverterOptionalUInt64::write(stream, val.tax);
+}
+
+uint64_t FfiConverterTypeTaxOpened::allocation_size(const TaxOpened &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.net) +
+        FfiConverterOptionalUInt64::allocation_size(val.tax);
+    
+}
+
+
+TaxReceived FfiConverterTypeTaxReceived::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeTaxReceived::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeTaxReceived::lower(const TaxReceived &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeTaxReceived::write(stream, val);
+
+    return std::move(buf);
+}
+
+TaxReceived FfiConverterTypeTaxReceived::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterOptionalTypeTaxClassView::read(stream),
+        FfiConverterOptionalTypeInvoiceReference::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeTaxReceived::write(RustStream &stream, const TaxReceived &val) {
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.from);
+    FfiConverterString::write(stream, val.payee);
+    FfiConverterString::write(stream, val.tax_account);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterUInt8::write(stream, val.tax_class);
+    FfiConverterOptionalTypeTaxClassView::write(stream, val.terms);
+    FfiConverterOptionalTypeInvoiceReference::write(stream, val.reference);
+    FfiConverterString::write(stream, val.shield_scale);
+}
+
+uint64_t FfiConverterTypeTaxReceived::allocation_size(const TaxReceived &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.from) +
+        FfiConverterString::allocation_size(val.payee) +
+        FfiConverterString::allocation_size(val.tax_account) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterUInt8::allocation_size(val.tax_class) +
+        FfiConverterOptionalTypeTaxClassView::allocation_size(val.terms) +
+        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference) +
+        FfiConverterString::allocation_size(val.shield_scale);
+    
+}
+
+
+TaxSellerMatch FfiConverterTypeTaxSellerMatch::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeTaxSellerMatch::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeTaxSellerMatch::lower(const TaxSellerMatch &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeTaxSellerMatch::write(stream, val);
+
+    return std::move(buf);
+}
+
+TaxSellerMatch FfiConverterTypeTaxSellerMatch::read(RustStream &stream) {
+    return {
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceTaxDifference::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterOptionalTypeTaxClassView::read(stream),
+        FfiConverterTaxKnown::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeTaxSellerMatch::write(RustStream &stream, const TaxSellerMatch &val) {
+    FfiConverterBool::write(stream, val.paid);
+    FfiConverterSequenceTaxDifference::write(stream, val.differences);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterOptionalString::write(stream, val.invoice_pay_id);
+    FfiConverterOptionalUInt64::write(stream, val.net);
+    FfiConverterOptionalUInt64::write(stream, val.invoice_net);
+    FfiConverterUInt8::write(stream, val.tax_class);
+    FfiConverterOptionalTypeTaxClassView::write(stream, val.terms);
+    FfiConverterTaxKnown::write(stream, val.tax);
+    FfiConverterOptionalUInt64::write(stream, val.invoice_tax);
+}
+
+uint64_t FfiConverterTypeTaxSellerMatch::allocation_size(const TaxSellerMatch &val) {
+    
+    return 
+        FfiConverterBool::allocation_size(val.paid) +
+        FfiConverterSequenceTaxDifference::allocation_size(val.differences) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterOptionalString::allocation_size(val.invoice_pay_id) +
+        FfiConverterOptionalUInt64::allocation_size(val.net) +
+        FfiConverterOptionalUInt64::allocation_size(val.invoice_net) +
+        FfiConverterUInt8::allocation_size(val.tax_class) +
+        FfiConverterOptionalTypeTaxClassView::allocation_size(val.terms) +
+        FfiConverterTaxKnown::allocation_size(val.tax) +
+        FfiConverterOptionalUInt64::allocation_size(val.invoice_tax);
     
 }
 
@@ -15808,6 +16472,60 @@ uint64_t FfiConverterTypeUaRenounceRole::allocation_size(const UaRenounceRole &v
 }
 
 
+UaRetireConfTaxClass FfiConverterTypeUaRetireConfTaxClass::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaRetireConfTaxClass::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaRetireConfTaxClass::lower(const UaRetireConfTaxClass &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaRetireConfTaxClass::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaRetireConfTaxClass FfiConverterTypeUaRetireConfTaxClass::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaRetireConfTaxClass::write(RustStream &stream, const UaRetireConfTaxClass &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.tax_class);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaRetireConfTaxClass::allocation_size(const UaRetireConfTaxClass &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.tax_class) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
 UaRevokeApproval FfiConverterTypeUaRevokeApproval::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypeUaRevokeApproval::read(stream);
@@ -16321,6 +17039,240 @@ uint64_t FfiConverterTypeUaSetCompliance::allocation_size(const UaSetCompliance 
         FfiConverterSequenceString::allocation_size(val.accounts) +
         FfiConverterSequenceString::allocation_size(val.flags) +
         FfiConverterSequenceString::allocation_size(val.until) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UaSetConfFeeFloors FfiConverterTypeUaSetConfFeeFloors::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaSetConfFeeFloors::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaSetConfFeeFloors::lower(const UaSetConfFeeFloors &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaSetConfFeeFloors::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaSetConfFeeFloors FfiConverterTypeUaSetConfFeeFloors::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaSetConfFeeFloors::write(RustStream &stream, const UaSetConfFeeFloors &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.fee_rate_ppm);
+    FfiConverterString::write(stream, val.fee_floor);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaSetConfFeeFloors::allocation_size(const UaSetConfFeeFloors &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.fee_rate_ppm) +
+        FfiConverterString::allocation_size(val.fee_floor) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UaSetConfMinAmt FfiConverterTypeUaSetConfMinAmt::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaSetConfMinAmt::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaSetConfMinAmt::lower(const UaSetConfMinAmt &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaSetConfMinAmt::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaSetConfMinAmt FfiConverterTypeUaSetConfMinAmt::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaSetConfMinAmt::write(RustStream &stream, const UaSetConfMinAmt &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.min_amt);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaSetConfMinAmt::allocation_size(const UaSetConfMinAmt &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.min_amt) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UaSetConfTaxAccount FfiConverterTypeUaSetConfTaxAccount::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaSetConfTaxAccount::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaSetConfTaxAccount::lower(const UaSetConfTaxAccount &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaSetConfTaxAccount::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaSetConfTaxAccount FfiConverterTypeUaSetConfTaxAccount::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaSetConfTaxAccount::write(RustStream &stream, const UaSetConfTaxAccount &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.account);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaSetConfTaxAccount::allocation_size(const UaSetConfTaxAccount &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.account) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UaSetConfTaxClass FfiConverterTypeUaSetConfTaxClass::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaSetConfTaxClass::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaSetConfTaxClass::lower(const UaSetConfTaxClass &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaSetConfTaxClass::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaSetConfTaxClass FfiConverterTypeUaSetConfTaxClass::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaSetConfTaxClass::write(RustStream &stream, const UaSetConfTaxClass &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.tax_class);
+    FfiConverterString::write(stream, val.tax_mode);
+    FfiConverterString::write(stream, val.rate_min_ppm);
+    FfiConverterString::write(stream, val.rate_max_ppm);
+    FfiConverterBool::write(stream, val.capped);
+    FfiConverterString::write(stream, val.floor);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaSetConfTaxClass::allocation_size(const UaSetConfTaxClass &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.tax_class) +
+        FfiConverterString::allocation_size(val.tax_mode) +
+        FfiConverterString::allocation_size(val.rate_min_ppm) +
+        FfiConverterString::allocation_size(val.rate_max_ppm) +
+        FfiConverterBool::allocation_size(val.capped) +
+        FfiConverterString::allocation_size(val.floor) +
         FfiConverterOptionalString::allocation_size(val.chain_uid) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
@@ -16942,6 +17894,63 @@ uint64_t FfiConverterTypeUaSetProofStore::allocation_size(const UaSetProofStore 
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterString::allocation_size(val.target) +
         FfiConverterString::allocation_size(val.next) +
+        FfiConverterOptionalString::allocation_size(val.chain_uid) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UaSetTaxAccountOf FfiConverterTypeUaSetTaxAccountOf::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUaSetTaxAccountOf::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUaSetTaxAccountOf::lower(const UaSetTaxAccountOf &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUaSetTaxAccountOf::write(stream, val);
+
+    return std::move(buf);
+}
+
+UaSetTaxAccountOf FfiConverterTypeUaSetTaxAccountOf::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypeUaSetTaxAccountOf::write(RustStream &stream, const UaSetTaxAccountOf &val) {
+    FfiConverterKeyRef::write(stream, val.signer);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterString::write(stream, val.target);
+    FfiConverterString::write(stream, val.seller);
+    FfiConverterString::write(stream, val.account);
+    FfiConverterOptionalString::write(stream, val.chain_uid);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypeUaSetTaxAccountOf::allocation_size(const UaSetTaxAccountOf &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.signer) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterString::allocation_size(val.target) +
+        FfiConverterString::allocation_size(val.seller) +
+        FfiConverterString::allocation_size(val.account) +
         FfiConverterOptionalString::allocation_size(val.chain_uid) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
     
@@ -22667,6 +23676,163 @@ uint64_t FfiConverterPolicy::allocation_size(const Policy &) {
 }
 
 
+PqzTaxPay FfiConverterPqzTaxPay::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzTaxPay::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzTaxPay::lower(const PqzTaxPay &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzTaxPay::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzTaxPay::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxPay FfiConverterPqzTaxPay::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzTaxPay::kAmounts {
+            .payee = FfiConverterString::read(stream),
+            .net = FfiConverterString::read(stream),
+            .tax = FfiConverterString::read(stream),
+            .class_ = FfiConverterUInt8::read(stream),
+        };
+        
+    case 2:
+        return PqzTaxPay::kInvoice {
+            .invoice = FfiConverterTypeTaxInvoice::read(stream),
+            .choice = FfiConverterTypeInvoiceChoice::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzTaxPay variant");
+    }
+}
+
+void FfiConverterPqzTaxPay::write(RustStream &stream, const PqzTaxPay &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzTaxPay::kAmounts>) {
+            FfiConverterString::write(stream, arg.payee);
+            FfiConverterString::write(stream, arg.net);
+            FfiConverterString::write(stream, arg.tax);
+            FfiConverterUInt8::write(stream, arg.class_);
+        }
+        else if constexpr (std::is_same_v<T, PqzTaxPay::kInvoice>) {
+            FfiConverterTypeTaxInvoice::write(stream, arg.invoice);
+            FfiConverterTypeInvoiceChoice::write(stream, arg.choice);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzTaxPay visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzTaxPay::allocation_size(const PqzTaxPay &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzTaxPay::kAmounts>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.payee);
+            size += FfiConverterString::allocation_size(arg.net);
+            size += FfiConverterString::allocation_size(arg.tax);
+            size += FfiConverterUInt8::allocation_size(arg.class_);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzTaxPay::kInvoice>) {
+            uint64_t size = 0;
+            size += FfiConverterTypeTaxInvoice::allocation_size(arg.invoice);
+            size += FfiConverterTypeInvoiceChoice::allocation_size(arg.choice);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzTaxPay visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzTaxSeal FfiConverterPqzTaxSeal::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzTaxSeal::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzTaxSeal::lower(const PqzTaxSeal &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzTaxSeal::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzTaxSeal::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzTaxSeal FfiConverterPqzTaxSeal::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzTaxSeal::kHandedOver;
+        
+    case 2:
+        return PqzTaxSeal::kPayee;
+        
+    case 3:
+        return PqzTaxSeal::kPayeeAndTaxAccount;
+        
+    default:
+        throw std::runtime_error("No matching PqzTaxSeal variant");
+    }
+}
+
+void FfiConverterPqzTaxSeal::write(RustStream &stream, const PqzTaxSeal &val) {
+    switch (val) {
+        
+    case PqzTaxSeal::kHandedOver:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzTaxSeal::kPayee:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzTaxSeal::kPayeeAndTaxAccount:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzTaxSeal variant");
+    }
+}
+
+uint64_t FfiConverterPqzTaxSeal::allocation_size(const PqzTaxSeal &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 Presence FfiConverterPresence::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterPresence::read(stream);
@@ -23339,246 +24505,282 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::PqzAuditorNative>(FfiConverterString::read(stream));
     
     case 67:
-        return std::make_shared<sdk_error::AuditorNotListed>(FfiConverterString::read(stream));
-    
-    case 68:
-        return std::make_shared<sdk_error::AuditorNotAssigned>(FfiConverterString::read(stream));
-    
-    case 69:
-        return std::make_shared<sdk_error::PaymentLanded>(FfiConverterString::read(stream));
-    
-    case 70:
         return std::make_shared<sdk_error::GasAboveBlockShare>(FfiConverterString::read(stream));
     
-    case 71:
+    case 68:
         return std::make_shared<sdk_error::ImportKindRefused>(FfiConverterString::read(stream));
     
-    case 72:
+    case 69:
         return std::make_shared<sdk_error::ImportNotPayee>(FfiConverterString::read(stream));
     
-    case 73:
+    case 70:
         return std::make_shared<sdk_error::ImportRelayerBound>(FfiConverterString::read(stream));
     
-    case 74:
+    case 71:
         return std::make_shared<sdk_error::ImportFeeRefused>(FfiConverterString::read(stream));
     
-    case 75:
+    case 72:
         return std::make_shared<sdk_error::ImportExpired>(FfiConverterString::read(stream));
     
-    case 76:
+    case 73:
         return std::make_shared<sdk_error::ImportConsumed>(FfiConverterString::read(stream));
     
-    case 77:
+    case 74:
         return std::make_shared<sdk_error::ImportedOpRefused>(FfiConverterString::read(stream));
     
-    case 78:
+    case 75:
         return std::make_shared<sdk_error::PayerUnavailable>(FfiConverterString::read(stream));
     
-    case 79:
+    case 76:
         return std::make_shared<sdk_error::PaymentRequired>(FfiConverterString::read(stream));
     
-    case 80:
+    case 77:
         return std::make_shared<sdk_error::UploadRejected>(FfiConverterString::read(stream));
     
-    case 81:
+    case 78:
         return std::make_shared<sdk_error::UploadUnsettled>(FfiConverterString::read(stream));
     
-    case 82:
+    case 79:
         return std::make_shared<sdk_error::ArweaveItem>(FfiConverterString::read(stream));
     
-    case 83:
+    case 80:
         return std::make_shared<sdk_error::FileTooLarge>(FfiConverterString::read(stream));
     
-    case 84:
+    case 81:
         return std::make_shared<sdk_error::FileHashMismatch>(FfiConverterString::read(stream));
     
-    case 85:
+    case 82:
         return std::make_shared<sdk_error::Cancelled>(FfiConverterString::read(stream));
     
-    case 86:
+    case 83:
         return std::make_shared<sdk_error::ProfileInUse>(FfiConverterString::read(stream));
     
-    case 87:
+    case 84:
         return std::make_shared<sdk_error::ProfileOpen>(FfiConverterString::read(stream));
     
-    case 88:
+    case 85:
         return std::make_shared<sdk_error::ProfileUnknown>(FfiConverterString::read(stream));
     
-    case 89:
+    case 86:
         return std::make_shared<sdk_error::ProfileNameTaken>(FfiConverterString::read(stream));
     
-    case 90:
+    case 87:
         return std::make_shared<sdk_error::ProfileNameInvalid>(FfiConverterString::read(stream));
     
-    case 91:
+    case 88:
         return std::make_shared<sdk_error::ProfileLimit>(FfiConverterString::read(stream));
     
-    case 92:
+    case 89:
         return std::make_shared<sdk_error::ProfileHiddenLimit>(FfiConverterString::read(stream));
     
-    case 93:
+    case 90:
         return std::make_shared<sdk_error::ProfilePartFull>(FfiConverterString::read(stream));
     
-    case 94:
+    case 91:
         return std::make_shared<sdk_error::ProfileRootUnsafe>(FfiConverterString::read(stream));
     
-    case 95:
+    case 92:
         return std::make_shared<sdk_error::ProfilePassphraseRequired>(FfiConverterString::read(stream));
     
-    case 96:
+    case 93:
         return std::make_shared<sdk_error::ProfilePassphraseWeak>(FfiConverterString::read(stream));
     
-    case 97:
+    case 94:
         return std::make_shared<sdk_error::ProfileFormat>(FfiConverterString::read(stream));
     
-    case 98:
+    case 95:
         return std::make_shared<sdk_error::ProfileVersion>(FfiConverterString::read(stream));
     
-    case 99:
+    case 96:
         return std::make_shared<sdk_error::ProfileKdfTooLarge>(FfiConverterString::read(stream));
     
-    case 100:
+    case 97:
         return std::make_shared<sdk_error::ProfileKdfOutOfMemory>(FfiConverterString::read(stream));
     
-    case 101:
+    case 98:
         return std::make_shared<sdk_error::ProfileSearchTooLarge>(FfiConverterString::read(stream));
     
-    case 102:
+    case 99:
         return std::make_shared<sdk_error::ProfileImportOpen>(FfiConverterString::read(stream));
     
-    case 103:
+    case 100:
         return std::make_shared<sdk_error::ProfileExportTooLarge>(FfiConverterString::read(stream));
     
-    case 104:
+    case 101:
         return std::make_shared<sdk_error::ProfileLocked>(FfiConverterString::read(stream));
     
-    case 105:
+    case 102:
         return std::make_shared<sdk_error::ProfileBusy>(FfiConverterString::read(stream));
     
-    case 106:
+    case 103:
         return std::make_shared<sdk_error::KeyLocked>(FfiConverterString::read(stream));
     
-    case 107:
+    case 104:
         return std::make_shared<sdk_error::ProfileRollback>(FfiConverterString::read(stream));
     
-    case 108:
+    case 105:
         return std::make_shared<sdk_error::ProfileDamaged>(FfiConverterString::read(stream));
     
-    case 109:
+    case 106:
         return std::make_shared<sdk_error::ProfileHiddenAmbiguous>(FfiConverterString::read(stream));
     
-    case 110:
+    case 107:
         return std::make_shared<sdk_error::CredentialMissing>(FfiConverterString::read(stream));
     
-    case 111:
+    case 108:
         return std::make_shared<sdk_error::CredentialFileReadable>(FfiConverterString::read(stream));
     
-    case 112:
+    case 109:
         return std::make_shared<sdk_error::UnderlyingFeeOnTop>(FfiConverterString::read(stream));
     
-    case 113:
+    case 110:
         return std::make_shared<sdk_error::PublicWrapsUnfinished>(FfiConverterString::read(stream));
     
-    case 114:
-        return std::make_shared<sdk_error::KemKeyNotOwn>(FfiConverterString::read(stream));
+    case 111:
+        return std::make_shared<sdk_error::LaneCommitted>(FfiConverterString::read(stream));
     
-    case 115:
-        return std::make_shared<sdk_error::KemVersionDedicated>(FfiConverterString::read(stream));
-    
-    case 116:
-        return std::make_shared<sdk_error::KemDedicationsUnconfirmed>(FfiConverterString::read(stream));
-    
-    case 117:
-        return std::make_shared<sdk_error::AnonRequestForeign>(FfiConverterString::read(stream));
-    
-    case 118:
-        return std::make_shared<sdk_error::AnonRequestNone>(FfiConverterString::read(stream));
-    
-    case 119:
-        return std::make_shared<sdk_error::AnonRequestUnverified>(FfiConverterString::read(stream));
-    
-    case 120:
-        return std::make_shared<sdk_error::KemHashMismatch>(FfiConverterString::read(stream));
-    
-    case 121:
-        return std::make_shared<sdk_error::HandoffMismatch>(FfiConverterString::read(stream));
-    
-    case 122:
-        return std::make_shared<sdk_error::AspListRefused>(FfiConverterString::read(stream));
-    
-    case 123:
-        return std::make_shared<sdk_error::OpeningRefused>(FfiConverterString::read(stream));
-    
-    case 124:
-        return std::make_shared<sdk_error::CustodyAttestationRefused>(FfiConverterString::read(stream));
-    
-    case 125:
-        return std::make_shared<sdk_error::AnonTierRefused>(FfiConverterString::read(stream));
-    
-    case 126:
-        return std::make_shared<sdk_error::RegistryReleaseUnsupported>(FfiConverterString::read(stream));
-    
-    case 127:
-        return std::make_shared<sdk_error::ViewKeyCheckUnconfirmed>(FfiConverterString::read(stream));
-    
-    case 128:
-        return std::make_shared<sdk_error::AnonRecipientKeyMismatch>(FfiConverterString::read(stream));
-    
-    case 129:
-        return std::make_shared<sdk_error::NoFreeRelayer>(FfiConverterString::read(stream));
-    
-    case 130:
+    case 112:
         return std::make_shared<sdk_error::QrMalformed>(FfiConverterString::read(stream));
     
-    case 131:
+    case 113:
         return std::make_shared<sdk_error::QrSignatureInvalid>(FfiConverterString::read(stream));
     
-    case 132:
+    case 114:
         return std::make_shared<sdk_error::QrExpired>(FfiConverterString::read(stream));
     
-    case 133:
+    case 115:
         return std::make_shared<sdk_error::QrPayerMismatch>(FfiConverterString::read(stream));
     
-    case 134:
+    case 116:
         return std::make_shared<sdk_error::QrTokenNotAllowed>(FfiConverterString::read(stream));
     
-    case 135:
+    case 117:
         return std::make_shared<sdk_error::QrFieldUnknown>(FfiConverterString::read(stream));
     
-    case 136:
+    case 118:
         return std::make_shared<sdk_error::QrAmountNotAllowed>(FfiConverterString::read(stream));
     
-    case 137:
+    case 119:
         return std::make_shared<sdk_error::QrAmountNotScaled>(FfiConverterString::read(stream));
     
-    case 138:
+    case 120:
         return std::make_shared<sdk_error::InvoiceUnsigned>(FfiConverterString::read(stream));
     
-    case 139:
+    case 121:
+        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+    
+    case 122:
         return std::make_shared<sdk_error::TaxReadUnconfirmed>(FfiConverterString::read(stream));
     
+    case 123:
+        return std::make_shared<sdk_error::PoolSpendEventUnknown>(FfiConverterString::read(stream));
+    
+    case 124:
+        return std::make_shared<sdk_error::AnonDepositUnavailable>(FfiConverterString::read(stream));
+    
+    case 125:
+        return std::make_shared<sdk_error::AnonPayeeDepositUnfit>(FfiConverterString::read(stream));
+    
+    case 126:
+        return std::make_shared<sdk_error::AnonBlockTooSmall>(FfiConverterString::read(stream));
+    
+    case 127:
+        return std::make_shared<sdk_error::AnonContinuationUnfit>(FfiConverterString::read(stream));
+    
+    case 128:
+        return std::make_shared<sdk_error::AnonExitUnfit>(FfiConverterString::read(stream));
+    
+    case 129:
+        return std::make_shared<sdk_error::NoFittingPath>(FfiConverterString::read(stream));
+    
+    case 130:
+        return std::make_shared<sdk_error::RecipientUnverified>(FfiConverterString::read(stream));
+    
+    case 131:
+        return std::make_shared<sdk_error::ProofNotValid>(FfiConverterString::read(stream));
+    
+    case 132:
+        return std::make_shared<sdk_error::HandoffMismatch>(FfiConverterString::read(stream));
+    
+    case 133:
+        return std::make_shared<sdk_error::AuditorNotListed>(FfiConverterString::read(stream));
+    
+    case 134:
+        return std::make_shared<sdk_error::AuditorNotAssigned>(FfiConverterString::read(stream));
+    
+    case 135:
+        return std::make_shared<sdk_error::PaymentLanded>(FfiConverterString::read(stream));
+    
+    case 136:
+        return std::make_shared<sdk_error::KemKeyNotOwn>(FfiConverterString::read(stream));
+    
+    case 137:
+        return std::make_shared<sdk_error::KemVersionDedicated>(FfiConverterString::read(stream));
+    
+    case 138:
+        return std::make_shared<sdk_error::KemDedicationsUnconfirmed>(FfiConverterString::read(stream));
+    
+    case 139:
+        return std::make_shared<sdk_error::AnonRequestForeign>(FfiConverterString::read(stream));
+    
     case 140:
-        return std::make_shared<sdk_error::TaxRefusalStands>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonRequestNone>(FfiConverterString::read(stream));
     
     case 141:
-        return std::make_shared<sdk_error::RollOverNeeded>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonRequestUnverified>(FfiConverterString::read(stream));
     
     case 142:
-        return std::make_shared<sdk_error::PoolReleaseUnsupported>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::KemHashMismatch>(FfiConverterString::read(stream));
     
     case 143:
-        return std::make_shared<sdk_error::PoolIndexRefused>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AspListRefused>(FfiConverterString::read(stream));
     
     case 144:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::OpeningRefused>(FfiConverterString::read(stream));
     
     case 145:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::CustodyAttestationRefused>(FfiConverterString::read(stream));
     
     case 146:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::AnonTierRefused>(FfiConverterString::read(stream));
     
     case 147:
+        return std::make_shared<sdk_error::RegistryReleaseUnsupported>(FfiConverterString::read(stream));
+    
+    case 148:
+        return std::make_shared<sdk_error::ViewKeyCheckUnconfirmed>(FfiConverterString::read(stream));
+    
+    case 149:
+        return std::make_shared<sdk_error::AnonRecipientKeyMismatch>(FfiConverterString::read(stream));
+    
+    case 150:
+        return std::make_shared<sdk_error::NoFreeRelayer>(FfiConverterString::read(stream));
+    
+    case 151:
+        return std::make_shared<sdk_error::TaxRefusalStands>(FfiConverterString::read(stream));
+    
+    case 152:
+        return std::make_shared<sdk_error::RollOverNeeded>(FfiConverterString::read(stream));
+    
+    case 153:
+        return std::make_shared<sdk_error::PoolReleaseUnsupported>(FfiConverterString::read(stream));
+    
+    case 154:
+        return std::make_shared<sdk_error::PoolIndexRefused>(FfiConverterString::read(stream));
+    
+    case 155:
+        return std::make_shared<sdk_error::PaymentNonceSpent>(FfiConverterString::read(stream));
+    
+    case 156:
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+    
+    case 157:
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+    
+    case 158:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 159:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:
@@ -24492,6 +25694,90 @@ uint64_t FfiConverterTaxChoice::allocation_size(const TaxChoice &val) {
 }
 
 
+TaxDifference FfiConverterTaxDifference::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTaxDifference::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTaxDifference::lower(const TaxDifference &val) {
+    auto buf = rustbuffer_alloc(FfiConverterTaxDifference::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTaxDifference::write(stream, val);
+
+    return std::move(buf);
+}
+
+TaxDifference FfiConverterTaxDifference::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return TaxDifference::kReference;
+        
+    case 2:
+        return TaxDifference::kAmount;
+        
+    case 3:
+        return TaxDifference::kAmountNotOpened;
+        
+    case 4:
+        return TaxDifference::kClass;
+        
+    case 5:
+        return TaxDifference::kTermsNotRead;
+        
+    case 6:
+        return TaxDifference::kTax;
+        
+    default:
+        throw std::runtime_error("No matching TaxDifference variant");
+    }
+}
+
+void FfiConverterTaxDifference::write(RustStream &stream, const TaxDifference &val) {
+    switch (val) {
+        
+    case TaxDifference::kReference:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case TaxDifference::kAmount:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case TaxDifference::kAmountNotOpened:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case TaxDifference::kClass:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    case TaxDifference::kTermsNotRead:
+        stream << static_cast<int32_t>(5);
+        break;
+        
+    case TaxDifference::kTax:
+        stream << static_cast<int32_t>(6);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching TaxDifference variant");
+    }
+}
+
+uint64_t FfiConverterTaxDifference::allocation_size(const TaxDifference &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 TaxFitOffer FfiConverterTaxFitOffer::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTaxFitOffer::read(stream);
@@ -24552,6 +25838,114 @@ void FfiConverterTaxFitOffer::write(RustStream &stream, const TaxFitOffer &val) 
 
 uint64_t FfiConverterTaxFitOffer::allocation_size(const TaxFitOffer &) {
     return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+TaxKnown FfiConverterTaxKnown::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTaxKnown::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTaxKnown::lower(const TaxKnown &val) {
+    auto buf = rustbuffer_alloc(FfiConverterTaxKnown::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTaxKnown::write(stream, val);
+
+    return std::move(buf);
+}
+
+TaxKnown FfiConverterTaxKnown::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return TaxKnown::kExact {
+            .tax = FfiConverterUInt64::read(stream),
+        };
+        
+    case 2:
+        return TaxKnown::kOpened {
+            .tax = FfiConverterUInt64::read(stream),
+        };
+        
+    case 3:
+        return TaxKnown::kBound {
+            .least = FfiConverterUInt64::read(stream),
+            .most = FfiConverterUInt64::read(stream),
+        };
+        
+    case 4:
+        return TaxKnown::kUnknown {
+        };
+        
+    default:
+        throw std::runtime_error("No matching TaxKnown variant");
+    }
+}
+
+void FfiConverterTaxKnown::write(RustStream &stream, const TaxKnown &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, TaxKnown::kExact>) {
+            FfiConverterUInt64::write(stream, arg.tax);
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kOpened>) {
+            FfiConverterUInt64::write(stream, arg.tax);
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kBound>) {
+            FfiConverterUInt64::write(stream, arg.least);
+            FfiConverterUInt64::write(stream, arg.most);
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kUnknown>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive TaxKnown visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterTaxKnown::allocation_size(const TaxKnown &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, TaxKnown::kExact>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.tax);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kOpened>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.tax);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kBound>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.least);
+            size += FfiConverterUInt64::allocation_size(arg.most);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, TaxKnown::kUnknown>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive TaxKnown visitor");
+        }
+    }, val.variant);
+
+    return size;
 }
 
 
@@ -26192,6 +27586,53 @@ uint64_t FfiConverterOptionalTypeMigratedSeeds::allocation_size(const std::optio
     return ret;
 }
 
+std::optional<PqzHiddenFee> FfiConverterOptionalTypePqzHiddenFee::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzHiddenFee::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzHiddenFee::lower(const std::optional<PqzHiddenFee>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzHiddenFee::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzHiddenFee::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzHiddenFee> FfiConverterOptionalTypePqzHiddenFee::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzHiddenFee::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzHiddenFee::write(RustStream &stream, const std::optional<PqzHiddenFee>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzHiddenFee::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzHiddenFee::allocation_size(const std::optional<PqzHiddenFee> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzHiddenFee::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<RegistrationGas> FfiConverterOptionalTypeRegistrationGas::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalTypeRegistrationGas::read(stream);
@@ -26328,6 +27769,147 @@ uint64_t FfiConverterOptionalTypeSubmitQuote::allocation_size(const std::optiona
 
     if (val) {
         ret += FfiConverterTypeSubmitQuote::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<TaxClassView> FfiConverterOptionalTypeTaxClassView::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeTaxClassView::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeTaxClassView::lower(const std::optional<TaxClassView>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeTaxClassView::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeTaxClassView::write(stream, val);
+
+    return buf;
+}
+
+std::optional<TaxClassView> FfiConverterOptionalTypeTaxClassView::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeTaxClassView::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeTaxClassView::write(RustStream &stream, const std::optional<TaxClassView>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeTaxClassView::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeTaxClassView::allocation_size(const std::optional<TaxClassView> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeTaxClassView::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<TaxFit> FfiConverterOptionalTypeTaxFit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeTaxFit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeTaxFit::lower(const std::optional<TaxFit>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeTaxFit::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeTaxFit::write(stream, val);
+
+    return buf;
+}
+
+std::optional<TaxFit> FfiConverterOptionalTypeTaxFit::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeTaxFit::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeTaxFit::write(RustStream &stream, const std::optional<TaxFit>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeTaxFit::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeTaxFit::allocation_size(const std::optional<TaxFit> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeTaxFit::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<TaxOpened> FfiConverterOptionalTypeTaxOpened::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeTaxOpened::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeTaxOpened::lower(const std::optional<TaxOpened>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeTaxOpened::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeTaxOpened::write(stream, val);
+
+    return buf;
+}
+
+std::optional<TaxOpened> FfiConverterOptionalTypeTaxOpened::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeTaxOpened::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeTaxOpened::write(RustStream &stream, const std::optional<TaxOpened>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeTaxOpened::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeTaxOpened::allocation_size(const std::optional<TaxOpened> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeTaxOpened::allocation_size(val.value());
     }
 
     return ret;
@@ -28420,6 +30002,57 @@ uint64_t FfiConverterSequenceTypePqzLeg::allocation_size(const std::vector<PqzLe
 }
 
 
+std::vector<PqzTaxChange> FfiConverterSequenceTypePqzTaxChange::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzTaxChange::lower(const std::vector<PqzTaxChange> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzTaxChange> FfiConverterSequenceTypePqzTaxChange::read(RustStream &stream) {
+    std::vector<PqzTaxChange> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzTaxChange::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzTaxChange::write(RustStream &stream, const std::vector<PqzTaxChange> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzTaxChange::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzTaxChange::allocation_size(const std::vector<PqzTaxChange> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzTaxChange::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
 std::vector<PublicWrapFacts> FfiConverterSequenceTypePublicWrapFacts::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = read(stream);
@@ -28720,6 +30353,57 @@ uint64_t FfiConverterSequenceTypeTaxClassView::allocation_size(const std::vector
 
     for (const auto &elem : val) {
         size += FfiConverterTypeTaxClassView::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<TaxReceived> FfiConverterSequenceTypeTaxReceived::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypeTaxReceived::lower(const std::vector<TaxReceived> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<TaxReceived> FfiConverterSequenceTypeTaxReceived::read(RustStream &stream) {
+    std::vector<TaxReceived> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypeTaxReceived::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypeTaxReceived::write(RustStream &stream, const std::vector<TaxReceived> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypeTaxReceived::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypeTaxReceived::allocation_size(const std::vector<TaxReceived> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypeTaxReceived::allocation_size(elem);
     }
 
     return size;
@@ -29281,6 +30965,57 @@ uint64_t FfiConverterSequencePublicWrapWarning::allocation_size(const std::vecto
 
     for (const auto &elem : val) {
         size += FfiConverterPublicWrapWarning::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<TaxDifference> FfiConverterSequenceTaxDifference::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTaxDifference::lower(const std::vector<TaxDifference> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<TaxDifference> FfiConverterSequenceTaxDifference::read(RustStream &stream) {
+    std::vector<TaxDifference> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTaxDifference::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTaxDifference::write(RustStream &stream, const std::vector<TaxDifference> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTaxDifference::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTaxDifference::allocation_size(const std::vector<TaxDifference> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTaxDifference::allocation_size(elem);
     }
 
     return size;

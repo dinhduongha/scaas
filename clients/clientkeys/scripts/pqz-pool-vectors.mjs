@@ -79,6 +79,7 @@ import {
   pqzVerifyRequestAbi,
   pqzRequestRowAbi,
   pqzDirectCalldata,
+  pqzPoolIntentId,
   pqzVerifyRequestDigest,
   PQZ_VERIFY_ENTRIES,
   PQZ_WIRE_STRUCTS,
@@ -2126,7 +2127,15 @@ function verifyRows(set) {
       const op = { ...request.op };
       if ("binding" in op) op.binding = hex(fill(32, 0));
       const call = pqzDirectCalldata({ ...request, op }, verdict);
-      return { name, selector: hex(call.slice(0, 4)), callBytes: call.length, callKeccak256: hex(keccak_256(call)) };
+      const row = {
+        name,
+        selector: hex(call.slice(0, 4)),
+        callBytes: call.length,
+        callKeccak256: hex(keccak_256(call)),
+      };
+      // PQP-0129: the job's id of an entry nobody signs
+      if ("requestSig" in request) Object.assign(row, { chainUid, intentId: pqzPoolIntentId(chainUid, request) });
+      return row;
     });
   // a store's row (VS-0032) of an operation in the signed form, and of a step 2, which has none
   const store = ["mtxPoolDepositHidden", "mtxPoolDepositComplete"].map((name) => {

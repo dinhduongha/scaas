@@ -17,8 +17,6 @@ use alloy::primitives::Address;
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
 use serde_json::{json, Map, Value};
 
-type W = [u8; 32];
-
 /// Op 8, step 2's relation.
 const NOTE_IN: u8 = 8;
 /// VS-0004's defaults and its longest `valid_max_secs`: what a signer named without its own, or with longer ones, is taken at.
@@ -280,4 +278,4 @@ impl crate::confidential::Confidential {
 
 #[cfg(all(test, feature = "vectors"))]
 #[path = "handoff_tests.rs"]
-mod tests;
+pub(super) mod tests;

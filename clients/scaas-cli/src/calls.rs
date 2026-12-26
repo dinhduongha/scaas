@@ -16,7 +16,7 @@ use scaas_sdk::op::{
 };
 use scaas_sdk::pqchat_keys::*;
 use scaas_sdk::pqchat_records::*;
-use scaas_sdk::tax::invoice::TaxInvoice;
+use scaas_sdk::tax::invoice::{IssuedInvoice, TaxInvoice};
 use scaas_sdk::tax::seller::{TaxOpened, TaxReceived};
 use scaas_sdk::user_profile::{
     ConfirmDeleteProfile, ConfirmDeleteUnbacked, ConfirmDeleteUnreadable, ConfirmExportProfile,
@@ -811,14 +811,14 @@ calls! { cx;
     "confidential zether-tax-credits" "Confidential::zether_tax_credits" (r: ZetherTaxCreditsRequest) => js(sdk(cx)?.confidential().zether_tax_credits(r).await?);
     "confidential zether-tax-match" "Confidential::zether_tax_match" {credit: ZetherTaxReceived, meant: ZetherTaxMeant} => js(sdk(cx)?.confidential().zether_tax_match(credit, meant).await?);
     "confidential zether-tax-invoice" "Confidential::zether_tax_invoice" (r: ZetherTaxInvoiceRequest) => js(sdk(cx)?.confidential().zether_tax_invoice(r).await?);
-    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: ZetherTaxInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
+    "confidential zether-tax-invoice-check" "Confidential::zether_tax_invoice_check" {chain: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().zether_tax_invoice_check(chain, invoice).await?);
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
     "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
-    "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: TaxInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
-    "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {payment: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(payment, fee_payee).await?);
-    "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {payment: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(payment, confirm).await?);
+    "confidential pqz-invoice-offer" "Confidential::pqz_invoice_offer" {chain: String, buyer: String, invoice: IssuedInvoice} => js(sdk(cx)?.confidential().pqz_invoice_offer(chain, buyer, invoice).await?);
+    "confidential pqz-tax-reread" "Confidential::pqz_tax_reread" {signer: KeyRef, payment: String, payee: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_tax_reread(signer, payment, payee, fee_payee).await?);
+    "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);
     "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzTaxReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
     "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
@@ -1220,6 +1220,7 @@ calls! { cx;
     };
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
+    "import-review warnings" "ImportReview::warnings" {review: H<Arc<ImportReview>>} => named("warnings", review.0.warnings());
     "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
     "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
     "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
@@ -1309,6 +1310,7 @@ pub const NO_PROFILE: &[&str] = &[
     "profile import",
     "import-review name",
     "import-review hidden",
+    "import-review warnings",
     "import-review settings",
     "import-review seeds",
     "import-review accounts",

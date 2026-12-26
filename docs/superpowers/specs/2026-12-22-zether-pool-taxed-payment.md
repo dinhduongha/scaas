@@ -1022,7 +1022,8 @@ is a commitment under a fresh salt; a repeated `payId` links instalments (PTX-00
 **Reads before the payment: once, direct, and kept** (owner 2026-12-22; part 1's
 [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)). The wallet reads everything about the payment once,
 before the first build, directly: no uniform schedule hides this read and nothing is fetched to disguise it. It
-keeps the answer with the pending operation in its sealed store. **What the record contains is part 1's one
+keeps the answer with the pending operation in its sealed store; what the record and the payment's rows
+guarantee is [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010). **What the record contains is part 1's one
 list** (ZTX-0005: the seller, the tax account, the auditor, each fee payee the read covered with its key, the
 keys and versions, each KEM record with the state it was checked against, the class's words, the floors, the
 occupancy of each credited account), and this route adds one item, **the deposit data behind the warning**:

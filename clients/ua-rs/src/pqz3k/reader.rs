@@ -54,6 +54,9 @@ impl ReaderKeys {
             return Err(Refused::Unconfirmed);
         }
         let k = r.record;
+        if !k.open_kem.is_empty() {
+            kem_pk_check(k.open_kem).map_err(Refused::Wallet)?; // before the record's own check: one name for each fault
+        }
         check_pqz_scoped_key_record_current(
             r.kind, r.key_data, &r.ua, k, r.sig, r.members, r.at, r.accepted,
         )
@@ -62,7 +65,6 @@ impl ReaderKeys {
         if k.open_kem.is_empty() {
             return Err(Refused::Input("a reader's record has no opening KEM key"));
         }
-        kem_pk_check(k.open_kem).map_err(Refused::Wallet)?;
         Ok(Self {
             ua: r.ua,
             kind: r.kind,

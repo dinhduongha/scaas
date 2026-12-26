@@ -311,7 +311,7 @@ contract PqChatOnchain is OnchainBase {
         for (uint256 i; i < 49; ++i) {
             ek = bytes.concat(ek, keccak256(abi.encode(seed, i))); // 1,568 B (ML-KEM-1024 ek)
         }
-        // the tree mode's admission check (PqGroupTree._admissible): every 12-bit coefficient of the first 1,536 B below
+        // the KEM key admission check (UAKinds.kemAdmissible, CTR-UA-0079): every 12-bit coefficient of the first 1,536 B below
         // 3,329 (here below 2,048), and pk_X canonical (bit 255 clear)
         for (uint256 i; i < 1536; i += 3) {
             ek[i + 1] &= 0x77;

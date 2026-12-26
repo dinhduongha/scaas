@@ -125,9 +125,11 @@ pub(crate) trait Family: 'static {
     fn store_name(key: &Self::Key, of: &[u8]) -> Result<[u8; 16], SdkError>;
     fn seal(key: &Self::Key, plain: &[u8]) -> Result<String, SdkError>;
     fn open(key: &Self::Key, sealed: &str) -> Result<Zeroizing<Vec<u8>>, Error>;
-    /// `id` opened `scope` in this session
-    fn opened(_sdk: &Sdk, _id: &str, _scope: &Scope) {}
 }
+
+/// The scopes whose items this session opened, each with the seed that did: how a call that names an operation alone finds
+/// the wallet that keeps its choice.
+pub(crate) type Opened = std::collections::HashSet<(String, Scope)>;
 
 /// What an item holds, as its index names it: fields joined by `.`, the first one the kind's letter.
 pub(crate) trait ItemName: Clone + Ord {
@@ -211,7 +213,10 @@ impl<'a, F: Family> Shelf<'a, F> {
             }
         };
         let at = Shelf::with(sdk, hidden, &set.wallet, scope)?;
-        F::opened(sdk, id, scope);
+        let opened = sdk.pool_opened.lock();
+        let mut opened = opened.unwrap_or_else(PoisonError::into_inner);
+        opened.insert((id.to_owned(), *scope));
+        drop(opened);
         Ok(at)
     }
 
@@ -929,8 +934,10 @@ pub(crate) async fn commit<F: Family>(
 
 /// Drops a hidden set's session items (at its seed's lock), and with them every trace of what it opened.
 pub(crate) fn drop_session(sdk: &Sdk, seed: &str) {
-    #[cfg(feature = "zether-anon")]
-    super::pool_store::forget(sdk, seed);
+    let opened = sdk.pool_opened.lock();
+    let mut opened = opened.unwrap_or_else(PoisonError::into_inner);
+    opened.retain(|(s, _)| s != seed);
+    drop(opened);
     sdk.pool_session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

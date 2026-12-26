@@ -478,6 +478,11 @@ impl ImportReview {
     pub fn binding_hidden(&self) -> bool {
         self.hidden()
     }
+    /// What the user is told before the import, by code.
+    #[uniffi::method(name = "warnings")]
+    pub fn binding_warnings(&self) -> Vec<String> {
+        self.warnings()
+    }
     /// Every setting with its item id, the kept ones marked (credential references are never listed).
     #[uniffi::method(name = "settings")]
     pub fn binding_settings(&self) -> Vec<ReviewItem> {

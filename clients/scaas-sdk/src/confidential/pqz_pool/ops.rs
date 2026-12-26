@@ -121,8 +121,51 @@ pub(crate) struct PoolRow {
     /// the one gateway a relayer-bound entry goes to, by its source id
     pub door: Option<String>,
     pub ends: Ends,
+    /// the first deposit and the first spend record it can have written
+    pub from: super::facts::From,
     /// its `validUntilBlock`; `None`: a registry write or a native send has no block bound
     pub until: Option<u64>,
+    /// its number among its operation's attempts of the same transaction, from 0
+    #[serde(default)]
+    pub n: u32,
+    /// what the entry pays the address its `ctx` names
+    #[serde(default)]
+    pub fee: u64,
+    /// a job of it read `dead` (PQP-0092): the SDK builds no further first spend of the operation
+    #[serde(default)]
+    pub dead: bool,
+}
+
+impl PoolRow {
+    /// This row as `submit` writes it, sent by `path`.
+    pub(crate) fn sent_by(&self, path: &crate::op::SubmitPath) -> PoolRow {
+        let path = match path {
+            crate::op::SubmitPath::SelfRelay { .. } => Path::SelfRelay,
+            _ => Path::Gateway,
+        };
+        // no gateway has a job of a transaction it was never posted: none is asked for one
+        let door = self.door.clone().filter(|_| path == Path::Gateway);
+        PoolRow {
+            path,
+            door,
+            ..self.clone()
+        }
+    }
+}
+
+impl Ends {
+    /// The UA nonce a signed direct entry is on.
+    pub(crate) fn lane(&self) -> Option<(W, U256)> {
+        match self {
+            Ends::PublicDeposit {
+                depositor: ua,
+                batch,
+                ..
+            }
+            | Ends::AspRoot { asp: ua, batch, .. } => Some((*ua, *batch)),
+            _ => None,
+        }
+    }
 }
 
 /// What this build committed to on the chain.
@@ -194,7 +237,7 @@ pub(crate) struct Deposit {
 }
 
 /// One final read: whole ordered pages, never a read keyed by a note.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Final {
     pub block: u64,
     pub spends: Vec<Spent>,
@@ -226,6 +269,18 @@ pub(crate) enum Why {
     Nonce,
     NotInTheWindow,
     RootByAnEarlierPost,
+}
+
+impl Why {
+    pub(crate) fn said(self) -> &'static str {
+        match self {
+            Why::AnotherSpend => "another spend of the note landed",
+            Why::Revoked => "revoked by its depositor",
+            Why::Nonce => "the nonce went to another operation",
+            Why::NotInTheWindow => "not in the current window",
+            Why::RootByAnEarlierPost => "root in the window by an earlier post",
+        }
+    }
 }
 
 impl PoolRow {

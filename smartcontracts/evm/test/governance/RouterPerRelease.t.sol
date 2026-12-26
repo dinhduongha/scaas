@@ -1021,7 +1021,9 @@ contract RouterG1Test is RegistryLineFixture {
         // 105,581 -> 105,547, 121,938 -> 121,904, 105,581 -> 105,547, 123,025 -> 122,991
         // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list, +22 a row): 131,899 -> 131,921,
         // 146,894 -> 146,916, 122,386 -> 122,408, 105,547 -> 105,569, 121,904 -> 121,926, 105,547 -> 105,569, 122,991 -> 123,013
-        uint256[7] memory pin = [uint256(131_921), 146_916, 122_408, 105_569, 121_926, 105_569, 123_013];
+        // `UAKinds.name()` compares the derived kinds first (-377 a derived signer's tag): 131,921 -> 131,544,
+        // 146,916 -> 146,539, 122,408 -> 122,031, 121,926 -> 121,549, 123,013 -> 122,636; the eoa rows unchanged
+        uint256[7] memory pin = [uint256(131_544), 146_539, 122_031, 105_569, 121_549, 105_569, 122_636];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1440,7 +1442,9 @@ contract RouterG1Test is RegistryLineFixture {
         // 92,424 -> 92,412, 75,585 -> 75,573, 88,923 -> 88,911
         // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list): `mtxCancelNonce` 88,911 -> 88,933, the
         // keyed rows unchanged; with the Zether enrolment beside the PQZ one (seven ops): `mtxCancelNonce` 88,933 -> 88,955
-        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_955];
+        // `UAKinds.name()` compares the derived kinds first (-377 a derived signer's tag): 102,373 -> 101,996,
+        // 92,412 -> 92,035, 88,955 -> 88,578; own native unchanged
+        uint256[4] memory pin = [uint256(101_996), 92_035, 75_573, 88_578];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

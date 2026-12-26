@@ -27,6 +27,8 @@ use std::sync::Arc;
 /// The payment a request builds again.
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) struct Earlier {
+    /// the operation it was named by
+    row: state::Row,
     nonce: U256,
     /// the attempts it is one of
     group: String,
@@ -57,7 +59,7 @@ pub(crate) async fn earlier(
     {
         return Err(SdkError::Argument);
     }
-    let group = row.attempt.map_or(row.op, |a| a.group);
+    let group = row.attempt.as_ref().map_or(&row.op, |a| &a.group).clone();
     if matches!(row.state.as_str(), "landed" | "consumed") {
         return Err(ended(sdk, &group).await?);
     }
@@ -69,6 +71,7 @@ pub(crate) async fn earlier(
             .get("auditorUA")
             .and_then(serde_json::Value::as_str)
             .map(str::to_ascii_lowercase),
+        row,
     })
 }
 
@@ -83,10 +86,11 @@ async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
         return Ok(SdkError::PaymentLanded);
     }
     let mut open = false;
-    for r in rows.iter().filter(ours).filter(|r| !r.terminal()) {
+    for r in rows.iter().filter(ours).filter(|r| r.holds_nonce()) {
         match sdk.op().state(r.op.clone()).await? {
             OpState::Landed { .. } => return Ok(SdkError::PaymentLanded),
-            OpState::InFlight { .. } => open = true,
+            // a taxed payment's reverted attempt is one the chain has not decided (OPL-0010)
+            OpState::InFlight { .. } | OpState::Reverted { .. } => open = true,
             _ => {}
         }
     }
@@ -97,12 +101,14 @@ async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
 }
 
 /// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
-pub(crate) const CHANGED: [&str; 10] = [
+pub(crate) const CHANGED: [&str; 11] = [
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
     "FeeFloorMismatch()",
     "ConfTaxClassRetired(uint8)",
     "ConfTaxClassUnknown(uint8)",
+    // the last live class retired
+    "ConfTaxNotConfigured()",
     "PayEnvelopeNoKey(bytes32,uint64)",
     "AccountNotRegistered(bytes32)",
     "AuditorKeyAsParty()",
@@ -168,13 +174,21 @@ impl Earlier {
     }
 
     /// The ids of `held`, the live operations of the lane's nonce, where each is a refused attempt of this payment: `same` by
-    /// its tag, and `holds` where a proof was refused. Else `None`: the nonce stays held.
+    /// its tag, and `holds` where a proof was refused. Else `None`: the nonce stays held. `Argument`: nothing holds it, and the
+    /// operation named is another payment than this one, which is no attempt of it.
     pub(crate) fn opens(
         &self,
         held: &[state::Row],
         same: impl Fn(&str) -> Result<bool, SdkError>,
         holds: impl Fn(&state::Row) -> bool,
     ) -> Result<Option<Vec<String>>, SdkError> {
+        let named = self.row.attempt.as_ref();
+        if !named.map_or(Ok(false), |a| same(&a.tag))? {
+            return match held.is_empty() {
+                true => Err(SdkError::Argument),
+                false => Ok(None),
+            };
+        }
         for r in held {
             let of = match &r.attempt {
                 Some(a) => a.group == self.group && same(&a.tag)?,
@@ -186,6 +200,16 @@ impl Earlier {
             }
         }
         Ok(Some(held.iter().map(|r| r.op.clone()).collect()))
+    }
+
+    /// Whether nothing but `beside` holds the payment's nonce, as `submit` will ask it: a cancel, which is no payment, holds it too.
+    pub(crate) async fn alone(&self, sdk: &Sdk, beside: &[String]) -> Result<bool, SdkError> {
+        Ok(state::alone(
+            &state::rows(sdk).await?,
+            &self.row,
+            "",
+            beside,
+        ))
     }
 
     /// The payment's next attempt of the tag `tag`, opened beside `beside`.
@@ -224,7 +248,7 @@ pub(crate) fn payment_words(
 }
 
 /// `reads` with the nonce that the refused attempts of the payment hold taken as its own, and their ids; as they were where
-/// anything else holds it. `same`: whether a tag is the holder's of this payment. `holds`: the wallet's own verifier accepts the
+/// anything else holds it. `LaneCommitted`: another operation holds it beside them. `same`: whether a tag is the holder's of this payment. `holds`: the wallet's own verifier accepts the
 /// proof of a row the token refused for it.
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) async fn reopened(
@@ -238,6 +262,7 @@ pub(crate) async fn reopened(
         .await?;
     Ok(
         match e.opens(reads.held(), |tag| same(&unhex(tag)?), holds)? {
+            Some(beside) if !e.alone(sdk, &beside).await? => return Err(SdkError::LaneCommitted),
             Some(beside) => (reads.opened(), beside),
             None => (reads, vec![]),
         },
