@@ -434,6 +434,29 @@ async fn tax_batch_read_hides_the_payee() {
     assert!(asked.iter().all(|a| *a == asked[0]), "the read tells");
 }
 
+/// PTX-0043's batch: what is kept holds the keys and payment KEM records of the paid seller and its tax account, none of another
+/// seller, though it was read: a later read would ask the person to confirm a change of an account that is no party.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_batch_keeps_the_paid_alone() {
+    let w = one_node().await;
+    w.all(|c| {
+        set_tax_account(c, &ua(3), &ua(2));
+        for i in [0, 2, 3] {
+            publish_kem(c, i, 1);
+        }
+    });
+    let mut r = w.pay("a");
+    r.reference = sealed(PqzTaxSeal::PayeeAndTaxAccount);
+    r.read_with = vec![hx(&ua(3))];
+    w.s.confidential().pqz_tax_fit(r).await.unwrap();
+    let k = kept(&w).await.unwrap();
+    for of in ["parties", "kems"] {
+        let held = k["read"][of].as_array().unwrap();
+        let holds = |a: u32| held.iter().any(|x| x["ua"] == serde_json::json!(ua(a)));
+        assert_eq!([0, 2, 3].map(holds), [true, true, false], "{of}");
+    }
+}
+
 /// PTX-0043: an agreement is over the whole answer, another seller's tax account included; one node that differs is outvoted.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_batch_agreed_whole() {
