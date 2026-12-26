@@ -113,13 +113,11 @@ pub(crate) const CHANGED: [&str; 11] = [
     "AuditorNotListed(bytes32)",
     "AuditorNotAssigned(bytes32,bytes32)",
 ];
-/// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022), and of an
-/// auditor key replaced.
-const MOVED: [&str; 4] = [
+/// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022).
+const MOVED: [&str; 3] = [
     "StaleAccSeq(uint256,uint256)",
     "StaleSendCounter(uint256,uint256)",
     "TransferExpired(uint256)",
-    "AuditorKeyMoved(bytes32,uint64,uint64)",
 ];
 /// The token's of a proof: it opens a rebuild where the wallet's own verifier accepts that proof (ZTX-0005).
 pub(crate) const REJECTED: &str = "ProofRejected()";

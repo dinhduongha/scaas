@@ -2524,10 +2524,9 @@ async fn zether_multi_one_transfer_per_auditor() {
 }
 
 /// The refusals that open a payment's rebuild: of its auditor (ABS-0007), of what else it was built from (ZTX-0005).
-const REOPENS: [&str; 15] = [
+const REOPENS: [&str; 14] = [
     "AuditorNotListed(bytes32)",
     "AuditorNotAssigned(bytes32,bytes32)",
-    "AuditorKeyMoved(bytes32,uint64,uint64)",
     "TaxTermsMismatch()",
     "TaxAccountMismatch(bytes32,bytes32)",
     "FeeFloorMismatch()",
@@ -2609,8 +2608,14 @@ async fn zether_rebuild_after_a_named_refusal_only() {
     };
     let resend = || ops.resend(first.clone(), q.clone());
     assert_eq!(code(again(Some(&first)).await), "LaneCommitted", "queued");
-    // a transfer keeps no statement its own verifier could judge a refused proof by
-    for other in ["Paused()", "NonceUsed()", "ProofRejected()", "0x"] {
+    // a transfer keeps no statement its own verifier could judge a refused proof by; a PQZ token's refusal is none of Zether's
+    for other in [
+        "Paused()",
+        "NonceUsed()",
+        "ProofRejected()",
+        "AuditorKeyMoved(bytes32,uint64,uint64)",
+        "0x",
+    ] {
         refuse(&c, &by_name(other));
         resend().await.unwrap();
         refusal(&s, &first, other).await;
