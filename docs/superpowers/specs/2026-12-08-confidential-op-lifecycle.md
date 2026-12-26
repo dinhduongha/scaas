@@ -419,7 +419,10 @@ row keeps one record per own account a transaction of the entry went out from (`
 such a transaction carried: a later nonce of the same account settles its earlier ones. A row keeps one
 transaction's bytes, the last sender's, so the nonce is what still names an earlier account's transaction. The
 record is written after the simulation and right before the broadcast: a transaction refused at its simulation
-leaves none, and no record means that nothing went out. A record is never cleared, and a later copy of the row
+leaves none. No record means that nothing went out so far, not that nothing will: a row on the self path that is
+still `signed` holds its relayer, because its first send is still to come (a `submit` under way or a `resume` sends
+it), unless its last simulation was refused; an imported row with no record the same, since the store it came from
+may still send it (review row S-1). A record is never cleared, and a later copy of the row
 keeps every record either copy holds, for one account the higher nonce. A relayer the row holds (ZAP-0060) is free
 again only when every recorded nonce is past at a final block, or at the first final block past the row's
 `validUntilBlock`. That takes the place of the row's own words on its last transaction (final and failed,
@@ -798,7 +801,10 @@ a PQZ payment of one id are two payments, each under its family's name.
    for a later round.
 2. **The rows decide, at the review and at the prepare.** Of the rows and the stub of the name: (a) *one landed* (a row
    Ended `landed`, or a stub that says so): the payment is made. Zether answers `PaymentLanded`; PQZ answers `PayIdPaid`
-   until the person confirms. For this payment that confirmation speaks only of what the chain decided: it opens
+   until the person confirms. `PayIdPaid` names the landed operations and, beside them, each operation of the payment
+   whose own nonce is spent and is not a landed one's (c): that one must be confirmed too, since nobody can say that it
+   was not paid, so a confirmation of the landed ones alone opens no further build (controller call 2026-12-26; review
+   row S-2). For this payment that confirmation speaks only of what the chain decided: it opens
    nothing while an attempt of it may still land; what it says of another payment of the reference is (8). (b) *One may
    still land* (a row past its commitment point that the chain has not decided (4):
    every row not Ended, an `imported` one included, one whose simulation was refused included, since its signed bytes
@@ -858,7 +864,12 @@ a PQZ payment of one id are two payments, each under its family's name.
    for good: the name, the reference's keyed name where the payment carried one (8) and, in one byte, how the
    payment ended: landed; a balance nonce spent, the end not proven; or
    nothing spent by it, which is an expiry and a note spent by another call alike (2c). Landed wins over the other two,
-   and the spent nonce over the third. A stub holds the set of reference names of the rows its byte speaks of: a
+   and the spent nonce over the third. **"Landed wins" is true of attempts that share one nonce,** where the landing
+   is what spent it. An attempt of the same payment on another nonce, spent with its end not proven, is not answered
+   by that landing: while its row is kept it is named beside the landed ones (2a). The stub has one byte and one
+   name for the whole payment, so after the prune the landing stands for all of its attempts: the spent one's
+   operation is named no more, and the payment is handed back by its one payment name. That is a stated limit. A stub
+   holds the set of reference names of the rows its byte speaks of: a
    payment paid anew may carry another reference (an invoice issued again has a fresh salt), so two attempts on
    one spent nonce leave two names, since nobody can say which was paid. An attempt that spent nothing leaves
    none, and a stronger end replaces the byte and the set together. So a stub answers what its rows would have
@@ -937,8 +948,9 @@ a PQZ payment of one id are two payments, each under its family's name.
      its operations' ids as `warning.live` does, so the word changes with the set. On PQZ the confirmation is no
      yes or no (ruled 2026-12-26): `PayIdPaid` names the operations, as the review (`pqz_tax_fit`) does, the
      caller hands back the ids it was shown, and the prepare answers `PayIdPaid` again, naming them, when one
-     that warns is not among those handed back. That holds for the payment's own landed operation (2a) as for
-     another payment of its reference. A payment the store knows by its stub alone has no operation id left
+     that warns is not among those handed back. That holds for the payment's own landed operation (2a), for its
+     own operation whose nonce is spent and is not a landed one's (2a), and for another payment of its reference.
+     A payment the store knows by its stub alone has no operation id left
      (4): it is named by its payment name, which the stub holds, and handed back so. The two differ in form, an
      operation id being a UUID and a payment name `pqz:` or `zether:` with 32 hex digits, so neither is taken for
      the other.
@@ -952,7 +964,9 @@ a PQZ payment of one id are two payments, each under its family's name.
    from a note held under another UA of the seed is found by its row or its stub, though its record lies in that
    UA's pool store, which this review does not open. A hidden set's rows and stubs answer in that set alone
    ([ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)): a main review is never warned by them. Equal
-   reference names in two stubs show whoever reads the store that one reference was paid twice, and no more. The
+   reference names in two stubs show whoever reads a stolen store that two payments carried one reference on one
+   token of one chain, and no more: without the seed the name gives neither the `payId` nor the token. Until they are
+   pruned, the rows show more than their stubs will (review row F-6). The
    warning ends no payment and frees nothing, and the person's
    confirmation opens the build as before. An export carries the reference's name with its stub (7). The limits
    hold for it as stated: a lost state, another seed, a hidden set after its lock and another store know nothing
