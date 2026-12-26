@@ -180,8 +180,8 @@ clients); `vectors/algorand-tx.json` pins the node's msgpack against py-algorand
 
 <a id="NET-ALG-0022"></a>**NET-ALG-0022** — **Every time check compares with `Global.latest_timestamp`**, the previous
 block's timestamp: `valid_until`, mandate and order expiry, the recovery delay. A signer allows for one block of lag.
-BUILT. The node's read that ends a job by time takes the box list at a round the request names (`round`, `prefix`,
-`include=values`; algod v4.7.0 on), an absent box too; on an older algod the job is held
+BUILT. The node's read that ends a job by time takes the lane by a simulation of `lane_nonce`, whose answer names its
+round (`last-round`), an absent box too
 ([NODE-LANE-0009](../node/submit-lanes.md#expiry-family-read); SPECIFIED).
 
 ## 6. Signatures
