@@ -336,7 +336,11 @@ fn scan_takes_any_record_the_token_takes() {
             };
             let k = [1, 2, 0, u32::MAX, next() as u32][next() as usize % 5];
             let id = MemoId::Deposit([i as u8; 16]);
-            let d = w.payer.vectors_seal_k(&req, &t, &note, k, &p, &id).unwrap();
+            let beta = [u8::from(note.beta), 2, u8::MAX][next() as usize % 3];
+            let d = w
+                .payer
+                .vectors_seal_k(&req, &t, &note, (k, beta), &p, &id)
+                .unwrap();
             (d.kem_ct, d.sealed_note, d.creator_memo)
         };
         match change {

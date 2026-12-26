@@ -326,7 +326,10 @@ mod sealed {
             let q = w.request(1, 3);
             let o = note(V, false, rho, u64::MAX);
             let id = MemoId::Deposit([9; 16]);
-            let d = w.payer.vectors_seal_k(&q.1, &t, &o, k, &p, &id).unwrap();
+            let d = w
+                .payer
+                .vectors_seal_k(&q.1, &t, &o, (k, 0), &p, &id)
+                .unwrap();
             let d = PqzPoolDeliveryWords {
                 leaf_index: i,
                 deposit_no: n,
