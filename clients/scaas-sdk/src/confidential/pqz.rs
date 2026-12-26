@@ -88,7 +88,7 @@ pub(crate) fn auditor_list(slot0: &W) -> bool {
 }
 
 /// The address at byte `byte` (from the low end) of `w`.
-fn low_addr(w: &W, byte: usize) -> [u8; 20] {
+pub(super) fn low_addr(w: &W, byte: usize) -> [u8; 20] {
     w.get(12 - byte..32 - byte)
         .and_then(|b| b.try_into().ok())
         .unwrap_or_default()
@@ -118,7 +118,7 @@ fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
 /// The registry maps of `ua`'s key records and versions word under the token's key class (`PqzCore._keyOf`, slot 0
 /// `pqzVerifyMode`, `pqzOwnKey`): `PRECOMPILE` the registry key (`pqzKey`, `pqzVersions`), `OFFCHAIN` the scoped record of
 /// scope 0 (`offchain-shared`) or of the token (`offchain-token`). The record of version `v` is `map_slot(be(v), keys)`.
-fn key_maps(slot0: &W, token: &Address, ua: &W) -> (W, W) {
+pub(super) fn key_maps(slot0: &W, token: &Address, ua: &W) -> (W, W) {
     if field(slot0, "pqzVerifyMode") == 1 {
         let mut scope = [0u8; 32];
         if field(slot0, "pqzOwnKey") == 1 {
@@ -145,7 +145,7 @@ fn current(versions: &W) -> u64 {
 }
 
 /// The ids of this build's set: PQZL, and PQZH where the set has it.
-fn set_ids() -> (W, Option<W>) {
+pub(super) fn set_ids() -> (W, Option<W>) {
     let s = pqz_set();
     (s.pqzl_id, s.pqzh_id)
 }

@@ -72,6 +72,8 @@ mod pqz_debit;
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
 mod pqz_tax;
+#[cfg(feature = "pqz")]
+mod pqz_tax_sent;
 #[cfg(feature = "zether")]
 pub(crate) mod read;
 #[cfg(feature = "pqz")]
@@ -93,6 +95,8 @@ mod zether_tax_fit;
 mod zether_tax_read;
 #[cfg(feature = "zether")]
 mod zether_tax_seller;
+#[cfg(feature = "zether")]
+mod zether_tax_sent;
 
 #[cfg(feature = "pqz")]
 pub use pqz::*;
@@ -100,6 +104,8 @@ pub use pqz::*;
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
 pub use pqz_tax::*;
+#[cfg(feature = "pqz")]
+pub use pqz_tax_sent::*;
 #[cfg(feature = "pqz")]
 pub use tax_read::{PqzTaxChange, PqzTaxReread};
 #[cfg(feature = "pqz")]
@@ -122,6 +128,8 @@ pub use zether_tax::*;
 pub use zether_tax_read::ZetherTaxChange;
 #[cfg(feature = "zether")]
 pub use zether_tax_seller::*;
+#[cfg(feature = "zether")]
+pub use zether_tax_sent::*;
 
 #[cfg(feature = "zether")]
 use crate::vault::OpenSeed;
@@ -310,11 +318,12 @@ impl Confidential {
 
 /// T5a property 5 (CLI-SDK-0010, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
 /// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`), is a `PqzKeyHandle` gate
-/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3) or opens a payment's envelope (`open_pay_envelope(`); a request is a pool read, a lane or head read, a `prepare` that reads, or a
+/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3), opens a payment's envelope (`open_pay_envelope(`) or lists the
+/// key's own payments (`opened(&words`); a request is a pool read, a lane or head read, a `prepare` that reads, or a
 /// verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 14] = [
+    const SOURCES: [(&str, &str); 16] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
@@ -329,8 +338,10 @@ mod order {
         ("zether_tax.rs", include_str!("zether_tax.rs")),
         ("zether_tax_read.rs", include_str!("zether_tax_read.rs")),
         ("zether_tax_seller.rs", include_str!("zether_tax_seller.rs")),
+        ("pqz_tax_sent.rs", include_str!("pqz_tax_sent.rs")),
+        ("zether_tax_sent.rs", include_str!("zether_tax_sent.rs")),
     ];
-    const FACADE: [&str; 7] = [
+    const FACADE: [&str; 8] = [
         "call(&sdk, key",
         "call(sdk, key",
         "decrypt(",
@@ -338,6 +349,7 @@ mod order {
         "open_debit(",
         ".prove_",
         "open_pay_envelope(",
+        "opened(&words",
     ];
     const REQUESTS: [&str; 16] = [
         "read(",

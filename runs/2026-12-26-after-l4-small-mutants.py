@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the small round after Zether L4: AL2 (OPL-0010, 8: a paid reference is named, handed back and compared at the submit), S13 (§4: a pool row names
-every own account that sent it).
+every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -170,8 +170,10 @@ TASKS["S13"] = [
             (
                 POOL,
                 "self.settled.contains(&r.op) &&",
-                'let word = ["SimRefused", "TxFinalFailed", "TxReplaced"].contains(&r.detail.as_str());\n'
-                "                (word || self.settled.contains(&r.op)) &&",
+                (
+                    'let word = ["SimRefused", "TxFinalFailed", "TxReplaced"].contains(&r.detail.as_str());\n'
+                    "                (word || self.settled.contains(&r.op)) &&"
+                ),
             )
         ],
         HELD,
@@ -226,6 +228,176 @@ TASKS["S13"] = [
         [(POOL, 'let moved = r.path == "self" && without;', 'let moved = r.path == "self" && (without || true);')],
         SELF,
         "its gateway holds it",
+    ),
+]
+
+ZSENT = "clients/scaas-sdk/src/confidential/zether_tax_sent.rs"
+PSENT = "clients/scaas-sdk/src/confidential/pqz_tax_sent.rs"
+
+
+def zsent(name):
+    return sdk("--lib", f"confidential::zether_tax::tests::sent::ztax_sent_{name}")
+
+
+def psent(name):
+    return sdk("--test confidential_tax_sent", f"tax_sent_{name}")
+
+
+PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
+_NONE = "        if record.iter().all(|(_, w)| *w == [0; 32]) {\n            continue;"
+_OTHER = "        let Some(record) = t.record(ptr).await? else {\n            continue;"
+_HEAVY = "    sdk.heavy(move || {"
+_END = "    .await\n}\n\nimpl super::Confidential {"
+_AGAIN = """    .await;
+    if got.as_ref().is_ok_and(|g| !g.refused.is_empty()) {
+        let again = |b: At| fetch(&pool, b, at, who, r.from);
+        pool.read_at_block(final_block(&chain_profile), PURPOSE, again).await?;
+    }
+    got
+}
+
+impl super::Confidential {"""
+_FINAL = ".read_at_block(final_block(&chain_profile), PURPOSE, read)"
+_HEAD = ".read_at_block(scaas_rpc::pool::BlockChoice::Latest, PURPOSE, read)"
+
+
+def ended(file, text, walk, fault, refuse):
+    """What both routes' lists share: the head, a request after a key, a refusal and a fault taken for each other."""
+    return [
+        (
+            "a-request-after-a-key",
+            [(file, _HEAVY, "    let got = sdk.heavy(move || {"), (file, _END, _AGAIN)],
+            walk,
+            "one that is refused",
+        ),
+        ("a-refused-payment-hides-the-next", [(file, refuse, text)], walk, "requests_before_the_key"),
+        ("a-fault-is-answered", [(file, "Err(e) => return Err(e.into()),", "Err(_) => break,")], fault, "fault"),
+    ]
+
+
+TASKS["SENT"] = [
+    *(
+        (f"zether-{n}", *rest)
+        for n, *rest in ended(
+            ZSENT,
+            "                refused.push(*counter);\n                break;",
+            zsent("requests_before_the_key"),
+            zsent("fault_ends_the_call"),
+            "                refused.push(*counter);\n                continue;",
+        )
+    ),
+    *(
+        (f"pqz-{n}", *rest)
+        for n, *rest in ended(
+            PSENT,
+            "            Err(Error::Argument) => {\n                refused.push(*counter);\n                break;\n            }",
+            psent("requests_before_the_key"),
+            PFAULT,
+            "            Err(Error::Argument) => refused.push(*counter),",
+        )
+    ),
+    (
+        "zether-the-walk-stops-at-another-payment",
+        [(ZSENT, _NONE, _NONE.replace("continue", "break"))],
+        zsent("walks_the_counter"),
+        "left",
+    ),
+    (
+        "zether-a-refused-payment-ends-the-call",
+        [(ZSENT, "            Err(Error::Argument) => {", "            Err(Error::Argument) if words.is_empty() => {")],
+        zsent("requests_before_the_key"),
+        "Argument",
+    ),
+    (
+        "zether-an-envelope-that-does-not-open-is-filled",
+        [
+            (
+                ZSENT,
+                "        SentReference::Unavailable => TaxSentReference::Unavailable,",
+                """        SentReference::Unavailable => TaxSentReference::Opened {
+            reference: InvoiceReference {
+                salt: hex(&[9; 32]),
+                pay_no: hex(&[9; 32]),
+            },
+        },""",
+            )
+        ],
+        zsent("reference_unavailable"),
+        "left",
+    ),
+    ("zether-the-words-are-the-heads", [(ZSENT, _FINAL, _HEAD)], zsent("final_block_only"), "left"),
+    (
+        "pqz-the-walk-stops-at-another-debit",
+        [(PSENT, _OTHER, _OTHER.replace("continue", "break"))],
+        psent("walks_the_counter"),
+        "Registry",
+    ),
+    (
+        "pqz-a-refused-payment-ends-the-call",
+        [
+            (
+                PSENT,
+                "            Err(Error::Argument) => refused.push(*counter),",
+                "            Err(Error::Argument) if words.is_empty() => refused.push(*counter),",
+            )
+        ],
+        psent("requests_before_the_key"),
+        "Argument",
+    ),
+    ("pqz-the-words-are-the-heads", [(PSENT, _FINAL, _HEAD)], psent("final_block_only"), "left"),
+    (
+        "pqz-an-opening-tokens-debit-to-the-plain-reader",
+        [(PSENT, "(1, own, 1) => Ok(Class::Opening { own: own == 1 }),", "(1, _, 1) => Ok(Class::Token),")],
+        psent("walks_the_counter"),
+        "Opening",
+    ),
+    (
+        "pqz-an-own-key-tokens-debit-to-the-registry-key",
+        [(PSENT, "(1, 1, 0) => Ok(Class::Token),", "(1, 1, 0) => Ok(Class::Registry),")],
+        psent("walks_the_counter"),
+        "Own",
+    ),
+    (
+        "pqz-the-key-class-out-of-the-blob",
+        [
+            (PSENT, "    let holder = Holder {", "    let mut holder = Holder {"),
+            (
+                PSENT,
+                "            let v = s.version.ok_or(Error::Argument)?;\n",
+                """            let v = s.version.ok_or(Error::Argument)?;
+            holder.class = match s.record.opening {
+                true => Class::Opening { own: true },
+                false => Class::Registry,
+            };
+""",
+            ),
+        ],
+        psent("walks_the_counter"),
+        "Own",
+    ),
+    (
+        "pqz-one-version-reads-all",
+        [(PSENT, "holder.key(v)?", "holder.key(0)?")],
+        psent("after_key_rotation"),
+        "Registry",
+    ),
+    (
+        "pqz-the-auditor-is-the-tokens-current-one",
+        [(PSENT, 'match epoch == field(&self.slot0, "auditorEpoch") {', "match epoch == epoch {")],
+        psent("walks_the_counter"),
+        "Opening",
+    ),
+    (
+        "pqz-a-listed-auditor-is-not-looked-for",
+        [(PSENT, "            if r.auditor_ua == [0; 32] {", "            if r.auditor_on {")],
+        psent("walks_the_counter"),
+        "Opening",
+    ),
+    (
+        "pqz-the-second-envelope-is-not-tried",
+        [(PSENT, "            if got.reference.is_none() {", "            if got.reference.is_none() && false {")],
+        psent("reference_unavailable"),
+        "assertion failed",
     ),
 ]
 

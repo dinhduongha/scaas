@@ -24,6 +24,20 @@ pub struct InvoiceReference {
     pub pay_no: String,
 }
 
+/// The reference of a payment its payer lists again, as its envelope or sealed form still holds it.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum TaxSentReference {
+    /// the payment carries none
+    NoEnvelope,
+    /// it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
+    Unavailable,
+    Opened {
+        reference: InvoiceReference,
+    },
+}
+
 /// A decoded amount-hidden payment request, by its fields. An absent field is `None`, never a zero.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -183,6 +197,11 @@ pub struct InvoicePayment {
 }
 
 // CLI-SDK-0002: a log line never holds the hidden price or the reference
+crate::text::variant_only!(TaxSentReference {
+    NoEnvelope,
+    Unavailable,
+    Opened { .. },
+});
 crate::text::name_only!(
     InvoiceReference,
     TaxInvoice,

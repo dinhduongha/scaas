@@ -119,16 +119,16 @@ pub(crate) async fn code_within(
     Ok(c.to_vec())
 }
 
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 /// A `bytes` value's `(slot, word)`s in zether-prover `state`'s form: its length slot, then its data slots.
 pub(crate) type Words = Vec<(W, W)>;
 
 /// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
 /// before any of its data slots is read.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) const BYTES_MAX: u64 = 1 << 14;
 
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 /// The words of the `bytes` at `slot` of `who`.
 pub(crate) async fn bytes_at(
     pool: &EvmPool,
@@ -151,6 +151,34 @@ pub(crate) async fn bytes_at(
         }
     }
     Ok(out)
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+/// The registry's `_payKemPtrs[ua][family][version]`: the pieces of a payment KEM record (`UAStore.Layout`).
+const PAYMENT_KEM_SLOT: u64 = 27;
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+/// `ua`'s payment KEM key of `family` and `version` out of its holder's storage, as published; `None`: none there. Whether it is
+/// the key an envelope was sealed to, opening it says.
+pub(crate) async fn payment_kem_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    reg: Address,
+    ua: &W,
+    family: u8,
+    version: u64,
+) -> Result<Option<Vec<u8>>, ReadError> {
+    let (holder, _) = held_at(pool, at, reg, ua).await?;
+    let of = map_slot(&be(family.into()), &map_slot(ua, &be(PAYMENT_KEM_SLOT)));
+    let pieces = map_slot(&be(version), &of);
+    if word(pool, at, holder, &pieces).await? == [0; 32] {
+        return Ok(None);
+    }
+    let first = word(pool, at, holder, &scaas_ua::keccak256(&pieces)).await?;
+    let code = code_within(pool, at, Address::from_slice(&first[12..]), CODE_MAX).await?;
+    // the record is the key, then its signature
+    let key = code.get(1..=scaas_ua::ua_portable::KEM_PK_LENGTH);
+    Ok(key.map(<[u8]>::to_vec))
 }
 
 #[cfg(feature = "zether")]

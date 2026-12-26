@@ -545,6 +545,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `zether_tax_match` compares one with what the invoice meant. An envelope is sealed to the version published last: where that
   one is dedicated to a token, `ZetherAnonVersions::taxed_envelopes` and `ZetherAnonViewExport::taxed_envelopes` say so
   (ZTX-0004).
+- **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
+  its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
+  the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
+  together is in `refused`; a fault ends the call. The call after `next` starts on the app's own clock, not when the last one
+  returns. It writes nothing.
 - **Not built:** the six setters of the tax configuration (with the PQZ payment's, the same calls); a landing against a real
   chain (CI's anvil job). The same payment made from the pool is in [CLI-SDK-0039](#CLI-SDK-0039).
 
@@ -604,6 +609,10 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   record and the tax words of the landed call, by a read that feeds a decryption; an answer of 256 or more may be cut after a
   whole block, and the next call goes on from there. `pqz_tax_seller_match` compares one with the invoice, the amount in public
   base units. Without the landed call the terms are not read and nothing matches.
+- **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
+  same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
+  the registry's, the token's own, or the scoped handle where it keeps sealed openings; a debit's record names the key version. The
+  amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
 - **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules

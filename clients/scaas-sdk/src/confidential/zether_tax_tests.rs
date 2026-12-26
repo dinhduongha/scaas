@@ -1964,6 +1964,13 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     w[2..10].copy_from_slice(&n.to_be_bytes());
     w[10] = 2 | u8::from(receivers.len() == 3);
     w[11] = dec(&a["taxClass"]).unwrap().to::<u8>();
+    // each payment's own pointers
+    let ptr = |of: u8| {
+        let mut p = [of; 20];
+        p[12..].copy_from_slice(&n.to_be_bytes());
+        p
+    };
+    let (blob, envelopes) = (ptr(0xe1), ptr(0xe2));
     let mut data = vec![0u8];
     for (i, (e, v)) in [
         ("envelopePayee", "kemVersionPayee"),
@@ -1981,11 +1988,11 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     }
     let mut c_ = c.lock().unwrap();
     if data.len() > 1 {
-        w[12..].copy_from_slice(&[0xe2; 20]);
-        c_.code.insert(hex(&[0xe2; 20]), hex(&data));
+        w[12..].copy_from_slice(&envelopes);
+        c_.code.insert(hex(&envelopes), hex(&data));
     }
     let code = [&[0u8][..], &record].concat();
-    c_.code.insert(hex(&[0xe1; 20]), hex(&code));
+    c_.code.insert(hex(&blob), hex(&code));
     drop(c_);
     let at = map_slot(&r, &add(&ROOT, 18));
     put(c, TOKEN, &at, &w);
@@ -1997,7 +2004,7 @@ fn land(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         &w32(a["payId"].as_str().unwrap()).unwrap(),
     );
     let ptr = map_slot(&r, &add(&ROOT, 10));
-    put(c, TOKEN, &ptr, &pad(&[0xe1; 20]));
+    put(c, TOKEN, &ptr, &pad(&blob));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     put_bytes(c, &map_slot(&r, &add(&ROOT, 11)), &memo);
     for who in receivers {
@@ -3144,3 +3151,6 @@ async fn taxpay_guarantee_is_per_store() {
     let built = other.prepare(&lane, &v.confirm).await;
     assert_eq!(code(built), "LaneCommitted", "its own payment binds");
 }
+
+#[path = "zether_tax_sent_tests.rs"]
+mod sent;
