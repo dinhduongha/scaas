@@ -763,7 +763,12 @@ async fn announce_since_the_confirmation() {
             let r = t.sdk.op().resend(row.op.clone(), q.clone()).await;
             let want = if goes { "Ok" } else { "SubmitPathNone" };
             assert_eq!(code(r), want, "{} at {relayer} {min}", row.entry);
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            for _ in 0..600 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                if !goes || posts(&g)[0] > before {
+                    break;
+                }
+            }
             assert_eq!(posts(&g)[0], before + usize::from(goes), "{}", row.entry);
             let kept = state::row(&t.sdk, &row.op).await.unwrap();
             assert_eq!(kept.op_json, row.op_json, "the same bytes");

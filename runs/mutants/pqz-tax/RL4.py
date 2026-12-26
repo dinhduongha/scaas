@@ -75,7 +75,7 @@ TASKS["RL4"] = [
         *_rl4(
             "--test confidential_pqz",
             "a_late_refusal_never_covers_a_sent_row",
-            [(_O, "*now.filter(|now| read.unmoved(now))? = row.clone();", "*now? = row.clone();")],
+            [(_O, "now.filter(|now| read.unmoved(now))?.become_copy(row);", "now?.become_copy(row);")],
         ),
     ),
     (
@@ -86,9 +86,9 @@ TASKS["RL4"] = [
             [
                 (
                     _O,
-                    "        *now.filter(|now| read.unmoved(now))? = row.clone();",
-                    "        match now {\n            Some(now) if read.unmoved(now) => *now = row.clone(),\n"
-                    "            Some(_) => return None,\n            None => st.ops.push(row.clone()),\n        }",
+                    "        now.filter(|now| read.unmoved(now))?.become_copy(row);",
+                    "        match now {\n            Some(now) if read.unmoved(now) => now.become_copy(row),\n"
+                    "            Some(_) => return None,\n            None => ops.push(row.clone()),\n        }",
                 )
             ],
         ),
