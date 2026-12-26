@@ -152,6 +152,13 @@ in the scripts' own runs, carries a fixed `{gas: …}` (Misc's `REFUND_GAS`, `DE
 `pq.py` asks Nethermind's estimate × 1.5 + 300 k, at most 60 M and the block's limit (e2e.py's own × 1.15 + 50 k left an
 ML-DSA-signed `mtxShield` short: 448 k asked, 453 k needed).
 
+The setters of a tax account (`setConfTaxAccount`, `setTaxAccountOf`, and both through the GovernanceRouter) on a token with
+`KYC` ask the compliance registry last. `RegulatedLib.regCall` refuses with less than 55,793 gas left
+(`ComplianceRegistryGasStarved`: a relayer cannot starve the call), and gas left over is no part of a simulated gasUsed: at
+1.3 times gasUsed one local run failed with a limit of 160,287 and another landed with 169,734. `ZetherTax.s.sol` gives them
+`ACCOUNT_GAS` = 500,000: the most measured is 225,069 used, so 280,862 with what must be left. An operator who sends such a
+setter by hand sets a limit of at least that; a limit taken from the gas used by an earlier transaction is too low.
+
 ## Outputs
 
 Stdout is never silent and stays short: one line per event, `[target] start` (chain id, PQZ mode), anvil / copy up and

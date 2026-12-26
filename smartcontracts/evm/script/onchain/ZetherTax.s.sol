@@ -53,7 +53,8 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
     uint64 internal constant KEM_TAX = 4;
     uint8 internal constant KEM_FAMILY_ZETHER = 1;
     // a setter of a tax account asks the compliance registry last, and `RegulatedLib.regCall` refuses with less than
-    // 55,793 gas left (`ComplianceRegistryGasStarved`): forge's estimate, 1.3 times the gas used, does not leave it
+    // 55,793 gas left (`ComplianceRegistryGasStarved`): forge's limit, 1.3 times the gas used, does not always leave it
+    // (160,287 failed, 169,734 landed). The most measured is 225,069 used, 280,862 with the rest: 1.7 times that here
     uint256 internal constant ACCOUNT_GAS = 500_000;
 
     uint256[N] internal pend; // what each user's `pending` on the current token must decrypt to
@@ -613,7 +614,7 @@ contract ZetherTaxBalance is ZetherTaxTokens {
 /// @notice The group `zetherpool`, its taxed part (`zetherpool.sh` after `pool()`): `mtxPoolPayWithTax` on kinds 10 and 11,
 ///         every proof under the release keys (`zether-pool-vectors release taxes`). Token `U` (circuit 8, the auditor
 ///         `OPTIONAL`): a payment through a paid relayer (fee 5) with the auditor's copies, a hidden fee leg and both
-///         envelopes; one without an auditor, relayer or fee. Token `V` (circuit 15: `CREATOR`, `CHAIN_DERIVED`, the auditor
+///         envelopes; one relayed for fee 0, without an auditor. Token `V` (circuit 15: `CREATOR`, `CHAIN_DERIVED`, the auditor
 ///         link, the auditor `FULL`): one through the paid relayer. Every credit by decryption, the copies decrypted from the
 ///         stored record, `poolTaxed`, `poolTaxedSpends` and the nullifier records read back. The negatives change one
 ///         thing each in a further payment of the token that lands in the simulation and is never sent. Writes
@@ -692,7 +693,7 @@ contract ZetherTaxPool is ZetherTaxTokens {
     function _plain(uint8 k) private {
         _made(k, false, "U");
         PoolTaxCall memory a = _pay(PoolTaxIn(1, 0, 600, 48, 5, true, true, true), "relayed, audited, a hidden fee");
-        _pay(PoolTaxIn(2, 1, 600, 60, 0, false, false, false), "no auditor, no fee");
+        _pay(PoolTaxIn(2, 1, 600, 60, 0, false, false, false), "relayed for fee 0, no auditor");
         _pages(a.p.nullifier, 2);
         _retire3(pt);
         PoolTaxCall memory c = _provePay(PoolTaxIn(1, 2, 600, 48, 5, true, true, false));
@@ -811,12 +812,10 @@ contract ZetherTaxPool is ZetherTaxTokens {
         c = _provePay(i);
         address relayer = vm.addr(PAYER_PK);
         uint256 r0 = IERC20(pt).balanceOf(relayer);
-        if (i.relayed) {
-            vm.stopBroadcast();
-            vm.broadcast(PAYER_PK);
-        }
+        vm.stopBroadcast();
+        vm.broadcast(PAYER_PK); // always the relayer's key: a spend names no sender, and one for no fee names no relayer
         (bool ok,) = pt.call(_payData(c));
-        if (i.relayed) vm.startBroadcast(pk_);
+        vm.startBroadcast(pk_);
         require(ok, string.concat("taxed pool payment: ", what));
         require(IERC20(pt).balanceOf(relayer) == r0 + (i.relayed ? RFEE : 0), "the relayer's fee");
         ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(pt).poolNullifier(c.p.nullifier);
