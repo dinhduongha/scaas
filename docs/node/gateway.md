@@ -299,7 +299,15 @@ second mechanism, and the in-memory queue leaves the build.
     ⌈*k* / window⌉ rounds. Two rows end with no read: one whose work cannot be built from its payload is `dead`
     "bad payload", and one that has no consumption read (no subject nonce the node reads: a `PqChat` topic record,
     a family operation whose adapter names none) is `dead` on the block alone, by the same two
-    reasons. A row hinted to a lane the node
+    reasons. **Both are for a row never sent**, one with no attempt counted
+    ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)). A row
+    put back after a send is leased first, asked for by its transactions and ended as a claimed job
+    ([the gate](submit-lanes.md#settle-sent), [the runner's rule](submit-lanes.md#sent-before-refused-build)):
+    with no record to read it is `consumed` with `unknown:`, never `dead` on the block alone, and with a payload
+    that cannot be read it is `consumed` with `unknown:` whatever else is journaled
+    ([job-api.md](job-api.md#unreadable-in-flight)). SPECIFIED: the code is on branch `node-sui-epoch`, not
+    compiled; test `adapter::tests::an_expired_own_row_that_was_sent_is_not_dead_without_a_record`. A row hinted
+    to a lane the node
     does not run waits for that lane, since only it may lease the row. No other row stays live past its deadline for
     want of a lease, so expired rows do not fill the cap.
   - *Waiting is not an attempt.* A row put back with zero sends is not counted against the attempt cap

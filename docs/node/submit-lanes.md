@@ -547,7 +547,8 @@ landed across a restart is not metered. Under attack the hourly budget trips ear
 <a id="retries"></a><a id="NODE-LANE-0014"></a>**NODE-LANE-0014** — **A billed failure is retried at most once; every job
 has an attempt cap.** Adapters classify each outcome as **not included** (precheck, CheckTx or mempool reject,
 `BUSY`, dropped: nothing billed) ⇒ `queued`; included failures such as `OUT_OF_GAS` are billed; or **included and billed** ⇒ at most **one** requeue per job, and only
-when the family doc names the parameter the retry changes (gas or CU limit raised to the configured cap); otherwise,
+when the family doc names the parameter the retry changes (gas or CU limit raised to the configured cap), or
+under [the gate's limit](#billed-revert-retry), where an earlier transaction of the job was not seen; otherwise,
 and on the second time, `reverted` with the decoded reason (consumption still checked first). `Rejected` carries
 `billed: bool`. Independently, `chain.max_attempts` (hot, default 5) caps `job.attempt_count`: over it ⇒ `dead`, `ATTEMPTS_EXHAUSTED`. **An attempt is
 a lease that journaled a transaction** (`leased → signed`; Change 2026-12-26, a controller call, was "incremented at `leased`"; the cap
@@ -809,7 +810,15 @@ families have no other head. A job sent before whose payload the build cannot re
    compiled). A job known never sent takes no put-back: its nonce is read first; spent, `consumed`; unspent,
    `dead` with `expired before submit`, at once, since no transaction of it exists. A row of a source that does
    not declare `relay_poll_sent`, which this process did not send, ends `consumed` with `unknown:`, at once. A
-   wrapped call's own expiry ends the same three ways. On GRAM only a sent job is held.
+   wrapped call's own expiry ends the same three ways. On GRAM only a sent job is held. An answer that holds no
+   number is an answer, on the two families where it was taken for an endpoint's failure (SPECIFIED, the same
+   branch). GRAM: a contract without the getter, or a stack that holds no number, refuses the job, which ends
+   at its first claim by what was sent, where it was put back as `rpc:` without end; an indexer that does not
+   answer still puts it back. Sui: a lane's field whose value is no number, or an account answered without its
+   lanes table, reads no nonce and holds nothing; an answer without the object's content stays unread. Tests:
+   `ton::tests::a_contract_without_a_lane_nonce_ends_the_job`,
+   `sui::tests::a_lane_value_that_is_no_number_is_no_reading`, each with the control of an endpoint that does
+   not answer.
 
    **Every such put-back is uncounted** ([NODE-LANE-0014](#NODE-LANE-0014)), on every family. **Its wait is the
    job's own next try**, up to 60 s ahead as a held job's: the lane itself does not wait and goes on with other
@@ -885,16 +894,95 @@ sentence. Tests (on those branches): `adapter::tests::{a_sent_job_without_a_read
 a_sent_job_is_not_dead_before_the_chain_is_past_its_deadline, a_content_refusal_ends_by_what_was_sent}`,
 `{algorand,near}::tests::a_sent_job_inside_the_margin_is_not_dead`, each with the control of a job never sent.
 
+<a id="settle-sent"></a>**Before a claimed job is built, its earlier transactions are asked for** (the gate
+`settle_sent`, before `build`; controller calls 2026-12-26 after the second review of branch `node-generic-lane`;
+owner: no, the owner may override; **SPECIFIED**: the code is on that branch). A refused build is
+too late a place to ask: an order's fill signs no nonce (Soroban's `settle` of two UA makers, Hedera's
+`mtxSettle`, `mtxExchange*` and `mtxHybrid*`), so its build passes while the orders have a remainder, and a
+second transaction of one fill would run beside the first. So the status of every hash of the job that this
+process knows is asked first:
+
+- *One landed:* the job is reported `signed` again with that hash, and then `mined` or `reverted` as that
+  transaction ended. One that ran decides; one that failed, only when no other ran or still waits.
+- *One waits in the network:* nothing is built; the job is held `queued` under `SEND_PENDING`, looked at again
+  after 10 s, no attempt counted.
+- *A status that is not read:* held under `EXPIRY_UNREAD` ([the holds](#expiry-hold)).
+- *None seen:* the job is built again only if its nonce reads unused. Spent, `consumed`. With no record to read
+  (a fill, a plain call) it ends `consumed` with `unknown: no record tells how it ended; sent <hashes>`, or
+  `; sent before` where only the row says so, and is never built again: for a fill that is safe, the orders
+  stay open and are matched again. A contract that answers no reading ends it the same way, with the answer; a
+  read that fails holds it under `EXPIRY_UNREAD`.
+
+A hash leaves the job's list only on proof that it did not run and never will: a first send the network
+rejected, a landed transaction the network did not run (Hedera's receipt), and, for a kind with no record, a
+transaction whose slot is free in a state whose own time is past the time bound its bytes sign. Only Soroban's
+transaction signs one, so only Soroban gives that time, the close time of the ledger the answer names; Cosmos,
+NEAR and Hedera sign none, and their hash is kept until the job's signed deadline is past in the state read.
+The node's clock proves nothing, and a rejected resend is no proof (tests
+`adapter::tests::a_transaction_is_never_run_only_by_a_state_past_its_bound`,
+`soroban::tests::an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound`,
+`cosmos::tests::the_expiry_read_names_its_block_in_both_reads`; written on branch `node-sui-epoch`). The list
+holds 16 hashes a job; past that the oldest counts as sent before. `follow` ends a job by how its own
+transaction failed only when no other hash of the job is known; with one, the job ends as a claimed job, by
+this gate and [the rule above](#sent-before-refused-build). A row of a source that does not declare
+`relay_poll_sent` cannot be told from a new job after a restart, and is built: **a source that hands out fills
+MUST declare `relay_poll_sent`**, which the operators' note of that branch says. The EVM lane has the rule in
+its own runner. Tests (on that branch): `adapter::tests::{a_claim_asks_for_what_was_sent_before_it_builds,
+a_refused_resend_after_an_accepted_send_builds_no_second_fill}`, `hedera::tests::a_hedera_fill_is_sent_once`,
+`soroban::tests::a_soroban_fill_is_sent_once`, `submit::tests::an_evm_fill_is_sent_once`.
+
+<a id="billed-revert-retry"></a>**The gate's rebuild is bounded by a billed revert: one retry** (a row of the
+second review, from [NODE-LANE-0014](#NODE-LANE-0014) and [NODE-GEN-0011](README.md#NODE-GEN-0011); controller
+call 2026-12-26; owner: no, the owner may override; SPECIFIED: written on branch `node-sui-epoch`). A
+transaction of ours ran, reverted and was billed, and the op's nonce reads unused. Where it is the only one of
+its job that may have run, the job ends `reverted` at once, as before. Where an earlier transaction of the job
+is not seen, the job is built again once, after the hold of the claim's end (up to 60 s), and the second
+billed revert ends it `reverted` with the contract's reason. Not while an earlier one waits in the network or
+its status is not read: then the job goes back to `queued` under the usual hold, and the next claim settles it
+by all its hashes. The earlier one landed: its own end. Not seen either: `reverted` by the second revert, with
+no third transaction. Each billed revert counts as an attempt, for each was journaled. The count of billed
+reverts is in memory, so after a restart one more retry is possible, until the store's `billed_retry`
+([store.md](store.md), SPECIFIED) is built. A job with no nonce to read is never built twice and is not under
+this. Test: `adapter::tests::a_second_billed_revert_ends_the_job` (the control: the only transaction's revert
+ends it at once). Mutants `billed-reverts-retried-for-ever`, `billed-revert-never-retried`,
+`reverted-while-an-earlier-one-waits`.
+
 <a id="resend-unseen"></a>**A transaction accepted and then unseen is sent again** (a row of the same
 review; **SPECIFIED**: the code is on branch `node-lane-resend`, not compiled; as built `follow` sends again only when
 the send failed, so a transaction
-an endpoint took and then dropped holds its lane until the payer's deadline). After a minute unseen, the same
-bytes are sent again: never new bytes and never a new sequence. Bytes that died (Aptos's expiration, Algorand's
-`LastValid`) are refused and rebuilt, by the rule above. Without the bytes, after a restart, the wait stays
-([NET-APT-0013](../networks/aptos.md#NET-APT-0013)). This is
+an endpoint took and then dropped holds its lane until the payer's deadline). After a minute unseen its slot is
+looked at. Seen used, the job is one that lost its slot (point 4). Not seen used, the send counts as
+failed: the consumption read comes first (spent: `consumed`, nothing sent), then the same bytes go out again,
+never new bytes and never a new sequence. While the resend fails it is repeated for a minute, the pause between
+two sends doubling, seven sends; then the slot is looked at again, so a failing resend does not hide a slot
+that another transaction used, and with the slot unused the next minute starts. A resend the network rejects
+puts the job back in the queue, where [the gate](#settle-sent) asks before anything is built. Bytes that died
+(Aptos's expiration, Algorand's `LastValid`) are refused and rebuilt, by the rule above. Without the bytes,
+after a restart, the wait stays ([NET-APT-0013](../networks/aptos.md#NET-APT-0013)). This is
 [NET-COS-0010](../networks/cosmos.md#NET-COS-0010) as the rule of every family, with one figure, a minute, on
-Cosmos too. Test: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again` (the same bytes, one nonce,
-`mined`).
+Cosmos too. Tests: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again` (the same bytes, one
+nonce, `mined`), `adapter::tests::a_failing_resend_does_not_hide_a_used_slot` (every resend fails and the
+sequence moves: the lane is free after a minute; the control: the sequence stands and the same bytes go out
+again).
+
+<a id="send-not-taken"></a>**A send the network did not take for a cause that may pass goes out again** (rows of
+the second review; SPECIFIED: written on branch `node-sui-epoch`). NEAR answers
+`INVALID_TRANSACTION` without telling whether the bytes are in its pool. The transaction is refused for good,
+the job `queued` again and a new one built, only for a cause that stays true of those bytes: `InvalidNonce`,
+`Expired`, `InvalidSignature`, `InvalidSignerId`, `InvalidReceiverId`, `InvalidTransactionVersion`,
+`InvalidNonceIndex`, `ActionsValidation`, `TransactionSizeExceeded`, `CostOverflow`, read at
+`data.TxExecutionError.InvalidTxError`. Any other cause, an unknown one and none named (`NotEnoughBalance`,
+`LackBalanceForState`, `ShardCongested`, `ShardStuck`, `StorageError`, `InvalidChain`) leaves the outcome open:
+the same bytes go out again until the deadline, and the job is `broadcast` with the error
+`SEND_NOT_TAKEN: <cause>`, said once. So a lane short of balance keeps its job, and itself, until the deadline
+or until it is funded. On Hedera the relay's `-32003` in place of a receipt is no receipt yet, not a failed
+read: the job goes on by its slot, its deadline and the gap-filler, and any other error is asked again. A
+Cosmos transaction whose blocks the endpoint has pruned reads as not seen, not as a failed read, so no status
+holds its job. Tests: `near::tests::submit_errors_are_classified`,
+`adapter::tests::a_send_not_taken_names_its_cause_and_goes_out_again`,
+`hedera::tests::{an_unseen_hedera_transaction_gives_its_slot_to_a_filler,
+a_refused_resend_keeps_the_hedera_filler_sent_before}`, `scaas-rpc`'s `a_rejected_record_is_no_receipt_yet`,
+`cosmos::tests::a_cosmos_status_whose_blocks_are_pruned_is_not_seen`.
 
 Tests (to write), each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
 an_answer_without_a_height_is_unread, an_answer_of_another_block_is_unread,
@@ -924,10 +1012,11 @@ get-method at a seqno returns `now()` equal to `sync_utime`; `soroban_nonce_entr
 `no-read-job-dead-with-a-transaction-unseen`, `expiry-refusal-ends-dead`,
 `expiry-refusal-of-a-never-sent-job-held`.
 
-<a id="expiry-hold"></a>**The holds: `EXPIRY_UNREAD`, and on the families `EXPIRY_NOT_PAST`** (`EXPIRY_UNREAD` is
-**BUILT** on branch `node-pool-round` for the EVM and Hedera lanes, UNAUDITED; `EXPIRY_NOT_PAST` is SPECIFIED, below:
-a job sent, or perhaps sent, whose read answered unspent at a state not past its deadline). A job past its own
-`validUntil` whose read could not be made (the
+<a id="expiry-hold"></a>**The holds: `EXPIRY_UNREAD`, and on the families `EXPIRY_NOT_PAST` and `SEND_PENDING`**
+(`EXPIRY_UNREAD` is **BUILT** on branch `node-pool-round` for the EVM and Hedera lanes, UNAUDITED; the other two are
+SPECIFIED: `EXPIRY_NOT_PAST`, below, a job sent, or perhaps sent, whose read answered unspent at a state not past
+its deadline; `SEND_PENDING`, [the gate](#settle-sent), a job one of whose transactions waits in the network).
+A job past its own `validUntil` whose read could not be made (the
 endpoint refuses a state read by block hash, or the read fails) stays `queued` under `EXPIRY_UNREAD` **with the time of
 its next check**, a fixed 60 s ahead, and the lane's poll skips it until then. That is the chain not read, never the
 signer's choice. A held job takes none of the poll's places (the EVM lane's poll takes 10 a round, oldest first): the
@@ -938,8 +1027,9 @@ than the one asked or no height, or the time of that height cannot be read. An e
 without `/api/v2/`) holds every sent job of its chain that passes its deadline: the operator's
 to fix ([ops.md](ops.md#expiry-family-endpoints)).
 
-**On the families a job is held for an endpoint that does not answer, or for a deadline the chain is not past,
-never for its own content** (controller calls 2026-12-26 after the review of branch `node-generic-lane`; owner:
+**On the families a job is held for an endpoint that does not answer, for a deadline the chain is not past, or
+for a transaction of its own that still waits, never for its own content** (controller calls 2026-12-26 after
+the review of branch `node-generic-lane`; owner:
 no, the owner may override; **SPECIFIED**: the code is on branches `node-generic-lane` and `node-lane-resend`, not
 compiled). Past a job's deadline a spent nonce comes
 first: `consumed`. Then two cases, which hold for a refused build before the deadline too:
@@ -956,6 +1046,26 @@ first: `consumed`. Then two cases, which hold for a refused build before the dea
   a job perhaps sent has no hash to follow, and held it would bring back the free jobs that hide the pull
   path. GRAM is the exception: a sent job, and no other, stays held until GRAM's read is built.
 
+**A contract that answers no reading of the nonce holds nothing and ends its job one way on every lane, the
+EVM's and Hedera's too** (one guard for both, `guard::revert_verdict`; controller call 2026-12-26 after the
+second review; owner: no, the owner may override; SPECIFIED: written on branch `node-sui-epoch`).
+A contract that refuses `mtxNonce`, an answer that does not decode, an address without code: before the
+deadline and past it, the job ends `consumed`, never `dead`, also when this node never sent it, for `dead`
+says that the nonce is unused. Its error is `unknown: <refusal>; mtxNonce: <what came back>; not sent by this
+node` on the EVM lane and `unknown: simulation: <refusal>; mtxNonce: <what came back>; not sent by this node`
+on Hedera and the families; a job sent, or one of a source that does not declare, ends by
+[its names](#family-end-names). It is neither held nor put back, where such a row was put back until its
+deadline and held without end after it. No refusal read after the nonce was asked is an exception
+(`PQZ_KEY_STALE`, `PQZ_KEY_REUSED`, `AUDITOR_KEY_MOVED`, `ROLLOVER_SIGNED_ONLY` and the like): it shows that
+the bytes cannot land any more, not that nobody landed them before. Two `dead` stay, neither on a nonce that
+nobody read: `UA_KEY_NOT_CACHEABLE`, given without asking the nonce (the registry refuses the key's cache for
+good), and a job with no nonce at all (an order's fill, a plain call) that was never sent, `dead` by its
+refusal as before. Only the first endpoint's answer counts: on the EVM lane such an end is put back under
+`FAILOVER_ANSWER` when a failover endpoint answered one of its reads. Tests:
+`submit::tests::{a_contract_without_a_nonce_holds_no_job, a_refusal_on_a_failover_answer_is_requeued}`,
+`hedera::tests::a_hedera_token_without_code_holds_no_lane`, each with the control of an RPC that does not
+answer.
+
 `SEND_WINDOW_CLOSED` is answered where the read answered "unspent, not past", for a never sent job of a kind
 with no record, and for bytes that sign no deadline ([the deadline rule](#expiry-deadline)), nowhere else. A
 missing contract is an
@@ -965,20 +1075,24 @@ It is an unused lane: unspent past the deadline, `dead`. On Sui a missing or del
 too, and its job ends as every Sui job whose nonce is not seen spent (point 2). Hedera's expiry read is the
 EVM's pinned one. On the pull path the source hands out its 50 oldest rows, which the node cannot change: so
 only a job that was, or may have been, sent is ever held there for a reason of its own (its deadline not past;
-GRAM's missing read), never one an outsider can make for nothing. An endpoint that does not answer holds any
+a transaction of it pending; GRAM's missing read), never one an outsider can make for nothing. An endpoint
+that does not answer holds any
 job, and that is no job's making. A held job is off the lane: later jobs of the lane and of the own queue go on.
 Tests (on those branches): `soroban::tests::an_expired_job_that_does_not_parse_is_not_held`,
 `cosmos::tests::a_missing_contract_is_an_unused_lane` (control: a pruned height is unread),
 `sui::tests::a_missing_account_is_an_unused_lane`, `adapter::tests::a_held_job_lets_the_jobs_behind_it_go_on`.
 
 <a id="family-end-names"></a>**The names of these ends, on the families** (the same calls; SPECIFIED). Holds:
-`EXPIRY_UNREAD` (the read was not made) and `EXPIRY_NOT_PAST` (a sent job, unspent, at a state not past its
-deadline). `dead`: `expired before submit`, `SEND_WINDOW_CLOSED`, the contract's own expiry error (a sent job
+`EXPIRY_UNREAD` (the read was not made), `EXPIRY_NOT_PAST` (a sent job, unspent, at a state not past its
+deadline) and `SEND_PENDING` (a transaction of the job sent before waits in the network).
+`dead`: `expired before submit`, `SEND_WINDOW_CLOSED`, the contract's own expiry error (a sent job
 whose refusal the read confirmed past its deadline, point 5), `simulation: <reason>`, `bad payload: <reason>`.
 `consumed`: `unknown: <what>; not sent by this node` (known never sent);
 `unknown: not known whether a transaction was sent; <what>` (a source that does not declare);
 `unknown: <what>; sent <hashes>`, or `; sent before` where a restart lost the hashes (sent). `<what>` is the
-question asked and its answer, or `no record tells how it ended`.
+question asked and its answer, or `no record tells how it ended`: the gate's end of a job with no record is
+`unknown: no record tells how it ended; sent <hashes>`. A job in flight says `SEND_NOT_TAKEN: <cause>` once,
+as `broadcast` ([above](#send-not-taken)).
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
