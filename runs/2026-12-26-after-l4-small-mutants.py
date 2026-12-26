@@ -6,7 +6,7 @@ CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYF
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
 an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
 pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome), PROOF (the length of a `proof` argument
-and of any other `bytes`), TYPED (the length of a typed-data JSON, and work that does not grow faster than it).
+and of any other `bytes`), DEX (who may sign an order), TYPED (the length of a typed-data JSON, and work that does not grow faster than it).
 One list per task, chosen by AL4_TASK=<id>; record runs/2026-12-26-after-l4-small-<id>-mutants.txt (full output in the git-ignored
 .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: AL4_TASK=<id> python3 runs/2026-12-26-after-l4-small-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -191,6 +191,17 @@ TASKS["REFNAME"] = [
     ("one-name-for-every-token", [(ZREAD, _OF, _OF.replace("token, ", "&[0; 20], "))], NAMED, "contains(&one)"),
     ("one-name-for-every-chain", [(ZREAD, _OF, _OF.replace("chain_uid, ", "&[0; 32], "))], NAMED, "contains(&one)"),
     ("a-payments-kind-of-input", [(ZREAD, _OF, _OF.replace("reference/", "payment/"))], NAMED, "payment.contains"),
+]
+
+DEX = "clients/scaas-sdk/src/dex.rs"
+
+TASKS["DEX"] = [
+    (
+        "an-msig-is-shown-an-order",
+        [(DEX, "KeyRef::BlsMulti { .. } | KeyRef::Msig { .. })", "KeyRef::BlsMulti { .. })")],
+        sdk("--test dex", "a_group_is_no_order_signer"),
+        "msig: liquidity",
+    ),
 ]
 
 LOOKS = sdk("--lib", "confidential::zether_tax::tests::taxpay_first_attempt_lands_between_the_looks")
@@ -681,7 +692,11 @@ TASKS["SENT"] = [
         [
             (PSENT, _REFUSED, "(1, 1, 0) => Ok(Class::Token),"),
             (PSENT, "    Registry,\n    /// with", "    Registry,\n    Token,\n    /// with"),
-            (PSENT, "    Registry(PqzKey),", "    Registry(PqzKey),\n    Token(scaas_ua::facade::pqz::PqzTokenKey),"),
+            (
+                PSENT,
+                "    Registry(Box<PqzKey>),",
+                "    Registry(Box<PqzKey>),\n    Token(scaas_ua::facade::pqz::PqzTokenKey),",
+            ),
             (
                 PSENT,
                 "            Class::Opening { own } => Key::Opening(",
