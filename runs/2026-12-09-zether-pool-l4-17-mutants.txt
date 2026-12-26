@@ -1,0 +1,4 @@
+# 17 mutants at commit 622e8ab3f (name | outcome | test)
+gas-variant-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_gas::tests::figure_of_the_variant_that_runs
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51924644733, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

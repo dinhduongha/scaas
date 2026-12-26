@@ -252,6 +252,9 @@ fn registration_state_only_registers() {
         let m = pqz3k::scoped_reg_message(&GROUP, class, &CU, &token, 1, &k.pqz_key_hash());
         assert_eq!((r.pqz_key_hash, r.message), (k.pqz_key_hash(), m.unwrap()));
         assert_eq!(pqzl::verify_fast(3, &r.stmt, &r.proof).ok(), Some(true));
+        let again = k.prove_reg(&pqz_ffi::PQZL_ID).unwrap();
+        assert_eq!(again.stmt, r.stmt, "one statement");
+        assert_ne!(again.proof, r.proof, "two registration proofs of one key");
     }
 }
 

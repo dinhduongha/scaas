@@ -15,3 +15,7 @@ cus-role1-delivery-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 # 13 mutants at commit 8ceec86a1 (name | outcome | test)
 cus-role1-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 13 mutants at commit 4d88d6e08 (name | outcome | test)
+cus-role1-payee-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933493021, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

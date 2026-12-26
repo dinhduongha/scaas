@@ -51,9 +51,9 @@ TASKS["B"] = [
     ("deliveries-behind-in-one-run", [(_R, "(deliveries.len() + taken.len()) as u64 == RUN {", "(deliveries.len() + taken.len()) as u64 == u64::MAX {")], _BEHIND, "delivery 512"),
     ("new-leaves-before-the-deposits-behind", [(_R, "        let end = match paused {", "        let end = match false {")], _BEHIND, "a new leaf before"),
     ("each-run-at-the-final-block", [(_R, "        (Some(a), _) if a.same => BlockChoice::Number(a.number),\n", "")], _ONE, "runs_stand_at_one_block"),
-    ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()`"),
+    ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()` on an `Ok` value"),
     # the evidence over several runs: list L, whose one chain over every run took this list's row's line
-    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()`"),
+    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()` on an `Err` value: OpeningRefused"),
     # a proof's path below the checkpoint: the kept leaves are the checkpoint's, every deposit read
     ("leaves-below-not-compared", [(_R, "                if run.state != self.base {\n                    return Err(SdkError::VaultFormat);\n                }\n", "")], _HEAD, "head_root_is_not_shown"),
     ("deposits-from-the-cursor-for-a-position", [(_R, "        Some(_) => from.deposits_from_0(),\n        None => from.clone(),", "        Some(_) | None => from.clone(),")], _EPOCH, "head_epoch_rereads_from_zero"),
@@ -81,7 +81,7 @@ TASKS["B"] = [
     # the versions the UA's registry lists
     ("first-version-only", [(_R, "    for i in 0..n {\n        let version", "    for i in 0..n.min(1) {\n        let version")], _EVERY, "every_published_version_is_tried"),
     ("version-list-length-unchecked", [(_R, "if n > POOL_KNOWN_VERSIONS_MAX as u64 {", "if n > 2 * POOL_KNOWN_VERSIONS_MAX as u64 {")], _MANY, "version_list_above_the_bound_refused_before_any_element"),
-    ("version-list-read-at-the-bound-registry", [(_R, "let (held, _) = held_at(pool, at, reg, ua).await?;", "let held = reg;")], _LISTED, "assertion `left == right` failed"),
+    ("version-list-read-at-the-bound-registry", [(_R, "let (held, _) = held_at(pool, at, reg, ua).await?;", "let held = reg;")], _LISTED, "  left: 0\n right: 1"),
     ("listed-key-taken-as-own", [(_N, "Ok(own) => Ok(own == *hash),", "Ok(own) => Ok(own == *hash || *hash != [0; 32]),")], _ALIEN, "version_of_another_seed_skipped"),
     ("skipped-version-forgotten", [(_N, "covered.map(|(k, _)| k).chain(&c.skipped).cloned()", "covered.map(|(k, _)| k).cloned()")], _ALIEN, "version_of_another_seed_skipped"),
     ("version-list-read-once", [(_R, "let first = !after.is_some_and(|a| a.same);", "let first = after.is_none();")], _BETWEEN, "version_listed_between_two_pins_is_tried_on_the_runs_before"),

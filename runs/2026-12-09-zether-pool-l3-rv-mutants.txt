@@ -172,3 +172,7 @@ d2-qt-cxx-test-dropped | killed | python3 scripts/vector_refusals.py --check
 RR1-4-door-duplicate | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
 RR1-4-door-numbered-without-current | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
 4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit 4d88d6e08 (name | outcome | test)
+cxf5-contract-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody attesting_rows
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933523944, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

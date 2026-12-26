@@ -5,3 +5,7 @@ payment-kept-at-the-prepare | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 event-of-a-hidden-set | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::state::hidden_set_scan_emits_nothing
 deposit-of-another-transfer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_link_read
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 31 mutants at commit 4d88d6e08 (name | outcome | test)
+native-watch-pauses | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib watch::wasm_preview::native_watch_reads_on_time_during_a_preview
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933476212, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

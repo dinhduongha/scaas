@@ -1,0 +1,4 @@
+# 15 mutants at commit 622e8ab3f (name | outcome | test)
+cust-approval-not-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_custody::tests::custody_kept_for_the_landed_version
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51924641841, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

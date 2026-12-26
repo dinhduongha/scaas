@@ -318,9 +318,17 @@ fn byte_entry() {
             want,
             "circuit {id}, passed {passed}: the seeded proof"
         );
-        let proof = prove_ragequit_bytes(&pk, id, &public, &wb).unwrap();
-        assert_ne!(proof, want, "the product proof draws its own seed");
-        assert_eq!(verify_strict(&vk, id, &public, &proof), Ok(()));
+        // two product proofs of one key, statement and witness share no commitment and no evaluation of a blinded polynomial
+        let [proof, other] = [(); 2].map(|()| prove_ragequit_bytes(&pk, id, &public, &wb).unwrap());
+        for (i, (a, b)) in proof.chunks(128).zip(other.chunks(128)).enumerate() {
+            assert_ne!(
+                a, b,
+                "circuit {id}, passed {passed}: the product proof draws its own seed: part {i}"
+            );
+        }
+        for p in [&proof, &other] {
+            assert_eq!(verify_strict(&vk, id, &public, p), Ok(()));
+        }
         assert!(
             prove_ragequit_bytes(&w0, 0, &public, &wb).is_err(),
             "circuit 0 under its own key"

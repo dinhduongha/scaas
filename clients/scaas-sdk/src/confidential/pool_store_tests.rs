@@ -230,15 +230,19 @@ fn scope_for(ua_scope: bool) -> Scope {
     }
 }
 
-/// Whether `needle` occurs in `hay` raw, as hex, or as base64url.
+/// Whether `needle` occurs in `hay` raw, as hex, as the numbers serde writes a byte array as, as hex of a text that has it as
+/// either, or as base64.
 fn holds(hay: &[u8], needle: &[u8]) -> bool {
     use base64::Engine;
+    let hex = |b: &[u8]| crate::text::hex(b).split_off(2).into_bytes();
+    let numbers = needle.iter().map(u8::to_string).collect::<Vec<_>>();
+    let numbers = numbers.join(",").into_bytes();
     let forms = [
         needle.to_vec(),
-        crate::text::hex(needle)
-            .trim_start_matches("0x")
-            .as_bytes()
-            .to_vec(),
+        hex(needle),
+        hex(&hex(needle)),
+        hex(&numbers),
+        numbers,
         base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(needle)
             .into_bytes(),

@@ -16,3 +16,7 @@ import-skips-kem-rebuild | killed | CARGO_INCREMENTAL=0 ../../scripts/capped car
 kem-store-id-shared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact imported_kem_key_is_its_own_seeds
 kem-self-test-shared-id | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact imported_kem_key_self_tested
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 3 mutants at commit 4d88d6e08 (name | outcome | test)
+kem-self-test-shared-id | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact imported_kem_key_self_tested
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933543816, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

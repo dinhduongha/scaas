@@ -131,7 +131,7 @@ TASKS["7"] = [
         "scan-spend-ordinal-lost",
         [(_N, '"ordinal", json!(ordinal)', '"ordinal", json!(0)')],
         sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
-        'assertion `left == right` failed',
+        'failed\n  left: String("0x',
     ),
     (
         # a reread drops what it cannot write again
@@ -236,21 +236,21 @@ TASKS["7"] = [
         "notes-full-tier-spendable",
         [(_N, 'Tier::Full => S::Watched,', 'Tier::Full => S::Spendable,')],
         sdk_test(f"{_NT}::full_view_handle_shows_the_lines_watched", POOL),
-        '',
+        '  left: Spendable\n right: Spendable',
     ),
     (
         # an incoming handle shows a received note at its value
         "notes-incoming-as-balance",
         [(_C, '"liveV": if nf.is_null() { json!("unknown") } else { v.clone() },', '"liveV": v.clone(),')],
         sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
-        'assertion `left == right` failed',
+        ' right: (Received, Unknown)',
     ),
     (
         # an incoming handle keeps line records
         "notes-incoming-as-a-line-record",
         [(_N, '            Tier::Incoming => DEPOSIT_RECORD,\n', '')],
         sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
-        'assertion `left == right` failed',
+        ' right: 0\n',
     ),
     (
         # a view handle's scan of another pool or UA taken
