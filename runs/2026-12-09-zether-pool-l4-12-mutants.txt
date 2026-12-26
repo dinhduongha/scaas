@@ -68,3 +68,7 @@ ded-confirmation-under-a-second-lock | killed | CARGO_INCREMENTAL=0 ../../script
 # CI run 51970734908, 2 cells; the log of every kill read: a failed test, no signal, no deadline.
 # ded-confirmation-replaces-the-list survived again: the token the test asked about has a version of its own, so it was refused
 # either way. Since 212c582ee, after this run, it asks about a token with none.
+# 12 mutants at commit aae1b6641 (name | outcome | test)
+ded-confirmation-replaces-the-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_dedications::tests::dedications_confirmed_and_kept
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# A local run; the log read: a failed test, no signal, no deadline.
