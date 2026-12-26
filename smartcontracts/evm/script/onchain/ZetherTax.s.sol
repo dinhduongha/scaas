@@ -12,6 +12,7 @@ import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {GovernanceRouterTypes} from "../../src/governance/GovernanceRouterBase.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
@@ -51,6 +52,9 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
     uint64 internal constant KEM_PAYEE = 3; // the versions of `vectors/tax/envelope.json`'s two rows
     uint64 internal constant KEM_TAX = 4;
     uint8 internal constant KEM_FAMILY_ZETHER = 1;
+    // a setter of a tax account asks the compliance registry last, and `RegulatedLib.regCall` refuses with less than
+    // 55,793 gas left (`ComplianceRegistryGasStarved`): forge's estimate, 1.3 times the gas used, does not leave it
+    uint256 internal constant ACCOUNT_GAS = 500_000;
 
     uint256[N] internal pend; // what each user's `pending` on the current token must decrypt to
 
@@ -72,7 +76,7 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
 
     function _taxConfig(address p, bytes32 w) private {
         IConfidentialTax c = IConfidentialTax(p);
-        c.setConfTaxAccount(uas[TAX_USER], w);
+        c.setConfTaxAccount{gas: ACCOUNT_GAS}(uas[TAX_USER], w);
         c.setConfTaxClass(1, 1, 80_000, 0, false, 0, w);
         c.setConfTaxClass(2, 2, 50_000, 100_000, true, 0, w);
         c.setConfTaxClass(3, 3, 0, 0, false, 5, w);
@@ -100,8 +104,8 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
         );
         _neg(
             p,
-            abi.encodeCall(IConfidentialTax.retireConfTaxClass, (4, w)),
-            abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, uint8(4)),
+            abi.encodeCall(IConfidentialTax.retireConfTaxClass, (5, w)),
+            abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, uint8(5)),
             "negative retireConfTaxClass: a class never added"
         );
         _neg(
@@ -216,7 +220,7 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
         vm.stopBroadcast();
         (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_CONF_TAX_ACCOUNT, abi.encode(p, uas[TAX_USER], w));
         vm.broadcast(PAYER_PK);
-        gr.mtxSetConfTaxAccount(e, p, uas[TAX_USER], w, s);
+        gr.mtxSetConfTaxAccount{gas: ACCOUNT_GAS}(e, p, uas[TAX_USER], w, s);
         bytes memory a = abi.encode(p, uint8(4), uint8(1), uint32(10_000), uint32(0), false, uint64(0), w);
         (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_CONF_TAX_CLASS, a);
         vm.broadcast(PAYER_PK);
@@ -234,7 +238,7 @@ abstract contract ZetherTaxTokens is ZetherPoolGroup {
         a = abi.encode(p, uas[FEE_USER], uas[OWN_TAX_USER], w);
         (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_TAX_ACCOUNT_OF, a);
         vm.broadcast(PAYER_PK);
-        gr.mtxSetTaxAccountOf(e, p, uas[FEE_USER], uas[OWN_TAX_USER], w, s);
+        gr.mtxSetTaxAccountOf{gas: ACCOUNT_GAS}(e, p, uas[FEE_USER], uas[OWN_TAX_USER], w, s);
         require(IConfidentialTax(p).taxAccountOf(uas[FEE_USER]) == uas[OWN_TAX_USER], "router: a tax account");
         require(IConfidentialTax(p).liveTaxClassCount() == 3, "router: class 4 retired");
         vm.startBroadcast(pk_);
@@ -304,10 +308,10 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         _direct(TaxIn(1, 500, 40, 0, true, true, TAX_USER, 0), "class 1, audited, both envelopes");
         _direct(TaxIn(2, 100, 7, 5, false, false, TAX_USER, 0), "class 2, no auditor, a hidden fee");
         _signed(TaxIn(3, 50, 5, 0, true, false, TAX_USER, 0), 0, "class 3, audited, relayed for fee 0");
-        IConfidentialTax(t).setTaxAccountOf(uas[1], uas[OWN_TAX_USER], _uidOf(t));
+        IConfidentialTax(t).setTaxAccountOf{gas: ACCOUNT_GAS}(uas[1], uas[OWN_TAX_USER], _uidOf(t));
         require(IConfidentialTax(t).taxAccountOf(uas[1]) == uas[OWN_TAX_USER], "taxAccountOf: the seller's own");
         _signed(TaxIn(1, 200, 16, 2, false, false, OWN_TAX_USER, 0), RELAY_FEE, "class 1, no auditor, relayed for 3");
-        IConfidentialTax(t).setTaxAccountOf(uas[1], 0, _uidOf(t));
+        IConfidentialTax(t).setTaxAccountOf{gas: ACCOUNT_GAS}(uas[1], 0, _uidOf(t));
         require(IConfidentialTax(t).taxAccountOf(uas[1]) == uas[TAX_USER], "taxAccountOf: the default again");
         _retire3(t);
         _payNegatives();
@@ -445,10 +449,11 @@ contract ZetherTaxBalance is ZetherTaxTokens {
         require(IERC20(t).balanceOf(me) == pub + fee, string.concat(what, ": the relayer's fee"));
         _paid(p, x, abi.decode(ret, (bytes32)), what);
         if (fee != 0) return;
+        (s.batch, s.nonce) = (9, 0); // a batch no payment uses: the nonce is good when the negative is called
         _neg(
             t,
             _withSig(s, new bytes(65)),
-            abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector),
+            abi.encodeWithSelector(IMetaTx.MetaTxBadSignature.selector),
             "negative taxed payment: the envelope's signature is empty words"
         );
     }

@@ -95,7 +95,7 @@ def _book(p):
 def forge(a):
     book = _book(a.book) if os.path.exists(a.book) else {}
     # one file per net and script: a rerun of a script replaces its records; groups run side by side
-    rp = os.path.join(a.out, f"records-{a.net}-{_script(a.runs[0])}.jsonl")
+    rp = os.path.join(a.out, f"records-{a.net}-{a.script or _script(a.runs[0])}.jsonl")
     with open(rp, "w") as f:
         for p in a.runs:
             r = json.load(open(p))
@@ -116,7 +116,7 @@ def forge(a):
                             "gas": int(x.get("gasUsed", "0x0"), 16),
                             "status": int(x.get("status", "0x0"), 16),
                             "what": t.get("function") or t.get("contractName") or "",
-                            "script": _script(p),
+                            "script": a.script or _script(p),
                         }
                     )
                     + "\n"
@@ -150,6 +150,10 @@ def trace(a):
         fr = []
 
         def walk(c):
+            if c.get("error") and r["status"] != 1:  # a transaction that failed: where, and with what
+                g = int(c.get("gasUsed", "0x0"), 16), int(c.get("gas", "0x0"), 16)
+                print(f"FAIL {r['tx']} {c.get('to')} {c.get('input', '')[:10]} gas {g[0]}/{g[1]} "
+                      f"{c['error']} {(c.get('output') or '')[:202]}")
             if c.get("input", "0x")[2:10] and c.get("to"):
                 fr.append([c["to"].lower(), c["input"][2:10], c.get("type", ""), 0 if c.get("error") else 1])
             for k in c.get("calls", []):
@@ -449,6 +453,7 @@ def main():
     p.add_argument("net")
     p.add_argument("book")
     p.add_argument("runs", nargs="+")
+    p.add_argument("--script", help="the group's name where one file runs as two groups (ZetherTax)")
     p = sp.add_parser("trace")
     p.add_argument("net")
     p.add_argument("group")

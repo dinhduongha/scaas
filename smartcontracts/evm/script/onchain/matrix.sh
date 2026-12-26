@@ -349,8 +349,9 @@ if [ -z "$SCOPE" ]; then
             fail "cargo build zether-cli"
         ;;
     esac
-    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
-    case " $GROUPS " in *" zetherpool "* | *" publicwraps "*)
+    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name); the
+    # zether group's e2e proves pool entries with it (zether-pool L2 Task 31)
+    case " $GROUPS " in *" zether "* | *" zetherpool "* | *" publicwraps "*)
         step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
         ;;
     esac
@@ -421,6 +422,7 @@ if [ -n "$SCOPE" ]; then
             zether) # zether.sh's prover, clients/zether-prover's zether-cli (cargo does nothing when it is current)
                 step "/$g" "" "" ../../scripts/capped sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
                     fail "cargo build zether-cli"
+                step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
                     forge build src script/ZetherE2E.s.sol script/onchain/ZetherMore.s.sol script/onchain/build/ZetherRegE2E.s.sol \
                     script/onchain/build/ZetherRegMore.s.sol script/onchain/ZetherTax.s.sol || fail "forge build of the Zether scripts"

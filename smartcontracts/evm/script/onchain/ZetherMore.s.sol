@@ -557,10 +557,12 @@ contract ZetherMore is ZetherE2E {
         require(own == 0 && group == 7 && z.groupAuditor(7) == a2, "auditor list: bob's group");
     }
 
-    /// @dev A2 off the list: alice falls to the shared auditor; `call` (a payment that landed before, "" without one) and an
+    /// @dev A2 off the list: alice falls to her group's auditor (the router's group 8), without one to the shared auditor; `call` (a payment that landed before, "" without one) and an
     ///      assignment to A2 are refused.
     function _listGone(address x, bytes32 a2, bytes32 uid, bytes memory call) private {
-        _resolves(IZetherToken(x), 0, 0, ZetherTypes.UA.unwrap(ZetherTypes.toUA(IZetherToken(x).auditorKey())));
+        bytes32 byGroup = IZetherToken(x).groupAuditor(8);
+        bytes32 shared = ZetherTypes.UA.unwrap(ZetherTypes.toUA(IZetherToken(x).auditorKey()));
+        _resolves(IZetherToken(x), 0, byGroup == 0 ? 0 : 1, byGroup == 0 ? shared : byGroup);
         bytes memory gone = abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, a2);
         if (call.length != 0) {
             _refused(x, call, gone, "a transfer audited by an auditor off the list: AuditorNotListed");

@@ -36,8 +36,6 @@ SUBS = [  # (old, new, count)
         2,
     ),
     ('"-zether-e2e.json"', '"-zether-reg-e2e.json"', 2),
-    # ZTX-0025: the deploy's releases of kinds 10 and 11 carry no pool until its taxed verifier exists
-    ("        _pool();\n", "", 1),
 ]
 
 MORE_SUBS = [

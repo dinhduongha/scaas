@@ -88,7 +88,7 @@ wait_for() {
         [ $((i % 30)) != 0 ] || say "$p: waiting for $1 ($(utc "$1")), $(($1 - now)) s left"
     done
 }
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "$REMOTE" != 1 ] || SLOW=
 . script/onchain/fee.sh
 rc=0 done_=

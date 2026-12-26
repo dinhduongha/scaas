@@ -23,7 +23,7 @@ case $G in
         exit 2
         ;;
 esac
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh
 command -v anvil >/dev/null || PATH=$HOME/.foundry/bin:$PATH
@@ -86,7 +86,7 @@ NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/$
     --sig "$SIG" --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
 grep -E '^ok |FAIL|Error' "$L" | tail -12 || true
 if [ -f "$B" ]; then
-    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" || rc=1
+    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" --script "$G" || rc=1
     [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" "$G" "$RPC" || rc=1
     if [ -f "deployments/onchain-$NET-$G-neg.txt" ]; then
         python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
