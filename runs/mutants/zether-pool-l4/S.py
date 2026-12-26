@@ -23,7 +23,7 @@ TASKS["S"] = [
     ("fee-is-signed", [(_SS, "\"fee\")?)? != [0; 32] {", "\"fee\")?)? == [0xff; 32] {")], _su("--test zether_pool_display exclusion_row"), "exclusion: a fee"),
     # the shared part
     ("from-another-id-is-signed", [(_SX, "if derive_ua(MSIG, first, false)? != self.from {", "if derive_ua(MSIG, first, false)? == [0; 32] {")], _su("--test zether_pool_display exclusion_by_an_msigs_members"), "another id"),
-    ("any-struct-is-an-exclusion", [(_SX, "\"UAZetherPoolExclude\" | \"UAPqzPoolExclude\"\n        ) {", "\"UAZetherPoolExclude\" | \"UAPqzPoolExclude\" | \"UACancelNonce\"\n        ) {")], _su("--lib wallet::exclusion::tests::only_the_two_exclusions"), "another struct"),
+    ("any-struct-is-an-exclusion", [(_SX, "\"UAZetherPoolExclude\" | \"UAPqzPoolExclude\"\n        ) {", "\"UAZetherPoolExclude\" | \"UAPqzPoolExclude\" | \"UAUnfreeze\"\n        ) {")], _su("--lib wallet::exclusion::tests::only_the_two_exclusions"), "another struct"),
     ("members-sign-under-another-purpose", [(_SX, "&purpose_tag(\"metatx\")?,", "&purpose_tag(\"trade\")?,")], _su("--test zether_pool_display exclusion_by_an_msigs_members"), "the registry's rule"),
     # the order: the checks before a member's key is opened
     ("member-key-opened-before-the-checks", [(_SM, "                let check = Check::of(&sdk, &prepared)?;\n", "                has_native(&sdk, slot).await?;\n                let check = Check::of(&sdk, &prepared)?;\n")], _ST, "WalletLocked"),

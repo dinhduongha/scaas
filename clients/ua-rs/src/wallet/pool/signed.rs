@@ -84,8 +84,8 @@ pub fn sign_exclude(
 
 /// The router's `UAZetherPoolExclude` `message` (every field by name) in the router's domain `(router, chain_id, chain_uid)`,
 /// once `shown` equals its label, `ref` and chain word, the chain word is the domain's, `ref` is non-zero and the fee 0 (fee
-/// mode `NONE`): what its holder's
-/// key signs ([`sign_exclude`]), or each member of an `msig` holder ([`CheckedExclusion::sign_slot`]). `Argument` otherwise.
+/// mode `NONE`): what its holder's key signs ([`sign_exclude`]), or each member of an `msig` holder
+/// ([`CheckedExclusion::sign_slot`]). `Argument` otherwise.
 pub fn check_exclude(
     router: &[u8; 20],
     chain_id: u64,

@@ -94,7 +94,8 @@ impl CheckedExclusion {
 mod tests {
     use super::*;
 
-    /// No other struct is made a checked exclusion of: the control is one of the two.
+    /// No other struct is made a checked exclusion of: `UAUnfreeze` has every word an exclusion is read for, so its name alone
+    /// refuses it; the controls are the two.
     #[test]
     fn only_the_two_exclusions() {
         let path = concat!(
@@ -104,9 +105,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let of = |name: &str| {
             let mut m = v["ops"][name]["message"].clone();
-            if let Some(uid) = m.get_mut("chainUid") {
-                *uid = crate::wallet::to_hex(&[2; 32]).into();
-            }
+            *m.get_mut("chainUid").unwrap() = crate::wallet::to_hex(&[2; 32]).into();
             let td = crate::wallet::scaas_typed_data(
                 name,
                 Some("SCaaS GovernanceRouter"),
@@ -119,7 +118,7 @@ mod tests {
             let digest = td.digest().unwrap();
             CheckedExclusion::new(td, digest).err()
         };
-        assert_eq!(of("UACancelNonce"), Some(Error::Argument), "another struct");
+        assert_eq!(of("UAUnfreeze"), Some(Error::Argument), "another struct");
         assert_eq!(of("UAPqzPoolExclude"), None);
         assert_eq!(of("UAZetherPoolExclude"), None);
     }
