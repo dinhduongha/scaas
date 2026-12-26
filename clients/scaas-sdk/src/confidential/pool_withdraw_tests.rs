@@ -155,12 +155,20 @@ impl Pass {
         (hex(&k.ua()), hex(&k.y()))
     }
 
-    /// `p` sent through its gateway: its operation id once the gateway answered.
+    /// `p` sent through its gateway: its operation id once the gateway answered. A row whose gateway is down stays `signed`.
     async fn send(&self, s: &Arc<Sdk>, p: &Arc<Prepared>) -> String {
         let op = s.op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        let before = self.posts();
         let id = op.submit(p.clone(), q).await.unwrap();
-        state::when(s, &id, |r| r.state == "sent").await;
+        let down = |i| matches!(self.d.at(i).lock().unwrap().gw, Gw::Down);
+        let asked = || {
+            self.posts()
+                .iter()
+                .zip(&before)
+                .position(|(now, then)| now > then)
+        };
+        state::when(s, &id, |r| r.state == "sent" || asked().is_some_and(down)).await;
         id
     }
 
