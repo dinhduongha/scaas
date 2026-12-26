@@ -39,12 +39,14 @@ use stellar_xdr::{
 };
 
 use crate::adapter::{
-    Built, ChainAdapter, Family, Head, Lane, Refused, Rejected, Signed, TxStatus,
+    Built, ChainAdapter, Expiry, Family, Head, Lane, Refused, Rejected, Signed, TxStatus,
+    OP_EXPIRED,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::{stellar_account_strkey, LocalSigner, Signer};
+use crate::typed::Bound;
 
 const DEFAULT_BASE_FEE: u32 = 100;
 /// Biên cho resource fee mô phỏng (trạng thái có thể đổi giữa mô phỏng và thực thi).
@@ -480,7 +482,7 @@ impl SorobanAdapter {
         let lane_addr = ScAddress::from_str(&stellar_account_strkey(&pk))
             .map_err(|e| SimError::Revert(e.to_string()))?;
         self.load_executor().await?;
-        let registry_write = job.kind.as_deref() == Some("call") || is_accept(job);
+        let registry_write = registry_write(job);
         if registry_write && !op["args"]["relayer"].is_null() {
             self.load_relayers().await?;
         }
@@ -492,7 +494,9 @@ impl SorobanAdapter {
             &self.relay_fee,
         )
         .map_err(rv)?;
-        let valid_until = tx_deadline(valid_until).map_err(rv)?;
+        // past by this node's clock only: no verdict (NODE-LANE-0009), the job's next look reads the chain
+        let valid_until =
+            tx_deadline(valid_until).map_err(|e| SimError::Transport(format!("{e:#}")))?;
         if job.kind.as_deref() == Some("ua_metatx")
             && UA_FNS.iter().any(|f| {
                 f.class == Class::Mandate && f.name.as_bytes() == call.function_name.0.as_slice()
@@ -523,6 +527,9 @@ impl SorobanAdapter {
             }
         }
         let data = sim_data(&sim, self.max_deposit).map_err(|e| match e {
+            SimError::Revert(r) if self.refused_as_expired(&r, &call) => {
+                SimError::Revert(format!("{OP_EXPIRED}: {r}"))
+            }
             SimError::Revert(r) if registry_write => SimError::Revert(name_registry_error(r)),
             e => e,
         })?;
@@ -571,6 +578,26 @@ impl SorobanAdapter {
     }
 
     /// The failover answers so far (a refusal read while it moved is no verdict).
+    /// Whether a refused simulation names an expiry: a token's, the DEX's or the mandate's own code beside its address in the event
+    /// log, or the host's for an auth entry. The answer does not carry the time it ran at, so it ends nothing.
+    fn refused_as_expired(&self, reason: &str, call: &InvokeContractArgs) -> bool {
+        let says = |c: &ScAddress, code: u32| {
+            reason.contains(&format!(
+                "contract:{c}, topics:[error, Error(Contract, #{code})]"
+            ))
+        };
+        let p = &self.relay_fee;
+        let tokens = p.tokens.read().map(|t| t.clone()).unwrap_or_default();
+        reason.contains("signature has expired")
+            || tokens.iter().any(|t| says(t, TOKEN_EXPIRED))
+            || p.dex.as_ref().is_some_and(|d| says(d, DEX_EXPIRED))
+            || (Some(&call.contract_address) != p.router.as_ref()
+                && !p.token(&call.contract_address)
+                && Some(&call.contract_address) != p.dex.as_ref()
+                && Some(&call.contract_address) != p.ua_registry.as_ref()
+                && says(&call.contract_address, MANDATE_EXPIRED))
+    }
+
     fn failovers(&self) -> u64 {
         self.net.client.pool().failover_answers()
     }
@@ -637,7 +664,7 @@ impl SorobanAdapter {
     /// default value. A simulation error is an `Err` (fail closed): `SimRefused` when the host refused the call or its answer is
     /// over what the node reads, which a retry never changes.
     async fn view(&self, contract: &ScAddress, f: &str, args: Vec<ScVal>) -> Result<Option<ScVal>> {
-        let (value, restore) = self.sim_view(contract, f, args, false).await?;
+        let (value, restore, _) = self.sim_view(contract, f, args, false).await?;
         Ok(value.filter(|_| !restore))
     }
 
@@ -648,7 +675,7 @@ impl SorobanAdapter {
         f: &str,
         args: Vec<ScVal>,
     ) -> Result<Option<ScVal>> {
-        let (value, restore) = self.sim_view(contract, f, args, true).await?;
+        let (value, restore, _) = self.sim_view(contract, f, args, true).await?;
         Ok(value.filter(|_| !restore))
     }
 
@@ -665,29 +692,50 @@ impl SorobanAdapter {
         let SorobanCredentials::Address(c) = &entry.credentials else {
             return Ok(None);
         };
+        if self.host_nonce(c).await?.1 {
+            return Ok(Some(true));
+        }
+        let Some(r) = self.signed_ref(c, &call)? else {
+            return Ok(Some(false));
+        };
+        self.consumed_by(&r).await
+    }
+
+    /// The ledger the first endpoint answered from, and whether the host's nonce entry of these credentials is there.
+    async fn host_nonce(&self, c: &SorobanAddressCredentials) -> Result<(u64, bool)> {
         let k = LedgerKey::ContractData(LedgerKeyContractData {
             contract: c.address.clone(),
             key: ScVal::LedgerKeyNonce(ScNonceKey { nonce: c.nonce }),
             durability: ContractDataDurability::Temporary,
-        })
-        .to_xdr_base64(Limits::none())?;
-        let r = self.rpc("getLedgerEntries", json!({"keys": [k]})).await?;
-        if r.get("latestLedger").is_none() {
+        });
+        let (at, entry) = self.entry_at(k.to_xdr_base64(Limits::none())?).await?;
+        Ok((at, entry.is_some()))
+    }
+
+    /// The ledger the first endpoint answered from and the entry of `key` there.
+    async fn entry_at(&self, key: String) -> Result<(u64, Option<Value>)> {
+        let r = self.rpc("getLedgerEntries", json!({"keys": [key]})).await?;
+        let Some(ledger) = r["latestLedger"].as_u64() else {
             bail!("getLedgerEntries without latestLedger: {r}");
-        }
-        if r["entries"].get(0).is_some() {
-            return Ok(Some(true));
-        }
+        };
+        Ok((ledger, r["entries"].get(0).cloned()))
+    }
+
+    /// The payment ref a `signed_op`'s root consumes on a token of the chain, when its payer is the entry's signer: another payer's
+    /// ref says nothing about this entry.
+    fn signed_ref(
+        &self,
+        c: &SorobanAddressCredentials,
+        call: &InvokeContractArgs,
+    ) -> Result<Option<Record>> {
         let signer = ScVal::Address(c.address.clone());
         let b32 = |b: [u8; 32]| -> Result<ScVal> { Ok(ScVal::Bytes(b.to_vec().try_into()?)) };
-        // (the token that keys the ref, the payer, the ref); the payer must be the entry's signer: another payer's ref says
-        // nothing about this entry
         let (token, payer, pay_ref) = match (call.function_name.0.as_slice(), call.args.as_slice())
         {
             (b"pay" | b"pay_to_ua", [p, _, _, r, _]) => (&call.contract_address, p, r.clone()),
             (b"pay_meta", [p, _, _, salt, meta, _]) => {
                 let (Some(salt), Some(meta)) = (bytes_arg(salt), bytes_arg(meta)) else {
-                    return Ok(Some(false));
+                    return Ok(None);
                 };
                 (&call.contract_address, p, b32(meta_pay_id(salt, meta))?)
             }
@@ -697,25 +745,161 @@ impl SorobanAdapter {
                 [ScVal::Address(target), ScVal::Symbol(func), ScVal::Vec(Some(inner)), salt, ScVal::Address(token), _, _, _],
             ) if self.relay_fee.router.as_ref() == Some(&call.contract_address) => {
                 let Some(salt) = bytes_arg(salt).and_then(|b| <[u8; 32]>::try_from(b).ok()) else {
-                    return Ok(Some(false));
+                    return Ok(None);
                 };
                 let r = relay_ref(&self.network_id, target, func, inner.as_slice(), &salt);
                 (token, &signer, b32(r)?)
             }
-            _ => return Ok(Some(false)),
+            _ => return Ok(None),
         };
         if !self.relay_fee.token(token) || *payer != signer {
-            return Ok(Some(false));
+            return Ok(None);
         }
+        Ok(Some(Record {
+            contract: token.clone(),
+            view: "ref_used",
+            args: vec![payer.clone(), pay_ref],
+            nonce: None,
+        }))
+    }
+
+    /// What `op_consumed` reads of a record: `None`, unknown, for a refused view and an archived entry.
+    async fn consumed_by(&self, r: &Record) -> Result<Option<bool>> {
+        let v = self
+            .view_or_unknown(&r.contract, r.view, r.args.clone())
+            .await?;
+        Ok(v.and_then(|v| r.spent(&v)))
+    }
+
+    /// A record at expiry, from an answer that names its ledger: spent or not; `None`: out of reach (archived: the view needs a
+    /// restore), or no answer (the contract refuses the view: then no ledger either).
+    async fn record_at(&self, r: &Record) -> Result<(Option<bool>, Option<u64>)> {
+        let v = self.sim_view(&r.contract, r.view, r.args.clone(), true);
+        let (value, restore, ledger) = match v.await {
+            Err(e) if e.is::<SimRefused>() => return Ok((None, None)),
+            v => v?,
+        };
+        let ledger = ledger.ok_or_else(|| anyhow!("{}: no latestLedger", r.view))?;
+        let spent = value.filter(|_| !restore).and_then(|v| r.spent(&v));
+        Ok((spent, Some(ledger)))
+    }
+
+    /// The ledger the first endpoint answered from and the lane account's sequence there.
+    async fn lane_at(&self, lane: usize) -> Result<(u64, Option<u64>)> {
+        let (at, entry) = self.entry_at(self.account_key(lane)?).await?;
+        let xdr = entry.as_ref().and_then(|e| e["xdr"].as_str());
+        let Some(x) = xdr else {
+            return Ok((at, None));
+        };
         Ok(
-            match self
-                .view_or_unknown(token, "ref_used", vec![payer.clone(), pay_ref])
-                .await?
-            {
-                Some(ScVal::Bool(b)) => Some(b),
-                _ => None,
+            match LedgerEntryData::from_xdr_base64(x, xdr_limits(1 << 16))? {
+                LedgerEntryData::Account(a) => (at, Some(a.seq_num.0 as u64)),
+                _ => (at, None),
             },
         )
+    }
+
+    /// Whether the state after ledger `at` is past a deadline: a time its close time is past (the host compares each ledger's own),
+    /// or the last ledger an auth entry is good for.
+    async fn past(&self, at: u64, time: Option<u64>, ledger: Option<u64>) -> Result<bool> {
+        if ledger.is_some_and(|l| at >= l) {
+            return Ok(true);
+        }
+        Ok(match time {
+            Some(d) => self.net.close_time_at(0, at).await? > d,
+            None => false,
+        })
+    }
+
+    /// NET-SOR-0012: the persistent record a `ua_metatx` leaves, a payment's ref or its lane's nonce; `None`: none the node can read.
+    async fn ua_record(&self, job: &Job) -> Result<Option<Record>> {
+        if job.kind.as_deref() != Some("ua_metatx") {
+            return Ok(None);
+        }
+        let Some(Ok((call, f))) = job.op.as_ref().map(ua_call) else {
+            return Ok(None);
+        };
+        // the guard's allow-list: a job it refuses is never reported consumed by a contract it would not serve
+        if !listed(&call, f, &self.relay_fee) {
+            return Ok(None);
+        }
+        let (a, c) = (call.args.as_slice(), &call.contract_address);
+        if f.class == Class::Mandate {
+            match self.mandate_wasm_ok(c, true).await {
+                Ok(()) => {}
+                Err(SimError::Revert(_)) => return Ok(None),
+                Err(SimError::Transport(e)) => bail!("{e}"),
+            }
+        }
+        let b32 = |b: [u8; 32]| -> Result<ScVal> { Ok(ScVal::Bytes(b.to_vec().try_into()?)) };
+        let by_ref = match f.name {
+            "ua_pay" => Some((c.clone(), "ua_ref_used", vec![a[0].clone(), a[3].clone()])),
+            "ua_pay_meta" => {
+                let (Some(salt), Some(meta)) = (bytes_arg(&a[3]), bytes_arg(&a[4])) else {
+                    return Ok(None);
+                };
+                Some((
+                    c.clone(),
+                    "ua_ref_used",
+                    vec![a[0].clone(), b32(meta_pay_id(salt, meta))?],
+                ))
+            }
+            "ua_relay" => {
+                let ScVal::Address(token) = &a[5] else {
+                    return Ok(None);
+                };
+                if !self.relay_fee.token(token) {
+                    return Ok(None);
+                }
+                Some((
+                    token.clone(),
+                    "ua_ref_used",
+                    vec![a[0].clone(), b32(ua_relay_ref(&self.network_id, a)?)?],
+                ))
+            }
+            "mtx_mandate_pay" => Some((c.clone(), "paid", vec![a[3].clone()])),
+            ACCEPT => {
+                let Some(index) = field(&a[1], "index") else {
+                    return Ok(None);
+                };
+                Some((
+                    c.clone(),
+                    "member_accepted",
+                    vec![a[0].clone(), index.clone()],
+                ))
+            }
+            _ => None,
+        };
+        if let Some((contract, view, args)) = by_ref {
+            return Ok(Some(Record {
+                contract,
+                view,
+                args,
+                nonce: None,
+            }));
+        }
+        let Some(l) = f.lane else { return Ok(None) };
+        let ScVal::U64(nonce) = a[l + 1] else {
+            return Ok(None);
+        };
+        let signer = match f.from {
+            Some(i) => a[i].clone(),
+            None => match self.view_or_unknown(c, "owner", vec![]).await? {
+                Some(o) => o,
+                None => return Ok(None),
+            },
+        };
+        let ua = match (&signer, holder(&signer)) {
+            (ScVal::Bytes(b), _) if b.len() == 32 => signer.clone(),
+            (_, Some(Holder::Ua(u))) => ScVal::Bytes(u.to_vec().try_into()?),
+            _ => return Ok(None), // a native signer: host authorisation, no lane
+        };
+        Ok(Some(Record {
+            contract: c.clone(),
+            view: "ua_nonce",
+            args: vec![ua, a[l].clone()],
+            nonce: Some(nonce),
+        }))
     }
 
     /// `view` for `op_consumed`: a view the host refuses says nothing about the op, so the answer is unknown. As a failed read the job
@@ -733,14 +917,14 @@ impl SorobanAdapter {
     }
 
     /// A read-only call by simulation: its value, and whether the simulation needs a restore (it may still have read the
-    /// archived entry, so the value can come with `true`, and only with `true` can it be absent).
+    /// archived entry, so the value can come with `true`, and only with `true` can it be absent); and the ledger it names.
     async fn sim_view(
         &self,
         contract: &ScAddress,
         f: &str,
         args: Vec<ScVal>,
         first: bool,
-    ) -> Result<(Option<ScVal>, bool)> {
+    ) -> Result<(Option<ScVal>, bool, Option<u64>)> {
         let call = InvokeContractArgs {
             contract_address: contract.clone(),
             function_name: ScSymbol(f.try_into()?),
@@ -766,6 +950,7 @@ impl SorobanAdapter {
                 xdr_limits(1 << 20),
             )?);
         }
+        let ledger = sim["latestLedger"].as_u64();
         match sim["results"][0]["xdr"].as_str() {
             Some(x) => Ok((
                 Some(
@@ -779,8 +964,9 @@ impl SorobanAdapter {
                     .map_err(|e| SimRefused(format!("{f}: answer over the read bound: {e}")))?,
                 ),
                 restore,
+                ledger,
             )),
-            None if restore => Ok((None, true)),
+            None if restore => Ok((None, true, ledger)),
             None => bail!("{f}: simulation without a result"),
         }
     }
@@ -1031,6 +1217,38 @@ fn soroban_invalid(error_result: &Value) -> bool {
 /// `simulateTransaction` answered `error`: the host refused the call (not a transport failure).
 #[derive(Debug)]
 struct SimRefused(String);
+
+/// `Error::Expired` of the token, the DEX (an order's) and the mandate.
+const TOKEN_EXPIRED: u32 = 5;
+const DEX_EXPIRED: u32 = 2;
+const MANDATE_EXPIRED: u32 = 10;
+
+/// The view that tells whether an op ran: a `bool`, or with `nonce` the lane's next one.
+struct Record {
+    contract: ScAddress,
+    view: &'static str,
+    args: Vec<ScVal>,
+    nonce: Option<u64>,
+}
+
+impl Record {
+    fn spent(&self, answer: &ScVal) -> Option<bool> {
+        match (answer, self.nonce) {
+            (ScVal::Bool(b), None) => Some(*b),
+            (ScVal::U64(next), Some(n)) => Some(*next > n),
+            _ => None,
+        }
+    }
+}
+
+/// The deadline of a job for its reason: a time, a ledger, or both.
+fn bound(time: Option<u64>, ledger: Option<u64>) -> Bound {
+    match (time, ledger) {
+        (Some(time), Some(block)) => Bound::First { time, block },
+        (Some(t), None) => Bound::Time(t),
+        (None, l) => Bound::Block(l.unwrap_or(0)),
+    }
+}
 
 impl std::fmt::Display for SimRefused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1350,97 +1568,77 @@ impl ChainAdapter for SorobanAdapter {
                 None => Ok(None),
             };
         }
-        if job.kind.as_deref() != Some("ua_metatx") {
-            return Ok(None);
+        match self.ua_record(job).await? {
+            Some(r) => self.consumed_by(&r).await,
+            None => Ok(None),
         }
-        let Some(Ok((call, f))) = job.op.as_ref().map(ua_call) else {
-            return Ok(None);
-        };
-        // the guard's allow-list: a job it refuses is never reported consumed by a contract it would not serve
-        if !listed(&call, f, &self.relay_fee) {
-            return Ok(None);
-        }
-        let (a, c) = (call.args.as_slice(), &call.contract_address);
-        if f.class == Class::Mandate {
-            match self.mandate_wasm_ok(c, true).await {
-                Ok(()) => {}
-                Err(SimError::Revert(_)) => return Ok(None),
-                Err(SimError::Transport(e)) => bail!("{e}"),
-            }
-        }
-        let b32 = |b: [u8; 32]| -> Result<ScVal> { Ok(ScVal::Bytes(b.to_vec().try_into()?)) };
-        let by_ref = match f.name {
-            "ua_pay" => Some((c.clone(), "ua_ref_used", vec![a[0].clone(), a[3].clone()])),
-            "ua_pay_meta" => {
-                let (Some(salt), Some(meta)) = (bytes_arg(&a[3]), bytes_arg(&a[4])) else {
-                    return Ok(None);
-                };
-                Some((
-                    c.clone(),
-                    "ua_ref_used",
-                    vec![a[0].clone(), b32(meta_pay_id(salt, meta))?],
-                ))
-            }
-            "ua_relay" => {
-                let ScVal::Address(token) = &a[5] else {
-                    return Ok(None);
-                };
-                if !self.relay_fee.token(token) {
-                    return Ok(None);
-                }
-                Some((
-                    token.clone(),
-                    "ua_ref_used",
-                    vec![a[0].clone(), b32(ua_relay_ref(&self.network_id, a)?)?],
-                ))
-            }
-            "mtx_mandate_pay" => Some((c.clone(), "paid", vec![a[3].clone()])),
-            ACCEPT => {
-                let Some(index) = field(&a[1], "index") else {
-                    return Ok(None);
-                };
-                Some((
-                    c.clone(),
-                    "member_accepted",
-                    vec![a[0].clone(), index.clone()],
-                ))
-            }
-            _ => None,
-        };
-        if let Some((contract, view, args)) = by_ref {
-            return Ok(match self.view_or_unknown(&contract, view, args).await? {
-                Some(ScVal::Bool(b)) => Some(b),
-                _ => None,
-            });
-        }
-        let Some(l) = f.lane else { return Ok(None) };
-        let ScVal::U64(nonce) = a[l + 1] else {
-            return Ok(None);
-        };
-        let signer = match f.from {
-            Some(i) => a[i].clone(),
-            None => match self.view_or_unknown(c, "owner", vec![]).await? {
-                Some(o) => o,
-                None => return Ok(None),
-            },
-        };
-        let ua = match (&signer, holder(&signer)) {
-            (ScVal::Bytes(b), _) if b.len() == 32 => signer.clone(),
-            (_, Some(Holder::Ua(u))) => ScVal::Bytes(u.to_vec().try_into()?),
-            _ => return Ok(None), // a native signer: host authorisation, no lane
-        };
-        Ok(
-            match self
-                .view_or_unknown(c, "ua_nonce", vec![ua, a[l].clone()])
-                .await?
-            {
-                Some(ScVal::U64(next)) => Some(next > nonce),
-                _ => None,
-            },
-        )
     }
 
-    /// A `ua_metatx` names its deadline in its arguments, so a job picked up after a restart reads it from the built call, bounded as `build` bounds it.
+    /// NODE-LANE-0009 (submit-lanes.md#expiry-retention): the record's own answer names its ledger, whose close time is the time. A
+    /// `signed_op`: the host's nonce entry, kept to its own expiration ledger, then the payment's ref, persistent.
+    async fn expiry(&self, job: &Job, lane: usize) -> Result<Expiry> {
+        let op = job.op.as_ref().ok_or_else(|| anyhow!("job without op"))?;
+        let signed_op = matches!(job.kind.as_deref(), None | Some("signed_op"));
+        let (time, ledger, record) = if signed_op {
+            let (call, auth) = host_call(op)?;
+            let mut own = auth.iter().filter_map(|e| match &e.credentials {
+                SorobanCredentials::Address(c) => Some(c),
+                _ => None,
+            });
+            let c = own.next().ok_or_else(|| anyhow!("no signer's entry"))?;
+            let kept = u64::from(c.signature_expiration_ledger);
+            let first = own.map(|c| u64::from(c.signature_expiration_ledger));
+            let first = first.fold(kept, u64::min);
+            let time = signed_valid_until(&call);
+            let (at, spent) = self.host_nonce(c).await?;
+            if spent {
+                return Ok(Expiry::Spent);
+            }
+            let record = self.signed_ref(c, &call)?;
+            if record.is_none() {
+                if at > kept {
+                    return Ok(Expiry::OutOfReach); // past its own ledger, the entry gone or never there
+                }
+                let past = self.past(at, time, Some(first)).await?;
+                return Ok(Expiry::Unspent(bound(time, Some(first)), past));
+            }
+            (time, Some(first), record)
+        } else {
+            let until = match (job.kind.as_deref(), op["function"] == ACCEPT) {
+                (Some("ua_metatx"), false) => ua_valid_until(&ua_call(op)?.0)?,
+                _ => op["valid_until"]
+                    .as_u64()
+                    .ok_or_else(|| anyhow!("op.valid_until missing"))?,
+            };
+            (Some(until), None, self.ua_record(job).await?)
+        };
+        let until = bound(time, ledger);
+        let Some(record) = record else {
+            let (at, next) = self.lane_at(lane).await?;
+            return Ok(Expiry::NoRead(
+                until,
+                self.past(at, time, ledger).await?,
+                next,
+            ));
+        };
+        let (spent, at) = self.record_at(&record).await?;
+        if spent == Some(true) {
+            return Ok(Expiry::Spent);
+        }
+        let at = match at {
+            Some(at) => at,
+            None => self.lane_at(lane).await?.0,
+        };
+        Ok(match self.past(at, time, ledger).await? {
+            true if spent.is_none() => Expiry::OutOfReach,
+            past => Expiry::Unspent(until, past),
+        })
+    }
+
+    fn signs_deadline(&self, job: &Job) -> bool {
+        !registry_write(job)
+    }
+
     fn job_valid_until(&self, job: &Job) -> u64 {
         let built = (job.kind.as_deref() == Some("ua_metatx"))
             .then_some(job.op.as_ref())
@@ -2009,7 +2207,7 @@ fn bounded_deadline(op: &Value) -> Result<u64> {
         .as_u64()
         .ok_or_else(|| anyhow!("op.valid_until missing"))?;
     let (now, max) = (crate::submit::now(), max_valid_for());
-    if valid_until <= now || valid_until > now.saturating_add(max) {
+    if valid_until == 0 || valid_until > now.saturating_add(max) {
         bail!("op.valid_until {valid_until} is not within {max} s after now ({now})");
     }
     Ok(valid_until)
@@ -2818,6 +3016,11 @@ enum UaPortableWrite {
         ua: [u8; 32],
         slot: MemberSig,
     },
+}
+
+/// A registry write: nothing it carries signs a deadline.
+fn registry_write(job: &Job) -> bool {
+    job.kind.as_deref() == Some("call") || is_accept(job)
 }
 
 /// A `ua_metatx` job on `accept_membership`.
@@ -3734,8 +3937,8 @@ impl SorobanAdapter {
     ) -> std::result::Result<Option<(u16, Vec<u8>, bool)>, SimError> {
         let id = sc_bytes(ua).map_err(|e| SimError::Revert(e.to_string()))?;
         let v = match self.sim_view(registry, "record_of", vec![id], false).await {
-            Ok((Some(v), _)) => v,
-            Ok((None, _)) => {
+            Ok((Some(v), ..)) => v,
+            Ok((None, ..)) => {
                 return Err(SimError::Revert(
                     "record_of: its state needs a restore, and no value came back".into(),
                 ))
@@ -3780,11 +3983,11 @@ impl SorobanAdapter {
             )
             .await
         {
-            Ok((Some(ScVal::Bool(false)), _)) => Ok(()),
-            Ok((Some(ScVal::Bool(true)), _)) => Err(SimError::Revert(format!(
+            Ok((Some(ScVal::Bool(false)), ..)) => Ok(()),
+            Ok((Some(ScVal::Bool(true)), ..)) => Err(SimError::Revert(format!(
                 "slot {index} is already accepted: nothing to send"
             ))),
-            Ok((v, _)) => Err(SimError::Revert(format!("member_accepted answered {v:?}"))),
+            Ok((v, ..)) => Err(SimError::Revert(format!("member_accepted answered {v:?}"))),
             Err(e) if e.is::<SimRefused>() => {
                 Err(SimError::Revert(format!("member_accepted: {e:#}")))
             }
@@ -3801,7 +4004,7 @@ impl SorobanAdapter {
     ) -> std::result::Result<(), SimError> {
         let id = sc_bytes(ua).map_err(|e| SimError::Revert(e.to_string()))?;
         match self.sim_view(registry, "pqz_pop_of", vec![id], false).await {
-            Ok((Some(ScVal::Bytes(b)), _)) if !b.is_empty() => Err(SimError::Revert(
+            Ok((Some(ScVal::Bytes(b)), ..)) if !b.is_empty() => Err(SimError::Revert(
                 "the PQZ proof is already stored: nothing to send".into(),
             )),
             Err(e) if !e.is::<SimRefused>() => {
@@ -5879,12 +6082,10 @@ mod tests {
             .expect("recovery hung")
             .unwrap();
             let f = o.lock().unwrap();
-            assert_eq!(
-                f.reports.last().unwrap()["chain_state"],
-                "queued",
-                "{deadline}: {:?}",
-                f.reports
-            );
+            // its slot is used and no record tells whether it ran (submit-lanes.md#expiry-family-read, 4): never `dead`
+            let last = f.reports.last().unwrap();
+            assert_eq!(last["chain_state"], "consumed", "{deadline}");
+            assert!(last["error"].as_str().unwrap().starts_with("unknown:"));
         }
     }
 
@@ -6646,8 +6847,8 @@ mod tests {
                 "{name}: {e}"
             );
         }
-        // required, after now, at most 3,600 s later, whatever the signed argument
-        for bad in [Value::Null, json!(0), json!(now), json!(now + 3_601)] {
+        // required, at most 3,600 s ahead (a past one is the expiry read's, submit-lanes.md#expiry-family-read), whatever the signed argument
+        for bad in [Value::Null, json!(0), json!(now + 3_601)] {
             assert!(
                 vu(&at(pay.clone(), 4, u64::MAX, bad.clone())).is_err(),
                 "{bad}"
@@ -7062,6 +7263,9 @@ mod tests {
         tx_reads: u32,
         /// The host's nonce entries that exist, each `(address, nonce)` (NET-SOR-0012).
         nonces: Vec<(ScAddress, i64)>,
+        /// The ledger every state answer names, and its close time.
+        ledger: u64,
+        close_time: u64,
     }
 
     impl Default for Net {
@@ -7077,6 +7281,8 @@ mod tests {
                 passphrase: "x",
                 tx_reads: 0,
                 nonces: vec![],
+                ledger: 5,
+                close_time: 0,
             }
         }
     }
@@ -7145,9 +7351,9 @@ mod tests {
                         Some(if net.no_entries_result {
                             Value::Null
                         } else if net.bare_entry {
-                            json!({"entries": [{}], "latestLedger": 5})
+                            json!({"entries": [{}], "latestLedger": net.ledger})
                         } else {
-                            json!({"entries": entries.iter().map(|x| json!({"xdr": x})).collect::<Vec<_>>(), "latestLedger": 5})
+                            json!({"entries": entries.iter().map(|x| json!({"xdr": x})).collect::<Vec<_>>(), "latestLedger": net.ledger})
                         })
                     }
                     Some("getTransaction") => {
@@ -7158,6 +7364,11 @@ mod tests {
                     // scaas-rpc T15b (fixture correction): the failover reads check every endpoint's network and a later one's head
                     Some("getNetwork") => Some(json!({"passphrase": net.lock().unwrap().passphrase, "protocolVersion": 30})),
                     Some("getLatestLedger") => Some(json!({"id": "AB", "sequence": 10})),
+                    Some("getLedgers") => {
+                        let net = net.lock().unwrap();
+                        assert_eq!(b["params"]["startLedger"], net.ledger, "the ledger the record was read at");
+                        Some(json!({"ledgers": [{"sequence": net.ledger, "ledgerCloseTime": net.close_time.to_string()}]}))
+                    }
                     _ => None,
                 };
                 if let Some(r) = lane_rpc {
@@ -7168,7 +7379,9 @@ mod tests {
                 let OperationBody::InvokeHostFunction(op) = &t.tx.operations[0].body else { panic!() };
                 let HostFunction::InvokeContract(c) = &op.host_function else { panic!() };
                 calls.lock().unwrap().push(String::from_utf8_lossy(c.function_name.0.as_slice()).into_owned());
-                axum::Json(json!({"jsonrpc": "2.0", "id": 1, "result": answer(c)}))
+                let mut r = answer(c);
+                r["latestLedger"] = json!(net.lock().unwrap().ledger);
+                axum::Json(json!({"jsonrpc": "2.0", "id": 1, "result": r}))
             }
         }));
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -9014,11 +9227,21 @@ mod tests {
             crate::mesh::accept::MeshParams::default().max_valid_for_secs,
         );
         let mut o = ops(&NONE).remove(7);
-        for v in [0, now - 1, now + max + 60, u64::MAX] {
+        for v in [0, now + max + 60, u64::MAX] {
             o["valid_until"] = json!(v);
             refused(run(&a, &o).await, "valid_until");
             assert_eq!(logged(&calls), Vec::<String>::new(), "{v}");
         }
+        // past by the node's clock: no refusal, no send; the claim's read ends it, and its bytes sign no deadline
+        o["valid_until"] = json!(now - 1);
+        let past = run(&a, &o).await;
+        assert!(matches!(&past, Err(SimError::Transport(_))), "{past:?}");
+        assert_eq!(logged(&calls), Vec::<String>::new());
+        let (sent, state, why) =
+            job_step(&a, &calls, json!({"id": 7, "kind": "call", "op": o})).await;
+        assert_eq!((sent, state.as_str()), (0, "dead"), "{why}");
+        assert!(why.contains("sign no deadline"), "{why}");
+        logged(&calls);
         for v in [now + 60, now + max - 60] {
             o["valid_until"] = json!(v);
             run(&a, &o).await.unwrap();
@@ -9280,7 +9503,7 @@ mod tests {
         // the deadline, one change each
         for (vu, why) in [
             (json!(null), "op.valid_until missing"),
-            (json!(1), "not within"),
+            (json!(0), "not within"),
             (json!(crate::submit::now() + 7_200), "not within"),
         ] {
             let mut o = op.clone();
@@ -10566,11 +10789,7 @@ mod tests {
     #[tokio::test]
     async fn a_signed_op_deadline_is_bounded() {
         let (a, calls, _) = spend_adapter(void_answer(), Net::default(), false).await;
-        for v in [
-            json!(0),
-            json!(1),
-            json!(crate::submit::now() + max_valid_for() + 60),
-        ] {
+        for v in [json!(0), json!(crate::submit::now() + max_valid_for() + 60)] {
             let mut j = signed_on(7, CONTRACT, "pay");
             j["op"]["valid_until"] = v.clone();
             let (sent, state, why) = job_step(&a, &calls, j).await;
@@ -10581,30 +10800,40 @@ mod tests {
             job_step(&a, &calls, signed_on(7, CONTRACT, "pay")).await.1,
             "mined"
         );
+        // past: the root signs a later one, so the bytes are still good elsewhere
+        let mut j = signed_on(7, CONTRACT, "pay");
+        j["op"]["valid_until"] = json!(1);
+        let (sent, state, why) = job_step(&a, &calls, j).await;
+        assert_eq!((sent, state.as_str()), (0, "dead"), "{why}");
+        assert!(why.starts_with(crate::guard::SEND_WINDOW_CLOSED), "{why}");
     }
 
-    /// A signed deadline already past is refused at `build`: on one claim `dead`, unsent. Sent, `txTOO_LATE` is `Rejected`, and the job
-    /// came back to the queue on every claim, holding the chain's queue.
+    /// A signed deadline already past is not built: on one claim `dead`, unsent, under the chain's clock. Sent, `txTOO_LATE` is `Rejected`,
+    /// and the job came back to the queue on every claim, holding the chain's queue.
     #[tokio::test]
     async fn a_past_deadline_ends_on_one_claim() {
         let net = Net {
             refuses: Some(refusal(stellar_xdr::TransactionResultResult::TxTooLate)),
             ..Net::default()
         };
-        let (a, calls, _) = spend_adapter(void_answer(), net, false).await;
+        let answer: Answer = Arc::new(|_| view_ok(u64v(0)));
+        let (a, calls, net) = spend_adapter_with(answer, net, false, false).await;
         let (c, f, mut args) = ua_ops(ScVal::Void)
             .into_iter()
             .find(|o| o.1 == "ua_transfer")
             .unwrap();
-        args[5] = u64v(crate::submit::now() - 1);
-        let (sent, state, why) = job_step(
-            &a,
-            &calls,
-            json!({"id": 7, "kind": "ua_metatx", "op": ua_op(c, f, args)}),
-        )
-        .await;
-        assert_eq!((sent, state.as_str()), (0, "dead"), "{why}");
-        assert!(why.contains("expired before inclusion"), "{why}");
+        let until = crate::submit::now() - 1;
+        args[5] = u64v(until);
+        let job = json!({"id": 7, "kind": "ua_metatx", "op": ua_op(c, f, args)});
+        for (close_time, end) in [
+            (until, crate::guard::SEND_WINDOW_CLOSED),
+            (until + 1, crate::guard::EXPIRED),
+        ] {
+            net.lock().unwrap().close_time = close_time;
+            let (sent, state, why) = job_step(&a, &calls, job.clone()).await;
+            assert_eq!((sent, state.as_str()), (0, "dead"), "{why}");
+            assert!(why.starts_with(end), "{why}");
+        }
     }
 
     /// A lost transaction holds its lane to `max_time`, so a client's deadline only narrows the bound: `max_time` is the shorter of the two,
@@ -11298,5 +11527,191 @@ mod tests {
             matches!(a.tx_status("0xab").await.unwrap(), TxStatus::Mined { .. }),
             "control"
         );
+    }
+
+    /// A `signed_op` of `function` on the token: its root's deadline, its co-signer's last ledger.
+    fn signed_until(function: &str, until: u64, co_signer: Option<u32>) -> Job {
+        let mut j = signed_on(7, CONTRACT, function);
+        let root = inv(
+            CONTRACT,
+            function,
+            vec![
+                addr(FROM),
+                addr(WALLET),
+                i128v(1),
+                byt(&[3; 32]),
+                u64v(until),
+            ],
+            vec![],
+        );
+        j["op"]["payload"] = payload(root);
+        if let Some(ledger) = co_signer {
+            let mut p = j["op"]["payload"].clone();
+            p["expiry"] = json!(ledger);
+            j["op"]["extra"]["auth"] = json!([{"payload": p, "from": FROM, "signature": sig()}]);
+        }
+        serde_json::from_value(j).unwrap()
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-retention: an absent host nonce says "not spent" up to its own expiration ledger (1000);
+    /// after it only a payment's ref answers. A root that signs no time has its entries' earliest ledger as its deadline.
+    #[tokio::test]
+    async fn an_absent_host_nonce_past_its_expiration_ledger_is_out_of_reach() {
+        let used = Arc::new(Mutex::new(false));
+        let u2 = used.clone();
+        let answer: Answer = Arc::new(move |_| view_ok(ScVal::Bool(*u2.lock().unwrap())));
+        let (a, _, net) = spend_adapter_with(answer, Net::default(), false, false).await;
+        const D: u64 = 2_000_000_000;
+        let ledger_only = |past| Expiry::Unspent(Bound::Block(1000), past);
+        let both = |past| {
+            Expiry::Unspent(
+                Bound::First {
+                    time: D,
+                    block: 1000,
+                },
+                past,
+            )
+        };
+        let (transfer, pay) = (
+            signed_until("transfer", D, None),
+            signed_until("pay", D, None),
+        );
+        let co_signed = signed_until("transfer", D, Some(900));
+        let early = |past| Expiry::Unspent(Bound::Block(900), past);
+        for (job, ledger, time, want) in [
+            (&transfer, 999, D + 1, ledger_only(false)),
+            (&transfer, 1000, 0, ledger_only(true)),
+            (&transfer, 1001, 0, Expiry::OutOfReach),
+            (&co_signed, 899, 0, early(false)),
+            (&co_signed, 900, 0, early(true)),
+            (&co_signed, 1000, 0, early(true)),
+            (&pay, 5, D, both(false)),
+            (&pay, 5, D + 1, both(true)),
+            (&pay, 1001, 0, both(true)), // the ref answers
+        ] {
+            {
+                let mut n = net.lock().unwrap();
+                (n.ledger, n.close_time) = (ledger, time);
+            }
+            let r = a.expiry(job, 0).await.unwrap();
+            assert_eq!(r, want, "{ledger} {time}: {:?}", job.op);
+        }
+        *used.lock().unwrap() = true;
+        assert_eq!(a.expiry(&pay, 0).await.unwrap(), Expiry::Spent);
+        net.lock().unwrap().nonces = vec![(sc(FROM), 42)];
+        net.lock().unwrap().ledger = 6;
+        assert_eq!(a.expiry(&transfer, 0).await.unwrap(), Expiry::Spent);
+    }
+
+    #[tokio::test]
+    async fn a_view_that_needs_a_restore_is_out_of_reach_at_expiry() {
+        const D: u64 = 2_000_000_000;
+        for (archived, time, want) in [
+            (true, D + 1, Expiry::OutOfReach),
+            (true, D, Expiry::Unspent(Bound::Time(D), false)),
+            (false, D + 1, Expiry::Unspent(Bound::Time(D), true)),
+        ] {
+            let answer: Answer = Arc::new(move |_| match archived {
+                true => view_archived(u64v(0)),
+                false => view_ok(u64v(0)),
+            });
+            let net = Net {
+                close_time: time,
+                ..Net::default()
+            };
+            let (a, ..) = spend_adapter_with(answer, net, false, false).await;
+            let ops = ua_ops(ScVal::Void);
+            let (c, f, mut args) = ops.into_iter().find(|o| o.1 == "ua_transfer").unwrap();
+            args[5] = u64v(D);
+            let r = a.expiry(&ua_job(c, f, args), 0).await.unwrap();
+            assert_eq!(r, want, "{archived} {time}");
+        }
+    }
+
+    /// NET-SOR-0015: the transaction's `max_time` is the node's own bound; the signed `valid_until` is the deadline. An op with no record
+    /// is read by the lane account's sequence in the ledger the answer names.
+    #[tokio::test]
+    async fn an_expiry_read_takes_the_signed_deadline_not_the_transaction_bound() {
+        let signed = crate::submit::now() + max_valid_for() + 600;
+        let net = Net {
+            close_time: signed - 300,
+            ..Net::default()
+        };
+        let answer: Answer = Arc::new(|_| view_ok(u64v(0)));
+        let (a, _, net) = spend_adapter_with(answer, net, false, false).await;
+        let ops = ua_ops(ScVal::Void);
+        let (c, f, mut args) = ops.iter().find(|o| o.1 == "ua_transfer").cloned().unwrap();
+        args[5] = u64v(signed);
+        let job = ua_job(c, f, args);
+        assert!(a.job_valid_until(&job) < signed - 300);
+        let until = Bound::Time(signed);
+        assert_eq!(
+            a.expiry(&job, 0).await.unwrap(),
+            Expiry::Unspent(until, false)
+        );
+        net.lock().unwrap().close_time = signed + 1;
+        assert_eq!(
+            a.expiry(&job, 0).await.unwrap(),
+            Expiry::Unspent(until, true)
+        );
+        let (c, f, args) = ops.iter().find(|o| o.1 == "settle").cloned().unwrap();
+        let job = ua_job(c, f, args);
+        let seq = a.sequence(0).await.unwrap();
+        let r = a.expiry(&job, 0).await.unwrap();
+        assert!(
+            matches!(r, Expiry::NoRead(_, _, Some(n)) if n == seq),
+            "{r:?}"
+        );
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: the simulation does not carry the time it ran at, so a contract's or the host's expiry
+    /// ends nothing by itself.
+    #[tokio::test]
+    async fn an_expiry_refusal_without_a_clock_ends_nothing() {
+        let (a, ..) = spend_adapter(void_answer(), Net::default(), false).await;
+        let at = |c: &str, n: u32| {
+            format!("HostError: Error(Contract, #{n})\n0: [Diagnostic Event] contract:{c}, topics:[error, Error(Contract, #{n})], data:\"x\"")
+        };
+        let call = |c: &str| host_call(&signed_on(7, c, "pay")["op"]).unwrap().0;
+        for (reason, root, expired) in [
+            (at(CONTRACT, 5), CONTRACT, true),
+            (at(CONTRACT, 5), WALLET2, true),
+            (at(CONTRACT, 2), CONTRACT, false),
+            (at(DEX, 2), DEX, true),
+            (at(DEX, 5), DEX, false),
+            (at(WALLET, 10), WALLET, true),
+            (at(WALLET, 5), WALLET, false),
+            (at(REGISTRY, 10), REGISTRY, false),
+            (
+                "HostError: Error(Auth, InvalidInput) signature has expired".into(),
+                CONTRACT,
+                true,
+            ),
+        ] {
+            assert_eq!(
+                a.refused_as_expired(&reason, &call(root)),
+                expired,
+                "{root}: {reason}"
+            );
+        }
+        for (path, name, code) in [
+            (
+                include_str!("../../../smartcontracts/soroban/contracts/token/src/lib.rs"),
+                "Expired",
+                TOKEN_EXPIRED,
+            ),
+            (
+                include_str!("../../../smartcontracts/soroban/contracts/dex/src/lib.rs"),
+                "Expired",
+                DEX_EXPIRED,
+            ),
+            (
+                include_str!("../../../smartcontracts/soroban/contracts/mandate/src/lib.rs"),
+                "Expired",
+                MANDATE_EXPIRED,
+            ),
+        ] {
+            assert!(path.contains(&format!("    {name} = {code},\n")), "{code}");
+        }
     }
 }
