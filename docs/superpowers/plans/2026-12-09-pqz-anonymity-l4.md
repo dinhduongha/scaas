@@ -2071,12 +2071,21 @@ lists every unfit (kind, shape). Required of this task:
 - Produces: amounts, endpoints and links read; the three unread cases of PQP-0036 shown as such; the verified
   link evidence kept in the sealed store; an export and its import. The auditor's calls take the auditor's own
   key, never a pool handle.
+- Refuses and leaves unread, by name (added 2026-12-26, controller calls; PQP-0116 "The auditor's scan"): an
+  own-key `OFFCHAIN` token without the opening is `PqzOpeningUnsupported`, decided from the token's creation
+  words before any key is derived, since the SDK never makes the acceptance of that key's exposure
+  (CTR-PQZ-0037); an `msig` auditor of a scoped token is `Argument`; in both the scan returns no row. The
+  amount of a taxed spend (event 6) is `NoRead`, decided from the event before any key is used.
 
 - [ ] **Step 1: Write the failing tests:** `auditor_reads_a_linked_withdraw`, `each_unread_case_shown_as_unread`
-  (three), `export_import_round_trip`, `auditor_reads_equal_a_wallets_page_reads`, `pool_handle_refused_for_an_audit_call`.
+  (three), `export_import_round_trip`, `auditor_reads_equal_a_wallets_page_reads`,
+  `pool_handle_refused_for_an_audit_call`,
+  `audit_scan_own_key_token_refused` (no row, the key's derivation counter at 0; the control scans an opening
+  token), `audit_scan_taxed_spend_is_no_read` (the key's use counter unchanged by that spend).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
-- [ ] **Step 5: Mutants** (`POOL_TASK=33`): `unread-case-shown-as-zero`, `audit-reads-keyed-by-link` each killed
-  by its test.
+- [ ] **Step 5: Mutants** (`POOL_TASK=33`): `unread-case-shown-as-zero`, `audit-reads-keyed-by-link`,
+  `audit-scan-own-key-derived` (the key of an own-key token without the opening derived for the scan),
+  `audit-scan-taxed-blob-to-the-untaxed-reader`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T33: auditor calls (PQP-0116, PQP-0036)`.
 
 ### Task 34: Events; the request trace of the pool's operations (PQP-0117 "Events"; CLI-SDK-0010; OPL-0007)

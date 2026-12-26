@@ -240,7 +240,9 @@ gate is not run by this plan; Part E's Task 22 adds rows to a vector file and na
    let through to a send; a resend sealed to a
    key read after the payment, or for a payment that is not the seed's own (Tasks 20, 21). An auditor's read
    that takes a word from its caller or from a view, uses the token's present auditor, or reports an unreadable
-   copy as a number (Task 23).
+   copy as a number (Task 23). A scan that reads an own-key token without the caller's acceptance, derives a
+   handle for an `msig`, hands a refused reader the rows it could read, or answers a taxed payout's copy that
+   nobody checked as `Refused` (Task 24).
 
 ## File Structure
 
@@ -296,7 +298,8 @@ Roles are the spec's; names are controller call 1.
    keeps PQP-0116's name; a new `ua-rs` command is named by its writer in the pool facade's pattern (`pool…`).
    Not taken: a native key as a depositor or as the ASP's key, which the token refuses (Task 20). Added the same
    day: an auditor's read of a PQZ balance entry (ABS-0017, Task 23), which is no pool call and rides this lane
-   because it is work below the CLI in the same crates.
+   because it is work below the CLI in the same crates; and the pool's scan for the readers it refuses and for
+   a taxed payout's amounts (PQP-0035, Task 24).
 
 ---
 
@@ -644,7 +647,8 @@ built once by whichever pool round comes first; the second adds its command and 
 ### Task 10: The issuer's, the ASP's and the auditor's commands (PQP-0116's last rows)
 
 **Waits for:** L4 Tasks 29, 33; Tasks 2, 3; Task 20 joined for the cell of a root posted by an `msig`; Task 23
-joined for the command of an auditor's read of a balance entry.
+joined for the command of an auditor's read of a balance entry; Task 24 joined for the scan's cells of an
+`msig` auditor, of an own-key token and of a taxed payout.
 
 **Required properties:** `admin` commands for `admin::pqz_anon_exclude` and `admin::pqz_anon_post_asp_root`, named
 after the SDK's calls, each with PQP-0114's row (as `S/ua-rs.md` PQP-0114 gives them; review P-8) before it is
@@ -655,11 +659,15 @@ gives them, the three unread cases of PQP-0036 printed as the SDK names them, ne
 commands take the auditor's own key as the CLI takes every key, never a pool handle (open point 6 for the
 export's form); one more command, outside the pool's group, for Task 23's call: the entry by its chain, token,
 `fromUA` and `sendCounter`, no flag for a kind or a leg, an unreadable copy printed as the SDK names it and a 0
-leg as 0. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason but Task 16's, and
-`one_command_per_sdk_call_both_ways` is green with no pool file left out of `sdk_calls`.
+leg as 0. **Both audit commands, the scan's and that one, take the acceptance of an own-key token's exposure
+as an input** (ABS-0017; Tasks 23 and 24): an explicit input for the token the command names, asked in words
+that say what is exposed, never a default or a setting; without it the command prints the SDK's refusal, and
+with it the exposure the answer says. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary reason
+but Task 16's, and `one_command_per_sdk_call_both_ways` is green with no pool file left out of `sdk_calls`.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `exclude-signed-before-row` (the exclusion signed without its review),
-  `audit-unread-as-zero`, each killed by its test; `pool-call-without-command` (one pool row removed from
+  `audit-unread-as-zero`, `audit-acceptance-by-default` (an audit command passes the acceptance unasked), each
+  killed by its test; `pool-call-without-command` (one pool row removed from
   `calls!`), killed by `one_command_per_sdk_call_both_ways` (§28.11 row 1).
 - [ ] **Step 6: Commit** `pqz-pool L6 T10: the issuer's, the ASP's and the auditor's commands`.
 
@@ -1154,18 +1162,23 @@ adds none.
 **Closes:** ABS-0017 for the cells a reader exists for; the list auditor's cells with the auditor-by-sender
 plan's Task 4; PQP-0035's read of a hidden payout on an opening token.
 
-### Task 24: The pool's scan for the two auditors it refuses (PQP-0035; PQP-0116 "The auditor's scan"; MOK-0014; CTR-PQZ-0037)
+### Task 24: The pool's scan for the two auditors it refuses and for a taxed payout (PQP-0035; PQP-0116 "The auditor's scan"; MOK-0014; CTR-PQZ-0037; PPX-0044)
 
 **Files:** Modify `clients/ua-rs/src/pqz3k/handle/`, `src/facade/pqz_pool/` and their tests, only for a reader
 that is missing; `clients/scaas-sdk/src/confidential/pqz_pool/audit.rs` with its tests. No new call: no line in
 `tests/binding.rs`.
 
-**Waits for:** Task 23 (one lane; the payout's reader and ABS-0017's parameter are its).
+**Waits for:** Task 23 (one lane; the payout's reader and ABS-0017's parameter are its). The taxed payout's
+cell waits for the taxed payment from the pool in the SDK
+([PPX](../specs/2026-12-22-pqz-pool-taxed-payment.md)); where that is not in at this task's base, the cell is
+split off as a task of its own and the scan keeps `NoRead` there.
 
 **Ruling** (controller call 2026-12-26). The pool's auditor is promised its reads whatever its kind and the
 token's key class (PQP-0035). Two auditors have no three-key handle and are refused by the scan until this
 task: an `msig` auditor of a token whose keys are a scope's, and the auditor of an own-key `OFFCHAIN` token
-without the opening. This task builds both reads. **If the `msig` cell needs a change of the key facade** (how
+without the opening (the refusals are the [L4 plan](2026-12-09-pqz-anonymity-l4.md)'s Task 33). This task
+builds both reads, and a third: the amounts of a taxed payout, which the scan answers `NoRead` until then.
+**If the `msig` cell needs a change of the key facade** (how
 a held key reaches the scan), it is split off as a task of its own and that change is a row for the
 controller, with the case, before any code.
 
@@ -1181,6 +1194,12 @@ controller, with the case, before any code.
 - **The own-key cell.** The scan reads with the token's own key only on the caller's word, the named parameter
   ABS-0017 gives the balance read, with the exposure said in the answer; the SDK never makes it. An
   `OFFCHAIN` token's link is read only after its own proof verified (PQP-0036), with this key too.
+- **The taxed payout's cell.** For a spend of event 6 the scan reads `N`, `T` and the hidden `F` by the path
+  PPX-0044 gives the auditor (the spend's nullifier record, its blob, the blob record whose `auditorEpoch`
+  says whether it is this auditor's, the fee group by `other`), with the key class of the token as every
+  other cell. Decided from the event, never by handing a taxed blob to the untaxed reader. A copy that does not
+  pass is unreadable at its place, never a number and never `NoRead`; until this cell is built the answer is
+  `NoRead`, never `Refused`.
 - **Nothing else moves:** the same pages and requests as the scan of any other auditor, no request after a key
   was used, no amount, deposit number or key version in a log line (CLI-SDK-0002).
 
@@ -1190,14 +1209,18 @@ controller, with the case, before any code.
   `msig`: refused, nothing read; the control: a single-key auditor's scan of the same pool gives the same
   rows); `pqz_anon_audit_scan_own_key_token` (without the parameter: refused by name, no row, the key's
   derivation counter at 0; with it: the rows read and the exposure said; a link whose proof does not verify
-  stays unread, the key unused). Red: the refusals of today.
+  stays unread, the key unused); `pqz_anon_audit_scan_taxed_payout` (`N`, `T` and a hidden `F` of a taxed
+  payout, on a registry-key token and on an opening token; a copy made not to pass: unreadable at its place,
+  the other amounts read; another epoch's auditor: not this key). Red: the refusals and the `NoRead` that the
+  L4 round's Task 33 builds.
 - [ ] **Steps 2–4:** `ua-rs`; the SDK; green; G-low.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24`): `audit-scan-msig-derived-handle` (the scan derives a handle for the
   `msig`), `audit-scan-accepts-the-exposure-itself`, `audit-scan-refusal-as-partial-rows` (a refused reader gets
-  the rows it could read), each killed by its test.
+  the rows it could read), `audit-scan-taxed-unreadable-as-no-read`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T24: the scan of an msig auditor and of an own-key token's auditor`.
 
-**Closes:** PQP-0035 for the two readers PQP-0116 "The auditor's scan" names as refused.
+**Closes:** PQP-0035 for the two readers PQP-0116 "The auditor's scan" names as refused, and for a taxed
+payout's amounts.
 
 ## Part D — what waits for the verifier service, docs, the round
 
@@ -1415,3 +1438,4 @@ points the plan found.
 | PQP-0116's replacement opening on the payer's side (PQP-0039) | 21, 8, 13 | controller call 2026-12-26 |
 | PQP-0038 "The list's bytes" as a vector row | 22 | controller call 2026-12-26 |
 | ABS-0017 an auditor's read of a balance entry | 23, 10, 13 | controller call 2026-12-26; a list auditor's cells with the auditor-by-sender plan's Task 4 |
+| PQP-0035 the pool's scan: a hidden payout on an opening token; an `msig` auditor; an own-key token's auditor; a taxed payout's amounts | 23 (the payout), 24, 10 | controller calls 2026-12-26; the refusals until then are the L4 plan's Task 33 |
