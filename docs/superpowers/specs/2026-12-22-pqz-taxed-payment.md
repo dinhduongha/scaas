@@ -1230,7 +1230,7 @@ verdict on a `PRECOMPILE` token), as every built PQZ debit takes it. The struct'
 or beside it. The argument struct holds no signature, as `PqzTransferArgs` holds none, and its JSON nests no
 deeper than a built op's arguments.
 
-A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in Solidity's spelling (`taxClass`; controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and the SDK spell them so; it replaces "in snake case"); the sealed reference is `sealedRef`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
+A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in Solidity's spelling (`taxClass`; controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and the SDK spell them so; it replaces "in snake case"), under `op.args.args` (the inner `args` is the entry's own parameter of that name), with `auditorUA`, `auditorKeyVersion`, `auditorCheck`, `proof` and `pqz_verdict` beside it under `op.args`; a job that carries the struct's fields flat under `op.args` is `BAD_PAYLOAD`; the sealed reference is `sealedRef`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
 *Tests:* `PqzTax.t.sol` `test_unusedField_refused` (one case per optional field); the node's `guard.rs` rule refuses a
 hex or packed form (`HEX_ARGS_REFUSED`).
 
@@ -2293,7 +2293,7 @@ not reached.
 <a id="PTX-0040"></a>**PTX-0040 — The node relays on public words only.**
 
 - **Row.** One `ua_metatx` row for the entry on contract kind `pqz` (`typed.rs`), its `guard.rs` rule equal to the
-  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`taxClass` among them), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth. A job carries nothing of the seller's invoice (PTX-0015). No new job kind; never on the mesh.
+  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`taxClass` among them) under `op.args.args`, and beside it under `op.args` `auditorUA`, `auditorKeyVersion`, `auditorCheck`, `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth. A job carries nothing of the seller's invoice (PTX-0015). No new job kind; never on the mesh.
   The row is the outer struct `UAPqzPayWithTax` of PTX-0030 under the built PQZ plan: the envelope, the args, the
   proof, `pqzAuth`, `accHint`, the envelope's signature, and the verdict last, outside the struct. To the verifier service the node sends the args and the buyer's `pqzAuth` as the request's own field (§6.2, VS-0003). The node asks for
   and attaches the verdict under the token's tax id, read from the tax-id view and never from `proofSystemId()`

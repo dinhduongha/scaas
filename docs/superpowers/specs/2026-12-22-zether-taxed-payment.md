@@ -926,10 +926,12 @@ its form does not use is empty, 0 or `O`, else `BadPayload`.
 - **Types**, those of the generated type strings, pinned by the typehash tests: the three rates `uint32`;
   `taxFloor`, `taxCap`, `minAmt`, `feeFloor` `uint64`; `taxClass` `uint8`; `payId` `bytes32`; `kemVersionPayee`,
   `kemVersionTax` `uint64`; an envelope, the memo and the proof `bytes`.
-- **Node JSON, one mapping.** The struct's names in Solidity's spelling (`taxClass`, `payId`) under `args`, then
+- **Node JSON, one mapping.** The struct's names in Solidity's spelling (`taxClass`, `payId`) under `op.args.args`
+  (the inner `args` is the entry's own parameter of that name), and beside it, under `op.args`,
   `auditorUA`, `auditorCheck` ([ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012)) and `proof` (controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and
   the SDK spell them so; it replaces "in snake case"). No other spelling or
-  nesting is taken: the job decoder refuses an unknown field and a missing one.
+  nesting is taken: the job decoder refuses an unknown field and a missing one, and a job that carries the struct's
+  fields flat under `op.args` is `BAD_PAYLOAD`.
 
 *Tests:* `ZetherTax.t.sol` `test_unusedField_refused` (one case per optional field, a half-filled `relayFee` leg
 among them); the node's `guard.rs` rule refuses a hex or packed form (`HEX_ARGS_REFUSED`); `scaas-node`
@@ -1342,7 +1344,7 @@ screens depend on the SDK call and on no rule of this spec.
 - **Row.** One `ua_metatx` row for the entry on contract kind `zether` (`typed.rs`), its `guard.rs` rule equal to
   the allow-lists of kinds 10 and 11 in both directions (ZTX-0020). The node's kind `zether` is all four Zether
   contracts: a job for a token of kind 2 or 3, which declares no such entry, is refused with nothing sent; args built from the named fields of ZTX-0021 (the three legs with
-  their named points, `taxClass`, the terms, `payId`, the envelopes with their versions), `auditorUA`, `auditorCheck` and `proof`, in ZTX-0021's one mapping; every decode
+  their named points, `taxClass`, the terms, `payId`, the envelopes with their versions) under `op.args.args`, and `auditorUA`, `auditorCheck` and `proof` beside it, in ZTX-0021's one mapping; every decode
   bounded by length and depth. No new job kind; never on
   the mesh.
 - **Fee decision:** PTX-0040's, unchanged, its counting included: `paid = pub + floorBase` in token base

@@ -1110,7 +1110,7 @@ PTX-0040 on this row.
 
 **Required properties.**
 - The `ua_metatx` row of Task Z13 on contract kind `zether` builds its arguments from ZTX-0021's named fields in
-  Solidity's spelling under `args`, then `auditorUA`, `auditorCheck` and `proof` (ZTX-0021, controller call
+  Solidity's spelling under `op.args.args`, with `auditorUA`, `auditorCheck` and `proof` beside it under `op.args` (ZTX-0021, controller call
   2026-12-26); every decode bounded by length and depth; a hex or packed form is
   `HEX_ARGS_REFUSED`; an unknown field (`tax_request` among them) and a missing one are `BAD_PAYLOAD`; no new job
   kind; never on the mesh. The node's calldata equals the wallet's and the contract's byte for byte. A job for a
