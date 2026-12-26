@@ -7325,7 +7325,7 @@ pub(crate) mod tests {
             let mut e = first_rpc.lock().unwrap();
             (e.uid_err, e.uid, e.sim) = (control.uid_err, control.uid, control.sim);
         }
-        o.lock().unwrap().jobs = vec![job(8)];
+        o.lock().unwrap().jobs = vec![resign(job(8))];
         s.poll_outbox().await;
         let r = reports();
         assert!(
