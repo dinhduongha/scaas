@@ -2234,8 +2234,10 @@ Only what the rulings do not answer:
   single-key `mldsa65` verdict, and over with two openings and an `mldsa65` verdict (16,960,408); Poseidon2 `LINEAGE`
   is over with an `mldsa65` verdict (16,917,400) and with two openings and an EOA verdict (16,919,448). The listed
   hidden shape exceeds the budget at maximum proof length. If the chosen exit fails its applicable fit check, the SDK
-  returns `AnonExitUnfit` with zero sends. A public ragequit requires a separate choice, fit check, proof and depositor
-  authorization. An under shape still passes the standard side and the block before its hidden payout is admitted.
+  returns `AnonExitUnfit` with zero sends (over only with its verdict lists: `NO_FITTING_PATH`,
+  [PQP-0098](2026-11-30-pqz-anonymity-sdk.md#PQP-0098)). A public ragequit requires a separate choice, fit check,
+  proof and depositor authorization. An under shape still passes the standard side and the block before its hidden
+  payout is admitted.
   The other cases: at `n2560-kmax16384` the link transaction at 15,936,408 (840,808 under, inside the cap but below the ≈ 1 M headroom:
   restricted if the measurement does not fit); on a PQZH value token at `n2048-kmax1024` a step
   1 for another owner with its delivery where the actual transaction does not fit (Codex RR-14, R2-8, from the current
