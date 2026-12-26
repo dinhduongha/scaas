@@ -57,7 +57,7 @@ TASKS["O"] = [
     ("pqz-second-prepared-is-sent", [(_OS, "if now.as_ref() != paying.map(|p| &p.seen) {", "if now.is_some() != paying.is_some() {")], sdk_test(_OQ + "taxpay_two_prepares_one_payment", POOL), "PreparedStale"),
     ("spent-nonce-binds-nothing", [(_OS, "self.ended == Some(End::Consumed)", "self.ended == Some(End::Consumed) && self.ops.is_empty()")], sdk_test(_OB + "taxpay_consumed_two_meanings", POOL), "PaymentNonceSpent"),
     ("spent-nonce-binds-nothing-on-pqz", [(_OX, "    if all.spent() {", "    if all.spent() && all.landed() {")], sdk_test(_OQ + "taxpay_consumed_two_meanings", POOL), "PaymentNonceSpent"),
-    ("spent-note-is-a-spent-nonce", [(_OS, "\"consumed\" if self.pool.is_some() => Some(End::Expired),", "\"consumed\" if self.pool.is_some() => Some(End::Consumed),")], sdk_test(_OP + "taxpay_consumed_two_meanings", POOL), "PaymentNonceSpent"),
+    ("spent-note-is-a-spent-nonce", [(_OS, "\"consumed\" if self.spends_note() => Some(End::Expired),", "\"consumed\" if self.spends_note() => Some(End::Consumed),")], sdk_test(_OP + "taxpay_consumed_two_meanings", POOL), "PaymentNonceSpent"),
     ("spent-nonce-is-an-argument", [(_OT, "(p, _) if p.spent() => Err(SdkError::PaymentNonceSpent),", "(p, _) if p.spent() => Err(SdkError::Argument),")], sdk_test(_OB + "taxpay_consumed_two_meanings", POOL), "Argument"),
     ("standing-refusal-never-ends", [(_OD, "if refused.is_some() || (r.stands() && !live) || !r.read.covers(ask) {", "if refused.is_some() || !r.read.covers(ask) {")], sdk_test(_OB + "taxpay_standing_refusal_ends", POOL)),
     ("refusal-stands-with-none-left", [(_OD, "r.stands = match same && live {", "r.stands = match same {")], sdk_test(_OP + "taxpay_reported_refusal_ends_nothing", POOL), "TaxRefusalStands"),
