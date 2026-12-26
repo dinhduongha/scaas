@@ -280,6 +280,20 @@ MUTANTS = [
         LN + "a_held_confirm_is_sent_only_while_confirmable",
     ),
     m(
+        "wrap-order-signature-in-the-wrappers-domain",
+        "guard.rs",
+        "let d = match t.struct_hash.filter(|_| wrap_order(&w.data)) {",
+        "let d = match t.struct_hash.filter(|_| false) {",
+        "guard::tests::a_wrap_order_signs_in_the_domain_of_its_underlying",
+    ),
+    m(
+        "wrap-order-digest-in-the-wrappers-domain",
+        "guard.rs",
+        '    if t.contract == "service" || order {',
+        '    if t.contract == "service" || (order && false) {',
+        "guard::tests::a_wrap_order_signs_in_the_domain_of_its_underlying",
+    ),
+    m(
         "paused-chain-leases",
         "external_pull.rs",
         "            Some(q) if q.serves(&chain) && !q.paused() => {",

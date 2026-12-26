@@ -2183,11 +2183,17 @@ impl Guard {
         if sig.len() != 65 {
             return Ok(());
         }
-        let uid = chain
-            .uid()
-            .await
-            .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
-        let Some(d) = t.digest_on(chain.number, uid) else {
+        let d = match t.struct_hash.filter(|_| wrap_order(&w.data)) {
+            Some(h) => Some(pull_digest(chain, t.domain_of, h).await?),
+            None => {
+                let uid = chain
+                    .uid()
+                    .await
+                    .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
+                t.digest_on(chain.number, uid)
+            }
+        };
+        let Some(d) = d else {
             return Ok(());
         };
         if typed::recovers(d, sig, *who) {
@@ -2519,13 +2525,14 @@ impl Guard {
 /// The typed digest of `w`, computed here (no chain view: only the cached `chain_uid`): the dedup key, on `w.typed`. On `w.meta`
 /// the digest its `MetaTransactionExecuted` will carry: the same, but for a payee fee, which lands as its payment.
 pub async fn fill_digest(chain: &Chain, w: &mut Work) -> Result<(), SimError> {
+    let order = wrap_order(&w.data);
     let Some(t) = w.typed.as_mut() else {
         return Ok(());
     };
     if t.digest.is_some() || t.struct_hash.is_none() {
         return Ok(());
     }
-    if t.contract == "service" {
+    if t.contract == "service" || order {
         let d = pull_digest(chain, t.domain_of, t.struct_hash.expect("checked"))
             .await
             .map_err(|e| match e {
@@ -2549,8 +2556,15 @@ pub async fn fill_digest(chain: &Chain, w: &mut Work) -> Result<(), SimError> {
     Ok(())
 }
 
-/// A service pull's digest (proposed NODE-JOB-0025): the `UAMetaTransfer` struct hash in the pulled token's salted domain, its
-/// name read from the token (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
+/// `mtxWrapOrder`: the op's `contract` is the wrapper's kind, the digest is in the underlying's domain, which may be another kind's.
+const SEL_WRAP_ORDER: [u8; 4] = [0x45, 0xea, 0xa8, 0xe1];
+fn wrap_order(data: &[u8]) -> bool {
+    data.starts_with(&SEL_WRAP_ORDER)
+}
+
+/// The digest of a struct signed for `token`, a contract that the op's `contract` does not name: a service pull's (proposed
+/// NODE-JOB-0025, the `UAMetaTransfer`) or a wrap order's (the underlying). The salted domain's name is read from the token
+/// (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
 // ponytail: one eth_call per job and per check; cache by token if the read shows up in the submit latency
 async fn pull_digest(chain: &Chain, token: Address, struct_hash: B256) -> Result<B256, Refusal> {
     let d = match chain.call_view(token, IToken::eip712DomainCall {}).await {
@@ -5792,6 +5806,49 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             g3.domain_names.lock().unwrap().contains_key(&w.to),
             "control: a match is kept"
         );
+    }
+
+    /// job-api.md: a wrap order's digest is in the underlying's domain. The vector's order of a `SCaaS MetaToken` underlying, through a
+    /// wrapper of every kind: the vector's own signature passes the guard and the digest is the vector's. Control: the same
+    /// signature on an underlying of another kind is `BAD_SIGNATURE`.
+    #[tokio::test]
+    async fn a_wrap_order_signs_in_the_domain_of_its_underlying() {
+        use crate::typed::testkit::{op_of, vectors};
+        let v = vectors();
+        let (chain, _) = at_registry_zero(&v).await;
+        let d = &v["ops"]["UAWrapOrder"]["domains"];
+        let at = |kind: &str| d[kind]["domain"]["verifyingContract"].clone();
+        for (kind, underlying, good) in [
+            ("token", "token", true),
+            ("zether", "token", true),
+            ("pqz", "token", true),
+            ("zether", "pqz", false),
+            ("zether", "zether", false),
+        ] {
+            let mut op = op_of("UAWrapOrder", "token", &v).unwrap();
+            op["contract"] = kind.into();
+            op["token"] = at(kind);
+            op["args"]["underlying"] = at(underlying);
+            let (mut w, _) = crate::submit::work_of_op(Some(1), &op, None).unwrap();
+            let g = Guard::new(&ChainCfg::default(), Arc::new(RwLock::new(vec![w.to]))).unwrap();
+            let read = g.check(&chain, &w).await;
+            fill_digest(&chain, &mut w).await.unwrap();
+            let digest = format!("{:#x}", w.digest().unwrap());
+            let theirs = d["token"]["digest"].as_str().unwrap();
+            match good {
+                true => {
+                    assert!(read.is_ok(), "{kind} over {underlying}: {read:?}");
+                    assert_eq!(digest, theirs, "{kind} over {underlying}");
+                }
+                false => {
+                    assert!(
+                        matches!(&read, Err(Refusal::Policy(r)) if r.starts_with("BAD_SIGNATURE")),
+                        "{kind} over {underlying}: {read:?}"
+                    );
+                    assert_ne!(digest, theirs, "{kind} over {underlying}");
+                }
+            }
+        }
     }
 
     fn chain_uid_of(v: &serde_json::Value) -> Option<B256> {
