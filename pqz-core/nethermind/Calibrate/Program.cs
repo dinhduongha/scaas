@@ -16,22 +16,23 @@ using Nethermind.Pqz;
 // --keys a-b: only rows a..b of the sorted row list (after --ops); a > b: no row (fs3 Task 13: slices of one run).
 // --pool-rows op:id:stmtLen,...: only those pool rows (id a hex prefix of 8+ digits, each naming one key; owner 2026-12-13,
 // a re-measure); no poolSelftestGas is written then. p95 columns are information only: t_row and gas stay p99.
-// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, or the pool self-test
+// --no-pq: a priced --ops run without the PQ verify rows (no <label>-pq.json, no mldsa*Gas): the taxed rows' short window.
+// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, 17, or the pool self-test
 // 15), one row per row of the library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl
-// sharing its (op, id, stmtLen), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
+// sharing its (op, id, stmtLen) (an op 17 row without one: fresh.jsonl's proof of it), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
 // process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and
 // the row's figure from pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas
 // (controller call 39). Op 13 (PQP-0054, the Merkle hash plan's Task 11) belongs to the pool group: a selection naming a
-// pool op (8 .. 12, 14, 15) and not op 13, or op 13 and no pool op, prints its missing group and writes nothing, decided
+// pool op (8 .. 12, 14, 15, 17) and not op 13, or op 13 and no pool op, prints its missing group and writes nothing, decided
 // before any clock read or file write; a priced run times op 13's valid shapes per mode and matrix through the plugin's
 // call (the APPEND price the larger p99 of its 32- and 31-set-bit inputs) and its refusals apart as controls
 // (controller call 4), and writes the four prices beside the pool rows; poolSelftestGas never takes one of them.
 //   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
-//   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7 every corpus.jsonl
+//   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7 and 16 every corpus.jsonl
 //           input (its row by key, or "no row": op 0, the op 6 self-test) and every fresh proof; the pool inputs
 //           decoded and verified once, op 13's four mode and matrix cases answered (every output's bytes and length) and
 //           op 15's digest checked; no clock read (no ecMul, no timing), no price written;
-//           rc 1 on any wrong answer or an op 1 .. 7 selection without a row
+//           rc 1 on any wrong answer or an op 1 .. 7 or 16 selection without a row
 // PQ verify (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of verify.json and
 // the ML-DSA rows of mldsa-rows.json (PqVerify.cs), each answered once against its exact word before any clock read in a
 // full run, every priced run and a --pq pass; a wrong word: rc 1, no schedule, no pass output. A priced run writes
@@ -79,9 +80,9 @@ static class Cal
     internal static string? MerkleGroupGap(HashSet<int>? ops)
     {
         if (ops is null) return null;
-        bool pool = ops.Any(o => o is (>= 8 and <= 12) or 14 or 15), merkle = ops.Contains(PqzSchedule.OpPoolMerkleHash);
+        bool pool = ops.Any(o => PqzSchedule.IsPoolOp(o) || o == 15), merkle = ops.Contains(PqzSchedule.OpPoolMerkleHash);
         if (pool && !merkle) return $"--ops {string.Join(",", ops.Order())}: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13";
-        if (merkle && !pool) return $"--ops {string.Join(",", ops.Order())}: op 13 without a pool op (8 .. 12, 14, 15; PQP-0054); add the pool ops";
+        if (merkle && !pool) return $"--ops {string.Join(",", ops.Order())}: op 13 without a pool op (8 .. 12, 14, 15, 17; PQP-0054); add the pool ops";
         return null;
     }
 
@@ -94,6 +95,9 @@ static class Cal
     /// pass): that output then has no selftestGas (final review C-5).</summary>
     internal static long? SelftestGas(JsonArray rows) =>
         rows.Where(r => (int)r!["op"]! <= PqzSchedule.OpMulti).Min(r => (long?)(long)r!["gas"]!);
+
+    /// <summary>The ops of corpus.jsonl's rows: 0 .. 7 and the taxed payment 16.</summary>
+    static bool IsOrdinary(int op) => op is (>= 0 and <= 7) or 16;
 
     static void W(string s)
     {
@@ -138,7 +142,12 @@ static class Cal
             Console.WriteLine($"# {gap}; no schedule written");
             return 2;
         }
-        bool pq = Array.IndexOf(a, "--pq") >= 0, dryRun = Array.IndexOf(a, "--dry") >= 0;
+        bool pq = Array.IndexOf(a, "--pq") >= 0, noPq = Array.IndexOf(a, "--no-pq") >= 0, dryRun = Array.IndexOf(a, "--dry") >= 0;
+        if (noPq && ops is null)
+        {
+            Console.WriteLine("# --no-pq without --ops: a full run times the PQ verify rows; no schedule written");
+            return 2;
+        }
         // --pool-rows op:id:stmtLen,... (owner 2026-12-13): only those pool rows (Pool.Run); no poolSelftestGas then
         string[]? poolOnly = Array.IndexOf(a, "--pool-rows") is var pi and >= 0 ? a[pi + 1].Split(',') : null;
         // a selector naming no row, or several, is refused by name before any clock read or file write
@@ -175,7 +184,7 @@ static class Cal
         // fndsa-precompile FP-10, FP-13 (h): the Falcon and ML-DSA rows (a full run, every priced run, a --pq pass), each
         // answered once against its word before anything is timed or written: a wrong word (an all-zero backend, say)
         // ends the run with no schedule and no pass output
-        List<PqVerify.Row>? pqRows = pq || ops is null || !dryRun
+        List<PqVerify.Row>? pqRows = pq || ops is null || (!dryRun && !noPq)
             ? PqVerify.Load(Opt("--pq-falcon", Path.Combine(dataDir, "verify.json")), Opt("--pq-mldsa", Path.Combine(dataDir, "mldsa-rows.json")))
             : null;
         if (pqRows is not null && PqVerify.Check(pqRows, W) > 0)
@@ -187,7 +196,8 @@ static class Cal
         var corpus = File.ReadLines(corpusPath).Select(l => JsonNode.Parse(l)!.AsObject()).Select(o =>
             (kind: (string)o["kind"]!, name: (string)o["name"]!, id: (string)o["id"]!, form: (string)o["form"]!, input: Convert.FromHexString((string)o["input"]!), expect: (string)o["expect"]!)).ToList();
         var fresh = File.ReadLines(freshPath).Select(l => JsonNode.Parse(l)!.AsObject())
-            .Select(o => (id: (string)o["id"]!, input: Convert.FromHexString((string)o["input"]!))).ToList();
+            .Select(o => (id: (string)o["id"]!, form: (string)o["form"]!, input: Convert.FromHexString((string)o["input"]!))).ToList();
+        List<(string form, byte[] input)> FreshPool() => fresh.Where(f => PqzSchedule.IsPoolOp(f.input[0])).Select(f => (f.form, f.input)).ToList();
         // op 7: (M, auditorOn) from header words 320 / 448 (plan D19; the low byte, as the corpus' shapes are small)
         static (int op, uint len, string idHex, int legs, int aud) Key(byte[] x) =>
             (x[0], (uint)(x[1] << 24 | x[2] << 16 | x[3] << 8 | x[4]), Convert.ToHexStringLower(x.AsSpan(37, 32)),
@@ -219,11 +229,11 @@ static class Cal
                 return 0;
             }
             int rc = 0;
-            if (ops is null || ops.Any(o => o is >= 0 and <= 7)) rc |= Dry17(corpus.Select(r => (r.input, r.expect)), fresh.Select(f => f.input), keys, ops, sched, W);
+            if (ops is null || ops.Any(IsOrdinary)) rc |= Dry17(corpus.Select(r => (r.input, r.expect)), fresh.Where(f => IsOrdinary(f.input[0])).Select(f => f.input), keys, ops, sched, W);
             if (poolOps)
             {
                 W("");
-                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _, out _, poolOnly);
+                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _, out _, poolOnly, FreshPool());
             }
             File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
             return rc;
@@ -293,7 +303,7 @@ static class Cal
             long gas = GasOf(tRow, tEc);
             byte[] big = valid.MaxBy(x => x.Length)!;
             long direct = DirectTx(big, gas);
-            long maxProof = id == "pqzl" ? 98_304 : 262_144;
+            long maxProof = id == "pqzh" ? 262_144 : 98_304; // pqzl and pqzl_tax
             long directMax = DirectTx(new byte[5 + k.len + maxProof].Select((_, i) => (byte)(i % 251 + 1)).ToArray(), gas);
             W($"| {k.op} | {id} | {k.len}{(k.op == PqzSchedule.OpMulti ? $" [{k.legs}, {k.aud}]" : "")} | {forms} | {valid.Count} ({freshN} fresh) | {F(Pct(tv, 0.5))} | {F(Pct(tv, 0.95))} | {F(p99v)} | {F(pAdv)} | {worst} | {F(tRow)} | {gas:N0} | {direct:N0} ({big.Length:N0} B){(direct > 16_777_216 ? " **> EIP-7825**" : "")} |");
             if (tRow > 60) notes.Add($"op {k.op} {id} {k.len}: t_row {F(tRow)} ms > 60 ms (CTR-PQZ-09)");
@@ -320,7 +330,7 @@ static class Cal
         if (poolOps)
         {
             W("");
-            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes, out merkle, poolOnly) != 0)
+            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes, out merkle, poolOnly, FreshPool()) != 0)
                 throw new InvalidOperationException("a pool input gave an unexpected answer");
             foreach (JsonNode? r in poolRows) rowsOut.Add(r!.DeepClone());
             notes.AddRange(poolNotes);
@@ -335,23 +345,26 @@ static class Cal
         long? selftestGas = SelftestGas(rowsOut);
         W("");
         if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {GasOf(Pct(coldMs, 0.99), tEc):N0} gas");
-        W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; {(selftestGas is { } sg ? $"selftestGas = the smallest row = {sg:N0} (D6, R3)" : "no PQZ row timed: no selftestGas written")}");
+        W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; {(selftestGas is { } sg ? $"selftestGas = the smallest row = {sg:N0} (D6, R3)" : "no op 1 .. 7 row timed: no selftestGas written")}");
 
         // ML-DSA and Falcon (fndsa-precompile FP-10, FP-13 (h)): the PQ verify rows, every call checking its word; the pass
         // output for pq_price.py. The three ML-DSA keys of this one-schedule output are the rows' largest raw gas (the
         // 65,536 B rows included, review 3w T-18: level 87 too), at least EIP-8355's base, kept so the file has the
         // schedule's required fields; they are never installed (a schedule keeps its ML-DSA keys, FP-10; the plan's
         // Task 13), and the figure for the owner is pq_price.py's
-        JsonObject pqPass = PqVerify.Time(pqRows!, N, tEc, label, W);
-        File.WriteAllText(Path.Combine(outDir, $"{label}-pq.json"), pqPass.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         long[] mlGas = new long[3];
-        var levels = new[] { (44, MlDsa.Base44), (65, MlDsa.Base65), (87, MlDsa.Base87) };
-        for (int lv = 0; lv < levels.Length; lv++)
+        if (pqRows is not null)
         {
-            var (lvl, bas) = levels[lv];
-            long cal = pqPass["rows"]!.AsArray().Where(r => (string)r!["kind"]! == $"mldsa{lvl}").Max(r => (long)r!["gas"]!);
-            mlGas[lv] = Math.Max(bas, cal);
-            W($"ML-DSA-{lvl}: the PQ verify rows' largest raw gas {cal:N0} (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)");
+            JsonObject pqPass = PqVerify.Time(pqRows, N, tEc, label, W);
+            File.WriteAllText(Path.Combine(outDir, $"{label}-pq.json"), pqPass.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            var levels = new[] { (44, MlDsa.Base44), (65, MlDsa.Base65), (87, MlDsa.Base87) };
+            for (int lv = 0; lv < levels.Length; lv++)
+            {
+                var (lvl, bas) = levels[lv];
+                long cal = pqPass["rows"]!.AsArray().Where(r => (string)r!["kind"]! == $"mldsa{lvl}").Max(r => (long)r!["gas"]!);
+                mlGas[lv] = Math.Max(bas, cal);
+                W($"ML-DSA-{lvl}: the PQ verify rows' largest raw gas {cal:N0} (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)");
+            }
         }
 
         W("");
@@ -362,10 +375,8 @@ static class Cal
         {
             ["timestamp"] = "0x0", // filled in by patch-chainspec.py / the runbook
             ["pqz"] = rowsOut,
-            ["mldsa44Gas"] = mlGas[0],
-            ["mldsa65Gas"] = mlGas[1],
-            ["mldsa87Gas"] = mlGas[2],
         };
+        if (pqRows is not null) (sched0["mldsa44Gas"], sched0["mldsa65Gas"], sched0["mldsa87Gas"]) = (mlGas[0], mlGas[1], mlGas[2]);
         if (selftestGas is { } sgas) sched0["selftestGas"] = sgas;
         if (poolSelf is { } ps) sched0["poolSelftestGas"] = ps;
         foreach (Pool.MerklePrice m in merkle) sched0[m.Field] = m.Gas; // PQP-0054: the four prices with the pool rows
@@ -427,7 +438,7 @@ static class Cal
         return rc;
     }
 
-    /// <summary>--dry for ops 0 .. 7: every corpus input of the selected ops against its <c>expect</c> ("1", "0",
+    /// <summary>--dry for ops 0 .. 7 and 16: every corpus input of the selected ops against its <c>expect</c> ("1", "0",
     /// "revert", or the output's hex) and every fresh proof against "1", one table row per row key.</summary>
     static int Dry17(IEnumerable<(byte[] input, string expect)> corpus, IEnumerable<byte[]> fresh, List<((int op, uint len, string idHex, int legs, int aud) k, string id)> keys, HashSet<int>? ops, PqzSchedule sched, Action<string> w)
     {
@@ -465,9 +476,9 @@ static class Cal
                 : $"| {k.Item1} | {key[k]} | {k.Item2}{(k.Item1 == PqzSchedule.OpMulti ? $" [{k.Item4}, {k.Item5}]" : "")} | {g.Count()} | {mix} | {bad} |");
         }
         int rows = groups.Count(g => g.Key.Item1 >= 0);
-        bool want17 = ops is null || ops.Any(o => o is >= 1 and <= 7);
-        w($"ops 0 .. 7 dry: {rows} rows of {keys.Count}, {ins.Count} inputs, {wrong} wrong{(want17 && keys.Count == 0 ? "; NO ROW for ops 1 .. 7" : "")}");
-        return wrong > 0 || rows != keys.Count || (want17 && keys.Count == 0) ? 1 : 0;
+        bool wantRow = ops is null || ops.Any(o => o != 0 && o != 6 && IsOrdinary(o));
+        w($"ops 0 .. 7, 16 dry: {rows} rows of {keys.Count}, {ins.Count} inputs, {wrong} wrong{(wantRow && keys.Count == 0 ? "; NO ROW for ops 1 .. 7, 16" : "")}");
+        return wrong > 0 || rows != keys.Count || (wantRow && keys.Count == 0) ? 1 : 0;
     }
 
     internal static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65, long? poolSelf = null, bool multi = false)

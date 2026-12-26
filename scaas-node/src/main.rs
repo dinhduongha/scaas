@@ -405,8 +405,9 @@ async fn main() -> Result<()> {
                 all: cc.ua_registries.clone(),
                 pqz: cc.ua_pqz_registries.clone(),
             };
+            let st = st.clone();
             set.spawn(async move {
-                indexer::run(c, idx, poll, key, router, registries).await;
+                indexer::run(c, idx, poll, key, router, registries, st).await;
                 Err(anyhow!("indexer loop ended"))
             });
         }

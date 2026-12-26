@@ -1,0 +1,15 @@
+# NF mutants at commit e3ea63234 (name | outcome | test)
+f1-verdict-under-the-plain-id | killed | ../scripts/capped cargo test --lib -- tax_verdict_tax_id
+f1-hex-record-below-args-not-seen | killed | ../scripts/capped cargo test --lib -- tax_hex_args_refused
+f2-hidden-fee-ua-of-another-family-accepted | killed | ../scripts/capped cargo test --lib -- tax_hidden_fee_ua_config
+f2-floor-without-the-scale | killed | ../scripts/capped cargo test --lib -- tax_fee_floor_scale
+f2-floor-without-the-rate | killed | ../scripts/capped cargo test --lib -- tax_fee_floor_reads_current_min_amt
+f2-tx-fee-of-any-beneficiary | killed | ../scripts/capped cargo test --lib -- tax_fee_pub_reaches_operator
+f2-envelope-fee-of-any-recipient | killed | ../scripts/capped cargo test --lib -- tax_fee_pub_reaches_operator
+f2-floor-of-an-unnamed-payee | killed | ../scripts/capped cargo test --lib -- tax_fee_
+f2-quote-asked-without-a-fee-leg | killed | ../scripts/capped cargo test --lib -- tax_no_fee_leg_relayed_under_converting_rule
+f2-another-payee-relayed | killed | ../scripts/capped cargo test --lib -- tax_fee_payee_not_operator_refused
+f2-the-tokens-value-past-a-functions | killed | ../scripts/capped cargo test --lib -- tax_fee_payee_not_operator_refused
+f3-terminal-refusal-requeued | killed | ../scripts/capped cargo test --lib -- tax_terms_mismatch_terminal
+f3-a-literal-block-limit | killed | ../scripts/capped cargo test --lib -- tax_exceeds_chain_limit_two_limits
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
