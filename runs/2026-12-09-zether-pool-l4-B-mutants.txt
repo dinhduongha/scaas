@@ -52,3 +52,8 @@ fewer-spends-go-on | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo tes
 fewer-deposits-go-on | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::long::newer_block_of_another_prefix_restarts_the_read
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # CI run 51974454687, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
+# B mutants at commit aadcb146e (name | outcome | test)
+failed-source-s-runs-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::long::failed_source_is_left_with_all_it_gave
+failed-source-asked-again | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::long::failed_source_is_left_with_all_it_gave
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# A local run; the log of both read: a failed test, no signal, no deadline.
