@@ -3488,8 +3488,8 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_refusal_for_good_after_an_unknown_send_is_never_dead() {
         for (sends, past, end) in [
-            (1, false, "consumed"),
             (1, true, "consumed"),
+            (1, false, "consumed"),
             (0, false, "dead"),
         ] {
             let a = Racy {

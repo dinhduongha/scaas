@@ -11,6 +11,24 @@ list of uncounted put-backs. What stands for each:
   own-queue-uncounted-send-forgotten: signed-row-not-counted
   hold-from-broadcast-uncounted: hold-after-a-send-takes-its-count-back
   own-row-told-by-its-count: unsigned-own-row-counted-at-its-lease
+
+Can a job that was sent end `dead` with a transaction of it still able to land? Read, not run, on 2026-12-26 at 7eef0a727, after
+sent-job-refused-is-dead and sent-job-without-a-record-dead survived the first sweep (run 51938298528): no way was found. `dead` comes
+from adapter.rs alone, `claim_end`, `expiry_verdict` and `follow`, and for a sent job by `expiry` of its family:
+  NEAR, Algorand: `dead` when the lane nonce is unspent in a block past the signed deadline; NEAR's block is a final one
+  Aptos, Solana: the same (Solana at `finalized`), and only within 30 days of the deadline, after which the record may be gone:
+      `consumed`, unknown
+  Cosmos `pay`: the same at the head's height. NEAR's router job, any other Cosmos entry: no record. `dead` only for its one
+      transaction, not seen, its sequence unused in a state past the deadline; with another one out `consumed`, unknown
+  Soroban: by the host's nonce entry while its ledger keeps it, or by the payment's own record; without a record as Cosmos
+  Sui: past the deadline never `dead`: `consumed`, or unknown
+  GRAM: no such read is built: held, or `consumed`
+  Hedera: the nonce and the time of one block; without a nonce `consumed`, unknown. A followed one waits for its slot's transfer
+  EVM: not on this lane (`uses_adapter`)
+The gate before a build (`settle_sent`) now answers first where a job without a record is claimed again, so the two rows' first test
+did not reach their lines. What still needs them: a resend refused for good (Soroban's `Refused`), both lines; a job past its deadline
+from a source that does not say `sent`, the second (undeclared-job-without-a-record-dead).
+
 Usage: python3 runs/2026-12-26-node-generic-lane-mutants.py check | run [name ...]. UNAUDITED tooling."""
 
 import sys

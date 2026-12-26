@@ -16030,22 +16030,35 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// "At lease": the consumption read first, before the guard and the simulation; an unreadable one puts the row back.
+    /// "At lease": the consumption read first, before the guard and the simulation; an unreadable one puts the row back. A row whose
+    /// op landed is `consumed` though the guard refuses it now; control: unspent, `dead` by the guard's name. The simulation
+    /// would pass here, so one that ran shows as an estimate and a send.
     #[tokio::test]
     async fn consumption_is_read_before_the_deadline_and_the_simulation() {
-        for (nonce, want) in [(Some(1), "consumed"), (None, "queued")] {
+        for (nonce, uid, want) in [
+            (Some(1), Some(1), "consumed"),
+            (Some(0), Some(1), "dead"),
+            (Some(1), None, "consumed"),
+            (None, None, "queued"),
+        ] {
             let d = Door::new(Evm {
                 mtx_nonce: nonce,
-                sim: Some("revert"),
+                uid,
                 ..Default::default()
             })
             .await;
-            let uid = d.put(&transfer(1, now() + 600), now() + 600).await;
+            let row = d.put(&transfer(1, now() + 600), now() + 600).await;
             let mut s = d.lane().await;
             s.poll_outbox().await;
-            assert_eq!(d.state(uid).await, want, "{}", d.why(uid).await);
+            let why = d.why(row).await;
+            assert_eq!(d.state(row).await, want, "{nonce:?} {uid:?}: {why}");
+            assert_eq!(why.contains("CHAIN_UID_MISMATCH"), want == "dead", "{why}");
             let sims = d.chain(|e| e.calls.iter().filter(|c| *c == "eth_estimateGas").count());
-            assert_eq!(sims, 0, "no simulation");
+            assert_eq!(
+                (sims, d.chain(|e| e.sent.len())),
+                (0, 0),
+                "nothing simulated or sent"
+            );
         }
     }
 

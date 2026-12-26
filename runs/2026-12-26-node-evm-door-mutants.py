@@ -173,7 +173,7 @@ MUTANTS = [
         "lease-without-the-consumption-read",
         "submit.rs",
         "            }\n            match self.consumed(&w).await {\n                Ok(true) => return self.report_consumed(&w).await,\n",
-        "            }\n            match self.consumed(&w).await {\n                Ok(true) if w.job_id.is_none() => {}\n                Ok(true) => {}\n",
+        "            }\n            match self.consumed(&w).await {\n                Ok(true) => {}\n",
         LN + "consumption_is_read_before_the_deadline_and_the_simulation",
     ),
     m(
