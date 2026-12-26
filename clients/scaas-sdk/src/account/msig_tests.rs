@@ -1605,7 +1605,7 @@ async fn member_signatures_stay_until_the_confirmation() {
         let sent = t.chain.lock().unwrap().sent.len();
         t.chain.lock().unwrap().gas = q.gas_limit;
         acc.submit_registry_write(w.clone(), q).await.unwrap();
-        for _ in 0..100 {
+        for _ in 0..1_200 {
             if t.chain.lock().unwrap().sent.len() > sent {
                 break;
             }

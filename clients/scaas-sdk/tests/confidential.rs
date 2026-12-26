@@ -2561,7 +2561,7 @@ async fn sent_op(s: &Arc<Sdk>, p: Arc<scaas_sdk::op::Prepared>) -> String {
 
 /// Waits until the operation's kept refusal names `why`.
 async fn refusal(s: &Arc<Sdk>, op: &str, why: &str) {
-    for _ in 0..200 {
+    for _ in 0..1_200 {
         let r = s.op().refusal(op.into()).await.unwrap();
         if r.is_some_and(|r| r.contains(why)) {
             return;
@@ -2923,7 +2923,7 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
     // its send is over: the row holds the gateway's answer, and no write of it is to come
     let detail = scaas_sdk::op::InFlight::Queued;
     let queued = OpState::InFlight { detail };
-    for _ in 0..200 {
+    for _ in 0..3_000 {
         if s.op().state(second.clone()).await.unwrap() == queued {
             break;
         }

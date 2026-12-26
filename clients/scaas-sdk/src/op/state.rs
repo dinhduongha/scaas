@@ -604,6 +604,22 @@ pub(crate) async fn force(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
     .await
 }
 
+/// The stored row of `op` once `is` holds of it: a send goes on after its submit. The bound ends a hang; a slow machine is waited
+/// for, and what comes after is never tested against a send that is still on its way. A test's.
+#[cfg(all(test, feature = "evm"))]
+#[allow(clippy::unwrap_used, clippy::panic)]
+pub(crate) async fn when(sdk: &Sdk, op: &str, is: impl Fn(&Row) -> bool) -> Row {
+    for _ in 0..3_000 {
+        let r = row(sdk, op).await.unwrap();
+        if is(&r) {
+            return r;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let r = row(sdk, op).await.unwrap();
+    panic!("{op} is still {} {} after a minute", r.state, r.detail);
+}
+
 /// Notes `why`, a relayer's word, as the last refusal of the operation of `row`, on the row as it is stored now; nothing on one
 /// that ended.
 #[cfg(feature = "zether")]

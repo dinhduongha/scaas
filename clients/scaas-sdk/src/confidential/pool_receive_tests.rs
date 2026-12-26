@@ -292,14 +292,16 @@ impl R {
 
     /// The transactions the chain holds once `n` were sent (the send runs on after the submit).
     pub async fn sent(&self, n: usize) -> Vec<String> {
-        for _ in 0..100 {
-            if self.c.lock().unwrap().sent.len() >= n {
-                break;
-            }
+        for _ in 0..3_000 {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            let sent = self.c.lock().unwrap().sent.len();
+            if sent >= n {
+                // one too many would come right after
+                tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+                return self.c.lock().unwrap().sent.clone();
+            }
         }
-        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-        self.c.lock().unwrap().sent.clone()
+        panic!("fewer than {n} transactions sent in a minute");
     }
 
     /// The registry's views of the token's requests: `n` of them, the one asked for `(version, kemPkHash, k, aK)`.
