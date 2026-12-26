@@ -272,7 +272,10 @@ per-function entries **PLANNED**, except for the pool entries, where it is **SPE
   `amount` (the fixed fee of a call, a minimum like `min_amount`) and, on EVM and Hedera only, `hidden_fee_ua` (the
   operator's UA a taxed confidential payment's hidden fee is paid to: `0x` and 64 hex digits, not zero; unset by default;
   in a token's table, in `default` or in a function's entry, which inherits it like every field; BUILT,
-  `config::tests::tax_hidden_fee_ua_config`; [its use](#taxed-payment-price)). An entry is in one of three states: no fee
+  `config::tests::tax_hidden_fee_ua_config`; [its use](#taxed-payment-price)). A UA is a hash of its key together with its
+  family's tag, so one UA never serves both families: a PQZ UA in `default` refuses every Zether fee leg on each token
+  without its own table (`RELAY_FEE_REFUSED`, `dead`), and a Zether UA every PQZ one. Set it in the token's table, or per
+  family in the function's entry of `mtxConfidentialPayWithTax` (the two signatures differ). An entry is in one of three states: no fee
   (`charge = false`), a fixed minimum (`charge = true`, `convert = false`, `min_amount` / `amount`), or converted
   (`charge = true`, `convert = true`, `rate`). A rate is the operator's own, never read from a market. The defaults above
   are a token's or `default`'s; an unset field of a `functions` entry takes its token's (or `default`'s) value, so under a
@@ -312,7 +315,8 @@ per-function entries **PLANNED**, except for the pool entries, where it is **SPE
   | a fee leg | converts | what it pays this node, in token base units, is one sum: the envelope's fixed fee when the fee mode is `FIXED` and `feeRecipient` is 0, the lane or the chain's `fee_recipient`; and, when `hidden_fee_ua` is set, `shieldScale()` × (the hidden fee's public floor `args.feeFloor + args.feeRateLo × args.minAmt / 1,000,000`, plus the token's `confidentialFee()` when `args.beneficiaryUA` is that same UA). That sum at the rule's `rate` must reach the quote above; below it `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees) |
 
   Without `hidden_fee_ua` only the envelope's fee counts. `shieldScale()` and `confidentialFee()` are read from the token at
-  each pricing; a read that fails in transport leaves the job `queued`, a view that reverts is `RELAY_FEE_REFUSED`, `dead`.
+  each pricing, after the token's `kind()` has answered; one that fails, reverts or answers nothing leaves the job `queued`,
+  never `dead`: the token has both views, so the answer is the endpoint's (`submit::tests::tax_price_view_unanswered_is_queued`).
   The quote on the generic lane holds no L1 data fee of an OP-stack chain, as a relay fee's there. The taxed payment from
   a pool (`mtxPoolPayWithTax`) is not priced and its two fee fields are not announced (PLANNED, with the node's pool intake:
   the Zether plan's Task P16). Tests: `submit::tests::tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`,
@@ -465,7 +469,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `BAD_PAYLOAD` | a field missing, unknown, or not its type (the path is named) |
 | `MANDATE_LANE` | above |
 | `BAD_SIGNATURE` | above |
-| `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name`; or a taxed entry (`mtxConfidentialPayWithTax`, `mtxPoolPayWithTax`) on a token whose `kind()` is not one of its family's regulated kinds, 10 and 11 for `zether`, 12 and 13 for `pqz` (BUILT, `submit::tests::ztax_kind2_token_refused`; a `kind()` that does not answer leaves the job `queued`) |
+| `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name`; or a taxed entry (`mtxConfidentialPayWithTax`, `mtxPoolPayWithTax`) on a token whose `kind()` is not one of its family's regulated kinds, 10 and 11 for `zether`, 12 and 13 for `pqz` (BUILT, `submit::tests::ztax_kind2_token_refused`; a `kind()` that does not answer leaves the job `queued`; not asked of a relay fee's inner call, which the simulation refuses) |
 | `CALL_TARGET_REFUSED` / `TOKEN_NOT_SERVED` | the target does not meet the kind's rule ([call table](#call-table)); `TOKEN_NOT_SERVED` also a Soroban mandate job's `token` ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029)) |
 | `UNSIGNED_WRITE_NOT_PAID` | an unsigned `PqChat` write, neither a relay fee's call nor under `relay_unsigned_pqchat` ([call table](#pqchat-calls)); a `PqChatStore` write not under `relay_unsigned_pqchat`; `PqVault`'s `addVaultWraps` under `relay_unsigned_pqvault` ([PqVault calls](#pqvault-calls)); `OpenFactory`'s `createPublicWraps` not under `relay_unsigned_public_wraps` ([public wraps](#public-wraps-calls)) |
 | `PUBLIC_WRAP_ADDRESS_MISMATCH` | lane, not an intake code: a direct `createPublicWraps` job whose `publicWraps` answer holds a non-zero place that is not PWR-0004's address (or is not six address words); nothing simulated or sent, the job stays `queued` ([public wraps](#public-wraps-calls)) |

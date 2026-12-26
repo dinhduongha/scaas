@@ -1242,9 +1242,9 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
     let Some(rate) = rule.rate.filter(|_| rule.convert) else {
         return Ok(None);
     };
-    let read = |what: &str, e: SimError| match e {
-        SimError::Transport(e) => Refusal::Transport(format!("{what}: {e}")),
-        SimError::Revert(e) => Refusal::Policy(format!("RELAY_FEE_REFUSED: {what}: {e}")),
+    // the token's kind has answered: a revert or an empty answer here is the endpoint's (a backend one block behind), as `kind()`'s
+    let read = |what: &str, (SimError::Revert(e) | SimError::Transport(e)): SimError| {
+        Refusal::Transport(format!("{what}: {e}"))
     };
     // `FeeMode.FIXED` alone states an amount; the token pays it to the submitted recipient, or to the lane when that is 0
     let to = word("feeRecipient")?;
@@ -1272,7 +1272,7 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
 }
 
 /// The Zether UA of a public key's 128 bytes (`ZetherTypes.toUA`, CTR-UA-0022); 0 for the key `O`.
-fn zether_ua(key: &[u8]) -> B256 {
+pub(crate) fn zether_ua(key: &[u8]) -> B256 {
     if key.iter().all(|b| *b == 0) {
         return B256::ZERO;
     }

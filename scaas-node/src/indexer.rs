@@ -1245,7 +1245,7 @@ async fn entry_auditor(
         // Zether answers the key: its UA is `ZetherTypes.toUA`
         let key = auditor_view(p, state, token, L::auditorKeyOfCall { entryRef: entry }).await?;
         match key.filter(|k| !k.is_empty()) {
-            Some(k) => keccak256([&keccak256("scaas.ua.zether-bls12381.v1")[..], &k[..]].concat()),
+            Some(k) => crate::guard::zether_ua(&k),
             None => B256::ZERO,
         }
     };

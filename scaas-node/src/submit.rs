@@ -3231,8 +3231,8 @@ pub(crate) mod tests {
         words: HashMap<[u8; 4], U256>,
         /// pqz-tax F3: the simulation reverts with this data.
         sim_err: Option<Vec<u8>>,
-        /// zether-tax Z23: the token's `kind()` does not answer (`revert`, or a transport error).
-        kind_err: Option<&'static str>,
+        /// zether-tax Z23: the view of this selector does not answer (`revert`, `empty`, or a transport error).
+        view_err: Option<([u8; 4], &'static str)>,
     }
 
     /// PWR-0014 (public wraps plan A7): `OpenFactory`'s public wraps of one underlying and kind at `factory`, as the lane reads,
@@ -3712,13 +3712,15 @@ pub(crate) mod tests {
                     let sel = alloy::hex::decode(&input[2..10]).unwrap();
                     if e.no_pinned_reads && p[1].is_object() {
                         Err(json!({"code": -32602, "message": "Unknown parameter 'requireCanonical'"}))
-                    } else if sel == IToken::kindCall::SELECTOR && !e.words.contains_key(&sel[..]) {
-                        match e.kind_err {
-                            Some("revert") => Err(err(3, "execution reverted", Some("0x".into()))),
-                            Some(_) => Err(err(-32000, "upstream timeout", None)),
-                            // a regulated token of the family its domain names
-                            None => Ok(word(U256::from(if e.domain == Some("SCaaS ZetherToken") { 10 } else { 12 }))),
+                    } else if let Some((_, how)) = e.view_err.filter(|(v, _)| sel == *v) {
+                        match how {
+                            "revert" => Err(err(3, "execution reverted", Some("0x".into()))),
+                            "empty" => Ok(json!("0x")),
+                            _ => Err(err(-32000, "upstream timeout", None)),
                         }
+                    } else if sel == IToken::kindCall::SELECTOR && !e.words.contains_key(&sel[..]) {
+                        // a regulated token of the family its domain names
+                        Ok(word(U256::from(if e.domain == Some("SCaaS ZetherToken") { 10 } else { 12 })))
                     } else if let Some(v) = e.words.get(&sel[..]) {
                         Ok(word(*v))
                     } else if sel == IToken::mtxSelectorsCall::SELECTOR {
@@ -12402,9 +12404,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     "{why} on {kind}: {r:?}"
                 );
             }
-            for how in ["revert", "transport"] {
+            for how in ["revert", "empty", "transport"] {
                 let e = Evm {
-                    kind_err: Some(how),
+                    view_err: Some((IToken::kindCall::SELECTOR, how)),
                     ..tax_evm(U256::from(1), 0)
                 };
                 let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
@@ -12413,6 +12415,40 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     "{why}, {how}: {r:?}"
                 );
                 assert!(rpc.lock().unwrap().sent.is_empty());
+            }
+        }
+    }
+
+    /// Review Z23-1: the token's kind has answered, so a revert or an empty answer of `shieldScale()` or `confidentialFee()` is the
+    /// endpoint's (a backend one block behind), never the token's: the job of either family is queued, zero sends. Control: both
+    /// views answer, and it is sent.
+    #[tokio::test]
+    async fn tax_price_view_unanswered_is_queued() {
+        use crate::abi::IPqzToken as P;
+        for job in [tax_fee_job as TaxJob, ztax_fee_job] {
+            let mut j = job(u64::MAX);
+            j["op"]["args"]["args"]["beneficiaryUA"] = json!(format!("{HIDDEN:#x}"));
+            let go = |view_err| {
+                let e = Evm {
+                    view_err,
+                    ..tax_evm(U256::from(1), 0)
+                };
+                outcomes(e, vec![j.clone()], |c| relay_params(c, &[converting("1")]))
+            };
+            assert_eq!(states_of(&go(None).await.0), ["signed", "broadcast"]);
+            for (sel, view) in [
+                (P::shieldScaleCall::SELECTOR, "shieldScale()"),
+                (P::confidentialFeeCall::SELECTOR, "confidentialFee()"),
+            ] {
+                for how in ["revert", "empty", "transport"] {
+                    let (r, rpc) = go(Some((sel, how))).await;
+                    assert!(
+                        r.len() == 1 && r[0].0 == "queued" && r[0].1.contains(view),
+                        "{} {view}, {how}: {r:?}",
+                        j["op"]["contract"]
+                    );
+                    assert!(rpc.lock().unwrap().sent.is_empty());
+                }
             }
         }
     }

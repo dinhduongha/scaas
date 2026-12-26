@@ -111,4 +111,28 @@ TASKS["Z23"] = [
         node("ztax_job_reproduces_calldata"),
         "/op/args/args: [(",
     ),
+    (
+        "z23-an-unread-price-view-is-final",
+        [
+            (
+                f"{NODE}/guard.rs",
+                "(SimError::Revert(e) | SimError::Transport(e)): SimError| {\n        Refusal::Transport(",
+                "(SimError::Revert(e) | SimError::Transport(e)): SimError| {\n        Refusal::Policy(",
+            )
+        ],
+        node("tax_price_view_unanswered_is_queued"),
+        "tax_price_view_unanswered_is_queued",
+    ),
+    (
+        "z23-an-empty-price-view-is-zero",
+        [
+            (
+                f"{NODE}/guard.rs",
+                '        let scale = scale.map_err(|e| read("shieldScale()", e))?;',
+                "        let scale = scale.unwrap_or(U256::ZERO);",
+            )
+        ],
+        node("tax_price_view_unanswered_is_queued"),
+        "tax_price_view_unanswered_is_queued",
+    ),
 ]
