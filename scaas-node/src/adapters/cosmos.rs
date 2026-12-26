@@ -1206,17 +1206,21 @@ impl ChainAdapter for CosmosAdapter {
 
     /// A pay to the router's executor is refused once that is read, by `build`.
     fn unreadable(&self, job: &Job, lane: usize) -> Option<String> {
-        let sender = self.lanes.get(lane)?.address.as_str();
         let executor = self.executor.get().map(String::as_str);
-        let read = |op: &Value| -> Result<()> {
-            job_msg(op, &self.chain_id, &self.relay_fee, sender, executor)?;
+        let read = |op: &Value, lane: &Lane| -> Result<()> {
+            job_msg(op, &self.chain_id, &self.relay_fee, &lane.address, executor)?;
             match payload_of(op)?.1["valid_until"].as_u64() {
                 None | Some(0) => bail!("it signs no valid_until"),
                 Some(_) => Ok(()),
             }
         };
-        let read = job.op.as_ref().map_or(Err(anyhow!("job has no op")), read);
-        read.err().map(|e| format!("bad payload: {e:#}"))
+        let Some(op) = &job.op else {
+            return Some("bad payload: job has no op".into());
+        };
+        let why = read(op, self.lanes.get(lane)?).err()?;
+        // a fee bound to another lane of ours is that lane's to send, not a shape this build cannot read
+        let ours = self.lanes.iter().any(|l| read(op, l).is_ok());
+        (!ours).then(|| format!("bad payload: {why:#}"))
     }
 
     /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
@@ -2910,6 +2914,33 @@ mod tests {
             (job(&unsigned), "signs no valid_until"),
         ] {
             crate::adapter::tests::ends_by_content(&a, &job, why).await;
+        }
+    }
+
+    /// Row N8: a fee bound to another lane of this node is that lane's to send, not a payload this build cannot read. Control: bound to a
+    /// payee that is no lane of it.
+    #[tokio::test]
+    async fn a_cosmos_fee_bound_to_another_lane_is_readable() {
+        let mut a = adapter_rpc(DOWN, &[DOWN]);
+        a.lanes.push(Lane {
+            index: 1,
+            address: lane_c(),
+        });
+        let (target, call) = ([0x44; 32], b"{\"revoke\":{}}");
+        let rf = relay_ref("c-1", &target, call);
+        let elsewhere = bech32("wasm", &[0x44; 20]);
+        for (payee, readable) in [(lane_c(), true), (elsewhere, false)] {
+            let mut p = pay_payload(&rf, &pay_lane(&rf), 0, &router(), &payee, 5);
+            p["network"] = json!("c-1");
+            let mut op = job("relay_fee", &router(), &p);
+            op["extra"] =
+                json!({"target": bech32("wasm", &target), "msg": alloy::hex::encode(call)});
+            let job = serde_json::from_value(json!({"id": 5, "kind": "signed_op", "op": op}));
+            let job: Job = job.unwrap();
+            for lane in [0, 1] {
+                let why = a.unreadable(&job, lane);
+                assert_eq!(why.is_none(), readable, "{payee} {lane}: {why:?}");
+            }
         }
     }
 

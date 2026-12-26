@@ -1650,11 +1650,15 @@ impl ChainAdapter for SorobanAdapter {
         if registry_write(job) && !op["args"]["relayer"].is_null() && !listed {
             return None;
         }
-        let lane = lane_pk(self.signer(lane).ok()?).ok()?;
-        let lane = ScAddress::from_str(&stellar_account_strkey(&lane)).ok()?;
         let kind = job.kind.as_deref();
-        let read = job_tx(&self.network_id, kind, op, &lane, &self.relay_fee);
-        read.err().map(|e| format!("bad payload: {e:#}"))
+        let why = |lane: usize| {
+            let lane = lane_pk(self.signer(lane).ok()?).ok()?;
+            let lane = ScAddress::from_str(&stellar_account_strkey(&lane)).ok()?;
+            job_tx(&self.network_id, kind, op, &lane, &self.relay_fee).err()
+        };
+        // a fee bound to another lane of ours is that lane's to send, not a shape this build cannot read
+        let e = why(lane).filter(|_| (0..self.lanes.len()).all(|l| why(l).is_some()))?;
+        Some(format!("bad payload: {e:#}"))
     }
 
     fn signs_deadline(&self, job: &Job) -> bool {
@@ -7273,6 +7277,8 @@ mod tests {
         accounts: Option<Vec<([u8; 32], i64)>>,
         /// `sendTransaction` answers `ERROR` with this `errorResultXdr`.
         refuses: Option<String>,
+        /// The first `sendTransaction` answers no status.
+        first_unsaid: bool,
         /// `getLedgerEntries` answers a JSON body with no result.
         no_entries_result: bool,
         /// `getLedgerEntries` answers an entry with no `xdr`.
@@ -7297,6 +7303,7 @@ mod tests {
                 entry_limit: Some(ENTRY_MAX),
                 accounts: None,
                 refuses: None,
+                first_unsaid: false,
                 no_entries_result: false,
                 bare_entry: false,
                 executable: Some(ContractExecutable::Wasm(Hash(MANDATE_WASM))),
@@ -7322,6 +7329,9 @@ mod tests {
                 let lane_rpc = match b["method"].as_str() {
                     Some("sendTransaction") => {
                         calls.lock().unwrap().push("SEND".to_string());
+                        if std::mem::take(&mut net.lock().unwrap().first_unsaid) {
+                            return axum::Json(json!({"jsonrpc": "2.0", "id": 1, "result": {}}));
+                        }
                         // what core counts: the inner envelope of a fee bump
                         let env = match TransactionEnvelope::from_xdr_base64(b["params"]["transaction"].as_str().unwrap(), Limits::none()).unwrap() {
                             TransactionEnvelope::TxFeeBump(f) => {
@@ -10302,6 +10312,72 @@ mod tests {
                     && e.downcast_ref::<crate::adapter::Refused>().is_none(),
                 "{e:#}"
             );
+        }
+    }
+
+    /// Row N1 on the Soroban lane: a fill (`settle` of two UA makers: their orders sign no nonce) whose send got no answer may have run,
+    /// and its resend's refusal proves nothing: no second transaction is built, and it ends `consumed` with the hash. Control: the
+    /// first send refused, the fill is built and sent again.
+    #[tokio::test]
+    async fn a_soroban_fill_is_sent_once() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        for (first_unsaid, sent, end) in [(true, 2, "consumed"), (false, 2, "queued")] {
+            let net = Net {
+                refuses: Some(refusal(stellar_xdr::TransactionResultResult::TxBadSeq)),
+                first_unsaid,
+                tx: json!({"status": "NOT_FOUND"}),
+                ..Net::default()
+            };
+            let (a, calls, _) = spend_adapter(void_answer(), net, false).await;
+            let lane = stellar_account_strkey(&lane_pk_of(1));
+            let args = vec![
+                order(h_ua(UA), &lane, VU),
+                order(h_ua([0x78; 32]), &lane, VU),
+                i128v(5),
+                auth_arg(),
+                auth_arg(),
+            ];
+            let job = json!({"id": 7, "kind": "ua_metatx", "op": ua_op(DEX, "settle", args)});
+            assert_eq!(a.op_consumed(&as_job(&job)).await.unwrap(), None);
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![job],
+                repeat: true,
+                tokens: json!([]),
+                ..Default::default()
+            })
+            .await;
+            for _ in 0..2 {
+                crate::adapter::lane_step(a.as_ref(), &pull, 0, "n#0")
+                    .await
+                    .unwrap();
+            }
+            let f = o.lock().unwrap();
+            let last = f.reports.last().unwrap();
+            assert_eq!(last["chain_state"], end, "{:?}", f.reports);
+            assert_eq!(sends(&calls), sent, "{:?}", f.reports);
+            let signed = f.reports.iter().filter(|r| r["chain_state"] == "signed");
+            let signed: Vec<_> = signed.map(|r| r["tx_hash"].as_str().unwrap()).collect();
+            assert_eq!(signed.len(), if first_unsaid { 1 } else { 2 });
+            if first_unsaid {
+                let e = last["error"].as_str().unwrap();
+                assert!(e.starts_with("unknown: ") && e.ends_with(signed[0]), "{e}");
+            }
+        }
+    }
+
+    /// Row N8: a fee bound to another lane of this node is that lane's to send, not a payload this build cannot read. Control: bound to a
+    /// payee that is no lane of it.
+    #[tokio::test]
+    async fn a_soroban_fee_bound_to_another_lane_is_readable() {
+        let (a, ..) = spend_adapter_with(void_answer(), Net::default(), false, true).await;
+        let second = stellar_account_strkey(&lane_pk_of(2));
+        for (payee, readable) in [(second.as_str(), true), (FROM, false)] {
+            let args = ua_relay_args(h_addr(payee), payee);
+            let job = ua_job(WALLET2, "ua_relay", args);
+            for lane in [0, 1] {
+                let why = a.unreadable(&job, lane);
+                assert_eq!(why.is_none(), readable, "{payee} {lane}: {why:?}");
+            }
         }
     }
 
