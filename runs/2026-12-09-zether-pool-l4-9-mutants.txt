@@ -21,3 +21,7 @@ resend-reads-the-payees-record | not loaded | CARGO_INCREMENTAL=0 ../../scripts/
 resend-reads-the-payees-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::deposit_for_another_owner_resent_and_imported
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # A local run; the log keeps the end of its output alone: the named test failed, no signal, no deadline, on two lists of requests.
+# 9 mutants at commit a67b3c126 (name | outcome | test)
+resend-reads-the-payees-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::deposit_for_another_owner_resent_and_imported
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51983610649, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
