@@ -27,6 +27,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -83,7 +84,10 @@ def gen(a):
             c["label"]: {k: v for k, v in c.items() if k != "label"} | {"entries": _entries(c)} for c in cs
         }
     os.makedirs(a.out, exist_ok=True)
-    json.dump(cov, open(os.path.join(a.out, "coverage.json"), "w"), indent=1)
+    # one line per entry: this list is committed, the run's tally (`table`) is not
+    text = re.sub(r"\{[^{}]*\}", lambda m: " ".join(m[0].split()), json.dumps(cov, indent=1))
+    with open(os.path.join(a.out, "coverage.json"), "w") as f:
+        f.write(text + "\n")
     n = sum(len(c["entries"]) for cs in cov["groups"].values() for c in cs.values())
     print(f"coverage.json: {len(cov['groups'])} groups, {n} entries")
 

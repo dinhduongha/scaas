@@ -1,0 +1,25 @@
+The on-chain run (script/onchain/matrix.sh local) with every entry of dev, the taxed payments among them. A fresh anvil
+(chain 31337) and a fresh deploy per run; the groups ran in separate runs, never all in one. Set n2304-kmax4096.
+Every run here is on the contracts of dev at 1dc4ae82f (src tree b4c0fd8e2), before PR #182 changed them (dce462848).
+UNAUDITED contracts. Test keys only. Full logs are local (*.log); records are not committed.
+
+step | commit | rc | counts
+baseline, dev's groups: deploy | 1dc4ae82f | 0 | 151 txs
+baseline: tokens | 1dc4ae82f | 0 | txs 536/536, negatives 13/13
+baseline: gov | 1dc4ae82f | 0 | txs 171/171, negatives 28/28
+baseline: dex | 1dc4ae82f | 0 | txs 119/119, negatives 16/16
+baseline: liquidity | 1dc4ae82f | 0 | txs 23/23, negatives 6/6
+baseline: misc and later | 1dc4ae82f | - | not run (stopped); run below with the additions
+misc | 705935120 + work tree | 0 | txs 108/108, negatives 30/30
+zether, parts plain, reg, more | 49dc3e4c4 + work tree | 0 for these parts | txs plain 34/34, reg 28/28, more 101/101 and its regulated twin 98/98, negatives 5/5 and 5/5; the tax part of this run failed (ACCOUNT_GAS in ZetherTax.s.sol, README Gas)
+zether, parts more, tax | 49dc3e4c4 + work tree | 1 | txs more 107/107 and 98/98, tax 59/59; negatives 5/5, 5/5, tax 28/30: one expectation of the script was wrong on both tokens, corrected
+zether, part tax | 6ab9f0bfa | 0 | txs 65/65, negatives 30/30
+zetherpool, its plain part | 6ab9f0bfa | 0 | txs 169/169, negatives 67/67
+zetherpool, its taxed part | 6ab9f0bfa | 0 | txs 77/77, negatives 48/48 (3,905 s for both parts)
+deploy of the changed DeployBase.sol (runs 1 to 5) | 705935120 to 6ab9f0bfa, one text of the file | 0 | 151 txs each; the release list has the taxed fields of kinds 10 and 11 (kinds 12 and 13: no PQZ precompile on anvil, not deployed)
+
+Not run yet, on anvil: tokens, gov, dex and liquidity with the additions; pqchat with PqVault (simulated, never sent);
+publicwraps, verifiers, mldsaalt, rescue, pqzkeys, pqzwallet, views, wraplimits; the four parts of zether in one run; the
+forge tests of the release rows (GovDeploy.t.sol, ReleaseList.t.sol). Not run yet, on a local copy of the chain with the PQ
+precompiles: pq, pqoff, pqzpool, pqzpublicwraps. Nothing ran on the contracts of PR #182. The full local run comes once, on
+dev, before the testnet's.
