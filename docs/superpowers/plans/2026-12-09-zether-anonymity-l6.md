@@ -5,7 +5,9 @@
 
 **Status:** PLAN, not started (2026-12-09); brought to the built SDK on 2026-12-26, read at `0cafbfc68` (the L4
 head on branch `zether-l4-fix`): [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
-the taxed payment's and the auditor list's commands, and [§ Lanes](#lanes) says what each task waits for and which
+the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
+taxed payment made from a balance (controller calls 2026-12-26), and [§ Lanes](#lanes) says what each task waits
+for and which
 files it owns. The spec is SPECIFIED. Built of this plan's subject, with L4's taxed round: the balance route's six
 taxed commands and their binding rows, with no test of their own through the binary (Tasks 19, 20).
 Reviewed: the L5–L7 round ended with no P0–P2 at `1ea979f9d` (re-read 12, 2026-12-13); the later diff carrying the
@@ -22,9 +24,10 @@ With them (Part E, 2026-12-26): the commands, tests and binding rows of the taxe
 the pool, the seller's and the tax account's reads, the auditor list, and a taxed payment's state after a restart.
 
 **What it does not build:** no logic (§23.8: "L6 holds no logic"): no check, read, record, digest or proof; no SDK
-call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Tasks 25 and 25b);
-no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
-controller call 2026-12-13), no reference string from a file. Browser work covers the list, Task 13's
+call but Part F's two (any other call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3
+Tasks 25 and 25b); no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
+controller call 2026-12-13) and the file of an input that holds a `salt` (Part E's frame), no reference string
+from a file. Browser work covers the list, Task 13's
 view-key transfer and custody tests, and Task 16's feature switch (§23.12's question 4 for the dedications,
 question 6 and the timing in question 8 remain open). Payment requests carried as PqChat messages or QR
 payloads are SPECIFIED in [ZAP-0081](../specs/2026-11-30-zether-anonymity-app.md#ZAP-0081)
@@ -83,7 +86,7 @@ column says what a task needs **technically**; whether it may start before the m
 | `zether_anon_dedications_confirm` (at most 1,024 entries) | 12 | 3, 5 |
 | `zether_anon_request` | 13 | 5 |
 | `zether_anon_publish_request`, `zether_anon_published_request` | 14 | 4, 5 |
-| the custody attestation and its check: built below the SDK's public surface, **no public call** ([as built](#the-sdk-as-built); open point 7) | 15 | 4, 8 (their custody commands wait) |
+| the custody attestation and its check: built below the SDK's public surface ([as built](#the-sdk-as-built)), made public by this plan's Task 24 | 15 | 24; then 4, 6, 8 |
 | `zether_anon_view_key_terms`, `zether_anon_view_key_export`, `zether_anon_view_key_import`, `zether_anon_view_key_check_confirm`; the handle's own calls (`zether_anon_view_scan`, `zether_anon_view_notes`, `zether_anon_view_import_opening`, `zether_anon_view_request`, `zether_anon_view_dedications_confirm`), no other pool call taking a handle | 16 | 9 |
 | the quote over the pool's gas rows; the wallet's door, one relayer | 17, 18 | 6, 7 |
 | the reference string, fetched and checked by the SDK: `zether_anon_load_reference`, `zether_anon_ready` | 19 | 4 (each a command and a list row; §23.10: "L6 adds no second source or pin"; question 6) |
@@ -131,20 +134,21 @@ task needs and the tree lacks is a row for the controller, never a call the task
 
 | Task | Calls | What differs from the task's text of 2026-12-09 |
 |---|---|---|
-| 4 | `zether_anon_scan`, `zether_anon_notes`, `zether_anon_replay`, `zether_anon_published_request`, `zether_anon_versions`, `zether_anon_audit_scan`, `zether_anon_import_opening`, `zether_anon_load_reference`, `zether_anon_ready` | new: `replay` (the whole pool read again from position 0), `versions` (what each payment KEM version is for, and the token's payment notice), the reference string's two calls; no custody check |
+| 4 | `zether_anon_scan`, `zether_anon_notes`, `zether_anon_replay`, `zether_anon_published_request`, `zether_anon_versions`, `zether_anon_audit_scan`, `zether_anon_import_opening`, `zether_anon_load_reference`, `zether_anon_ready` | new: `replay` (the whole pool read again from position 0), `versions` (what each payment KEM version is for, and the token's payment notice), the reference string's two calls; the custody check (`zether_anon_custody_check`) is Task 24's |
 | 5 | `zether_anon_publish_kem`, `zether_anon_request`, `zether_anon_publish_request`; the object `ZetherAnonReceive` (`group`, `call`, `steps`, `terms`, `review`); `zether_anon_receive_quote`, `zether_anon_receive_submit`, `zether_anon_receive_owed`, `zether_anon_receive_next`, `zether_anon_receive_resume`; `zether_anon_dedications_confirm`; `Account::review_register`, `Account::prepare_register` (their commands built) | a receive is a plan of steps, not one operation; it has outcomes the task does not name: `ConfirmationMissing`, `PreparedUnknown` |
-| 6 | `zether_anon_deposit_public`, `zether_anon_deposit_hidden`, `zether_anon_payee_terms`, `zether_anon_relayers` | new: the payee's terms to confirm, the gateways' list; a group UA's and an `msig`'s deposit are `Argument` |
+| 6 | `zether_anon_deposit_public`, `zether_anon_deposit_hidden`, `zether_anon_payee_terms`, `zether_anon_relayers` | new: the payee's terms to confirm, the gateways' list; a group UA's and an `msig`'s deposit are `Argument` until Task 24 |
 | 7 | `zether_anon_withdraw`, `zether_anon_withdraw_hidden`, `zether_anon_withdraw_relayers`, `zether_anon_withdraw_next`, `zether_anon_withdraw_state`; `Op::submit_linked`, `Op::resend_linked`, `Op::revise` | another relayer is the operation's next attempt, not a second call of the withdraw; the self-relay is its own pair of calls |
-| 8 | `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`, `zether_anon_resend_opening` | no custody attestation |
+| 8 | `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`, `zether_anon_resend_opening` | the custody attestation (`zether_anon_custody_attest`) is Task 24's |
 | 9 | `zether_anon_view_key_terms`, `zether_anon_view_key_export`, `zether_anon_view_key_import`, `zether_anon_view_key_check_confirm`; the object `ZetherAnonViewKey` (`scope`, `shown`); `zether_anon_view_scan`, `zether_anon_view_notes`, `zether_anon_view_import_opening`, `zether_anon_view_request`, `zether_anon_view_dedications_confirm` | the export is two calls; the import takes the user's `told`; a handle has its own calls and lives in its process |
 | 10 | `Admin::zether_anon_exclude`, `Admin::zether_anon_set_asp_root` | the exclusion's answer has two forms; the SDK has no rebuild call and names no `AssociationPathStale` |
 | 11 | `Op`'s state, resume, resend and hand-off calls on a pool row; `Op::resend_linked`; `zether_anon_withdraw_state` | the link is asked by the linked calls, the generic ones refuse |
 | 21 | `zether_anon_tax_review`, `zether_anon_tax_pay` | not in the plan of 2026-12-09 |
-| 22 | `zether_payment_auditors`, `Admin::sign_zether_auditor_list_consent`, the six holder entries of `admin.rs` | not in the plan of 2026-12-09 |
+| 22 | `zether_payment_auditors`, `Admin::sign_zether_auditor_list_consent`, the six holder entries of `admin.rs`; the auditor's read of a taxed payment made from a balance (Task 25's call) | not in the plan of 2026-12-09 |
 
-- **Not public, so no command and no row yet:** the custody attestation and its check (L4 Task 15 built them in
+- **Not public at `0cafbfc68`:** the custody attestation and its check (L4 Task 15 built them in
   `confidential/pool_custody.rs`, called by its own tests alone); an auditor's read of a taxed payment made from a
-  balance. Open points 7 and 10.
+  balance (no call at all). Both are this round's by the controller's rulings of 2026-12-26 (open points 7 and 10):
+  Part F's Tasks 24 and 25, in lane S. Their commands are in Tasks 4, 8 and 22, their list rows in Task 13.
 
 ### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md))
 
@@ -164,8 +168,7 @@ the 30 s wait; `scaas commands` (each command's `sdk`, `flags`, `secret_fds`, `c
 the load check (`AbiMismatch`); the bindings' drift check per language; `tests/cli.rs`'s use of the SDK tests' fake
 chain under `dev-chain-profiles`.
 
-**Tasks that wait for an owner's answer:** 16 in part (question 8), 20 in part (open point 8), the custody commands
-of 4 and 8 (open point 7); the rest follow "the built behaviour is
+**Tasks that wait for an owner's answer:** 16 in part (question 8); the rest follow "the built behaviour is
 today's" (§23.12) and the readings marked "planned" below. Question 5 now asks only whether an option may allow
 overwriting (Task 9 builds ZAP-0082's refusal, review Z-1); question 7 is answered (owner 2026-12-09; review Z-9).
 
@@ -187,7 +190,8 @@ overwriting (Task 9 builds ZAP-0082's refusal, review Z-1); question 7 is answer
   ([CLI-SDK-0002](../../clients/scaas-sdk.md#pool-web-custody)). A payment request, a replacement opening as it travels,
   `Y_rcpt` and a handoff hold no secret and are ordinary values (§23.9).
   A seed is a name (an open set's), never its words; a note's opening before it is sealed is no input and no
-  output of a command. Part E's frame says how each taxed command takes each value.
+  output of a command. Part E's frame says how each taxed command takes each value: an invoice's `salt` is never
+  a flag's value.
 - **Explicit parameters:** a command's options are the call's named inputs; no packed value holding several fields.
 - **The SDK's states, never the CLI's:** a pool operation is printed in the SDK's state; never "failed" or
   "cancelled" for a row that may still land (ZAP-0077 "No pool operation has a cancel"; OPL-0008).
@@ -229,6 +233,9 @@ every pin it moves; the full matrix runs once, at the round's end. No PQZ gate a
   dev-chain-profiles --test cli` (the task's tests; the whole file before the task's commit), `../../scripts/capped
   cargo test --locked --test cli` (the build without the development feature), `../../scripts/capped cargo clippy
   --locked --all-targets --features dev-chain-profiles -- -D warnings`.
+- **G-sdk** (Tasks 24, 25), from `clients/scaas-sdk`: the [L4 plan](2026-12-09-zether-anonymity-l4.md)'s G-sdk and
+  G-trace as they stand for one task (the pool cell, CI's `scaas-sdk` features with `zether-anon`; the task's own
+  tests and request traces; clippy in the pool cell and in CI's own cell), and `--test binding` in its CI cells.
 - **G-list** (Tasks 1, 13): from `clients/scaas-sdk`, `cargo test --locked --test binding` in its CI cells (its
   `[[test]]` row's features, with and without `sync-api`), `--test feature_tree`, and CI's `scaas-sdk-wasm` line
   and the JS binding's clippy line.
@@ -262,6 +269,14 @@ every pin it moves; the full matrix runs once, at the round's end. No PQZ gate a
    link that the command supplies itself, not from what it printed and the user answered (Tasks 5, 7, 9, 19, 21).
 8. **A taxed payment told wrongly after a restart.** "Not paid" for one that may land or has landed, a second
    payment built beside a live one, a credit read twice or passed over across two runs (Tasks 21, 23).
+9. **An approval on a false attestation.** A cosigner shown a member, a payee or a record other than the one the
+   attestation binds; an attestation taken for another deposit, or held to a member set the SDK did not read itself
+   (Tasks 24, 4, 8).
+10. **An auditor's read that decrypts more than it was asked, or guesses.** A copy opened for a payment recorded to
+    another auditor or epoch; an amount filled in for a copy that did not open; a request made after the read
+    (Tasks 25, 22).
+11. **A `salt` on a command line, or a signature nobody was asked for.** An inline value with a `salt` that runs; a
+    signed invoice printed after `n` (Tasks 19, 20, 21).
 
 ## File Structure
 
@@ -270,14 +285,15 @@ Roles are the spec's; names are controller call 1.
 | Path | Responsibility | Task |
 |---|---|---|
 | `clients/scaas-cli/Cargo.toml`, `Cargo.lock`; `clients/scaas-sdk/ffi/Cargo.toml`, its lock; `clients/scaas-sdk/bindings/js/Cargo.toml`, its lock | feature `zether-anon` in the three builds | 1 (the JS build: 16) |
-| `clients/scaas-cli/src/calls.rs` | the pool's rows of `calls!` and of `EXCLUDED`; the pool's taxed pair; the auditor list's rows | 2–10, 21, 22 |
-| `clients/scaas-cli/src/main.rs`, `src/config.rs` | only what a pool command needs of the shared path: the view key's file, a receive plan's confirm, the linked submit | 5, 7, 9 |
-| `clients/scaas-cli/tests/cli.rs` | §23.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands | 1–12, 15, 21, 22 |
+| `clients/scaas-cli/src/calls.rs` | the pool's rows of `calls!` and of `EXCLUDED`; the pool's taxed pair; the auditor list's rows; the signed invoice's class; the file form of an input that holds a `salt` | 2–10, 19 and 20 (Step 0), 21, 22 |
+| `clients/scaas-cli/src/main.rs`, `src/config.rs`, `src/flex.rs` | only what a pool or a taxed command needs of the shared path: the view key's file, a receive plan's confirm, the linked submit, an input read from a file or standard input | 5, 7, 9, 19 (Step 0) |
+| `clients/scaas-cli/tests/cli.rs` | §23.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands; `salt_never_in_a_flag` | 1–12, 15, 19 and 20 (Step 0), 21, 22 |
 | `clients/scaas-cli/tests/zether_tax.rs` (new; a test target of its own, controller call 6) | the taxed commands through the binary: from a balance, the seller's and the tax account's reads, a payment after a restart | 19, 20, 23 |
 | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `ffi/src/` (generated), `bindings/<lang>/` (generated) | the pool's list rows and the regenerated surfaces | 13 |
 | `clients/scaas-sdk/src/wasm/js.rs`, `bindings/js/run.sh`, `bindings/js/test/` | browser custody, sealed transfer and production export tests | 13 |
 | `clients/scaas-sdk/tests/binding.rs`, `tests/feature_tree.rs` | §23.11's binding rows; the Rust-only rows with their reasons | 1, 13 |
 | `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` | the auditor list's pairs out of `PLANNED`, with their commands (the CLI's scan reads a macro-made entry from `ENTRY_POINTS`) | 22 |
+| `clients/scaas-sdk/src/confidential/` (the custody module, the deposits, the taxed reads, with their unit tests); one line a call in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6` | the custody calls made public and a group's deposit; an auditor's read of a taxed payment made from a balance | 24, 25 |
 | `runs/2026-12-09-zether-pool-l6-wrappers.txt` | the wrappers' record (entry point ↔ reader) | 14 |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | nothing unless a list gains a reader here | 15 |
 | `clients/scaas-cli/tests/e2e.rs` | the local e2e through the binary (ignored tests) | 17 |
@@ -309,6 +325,10 @@ Who owns which file while the round runs: [§ Lanes](#lanes).
 6. **The taxed tests' file** (2026-12-26). `clients/scaas-cli/tests/zether_tax.rs`, a test target of its own beside
    `tests/cli.rs`, so that the taxed tests have a writer who is not the pool commands' ([§ Lanes](#lanes)). It needs no
    manifest row: the file guards itself by the feature it needs and brings its own few lines that run the binary.
+7. **Part F's names** (2026-12-26). The custody calls keep ZAP-0077's names. The auditor's read is named by its
+   writer in the pattern of the built taxed reads (`zether_tax_…`), and its command is the one CLI-SDK-0017 gives
+   that name. The file form of an input is the input's own flag name with `-file`, its value a path or `-` for
+   standard input.
 
 ---
 
@@ -430,7 +450,7 @@ first (red: `UnknownCommand`), the rows, green, G-cli, the task's mutants, the c
 
 **Files:** Modify `clients/scaas-cli/src/calls.rs`, `clients/scaas-cli/tests/cli.rs`
 
-**Waits for:** L4 Tasks 7, 8, 9, 14, 15, 27; Tasks 2, 3.
+**Waits for:** L4 Tasks 7, 8, 9, 14, 15, 27; Tasks 2, 3; Task 24 joined (the custody check).
 
 **Required properties:** commands for the scan and the notes (unless Task 3 excluded a call), the published
 request's read, the auditor's scan, the custody check and the opening's import, each on the side Task 2 gave it; a
@@ -453,8 +473,12 @@ three with no usable older list: "no verified witness"; a valid newer list as th
 **As built (2026-12-26).** The commands are those of this task's row in [§ The SDK as built](#the-sdk-as-built):
 with the calls the text names, `zether_anon_replay` (the scan's answer, the whole pool read again from position 0;
 it recovers the detail of a taxed payment made from a note), `zether_anon_versions`, `zether_anon_load_reference`
-(`PoolTranscript` and `EndpointAllFailed` by name; no file input, question 6) and `zether_anon_ready`. There is no
-custody check to give a command (open point 7): it waits and holds nothing else back. The scan's answer carries,
+(`PoolTranscript` and `EndpointAllFailed` by name; no file input, question 6) and `zether_anon_ready`. The custody
+check is Task 24's call: its command takes the `msig`, the role, the record asked by its named fields (a deposit's
+with the payee the cosigner is shown) and the attestation, and prints the SDK's answer: the attesting member, or
+that the version's member is not verified, with who can spend, recover and ragequit. It approves nothing itself;
+`CustodyAttestationRefused` by name beside a check that holds. Mutant `custody-check-unverified-as-member` (a
+member printed where the SDK gave none), killed by the role-3 case with no kept attestation. The scan's answer carries,
 beside the notes, the received hidden credits, the taxed payments that credit the UA's Zether account (`taxed`) and
 those made from its notes (`paid`), each printed as the SDK gives it: a payment's `detail` that is absent is printed
 as absent, never as amounts of zero, and a recovered detail's parts as the SDK marks them (`unverified`: the payer's
@@ -537,7 +561,7 @@ submit-registry-write`): this task reads the tree first and adds only what its t
 
 ### Task 6: The deposits (ZAP-0077's two deposit rows)
 
-**Waits for:** L4 Tasks 17, 18, 20, 21; Task 2.
+**Waits for:** L4 Tasks 17, 18, 20, 21; Task 2; Task 24 joined (a group's deposit).
 
 **Required properties:** commands for both deposits with the payee as a request, a payee UA alone, or none; the
 review shows what the SDK gives, the hidden deposit's fee and beneficiary as the SDK shows them (the L4 plan's open
@@ -547,8 +571,13 @@ point 15: no line of the CLI's own); the payer's refusals (`AnonRequestForeign`,
 **As built (2026-12-26).** With the two deposits: `zether_anon_payee_terms` (the payee's terms for the person to
 confirm, which the deposit takes back as its `confirmed` input: other terms than the confirmed ones are `Argument`)
 and `zether_anon_relayers` (the gateways a hidden deposit may go through, each with its payee and what it is paid;
-`SubmitPathNone`: none), both reading commands. A group UA's and an `msig`'s deposit are `Argument` until the
-custody calls are public (open point 7); the test pins that refusal by name. Mutant `deposit-terms-not-the-shown`
+`SubmitPathNone`: none), both reading commands. A group UA's and an `msig`'s deposit are built by Task 24
+(`Argument` before it). Tests through the binary, one process a step: an `msig`'s public deposit built by a member,
+attested (Task 8's command), checked by a cosigner (Task 4's command) and approved with the `msig`'s built
+member-signature commands, landing once; the same with an attestation made for another deposit, where the check is
+`CustodyAttestationRefused` and the test makes no approval; a group-key UA's deposit, with the group's terms and
+the builder's name as not verified among the review's lines before the confirm. The CLI holds no order between the
+check and an approval: the SDK's answer is what the cosigner reads. Mutant `deposit-terms-not-the-shown`
 (the command reads the terms again after the answer and passes those), killed by a payee whose published request
 changes between the two reads.
 
@@ -638,7 +667,7 @@ its test.
 
 ### Task 8: The ragequit, the cooperative exit, the resend, the custody attestation (ZAP-0077)
 
-**Waits for:** L4 Tasks 9, 15, 24; Task 2.
+**Waits for:** L4 Tasks 9, 15, 24; Task 2; Task 24 joined (the custody attestation).
 
 **Required properties:** commands for `zether_anon_ragequit`, `zether_anon_ragequit_prove` (the two shown terms
 among its inputs; its output the handoff's named fields and the proof), `zether_anon_ragequit_sign` (the handoff an
@@ -646,8 +675,10 @@ ordinary value; `HandoffMismatch` by name before anything is signed), `zether_an
 `zether_anon_custody_attest`; each on the confirm side; a handoff that passes one argument's limit is not excluded
 (Task 3's test covers it).
 
-**As built (2026-12-26).** No custody attestation call is public (open point 7): this task builds the ragequit's
-three commands and the resend; the attestation's command waits and holds nothing else back.
+**As built (2026-12-26).** The attestation's command follows Task 24's call: on the confirm side (it signs as the
+member), it prints the record's decoded fields as the SDK returns them, then asks; `n` signs nothing; `Argument` for
+a record this seed did not build, `AnonTierRefused` on a view handle, both with nothing signed. Mutant
+`custody-attest-signs-before-the-answer`, killed by the test that reads no attestation in the output after `n`.
 `zether_anon_resend_opening` takes the scan's request and the note's position and returns the replacement opening in
 its sealed wire form (ZAP-0076), an ordinary value; nothing else of the note is printed.
 
@@ -828,7 +859,7 @@ a second recorder.
 `src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/run.sh`, `bindings/js/test/smoke.test.mjs` and the
 test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
-**Waits for:** L4 Tasks 7–16, 20–27, 30, 31; Task 1; open point 3 for the JS build.
+**Waits for:** L4 Tasks 7–16, 20–27, 30, 31; Task 1; lane S ended (Tasks 24, 25); open point 3 for the JS build.
 
 **Required properties:** every call of ZAP-0077 on `Confidential` and `Admin` is a row of `binding_list!` under the
 feature's guard, with its blocking twin, or a row of `tests/binding.rs`'s Rust-only list with its reason; the four
@@ -867,7 +898,9 @@ task ends with it empty and deleted. Beyond the text above, the rows are every c
 [§ The SDK as built](#the-sdk-as-built): `Op::submit_linked`
 and `Op::resend_linked` with the payer's link as a named record; `ZetherAnonReceive` and `ZetherAnonViewKey` as
 objects with their methods; the pool's taxed pair; `zether_payment_auditors`,
-`Admin::sign_zether_auditor_list_consent` and the six holder entries of `admin.rs`. The exclusion's answer carries an
+`Admin::sign_zether_auditor_list_consent` and the six holder entries of `admin.rs`; the two custody calls and the
+auditor's read of a taxed payment (Tasks 24 and 25, whose names lane S added to the constant: 49 and those). The
+exclusion's answer carries an
 operation object or a native quote: it crosses as a named type, or its call is a Rust-only row with that reason, by
 the test. The auditor list's pairs of `surface.rs` are moved by Task 22, with their commands: this task writes their
 list rows, which the binding test reads from the list's side for a macro-made entry. Built, and asserted here by
@@ -1030,15 +1063,27 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
 - **Flags are the call's named inputs** (`calls.rs`, `flex.rs`). A record that is the call's only input gives one
   flag per field; a record beside other inputs is one flag whose value is JSON of the SDK's named fields, an unknown
   field refused. The CLI adds, renames and defaults none; a test compares each command's flags with the SDK type's
-  fields, as `scaas commands` lists them.
+  fields, as `scaas commands` lists them, the file form of a record (below) beside its flag.
 - **How each value is taken.** A seed: by its name (an open set's), opened by the user profile's unlock, its
   passphrase from a descriptor or the terminal. A Zether key, a view key and a note's opening before it is sealed
   are no input and no output of any command here: they stay in the SDK. An auditor's own key is named the same way
-  (a seed's name and an account, or a key reference). Ordinary values (§23.9): the payment's id, the amounts, an
-  invoice, the reference (`pay_no`, its `salt`), the review's `confirm` word, a credit as a read printed it. The SDK
-  keeps the amounts, the reference and the salt out of its log lines
-  ([CLI-SDK-0002](../../decisions/CLI-SDK-0002.md)) and the CLI writes no log line that leaves; open point 9 asks
-  whether the reference and the amounts need a file form. `no_secret_flag_exists` covers these commands.
+  (a seed's name and an account, or a key reference). Ordinary values (§23.9): the payment's id, the amounts,
+  `pay_no`, the review's `confirm` word. The SDK keeps the amounts, the reference and the salt out of its log lines
+  ([CLI-SDK-0002](../../decisions/CLI-SDK-0002.md)) and the CLI writes no log line that leaves.
+  `no_secret_flag_exists` covers these commands.
+- **A `salt` is never a flag's value** (controller call 2026-12-26; open point 9). Every record input of this
+  part's commands (a payment, an invoice, a credit as a read printed it, the `meant` of a match) has a file form:
+  the record is read from a file the user names or from standard input, in the SDK's named fields, an unknown field
+  refused, within the CLI's file bound (`FileUnreadable`, `FileTooLarge`), and handed to the call unchanged. An
+  inline value in which a `salt` occurs at any depth is `Argument` before any read, the value not echoed: so an
+  issued invoice, a payment that pays one, a match's `meant` and a credit that carries its reference come from a
+  file or standard input alone, and a payment by its amounts may stay inline. The built inline forms go with no
+  second form kept. Standard input gives at most one input of a command; such a command has its confirm answered by
+  `--yes` or on the terminal (`NoTerminal` with neither), and in a session, where standard input carries the
+  commands, it is `Argument`: Task 9's rules for the view key's file. The amounts and `pay_no` stay flag values,
+  as every amount the CLI takes: what the CLI prints of a command's flags (`scaas commands`; it has no other help
+  text today) says of each flag that is or holds an amount or a `pay_no` that the machine's process list shows its
+  value while the command runs.
 - **Two spellings, neither changed by the CLI.** A command's flags and its `--json` answer carry the SDK's own
   field names (`tax_class`, `pay_id`, `from_ua` in a credit; `class` in the amounts). The job is the SDK's: the
   struct's names in Solidity's spelling (`taxClass`, `payId`) under `op.args.args`, and `auditorUA`, `auditorCheck`
@@ -1053,9 +1098,11 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
 
 ### Task 19: The payment with tax from a balance (ZTX-0005, ZTX-0021; ABS-0007)
 
-**Files:** Create `clients/scaas-cli/tests/zether_tax.rs` (controller call 6). No row of `calls.rs` changes.
+**Files:** Create `clients/scaas-cli/tests/zether_tax.rs` (controller call 6; lane T). Step 0 alone, lane C's:
+`clients/scaas-cli/src/calls.rs`, `src/main.rs`, `src/flex.rs`, `tests/cli.rs`.
 
-**Waits for:** nothing of this plan: both commands are built.
+**Waits for:** Step 1 on: nothing of this plan, both commands are built. Step 0: Task 3. The file form's tests of
+Step 1 are green only once Step 0 is joined.
 
 **Commands (built, no test of their own):** `confidential zether-tax-review` (`Confidential::zether_tax_review`),
 reading; `confidential prepare-zether-tax-payment` (`Confidential::prepare_zether_tax_payment`), class `op`.
@@ -1065,8 +1112,10 @@ reading; `confidential prepare-zether-tax-payment` (`Confidential::prepare_zethe
 an issued invoice with the choice made on it), `hidden_fee` (its payee and amount), `relayers` (a list), `auditor`
 (`Include` or `Omit`), `auditor_of` (`Sender`, `Recipient`, or `Listed` with a UA), `auditor_check` (0 none, 1 the
 sender's, 2 the payee's), `reference` (`pay_no`, whom it is sealed to, `without`), `valid_until_block`, `envelope`,
-`read_with` (a list), `table_bits`, `bound_bits`. `--reported` (the review alone): text, what a relayer said its
-simulation refused the payment's last operation with. `--confirm` (the build alone): the word the review printed.
+`read_with` (a list), `table_bits`, `bound_bits`. A payment that pays an invoice holds the invoice's `salt`: it
+comes from its file form (this part's frame); one by its amounts may stay inline. `--reported` (the review alone):
+text, what a relayer said its simulation refused the payment's last operation with. `--confirm` (the build alone):
+the word the review printed.
 
 **Required properties:** the review prints the SDK's `fields`, `changes` and `confirm` as given (the net, the tax
 and its class, the hidden fee, the tax account, the auditor, who can read the reference and under which key
@@ -1081,10 +1130,22 @@ the tax rule (`TAX_…`), of the invoice (`PAY_…`) and of the read (`Qr…`), 
 `PaymentLanded`, `PaymentNonceSpent` and `LaneCommitted` are Task 23's. The job's nesting and names (this part's
 frame). S4's paired trace for this class is controller call 3's and is not built here.
 
+- [ ] **Step 0 (lane C; its own commit, `zether-pool L6 T19-0: a record input from a file, no salt in a flag`):**
+  the file form of this part's frame for every record input of the six built taxed commands, the refusal of an
+  inline `salt`, and the process-list note. Tests in `tests/cli.rs`, red first: `salt_never_in_a_flag` (for each
+  such input: inline with a `salt`, `Argument`, the fake chain's request record empty and the value absent from
+  both outputs; the same record from a file and from standard input runs, the control; a file above the bound,
+  `FileTooLarge`; standard input with a confirm and neither `--yes` nor a terminal, `NoTerminal`; in a session,
+  `Argument`) and `amount_flags_name_the_process_list` (the note on every flag of these commands that is or holds
+  an amount or a `pay_no`, and on none that does not). Mutants (`ZPL6_TASK=19`, lane C's list file `19-0.py`):
+  `salt-inline-accepted`, `salt-refusal-echoes-the-value`, `file-input-unbounded`, `stdin-input-answers-the-confirm`
+  (the answer read from the standard input that gave the record), `process-list-note-dropped`, each killed by
+  those tests.
 - [ ] **Step 1: tests** as above, on the SDK tests' fake chain (the file guards itself by `dev-chain-profiles` and
-  edits no line of `tests/cli.rs`). No red can be promised, the commands exist: where a test is green at once, its
-  mutant is the proof it can fail. A red test is a finding in a built command: reported, and fixed by lane C in
-  lane C's file.
+  edits no line of `tests/cli.rs`), a payment by its amounts inline and one that pays an invoice from a file. But
+  for the file form, red until Step 0 is joined, no red can be promised, the commands exist: where a test is green
+  at once, its mutant is the proof it can fail. A red test is a finding in a built command: reported, and fixed by
+  lane C in lane C's file.
 - [ ] **Steps 2–4:** G-cli's lines with `--test zether_tax`.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=19`): `tax-build-fetches-the-word` (the command calls the review itself and
   passes its word), killed by the test without `--confirm`; `tax-reported-dropped` (the input parsed, not passed),
@@ -1096,17 +1157,20 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 
 ### Task 20: The seller's credits and the tax account's records (ZTX-0005)
 
-**Files:** Modify `clients/scaas-cli/tests/zether_tax.rs`.
+**Files:** Modify `clients/scaas-cli/tests/zether_tax.rs`. Step 0 alone, lane C's: `clients/scaas-cli/src/calls.rs`,
+`tests/cli.rs`.
 
-**Waits for:** Task 19 (one file).
+**Waits for:** Task 19 (one file). Step 0: Task 19's Step 0.
 
-**Commands (built, no test of their own), all reading:** `confidential zether-tax-credits`
+**Commands (built, no test of their own), reading but for the invoice's:** `confidential zether-tax-credits`
 (`Confidential::zether_tax_credits`; one flag per field of its request: `--seed`, `--account`, `--chain`, `--token`,
-`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (`--credit`: one credit as the read
-printed it, JSON; `--meant`: the invoice's net, class and reference, JSON); `confidential zether-tax-invoice` (one
-flag per field of its request: the seed's name and the account, the chain, the token, the price, the tax as a rate
-or an amount, `pay_no`, the payer, `valid_until`, `sign`); `confidential zether-tax-invoice-check` (`--chain`;
-`--invoice`: JSON).
+`--handled`, `--table-bits`, `--bound-bits`); `confidential zether-tax-match` (the credit as the read printed it,
+and `meant`: the invoice's net, class and reference; `meant` holds a `salt`, and so does a credit with its
+reference: each from its file form, this part's frame); `confidential zether-tax-invoice`, class `sign` (one flag
+per field of its request: the seed's name and the account, the chain, the token, the price, the tax as a rate or
+an amount, `pay_no`, the payer, `valid_until`, `sign`; the price, the tax amount and `pay_no` carry the
+process-list note; the `salt` is the SDK's own and is in no input); `confidential zether-tax-invoice-check`
+(`--chain`; the invoice from its file form).
 
 **Required properties:** a seller and a tax account read with the same command, each under its own seed's name and
 account. The answer's `credits` (at most 64 a call), `refused` (the positions of credits whose words do not hold
@@ -1120,13 +1184,24 @@ with what it states, which is no class; unsigned, it says so. No oracle
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): after a read or a match the command makes no request, the fake
 chain's request record equal after a match that holds, one that does not, and `Argument`. Refusals by name:
 `TokenUncatalogued`, `Argument` (`handled` past the account's last credit), `QrMalformed`, `QrSignatureInvalid`
-(nothing read, nothing built). **The signed invoice** (open point 8): with `sign` the call signs with the account's
-Zether key and the built command asks nothing; the test "answered `n`, zero signatures" is written and is red until
-the point is ruled. Lane T does not fix it.
+(nothing read, nothing built). **The signed invoice** (controller call 2026-12-26; open point 8): with `sign` the
+call signs with the account's Zether key, the key that also spends, so the command is a signing command and asks
+before the SDK call like every other one ([scaas-cli.md](../../clients/scaas-cli.md#CLI-SDK-0017) §2 "Confirm
+classes", which holds over the built command). It is class `sign` and asks at every call, as the class does: the
+CLI branches on no input's value. Answered `n`: `NotConfirmed`, nothing signed and no invoice printed; `y`: one
+invoice; `--yes` answers. The invoice the command prints holds its `salt`: it goes to the command's own output
+alone, for the seller to keep as the file the other commands read.
+
+- [ ] **Step 0 (lane C; its own commit, `zether-pool L6 T20-0: the signed invoice asks`):** the row's class and the
+  class list's entry (`every_command_declares_its_confirm_class`'s counts old → new in the commit body), red first
+  by that test. Mutant (`20-0.py`): `invoice-signs-before-the-answer` (the confirm asked after the SDK call),
+  killed by Step 1's test at `n`.
 
 - [ ] **Step 1: tests:** two pages of credits (65 of them: 64, then 1, `complete` on the second alone); a refused
   credit beside a good one; one payment read by its payee, by its tax account and by its fee payee; the match's
-  answers; the request records. Red or green at once as Task 19's Step 1 says.
+  answers, its two records from files; the request records; the invoice answered `n` (no invoice in the output, with
+  `sign` and without) and `y` (one, signed, which `zether-tax-invoice-check` then reads from its file and holds
+  good). Red until Step 0 is joined for the invoice's confirm and the file forms; else as Task 19's Step 1 says.
 - [ ] **Steps 2–4:** G-cli's lines with `--test zether_tax`.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=20`): `credits-handled-defaulted` (the flag defaulted to 0 in the CLI),
   killed by the second page; `credit-reference-none-as-empty`, `credits-refused-not-printed`,
@@ -1139,7 +1214,8 @@ the point is ruled. Lane T does not fix it.
 
 **Files:** Modify `clients/scaas-cli/src/calls.rs`, `clients/scaas-cli/tests/cli.rs`.
 
-**Waits for:** Task 7: it is a withdraw of the pool and takes that task's link and state commands.
+**Waits for:** Task 7: it is a withdraw of the pool and takes that task's link and state commands; Task 19's
+Step 0 (the file form).
 
 **Commands (to add):** `confidential zether-anon-tax-review` (`Confidential::zether_anon_tax_review`), on the
 reading side; `confidential zether-anon-tax-pay` (`Confidential::zether_anon_tax_pay`), on the confirm side, class
@@ -1151,7 +1227,9 @@ them), `note` (a note of the wallet's, by reference), `payment` (the caller's id
 Task 19's), `hidden_fee` (a decimal amount; its payee is the account the gateway names), `gateway` (its index in
 the chain's list; none: the first that takes it), `auditor`, `reference`, `payee` (under `CREATOR`: whom the change
 pays; none: the wallet itself), `confirmed` (the payee's terms as confirmed), `valid_blocks` (one of the chain's
-offsets, ZAP-0052), `read_with`, `least_deposits`. The review's report and the build's word as Task 19's.
+offsets, ZAP-0052), `read_with`, `least_deposits`. The record has its file form, and one that pays an invoice
+comes from it alone (this part's frame): `salt_never_in_a_flag` gains this record's rows, with its mutant run
+again. The review's report and the build's word as Task 19's.
 
 **Required properties:** as Task 19's for the two commands and the word. The review prints what the SDK gives:
 the change and who receives it, and the warning on few deposits, among its lines. A gateway by default:
@@ -1178,7 +1256,7 @@ SDK's words, and the scan prints it under `paid` (Task 4). The job's nesting and
 **Files:** Modify `clients/scaas-cli/src/calls.rs`, `clients/scaas-cli/tests/cli.rs`,
 `clients/scaas-sdk/src/surface.rs`, `clients/scaas-sdk/tests/completeness.rs`.
 
-**Waits for:** Task 3; it is lane C's last command task, after Task 21.
+**Waits for:** Task 3; Task 25 joined (the auditor's read); it is lane C's last command task, after Task 21.
 
 **Commands (to add):** `confidential zether-payment-auditors` (`Confidential::zether_payment_auditors`), reading:
 one flag per field of its request (`--chain`, `--token`, `--from-ua`, `--to-uas` as a list, `--auditor-of`,
@@ -1186,7 +1264,10 @@ one flag per field of its request (`--chain`, `--token`, `--from-ua`, `--to-uas`
 `sign`: `--signer` (a key reference: the auditor's Zether UA), `--chain`, `--token`; the six holder entries of
 `admin.rs`, class `op`, each with its struct's named fields as flags: `admin ua-enrol-auditor-key`,
 `admin ua-enable-auditor`, `admin ua-disable-auditor`, `admin ua-set-ua-auditor`, `admin ua-set-ua-auditor-group`,
-`admin ua-set-group-auditor`. Built and read here, not added: a payment's own auditor inputs (`auditor`,
+`admin ua-set-group-auditor`; the command of Task 25's call, reading (controller call 7 for its name): the
+auditor's seed by its name and its account, the chain, the token, the payment by its `fromUA` and `sendCounter`, the
+table and the bound as the other reads take them. Built and read here, not added: a payment's own auditor inputs
+(`auditor`,
 `auditor_of`, `auditor_check`; Tasks 19, 21), `admin sign-zether-auditor-consent`, `admin ua-set-auditor-key`,
 `admin ua-set-auditor-ua`, and the pool auditor's scan (Task 4).
 
@@ -1197,8 +1278,13 @@ consent shows what it signs and asks before the SDK call: `n`, zero signatures. 
 CLI's one confirm of an operation. The auditor reads with its own key, named by a seed and an account: the pool by
 `zether-anon-audit-scan`, which prints a taxed payment's copies leg by leg and a record it refuses at its position
 as `Refused` with its public fields, goes on, and makes no request after the read (the fake chain's record equal
-for a record that opens and one that does not). For a taxed payment made from a balance the SDK has no reading
-call, and this task plans no command (open point 10). **The entry table.** The auditor list's seven pairs of
+for a record that opens and one that does not). For a taxed payment made from a balance the call is Task 25's
+([ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032)): its command prints the block, the auditor the
+payment recorded and what it was read under, and each leg's amount or that its copy did not open, as the SDK gives
+them. A leg that did not open is printed as not opened, never as 0 and never left out; a payment the reader
+refuses is the SDK's code, with nothing of it printed; after the read the command makes no request (the fake
+chain's record equal for a payment that opens, one with a leg that does not, and one refused). **The entry
+table.** The auditor list's seven pairs of
 `surface.rs` (the six `gov_router` ops and `AuditorListConsent` under `zether`) move from `PLANNED` to `ENTRY_POINTS`
 in this task's commit: the CLI's scan reads a macro-made entry from `ENTRY_POINTS`, so a holder entry's command is red
 without its row and its row is red without its command. `tests/completeness.rs` stays green, with a test that no
@@ -1211,11 +1297,12 @@ empty and deleted, and `one_command_per_sdk_call_both_ways` is green with no fil
 - [ ] **Steps 2–4:** the rows; green; G-cli, and from `clients/scaas-sdk` `--test completeness` in its CI cell.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=22`): `auditors-chosen-reworded` (the SDK's word mapped by the CLI),
   `list-consent-signs-before-the-answer`, `audit-scan-stops-at-refused` (the print ends at the first `Refused`
-  record), each killed by its test; `pool-call-without-command` (Task 10's, run again on the final table).
+  record), `audit-read-unopened-as-zero`, `audit-read-follow-up-read` (one read added after the answer), each killed
+  by its test; `pool-call-without-command` (Task 10's, run again on the final table).
 - [ ] **Step 6: Commit** `zether-pool L6 T22: the auditor's route through the CLI`.
 
-**Bindings:** Task 13 writes the list rows of `zether_payment_auditors`, `sign_zether_auditor_list_consent` and the
-six holder entries.
+**Bindings:** Task 13 writes the list rows of `zether_payment_auditors`, `sign_zether_auditor_list_consent`, the
+six holder entries and Task 25's call.
 
 ### Task 23: A taxed payment after a restart (ZTX-0005; ABS-0007; ZAP-0060; OPL-0008)
 
@@ -1262,6 +1349,133 @@ every refused case, beside a payment that is sent.
   print), `restart-replay-detail-as-verified` (the `unverified` mark dropped), each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T23: a taxed payment after a restart`.
 
+## Part F — the SDK's two calls of this round (lane S)
+
+Added 2026-12-26 on the controller's rulings of that day (owner: no, the owner may override each; open points 7 and
+10). §23.8 keeps L6 without logic, and that stands for the CLI and the bindings: these two tasks are SDK work,
+done in this round because its commands wait for them. They follow the
+[L4 plan](2026-12-09-zether-anonymity-l4.md)'s global constraints and review focus and this plan's G-sdk, not
+Part B's frame. Stated once for both:
+
+- **Files:** under `clients/scaas-sdk/src` only, lane B's adapter files and `surface.rs` excepted, with the unit
+  tests beside the code. One line outside it: a call made public is red in the SDK's own binding scan, so its name
+  enters `ZETHER_POOL_UNTIL_L6` of `clients/scaas-sdk/tests/binding.rs` in the task's commit (the count old → new
+  in the commit body), a file with no other writer until lane S has ended ([§ Lanes](#lanes)). Task 13 drains it.
+- **Nothing below the SDK.** A reader, a check or a field that `ua-rs` or `zether-prover` lacks is a row for the
+  controller, with the property and its test, before any code that would bridge it.
+- **No signature written here.** A task states what its call must hold. The call's shape is its writer's, under
+  CLI-SDK-0012 (named records and fields, no packed value, a secret never an input) and Task 13's rows.
+- **Steps:** tests first (red), the code, green, G-sdk, the task's mutants through `scripts/mutant_guard.py`
+  (Task 1's runner, so Step 5 waits for Task 1 joined), the commit. Everything cryptographic stays **UNAUDITED**.
+
+### Task 24: Group custody through public calls, and a group's deposit (ZAP-0053; ZAP-0077; ARCH-POS-0018)
+
+**Files:** Modify `clients/scaas-sdk/src/confidential/pool_custody.rs`, `pool_deposit.rs` and their tests, with
+the registry read of an `msig` where `src` keeps such reads; the list line of this part's frame.
+
+**Waits for:** nothing of this plan (L4 Task 15 built the module). Tasks 4, 6 and 8 wait for it.
+
+**Ruling.** A deposit by an `msig` and by a group-key UA is part of ZAP-0077, and
+[ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) leaves no kind out: the `Argument` the built deposits answer
+for them ends here.
+
+**Required properties:**
+
+- **The two calls are public** under ZAP-0077's names, `zether_anon_custody_attest` and
+  `zether_anon_custody_check`, with that table's group-custody row as their contract
+  ([ZAP-0077](../specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077)): the `msig`, the role (1 a deposit, 2 a payment
+  KEM record, 3 a published request) and the record by its named fields, never its digest alone; for the check, the
+  record asked to be approved, a deposit's with the payee the cosigner is shown, and the attestation. The answer
+  names the attesting member, or says that the version's member is not verified, with who can spend, recover and
+  ragequit. What L4 Task 15 checks is unchanged; who may call it changes.
+- **The attestation** shows the member the record's decoded fields before it signs and signs only a record this
+  seed built (`Argument` otherwise, nothing signed). It is refused on a view handle (`AnonTierRefused`); the check
+  runs on one (ZAP-0077's view-handle row).
+- **The check reads the `msig` itself.** Its first structure, its current ones and its members' keys come from the
+  registry at one final block, through the list of nodes ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). The
+  caller hands it no member set and no key.
+- **A group's deposit is built.** The public deposit, the one the custody row names, no longer answers `Argument`
+  for a depositor that is an `msig` or a group-key UA. An `msig`'s is built by one member, who attests it under
+  role 1, and is signed through the SDK's built calls for a group's signature, with no new signing path. A
+  group-key UA has no member key on chain and so no attestation: each participant is shown ZAP-0053's terms (whose
+  seed holds the note's opening and can withdraw it alone) and the builder's name as a statement that is not
+  verified, before it contributes (ZAP-0075). A UA whose key `ua-rs` does not hold (a passkey, a secure element)
+  keeps its `Argument`.
+- **Negatives,** each `CustodyAttestationRefused` with nothing approved and nothing kept in the sealed store,
+  beside the attestation that holds:
+  - *false or foreign:* a signature that does not verify under the member's key (a UA member's registered key, a
+    native member's address); a signer that is no member; an attestation of another `msig` that has the same
+    member; one of another role than the one asked.
+  - *a changed member set:* an `updateMsig` that removes the attesting member, and one that adds the key that then
+    attests, each between the attestation and the check. The expected answer is ZAP-0053's for the structures as
+    read at the check's own block, stated by the test from the rule and from the `custody` rows of
+    `smartcontracts/vectors/zether-pool/typed.json`.
+  - *another deposit:* a role-1 attestation offered with a deposit that differs in one field at a time: the
+    denomination, the payee (another request; self), the delivery, and the same terms at the depositor's next
+    `sendCounter`.
+
+- [ ] **Step 1: tests** as above, through the public calls, with the kept cases of L4 Task 15 (role 3 against the
+  kept role-2 attestation; a kept digest that is not the registered record's). Red: the calls are not reachable,
+  and both kinds of depositor are `Argument`.
+- [ ] **Steps 2–4:** the code; green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=24`): `custody-members-from-an-earlier-read` (the check holds the attestation
+  to a member set read before the `updateMsig`), `custody-foreign-msig-accepted` (the attestation's `msig` not
+  compared with the one asked), `custody-role-not-compared`, `group-deposit-terms-not-shown` (a group-key UA's
+  terms left out of what is shown), each killed by its test; L4 Task 15's six (`cust-digest-unbound`,
+  `cust-role1-payee-unchecked`, `cust-role3-member-unchecked`, `cust-unverified-approves`,
+  `cust-attests-foreign-record`, `cust-ignores-registered-hash`) run again through the public calls, each still
+  killed.
+- [ ] **Step 6: Commit** `zether-pool L6 T24: group custody public, a group's deposit`.
+
+**Closes:** open point 7; ZAP-0077's group-custody row at the SDK's surface. Its commands: Tasks 4 and 8; a
+group's deposit through the binary: Task 6; its list rows: Task 13.
+
+### Task 25: An auditor's read of a taxed payment made from a balance (ZTX-0032; ABS-0008; ARCH-POS-0013)
+
+**Files:** new code under `clients/scaas-sdk/src/confidential/`, beside the seller's reads, with its unit tests; the
+list line of this part's frame.
+
+**Waits for:** Task 24 (one lane). Task 22 waits for it.
+
+**Rule.** [ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032), written on 2026-12-26 for this task:
+no rule of ZTX, ABS or the SDK's gave the call its properties. The pool's auditor keeps its own scan
+(`zether_anon_audit_scan`, ZAP-0074); this call is for kinds 10 and 11.
+
+**Required properties:** ZTX-0032's five, not repeated here: what the caller names; the block; the key and its
+version; what is returned; no oracle. With them:
+
+- The call is under feature `zether`, as the other taxed reads from a balance are.
+- It decrypts through `ua-rs`'s built reader of one leg's auditor copy, which refuses another auditor's or
+  epoch's entry before the key is used ([ABS-0008](../specs/2026-12-24-auditor-by-sender.md#ABS-0008)), on the raw
+  words the SDK read. Whether that reader serves a taxed entry whole (the tax record held to the entry it opens,
+  every leg named) is read at the task's base; what it lacks is a row for the controller (this part's frame).
+- Tests, on the SDK tests' fake chain with L4's taxed token:
+  - `ztax_audit_read_opens_the_named_payment`: a payment with and without a hidden fee leg, under the shared
+    auditor and under a listed one on a token with a list; every leg's amount is the one paid, and the answer
+    names the block by number and hash and the auditor with the epoch or the list entry it was read under.
+  - `ztax_audit_read_refuses_before_the_key`: a payment recorded to another listed auditor; one recorded to the
+    shared line's earlier epoch, read with the key that replaced it, and read with the earlier key as the control;
+    one that left the auditor out; on a token with a list, a node that answers zero for the entry's auditor word.
+    Each is refused with nothing decrypted.
+  - `ztax_audit_read_unopened_leg_is_reported`: a net above the caller's bound is reported as not opened, the tax
+    and the fee beside it are returned, and no field of the answer holds an amount for the leg.
+  - `ztax_audit_read_same_requests`: the request traces of a payment that opens, of one with a leg that does not
+    and of one refused are equal, and none has a request after the reader ran.
+  - `ztax_audit_read_final_block_only`: a payment that landed and is not final is not read; a discovered node is
+    refused but under the majority option with three nodes.
+
+- [ ] **Step 1: tests** as above. Red: no such call.
+- [ ] **Steps 2–4:** the code; green; G-sdk with the task's traces.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=25`): `audit-read-present-auditor` (the key resolved from the token's present
+  auditor, not from the payment's record), killed by the replaced-key case; `audit-read-unopened-as-zero` and
+  `audit-read-unopened-from-the-other-legs` (the leg filled from the class's rate), killed by the unopened-leg
+  test; `audit-read-second-try` (a wider bound or another epoch's key tried after a failure) and
+  `audit-read-follow-up-read`, killed by the traces; `audit-read-at-the-head`, killed by the final-block test.
+- [ ] **Step 6: Commit** `zether-pool L6 T25: an auditor's read of a taxed payment made from a balance`.
+
+**Closes:** open point 10; ZTX-0032 at the SDK. Its command: Task 22; its list row: Task 13.
+
+## Part D — docs, the round
 ## Part D — docs, the round
 
 ### Task 16: Component docs, status tags, and the JS build
@@ -1327,11 +1541,12 @@ auditor's scan of the pool. Where it has none, the summary line says these did n
 
 ## Execution notes
 
-- **Order and owners.** [§ Lanes](#lanes): at most three agents, one writer per file. Part D last: 16, 17, 18.
+- **Order and owners.** [§ Lanes](#lanes): four lanes, at most three agents at a time, one writer per file. Part D
+  last: 16, 17, 18.
 - **Gate once on the final tree:** the full matrix runs at Task 18 only.
 - **A call the CLI needs and the SDK lacks** (a second confirmation it cannot reach, a state it cannot read, an
   input that is not a named field) is an L4 finding: it goes back with its property and test; the CLI grows no
-  logic to bridge it (§23.8).
+  logic to bridge it (§23.8). Part F's two calls came that way: found, ruled by the controller, written by lane S.
 - **Counts in existing tests** (`every_command_declares_its_confirm_class`'s floors, `no_secret_flag_exists`'s
   descriptor floor, the generated surfaces' drift checks) move with the commit that moves them, old → new in the
   commit body.
@@ -1341,7 +1556,8 @@ auditor's scan of the pool. Where it has none, the summary line says these did n
 
 ### Lanes
 
-At most three agents write at a time, one per lane. Each lane has its own worktree and branch off `zether-pool-l6`
+Four lanes, and at most three agents write at a time, one per lane: lane S runs first, beside lanes C and T, and
+lane B starts when lane S has ended. Each lane has its own worktree and branch off `zether-pool-l6`
 (`scripts/vendor.sh link`, then `check`; its own `capped` slot), so a mutant run, which edits a source file, touches
 one agent's tree. The controller merges a lane into `zether-pool-l6` where a row says "joined". A lane's files have
 one writer: an agent that needs a line in another lane's file reports it to the controller and does not write it.
@@ -1349,39 +1565,51 @@ No two tasks of one lane run at once.
 
 | Lane | Owns | Tasks, in this order |
 |---|---|---|
-| **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; 4, 5, 6, 7, 8, 9, 10, 21, 22; 11, 12, 15; 17 |
-| **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13; 16 Step 2 |
-| **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20; 14 once L3's wrappers are merged; 23 |
+| **C**, the CLI | `clients/scaas-cli/Cargo.toml` and its lock, `src/calls.rs`, `src/main.rs`, `src/config.rs`, `src/flex.rs`, `tests/cli.rs`, `tests/e2e.rs`; `clients/scaas-sdk/src/surface.rs`, `tests/completeness.rs` (Task 22); the runner `runs/2026-12-09-zether-pool-l6-mutants.py`, the baseline, the refusal record | 1, 2, 3; Step 0 of 19, then of 20; 4, 5, 6, 7, 8, 9, 10, 21, 22; 11, 12, 15; 17 |
+| **B**, the bindings | `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`, `src/wasm/js.rs`, `tests/binding.rs`, `tests/feature_tree.rs`, `ffi/`, `bindings/` | 13, once lane S has ended; 16 Step 2 |
+| **T**, the taxed tests and the records | `clients/scaas-cli/tests/zether_tax.rs`, `runs/2026-12-09-zether-pool-l6-wrappers.txt` | 19, 20 (each from its Step 1); 14 once L3's wrappers are merged; 23 |
+| **S**, the SDK's two calls | `clients/scaas-sdk/src` but lane B's files there and `surface.rs`; until it ends, the lines of its own calls in `clients/scaas-sdk/tests/binding.rs`'s `ZETHER_POOL_UNTIL_L6` | 24, 25 |
 
 Every task owns its own `runs/mutants/zether-pool-l6/<n>.py` and its record. Task 1 runs before lane B starts: it
 is the one task that writes in two lanes (the library's manifest and `tests/feature_tree.rs` with the CLI's). Task
-16's Steps 1 and 3 and Task 18 run after the three lanes are joined, by one agent. After each join the controller
+16's Steps 1 and 3 and Task 18 run after the four lanes are joined, by one agent. After each join the controller
 runs both source scans on `zether-pool-l6` (the both-ways tests of `tests/cli.rs` and of `tests/binding.rs`, and
 `tests/completeness.rs`): a red there goes back to the lane that owns the file.
 
+**Lane S joins through lane C.** A call made public is red in the CLI's scan until it has its command or its name
+in lane C's `ZETHER_POOL_UNTIL_L6`. So the controller merges a finished task of lane S into lane C's branch at a
+task boundary, never into `zether-pool-l6` itself; lane C's first commit on it adds the calls' names to its list
+(the count old → new), and each name leaves with its command (Tasks 4, 8, 22). `zether-pool-l6` receives lane S's
+code with lane C's next join, and lane B starts from the join that carries Task 25.
+
 | Task | Lane | Waits for, in this plan | May run beside |
 |---|---|---|---|
-| 1 | C | open point 1 | 19 |
-| 2 | C | 1 | 13; 19, 20 |
-| 3 | C | 2 | 13; 19, 20 |
-| 4, 5, 6, 8, 9, 10 | C | 3; one at a time, in the lane's order | 13; 19, 20, 14 |
-| 7 | C | 6 | 13; 19, 20, 14 |
-| 21 | C | 7 | 13; 19, 20, 14 |
-| 22 | C | 3; after 21 in the lane (it ends the missing-row exceptions) | 13; 19, 20, 14 |
+| 1 | C | open point 1 | 19; 24 |
+| 2 | C | 1 | 19, 20; 24, 25 |
+| 3 | C | 2 | 19, 20; 24, 25 |
+| 19 Step 0, 20 Step 0 | C | 3; 20's after 19's | 19, 20; 24, 25 |
+| 5, 9, 10 | C | 3; one at a time, in the lane's order | 19, 20, 14; 24, 25 or 13 |
+| 4, 6, 8 | C | 3; 24 joined into lane C | 19, 20, 14; 25 or 13 |
+| 7 | C | 6 | 19, 20, 14; 25 or 13 |
+| 21 | C | 7; 19 Step 0 | 19, 20, 14; 25 or 13 |
+| 22 | C | 3; 25 joined into lane C; after 21 in the lane (it ends the missing-row exceptions) | 13; 19, 20, 14 |
 | 11 | C | 6, 7, 8, 21 | 13; 23, 14 |
 | 12 | C | 6, 7, 21 | 13; 23, 14 |
-| 13 | B | 1 joined; open point 3 for the JS build alone | lanes C and T |
-| 14 | T | L3 Tasks 25 and 25b merged | lanes C and B |
+| 13 | B | 1 joined; lane S ended, its code in `zether-pool-l6`; open point 3 for the JS build alone | lanes C and T |
+| 14 | T | L3 Tasks 25 and 25b merged | the two other running lanes |
 | 15 | C | 4–10, 21, 22; lane T's 19, 20, 23 joined | 13 |
 | 16 | — | every lane joined; Step 2 (lane B's files): open point 3 and Task 13's custody test | — |
 | 17 | C | every task above; L4 Task 34 | nothing heavy on the machine |
 | 18 | — | every task | — |
-| 19 | T | nothing of this plan (its commands are built) | lanes C and B |
-| 20 | T | 19 (one file) | lanes C and B |
-| 23 | T | 19, 20; 21 joined | lanes C and B |
+| 19 | T | Step 1 on: nothing of this plan (its commands are built); green on the file form after its Step 0 is joined | the two other running lanes |
+| 20 | T | 19 (one file); green on the invoice's confirm and the file forms after its Step 0 is joined | the two other running lanes |
+| 23 | T | 19, 20; 21 joined | the two other running lanes |
+| 24 | S | nothing of this plan; its Step 5 after Task 1 is joined (the runner) | lanes C and T |
+| 25 | S | 24 (one lane) | lanes C and T |
 
-Every task waits for L4 in `dev` (ZAP-0071; the L4 plan's open point 1 for a start from its branch). The custody
-commands of Tasks 4 and 8 wait for the SDK's public calls (open point 7) and hold no other command back.
+Every task waits for L4 in `dev` (ZAP-0071; the L4 plan's open point 1 for a start from its branch). Lane S starts
+with the round: lane C's longest chain runs through it (24, then 6, 7, 21, 22). While a task of lane C waits for
+lane S, the lane takes its next one that does not (5, 9, 10).
 
 ## What belongs to L7
 
@@ -1440,27 +1668,28 @@ back, then the points the plan found.
    with its own. Reading B: the tokens' rows are a round of their own, and Task 12 builds the recorder for the
    pool's classes only.
 
-**Points found against the SDK as built (2026-12-26):**
+**Points found against the SDK as built (2026-12-26), each ruled by the controller the same day (owner: no; the
+owner may override each):**
 
 7. **The custody calls are not public.** L4 Task 15 built the attestation and its check below the SDK's public
    surface (`clients/scaas-sdk/src/confidential/pool_custody.rs`, called by its own tests alone), and a group UA's
-   and an `msig`'s deposit answer `Argument`. Tasks 4 and 8 plan a command for the check and the attestation. Until
-   the SDK has the two calls, those two commands, their list rows and their lines of Task 15's record wait; nothing
-   else does. No task here adds the calls (§23.8).
+   and an `msig`'s deposit answer `Argument`. **Ruled:** the calls become public and a group's deposit is built: it
+   is part of ZAP-0077, and ARCH-POS-0018 leaves no kind out. Task 24, in lane S, before Tasks 4, 6 and 8.
 8. **The seller's signed invoice asks nothing.** `Confidential::zether_tax_invoice` signs with the account's Zether
    key where its request says `sign`; its built command has no confirm (the call's name puts it on the reading side
-   of `confirm_class`). Reading A (planned; Task 20 writes the test, red until ruled): a command that can sign asks
-   before the SDK call, so it is a signing command; the mark and the list's entry are lane C's. Reading B: it stays
-   as built, an invoice being no operation, and the test is dropped.
-9. **The reference and the hidden amounts as flag values.** ZAP-0082 keeps secrets off the command line and
-   CLI-SDK-0002 keeps the hidden amounts, the reference and its salt out of log lines. The built taxed commands take
-   the amounts, `pay_no` and an invoice's `salt` as flag values, as the built transfer takes its amount; other users
-   of the machine can read a flag's value from the process list while the command runs. Reading A (planned): as
-   built, they are ordinary values. Reading B: a file or descriptor form for the payment's record, as the ASP lists
-   have.
+   of `confirm_class`). **Ruled:** the signing asks like every other signature; the CLI's rule holds over the built
+   code. Task 20, code (its Step 0, in lane C's files) and test.
+9. **The reference and the hidden amounts as flag values.** The built taxed commands take the amounts, `pay_no` and
+   an invoice's `salt` as flag values; other users of the machine can read a flag's value from the process list
+   while the command runs. **Ruled:** a `salt` is never a flag's value: it comes from the invoice's file or from
+   standard input, and the built inline form goes with no compatibility kept. The amounts and `pay_no` stay flags,
+   as every amount the CLI takes, and the CLI's text on a command's flags says that the process list shows them.
+   Part E's frame; Task 19's Step 0, Tasks 20 and 21.
 10. **The auditor's read of a taxed payment made from a balance.** The pool's auditor has `zether_anon_audit_scan`;
-    no public call reads an auditor's copies of a taxed payment made from a balance. Task 22 plans no command for
-    it.
+    no public call reads an auditor's copies of a taxed payment made from a balance. **Ruled:** an auditor must be
+    able to read it. No rule gave such a call its properties, so
+    [ZTX-0032](../specs/2026-12-22-zether-taxed-payment.md#ZTX-0032) is written first. Task 25, in lane S; its
+    command in Task 22.
 
 ## Appendix — rule → task
 
@@ -1484,6 +1713,8 @@ back, then the points the plan found.
 | S4 BCF-0006 (the call after a `prepare` error) | 13, 16 | built by L4 Task 30; bound and documented here |
 | S6 | 14, 15 | the CLI and the bindings read no refusal list |
 | ZAP-0082, ZAP-0086 for the taxed calls and the auditor list (§23.9 "The taxed payment and the auditor list") | 19–23, 13 | controller call 2026-12-26 |
-| ZTX-0005, ZTX-0021 at the CLI | 19, 20, 23 | the commands are built; the tests are new; open points 8, 9 |
+| ZTX-0005, ZTX-0021 at the CLI | 19, 20, 23 | the commands are built; the tests are new; the signed invoice's confirm and the `salt`'s file form: controller calls 2026-12-26 |
 | ZPX-0012 to ZPX-0015 at the CLI | 4, 21, 23 | |
-| ABS-0012 at the CLI and the bindings | 22, 13 | open point 10 |
+| ABS-0012 at the CLI and the bindings | 22, 13 | |
+| ZTX-0032 (an auditor's read of a taxed payment made from a balance) | 25, 22, 13 | controller call 2026-12-26 |
+| ZAP-0053, ZAP-0077 group custody at the SDK's surface; a group's deposit | 24, 4, 6, 8, 13 | controller call 2026-12-26; ARCH-POS-0018 |

@@ -50,6 +50,11 @@ question 7 marked answered). No rule id is added.
 **Revision 8 (2026-12-26).** §23.9: the taxed payment's and the auditor list's commands and rows under ZAP-0082 and
 ZAP-0086, read from the SDK as built at `0cafbfc68`. No rule id is added.
 
+**Revision 9 (2026-12-26).** §23.9, the same paragraph, on the controller's rulings of that day: a `salt` is never
+a flag's value; the signed invoice asks; the custody calls and an auditor's read of a taxed payment made from a
+balance get their command and row with the SDK's calls. No rule id is added here;
+[ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032) is new in its own spec.
+
 ## 23. CLI and bindings (part of §23)
 
 ### 23.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -111,8 +116,17 @@ makes one payment of two calls, a review and then the build that takes the revie
 commands and takes the word from the user's input alone; `--yes` never stands for it. A command prints the SDK's
 answer under the SDK's field names and builds nothing of the job, whose names and nesting are
 [ZTX-0021](2026-12-22-zether-taxed-payment.md#ZTX-0021)'s. No command takes or prints a Zether key, a view key or a
-note's opening before it is sealed; a seed is named, never given; the payment's amounts, its reference and the
-review's word are ordinary values. Every command is a new process, so a payment's state after a restart is read
+note's opening before it is sealed; a seed is named, never given. **A `salt` is never a flag's value:** a record
+in which one occurs (an issued invoice, a payment that pays one, a credit with its reference, the `meant` of a
+match) is read from a file the user names or from standard input, as the view key's import reads its file, and an
+inline value that holds one is refused with no second form kept. The payment's amounts, `pay_no` and the review's
+word are ordinary values, and what the CLI prints of a command's flags says that the machine's process list shows
+an amount and a `pay_no`. **A signed invoice is a signature:** its command asks before the SDK call, as every
+signing command does. **Two calls the SDK gains in the L6 round** take ZAP-0082 and ZAP-0086 like the rest: the
+group custody's attestation and check (ZAP-0077's row, made public) and an auditor's read of a taxed payment made
+from a balance ([ZTX-0032](2026-12-22-zether-taxed-payment.md#ZTX-0032)), whose command prints a copy that did not
+open as not opened and makes no request after the read. Every command is a new process, so a payment's state
+after a restart is read
 from the user profile's kept rows and the chain by the same commands, in the SDK's words (`PaymentLanded`,
 `PaymentNonceSpent`, `LaneCommitted`), never as "not paid" for one that may still land. Tasks: the
 [L6 plan](../plans/2026-12-09-zether-anonymity-l6.md)'s Part E.
