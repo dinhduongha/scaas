@@ -980,7 +980,7 @@ async fn follow(
     // where the chain stood ([`ChainAdapter::unread_clock`]) at the first round that did not see its transaction
     let mut since = None;
     // rounds unseen with its bytes in hand
-    let mut held = 0;
+    let mut held = 0u32;
     // another of its transactions may have run: how this one ended does not end the job
     let beside = !unread && external_pull.sent_beside(job, f.tx_id);
     let mut told = sent.is_ok();
@@ -1260,7 +1260,11 @@ async fn follow(
                     return Some(r.to_string());
                 }
                 match f.signed {
-                    Some(signed) if sent.is_err() && !consumed && !expired => {
+                    // the same bytes again, the pause between two sends doubling, for a minute; then its slot is looked at too
+                    Some(signed)
+                        if sent.is_err() && !consumed && !expired && held < UNSEEN_ROUNDS =>
+                    {
+                        held += 1;
                         match consumption(adapter, f.job).await {
                             Ok(Some(true)) => {
                                 consumed = true;
@@ -1273,8 +1277,15 @@ async fn follow(
                                 )
                                 .await;
                             }
+                            Ok(_) if !held.is_power_of_two() => {}
                             Ok(_) => {
                                 sent = adapter.submit(signed).await;
+                                match &sent {
+                                    Ok(()) => held = 0,
+                                    Err(e) => {
+                                        warn!(chain = %adapter.chain_key(), job, "sent again: {e:#}")
+                                    }
+                                }
                                 if sent.is_ok() && !std::mem::replace(&mut told, true) {
                                     report(external_pull, rep(job, "broadcast")).await;
                                 }
@@ -2362,6 +2373,8 @@ pub(crate) mod tests {
         status_errors: std::sync::atomic::AtomicU32,
         /// The transactions signed: `0x0f`, `0x1f` and on.
         signs: std::sync::atomic::AtomicU32,
+        /// The lane's sequence moves on, by another transaction, at this many sends.
+        moves_at: Option<u32>,
     }
 
     fn racy(
@@ -2394,6 +2407,7 @@ pub(crate) mod tests {
             unsignable: false,
             status_errors: Default::default(),
             signs: Default::default(),
+            moves_at: None,
         }
     }
 
@@ -2485,7 +2499,8 @@ pub(crate) mod tests {
             })
         }
         async fn sequence(&self, _: usize) -> Result<u64> {
-            Ok(0)
+            let sent = self.submits.load(std::sync::atomic::Ordering::SeqCst);
+            Ok(self.moves_at.is_some_and(|n| sent >= n).into())
         }
         async fn final_head(&self) -> Result<Option<Head>> {
             Ok(None)
@@ -3175,6 +3190,61 @@ pub(crate) mod tests {
             assert_eq!(states, ["signed", "broadcast", end], "{e}");
             let sends = a.submits.load(std::sync::atomic::Ordering::SeqCst);
             assert_eq!(sends, 2, "{rejected_again}");
+        }
+    }
+
+    /// Row N2: a transaction taken and then dropped, whose every resend fails: its slot is still looked at, so a lane whose sequence
+    /// another transaction moved goes on after a minute; and its bytes go out three times in the four rounds of the test's
+    /// minute, not at each. Control: the sequence stands still, and they go out again until the network takes them.
+    #[tokio::test]
+    async fn a_failing_resend_does_not_hide_a_used_slot() {
+        for (moves_at, sends, end) in [(Some(2), 4, "queued"), (None, 5, "mined")] {
+            let mut statuses = vec![TxStatus::Unknown; 2 * UNSEEN_ROUNDS as usize + 3];
+            statuses.push(match moves_at {
+                Some(_) => TxStatus::Unknown,
+                None => TxStatus::Mined {
+                    height: 1,
+                    tx_hash: None,
+                },
+            });
+            let a = Racy {
+                moves_at,
+                ..racy(
+                    false,
+                    Some(false),
+                    &[true, false, false, false, true],
+                    &statuses,
+                )
+            };
+            let (states, e) = claimed(&a, timed_job(now() + 600), false).await;
+            assert_eq!(states, ["signed", "broadcast", end], "{e}");
+            assert_eq!(e.contains(LOST), end == "queued", "{e}");
+            let sent = a.submits.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(sent, sends, "{moves_at:?}");
+        }
+    }
+
+    /// Row N1 at a resend: the network took a transaction, then shows it no more and refuses its bytes: it may have run. A job with no
+    /// record is signed once and ends `consumed` with its hash. Control: one whose used nonce refuses the second is built again.
+    #[tokio::test]
+    async fn a_refused_resend_after_an_accepted_send_builds_no_second_fill() {
+        for (consumed, signs, end) in [(None, 1, "consumed"), (Some(false), 2, "queued")] {
+            let a = Racy {
+                rejected_again: true,
+                ..racy(false, consumed, &[true], &[TxStatus::Unknown])
+            };
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            let (states, e) = next_claim(&a, &pull, &o).await;
+            assert_eq!(states, ["signed", "broadcast", "queued"], "{e}");
+            let (states, e) = next_claim(&a, &pull, &o).await;
+            assert_eq!(states.last().unwrap(), end, "{e}");
+            let signed = a.signs.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(signed, signs, "{e}");
+            assert_eq!(e.ends_with("sent 0x0f"), end == "consumed", "{e}");
         }
     }
 

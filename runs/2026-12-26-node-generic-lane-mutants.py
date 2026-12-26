@@ -978,6 +978,27 @@ MUTANTS = [
         "_ => return Verdict::Dead(back),",
         LANE + "a_refused_send_ends_the_job",
     ),
+    m(
+        "slot-not-asked-while-resends-fail",
+        "adapter.rs",
+        "sent.is_err() && !consumed && !expired && held < UNSEEN_ROUNDS =>",
+        "sent.is_err() && !consumed && !expired =>",
+        LANE + "a_failing_resend_does_not_hide_a_used_slot",
+    ),
+    m(
+        "resent-at-each-round",
+        "adapter.rs",
+        "Ok(_) if !held.is_power_of_two() => {}",
+        "Ok(_) if false => {}",
+        LANE + "a_failing_resend_does_not_hide_a_used_slot",
+    ),
+    m(
+        "refused-resend-is-no-send",
+        "adapter.rs",
+        "                    if consumed {\n                        return None;\n                    }\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
+        "                    if consumed {\n                        return None;\n                    }\n                    external_pull.never_ran(job, f.tx_id);\n                    report(\n                        external_pull,\n                        Report {\n                            error: Some(r.to_string()),",
+        LANE + "a_refused_resend_after_an_accepted_send_builds_no_second_fill",
+    ),
 ]
 
 if __name__ == "__main__":
