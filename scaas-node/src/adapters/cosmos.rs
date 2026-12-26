@@ -21,8 +21,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    op_of, recorded, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
-    TxStatus,
+    op_of, recorded, Built, Cause, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected,
+    Signed, TxStatus, Unused,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -624,25 +624,142 @@ fn lowest_height(error: &str) -> Option<u64> {
         .ok()
 }
 
-/// Trạng thái tx `tx_id` (= sha256 bytes) nếu nó nằm trong khối (`block` + `block_results` của RPC CometBFT).
-pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStatus> {
-    let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
-    let i = block["block"]["data"]["txs"]
-        .as_array()?
-        .iter()
-        .position(|t| {
+/// The byte string in field `n` of `b` ([`pb`]).
+fn pb_bytes(b: &[u8], n: u64) -> Option<&[u8]> {
+    match pb(b, n)? {
+        Pb::Bytes(x) => Some(x),
+        Pb::Int(_) => None,
+    }
+}
+
+/// The amount of a `Coin`.
+fn coin_amount(coin: &[u8]) -> Option<u128> {
+    std::str::from_utf8(pb_bytes(coin, 2)?).ok()?.parse().ok()
+}
+
+/// The fee a transaction signs ([`auth_info`]).
+fn fee_of(raw: &[u8]) -> Option<u128> {
+    coin_amount(pb_bytes(pb_bytes(pb_bytes(raw, 2)?, 2)?, 1)?)
+}
+
+/// The key a transaction is signed with and the sequence it signs; `None`: not of the shape a lane signs ([`auth_info`]).
+fn signer_of(raw: &[u8]) -> Option<(&[u8], u64)> {
+    let info = pb_bytes(pb_bytes(raw, 2)?, 1)?;
+    let key = pb_bytes(pb_bytes(pb_bytes(info, 1)?, 2)?, 1)?;
+    match pb(info, 3) {
+        Some(Pb::Int(n)) => Some((key, n)),
+        Some(_) => None,
+        None => Some((key, 0)),
+    }
+}
+
+/// The Cosmos SDK's own code for a wrong sequence (`ErrWrongSequence`).
+fn wrong_sequence(r: &Value) -> bool {
+    r["codespace"] == "sdk" && r["code"] == 32
+}
+
+/// The Cosmos SDK's own code for a balance too low. In or before the ante handler only the fee raises it; a message may as well.
+fn too_poor(r: &Value) -> bool {
+    r["codespace"] == "sdk" && r["code"] == 5
+}
+
+/// Whether a failed result carries the ante handler's events, `tx` with `fee` and with `acc_seq`: they are written only once all of the
+/// handler passed, so its sequence is used. Without them nothing follows: a chain's own handler may write none.
+fn passed_handler(r: &Value) -> bool {
+    let events = || r["events"].as_array().into_iter().flatten();
+    let named = |key: &str| {
+        let old = B64.encode(key); // CometBFT before 0.38
+        let tx = events().filter(|e| e["type"] == "tx");
+        tx.filter_map(|e| e["attributes"].as_array())
+            .flatten()
+            .any(|a| a["key"] == key || a["key"] == old)
+    };
+    named("fee") && named("acc_seq")
+}
+
+/// The results of the transaction with the hash `want`: a block may list the same bytes twice.
+fn results_of<'a>(block: &Value, results: &'a Value, want: &str) -> Vec<&'a Value> {
+    let txs = block["block"]["data"]["txs"]
+        .as_array()
+        .into_iter()
+        .flatten();
+    let all = results["txs_results"].as_array().into_iter().flatten();
+    txs.zip(all)
+        .filter(|(t, _)| {
             B64.decode(t.as_str().unwrap_or_default())
                 .is_ok_and(|b| alloy::hex::encode(Sha256::digest(&b)) == want)
-        })?;
+        })
+        .map(|(_, r)| r)
+        .collect()
+}
+
+/// NET-COS-0014: whether the transaction `tx_id` that `block` lists as failed used the sequence `s` it signs. `before` and `after`: its
+/// lane's sequence one block below and at the block. `Err`: it did not, and whose the failure is: the slot's own, lost to another
+/// transaction of the lane or not told apart from one; the lane's balance, which did not cover the fee; else the chain's (a node's
+/// `CheckTx` passed the same bytes before). The code never says whether the sequence was used: a message fails under the same ones.
+fn used_sequence(
+    block: &Value,
+    results: &Value,
+    tx_id: &str,
+    (before, after): (u64, u64),
+) -> Result<std::result::Result<(), Cause>> {
+    let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
+    let txs = block["block"]["data"]["txs"].as_array();
+    let raw: Vec<_> = txs
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            B64.decode(t.as_str().unwrap_or_default())
+                .unwrap_or_default()
+        })
+        .collect();
+    let is_mine = |b: &[u8]| alloy::hex::encode(Sha256::digest(b)) == want;
+    let bytes = raw.iter().find(|b| is_mine(b));
+    let mine = bytes.and_then(|b| signer_of(b));
+    let mine = mine.ok_or_else(|| anyhow!("{tx_id}: not a transaction of this node's lanes"))?;
+    // the results of the transactions at its sequence: its own, and the lane's others
+    let (mut own, mut others) = (vec![], vec![]);
+    for (b, r) in raw
+        .iter()
+        .zip(results["txs_results"].as_array().into_iter().flatten())
+    {
+        match signer_of(b) == Some(mine) {
+            true if is_mine(b) => own.push(r),
+            true => others.push(r),
+            false => {}
+        }
+    }
+    let lost = own.iter().all(|r| wrong_sequence(r));
+    Ok(if after <= mine.1 {
+        let fee = bytes.and_then(|b| fee_of(b));
+        Err(match fee.filter(|_| own.iter().any(|r| too_poor(r))) {
+            _ if lost => Cause::Slot,
+            Some(fee) => Cause::Balance(fee),
+            None => Cause::Chain,
+        })
+    } else if before > mine.1 || lost || !others.iter().all(|r| wrong_sequence(r)) {
+        Err(Cause::Slot)
+    } else {
+        Ok(())
+    })
+}
+
+/// Trạng thái tx `tx_id` (= sha256 bytes) nếu nó nằm trong khối (`block` + `block_results` của RPC CometBFT).
+/// `Reverted`: listed as failed; [`used_sequence`] tells whether that is an end.
+pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStatus> {
+    let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
+    // a block may list the same bytes twice: one that ran decides
+    let r = results_of(block, results, &want)
+        .into_iter()
+        .min_by_key(|r| r["code"].as_u64().unwrap_or(0))?;
     let height = block["block"]["header"]["height"].as_str()?.parse().ok()?;
-    let r = results["txs_results"].as_array()?.get(i)?;
     Some(match r["code"].as_u64().unwrap_or(0) {
         0 => TxStatus::Mined {
             height,
             tx_hash: None,
         },
         _ => TxStatus::Reverted {
-            height: None,
+            height: Some(height),
             reason: r["log"].as_str().unwrap_or("failed").to_string(),
         },
     })
@@ -751,7 +868,8 @@ pub struct CosmosAdapter {
     executor_warned: Mutex<Option<std::time::Instant>>,
     /// tx đã gửi ⇒ khối kế tiếp cần quét khi indexer tx không trả lời (review M2).
     /// ponytail: mục của tx chết hết hạn không bị xoá (vài byte mỗi job), dọn theo `valid_until` nếu cần.
-    scan_from: Mutex<HashMap<String, u64>>,
+    /// Beside it: no block since the send was missed.
+    scan_from: Mutex<HashMap<String, (u64, bool)>>,
 }
 
 impl CosmosAdapter {
@@ -1015,6 +1133,81 @@ impl CosmosAdapter {
         next.ok_or_else(|| NoReading::new("nonce query: the answer is no number").into())
     }
 
+    /// The sequence of account `address` in the state at `height`. Inner `Err`: the application refuses it (a state no longer kept).
+    async fn sequence_at(
+        &self,
+        address: &str,
+        height: u64,
+    ) -> Result<std::result::Result<u64, String>> {
+        let mut q = vec![];
+        bytes_field(1, address.as_bytes(), &mut q);
+        let path = "/cosmos.auth.v1beta1.Query/Account";
+        Ok(match self.answer_at(path, &q, height).await? {
+            Ok(a) => Ok(sequence_of(&a).ok_or_else(|| anyhow!("no account at block {height}"))?),
+            Err(log) => Err(log),
+        })
+    }
+
+    /// NET-COS-0014: what a transaction that block `height` lists as failed is. `None`: the endpoint keeps that block no more.
+    async fn listed(&self, height: u64, tx_id: &str) -> Result<Option<TxStatus>> {
+        let b = match self.rpc(&format!("block?height={height}")).await {
+            Ok(b) => b,
+            Err(e) if lowest_height(&e.to_string()).is_some() => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let r = self.rpc(&format!("block_results?height={height}")).await?;
+        let st = tx_in_block(&b, &r, tx_id);
+        let st = st.ok_or_else(|| anyhow!("block {height} does not list {tx_id}"))?;
+        self.judged(&b, &r, tx_id, st).await.map(Some)
+    }
+
+    /// `st` of [`tx_in_block`], a failure told by the lane's sequence at the block and one below. Where that state is kept no more, by
+    /// the handler's events, which say that it was used, else by the head's sequence: not above the transaction's, it was never used; above it, nothing tells by which.
+    async fn judged(&self, b: &Value, r: &Value, tx_id: &str, st: TxStatus) -> Result<TxStatus> {
+        let TxStatus::Reverted {
+            height: Some(height),
+            reason,
+        } = st
+        else {
+            return Ok(st);
+        };
+        let txs = b["block"]["data"]["txs"].as_array().into_iter().flatten();
+        let raw = txs.map(|t| {
+            B64.decode(t.as_str().unwrap_or_default())
+                .unwrap_or_default()
+        });
+        let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
+        let mut mine = raw.filter(|b| alloy::hex::encode(Sha256::digest(b)) == want);
+        let mine = mine.next().unwrap_or_default();
+        let key = signer_of(&mine).map(|k| k.0);
+        let lane = (0..self.lanes.len()).find(|i| self.pk(*i).ok().as_deref() == key);
+        let lane =
+            lane.ok_or_else(|| anyhow!("{tx_id}: not a transaction of this node's lanes"))?;
+        let address = &self.lanes[lane].address;
+        let below = self.sequence_at(address, height.saturating_sub(1)).await?;
+        let used = match (below, self.sequence_at(address, height).await?) {
+            (Ok(before), Ok(after)) => used_sequence(b, r, tx_id, (before, after))?,
+            _ if results_of(b, r, &want).into_iter().any(passed_handler) => Ok(()),
+            _ => {
+                let head = self.head_at().await?.0;
+                let n = self.sequence_at(address, head).await?;
+                let n = n.map_err(|log| anyhow!("query at block {head}: {log}"))?;
+                used_sequence(b, r, tx_id, (n, n))?
+            }
+        };
+        Ok(match used {
+            Ok(()) => TxStatus::Reverted {
+                height: Some(height),
+                reason,
+            },
+            Err(cause) => TxStatus::Unused(Unused {
+                height,
+                reason,
+                cause,
+            }),
+        })
+    }
+
     /// The head's height and time, by the first CometBFT endpoint's `status`.
     async fn head_at(&self) -> Result<(u64, u64)> {
         let head = self.rpc("status").await?["sync_info"].take();
@@ -1052,6 +1245,14 @@ impl CosmosAdapter {
             }
         }
         Ok((an, seq))
+    }
+
+    /// The blocks below `next` hold no end of `tx`.
+    fn seen_to(&self, tx: &str, next: u64) {
+        if let Ok(mut m) = self.scan_from.lock() {
+            let at = m.entry(tx.to_string()).or_insert((next, true));
+            at.0 = at.0.max(next);
+        }
     }
 
     /// At most one warning a minute while the router's executor does not answer.
@@ -1206,6 +1407,59 @@ impl ChainAdapter for CosmosAdapter {
         Ok(Some(next > nonce))
     }
 
+    /// In the state at the head, which `status` names.
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let Some((contract, query, nonce)) = lane_of(job, &self.chain_id)? else {
+            return Ok(None);
+        };
+        let (at, _) = self.head_at().await?;
+        if at < height {
+            bail!("read at block {at}, below {height}");
+        }
+        Ok(Some(self.nonce_at(&contract, &query, at).await? > nonce))
+    }
+
+    /// Of the denom the lane pays its fees in, in the bank's state at the head.
+    async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
+        let key = self.lanes.get(lane);
+        let key = key.ok_or_else(|| anyhow!("no lane {lane}"))?;
+        let (at, _) = self.head_at().await?;
+        let mut q = vec![];
+        bytes_field(1, key.address.as_bytes(), &mut q);
+        bytes_field(2, self.denom.as_bytes(), &mut q);
+        let path = "/cosmos.bank.v1beta1.Query/Balance";
+        let a = self.answer_at(path, &q, at).await?;
+        let a = a.map_err(|log| anyhow!("query at block {at}: {log}"))?;
+        let amount = pb_bytes(&a, 1).and_then(coin_amount);
+        Ok(Some(amount.ok_or_else(|| {
+            anyhow!("no balance in the bank's answer at block {at}")
+        })?))
+    }
+
+    /// The lane's sequence at the head. Without a mark the blocks alone say that `tx` did not run, so none since its send may be missed,
+    /// up to that head.
+    async fn over(
+        &self,
+        lane: usize,
+        tx: &str,
+        nonce: u64,
+        height: u64,
+        marked: bool,
+    ) -> Result<bool> {
+        let (at, _) = self.head_at().await?;
+        if at < height {
+            bail!("read at block {at}, below {height}");
+        }
+        let key = self
+            .lanes
+            .get(lane)
+            .ok_or_else(|| anyhow!("no lane {lane}"))?;
+        let next = self.sequence_at(&key.address, at).await?;
+        let next = next.map_err(|log| anyhow!("query at block {at}: {log}"))?;
+        let seen = self.scan_from.lock().ok().and_then(|m| m.get(tx).copied());
+        Ok(next > nonce && (marked || seen.is_some_and(|s| s.1 && s.0 > at)))
+    }
+
     /// Its transactions sign no `timeout_height`.
     async fn unread_clock(&self) -> Result<(u64, u64)> {
         let v = self.rpc("status").await?;
@@ -1227,10 +1481,8 @@ impl ChainAdapter for CosmosAdapter {
         let Some((contract, query, nonce)) = lane_read else {
             let key = self.lanes.get(lane);
             let key = key.ok_or_else(|| anyhow!("no lane {lane}"))?;
-            let mut q = vec![];
-            bytes_field(1, key.address.as_bytes(), &mut q);
-            let a = self.state_at("/cosmos.auth.v1beta1.Query/Account", &q, height);
-            let next = sequence_of(&a.await?);
+            let next = self.sequence_at(&key.address, height).await?;
+            let next = Some(next.map_err(|log| anyhow!("query at block {height}: {log}"))?);
             // its transaction signs no timeout: no time proves that it did not run
             return Ok(Expiry::NoRead(Bound::Time(until), t > until, next, None));
         };
@@ -1316,7 +1568,7 @@ impl ChainAdapter for CosmosAdapter {
         {
             let head = self.final_head().await?.map_or(1, |h| h.height);
             if let Ok(mut m) = self.scan_from.lock() {
-                m.insert(signed.tx_id.clone(), head);
+                m.insert(signed.tx_id.clone(), (head, true));
             }
         }
         let body = json!({"tx_bytes": B64.encode(&signed.raw), "mode": "BROADCAST_MODE_SYNC"});
@@ -1334,6 +1586,8 @@ impl ChainAdapter for CosmosAdapter {
     /// thì quét `block`/`block_results` (luôn có) từ mốc lúc gửi (review M2). RPC lỗi ⇒ `Err` ⇒ runner thử lại.
     async fn tx_status(&self, tx_id: &str) -> Result<TxStatus> {
         let st: Result<TxStatus> = async {
+            // the last listing that left its sequence unused
+            let mut listed = None;
             let h = tx_id.trim_start_matches("0x").to_ascii_uppercase();
             if let Ok((200, v)) = self.rest_get(&format!("/cosmos/tx/v1beta1/txs/{h}")).await {
                 let r = &v["tx_response"];
@@ -1341,29 +1595,40 @@ impl ChainAdapter for CosmosAdapter {
                     .as_str()
                     .and_then(|s| s.parse().ok())
                     .unwrap_or(0);
+                let known = self
+                    .scan_from
+                    .lock()
+                    .ok()
+                    .and_then(|m| m.get(tx_id).copied());
                 let st = match r["code"].as_u64() {
                     Some(0) => Some(TxStatus::Mined {
                         height,
                         tx_hash: None,
                     }),
-                    Some(_) => Some(TxStatus::Reverted {
-                        height: None,
-                        reason: r["raw_log"].as_str().unwrap_or("failed").to_string(),
-                    }),
+                    // judged already: the look goes on behind it
+                    Some(_) if known.is_some_and(|k| k.0 > height) => None,
+                    Some(_) => self.listed(height, tx_id).await?,
                     None => None,
                 };
-                if let Some(st) = st {
-                    if let Ok(mut m) = self.scan_from.lock() {
-                        m.remove(tx_id);
+                match st {
+                    Some(TxStatus::Unused(u)) => {
+                        listed = Some(u);
+                        self.seen_to(tx_id, height + 1);
                     }
-                    return Ok(st);
+                    Some(st) => {
+                        if let Ok(mut m) = self.scan_from.lock() {
+                            m.remove(tx_id);
+                        }
+                        return Ok(st);
+                    }
+                    None => {}
                 }
             }
             let Some(from) = self
                 .scan_from
                 .lock()
                 .ok()
-                .and_then(|m| m.get(tx_id).copied())
+                .and_then(|m| m.get(tx_id).map(|s| s.0))
             else {
                 return Ok(TxStatus::Unknown);
             };
@@ -1378,7 +1643,7 @@ impl ChainAdapter for CosmosAdapter {
                     Err(e) => {
                         let low = lowest_height(&e.to_string()).ok_or(e)?;
                         if let Ok(mut m) = self.scan_from.lock() {
-                            m.insert(tx_id.to_string(), low);
+                            m.insert(tx_id.to_string(), (low, false));
                         }
                         return Ok(TxStatus::Unknown);
                     }
@@ -1389,17 +1654,25 @@ impl ChainAdapter for CosmosAdapter {
                 {
                     let r = self.rpc(&format!("block_results?height={height}")).await?;
                     if let Some(st) = tx_in_block(&b, &r, tx_id) {
-                        if let Ok(mut m) = self.scan_from.lock() {
-                            m.remove(tx_id);
+                        match self.judged(&b, &r, tx_id, st).await? {
+                            TxStatus::Unused(u) => listed = Some(u),
+                            st => {
+                                if let Ok(mut m) = self.scan_from.lock() {
+                                    m.remove(tx_id);
+                                }
+                                return Ok(st);
+                            }
                         }
-                        return Ok(st);
                     }
                 }
-                if let Ok(mut m) = self.scan_from.lock() {
-                    m.insert(tx_id.to_string(), height + 1);
-                }
+                self.seen_to(tx_id, height + 1);
             }
-            Ok(TxStatus::Unknown)
+            Ok(match listed {
+                Some(u) => TxStatus::Unused(u),
+                // blocks are left to look at: nothing is said of it before
+                None if head.height > from + 50 => TxStatus::Pending,
+                None => TxStatus::Unknown,
+            })
         }
         .await;
         // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
@@ -1777,7 +2050,7 @@ pub(crate) mod tests {
         assert_eq!(
             tx_in_block(&block, &results, &id(&b)),
             Some(TxStatus::Reverted {
-                height: None,
+                height: Some(9),
                 reason: "out of funds".into()
             })
         );
@@ -2495,13 +2768,326 @@ pub(crate) mod tests {
             .await;
             let a = adapter_rpc(&url, &[DOWN]);
             let tx = format!("0x{}", "11".repeat(32));
-            a.scan_from.lock().unwrap().insert(tx.clone(), 3);
+            a.scan_from.lock().unwrap().insert(tx.clone(), (3, true));
             for next in [9, 13] {
                 let st = a.tx_status(&tx).await;
                 assert_eq!(matches!(st, Ok(TxStatus::Unknown)), seen, "{text}: {st:?}");
                 let at = a.scan_from.lock().unwrap()[&tx];
-                assert_eq!(at, if seen { next } else { 3 }, "{text}");
+                assert_eq!(at.0, if seen { next } else { 3 }, "{text}");
+                assert_eq!(at.1, !seen, "{text}: the blocks between are lost");
             }
+        }
+    }
+
+    /// A chain at a head: the lane key's sequence and the payer's next nonce from a height on, and what its blocks list.
+    #[derive(Clone, Default)]
+    struct Chain {
+        head: u64,
+        sequences: Vec<(u64, u64)>,
+        nonces: Vec<(u64, u64)>,
+        blocks: HashMap<u64, Vec<(Vec<u8>, Value)>>,
+        /// No state below this height is kept.
+        kept: u64,
+        balance: u128,
+    }
+
+    fn at(rows: &[(u64, u64)], height: u64) -> u64 {
+        let below = rows.iter().rfind(|r| r.0 <= height);
+        below.map_or(0, |r| r.1)
+    }
+
+    async fn on_chain(c: &std::sync::Arc<Mutex<Chain>>) -> CosmosAdapter {
+        let c = c.clone();
+        let url = crate::adapters::stub(move |p, _| {
+            let c = c.lock().unwrap();
+            let number = |k: &str| -> u64 {
+                let v = p.split(k).nth(1).unwrap_or_else(|| panic!("{p}"));
+                v.split('&').next().unwrap().parse().unwrap()
+            };
+            let v = if p.contains("abci_query") {
+                let h = number("height=");
+                let mut value = vec![];
+                if p.contains("SmartContractState") {
+                    bytes_field(1, at(&c.nonces, h).to_string().as_bytes(), &mut value);
+                } else if p.contains("bank.v1beta1.Query/Balance") {
+                    for asked in ["stake", &lane0_address()] {
+                        assert!(p.contains(&alloy::hex::encode(asked)), "{asked}: {p}");
+                    }
+                    let mut coin = vec![];
+                    bytes_field(1, b"stake", &mut coin);
+                    bytes_field(2, c.balance.to_string().as_bytes(), &mut coin);
+                    bytes_field(1, &coin, &mut value);
+                } else {
+                    let mut account = vec![];
+                    bytes_field(1, b"wasm1lane", &mut account);
+                    uint_field(4, at(&c.sequences, h), &mut account);
+                    let any = any_msg("/cosmos.auth.v1beta1.BaseAccount", &account);
+                    bytes_field(1, &any, &mut value);
+                }
+                let code = if h < c.kept { 38 } else { 0 };
+                json!({"response": {"code": code, "log": "version does not exist", "value": B64.encode(value), "height": h.to_string()}})
+            } else if p.contains("block_results") {
+                let all = c.blocks.get(&number("height=")).cloned().unwrap_or_default();
+                json!({"txs_results": all.into_iter().map(|t| t.1).collect::<Vec<_>>()})
+            } else if p.contains("block?") {
+                let h = number("height=");
+                let all = c.blocks.get(&h).cloned().unwrap_or_default();
+                let txs: Vec<_> = all.iter().map(|t| B64.encode(&t.0)).collect();
+                json!({"block": {"header": {"height": h.to_string()}, "data": {"txs": txs}}})
+            } else {
+                json!({"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": c.head.to_string(),
+                    "latest_block_hash": "AA".repeat(32), "latest_block_time": "2020-05-18T03:33:20Z"}})
+            };
+            (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}))
+        })
+        .await;
+        adapter_rpc(&url, &[DOWN])
+    }
+
+    /// A transaction of key `k` at `sequence`, told from others by `body`, and its id.
+    fn signed(k: u8, sequence: u64, body: u8) -> (Vec<u8>, String) {
+        let key = LocalSigner::new(crate::signer::Curve::Secp256k1, &[k; 32]).unwrap();
+        let pk = key.public_key();
+        let raw = tx_raw(&[body], &auth_info(&pk, sequence, "u", 1, 1), &[7; 64]);
+        let id = format!("0x{}", alloy::hex::encode(Sha256::digest(&raw)));
+        (raw, id)
+    }
+
+    /// NET-COS-0014: which transaction used the sequence is read from two heights and the block's own list, never from the sequence having
+    /// passed alone; a result that would not tell it apart ends neither as `reverted`.
+    #[tokio::test]
+    async fn a_listed_failure_is_told_by_the_sequence_at_its_block() {
+        let ok = json!({"code": 0});
+        let fee = json!({"code": 13, "codespace": "sdk", "log": "insufficient fee"});
+        let wrong = json!({"code": 32, "codespace": "sdk", "log": "sequence"});
+        let theirs = json!({"code": 32, "codespace": "wasm", "log": "a contract's own"});
+        // the same two codes from the handler and from a message
+        let poor = json!({"code": 5, "codespace": "sdk", "log": "insufficient funds"});
+        let gas = json!({"code": 11, "codespace": "sdk", "log": "out of gas"});
+        let not_sdk =
+            json!({"code": 5, "codespace": "wasm", "log": "execute wasm contract failed"});
+        let events = |of: &[&str]| {
+            let all = of
+                .iter()
+                .map(|k| json!({"type": "tx", "attributes": [{"key": k, "value": "x"}]}));
+            json!({"code": 11, "codespace": "sdk", "log": "out of gas", "events": all.collect::<Vec<_>>()})
+        };
+        let passed = events(&["fee", "acc_seq"]);
+        let passed_old = events(&["ZmVl", "YWNjX3NlcQ=="]);
+        let half = events(&["fee"]);
+        let balance = Some(Cause::Balance(1)); // the fee that `signed` signs
+        let used = None;
+        let (slot, chain) = (Some(Cause::Slot), Some(Cause::Chain));
+        let (mine, tx) = signed(1, 4, 1);
+        let beside = |k, s| signed(k, s, 2).0;
+        // the lane's sequence below and at the block, the transaction's result, the others there, the first height kept
+        for (n, (below, there, result, others, kept, want)) in [
+            (4, 4, &fee, vec![], 0, chain),
+            (4, 4, &wrong, vec![], 0, slot),
+            (4, 4, &theirs, vec![], 0, chain),
+            (4, 5, &fee, vec![], 0, used),
+            (4, 5, &theirs, vec![], 0, used),
+            (5, 5, &fee, vec![], 0, slot),
+            (4, 5, &fee, vec![(beside(1, 4), &ok)], 0, slot),
+            (4, 5, &fee, vec![(beside(1, 4), &fee)], 0, slot),
+            (4, 5, &fee, vec![(beside(1, 4), &wrong)], 0, used),
+            (4, 5, &wrong, vec![(beside(1, 4), &fee)], 0, slot),
+            (
+                4,
+                6,
+                &fee,
+                vec![(beside(1, 5), &ok), (beside(2, 4), &ok)],
+                0,
+                used,
+            ),
+            (4, 4, &poor, vec![], 0, balance),
+            (4, 5, &poor, vec![], 0, used),
+            (5, 5, &poor, vec![], 0, slot),
+            (4, 4, &not_sdk, vec![], 0, chain),
+            (4, 4, &gas, vec![], 0, chain),
+            (4, 5, &gas, vec![], 0, used),
+            // the heights decide where they are read, whatever the events say
+            (4, 4, &passed, vec![], 0, chain),
+            // the state below the block is kept no more: by the handler's events, else by the head's
+            (4, 5, &passed, vec![], 9, used),
+            (4, 5, &passed_old, vec![], 9, used),
+            (4, 5, &half, vec![], 9, slot),
+            (4, 5, &gas, vec![], 9, slot),
+            (4, 4, &poor, vec![], 9, balance),
+            (4, 5, &fee, vec![], 9, slot),
+            (4, 4, &fee, vec![], 9, chain),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut txs = vec![(mine.clone(), result.clone())];
+            txs.extend(others.into_iter().map(|(b, r)| (b, r.clone())));
+            let c = Chain {
+                head: 9,
+                sequences: vec![(8, below), (9, there)],
+                blocks: [(9, txs)].into(),
+                kept,
+                ..Default::default()
+            };
+            let a = on_chain(&std::sync::Arc::new(Mutex::new(c))).await;
+            a.scan_from.lock().unwrap().insert(tx.clone(), (7, true));
+            let reason = result["log"].as_str().unwrap().to_string();
+            let want = match want {
+                None => TxStatus::Reverted {
+                    height: Some(9),
+                    reason,
+                },
+                Some(cause) => TxStatus::Unused(Unused {
+                    height: 9,
+                    reason,
+                    cause,
+                }),
+            };
+            assert_eq!(a.tx_status(&tx).await.unwrap(), want, "row {n}");
+        }
+    }
+
+    /// NET-COS-0014: the look goes on behind a listing that left the sequence unused, a later one judged as the first was; the same bytes
+    /// listed twice in a block are judged by the one that ran.
+    #[tokio::test]
+    async fn a_failed_cosmos_transaction_listed_again_is_mined() {
+        let fee = json!({"code": 13, "codespace": "sdk", "log": "insufficient fee"});
+        let ok = json!({"code": 0});
+        let (raw, tx) = signed(1, 4, 1);
+        let c = std::sync::Arc::new(Mutex::new(Chain {
+            head: 9,
+            sequences: vec![(0, 4)],
+            blocks: [(9, vec![(raw.clone(), fee.clone())])].into(),
+            ..Default::default()
+        }));
+        let a = on_chain(&c).await;
+        a.scan_from.lock().unwrap().insert(tx.clone(), (7, true));
+        assert!(matches!(a.tx_status(&tx).await.unwrap(), TxStatus::Unused(u) if u.height == 9));
+        assert_eq!(a.tx_status(&tx).await.unwrap(), TxStatus::Unknown);
+        {
+            let mut c = c.lock().unwrap();
+            c.head = 80; // more blocks than one look covers
+            c.blocks.insert(70, vec![(raw.clone(), fee), (raw, ok)]);
+            c.sequences.push((70, 5));
+        }
+        assert_eq!(a.tx_status(&tx).await.unwrap(), TxStatus::Pending);
+        let mined = TxStatus::Mined {
+            height: 70,
+            tx_hash: None,
+        };
+        assert_eq!(a.tx_status(&tx).await.unwrap(), mined);
+    }
+
+    /// NODE-LANE-0026, 1: the sequence and the nonce behind an end are read at the head, not below the failure's block. Without a mark a
+    /// passed sequence says enough only where every block since the send was looked at.
+    #[tokio::test]
+    async fn a_cosmos_end_reads_from_the_failures_block() {
+        let c = Chain {
+            head: 9,
+            sequences: vec![(0, 4), (9, 5)],
+            nonces: vec![(9, 1)],
+            ..Default::default()
+        };
+        let a = on_chain(&std::sync::Arc::new(Mutex::new(c))).await;
+        for (nonce, height, over) in [(4, 9, Some(true)), (5, 9, Some(false)), (4, 10, None)] {
+            let r = a.over(0, "0x11", nonce, height, true).await.ok();
+            assert_eq!(r, over, "{nonce} {height}");
+        }
+        for (seen, over) in [
+            (None, false),
+            (Some((10, true)), true),
+            (Some((9, true)), false), // the head's own block is not looked at yet
+            (Some((10, false)), false),
+        ] {
+            a.scan_from.lock().unwrap().clear();
+            if let Some(s) = seen {
+                a.scan_from.lock().unwrap().insert("0x11".into(), s);
+            }
+            let r = a.over(0, "0x11", 4, 9, false).await.unwrap();
+            assert_eq!(r, over, "{seen:?}");
+        }
+        assert_eq!(
+            a.op_consumed_from(&plain_pay(), 9).await.unwrap(),
+            Some(true)
+        );
+        assert!(a.op_consumed_from(&plain_pay(), 10).await.is_err());
+    }
+
+    /// NODE-LANE-0026, 2: what a job short of the fee waits for is the lane's own balance of the fee's denom.
+    #[tokio::test]
+    async fn a_cosmos_lane_reads_its_balance() {
+        let c = Chain {
+            head: 9,
+            balance: 7,
+            ..Default::default()
+        };
+        let a = on_chain(&std::sync::Arc::new(Mutex::new(c))).await;
+        assert_eq!(a.lane_balance(0).await.unwrap(), Some(7));
+        assert!(a.lane_balance(1).await.is_err());
+    }
+
+    fn lane0_address() -> String {
+        adapter_rpc(DOWN, &[DOWN]).lanes[0].address.clone()
+    }
+
+    /// NET-COS-0014, the whole way: the job stays `broadcast` while the sequence stands; once another transaction took it, the job is built
+    /// again where its nonce is unused or, with no nonce of its own, where every block since its send was looked at.
+    #[tokio::test]
+    async fn a_listed_failure_that_lost_its_sequence_is_built_again() {
+        use crate::adapter::tests::{fake_external_pull, look, restart, Fake};
+        let fee = json!({"code": 13, "codespace": "sdk", "log": "insufficient fee"});
+        let (raw, tx) = signed(1, 4, 1);
+        let mut unmarked = plain_pay();
+        let op = unmarked.op.as_mut().unwrap();
+        let mut p = payload_of(op).unwrap().1;
+        p["op"] = json!("revoke");
+        op["payload"] = json!(alloy::hex::encode(p.to_string()));
+        op["op_kind"] = json!("revoke");
+        // the job, whether every block since its send was looked at, its nonce afterwards, its end
+        for (job, whole, nonce, end) in [
+            (plain_pay(), true, 0, Some("queued")),
+            (plain_pay(), false, 0, Some("queued")),
+            (plain_pay(), true, 1, Some("consumed")),
+            (unmarked.clone(), true, 0, Some("queued")),
+            (unmarked, false, 0, None),
+        ] {
+            let c = std::sync::Arc::new(Mutex::new(Chain {
+                head: 9,
+                sequences: vec![(0, 4)],
+                blocks: [(9, vec![(raw.clone(), fee.clone())])].into(),
+                ..Default::default()
+            }));
+            let a = on_chain(&c).await;
+            a.scan_from.lock().unwrap().insert(tx.clone(), (7, whole));
+            let payload = json!({"id": 5, "kind": "signed_op", "op": job.op});
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: json!([]),
+                inflight: json!([{"job_id": 5, "state": "broadcast", "tx_hash": tx, "nonce": 4, "payload": payload}]),
+                ..Default::default()
+            })
+            .await;
+            let mut open = crate::adapter::Unsettled::default();
+            restart(&a, &pull, &mut open).await;
+            look(&a, &pull, &mut open).await;
+            let states = || {
+                let o = o.lock().unwrap();
+                let all = o
+                    .reports
+                    .iter()
+                    .map(|r| r["chain_state"].as_str().unwrap().to_string());
+                all.collect::<Vec<_>>()
+            };
+            let what = format!("{payload} {whole} {nonce}");
+            assert_eq!(states(), ["broadcast"], "the sequence stands: {what}");
+            {
+                let mut c = c.lock().unwrap();
+                c.head = 10;
+                c.sequences.push((10, 5));
+                c.nonces.push((10, nonce));
+            }
+            look(&a, &pull, &mut open).await;
+            let all: Vec<_> = Some("broadcast").into_iter().chain(end).collect();
+            assert_eq!(states(), all, "{what}");
         }
     }
 

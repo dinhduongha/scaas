@@ -245,7 +245,7 @@ longer in the message enum; settle/cancel tests unchanged.
 - **Classes** ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)): CheckTx refusal ⇒ `Rejected` (not in a block, not
   billed) ⇒ `queued`; DeliverTx failure ⇒ final `Reverted` (billed the full `gas_limit × gas_price`); bounded by
   `max_attempts`. A failure in a block before the sequence was used is not final:
-  [NET-COS-0014](#NET-COS-0014) (SPECIFIED).
+  [NET-COS-0014](#NET-COS-0014).
 - `tx_status`: REST `GetTx` (the tx indexer may be disabled or late) — found is certain; not found ⇒ scan `block` +
   `block_results` from the head at submission for `sha256(tx bytes)`. End-to-end tests run a devnet with
   `indexer = "null"`.
@@ -334,8 +334,8 @@ block's; a listed transaction sent again; an unspent nonce ended `consumed`; a f
 
 <a id="NET-COS-0014"></a>**NET-COS-0014** — **A transaction that a block holds but that failed before its sequence was
 used is not settled, and one that lost its sequence to another transaction of the lane is built again** (controller
-calls 2026-12-26; owner: no, the owner may override; **SPECIFIED**, no code: as built every failure in a block is
-final `Reverted` and billed). It is the Cosmos case of the common rule,
+calls 2026-12-26; owner: no, the owner may override; **BUILT**, `scaas-node/src/adapters/cosmos.rs`, UNAUDITED; the
+localnet runs have not run; [as built](#ante-failure-built)). It is the Cosmos case of the common rule,
 [NODE-LANE-0026](../node/submit-lanes.md#NODE-LANE-0026). A transaction that fails in the ante handler is listed in
 its block, uses no sequence, and the same bytes can be included again, sent by anyone, until the lane account's
 sequence moves. So a listed
@@ -380,9 +380,9 @@ the handler drops all of it, so no fee is paid, no sequence is raised, and the r
 before the handler leaves the same (`sdk` 11, no block gas left to run the transaction). A failure of the messages
 comes after the handler's write: the sequence is raised, the fee is paid, and the result carries the handler's events
 (`tx` with `fee` and `acc_seq`). **Codespace and code do not tell the two sides apart:** `sdk` 11 (out of gas) and
-`sdk` 5 (insufficient funds) come from both. So the two heights above decide and never the code. A second sign,
-SPECIFIED: where the block's results are answered, a failed result that carries events passed the handler and has
-used its sequence, whatever state the endpoint still keeps; a result without events shows nothing by itself, since a
+`sdk` 5 (insufficient funds) come from both. So the two heights above decide and never the code. A second sign
+(BUILT, for where that state is kept no more): where the block's results are answered, a failed result that carries
+the handler's events passed the handler and has used its sequence, whatever state the endpoint still keeps; a result without events shows nothing by itself, since a
 chain's own handler may emit none. Of a failure that left the sequence unused:
 
 - `sdk` 32 is raised in one place: the account's sequence was not `s` when the transaction ran. It is the slot's
@@ -390,7 +390,8 @@ chain's own handler may emit none. Of a failure that left the sequence unused:
   sequence; with it at or below `s` they still can, and the job is not settled.
 - `sdk` 5 is the fee: the lane account's balance did not cover the fee that the bytes sign, and nothing else in or
   before the handler raises it. It is the balance kind of the common rule, the lane's by what the chain itself
-  computed, and holds that job alone until the lane's balance covers the fee (SPECIFIED: no lane balance is read).
+  computed, and holds that job alone until the lane's balance covers the fee (BUILT: the bank's
+  balance of the lane account at the head, in the denom of its fee).
 - Any other is the chain's or the lane's and no job's. A block holds a transaction only after a node's `CheckTx` ran
   the same handler on the same bytes: what a job's fields move, the size and the gas of the bytes, is refused
   there, at the send, and what fails at delivery is what moved in between (the block's gas, a parameter of the
@@ -436,6 +437,24 @@ every failure in a block final (as built); the sequence having passed read as us
 waiting for the unsettled job; a rebuild with no pause; a lane with two unsettled jobs stopped until a deadline; the
 scan stopped at the first listing; the sequence read below the block's height; the nonce's end taken before the scan
 reached the read's height; a third job claimed; an unused sequence billed.
+
+<a id="ante-failure-built"></a>**As built** (branch `node-final-failure`; UNAUDITED). What the text above leaves open:
+
+- Of a failure that left the sequence unused, `sdk` 32 is the slot's own and `sdk` 5 the lane's balance: the job waits by
+  itself until the balance covers the fee its bytes sign. Any other is the chain's: a node's `CheckTx` ran the same
+  handler on the same bytes before a block held them.
+- Where the endpoint keeps the state one block below or at the listing no more, the handler's events (`tx` with `fee`
+  and with `acc_seq`) say that the transaction used its sequence. Without them the head's sequence decides: not above
+  the transaction's, it was never used; above it, nothing tells by which transaction, and the job is settled as one
+  that lost it.
+- The lane's balance is now read every 15 s as on other families, so `min_relayer_balance` and the balance metric work on
+  a Cosmos lane; before, both were ignored there without a word.
+- A look covers 50 blocks. While blocks are left to look at the job is pending, and no mark ends it.
+- A kind with no mark is built again only where every block since its send was looked at: a restart, or a block the
+  endpoint keeps no more, ends that.
+- A block whose results are not answered still leaves the status unread, asked again:
+  [NET-COS-0013](#NET-COS-0013) is not built.
+- A send refused at `CheckTx` keeps no hash: the bytes go to one endpoint only.
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own

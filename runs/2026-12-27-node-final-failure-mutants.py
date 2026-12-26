@@ -34,6 +34,12 @@ def m(name, old, new, test, file=A):
 
 N = "scaas-node/src/adapters/near.rs"
 G = "scaas-node/src/adapters/algorand.rs"
+C = "scaas-node/src/adapters/cosmos.rs"
+LISTED = "a_listed_failure_is_told_by_the_sequence_at_its_block"
+AGAIN = "a_failed_cosmos_transaction_listed_again_is_mined"
+FROM = "a_cosmos_end_reads_from_the_failures_block"
+COSMOS_BALANCE = "a_cosmos_lane_reads_its_balance"
+LOST = "a_listed_failure_that_lost_its_sequence_is_built_again"
 POOL = "a_pool_error_of_the_lanes_balance_is_the_lanes"
 WINDOW = "a_group_is_over_past_its_last_valid_round"
 NO_END = "a_pool_error_ends_no_algorand_job"
@@ -55,6 +61,10 @@ def near(name, old, new, test):
 
 def algorand(name, old, new, test):
     return family("algorand", name, G, old, new, test)
+
+
+def cosmos(name, old, new, test):
+    return family("cosmos", name, C, old, new, test)
 
 
 MUTANTS = [
@@ -158,6 +168,33 @@ MUTANTS = [
     algorand("algorand-any-error-of-the-lane-is-its-balance", ".find(named).filter(|_| short)", ".find(named)", POOL),
     algorand("algorand-waits-for-the-cost-alone", "Cause::Balance(spent.saturating_add(min.into()))", "Cause::Balance(spent)", POOL),
     near("near-expired-a-block-early", "Ok(at > height.saturating_add(limit))", "Ok(at >= height.saturating_add(limit))", BLOCK),
+    cosmos("cosmos-every-listed-failure-is-an-end", "        Ok(match used {", "        Ok(match used.or(Ok::<(), Cause>(())) {", LOST),
+    cosmos("cosmos-short-fee-is-the-chains", "            Some(fee) => Cause::Balance(fee),", "            Some(_) => Cause::Chain,", LISTED),
+    cosmos("cosmos-every-unused-failure-is-the-balance", "fee.filter(|_| own.iter().any(|r| too_poor(r)))", "fee", LISTED),
+    cosmos("cosmos-short-by-the-code-alone", "    Ok(if after <= mine.1 {", "    Ok(if after <= mine.1 || own.iter().any(|r| too_poor(r)) {", LISTED),
+    cosmos("cosmos-short-of-any-codespace", 'r["codespace"] == "sdk" && r["code"] == 5', 'r["code"] == 5', LISTED),
+    cosmos("cosmos-events-not-read", "_ if results_of(b, r, &want).into_iter().any(passed_handler) => Ok(()),", "_ if false => Ok(()),", LISTED),
+    cosmos("cosmos-one-event-is-enough", 'named("fee") && named("acc_seq")', 'named("fee")', LISTED),
+    cosmos("cosmos-events-over-the-heights", "            (Ok(before), Ok(after)) => used_sequence(b, r, tx_id, (before, after))?,\n            _ if results_of", "            (Ok(before), Ok(after)) if !results_of(b, r, &want).into_iter().any(passed_handler) => used_sequence(b, r, tx_id, (before, after))?,\n            _ if results_of", LISTED),
+    cosmos("cosmos-balance-not-read", "        let amount = pb_bytes(&a, 1).and_then(coin_amount);", "        let amount = pb_bytes(&a, 1).and_then(coin_amount).map(|_| 0);", COSMOS_BALANCE),
+    cosmos("cosmos-code-of-any-codespace", 'r["codespace"] == "sdk" && r["code"] == 32', 'r["code"] == 32', LISTED),
+    cosmos("cosmos-standing-sequence-is-used", "if after <= mine.1 {", "if after < mine.1 {", LISTED),
+    cosmos("cosmos-passed-below-is-used", "} else if before > mine.1 || lost", "} else if lost", LISTED),
+    cosmos("cosmos-lost-is-used", "before > mine.1 || lost ||", "before > mine.1 ||", LISTED),
+    cosmos("cosmos-beside-another-is-used", "|| !others.iter().all(|r| wrong_sequence(r))", "", LISTED),
+    cosmos("cosmos-any-other-took-it", "|| !others.iter().all(|r| wrong_sequence(r))", "|| !others.is_empty()", LISTED),
+    cosmos("cosmos-any-key-at-its-sequence", "match signer_of(b) == Some(mine) {", "match signer_of(b).map(|s| s.1) == Some(mine.1) {", LISTED),
+    cosmos("cosmos-pruned-state-is-no-reading", "                let head = self.head_at().await?.0;\n                let n =", "                let head = height;\n                let n =", LISTED),
+    cosmos("cosmos-first-of-two-in-a-block", '.min_by_key(|r| r["code"].as_u64().unwrap_or(0))?;', '.max_by_key(|r| r["code"].as_u64().unwrap_or(0))?;', AGAIN),
+    cosmos("cosmos-unknown-before-the-last-block", "None if head.height > from + 50 => TxStatus::Pending,", "None if head.height > from + 5_000 => TxStatus::Pending,", AGAIN),
+    cosmos("cosmos-looks-at-the-listing-again", "                self.seen_to(tx_id, height + 1);\n            }\n            Ok(match listed", "                self.seen_to(tx_id, height);\n            }\n            Ok(match listed", AGAIN),
+    cosmos("cosmos-mark-below-the-failure", "        let (at, _) = self.head_at().await?;\n        if at < height {\n            bail!(\"read at block {at}, below {height}\");\n        }\n        Ok(Some(", "        let (at, _) = self.head_at().await?;\n        Ok(Some(", FROM),
+    cosmos("cosmos-sequence-below-the-failure", "        if at < height {\n            bail!(\"read at block {at}, below {height}\");\n        }\n        let key =", "        let key =", FROM),
+    cosmos("cosmos-standing-sequence-is-over", "Ok(next > nonce && (marked", "Ok(next >= nonce && (marked", FROM),
+    cosmos("cosmos-markless-by-its-sequence", "(marked || seen.is_some_and(|s| s.1 && s.0 > at))", "(marked || seen.is_none_or(|_| true))", FROM),
+    cosmos("cosmos-markless-with-lost-blocks", "seen.is_some_and(|s| s.1 && s.0 > at)", "seen.is_some_and(|s| s.0 > at)", FROM),
+    cosmos("cosmos-markless-before-the-last-block", "s.1 && s.0 > at", "s.1", FROM),
+    cosmos("cosmos-markless-never-built-again", "(marked || seen.is_some_and(|s| s.1 && s.0 > at))", "marked", LOST),
 ]
 
 # one task by this name: the CI sweep cuts it into shards
