@@ -15,10 +15,11 @@ use alloy::sol_types::SolValue;
 use anyhow::Result;
 use tracing::{info, warn};
 
+use crate::adapter::NoReading;
 use crate::breaker::Breaker;
 use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
-use crate::external_pull::{ExternalPull, InflightJob, Job, Report};
+use crate::external_pull::{ExternalPull, InflightJob, Job, Report, Sent as SentBefore};
 use crate::guard::{self, Guard, Refusal};
 use crate::metatx::{Mtx, UaMtx};
 use crate::nonce::{bump, plan, replaceable, Inflight};
@@ -712,6 +713,8 @@ pub struct Submitter {
     /// Fable recheck 4 R4-1: [`Chain::failover_answers`] when the job in hand started ([`Submitter::submit`]); [`Submitter::fail`]
     /// requeues when it moved.
     failover_mark: u64,
+    /// The job last claimed and what its row says of an earlier send.
+    claimed: Option<(i64, SentBefore)>,
     /// T21 L63b: the node store and this lane's label in it, the journal of the lane's own jobs ([`OWN_NAMESPACE`]); `None`: none.
     journal: Option<(Store, String)>,
     /// NODE-JOB-0029: [`guard::rpc_cap`] refusals in a row per cache part (its call key), bounded by [`PART_CAP_WAITS`].
@@ -807,6 +810,7 @@ impl Submitter {
             tripped: None,
             guard,
             failover_mark: 0,
+            claimed: None,
             journal,
             cap_waits: HashMap::new(),
             tree_orphans: Default::default(),
@@ -2207,6 +2211,7 @@ impl Submitter {
                 self.retry.push_back((w, guard));
                 return false;
             }
+            self.claimed = None;
         }
         // T21 L63b: the lane's own job journals its row first; no row, no send (its register sends it again)
         let own = match own {
@@ -2500,7 +2505,12 @@ impl Submitter {
     /// A refused simulation, classified by [`guard::revert_verdict`] (the one classifier of every EVM runner, Fable E N-1):
     /// done on chain (`consumed`), back in the queue by name, or `dead`.
     async fn refused(&self, w: &Work, reason: String) {
-        match guard::revert_verdict(&self.chain, w, reason).await {
+        let sent = match &self.claimed {
+            Some((id, sent)) if Some(*id) == w.job_id => sent.clone(),
+            // signed since its claim, or found at a restart
+            _ => SentBefore::Yes(vec![]),
+        };
+        match guard::revert_verdict(&self.chain, w, reason, &sent).await {
             guard::Verdict::Consumed(None) => self.report_consumed(w).await,
             guard::Verdict::Consumed(Some(label)) => {
                 if let Some(id) = w.job_id {
@@ -2704,15 +2714,17 @@ impl Submitter {
                 // sent before it (review M-12): the subject's nonce says which
                 let seen = s.orphan.and_then(|id| self.orphan_works.get(&id).cloned());
                 let read = s.work.clone().or(seen).filter(|w| w.meta.is_some());
-                let spent = match &read {
-                    Some(w) => match self.consumed(w).await {
-                        Ok(c) => c,
+                let (read, spent) = match read {
+                    Some(w) => match self.consumed(&w).await {
+                        Ok(c) => (Some(w), c),
+                        // the contract answers none of it, now or later
+                        Err(e) if e.is::<NoReading>() => (None, false),
                         Err(e) => {
                             warn!(nonce = n, "nonce used, mtxNonce unreadable; retry: {e:#}");
                             continue;
                         }
                     },
-                    None => false,
+                    None => (None, false),
                 };
                 let s = self.inflight.remove(&n).expect("present");
                 let unheld = "nonce used by a transaction this lane does not hold";
@@ -2750,6 +2762,7 @@ impl Submitter {
             }
             if let Some(w) = s.work.clone().filter(|w| w.meta.is_some()) {
                 match self.consumed(&w).await {
+                    Err(e) if e.is::<NoReading>() => {}
                     Err(e) => {
                         warn!(nonce = n, "mtxNonce: {e:#}; no bump this round");
                         continue;
@@ -2931,6 +2944,7 @@ impl Submitter {
         let consumed = match work.as_ref().or(seen.as_ref()) {
             Some(w) if unlanded => match self.consumed(w).await {
                 Ok(c) => c,
+                Err(e) if e.is::<NoReading>() => false,
                 Err(e) => {
                     warn!(
                         nonce = n,
@@ -3100,6 +3114,7 @@ impl Submitter {
             Err(e) => return warn!("expired rows: {e:#}"),
         };
         for (id, job) in rows {
+            let sent = job.as_ref().map_or(SentBefore::No, SentBefore::row);
             let work = job.and_then(|j| self.guard.work(&j, self.cfg.fee_recipient));
             let mut w = match work {
                 Ok(w) => w,
@@ -3119,7 +3134,7 @@ impl Submitter {
                 continue;
             }
             self.failover_mark = self.chain.failover_answers();
-            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into()).await;
+            let v = guard::revert_verdict(&self.chain, &w, guard::EXPIRED.into(), &sent).await;
             let behind = self.chain.failover_answers() != self.failover_mark;
             match v {
                 // unread: no write, the step and the lease pass it until then
@@ -3213,13 +3228,17 @@ impl Submitter {
                 }
             }
             match self.guard.work(&job, self.cfg.fee_recipient) {
-                Ok(w) => self.submit(w).await,
+                Ok(w) => {
+                    self.claimed = Some((job.id, SentBefore::row(&job)));
+                    self.submit(w).await
+                }
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
-                    let (state, why) = match crate::adapter::unread_claim(&job, &why) {
-                        Some(e) => ("consumed", e),
-                        None => ("dead", why),
-                    };
+                    let (state, why) =
+                        match crate::adapter::unread_claim(&SentBefore::row(&job), &why) {
+                            Some(e) => ("consumed", e),
+                            None => ("dead", why),
+                        };
                     let _ = self.report(job.id, state, None, None, Some(why)).await;
                 }
             }
@@ -3249,6 +3268,11 @@ pub(crate) mod tests {
     use super::*;
     use crate::abi::{IToken, MetaTransfer, UAMetaTransfer};
     use crate::adapter::tests::{fake_external_pull, Fake, Shared};
+
+    /// Of a job never sent: whether it was changes only what a contract that answers no reading of its nonce ends in.
+    async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> guard::Verdict {
+        guard::revert_verdict(chain, w, reason, &SentBefore::No).await
+    }
 
     /// Proposed NODE-JOB-0025: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
     /// any other meta-transaction is ours only from this lane.
@@ -3289,6 +3313,8 @@ pub(crate) mod tests {
         /// `mtxNonce(bytes32, batch)`, the token's one view on ids (ua-mtx-merge): `None` ⇒ lỗi RPC. The address view
         /// `mtxNonce(address, batch)` is `SmartKeyAccount`'s: a token answers it with a revert here.
         mtx_nonce: Option<u64>,
+        /// The contract has no `mtxNonce`.
+        no_nonce: bool,
         /// The own timestamp of the head (block 0x10), as an expiry read sees it (NODE-LANE-0009); `None`: [`now`].
         head_time: Option<u64>,
         /// A state read by block hash is refused (EIP-1898 not served).
@@ -4023,6 +4049,8 @@ pub(crate) mod tests {
                         Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
                     } else if sel == crate::abi::IUALedger::registryCall::SELECTOR {
                         Ok(word(U256::from(if e.ua_off { 0 } else { 0x5ca0_0001u64 })))
+                    } else if e.no_nonce && sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR {
+                        Err(err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR {
                         e.mtx_nonce.map(|n| word(U256::from(n))).ok_or_else(|| err(-32000, "upstream timeout", None))
                     } else if sel == IToken::mtxNonceCall::SELECTOR {
@@ -5107,7 +5135,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn supply_cap_and_grant_window_verdicts() {
         use crate::abi::{decode_revert, IGovernance as G, ISupplyCaps as C};
-        use crate::guard::{revert_verdict, Verdict};
+        use crate::guard::Verdict;
         use crate::typed::testkit::{op_of, vectors};
         use alloy::sol_types::SolError;
         let (url, _) = fake_evm(Evm {
@@ -5340,7 +5368,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn kem_refusals_keep_their_class() {
         use crate::abi::{decode_revert, IUARegistry as R};
-        use crate::guard::{revert_verdict, Verdict, PAYMENT_WRITE_REFUSED};
+        use crate::guard::{Verdict, PAYMENT_WRITE_REFUSED};
         use crate::typed::testkit::{op_of, vectors};
         use alloy::sol_types::{SolCall, SolError};
         let (url, _) = fake_evm(Evm {
@@ -5396,7 +5424,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn auditor_verdicts() {
         use crate::abi::{decode_revert, IAuditorSetter as A};
-        use crate::guard::{revert_verdict, Verdict};
+        use crate::guard::Verdict;
         use crate::typed::testkit::{op_of, vectors};
         use alloy::sol_types::SolError;
         let (url, _) = fake_evm(Evm {
@@ -5467,7 +5495,7 @@ pub(crate) mod tests {
     /// first, an unread one waits. The holder's own setter keeps `dead` by name.
     async fn auditor_payment_verdicts(kind: &'static str) {
         use crate::abi::{decode_revert, IAuditorSetter as A};
-        use crate::guard::{revert_verdict, Verdict};
+        use crate::guard::Verdict;
         use crate::typed::testkit::{op_of, vectors};
         use alloy::sol_types::SolError;
         let ua = B256::repeat_byte(0xa7);
@@ -5711,7 +5739,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn payment_rows_refusals_wait_queued() {
         use crate::abi::IUARegistry as R;
-        use crate::guard::{revert_verdict, Verdict};
+        use crate::guard::Verdict;
         use alloy::sol_types::SolError;
         let reg = Address::repeat_byte(0x5e);
         let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
@@ -6731,7 +6759,7 @@ pub(crate) mod tests {
 
     /// A named op job for calldata as the old `call` job carried it: a plain row's fields, a relay fee with a named inner call,
     /// an entry with no row as itself.
-    fn call_job(id: i64, target: Address, data: Vec<u8>) -> Value {
+    pub(crate) fn call_job(id: i64, target: Address, data: Vec<u8>) -> Value {
         let until = (now() + 300).to_string();
         let sel: [u8; 4] = data[..4].try_into().unwrap();
         if sel == crate::abi::IRelayFeeRouter::relayCall::SELECTOR {
@@ -14306,6 +14334,87 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
+    }
+
+    /// Row N3, submit-lanes.md#expiry-hold: a contract that has no `mtxNonce` answers no reading of it, before and past the deadline: never
+    /// sent, the refusal stands; sent, or perhaps sent, unknown. Neither is held or queued. Control: an RPC that does not answer.
+    #[tokio::test]
+    async fn a_contract_without_a_nonce_holds_no_job() {
+        for (past, refusal) in [(false, ""), (true, guard::EXPIRED)] {
+            for (undeclared, sent, no_nonce, state, why) in [
+                (false, None, true, "dead", refusal),
+                (true, None, true, "consumed", "unknown: not known whether"),
+                (false, Some(true), true, "consumed", "unknown: "),
+                (false, None, false, "queued", ""),
+            ] {
+                let (url, _) = fake_evm(Evm {
+                    no_nonce,
+                    sim: Some("revert"),
+                    no_pinned_reads: !no_nonce,
+                    ..Default::default()
+                })
+                .await;
+                let mut j = job(7);
+                if past {
+                    j["m"]["validUntil"] = json!((now() - 60).to_string());
+                    j.as_object_mut().unwrap().remove("digest");
+                }
+                if let Some(sent) = sent {
+                    j["sent"] = json!(sent);
+                }
+                let (pull, o) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    jobs: vec![j],
+                    undeclared,
+                    ..Default::default()
+                })
+                .await;
+                let mut s = lane(&url, pull, 1, InflightSet::default()).await;
+                s.poll_outbox().await;
+                let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                let e = r["error"].as_str().unwrap_or_default();
+                let of = format!("{past} {undeclared} {sent:?} {no_nonce}: {e}");
+                assert_eq!(states(&o), [state], "{of}");
+                assert!(e.starts_with(why), "{of}");
+            }
+        }
+    }
+
+    /// Row N1 on the EVM lane, which has the rule already: a fill (`mtxSettle`: the orders sign no nonce) whose nonce a transaction the
+    /// lane does not hold used is `consumed` with its hash: one transaction is sent for it.
+    #[tokio::test]
+    async fn an_evm_fill_is_sent_once() {
+        let dex = Address::repeat_byte(0xd0);
+        let settle = call_job(7, dex, settle_calldata());
+        let (url, rpc) = fake_evm(Evm {
+            domain: crate::typed::domain_name("dex"),
+            ..Default::default()
+        })
+        .await;
+        let (pull, o) = fake_external_pull(Fake {
+            tokens: toks(),
+            jobs: vec![settle],
+            ..Default::default()
+        })
+        .await;
+        let tweak = |c: &mut ChainCfg| c.dex = Some(dex);
+        let s = lane_cfg(&url, pull, 1, InflightSet::default(), tweak).await;
+        let mut s = s.unwrap();
+        s.poll_outbox().await;
+        rpc.lock().unwrap().count = 1;
+        for _ in 0..3 {
+            s.track().await;
+            s.poll_outbox().await;
+        }
+        assert_eq!(states(&o), ["signed", "broadcast", "consumed"]);
+        let sent = rpc.lock().unwrap().sent.clone();
+        assert_eq!(sent.len(), 1);
+        let end = o.lock().unwrap().reports.last().cloned().unwrap();
+        let e = end["error"].as_str().unwrap();
+        assert!(
+            e.starts_with("unknown: ") && e.contains(&format!("{:#x}", sent[0].0)),
+            "{e}"
+        );
     }
 
     /// NODE-LANE-0009 class 3, a direct public-wraps job: its bytes sign no deadline, so past its own `validUntil` it is `dead` as

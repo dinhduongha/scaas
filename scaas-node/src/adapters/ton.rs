@@ -1721,21 +1721,26 @@ impl Api {
     }
 }
 
+/// A number of an answered stack; an answer that is none is no reading ([`NoReading`]).
 pub fn stack_num(v: &Value) -> Result<u128> {
-    let s = v
-        .get("value")
-        .and_then(Value::as_str)
-        .ok_or_else(|| anyhow!("stack entry without value"))?;
-    let neg = s.starts_with('-');
-    let t = s.trim_start_matches('-');
-    let n = match t.strip_prefix("0x") {
-        Some(h) => u128::from_str_radix(h, 16)?,
-        None => t.parse()?,
+    let read = || {
+        let s = v.get("value")?.as_str()?;
+        let t = s.trim_start_matches('-');
+        let n = match t.strip_prefix("0x") {
+            Some(h) => u128::from_str_radix(h, 16).ok()?,
+            None => t.parse().ok()?,
+        };
+        (n == 0 || !s.starts_with('-')).then_some(n)
     };
-    if neg && n != 0 {
-        bail!("negative stack number");
+    read().ok_or_else(|| NoReading::new(format!("no number: {v}")).into())
+}
+
+/// What a getter's failure means for the job: an answer without a reading refuses it, no answer is asked again.
+fn getter_error(e: anyhow::Error) -> SimError {
+    match e.is::<NoReading>() {
+        true => SimError::Revert(format!("{e:#}")),
+        false => SimError::Transport(format!("{e:#}")),
     }
-    Ok(n)
 }
 
 pub fn stack_cell(v: &Value) -> Result<Arc<Cell>> {
@@ -2030,7 +2035,6 @@ impl TonAdapter {
         auth: &Auth,
     ) -> std::result::Result<u64, SimError> {
         let revert = |e: anyhow::Error| SimError::Revert(format!("{e:#}"));
-        let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
         let next = self
             .api
             .run_get(
@@ -2039,12 +2043,12 @@ impl TonAdapter {
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let next = next
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0) as u64;
         if next != m.nonce && !(m.op == 4 && next == m.nonce + 1) {
             return Err(SimError::Revert(format!(
@@ -2063,7 +2067,7 @@ impl TonAdapter {
                 .api
                 .run_get(contract, "get_owner_pubkey", vec![])
                 .await
-                .map_err(transport)?;
+                .map_err(getter_error)?;
             let bound = bound
                 .first()
                 .and_then(|v| v.get("value"))
@@ -2216,12 +2220,12 @@ impl TonAdapter {
             .api
             .run_get(&rc.target, "get_state", vec![])
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let field = |i: usize| {
             st.get(i)
                 .and_then(|v| v.get("value"))
                 .and_then(Value::as_str)
-                .ok_or_else(|| SimError::Transport(format!("get_state: no field {i}")))
+                .ok_or_else(|| SimError::Revert(format!("get_state: no field {i}")))
         };
         if !matches!(field(0)?, "0" | "0x0") {
             return Err(refuse("the Mandate is already revoked: the revoke would change nothing (a no-op is not relayed)"));
@@ -2234,12 +2238,12 @@ impl TonAdapter {
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let next = next
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0);
         if next != m.nonce as u128 {
             return Err(refuse(&format!(
@@ -2305,12 +2309,12 @@ impl TonAdapter {
             .api
             .run_get(&m.contract, "get_wallet_data", vec![])
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let balance = data
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0);
         if balance < m.amount {
             return Err(SimError::Revert(format!(
@@ -6187,6 +6191,40 @@ mod tests {
                 "{e}"
             );
         }
+    }
+
+    /// Row N4: a contract that answers no reading of its lane (no such getter, or a stack that holds no number) refuses the job, which
+    /// ends on its first claim by what was sent: the lane goes on. Control: an indexer that does not answer puts it back as `rpc:`.
+    #[tokio::test]
+    async fn a_contract_without_a_lane_nonce_ends_the_job() {
+        let word = json!({"exit_code": 0, "stack": [{"type": "num", "value": "none"}]});
+        for (nonce, what) in [
+            (json!({"exit_code": 11, "stack": []}), "exit code 11"),
+            (word, "no number"),
+        ] {
+            for (undeclared, sent, state) in [
+                (false, None, "dead"),
+                (true, None, "consumed"),
+                (false, Some(true), "consumed"),
+            ] {
+                let mut f = lane_at(0);
+                f.getters.insert("get_lane_nonce".into(), nonce.clone());
+                let (url, f) = fake_api_shared(f).await;
+                let mut job = pay_until(crate::submit::now() + 3_600);
+                if let Some(sent) = sent {
+                    job["sent"] = json!(sent);
+                }
+                let a = adapter(&url);
+                let (states, e) = crate::adapter::tests::claimed(&a, job, undeclared).await;
+                assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
+                assert!(e.contains(what), "{undeclared} {sent:?}: {e}");
+                assert!(f.lock().unwrap().posted.is_empty());
+            }
+        }
+        let job = pay_until(crate::submit::now() + 3_600);
+        let (states, e) = crate::adapter::tests::claimed(&adapter(DOWN), job, false).await;
+        assert_eq!(states, ["queued"], "{e}");
+        assert!(e.starts_with("rpc: "), "{e}");
     }
 
     /// job-api.md#unreadable-in-flight: another release's cell, a digest that is not the payload's, a deadline past `LANE_TTL`, another

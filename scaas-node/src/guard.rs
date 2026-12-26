@@ -30,8 +30,10 @@ use crate::abi::{
     IModuleGroup, IMtxIds, IOpenFactory, IPqzToken, IRelayFeeRouter, ISCaaSDex, IToken, IUAKindOf,
     IUALedger, IUARegistry, IERC165,
 };
+use crate::adapter::NoReading;
 use crate::chain::{BlockGas, Chain, SimError};
 use crate::config::ChainCfg;
+use crate::external_pull::Sent;
 use crate::metatx::{Mtx, UaMtx};
 use crate::submit::Work;
 use crate::typed::{self, Bound};
@@ -419,6 +421,9 @@ pub const UNREAD_WAIT: u64 = 60;
 /// deadline, [`NOT_PAST_WAIT`] at least and [`UNREAD_WAIT`] at most.
 pub const EXPIRY_NOT_PAST: &str = "EXPIRY_NOT_PAST";
 pub const NOT_PAST_WAIT: u64 = 10;
+/// A transaction of a claimed job sent before waits in the network: nothing is built, the job is looked at again after
+/// [`NOT_PAST_WAIT`] seconds, no attempt counted.
+pub const SEND_PENDING: &str = "SEND_PENDING";
 /// A lane whose journal holds as many unresolved transactions as it may (Sui, NET-SUI-0010) signs no more: the job goes back to
 /// `queued`, no attempt counted, and the lane waits.
 pub const LANE_JOURNAL_FULL: &str = "LANE_JOURNAL_FULL";
@@ -448,8 +453,20 @@ pub const EXPIRED: &str = "expired before submit";
 /// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`. A job past its
 /// own `validUntil` ends on one consumption read: "expired" when that block is past the deadline its bytes sign, else
 /// `SEND_WINDOW_CLOSED` (NODE-LANE-0009, submit-lanes.md#expiry-read).
-pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
+///
+/// A contract that answers no reading of the nonce ([`NoReading`]) answers none later: the refusal stands for a job never sent, one
+/// that was, or may have been (`sent`), is `consumed` as unknown.
+pub(crate) async fn revert_verdict(
+    chain: &Chain,
+    w: &Work,
+    reason: String,
+    sent: &Sent,
+) -> Verdict {
     use crate::abi::PqzRefusal;
+    let unanswered = |e: anyhow::Error| match (format!("{reason}; {e:#}"), sent) {
+        (why, Sent::No) => Verdict::Dead(why),
+        (why, _) => Verdict::Consumed(Some(sent.unknown(&why))),
+    };
     // over by the runner's own clock (the job's own `validUntil`), or by the contract, which names the deadline
     let closed = [EXPIRED, crate::adapter::EXPIRED].contains(&reason.as_str());
     let named = crate::abi::gov_word(&reason, "MetaTxExpired", "validUntil").map(Bound::Time);
@@ -464,6 +481,7 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
             }
             // a spent nonce is final at any block, also on a node that refuses the pinned read
             Err(_) if matches!(consumed(chain, w).await, Ok(true)) => Verdict::Consumed(None),
+            Err(e) if e.is::<NoReading>() => unanswered(e),
             Err(e) => Verdict::Hold(
                 format!("{EXPIRY_UNREAD}: {reason}: {e:#}"),
                 crate::submit::now() + UNREAD_WAIT,
@@ -519,6 +537,7 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     match consumed(chain, w).await {
         Ok(true) => return Verdict::Consumed(None),
         Ok(false) => {}
+        Err(e) if e.is::<NoReading>() => return unanswered(e),
         Err(e) => return Verdict::Requeue(format!("mtxNonce: {e:#}")),
     }
     // round 3s (spec 2026-11-10-token-lists.md §9, Fable P3-8): the job's own subject off the allow list or on the deny list:
