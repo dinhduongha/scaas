@@ -611,7 +611,9 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   base units. Without the landed call the terms are not read and nothing matches.
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
   same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
-  the registry's, the token's own, or the scoped handle where it keeps sealed openings; a debit's record names the key version. The
+  the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own
+  key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
+  the acceptance yet. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.

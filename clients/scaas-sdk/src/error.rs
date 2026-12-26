@@ -117,7 +117,8 @@ own_codes! {
     /// A `SmartKeyAccount` entry's signer that is not a key of the account (owner 2026-11-19, P2).
     SignerNotAccountKey,
     /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
-    /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
+    /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19). A taxed payment, and the list of those made, answers
+    /// it too for a token with its own key and no opening: no call takes the holder's acceptance of that key yet.
     PqzOpeningUnsupported,
     /// An `msig` slot (or an inner leaf) that is not both enabled and accepted: it cannot sign (spec §15; M2, owner 2026-11-19).
     MsigSlotInactive,

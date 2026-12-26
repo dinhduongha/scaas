@@ -600,7 +600,7 @@ async fn tax_sent_walks_the_counter() {
             ..PLAIN
         },
     ];
-    for class in [Registry, Own, Opening, SharedOpening] {
+    for class in [Registry, Opening, SharedOpening] {
         let w = token(class, 67).await;
         let c = &w.nodes[0];
         let want = forms.map(|f| land(c, class, &f, &built(class, &f)));
@@ -620,10 +620,34 @@ async fn tax_sent_walks_the_counter() {
     }
 }
 
+/// A token with its own key and no opening: the SDK never accepts that key's exposure for the holder. The call is refused by
+/// name with no word of the holder asked, though a payment the key made is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn tax_sent_own_key_token_refused() {
+    let w = token(Own, 3).await;
+    let c = &w.nodes[0];
+    land(c, Own, &PLAIN, &built(Own, &PLAIN));
+    let words = |all: Vec<(String, Value)>| -> Vec<String> {
+        let of = |(method, p): (String, Value)| {
+            let ours = method == "eth_getStorageAt" && p[0] == TOKEN;
+            ours.then(|| p[1].as_str().unwrap().to_owned())
+        };
+        all.into_iter().filter_map(of).collect()
+    };
+    asked(c);
+    assert_eq!(code(sent(&w, 0).await), "PqzOpeningUnsupported");
+    assert_eq!(words(asked(c)), [hx(&at(2, &[])), hx(&root())]);
+    // the control: as a token of the registry's key it is walked, and the debit is not that key's
+    put(c, TOKEN, &root(), &modes(Registry));
+    let got = sent(&w, 0).await.unwrap();
+    assert_eq!((got.payments.len(), &got.refused[..]), (0, &[1][..]));
+    assert!(words(asked(c)).contains(&hx(&at(12, &[ua(BUYER)]))));
+}
+
 /// The buyer's key moved on after its first payment: each is read under the version its debit record names.
 #[tokio::test(flavor = "multi_thread")]
 async fn tax_sent_after_key_rotation() {
-    for class in [Registry, Own, Opening] {
+    for class in [Registry, Opening] {
         let w = token(class, 3).await;
         let made = [(1, 0), (2, 1)].map(|(n, version)| {
             let f = Form {

@@ -243,6 +243,7 @@ def psent(name):
     return sdk("--test confidential_tax_sent", f"tax_sent_{name}")
 
 
+_REFUSED = "(1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),"
 PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
 _NONE = "        if record.iter().all(|(_, w)| *w == [0; 32]) {\n            continue;"
 _OTHER = "        let Some(record) = t.record(ptr).await? else {\n            continue;"
@@ -353,9 +354,43 @@ TASKS["SENT"] = [
     ),
     (
         "pqz-an-own-key-tokens-debit-to-the-registry-key",
-        [(PSENT, "(1, 1, 0) => Ok(Class::Token),", "(1, 1, 0) => Ok(Class::Registry),")],
-        psent("walks_the_counter"),
-        "Own",
+        [(PSENT, _REFUSED, "(1, 1, 0) => Ok(Class::Registry),")],
+        psent("own_key_token_refused"),
+        "PqzOpeningUnsupported",
+    ),
+    (
+        "pqz-the-sdk-accepts-the-exposure-itself",
+        [
+            (PSENT, _REFUSED, "(1, 1, 0) => Ok(Class::Token),"),
+            (PSENT, "    Registry,\n    /// with", "    Registry,\n    Token,\n    /// with"),
+            (PSENT, "    Registry(PqzKey),", "    Registry(PqzKey),\n    Token(scaas_ua::facade::pqz::PqzTokenKey),"),
+            (
+                PSENT,
+                "            Class::Opening { own } => Key::Opening(",
+                """            Class::Token => Key::Token(w.pqz_token_key_without_opening(
+                account,
+                index,
+                &self.chain_uid,
+                &self.token,
+                version,
+                scaas_ua::facade::pqz::AcceptTokenKeyExposure,
+            )?),
+            Class::Opening { own } => Key::Opening(""",
+            ),
+            (
+                PSENT,
+                "            Key::Registry(k) => k.read_sent_tax(at),",
+                "            Key::Registry(k) => k.read_sent_tax(at),\n            Key::Token(k) => k.read_sent_tax(at),",
+            ),
+        ],
+        psent("own_key_token_refused"),
+        "PqzOpeningUnsupported",
+    ),
+    (
+        "pqz-the-holders-counter-before-the-refusal",
+        [(PSENT, " && class_of(&slot0).is_ok()", "")],
+        psent("own_key_token_refused"),
+        "left",
     ),
     (
         "pqz-the-key-class-out-of-the-blob",
@@ -373,7 +408,7 @@ TASKS["SENT"] = [
             ),
         ],
         psent("walks_the_counter"),
-        "Own",
+        "SharedOpening",
     ),
     (
         "pqz-one-version-reads-all",

@@ -5,7 +5,9 @@
 //!
 //! Every word is read at one final block, as storage words and code, and chosen by public words; a key is used after the last
 //! request, whatever then opens or does not (ARCH-POS-0013). The token's own words say which of the holder's keys that is: the
-//! registry's, the token's own, or the scoped handle of a token with the sealed opening; never a blob. UNAUDITED.
+//! registry's, or the scoped handle of a token with the sealed opening; never a blob. A token with its own key and no opening is
+//! refused before a word of the holder is asked: its key exists only once the holder accepts what the token's verifier can learn
+//! of it, and no call of this SDK takes that acceptance yet. UNAUDITED.
 use super::pqz::{field, holder_ua, key_maps, low_addr, ns, set_ids, PQZ_KINDS};
 use super::pqz_tax::w32;
 use super::words::{
@@ -21,8 +23,7 @@ use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::pqz::{
-    AcceptTokenKeyExposure, FeeBlob, MainBlob, PqzKey, PqzTokenKey, ReferenceKeys, SentAt, SentTax,
-    TaxedBlob, PQZL_SPLIT_ID,
+    FeeBlob, MainBlob, PqzKey, ReferenceKeys, SentAt, SentTax, TaxedBlob, PQZL_SPLIT_ID,
 };
 use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
@@ -279,24 +280,25 @@ async fn fetch(
     let code = code_within(pool, at, token, CODE_MAX).await?;
     let psid = word(pool, at, token, &ns("psid")).await?;
     let slot0 = word(pool, at, token, &ns("disclosureMode")).await?;
-    let counter = word(pool, at, token, &map_slot(ua, &ns("sendCounter[U]"))).await?;
-    let last = field(&counter, "sendCounter[U]");
     let registry = scaas_ua::factory::clone_env(&code).map(|(_, e)| Address::from(e.registry));
     let mut raw = Raw {
         rec,
         code,
         psid,
         slot0,
-        last,
+        last: from,
         next: from,
         sent: vec![],
         number: at.number,
         hash: at.hash.0,
     };
-    // not a clone of the factory's, or of another set: refused by the caller
-    let Some(registry) = registry.filter(|_| of_set(&psid)) else {
+    // not a clone of the factory's, of another set, or of a key class this call does not read: refused by the caller, no word of
+    // the holder asked
+    let Some(registry) = registry.filter(|_| of_set(&psid) && class_of(&slot0).is_ok()) else {
         return Ok(raw);
     };
+    let counter = word(pool, at, token, &map_slot(ua, &ns("sendCounter[U]"))).await?;
+    raw.last = field(&counter, "sendCounter[U]");
     let t = Place {
         pool,
         at,
@@ -305,7 +307,7 @@ async fn fetch(
         registry,
     };
     let mut seen = BTreeMap::new();
-    for counter in (from..last).take(SENT_MAX) {
+    for counter in (from..raw.last).take(SENT_MAX) {
         raw.next = counter + 1;
         let entry_ref = entry_ref(chain_id, uid, &token, ua, counter);
         let ptr = low_addr(&t.word(&map_slot(&entry_ref, &ns("entryPtr[V]"))).await?, 0);
@@ -357,18 +359,18 @@ fn of_set(psid: &W) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Class {
     Registry,
-    Token,
     /// with the sealed opening: in the token's own scope, or in the shared one
     Opening {
         own: bool,
     },
 }
 
+/// `PqzOpeningUnsupported`: the token's own key without the opening, as the payment refuses it.
 fn class_of(slot0: &W) -> Result<Class, SdkError> {
     let on = |k: &str| field(slot0, k);
     match (on("pqzVerifyMode"), on("pqzOwnKey"), on("pqzOpening")) {
         (0, 0, 0) => Ok(Class::Registry),
-        (1, 1, 0) => Ok(Class::Token),
+        (1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),
         (1, own, 1) => Ok(Class::Opening { own: own == 1 }),
         _ => Err(SdkError::TokenUncatalogued),
     }
@@ -388,7 +390,6 @@ struct Holder {
 
 enum Key {
     Registry(PqzKey),
-    Token(PqzTokenKey),
     Opening(Box<PqzKeyHandle>),
 }
 
@@ -398,16 +399,6 @@ impl Holder {
         let (w, account, index) = (&self.seed.wallet, self.account, self.index);
         Ok(match self.class {
             Class::Registry => Key::Registry(w.pqz_key_version(account, index, version)?),
-            // the exposure this accepts is of crafted credits: the reader below decrypts the holder's own debits alone, each
-            // once its `ownTag`, which only this key makes, holds
-            Class::Token => Key::Token(w.pqz_token_key_without_opening(
-                account,
-                index,
-                &self.chain_uid,
-                &self.token,
-                version,
-                AcceptTokenKeyExposure,
-            )?),
             Class::Opening { own } => Key::Opening(Box::new(w.pqz_scoped_key(&Scope {
                 account,
                 index,
@@ -503,7 +494,6 @@ impl Key {
     fn read(&self, at: &SentAt) -> Result<SentTax, Error> {
         match self {
             Key::Registry(k) => k.read_sent_tax(at),
-            Key::Token(k) => k.read_sent_tax(at),
             Key::Opening(k) => k.read_sent_tax(at).map_err(|e| match e {
                 // a record that is not of a token with the opening: this counter's words, no other's
                 Refused::NotThisHandle => Error::Argument,
@@ -564,6 +554,7 @@ async fn sent(sdk: &Sdk, r: &PqzTaxSentRequest) -> Result<PqzTaxSent, SdkError> 
     if !of_set(&raw.psid) {
         return Err(Error::PqzSetMismatch.into());
     }
+    let class = class_of(&raw.slot0)?;
     if r.from > raw.last {
         return Err(SdkError::Argument);
     }
@@ -575,7 +566,7 @@ async fn sent(sdk: &Sdk, r: &PqzTaxSentRequest) -> Result<PqzTaxSent, SdkError> 
         ua,
         chain_uid: uid,
         token,
-        class: class_of(&raw.slot0)?,
+        class,
     };
     let words: Vec<(u64, Sent)> = raw.sent.into_iter().map(|s| (s.counter, s)).collect();
     sdk.heavy(move || {
@@ -604,7 +595,8 @@ impl super::Confidential {
     /// debits passed over: the parties, the class, `payId`, the balance each left, the amounts where the token keeps its memo and
     /// the reference it carries. For a holder restored from its seed; a payment made from the pool is not here. Start the call
     /// after `next` on a clock of your own, not when this one returns: that moment tells a node how long the keys took.
-    /// `TokenUncatalogued`, `ChainProfileMismatch`, `PqzSetMismatch`; `Argument`: `from` past the holder's counter, or a signer
+    /// `TokenUncatalogued`, `ChainProfileMismatch`, `PqzSetMismatch`; `PqzOpeningUnsupported`: a token with its own key and no
+    /// opening, whose key only the holder's own acceptance makes; `Argument`: `from` past the holder's counter, or a signer
     /// that is no PQZ holder's UA key; the pool's codes.
     pub async fn pqz_tax_sent(&self, r: PqzTaxSentRequest) -> Result<PqzTaxSent, SdkError> {
         let sdk = self.sdk.clone();
