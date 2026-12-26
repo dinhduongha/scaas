@@ -156,8 +156,10 @@ def trace(a):
         def walk(c):
             if c.get("error") and r["status"] != 1:  # a transaction that failed: where, and with what
                 g = int(c.get("gasUsed", "0x0"), 16), int(c.get("gas", "0x0"), 16)
-                print(f"FAIL {r['tx']} {c.get('to')} {c.get('input', '')[:10]} gas {g[0]}/{g[1]} "
-                      f"{c['error']} {(c.get('output') or '')[:202]}")
+                print(
+                    f"FAIL {r['tx']} {c.get('to')} {c.get('input', '')[:10]} gas {g[0]}/{g[1]} "
+                    f"{c['error']} {(c.get('output') or '')[:202]}"
+                )
             if c.get("input", "0x")[2:10] and c.get("to"):
                 fr.append([c["to"].lower(), c["input"][2:10], c.get("type", ""), 0 if c.get("error") else 1])
             for k in c.get("calls", []):

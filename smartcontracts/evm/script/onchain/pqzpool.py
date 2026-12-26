@@ -409,7 +409,12 @@ def taxed_refusals(rows, r, build, st, proof):
     sv = rows.verdict(st, proof)
     off = t.lower() in P.OFF
     cd = P.TOK.cd(TAXED, P.val(ps[0], a), P.val(ps[1], dict(o, vTax=o["vNet"])), proof, sv)
-    neg(t, cd, ("PqzVerdictMismatch(uint8)", 3) if off else "ProofRejected()", f"row {r['k']} {TAXED}: another tax amount")
+    neg(
+        t,
+        cd,
+        ("PqzVerdictMismatch(uint8)", 3) if off else "ProofRejected()",
+        f"row {r['k']} {TAXED}: another tax amount",
+    )
     alice = rows.U["alice"].ua
     acct = ("TaxAccountMismatch(bytes32,bytes32)", bytes.fromhex(a["taxAccount"][2:]), alice)
     for what, ch, err in (
@@ -426,7 +431,9 @@ def taxed_record(rows, r):
     payee decrypt from their newest pending credit: the tax exactly 8 % of the net amount, the fee at least 1 %."""
     t, a, what = rows.t, r["args"], f"{rows.tk['variant']} row {r['k']} {TAXED}"
     blob, rec = P.TOK.view(t, "taxedEntry", bytes.fromhex(r["entryRef"][2:]))
-    same = {k: rec[k] for k in r["record"]} == {k: v if not isinstance(v, str) else v.lower() for k, v in r["record"].items()}
+    same = {k: rec[k] for k in r["record"]} == {
+        k: v if not isinstance(v, str) else v.lower() for k, v in r["record"].items()
+    }
     E.check(same, f"{what}: taxedEntry's record = the stage's")
     E.check(E.kc(E.code_bytes(blob)[1:]).hex() == r["mainBlobKeccak"][2:], f"{what}: the main blob = the stage's")
     fee_to = int(a["feePayee"], 16)
@@ -602,8 +609,9 @@ def tusd(sd):
     return P.ROLES["tusd"]
 
 
-def mk(pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False,
-       tax=""):
+def mk(
+    pq, sd, fac, aud, U_, tag, kind, cfg, amode, *, off=False, freeze=False, pause=False, fund=True, probe=False, tax=""
+):
     """A pool token of `kind` (4, 5, 12, 13) named `<tag>-k<kind>`: kinds 5 and 13 wrap the tUSD leg, 12 and 13 the
     issuer seat with FREEZE (bit 5) / PAUSE (bit 7) where asked; OFFCHAIN: the holders' scoped records; funded. `tax`: the
     name's suffix, by which the stage takes the form of the taxed step B; features 23 and 33 and the stage's terms."""

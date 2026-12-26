@@ -174,7 +174,8 @@ class Tax:
         o = fill(e["us"], e["vs"], e["v_f"], e["v_as"])
         stmt = stmt_of(o)
         E.check(
-            len(stmt) == K.tax_len(0, int(bool(fee_leg)), int(bool(aud))) and stmt[off:].startswith(st0[off : off + K.CT_BYTES]),
+            len(stmt) == K.tax_len(0, int(bool(fee_leg)), int(bool(aud)))
+            and stmt[off:].startswith(st0[off : off + K.CT_BYTES]),
             f"{self.name} op 16 statement: {len(stmt):,} B, M {len(legs)}, auditor {'on' if aud else 'off'}",
         )
         wit = (
@@ -243,8 +244,14 @@ class Tax:
         C.commit()
         ref = E.sent_ref(rc, tok, EVENT)
         w = self.num("taxedEntry(bytes32)", ["w"], ref, n=16)
-        blob, r = "0x" + w[0].to_bytes(20, "big").hex(), dict(
-            zip("part opening auditorOn feeLeg envelope0 envelope1 sealedRef taxClass epoch auditorUA other".split(), w[1:])
+        blob, r = (
+            "0x" + w[0].to_bytes(20, "big").hex(),
+            dict(
+                zip(
+                    "part opening auditorOn feeLeg envelope0 envelope1 sealedRef taxClass epoch auditorUA other".split(),
+                    w[1:],
+                )
+            ),
         )
         fl = bool(a["uFee"])
         E.check(
@@ -264,7 +271,10 @@ class Tax:
             + a["taxAccount"]
             + a["payId"]
         )
-        E.check(E.code_bytes(blob)[1:].startswith(want), f"{what}: the main blob holds the two legs as built ({len(want):,} B)")
+        E.check(
+            E.code_bytes(blob)[1:].startswith(want),
+            f"{what}: the main blob holds the two legs as built ({len(want):,} B)",
+        )
         if fl:
             other = "0x" + r["other"].to_bytes(20, "big").hex()
             f = self.num("taxedBlob(address)", ["w"], other, n=11)
@@ -277,7 +287,9 @@ class Tax:
             sk = E.at_tok(self.auditors[b["aud"]], tok).s
             got = [K.dec(sk, e["us"][i // 2] + v, i % 2)[2] for i, v in enumerate(au)]
             E.check(got == [x for _, x in b["legs"]], f"{what}: the auditor opens {got}")
-            E.check(self.view("auditorUAOf(bytes32)", ["w"], ref)[0] == b["aud"], f"{what}: auditorUAOf names the auditor")
+            E.check(
+                self.view("auditorUAOf(bytes32)", ["w"], ref)[0] == b["aud"], f"{what}: auditorUAOf names the auditor"
+            )
         return ref
 
 
@@ -288,16 +300,16 @@ def consent(x, who):
     """`who`'s consent to be on the token's list, at the version of its PQZ key now (`AuditorListConsent`)."""
     v = int.from_bytes(E.words(E.call(E.REG[0], E.cd("pqzKeyOf(bytes32)", ["w"], who.ua)))[0], "big")
     th = E.kc("AuditorListConsent(address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid)")
-    d = E.kc(
-        b"\x19\x01", x.M.domain(x.tok), E.kc(th, E.W(x.tok), who.ua, E.W(v), x.uid)
-    )
+    d = E.kc(b"\x19\x01", x.M.domain(x.tok), E.kc(th, E.W(x.tok), who.ua, E.W(v), x.uid))
     return E.ua_sig(x.pq, who, P_CONSENT, d)
 
 
 def grant(x, bits):
     for b in bits:
         x.sd.send(
-            x.tok, E.cd("grantRole(uint8,bytes32,bytes32)", ["w"] * 3, b, E.pad(x.sd.addr), x.uid), f"{x.name} grantRole({b})"
+            x.tok,
+            E.cd("grantRole(uint8,bytes32,bytes32)", ["w"] * 3, b, E.pad(x.sd.addr), x.uid),
+            f"{x.name} grantRole({b})",
         )
 
 
@@ -306,7 +318,9 @@ def lists(x, listed, ua, member, routed=False):
     the router; ends with `listed` enabled and no assignment. Refusals beside each accepted call."""
     a, Lo = listed.ua, E.sel
     not_listed = "0x" + Lo("AuditorNotListed(bytes32)").hex() + a.hex()
-    x.refused(E.cd(SET_LIST["setUaAuditor"], ["w"] * 3, ua, a, x.uid), not_listed, "setUaAuditor: an auditor not listed")
+    x.refused(
+        E.cd(SET_LIST["setUaAuditor"], ["w"] * 3, ua, a, x.uid), not_listed, "setUaAuditor: an auditor not listed"
+    )
     sig = consent(x, listed)
     enrol = E.cd(SET_LIST["enrolAuditorUA"], ["w", E.UASIG_T, "w"], a, sig, x.uid)
     x.sd.send(x.tok, enrol, f"{x.name} enrolAuditorUA({listed.name})")
@@ -366,7 +380,9 @@ def configure(x, tax, seller, other, routed):
     acct = lambda: x.view("taxAccountOf(bytes32)", ["w"], seller.ua)[0]  # noqa: E731
     E.check(acct() == other.ua, f"{x.name} taxAccountOf: the seller's own")
     x.set("setTaxAccountOf(bytes32,bytes32,bytes32)", seller.ua, 0)
-    E.check(acct() == tax.ua and x.num("liveTaxClassCount()")[0] == 3, f"{x.name} the default account, three live classes")
+    E.check(
+        acct() == tax.ua and x.num("liveTaxClassCount()")[0] == 3, f"{x.name} the default account, three live classes"
+    )
     if not routed:
         return
     x.router("SetConfTaxAccount", "bytes32 account", [tax.ua])
@@ -393,14 +409,23 @@ def refusals(x, b, p, unlisted):
     o = dict(a, vTax=b"".join(((c + m) % K.Q).to_bytes(8, "big") for c, m in zip(v, more)))
     st = b["stmt_of"](o)
     asv = E.verdict(x.tok, b["stmt"], proof, "proofSystemIdTax()")
-    want = "0x" + E.named_error(("PqzVerdictMismatch(uint8)", 3)) if asv != E.NO_VERDICT else M.sel_hex("ProofRejected()")
-    x.refused(x.call(b, proof, x.auth(b, st, proof), asv, vTax=o["vTax"]), want, "op 16: a tax the proof does not cover")
+    want = (
+        "0x" + E.named_error(("PqzVerdictMismatch(uint8)", 3)) if asv != E.NO_VERDICT else M.sel_hex("ProofRejected()")
+    )
+    x.refused(
+        x.call(b, proof, x.auth(b, st, proof), asv, vTax=o["vTax"]), want, "op 16: a tax the proof does not cover"
+    )
     no(M.sel_hex("TaxTermsMismatch()"), "a tax rate below the class's", taxRateLo=a["taxRateLo"] - 1)
     no(M.sel_hex("TaxTermsMismatch()"), "a minAmt that is not in force", minAmt=a["minAmt"] - 1)
     no(M.sel_hex("TaxAccountMismatch(bytes32,bytes32)"), "another tax account", taxAccount=unlisted.ua)
     no("0x" + E.named_error(("ConfTaxClassRetired(uint8)", 4)), "a retired class", taxClass=4)
     no("0x" + E.named_error(("ConfTaxClassUnknown(uint8)", 9)), "a class never added", taxClass=9)
-    no(M.sel_hex("PayEnvelopeLength(uint8,uint256)"), "an envelope of a wrong length", envelopePayee=bytes(9), payId=E.kc("x"))
+    no(
+        M.sel_hex("PayEnvelopeLength(uint8,uint256)"),
+        "an envelope of a wrong length",
+        envelopePayee=bytes(9),
+        payId=E.kc("x"),
+    )
     if a["envelopePayee"]:
         no(M.sel_hex("PayEnvelopeWithoutPayId()"), "an envelope without a payId", payId=E.ZERO32)
         no(M.sel_hex("PayEnvelopeNoKey(bytes32,uint64)"), "a payment KEM version never published", kemVersionPayee=7)
@@ -457,10 +482,14 @@ def fund(x, who, v, tusd=None):
         sd.send(tusd, E.cd("approve(address,uint256)", ["w", "w"], tok, 10**12), f"tUSD approve {x.name}")
         sd.send(tok, E.cd(E.API["wrapShield"], ["w"] * 3, tusd, v * E.SCALE, who.ua), f"{x.name} mtxWrapShield({v})")
         sd.send(
-            tok, E.cd("wrapToUA(address,uint256,bytes32)", ["w"] * 3, tusd, 50 * E.SCALE, E.pad(sd.addr)), f"{x.name} wrapToUA"
+            tok,
+            E.cd("wrapToUA(address,uint256,bytes32)", ["w"] * 3, tusd, 50 * E.SCALE, E.pad(sd.addr)),
+            f"{x.name} wrapToUA",
         )
     else:
-        sd.send(tok, E.cd("mint(address,uint256,bytes32)", ["w"] * 3, sd.addr, (v + 50) * E.SCALE, x.uid), f"{x.name} mint")
+        sd.send(
+            tok, E.cd("mint(address,uint256,bytes32)", ["w"] * 3, sd.addr, (v + 50) * E.SCALE, x.uid), f"{x.name} mint"
+        )
         sd.send(tok, E.cd(E.API["shield"], ["w", "w"], who.ua, v), f"{x.name} mtxShield({who.name}, {v})")
     C.set_next(bal=[(who, v)], total=v)
     C.commit()
@@ -524,7 +553,21 @@ def offchain(M, pq, sd, sr, U, aud, DEC, fac):
     alice, bob = U["alice"], U["bob"]
     tax = DEC[0]
     rt = "0x" + E.words(E.call(fac, E.cd("govRouter()", [])))[0][12:].hex()
-    x = token(M, pq, sd, sr, 12, "PQZ taxed offchain", "pqT12o", aud, fac, rt, (23, 33, 34), b"tax-off", verifier=E.pad(sd.addr))
+    x = token(
+        M,
+        pq,
+        sd,
+        sr,
+        12,
+        "PQZ taxed offchain",
+        "pqT12o",
+        aud,
+        fac,
+        rt,
+        (23, 33, 34),
+        b"tax-off",
+        verifier=E.pad(sd.addr),
+    )
     grant(x, (33, 34))
     configure(x, tax, bob, alice, False)
     fund(x, alice, 300)
