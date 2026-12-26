@@ -760,7 +760,7 @@ families have no other head.
    transaction is valid to its own last round and bars no other.
 5. **A contract's own refusal of the bytes as expired takes this read, by the EVM's mechanism, on every family.** At
    a simulation: spent, `consumed`; unspent at a block past the deadline, `dead` under the contract's error; not past
-   the deadline yet (the refusal came from a later state), back to `queued` under the lane's ordinary retry, and point 2
+   the deadline yet (the refusal came from a later state), back to `queued` with its own next try (below), and point 2
    of the rule ends the job once its own `validUntil` passed. Never a hold (a job is held only while the read itself is
    unread), never `dead` from the refusal alone. In a failed transaction of the node's own: `reverted` with the
    contract's error ([NODE-LANE-0014](#NODE-LANE-0014)), after the same read. This is the refusal of the deadline the
@@ -773,19 +773,25 @@ families have no other head.
    clock at the state that refused is past the payment's own deadline.** The node's own clock never stands in for it.
    *The refusing answer carries that clock* (Solana: the simulation runs at `confirmed` and names its slot; the lane
    and the `Clock` are read in one `getMultipleAccounts` at that commitment, its `context.slot` at or past the
-   simulation's, by `minContextSlot`, from the API's description; a later slot's `Clock` is not earlier). Not past
-   the op's `valid_until`: another deadline was refused, a named refusal, `dead` by that name after the consumption
-   read, which is the lane of that same answer. Past it: the refusal may be the op's own; back to `queued`, and the
-   finalised read ends the job within the finality lag. This one read is not of the finalised chain: it ends a job
-   only by a refusal's name, never by time. *The answer carries none* (Cosmos: a simulation's answer names no
-   height, and a wrapped call can refuse with the same text; Aptos: the simulation answer's
-   `X-Aptos-Ledger-TimestampUsec` is of a ledger info read before the state the simulation then runs on, so it is a
-   lower bound of that state's time and proves no "not past"; aptos-core `8fa32c99`, `api/src/transactions.rs`,
-   `api/src/context.rs`; and every answer not shown to carry it): the refusal ends nothing. The job goes back to `queued` under a reason that names the
-   refusal, with the lane's wait that grows to 60 s, until its own deadline ends it by the finalised read. NEAR and
-   Algorand come to neither: their adapters refuse a wrapped call's deadline by name before the simulation. **Every
-   such put-back is uncounted** ([NODE-LANE-0014](#NODE-LANE-0014)), on every family, and a put-back job takes no
-   place in the poll before its next try, as a held job on the EVM.
+   simulation's, by `minContextSlot`, from the API's description; an answer below it is unread and asked again; a
+   later slot's `Clock` is not earlier). Past the op's `valid_until`: the refusal may be the op's own; back to
+   `queued`, and the finalised read ends the job within the finality lag. Not past it: another deadline was refused,
+   a named refusal. **Before `dead`, the simulation and that read are repeated at `finalized`**, since a confirmed
+   slot can still be rolled back and the other deadline not have passed on the fork that stays: the same refusal
+   there, with the finalised `Clock` not past the op's `valid_until`, is `dead` by that name after the consumption
+   read, which is the lane of that finalised answer. Until the finalised state shows the same refusal the job waits,
+   uncounted. *The answer carries none* (Cosmos: a simulation's answer names no height, and a wrapped call can refuse
+   with the same text; Aptos: the simulation answer's `X-Aptos-Ledger-TimestampUsec` is of a ledger info read before
+   the state the simulation then runs on, so it is a lower bound of that state's time and proves no "not past";
+   aptos-core `8fa32c99`, `api/src/transactions.rs`, `api/src/context.rs`; and every answer not shown to carry it):
+   the refusal ends nothing. The job goes back to `queued` under a reason that names the refusal, until its own
+   deadline ends it by the finalised read. NEAR and Algorand come to neither: their adapters refuse a wrapped call's
+   deadline by name before the simulation.
+
+   **Every such put-back is uncounted** ([NODE-LANE-0014](#NODE-LANE-0014)), on every family. **Its wait is the
+   job's own next try**, up to 60 s ahead as a held job's: the lane itself does not wait and goes on with other
+   jobs, and a put-back job takes no place in the poll before its next try (as built the generic lane sleeps on a
+   retry and claims oldest first, so one such job would stall its lane).
 
 Tests (to write), each with its control: `adapter::tests::{a_family_job_ends_only_on_a_state_past_its_deadline,
 an_answer_without_a_height_is_unread, an_answer_of_another_block_is_unread,
@@ -794,9 +800,13 @@ a_job_at_a_slot_the_ended_jobs_transaction_took_goes_back_to_queued,
 an_expiry_refusal_takes_the_read_and_is_never_held}` (the last also: an order expired, the op's deadline ahead: `dead`
 by name, no hold); per adapter `{near,cosmos}::tests::the_expiry_read_names_its_block_in_both_reads`;
 `aptos::tests::the_expiry_read_takes_its_time_from_the_answer`;
-`solana::tests::a_foreign_expiry_is_dead_by_name_in_one_round` (the confirmed `Clock` before the op's deadline; past
-it: `queued`, uncounted); `{cosmos,aptos}::tests::an_expiry_refusal_without_a_clock_ends_nothing` (put back uncounted
-under the refusal's name, ended by its own deadline's read);
+`solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized` (the confirmed `Clock` before the op's deadline
+and the finalised simulation passing or not yet refusing: waits, uncounted; the same refusal at `finalized`: `dead` by
+name; the confirmed `Clock` past it: `queued`, uncounted);
+`solana::tests::an_answer_below_the_simulations_slot_is_unread`;
+`adapter::tests::a_put_back_job_does_not_stall_its_lane`;
+`{cosmos,aptos}::tests::an_expiry_refusal_without_a_clock_ends_nothing` (put back uncounted under the refusal's name,
+ended by its own deadline's read);
 `solana::tests::the_clock_and_the_lane_come_from_one_answer` (a `Clock` of a second call: unread);
 `sui::tests::a_lane_read_never_ends_a_job_dead`, `sui::tests::an_ended_jobs_coin_is_not_signed_again`;
 `ton::tests::{the_expiry_time_is_the_shard_block_time, answers_of_two_blocks_are_unread}`;
@@ -804,6 +814,7 @@ under the refusal's name, ended by its own deadline's read);
 serves: one opt-in localnet test per family names the run (`e2e` `gram_expiry_read_is_the_shard_block_time`: a
 get-method at a seqno returns `now()` equal to `sync_utime`; `soroban_nonce_entry_is_kept_to_its_expiration_ledger`;
 `algorand_simulation_names_its_round`). Mutants `family-expired-by-the-node-clock`, `foreign-expiry-requeued`,
+`foreign-expiry-dead-at-confirmed`, `clock-below-the-simulations-slot-counted`, `put-back-waits-the-lane`,
 `expiry-refusal-judged-by-the-node-clock`, `expiry-refusal-put-back-counted`,
 `answer-without-a-height-counted`, `record-read-at-the-latest-state` (per adapter), `clock-from-a-second-call`,
 `gram-answers-of-two-blocks-counted`, `gram-time-from-the-masterchain-block`, `expiry-read-at-an-unfinalised-head`,
@@ -824,7 +835,9 @@ to fix ([ops.md](ops.md#expiry-family-endpoints)).
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
 get fewer fresh rows once more than 40 jobs are held there, and none behind 50 held ones; the node's own queue has no
-such limit. An endpoint that never serves the read by block hash leaves every job of its chain that passes its
+such limit. On the families the put-backs of a refusal as expired ([their read](#expiry-family-read), point 5)
+count in that 50 as holds do, and whoever queues such jobs chooses for how long: no `valid_until` is capped there
+(SPECIFIED with them; `AUDITOR_REFUSED` waits the same way). An endpoint that never serves the read by block hash leaves every job of its chain that passes its
 `validUntil` unsent held, so there expired jobs alone reach the 50: the endpoint is the operator's to fix
 ([NET-HED-0008](../networks/hedera.md#NET-HED-0008) for a Hedera relay).
 
