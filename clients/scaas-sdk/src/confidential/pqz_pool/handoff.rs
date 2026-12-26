@@ -24,7 +24,7 @@ const REQUEST_MAX: u64 = 600;
 const VALID_MAX: u64 = 3_600;
 
 /// Longer than op 8's statement at any set: `scaas-ua` holds it to its own length.
-const STATEMENT_MAX: usize = 1 << 20;
+pub(super) const STATEMENT_MAX: usize = 1 << 20;
 
 /// A signer the submitter will ask, with the limits its operator gave (VS-0004).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

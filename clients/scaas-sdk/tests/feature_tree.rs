@@ -377,7 +377,7 @@ fn zether_anon_feature() {
         scaas_sdk::features() & scaas_sdk::bits::ZETHER_ANON != 0,
         cfg!(feature = "zether-anon")
     );
-    let (calls, control) = anon_calls_ungated();
+    let (calls, control) = calls_ungated("zether_", "anon_", "zether-anon");
     assert!(
         control > 0,
         "control: the scan found the plain Zether calls"
@@ -388,9 +388,19 @@ fn zether_anon_feature() {
     );
 }
 
-/// The `fn zether_anon_*` of `src/` not gated by `feature = "zether-anon"` (on the item, in the three lines above it, or on
-/// the `mod` line of its file in the parent), and the count of `fn zether_*` found (the scan's control).
-fn anon_calls_ungated() -> (Vec<String>, usize) {
+/// PQP-0116 (PQZ anonymity L4 Task 35): every `pqz_anon_*` call needs the feature `pqz`; a build without it has none.
+#[test]
+fn pool_absent_without_pqz() {
+    let (calls, control) = calls_ungated("pqz_", "anon_", "pqz");
+    assert!(control > 0, "control: the scan found the plain PQZ calls");
+    assert!(calls.is_empty(), "pool calls without pqz: {calls:?}");
+}
+
+/// The `fn <plain><pool>*` of `src/` not gated by `feature` (on the item, or on the `mod` line
+/// of its file in the parent), and the count of the other `fn <plain>*` found (the scan's control).
+fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize) {
+    let (plain, gate) = (format!("fn {plain}"), format!("feature = \"{feature}\""));
+    let pool = format!("{plain}{pool}");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let (mut bad, mut control) = (vec![], 0);
     let mut stack = vec![root.clone()];
@@ -407,14 +417,11 @@ fn anon_calls_ungated() -> (Vec<String>, usize) {
             let text = std::fs::read_to_string(&p).unwrap();
             let lines: Vec<&str> = text.lines().collect();
             for (i, l) in lines.iter().enumerate() {
-                if l.contains("fn zether_") {
-                    control += 1;
-                }
-                if !l.contains("fn zether_anon_") {
+                if !l.contains(&pool) {
+                    control += usize::from(l.contains(&plain));
                     continue;
                 }
-                let above = lines[i.saturating_sub(3)..i].join("\n");
-                if !above.contains("feature = \"zether-anon\"") && !module_gated(&root, &p) {
+                if !attributed(&lines, i, &gate) && !module_gated(&root, &p, &gate) {
                     bad.push(format!("{}:{}", p.display(), i + 1));
                 }
             }
@@ -423,9 +430,19 @@ fn anon_calls_ungated() -> (Vec<String>, usize) {
     (bad, control)
 }
 
-/// Whether `file`'s module, or a module above it, is declared under `feature = "zether-anon"` (its `mod` line in the parent
+/// Whether an attribute of the item at line `i` holds `gate`: its own alone, never the item's before it.
+fn attributed(lines: &[&str], i: usize, gate: &str) -> bool {
+    let own = |l: &&&str| ["#[", "//"].iter().any(|p| l.trim_start().starts_with(p));
+    lines[..i]
+        .iter()
+        .rev()
+        .take_while(own)
+        .any(|l| l.contains(gate))
+}
+
+/// Whether `file`'s module, or a module above it, is declared under `gate` (its `mod` line in the parent
 /// module's file: `lib.rs`, `mod.rs` or the directory's own `.rs`).
-fn module_gated(root: &std::path::Path, file: &std::path::Path) -> bool {
+fn module_gated(root: &std::path::Path, file: &std::path::Path, gate: &str) -> bool {
     let is_mod = file.file_name().is_some_and(|n| n == "mod.rs");
     let (stem, dir) = if is_mod {
         let d = file.parent().unwrap();
@@ -456,9 +473,7 @@ fn module_gated(root: &std::path::Path, file: &std::path::Path) -> bool {
     let own = l.iter().enumerate().any(|(i, x)| {
         let x = x.trim_start();
         (x.starts_with(&format!("mod {stem};")) || x.contains(&format!(" mod {stem};")))
-            && l[i.saturating_sub(3)..i]
-                .join("\n")
-                .contains("feature = \"zether-anon\"")
+            && attributed(&l, i, gate)
     });
-    own || module_gated(root, &parent)
+    own || module_gated(root, &parent, gate)
 }

@@ -6,7 +6,24 @@ use super::viewkey::{self, ImportShown, Kept};
 use scaas_ua::wallet::Wallet;
 use serde_json::Value;
 
-pub(super) const SET: &str = "n2304-kmax4096";
+/// The build's set and its pool proof system under the MDS matrix (`PQZH_POOL_ID_MDS`).
+const OF_SET: (&str, &str) = if cfg!(feature = "pqz-set-n2048-kmax1024") {
+    (
+        "n2048-kmax1024",
+        "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
+    )
+} else if cfg!(feature = "pqz-set-n2560-kmax16384") {
+    (
+        "n2560-kmax16384",
+        "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
+    )
+} else {
+    (
+        "n2304-kmax4096",
+        "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
+    )
+};
+pub(super) const SET: &str = OF_SET.0;
 pub(super) const CHAIN: W = [7; 32];
 pub(super) const TOKEN: [u8; 20] = [0x11; 20];
 
@@ -44,9 +61,7 @@ pub(super) fn token() -> Token {
         pool: (CHAIN, TOKEN),
         set: SET.into(),
         hash_matrix: 0,
-        pool_psid: arr(
-            &"0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749".into(),
-        ),
+        pool_psid: arr(&OF_SET.1.into()),
     }
 }
 /// The UA of `viewkeys.json` and its registered payment KEM keys `(version, kemPkHash)`.

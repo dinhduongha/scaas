@@ -278,6 +278,46 @@ async fn self_deposit_and_deposit_to_another_owner() {
     }
 }
 
+/// What the node was asked since the last call: each request's method and parameters, the reads of the state between two others in one
+/// order, since some are sent together.
+fn trace(c: &Fake) -> Vec<Value> {
+    let all = std::mem::take(&mut c.lock().unwrap().requests);
+    let one = |v: Value| match v {
+        Value::Array(a) => a,
+        v => vec![v],
+    };
+    let all = all
+        .iter()
+        .flat_map(|r| one(serde_json::from_str(r).unwrap()));
+    let mut all: Vec<Value> = all.map(|x| json!([x["method"], x["params"]])).collect();
+    let state = |x: &Value| {
+        let m = x[0].as_str().unwrap();
+        ["eth_call", "eth_getStorageAt", "eth_getCode"].contains(&m)
+    };
+    for reads in all.chunk_by_mut(|a, b| state(a) == state(b)) {
+        reads.sort_by_cached_key(Value::to_string);
+    }
+    all
+}
+
+/// CLI-SDK-0010, ARCH-POS-0013: a step 1 above the balance asks for what one within it does.
+#[tokio::test(flavor = "multi_thread")]
+async fn requests_equal_whether_the_balance_covers_it() {
+    let w = World::new(1, |_| ()).await;
+    let mut above = w.deposit(None);
+    above.amount = (1u64 << 43).to_string();
+    let mut asked = vec![];
+    // the first for what a process reads once
+    for _ in 0..2 {
+        trace(&w.c);
+        assert_eq!(code(w.prepare(above.clone()).await), "Argument");
+        asked = trace(&w.c);
+    }
+    w.prepare(w.deposit(None)).await.unwrap();
+    assert!(!asked.is_empty());
+    assert_eq!(asked, trace(&w.c));
+}
+
 /// PQP-0091: nothing of a step 1 is proved while its step 2 has no price or nobody who takes it.
 #[tokio::test(flavor = "multi_thread")]
 async fn step_two_has_a_price_and_a_path_before_step_one() {

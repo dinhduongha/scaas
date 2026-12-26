@@ -136,6 +136,52 @@ async fn pool_step_b_prepare_requests_equal_for_every_outcome() {
     quoted(&w, &prepared, SubmitPath::Gateway).await;
 }
 
+/// The link of a spend that is not this wallet's; of a step A that owes both, the link is the first.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_link_prepare_requests_equal_for_every_outcome() {
+    use super::pages::abi::PqzPoolLinkRecord;
+    use scaas_ua::facade::pqz_pool::{Line, Spent};
+    let (mut w, _) = World::signing(false, 0x0131).await;
+    let (ua, t) = (w.depositors.0, token());
+    let me = wallet(OWNER).pqz_pool_spend(ua).unwrap();
+    let (n, salt) = (w.sim.public(1_000), [0x5a; 16]);
+    let nf = w.sim.nf(&me, &n);
+    w.sim
+        .spend_with(&me, &n, 400, How::StepA, Change::Kept, salt, None);
+    let spent = Spent {
+        chain_uid: t.chain_uid,
+        token: t.token,
+        nf,
+        salt,
+    };
+    let rho = derived(&me, &t, Line::RhoL(spent));
+    let no = [n.no.into(), 0, 0, 0, 0, 0, 0, 0];
+    let owes = PqzPoolLinkRecord {
+        linkCommit: digest(&w.sim.hist.hash().two(12, &[], &rho, &no)),
+        ..Default::default()
+    };
+    w.keyed(1);
+    w.audited(ua, None);
+    let of = w.sim.spends.last().unwrap().key;
+    w.node.s.lock().unwrap().links.insert(of, owes);
+    w.land();
+    let nf = one(&w.scan().await).spends[0].nullifier.clone();
+    let c = w.sdk.confidential();
+    let link = |nf: String| {
+        let by = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+        };
+        c.pqz_anon_withdraw_owed(w.r.clone(), nf, by, 100)
+    };
+    let o = alike(&w, || link(hex(&[1; 64])), link(nf.clone())).await;
+    let PqzAnonOwed::Ready { prepared } = o else {
+        panic!("{o:?}")
+    };
+    assert_eq!(prepared.entry(), "mtxPoolLink");
+    quoted(&w, &prepared, SubmitPath::Gateway).await;
+}
+
 /// A ragequit, and the owner's half of a cooperative one, of a note this wallet has not.
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_ragequit_prepare_requests_equal_for_every_outcome() {

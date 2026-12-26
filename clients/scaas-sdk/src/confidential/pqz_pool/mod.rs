@@ -32,6 +32,8 @@ pub(crate) mod receive;
 pub(crate) mod records;
 pub(crate) mod relay;
 pub(crate) mod request;
+#[cfg(all(test, feature = "vectors"))]
+mod rows_tests;
 pub(crate) mod scan;
 pub(crate) mod spend;
 pub(crate) mod tax;
