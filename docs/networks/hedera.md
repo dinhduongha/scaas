@@ -279,7 +279,8 @@ committed nonce re-read, one build a pause (the lane's setting, default 60 s) an
 past the read at its deadline: that is the bound of the rebuilds, and it takes the place of "the second time ⇒
 `Reverted`", which goes. Once the nonce is past that transaction's, the mark decides: spent `consumed`, unspent built
 again. Each rebuild's node fee is the lane's, metered by the breaker; none counts as the job's attempt. *A code not
-shown either way* is not built as `Reverted`. A relay's refusal of the send keeps the hash the same way.
+shown either way* is not built as `Reverted` (a controller call of the same day). A relay's refusal of the send keeps
+the hash the same way.
 
 Every "yes" row feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). A "yes" row whose
 consumption read shows the subject nonce not moved
