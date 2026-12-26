@@ -796,8 +796,8 @@ TASKS = {
         (
             "rel-first-key-only",
             [
-                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree",
-                 "            e.insert(k.pair(file.ids[0])?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree"),
+                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree = Tree::new();\n        let leaves",
+                 "            e.insert(k.pair(file.ids[0])?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree = Tree::new();\n        let leaves"),
                 (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token",
                  "            e.insert(k.pair(16)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token"),
             ],
