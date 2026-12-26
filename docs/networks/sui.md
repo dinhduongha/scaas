@@ -331,7 +331,21 @@ so a held-back transaction never surfaces after one epoch: validators refuse it 
 (`TransactionExpired`; Sui source `mainnet-v1.81.1`, `sui-types/src/transaction.rs`, `validity_check`, read 2026-12-26).
 Its job then goes back to `queued` and its coin is free. `build()` processes the journal first: landed, or the coin
 moved on (the old transaction can never run) ⇒ delete; still pending ⇒ resend the identical bytes and build the new
-transaction on ANOTHER coin (none free ⇒ wait).
+transaction on ANOTHER coin (none free ⇒ wait). **The end of a job frees no coin:** a job that ended while its
+transaction was unseen (also one whose payload cannot be read,
+[submit-lanes.md](../node/submit-lanes.md#unreadable-family-limits)) leaves its coin reserved, over restarts, until
+the coin's version moved or it is deleted; the lane goes on with another coin, and `scaas_lane_reserved_coin`
+names the reserved one. **With an epoch expiration there is a third way out** (controller call 2026-12-26; owner:
+no, the owner may override; BUILT on branch `node-sui-epoch`, UNAUDITED). A transaction past
+the epoch it was signed for never lands, so its coin never moves, and 16 such entries would stop the lane
+(`LANE_JOURNAL_FULL`). An unseen transaction has ended when the first endpoint alone answers, in this order: a
+checkpoint of a later epoch than the one it names; the transaction not found; its gas coin at the version it was
+signed on. The entry then leaves the journal and its job, where it is still in flight, goes back to `queued`, at
+a restart too. A moved or deleted coin ends the entry as before, its job as one not seen. An entry of an earlier
+build names no epoch and stays reserved as above. Tests (on that branch):
+`a_transaction_whose_epoch_ended_frees_its_coin_and_its_job`,
+`an_ended_transaction_never_ran_only_while_its_coin_stands`, `another_endpoints_epoch_ends_no_transaction`,
+`a_job_whose_transactions_epoch_ended_is_queued_at_the_restart`.
 
 The set with its bound is BUILT on branch `node-generic-lane` (UNAUDITED) in a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
@@ -341,7 +355,7 @@ coin, over restarts too, also when its payload cannot be read; `scaas_lane_reser
 (BUILT on the same branch). SPECIFIED: the store's
 `outer_tx` rows (the directory does not follow the owner lock on failover).
 
-The epoch expiration is on branch `node-sui-epoch` (UNAUDITED, not compiled). The epoch is the latest checkpoint's; the
+The epoch expiration is BUILT on branch `node-sui-epoch`, UNAUDITED. The epoch is the latest checkpoint's; the
 journal entry keeps the one signed (`expires`). An unseen transaction has ended when the first endpoint alone
 answers, in this order: a checkpoint of a later epoch; the transaction still not found; its gas coin at the version it was
 signed on. Not found alone is no proof, since a pruned node also answers it for a transaction that ran: that one moved its

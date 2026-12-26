@@ -216,9 +216,24 @@ usual gas cap and balance rule. One that cannot be made (a lane with no HBAR, a 
 `broadcast` under `GAP_FILL_WAITS` with the cause, reported once per slot (each later refusal is in the log) and tried again after 1 s, then twice as long
 each time, to a cap of 60 s. A fill the relay took and nothing shows for 5 s is sent again, signed at the current price; every hash
 sent stays asked for its receipt, also when the relay refuses the second send. A PQZ debit's deadline here is its verdict's `validUntil`, when sooner than its
-envelope's: its slot is filled then, and the job is sent again under a new verdict. A job in flight whose payload this build cannot read (a job shape of another release, met at a restart) has no deadline
-the lane can read: as built its slot is filled at once when its transaction is not seen, so a transaction of it still on
-its way loses the slot to the fill; the job stays `broadcast` until one of the two receipts settles it. A slot found used on two rounds with the job's transaction still not seen ends by the
+envelope's: its slot is filled then, and the job is sent again under a new verdict.
+<a id="hedera-unreadable-in-flight"></a>A job in flight whose payload this build cannot read (a job shape of another
+release, met at a restart) has no deadline the lane can read, and 0 is no deadline (controller call 2026-12-26; owner:
+no; **BUILT** on branch `node-sui-epoch`, UNAUDITED; before it the slot was filled at once when its transaction was not
+seen, so a transaction of it still on its way lost the slot to the fill). The lane fills the slot only after the transaction was unseen for 10 minutes by the time of the chain's newest
+block, read from the first endpoint, never by the node's clock. The 10 minutes count from the first round after the
+restart in which it was unseen, and anew when it is seen pending; the fill is sent only while the lane account's
+committed nonce still stands at the slot. A transaction on Hedera is valid for at most 180 seconds (the network's
+setting `transaction.maxValidDuration`; Hedera's documentation, transaction properties, read 2026-12-26), so no
+transaction the relay made of the job is still on its way then. The signed bytes themselves carry no time, and
+whoever holds them can have them wrapped again until the nonce is used: which is why the fill is sent only at the
+standing nonce and the job ends `consumed`, never `dead`. The job ends by
+[the rule of a job in flight that cannot be read](../node/job-api.md#unreadable-in-flight): its own successful receipt
+makes it `mined`, at any time, after the fill too; anything else ends it `consumed` with `unknown`; it is never `dead`,
+never back in the queue and never sent again. Test:
+`hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot` (the node's clock an hour ahead of the chain's);
+mutants `hedera-unread-slot-filled-before-ten-minutes`, `hedera-unread-slot-by-the-node-clock`.
+A slot found used on two rounds with the job's transaction still not seen ends by the
 [consumption read](../node/submit-lanes.md#NODE-LANE-0009): spent `consumed`, unspent `queued`, no read `consumed` with
 kind `unknown` and the hash sent. After a fill was sent its receipt is waited for first, for one minute. "Used" is a committed nonce above the slot; a lower one is an endpoint behind. That the relay admits such a transfer is from its public source (0.80.0
 and 0.83.2) and was not tested live. Tests:
@@ -249,7 +264,8 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 | `CONTRACT_REVERT_EXECUTED`, ABI revert data | yes | `Reverted` (final; the consumption check `op_consumed` runs first, [NODE-LANE-0009](../node/submit-lanes.md#NODE-LANE-0009)) |
 | `INSUFFICIENT_GAS`, `MAX_CHILD_RECORDS_EXCEEDED`, `INVALID_ACCOUNT_ID`, `INVALID_SIGNATURE`, `CONSENSUS_GAS_EXHAUSTED` | yes | `Reverted` (final) — no parameter change makes the next attempt different |
 | `WRONG_NONCE` | yes (node fee) | requeue **once** with the committed nonce re-read; the second time ⇒ `Reverted` |
-| `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every relay precheck error (`submit_outcome`) | no | requeue (free), still bounded by `chain.max_attempts` |
+| `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every other relay precheck error (`submit_outcome`) | no | requeue (free), still bounded by `chain.max_attempts` |
+| the relay's three names for an outcome it does not know: code `-32010` (its request timed out), code `-32603` (its internal error), a message with `Consensus node error` (BUILT on branch `node-sui-epoch`, UNAUDITED) | unknown: the bytes may have gone out | no requeue: the same bytes are sent again, as after a transport error, and the job is not put back as refused ([the gate](../node/submit-lanes.md#settle-sent)); test `hedera::tests::a_hedera_fill_is_sent_once` |
 | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-0012](#NET-HED-0012)); not counted in the subject's grief score |
 
 Every "yes" row feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). A "yes" row whose
@@ -261,7 +277,9 @@ another relayer, or the subject spent it) counts nothing there, the lane bears i
 `SigCheck.ERC1271_GAS`) at consensus makes an out-of-gas, which as built requeues until `validUntil`, each round costing the lane ≥ 80 % × (estimate × 1.2).
 Tests: receipt `INSUFFICIENT_GAS` ⇒ `reverted`, no requeue; `WRONG_NONCE` twice ⇒ second `reverted`; a job beyond
 `max_attempts` ⇒ `dead ATTEMPTS_EXHAUSTED`; a failed receipt's fee lands in `spent`. Other outcomes: no receipt at
-the mirror yet ⇒ `TxStatus::Unknown` (the runner waits until the payload expires); receipt `status 0x0` with ABI revert data or
+the mirror yet ⇒ `TxStatus::Unknown` (the runner waits until the payload expires; the relay's `-32003` in place
+of a receipt is no receipt yet, not a failed read:
+[submit-lanes.md](../node/submit-lanes.md#send-not-taken), BUILT); receipt `status 0x0` with ABI revert data or
 `CONTRACT_REVERT_EXECUTED` ⇒ `Reverted{reason}` (permanent); a relay precheck refusal of `eth_sendRawTransaction` ⇒
 `adapter::Rejected`; "duplicate" = that very transaction landed ⇒ treated as sent; an expired
 payload ⇒ `dead` at `build`, before the lane-balance check. Only strings from the known code set are read as Hedera

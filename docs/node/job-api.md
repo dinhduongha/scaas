@@ -201,7 +201,12 @@ Payload by kind:
   `executor` and `targets`, Algorand `targets`; EVM `l1_fee = "op-stack"`, any other value a startup error),
   `max_pay_meta_bytes`. The fee settings of each token live in the fee file ([NODE-JOB-0037](#NODE-JOB-0037)), never in
   `node.toml`. An unparsable `router` or key is a startup error. A bound-payee fee (not the node's lane) is refused unless
-  `relay_bound_payee = true`, then relayed as a sponsored job.
+  `relay_bound_payee = true`, then relayed as a sponsored job. A fee bound to another lane of this node, claimed
+  by this one, is that lane's to send and goes back to `queued` for it, on every family. The lane that claimed
+  it passes over it in its own polls for 60 s, then looks again, and goes on at once with the job behind it;
+  the other lane's polls still hand the job out. That hold is by lane and in memory. One bound to no lane of
+  the node stays under the sentence before (BUILT on branch `node-sui-epoch`, UNAUDITED; tests `adapter::tests::{a_fee_bound_to_another_lane_goes_back_for_it,
+  a_job_of_another_lane_does_not_stall_this_one}`).
 - *NEAR* ([near.md](../networks/near.md#relayer)). `network` = the genesis hash in base58; `payload` = hex of label ‖ Borsh
   `MetaOp`, `signature` = hex Borsh(`Auth`); a relay fee adds `op.extra.call`, `op.extra.route` (`wrapper` | `router`); the
   node sets `target_gas` / `target_deposit` from the target's view. Keys `relay_fee.targets = { "<account>" = ["method", …] }`
@@ -2273,6 +2278,38 @@ stateDiagram-v2
   reason) and a negative one (an ordinary `queued` job to `consumed`, refused). Until then a client following the vector
   refuses the new snapshot.
 
+<a id="unreadable-in-flight"></a>**A job in flight whose payload cannot be read** (controller call 2026-12-26; owner:
+no, the owner may override; every lane: the EVM lane, Hedera and the other families; **BUILT** on branch
+`node-sui-epoch`, UNAUDITED, the source's declaration below with it). A job a transaction was sent for,
+whose payload this build cannot read (a job
+shape of another release, met at a restart or after an upgrade), is never `dead` and is never sent again. The node
+cannot build its work, so it has no consumption read, and another relayer may have landed the same signed call. Its
+own successful receipt makes it `mined`. Anything else that settles it (its own receipt that failed, its slot taken
+by another transaction or by a gap-filler, its claim after it was put back) ends it `consumed` with an error that
+starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. On a lane without a gap-filler none of
+these has to happen, so there the job also ends, the same way, once its transaction was unseen for the lane's own
+limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent whose
+payload cannot be read stays `dead` "bad payload". On the pull path the row's `sent: true` tells the two apart: it
+says that a transaction of the job was recorded before this claim. **The pull source declares that it sends the
+field** (review row NL-1): `relay_poll_sent: true` in its `node_config` answer, absent meaning false, read at the
+node's start and at each later answer. From a source that declares it, a row without `sent` had no transaction
+recorded, and the job is `dead`. From one that does not, a claimed job whose payload cannot be read ends `consumed`
+with `unknown: not known whether a transaction was sent`, never `dead`: a sent job that an older build put back may
+have landed. For such a source "cannot be read" covers every refusal of the job's content, a named one too
+(`HEX_ARGS_REFUSED`, an entry not on the allow-list): the job may have been sent under an earlier build, so it ends
+`consumed` (controller call 2026-12-26). The job shape changes, so operators need a note: the declaration, the
+field, and that a source without them gets `consumed` for every such job. It is the row
+`relay-poll-sent` of `ops.md`'s upgrade notes. When its slot is
+filled is the lane's own rule: the EVM lane's [cold start](submit-lanes.md#NODE-LANE-0004)
+keeps its timing, [Hedera](../networks/hedera.md#hedera-unreadable-in-flight) waits ten minutes of the chain's time,
+the other families follow their table.
+
+Tests: `submit::tests::an_unreadable_job_sent_before_is_never_dead`,
+`hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead`, `adapter::tests::a_content_refusal_ends_by_what_was_sent`
+(each: a row with `sent: true`; one without it from a source that declares the field; one without it from a source that does
+not); the other family tests are named beside their rules. Mutants `evm-unread-claimed-job-dead-after-a-send`,
+`unread-claimed-job-dead-after-a-send`, `unread-claimed-job-never-dead`.
+
 | From | To | Who |
 |---|---|---|
 | — | `queued` | job API accept / gateway / mesh scheduler / DEX venue |
@@ -2280,12 +2317,12 @@ stateDiagram-v2
 | `queued` (`hold = 0`, past `lease_hold_after_start_secs` = 15 s) | `leased` (`lane_label`, `claim_block`) | lane scheduler (replaces the legacy `relay_claim`) |
 | `queued`, `leased` (never published) | `cancelled` | cancel |
 | `queued` (published) | `queued` + `hold = 1` | cancel ⇒ `409 TOO_LATE, published: true` |
-| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
+| `queued`, `leased` | `dead` | expiry before submit, or `SEND_WINDOW_CLOSED` while the chain is not past a deadline the bytes sign ([NODE-LANE-0009](submit-lanes.md#expiry-deadline); a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload` (a job never sent; one sent before ends `consumed`, [unreadable in flight](#unreadable-in-flight)); `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
 | `queued`, `leased` | `dead` (never published) or `hold = 1` (published) | deny entry added ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
 | `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)); a direct public-wraps job between its sends or while one is unsettled, `error = PUBLIC_WRAPS_PENDING: …`, no attempt counted, as no put-back is ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014); [public wraps](#public-wraps-lane)) |
-| `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
+| `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana), or under the gate's limit where an earlier transaction of the job was not seen ([submit-lanes.md](submit-lanes.md#billed-revert-retry), BUILT, UNAUDITED); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `attempt_count + 1` = `attempt_count+1`; `lane.journal_max` bumped) | **journal, before send** |
-| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
+| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a job sent before whose payload cannot be read, with `unknown:` ([unreadable in flight](#unreadable-in-flight)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED) |
 | `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
 | `mined` | `reverted` | late receipt |
@@ -2425,10 +2462,10 @@ Transitional (BUILT). The node pulls work from the client database over the clie
 
 | Method | Caller key | In | Out / effect |
 |---|---|---|---|
-| `node_config` | relay worker or indexer | `evm_chain_number, relayer_address?` | chain params, finality, `indexed_block`, token `[{address, decimals}]`, `journal_max_nonce` and `inflight` (jobs `nonce_leased/signed/broadcast` of the relayer, with payload) for cold start; `relay_poll_sent: true` declares that its `relay_poll` rows carry `sent` (absent = they do not) |
-| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first; `sent: true` on a job a transaction was recorded for before: if its payload cannot be read, the job then ends `consumed` with `unknown:`, not `dead`. Absent = none recorded (`dead`), from a source whose `node_config` declares `relay_poll_sent`; from any other it says nothing, and the job ends `consumed` with `unknown: not known whether a transaction was sent` |
+| `node_config` | relay worker or indexer | `evm_chain_number, relayer_address?` | chain params, finality, `indexed_block`, token `[{address, decimals}]`, `journal_max_nonce` and `inflight` (jobs `nonce_leased/signed/broadcast` of the relayer, with payload) for cold start; `sent: true` inside a row's `payload` says that a transaction of the job earlier than the row's `tx_hash` was recorded, so how that hash ends does not alone end the job ([submit-lanes.md](submit-lanes.md#settle-sent)); without it the node takes `tx_hash` as the only one; `relay_poll_sent: true` declares that its `relay_poll` rows carry `sent`, absent = they do not ([unreadable in flight](#unreadable-in-flight)) |
+| `relay_poll` | relay worker | `evm_chain_number, limit` (clamped to 50) | `queued` jobs with the full meta-tx (struct + signature + token), oldest first; `sent: true` on a job a transaction was recorded for before ([unreadable in flight](#unreadable-in-flight)); absent = none recorded, from a source whose `node_config` declares `relay_poll_sent`; from any other source absent says nothing. `sent` decides the end of a refused simulation too, not of an unreadable payload alone ([submit-lanes.md](submit-lanes.md#sent-before-refused-build)) |
 | `relay_claim` | relay worker | `job_ids, worker` | the ids claimed (CAS `UPDATE … WHERE chain_state='queued' RETURNING id`) |
-| `relay_report` | relay worker | `job_id, chain_state, tx_hash?, outer_nonce?, error?` | transition per the client's allowed-transition table |
+| `relay_report` | relay worker | `job_id, chain_state, tx_hash?, outer_nonce?, error?` | transition per the client's allowed-transition table; a job put back and claimed again may report `signed` with a hash and outer nonce it reported before, an earlier transaction of it that landed ([submit-lanes.md](submit-lanes.md#settle-sent)): the source takes it as any `signed` |
 | `chain_event_ingest` | indexer | `evm_chain_number, from_block, to_block, to_block_hash, events[]` | record events + apply effects + advance the cursor, **one transaction** |
 
 Each client method checks its service group explicitly and takes no tenant id from the caller. Further legacy methods:

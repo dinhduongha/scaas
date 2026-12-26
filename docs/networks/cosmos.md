@@ -280,10 +280,13 @@ longer in the message enum; settle/cancel tests unchanged.
 `contract` ⇒ refused and never a false `consumed`.
 
 <a id="NET-COS-0010"></a>**NET-COS-0010** — **A transaction dropped from the mempool is resent**: `Unknown` for longer
-than `params.resubmit_after_blocks` (default 5) while the send succeeded ⇒ resend the identical bytes (code 19 makes
-it idempotent); never new bytes, never a new sequence. SPECIFIED (as built `follow` resends only when the send
-failed, `adapter.rs:313`, so a transaction CometBFT evicted on recheck leaves the lane waiting until
-`valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`.
+than a minute while the send succeeded ⇒ resend the identical bytes (code 19 makes
+it idempotent); never new bytes, never a new sequence. BUILT on branch `node-sui-epoch`, UNAUDITED;
+before it `follow` resent only when the send had failed (`adapter.rs:313`), so a transaction CometBFT evicted on recheck
+left the lane waiting until `valid_until + grace`.
+Test: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again`. The rule is
+every family's, with one figure ([submit-lanes.md](../node/submit-lanes.md#resend-unseen)): the wait was
+`params.resubmit_after_blocks` (default 5) here, a parameter that was never built.
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
