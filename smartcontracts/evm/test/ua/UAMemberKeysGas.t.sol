@@ -18,7 +18,7 @@ import {MemberKeysBase, MemberKeysHarness} from "./UAMemberKeysBase.sol";
 /// - One use, the list's part: the copy of the keys for the full bitmap at N = 512 and N = 1,024, above the memory expansion of
 ///   the input (expanded first, reported beside it), and the read of the pages.
 /// - The walk a member: deepest less local, cold (one member) and with the line's addresses warm (the second member).
-/// - Opt-in (`MEMBER_KEYS_FIT=1`): per layout and depth the largest call whose regular gas fits 2^24 and the largest whose regular
+/// - Opt-in (`MEMBER_KEYS_FIT=1`; CI: contract-evm-pins): per layout and depth the largest call whose regular gas fits 2^24 and the largest whose regular
 ///   plus state gas fits 12 M (an example block limit, not a rule).
 /// UNAUDITED.
 contract UAMemberKeysGasTest is MemberKeysBase {

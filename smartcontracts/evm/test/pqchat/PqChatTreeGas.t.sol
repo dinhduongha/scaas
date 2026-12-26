@@ -979,7 +979,7 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     }
 }
 
-/// The rows near the limits at 512 as `burnFill` arguments (with `TREE_REPLICA=1`): for each row's forge figures (the verify
+/// The rows near the limits at 512 as `burnFill` arguments (with `TREE_REPLICA=1`; CI: contract-evm-pins): for each row's forge figures (the verify
 /// included in regular), the hash rounds and new slots whose one transaction has the same regular gas (within 0.1 %) and
 /// state gas (within one slot), printed for the Nethermind run. **UNAUDITED.**
 contract PqChatTreeGasReplicaTest is Test {
@@ -1040,7 +1040,7 @@ contract PqChatTreeGasReplicaTest is Test {
 /// The positive control of the cap, apart from the rows' world (whose setUp deploys more than 2^24 of gas, state included,
 /// in one transaction). **UNAUDITED.**
 contract PqChatTreeGasCapTest is Test {
-    /// Under `--enable-tx-gas-limit` (the gate sets `TREE_GAS_CAP=1`): a call of more than 2^24 regular gas fails, so the cap
+    /// Under `--enable-tx-gas-limit` (CI, contract-evm-pins, sets `TREE_GAS_CAP=true`): a call of more than 2^24 regular gas fails, so the cap
     /// is in force; and a call of about 2.9 M regular and 24.5 M state gas (250 new slots) fails too, so forge's flag takes
     /// state gas into the cap, which EIP-8037 does not: why the rows run without it. Without the variable it is skipped.
     function test_txCapInForce() public {
