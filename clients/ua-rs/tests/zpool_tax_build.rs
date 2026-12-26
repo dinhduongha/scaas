@@ -113,7 +113,8 @@ fn zpool_tax_builds_the_entry() {
             t.statement.unwrap().digest().unwrap()
         };
         assert_eq!(digest(&f), got.out.digest);
-        for (at, v) in [("/p/fee", "6"), ("/splitMemo", "0x00"), ("/p/feePayee", "")] {
+        let memo = format!("0x{}", "00".repeat(24));
+        for (at, v) in [("/p/fee", "6"), ("/splitMemo", &memo), ("/p/feePayee", "")] {
             let mut other = f.clone();
             let zero = hw(&x.erin.ua);
             *other.pointer_mut(at).unwrap() = json!(if v.is_empty() { &zero } else { v });
@@ -125,6 +126,19 @@ fn zpool_tax_builds_the_entry() {
             let mut bad = f.clone();
             *bad.pointer_mut(at).unwrap() = json!(v);
             assert!(pay_with_tax(&d, &bad).is_err(), "{at}");
+        }
+        // ZPX-0010: an envelope of 1,680 bytes, a split memo of 24: no digest of a call the token refuses
+        for (at, n) in [
+            ("/envelopePayee", 1_680),
+            ("/envelopeTax", 1_680),
+            ("/splitMemo", 24),
+        ] {
+            for len in [n - 1, n + 1] {
+                let mut bad = f.clone();
+                *bad.pointer_mut(at).unwrap() = json!(format!("0x{}", "00".repeat(len)));
+                let got = pay_with_tax(&d, &bad).err();
+                assert_eq!(got, Some(Error::Argument), "{at}: {len} bytes");
+            }
         }
         let p = &e["p"];
         assert_eq!(p["payee"], hw(&x.bob.ua));
