@@ -22,22 +22,43 @@ pub struct ExternalPull {
     held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
     /// The transactions of jobs not ended that this process sent, or may have, by job id ([`ExternalPull::sent`]). ponytail: in
     /// memory, so after a restart only the row tells; a job another sender ended leaves its entry.
-    sent: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Vec<String>>>>,
+    sent: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Sends>>>,
     /// The last `node_config` declared `relay_poll_sent`.
     pub says_sent: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// Whether a transaction of a claimed job went out before ([`ExternalPull::sent`]).
+/// The sends of one job ([`ExternalPull::sent_before`]).
+#[derive(Debug, Clone, Default)]
+struct Sends {
+    /// One went out that this process does not know: the row said so when it first sent one itself.
+    earlier: bool,
+    /// Hash and lane sequence of each that may have run; one shown not to have run is taken out.
+    known: Vec<(String, u64)>,
+}
+
+/// The most transactions of one job kept: the oldest is then sent `earlier`.
+const SENDS_MAX: usize = 16;
+
+/// Whether a transaction of a claimed job went out before, and may have run ([`ExternalPull::sent`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sent {
     No,
     /// The source does not say, and this process sent none.
     Unsaid,
-    /// The hashes this process knows: none of a transaction an earlier one sent.
-    Yes(Vec<String>),
+    /// The hashes this process knows, with their lane sequences: none of a transaction an earlier one sent.
+    Yes(Vec<(String, u64)>),
 }
 
 impl Sent {
+    /// By the row alone.
+    pub(crate) fn row(job: &Job) -> Self {
+        match job.sent {
+            Some(true) => Self::Yes(vec![]),
+            Some(false) => Self::No,
+            None => Self::Unsaid,
+        }
+    }
+
     /// The error of a job that ends `consumed` because `what` leaves open whether it ran.
     pub(crate) fn unknown(&self, what: &str) -> String {
         match self {
@@ -46,7 +67,10 @@ impl Sent {
                 format!("unknown: not known whether a transaction was sent; {what}")
             }
             Self::Yes(all) if all.is_empty() => format!("unknown: {what}; sent before"),
-            Self::Yes(all) => format!("unknown: {what}; sent {}", all.join(", ")),
+            Self::Yes(all) => {
+                let all: Vec<_> = all.iter().map(|t| t.0.as_str()).collect();
+                format!("unknown: {what}; sent {}", all.join(", "))
+            }
         }
     }
 }
@@ -144,6 +168,7 @@ impl OwnQueue {
                         || e.starts_with(crate::guard::EXPIRY_UNREAD)
                         || e.starts_with(crate::guard::EXPIRY_NOT_PAST)
                         || e.starts_with(crate::guard::LANE_JOURNAL_FULL)
+                        || e.starts_with(crate::guard::SEND_PENDING)
                 }),
             ..Fields::default()
         };
@@ -177,7 +202,11 @@ impl OwnQueue {
                     nonce: r.outer_nonce.and_then(|n| u64::try_from(n).ok()),
                     state: r.state.as_str().into(),
                     tx_hash: r.tx_hash.clone(),
-                    payload: Self::job(r)?,
+                    // the lease that sent `tx_hash` is one of them
+                    payload: Job {
+                        sent: Some(r.attempt_count > 1),
+                        ..Self::job(r)?
+                    },
                 })
             })
             .collect()
@@ -455,14 +484,36 @@ impl ExternalPull {
         }
     }
 
-    /// Transaction `tx` of job `id` went out, or may have.
-    pub(crate) fn sent_before(&self, id: i64, tx: &str) {
+    /// Transaction `tx` of `job`, at the lane's sequence `nonce`, goes out, or may have.
+    pub(crate) fn sent_before(&self, job: &Job, tx: &str, nonce: u64) {
         if let Ok(mut m) = self.sent.lock() {
-            let all = m.entry(id).or_default();
-            if !all.iter().any(|t| t == tx) {
-                all.push(tx.into());
+            let earlier = job.sent == Some(true);
+            let s = m.entry(job.id).or_insert(Sends {
+                earlier,
+                known: vec![],
+            });
+            if !s.known.iter().any(|t| t.0 == tx) {
+                if s.known.len() == SENDS_MAX {
+                    s.known.remove(0);
+                    s.earlier = true;
+                }
+                s.known.push((tx.into(), nonce));
             }
         }
+    }
+
+    /// Transaction `tx` of job `id` did not run and never will.
+    pub(crate) fn never_ran(&self, id: i64, tx: &str) {
+        if let Some(s) = self.sent.lock().ok().as_mut().and_then(|m| m.get_mut(&id)) {
+            s.known.retain(|t| t.0 != tx);
+        }
+    }
+
+    /// Whether a transaction of job `id` other than `tx` may have run.
+    pub(crate) fn sent_beside(&self, id: i64, tx: &str) -> bool {
+        let m = self.sent.lock().ok();
+        let s = m.as_ref().and_then(|m| m.get(&id));
+        s.is_some_and(|s| s.earlier || s.known.iter().any(|t| t.0 != tx))
     }
 
     /// Job `id` has ended.
@@ -472,14 +523,20 @@ impl ExternalPull {
         }
     }
 
-    /// What is known of the transactions of a claimed job.
+    /// What is known of the transactions of a claimed job. This process alone sends the own queue's rows, so one it saw before any send
+    /// stays told by it: the row counts a lease that sent nothing as well.
     pub(crate) fn sent(&self, job: &Job) -> Sent {
-        let ours = self.sent.lock().ok().and_then(|m| m.get(&job.id).cloned());
-        match (ours, job.sent) {
-            (Some(all), _) => Sent::Yes(all),
-            (None, Some(true)) => Sent::Yes(vec![]),
-            (None, Some(false)) => Sent::No,
-            (None, None) => Sent::Unsaid,
+        let ours = self.sent.lock().ok().and_then(|mut m| {
+            if job.id < 0 && job.sent == Some(false) {
+                m.entry(job.id).or_default();
+            }
+            m.get(&job.id).cloned()
+        });
+        match ours {
+            Some(s) if s.earlier || !s.known.is_empty() => Sent::Yes(s.known),
+            // all that went out is shown not to have run
+            Some(_) if job.sent.is_some() => Sent::No,
+            _ => Sent::row(job),
         }
     }
 
@@ -662,6 +719,45 @@ pub(crate) mod tests {
         }
     }
 
+    /// Row N7: the transactions of a job are counted: past [`SENDS_MAX`] the oldest is one sent `earlier`, and one shown not to have run
+    /// is none.
+    #[test]
+    fn the_sends_of_a_job_are_bounded() {
+        let cfg = crate::config::ExternalPullCfg {
+            url: "http://r".into(),
+            database: "t".into(),
+            relay_api_key_env: String::new(),
+            indexer_api_key_env: String::new(),
+        };
+        let pull = ExternalPull::with_key(&cfg, "k".into()).unwrap();
+        let job: Job = serde_json::from_value(json!({"id": 5, "sent": false})).unwrap();
+        let tx = |n: usize| format!("0x{n:02x}");
+        for n in 0..SENDS_MAX {
+            pull.sent_before(&job, &tx(n), 0);
+            pull.sent_before(&job, &tx(n), 0);
+        }
+        let known = |s| match s {
+            Sent::Yes(all) => all.len(),
+            s => panic!("{s:?}"),
+        };
+        assert_eq!(known(pull.sent(&job)), SENDS_MAX);
+        for n in 1..SENDS_MAX {
+            pull.never_ran(5, &tx(n));
+        }
+        assert!(!pull.sent_beside(5, &tx(0)) && pull.sent_beside(5, &tx(1)));
+        pull.never_ran(5, &tx(0));
+        assert_eq!(pull.sent(&job), Sent::No);
+        for n in 0..=SENDS_MAX {
+            pull.sent_before(&job, &tx(n), 0);
+        }
+        assert_eq!(known(pull.sent(&job)), SENDS_MAX);
+        for n in 0..=SENDS_MAX {
+            pull.never_ran(5, &tx(n));
+        }
+        assert_eq!(known(pull.sent(&job)), 0, "one more went out");
+        assert!(pull.sent_beside(5, &tx(1)));
+    }
+
     /// Plan T28: the own queue's rows go out as `-uid`, a lease names the worker's lane (a worker without a lane claims
     /// nothing: the control), a report moves the row by the store's table and one it refuses is an error, and the lane's rows
     /// come back as `inflight`.
@@ -756,6 +852,7 @@ pub(crate) mod tests {
             crate::submit::PUBLIC_WRAPS_PENDING,
             crate::guard::EXPIRY_UNREAD,
             crate::guard::EXPIRY_NOT_PAST,
+            crate::guard::SEND_PENDING,
         ] {
             for _ in 0..6 {
                 assert!(q.claim(uid, "n#0").await.unwrap());

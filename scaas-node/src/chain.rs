@@ -14,6 +14,7 @@ use anyhow::{anyhow, Result};
 use scaas_rpc::evm::EvmPool;
 
 use crate::abi::{decode_revert, IMtxIds, IToken, IUALedger};
+use crate::adapter::NoReading;
 use crate::config::ChainCfg;
 use crate::submit::MetaRef;
 use crate::typed::Bound;
@@ -483,24 +484,29 @@ impl Chain {
 
     /// The subject's next nonce on its lane (R80), by the contract's kind (ua-mtx-merge plan T14): `mtxNonce(bytes32 id, batch)`
     /// on a token, the router and a mandate wallet (one nonce map on ids, CTR-UA-0026: an address envelope's `from` padded),
+    /// a contract that refuses it, or an address without code, answers no reading ([`NoReading`]);
     /// `mtxNonce(address, batch)` on `SmartKeyAccount`. A router op of a derived subject (G1, CTR-GOV-0033): `mtxNonceFor(target,
     /// from, batch)`, the map of the registry the router checks it on (a native id has one map, `mtxNonce`).
     pub async fn subject_nonce(&self, m: &MetaRef) -> Result<U256> {
         let (to, data) = nonce_call(m);
-        let out = self.call_raw(to, data).await.map_err(|e| anyhow!("{e}"))?;
-        U256::abi_decode(&out).map_err(|e| anyhow!("mtxNonce: {e}"))
+        let none = |e: String| NoReading::new(format!("mtxNonce: {e}")).into();
+        let out = self.call_raw(to, data).await.map_err(|e| match e {
+            SimError::Revert(r) => none(r),
+            e => anyhow!("{e}"),
+        })?;
+        U256::abi_decode(&out).map_err(|e| none(e.to_string()))
     }
 
     /// R80: `m`'s subject nonce is spent (`mtxNonce > nonce`). Fable recheck 7 R7-1: a "not spent" read while a failover endpoint
     /// answered is no verdict (it may be a block behind another relayer's landing): `Err`, which every caller treats as unread;
-    /// a "spent" stands (a nonce only grows).
+    /// a "spent" stands (a nonce only grows). No reading there is no verdict either.
     pub async fn nonce_spent(&self, m: &MetaRef) -> Result<bool> {
         let mark = self.failover_answers();
-        let spent = self.subject_nonce(m).await? > m.nonce;
-        if !spent && self.failover_answers() != mark {
+        let spent = self.subject_nonce(m).await.map(|n| n > m.nonce);
+        if !matches!(spent, Ok(true)) && self.failover_answers() != mark {
             return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
         }
-        Ok(spent)
+        spent
     }
 
     /// NODE-LANE-0009 (submit-lanes.md#expiry-read), the read that ends a job past its own `validUntil`: `(spent, past)`, the
@@ -517,7 +523,7 @@ impl Chain {
             return Ok((false, false));
         }
         let (mark, pool) = (self.failover_answers(), &self.pool);
-        let read = pool
+        let (spent, past) = pool
             .read_at_block(
                 scaas_rpc::pool::BlockChoice::Latest,
                 scaas_rpc::Purpose::Plain,
@@ -526,26 +532,31 @@ impl Chain {
                     let (time, number) = block_head(&p, &at).await?;
                     let past = until.is_some_and(|u| u.past(time, number));
                     let Some(m) = m else {
-                        return Ok((false, past));
+                        return Ok((Ok(false), past));
                     };
                     let (to, data) = nonce_call(m);
                     let out = p
                         .call(TransactionRequest::default().with_to(to).with_input(data))
                         .block(scaas_rpc::evm::pinned(&at))
-                        .await
-                        .map_err(|e| read_failed(&at, &e.to_string()))?;
-                    let next = U256::abi_decode(&out)
-                        .map_err(|e| read_failed(&at, &format!("mtxNonce: {e}")))?;
-                    Ok((next > m.nonce, past))
+                        .await;
+                    let next = match out.map_err(|e| classify(&e)) {
+                        Ok(out) => U256::abi_decode(&out).map_err(|e| e.to_string()),
+                        Err(SimError::Revert(r)) => Err(r),
+                        Err(SimError::Transport(e)) => return Err(read_failed(&at, &e)),
+                    };
+                    Ok((next.map(|n| n > m.nonce), past))
                 },
             )
             .await
             .map_err(|e| anyhow!("{e}"))?
             .value;
-        if !read.0 && self.failover_answers() != mark {
+        if spent != Ok(true) && self.failover_answers() != mark {
             return Err(anyhow!("FAILOVER_ANSWER: mtxNonce read on a failover endpoint (the first endpoint did not answer); read again"));
         }
-        Ok(read)
+        match spent {
+            Ok(spent) => Ok((spent, past)),
+            Err(e) => Err(NoReading::new(format!("mtxNonce: {e}")).into()),
+        }
     }
 
     /// The timestamp of the first endpoint's latest block. A failover endpoint's answer is unread: two endpoints are not one clock.
