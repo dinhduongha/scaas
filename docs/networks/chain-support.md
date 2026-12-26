@@ -2,7 +2,7 @@
 
 What each chain has today: against the owner's rule for when the SDK work is done ([§3.1](#rule-columns)), and its
 post-quantum and confidential state ([§3.2](#pq-confidential)). One place: other documents link here. The rule's columns were
-read on 2026-11-22; the post-quantum and confidential columns on 2026-12-25, at `dev` `0e25f26b8`. SPECIFIED (a status table;
+read on 2026-11-22; the post-quantum and confidential columns on 2026-12-26, at `dev` `7abe683cf`. SPECIFIED (a status table;
 each cell says what is built).
 
 ## 1. The rule (owner 2026-11-21, 2026-11-22)
@@ -58,7 +58,7 @@ Status: SPECIFIED.
 | `n/s` | not surveyed: nobody looked. Never "no such kind" ([ARCH-POS-0040](../decisions/ARCH-POS-0040.md)) |
 | `n/a` | not applicable, for the reason in §4 |
 | `deferred` | deferred by the owner (Polkadot Hub's Substrate sends, 2026-11-22) |
-| `PRECOMPILE`, `OFFCHAIN` | column "PQZ mode": which PQZ verification mode a PQZ token, and the PQZ pool on it, uses on the chain (§4, the note on that column) |
+| `PRECOMPILE`, `OFFCHAIN` | §3.2.1 column "PQZ mode": which PQZ verification mode a PQZ token, and the PQZ pool on it, uses on the chain (§4.1, the note on that column) |
 | `after the freeze (owner 2026-11-22)` | moved by the owner to after the freeze: this round's T41 is `evm`, `soroban` and `arweave` only; neither BUILT nor failed (decisions CLI-SDK-0032) |
 | `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22; classical Zether and the Zether pool on an EVM chain without EIP-2537, 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md)) |
 | `T<n>` | task T<n> of the SDK plan (`docs/superpowers/plans/2026-11-17-scaas-sdk.md`); `rpc T24.<x>` its `scaas-rpc` tasks |
@@ -75,15 +75,15 @@ its balance read, a plain native transfer signed with the user's key and sent (`
 
 Columns of §3.2, each the registration and the on-chain verification of what it names, by precompile, host function or software:
 **ML-DSA** the UA kinds `mldsa44`, `mldsa65`, `mldsa87`; **FN-DSA** `fndsa512`, `fndsa1024`; **SLH-DSA** `slhdsa128s`; **Zether**
-classical Zether (BLS12-381, not post-quantum); **Zether pool** its anonymity pool; **PQZ** the PQ confidential token, and on a
-non-EVM row the state of verifying its proof on the chain; **PQZ mode** on an EVM row the verification mode a PQZ token takes
-there, on a non-EVM row the state of the `OFFCHAIN` path; **PQZ pool** the PQZ anonymity pool. Zether and PQZ are separate
-items, and so are their pools.
+classical Zether (BLS12-381, not post-quantum); **Zether pool** its anonymity pool; **PQZ pool** the PQZ anonymity pool. PQZ, the PQ confidential
+token, has two columns in each table: in §3.2.1 (EVM) **PQZ**, the token, and **PQZ mode**, the verification mode a PQZ token takes there; in
+§3.2.2 (non-EVM) **PQZ proof on chain**, the state of verifying its proof on the chain, and **PQZ OFFCHAIN path**, the state of
+the `OFFCHAIN` path. Zether and PQZ are separate items, and so are their pools.
 
 ## 3. The matrix
 
-Status: SPECIFIED. Two tables with the same rows: the rule's columns, then the post-quantum and confidential
-columns.
+Status: SPECIFIED. Two parts with the same rows: the rule's columns, then the post-quantum and confidential
+columns, those in two tables (EVM, non-EVM).
 
 ### <a id="rule-columns"></a>3.1 The rule's columns
 
@@ -146,10 +146,14 @@ registry line, so it adds no cell and moves none; on the other families it waits
 
 ### <a id="pq-confidential"></a>3.2 Post-quantum and confidential columns
 
-Status: SPECIFIED (a status table). Read on 2026-12-25 at `dev` `0e25f26b8`, each cell from the evidence named in
+Status: SPECIFIED (a status table). Read on 2026-12-26 at `dev` `7abe683cf`, each cell from the evidence named in
 [§4](#4-notes-on-the-cells). `B` and `B‡` are code and tests in this tree, UNAUDITED unless an audit round's ledger covers the
 code at its commit; they say nothing of what a chain carries today (no chain was read for this table). The full chain names,
 ids and tiers are in §3.1.
+
+#### <a id="pq-confidential-evm"></a>3.2.1 EVM
+
+Status: SPECIFIED (a status table; notes in [§4.1](#notes-pq-evm)).
 
 | # | Chain | ML-DSA | FN-DSA | SLH-DSA | Zether | Zether pool | PQZ | PQZ mode | PQZ pool |
 |---|---|---|---|---|---|---|---|---|---|
@@ -167,6 +171,18 @@ ids and tiers are in §3.1.
 | 13 | Avalanche C-Chain, *Fuji* | B‡ fits (C-Chain); disabled (Fuji) | B‡ fits | B‡ fits | disabled | disabled | B‡ (C-Chain); disabled (Fuji) | `OFFCHAIN` (C-Chain) | B‡ (C-Chain); disabled (Fuji) |
 | 14 | *Polkadot Hub*, *Paseo* | P CA-T13 | P CA-T13 | P CA-T13 | disabled | disabled | P CA-T14 | `OFFCHAIN` (P CA-T14) | P CA-T14 |
 | 15 | Moonbeam, Moonbase Alpha | B‡ fits | B‡ fits | B‡ fits | B‡ | B‡ | B‡ | `OFFCHAIN` | B‡ |
+| 27 | *opBNB* | n/m | n/m | n/m | n/m | n/m | n/m | n/m | n/m |
+| 28 | Monad | n/s | n/s | n/s | n/s | n/s | n/s | n/s | n/s |
+| 29 | Sei (EVM side) | n/s | n/s | n/s | n/s | n/s | n/s | n/s | n/s |
+
+Counts (EVM, 17 rows), by each cell's first mark (a row split between two networks counts under its first): ML-DSA B 8 (7 B‡), P 1, M 1, disabled 4, n/m 1, n/s 2. FN-DSA B 13 (12 B‡), P 1, n/m 1, n/s 2. SLH-DSA B 13 (12 B‡), P 1, n/m 1, n/s 2. Zether B 11 (10 B‡), disabled 3, n/m 1, n/s 2. Zether pool B 11 (10 B‡), disabled 3, n/m 1, n/s 2. PQZ B 8 (7 B‡), P 1, M 1, disabled 4, n/m 1, n/s 2. PQZ mode a mode named 10, disabled 3, n/a 1, n/m 1, n/s 2. PQZ pool B 8 (7 B‡), P 1, M 1, disabled 4, n/m 1, n/s 2.
+
+#### <a id="pq-confidential-non-evm"></a>3.2.2 Non-EVM
+
+Status: SPECIFIED (a status table; notes in [§4.2](#notes-pq-non-evm)).
+
+| # | Chain | ML-DSA | FN-DSA | SLH-DSA | Zether | Zether pool | PQZ proof on chain | PQZ OFFCHAIN path | PQZ pool |
+|---|---|---|---|---|---|---|---|---|---|
 | 16 | NEAR | P `ua-near`; host fn (`mldsa65`) | P `ua-near`; n/m | P `ua-near`; n/m | M; est. | M; n/s | M; est. no fit | M; est. | M; n/s |
 | 17 | Algorand | P `ua-algorand`; opcode (`mldsa44`, `mldsa65`) | P `ua-algorand`; est. | P `ua-algorand`; n/m | M; est. | M; n/s | M; est. no fit | M; est. | M; n/s |
 | 18 | Cosmos (CosmWasm) | M; est. | M; est. | M; est. | M; est. | M; n/s | M; est. | M; est. | M; n/s |
@@ -178,16 +194,11 @@ ids and tiers are in §3.1.
 | 24 | native BTC | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | 25 | Arweave (store) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | 26 | Internet Computer (ICP) | P `ua-icp`; n/m | P `ua-icp`; n/m | P `ua-icp`; n/m | M; n/m | M; n/s | M; est. fits | M; n/s | M; n/s |
-| 27 | *opBNB* | n/m | n/m | n/m | n/m | n/m | n/m | n/m | n/m |
-| 28 | Monad | n/s | n/s | n/s | n/s | n/s | n/s | n/s | n/s |
-| 29 | Sei (EVM side) | n/s | n/s | n/s | n/s | n/s | n/s | n/s | n/s |
 | 30 | TRON (TVM) | n/s | n/s | n/s | n/s | n/s | n/s | n/s | n/s |
 
-Counts (29 rows), by each cell's first mark (a row split between two networks counts under its first): ML-DSA B 9 (7 B‡), P 4, M 6, disabled 4, n/a 2, n/m 1, n/s 3. FN-DSA B 13 (12 B‡), P 4, M 5, record 1, n/a 2, n/m 1, n/s 3. SLH-DSA B 13 (12 B‡), P 4, M 5, record 1, n/a 2, n/m 1, n/s 3. Zether B 11 (10 B‡), P 1, M 8, disabled 3, n/a 2, n/m 1, n/s 3. Zether pool B 11 (10 B‡), M 9, disabled 3, n/a 2, n/m 1, n/s 3. PQZ B 8 (7 B‡), P 1, M 10, disabled 4, n/a 2, n/m 1, n/s 3. PQZ mode a mode named 10, M 9, disabled 3, n/a 3, n/m 1, n/s 3. PQZ pool B 8 (7 B‡), P 1, M 10, disabled 4, n/a 2, n/m 1, n/s 3.
+Counts (non-EVM, 12 rows), by each cell's first mark: ML-DSA B 1, P 3, M 5, n/a 2, n/s 1. FN-DSA P 3, M 5, record 1, n/a 2, n/s 1. SLH-DSA P 3, M 5, record 1, n/a 2, n/s 1. Zether P 1, M 8, n/a 2, n/s 1. Zether pool M 9, n/a 2, n/s 1. PQZ proof on chain M 9, n/a 2, n/s 1. PQZ OFFCHAIN path M 9, n/a 2, n/s 1. PQZ pool M 9, n/a 2, n/s 1.
 
 ## 4. Notes on the cells
-
-- **PQZ mode on an EVM row** (owner 2026-12-16; SPECIFIED). `PRECOMPILE`: the chain runs the `PQZ` precompile, so a PQZ token may verify on chain and its release carries a `PqzKeyVerifier`; today only the SCaaS testnet. `OFFCHAIN`: no `PQZ` precompile, so the PQZ release takes `env.deps = [0]` and only `OFFCHAIN` tokens initialize, a verifier UA's verdict standing in for the on-chain check ([pqz-offchain-releases](evm.md#pqz-offchain-releases), [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The PQZ pool (anonymity) follows its token's mode: a `PRECOMPILE` token takes it where the precompile's pool self-test (op 15) passes, an `OFFCHAIN` token under the `CUSTOM` association mode only ([PQP-0060](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0060)); the pool's contracts are in `dev` since PR #119 (`ac0d30873`; `smartcontracts/evm/src/pqz/pool/`, `test/pqz/pool/`), UNAUDITED. `disabled`: the chain profile's `disabledKinds` holds `pqz` (the PQZ cell's reason), and the pool follows its token. The Zether pool has its own column: it needs EIP-2537 and has no software path ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)), as the Zether cell says.
 
 Status: SPECIFIED.
 
@@ -265,20 +276,28 @@ Status: SPECIFIED.
   (decisions CLI-SDK-0033 (49)); BUILT on every EVM row whose chain profile and SDK are. On Soroban the self-relay, the hand-off and the native XLM send are BUILT (T41.soroban); on the other seven families the SDK has
   the native balance read (T24) and no native transaction and no self-relay path: after the freeze (owner 2026-11-22;
   T41.<family>, which also builds the Native column's send on the same builder). Design: SDK spec §27.5.
-- **The PQZ anonymity pool on an EVM chain** (BUILT, in `dev` since PR #119, UNAUDITED;
-  [pq-zero-knowledge.md §9.9](../contracts/pq-zero-knowledge.md#pqz-pool)). A chain with the PQZ cell gets the pool
-  releases of kinds 4, 5, 12, 13 by `deploy.sh evm` under one rule: the sink key stored once per chain and set, and the
-  publish order of PWR-0016. A chain whose precompile answers this set's self-test publishes kinds 4 and 5 once the pool
-  schedule is in force (op 15); a chain without the precompile publishes them under the env that names no
-  `PqzKeyVerifier` (the software path, [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)), never by dropping a verifier
-  from an env. Each kind's pool creation is about 1.0 M to 1.4 M regular gas and 4.3 M to 6.5 M regular + state in
-  forge (op 15 unpriced), within every chain profile's block of this table. The plan's Tasks 28 to 30 (the e2e against
-  the real precompile; plan `2026-12-05-pqz-anonymity-l2`) are built and name the chain runs they still owe. The fit of the
-  pool's entries on another chain's limits is not measured; the largest precompile-path row in
-  `test/vectors/sdk_gas/PqzToken.json` is 33.2 M (`mtxPoolWithdrawHidden`).
+- **Rows 27 to 30** (networks README §1; owner 2026-12-05 for Monad, Sei and TRON). opBNB has only its identity rows in
+  `smartcontracts/evm/chain-uids.json` and `chain_uid.json` (BUILT): no chain directory, no `chain-profile.json`, no probe
+  sample, so every cell is `n/m`; it is an OP Stack L2, where a kind its limits do not fit stays off as on OP Mainnet and
+  Base ([NET-EVM-0020](evm.md#NET-EVM-0020)). Monad and Sei are PLANNED EVM chains and TRON (TVM, not the EVM) a PLANNED family
+  of its own: none is surveyed, no chain id, limit or precompile set was read. The chain-neutral EVM code of rows 2 to 15
+  would serve the first three by a chain profile. The rule of §1 was stated before these rows existed; whether it counts them
+  is not ruled.
+- **ICP (row 26).** SPECIFIED; BUILT only the `icp` rows of `chain_uid.json` and the native kind `icp-principal`, no canister ([icp.md](icp.md)): the `ua-icp` round covers the canisters, the node's relay and index, `ua-rs` signing, `scaas-rpc` reads, the SDK's chain profile and balance reads, and every PQ kind (verified in wasm); `scaas-rpc` writes, the SDK's writes, Self-relay and the native ICP coin belong to the family's SDK slice; Zether and PQZ to `zether-icp` and `pqz-icp` (owner 2026-12-03: later rounds). On ICP the canister pays for execution, so Self-relay there means a user's own principal with cycles credit ([NET-ICP-0010](icp.md#NET-ICP-0010)).
+- **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,
+  so the node has nothing to relay or index; Self-relay is n/a (no SCaaS operation; the client pays for its own item); Native is
+  the user's Arweave key signing and posting its own items (chains-arweave CA-T17, CA-T19, CA-T20).
+
+### <a id="notes-pq-evm"></a>4.1 Notes on §3.2.1 (EVM)
+
+Status: SPECIFIED.
+
+- **PQZ mode on an EVM row** (owner 2026-12-16; SPECIFIED). `PRECOMPILE`: the chain runs the `PQZ` precompile, so a PQZ token may verify on chain and its release carries a `PqzKeyVerifier`; today only the SCaaS testnet. `OFFCHAIN`: no `PQZ` precompile, so the PQZ release takes `env.deps = [0]` and only `OFFCHAIN` tokens initialize, a verifier UA's verdict standing in for the on-chain check ([pqz-offchain-releases](evm.md#pqz-offchain-releases), [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The PQZ pool (anonymity) follows its token's mode: a `PRECOMPILE` token takes it where the precompile's pool self-test (op 15) passes, an `OFFCHAIN` token under the `CUSTOM` association mode only ([PQP-0060](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0060)); the pool's contracts are in `dev` since PR #119 (`ac0d30873`; `smartcontracts/evm/src/pqz/pool/`, `test/pqz/pool/`), UNAUDITED. `disabled`: the chain profile's `disabledKinds` holds `pqz` (the PQZ cell's reason), and the pool follows its token. The Zether pool has its own column: it needs EIP-2537 and has no software path ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)), as the Zether cell says.
 - **§3.2, PQ signature kinds on EVM rows.** One `UARegistry` on every EVM chain (`smartcontracts/evm/src/ua/`): ML-DSA in
   `MlDsa.sol` and `MlDsaVerifyOnly.sol` (a chain's ML-DSA precompile where the deploy rule picks it, else Solidity on the
-  cached expanded key), FN-DSA in `FnDsa.sol`, SLH-DSA in `SlhDsa.sol`; tests `test/ua/MlDsa.t.sol`, `MlDsaVerifyOnly.t.sol`,
+  cached expanded key), FN-DSA in `FnDsa.sol` (the SCaaS testnet's chain
+  profile also lists Falcon precompiles, for its next reset: [NET-EVM-0015](../decisions/NET-EVM-0015.md)'s Change of
+  2026-12-26), SLH-DSA in `SlhDsa.sol`; tests `test/ua/MlDsa.t.sol`, `MlDsaVerifyOnly.t.sol`,
   `FnDsa.t.sol`, `FnDsaVectors.t.sol`, `SlhDsa.t.sol`. `fits` and `disabled` are the `caps` rows of the probes' sample of
   2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`) and each chain profile's `disabledKinds`
   ([evm.md §3](evm.md), the table of what each listed chain declares). Ethereum mainnet's `caps` call failed in that sample
@@ -298,8 +317,24 @@ Status: SPECIFIED.
   ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md), which names the pool): `disabled` on rows 12, 13 and 14, where the probe or
   the chain profile says absent; present by the probe on rows 2, 5, 7, 9, 10, 11 and 15; measured live on Gnosis and Celo on
   2026-08-30 ([evm.md](evm.md)); not probed on rows 3 and 4 (`n/m`). The pool's largest measured entry is 21.3 M regular +
-  state (the first hidden `CREATOR` deposit with a delivery), and a taxed pool payment reaches 26.9 M
+  state (the first hidden `CREATOR` deposit with a delivery), and a taxed pool payment reaches 27.0 M
   (`test/vectors/sdk_gas/ZetherToken.json`): forge figures, no pool entry ran on a chain of rows 2 to 15.
+- **The PQZ anonymity pool on an EVM chain** (BUILT, in `dev` since PR #119, UNAUDITED;
+  [pq-zero-knowledge.md §9.9](../contracts/pq-zero-knowledge.md#pqz-pool)). A chain with the PQZ cell gets the pool
+  releases of kinds 4, 5, 12, 13 by `deploy.sh evm` under one rule: the sink key stored once per chain and set, and the
+  publish order of PWR-0016. A chain whose precompile answers this set's self-test publishes kinds 4 and 5 once the pool
+  schedule is in force (op 15); a chain without the precompile publishes them under the env that names no
+  `PqzKeyVerifier` (the software path, [ARCH-POS-0018](../decisions/ARCH-POS-0018.md)), never by dropping a verifier
+  from an env. Each kind's pool creation is about 1.0 M to 1.4 M regular gas and 4.3 M to 6.5 M regular + state in
+  forge (op 15 unpriced), within every chain profile's block of this table. The plan's Tasks 28 to 30 (the e2e against
+  the real precompile; plan `2026-12-05-pqz-anonymity-l2`) are built and name the chain runs they still owe. The fit of the
+  pool's entries on another chain's limits is not measured; the largest precompile-path row in
+  `test/vectors/sdk_gas/PqzToken.json` is 33.2 M (`mtxPoolWithdrawHidden`).
+
+### <a id="notes-pq-non-evm"></a>4.2 Notes on §3.2.2 (non-EVM)
+
+Status: SPECIFIED.
+
 - **§3.2, the non-EVM rows (16 to 23, 26).** Built: Soroban's ML-DSA only. `smartcontracts/soroban/contracts/ua-registry/src/verify.rs`
   calls the CAP-0087 host functions for `mldsa44`, `mldsa65` and `mldsa87` (tests `kind_mldsa87_vectors_verify`,
   `register_mldsa87_chain`, `msig_mldsa87_member`; [NET-SOR-0018](soroban.md#NET-SOR-0018)). `fndsa512`, `slhdsa128s` and
@@ -335,17 +370,6 @@ Status: SPECIFIED.
   - *The two pools.* Surveyed on no non-EVM family ([ARCH-POS-0040](../decisions/ARCH-POS-0040.md); the family tables of the
     Zether pool's ZAP-0072 and the PQZ pool's PQP-0108). One fact from the Soroban measurement (§3 of that note): the
     Protocol 30 Poseidon host functions cannot compute the PQZ pool hash.
-- **Rows 27 to 30** (networks README §1; owner 2026-12-05 for Monad, Sei and TRON). opBNB has only its identity rows in
-  `smartcontracts/evm/chain-uids.json` and `chain_uid.json` (BUILT): no chain directory, no `chain-profile.json`, no probe
-  sample, so every cell is `n/m`; it is an OP Stack L2, where a kind its limits do not fit stays off as on OP Mainnet and
-  Base ([NET-EVM-0020](evm.md#NET-EVM-0020)). Monad and Sei are PLANNED EVM chains and TRON (TVM, not the EVM) a PLANNED family
-  of its own: none is surveyed, no chain id, limit or precompile set was read. The chain-neutral EVM code of rows 2 to 15
-  would serve the first three by a chain profile. The rule of §1 was stated before these rows existed; whether it counts them
-  is not ruled.
-- **ICP (row 26).** SPECIFIED; BUILT only the `icp` rows of `chain_uid.json` and the native kind `icp-principal`, no canister ([icp.md](icp.md)): the `ua-icp` round covers the canisters, the node's relay and index, `ua-rs` signing, `scaas-rpc` reads, the SDK's chain profile and balance reads, and every PQ kind (verified in wasm); `scaas-rpc` writes, the SDK's writes, Self-relay and the native ICP coin belong to the family's SDK slice; Zether and PQZ to `zether-icp` and `pqz-icp` (owner 2026-12-03: later rounds). On ICP the canister pays for execution, so Self-relay there means a user's own principal with cycles credit ([NET-ICP-0010](icp.md#NET-ICP-0010)).
-- **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,
-  so the node has nothing to relay or index; Self-relay is n/a (no SCaaS operation; the client pays for its own item); Native is
-  the user's Arweave key signing and posting its own items (chains-arweave CA-T17, CA-T19, CA-T20).
 
 The evidence for every cell (file and line) and the designs for the missing ones are in the SDK spec, §27
 (`docs/superpowers/specs/2026-11-17-scaas-sdk.md`).
