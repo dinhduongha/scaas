@@ -12,7 +12,8 @@ plan's Part C, Tasks 9c to 9g, by the owner's rulings of 2026-12-09 and 2026-12-
 `2f6699397`, `7c59037cc`, `e24dc2ba4`, `8d338a6ad`). Its rule texts, files and tests are in
 [accounts.md](../../contracts/accounts.md#fndsa-precompile-path) and the runbook of
 [networks/evm.md](../../networks/evm.md#registry-line-deploy). It has run on a local copy of the chain only
-(`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`); no chain profile lists a Falcon address. **SPECIFIED, not built:** lower
+(`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`); since 2026-12-26 the SCaaS testnet's
+row of `chain-uids.json` lists both Falcon addresses, for the chain of its next reset, and no other row does. **SPECIFIED, not built:** lower
 caps on the precompile path (kept at the Solidity caps, FP-10) and the published gas rows (FP-11: no keyed row is
 published); neither is measured. **Known limits** (owner 2026-12-14): on the ML-DSA cache path two `mldsa65`
 combinations do not fit one transaction, and FP-13's standalone e2e does not complete there

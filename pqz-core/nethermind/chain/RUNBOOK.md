@@ -946,9 +946,11 @@ python3 -I chain/patch-chainspec.py <genesis> chain/engine-pqz.json 0 <out> --te
 #    a throwaway node (the image, <out>, mining off, no ports): PQZ-START with fndsa_kat=<FnDsaKat.ExpectedHash>, then remove it
 ```
 
-The Falcon keys enter only after the owner's calibration (FP-10), as a first activation after genesis (the Merkle plan's
-Task 13): `add-schedule.py <chainspec> <calib-engine-pqz.json> <T> <out> --fndsa512 <prices.json> --fndsa1024 <prices.json>`,
-the figures from the price table (`fndsa512`, `fndsa1024`: one positive integer each), never a literal.
+**No `add-schedule.py` step for Falcon.** `chain/engine-pqz.json` already carries `fndsa512Gas` and `fndsa1024Gas` from
+its schedule 1 (`0x6b1e8d70`) on and `fndsaMulti` from schedule 2 (`0x6b2221d8`), so the command above installs them;
+running `add-schedule.py … --fndsa512 … --fndsa1024 …` on its result would append a schedule nobody wants. (That command
+is how the two keys entered the file after the owner's calibration, FP-10, as a first activation after genesis: the
+Merkle plan's Task 13, the figures from the price table, never a literal.)
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 
