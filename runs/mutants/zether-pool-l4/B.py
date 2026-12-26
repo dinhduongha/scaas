@@ -53,7 +53,7 @@ TASKS["B"] = [
     ("each-run-at-the-final-block", [(_R, "        (Some(a), _) if a.same => BlockChoice::Number(a.number),\n", "")], _ONE, "runs_stand_at_one_block"),
     ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()` on an `Ok` value"),
     # the evidence over several runs: list L, whose one chain over every run took this list's row's line
-    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()` on an `Err` value: OpeningRefused"),
+    ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "in the second run"),
     # a proof's path below the checkpoint: the kept leaves are the checkpoint's, every deposit read
     ("leaves-below-not-compared", [(_R, "                if run.state != self.base {\n                    return Err(SdkError::VaultFormat);\n                }\n", "")], _HEAD, "head_root_is_not_shown"),
     ("deposits-from-the-cursor-for-a-position", [(_R, "        Some(_) => from.deposits_from_0(),\n        None => from.clone(),", "        Some(_) | None => from.clone(),")], _EPOCH, "head_epoch_rereads_from_zero"),
@@ -63,14 +63,18 @@ TASKS["B"] = [
     ("pause-of-no-end", [(_R, "(counted && until != 0).then_some(until)", "counted.then_some(until)")], _PAUSE, "never paused"),
     # a newer pin: an incremental read from the older one
     ("older-block-not-compared", [(_R, "if !a.same && pool.hash_at(at, a.number).await?.0 != a.hash {", "if false {")], _PREFIX, "another block"),
-    ("shorter-block-goes-on", [(_R, "    if p.after.is_some()\n        && (next < from.tree.next", "    if false\n        && (next < from.tree.next")], _PREFIX, "shorter"),
+    ("shorter-block-goes-on", [(_R, "    if p.after.is_some()\n        && (next < from.tree.next", "    if false\n        && (next < from.tree.next")], _PREFIX, "a delivery fewer"),
+    # its three counts no root holds, one by one; the leaves' alone is equivalent: `pages` holds the last run to `nextIndex`
+    ("fewer-deliveries-go-on", [(_R, "(delivery_count < from.delivery || spend_count < from.spend)", "spend_count < from.spend")], _PREFIX, "a delivery fewer"),
+    ("fewer-spends-go-on", [(_R, "(delivery_count < from.delivery || spend_count < from.spend)", "delivery_count < from.delivery")], _PREFIX, "a spend fewer"),
+    ("fewer-deposits-go-on", [(_R, "&& deposit_count < from.deposit))", "&& false))")], _PREFIX, "a deposit fewer"),
     ("root-of-two-blocks-is-the-source-s-fault", [(_R, "Err(SdkError::Rpc(_)) if self.moved => self.denied(),", "Err(SdkError::Rpc(_)) if self.moved && self.pin.is_none() => self.denied(),")], _PREFIX, "newer_block_of_another_prefix_restarts_the_read"),
     ("pruned-block-restarts-the-read", [(_R, "        if let (Err(SdkError::Rpc(_)), Some(a)) = (&got, pin) {", "        if let (Err(SdkError::Rpc(_)), Some(a)) = (&got, pin.filter(|_| false)) {")], _KEEP, "pruned_block_keeps_the_runs_read"),
     ("deposits-kept-over-a-moved-epoch", [(_R, "        Some(_) => 0,\n        None => from.deposit,", "        Some(_) => from.assoc.next,\n        None => from.deposit,")], _MOVED, "epoch_moved_between_runs_rereads_the_deposits"),
     # who gives the runs
     ("later-runs-from-any-source", [(_R, "Some(g) => Source::These(g),", "Some(_) => Source::Any,")], _GROUP, "another node's word taken"),
     ("failed-source-s-runs-kept", [(_R, "            Err(SdkError::Rpc(e)) => return self.leave(SdkError::Rpc(e)).map(|()| None),\n            got => got?,", "            Err(SdkError::Rpc(e)) => {\n                self.leave(SdkError::Rpc(e))?;\n                self.at(from, None).await?\n            }\n            got => got?,")], _LEFT, "fails true"),
-    ("failed-source-asked-again", [(_R, "        failed.push(these);\n", "        let _ = these;\n")], _LEFT, "failed_source_is_left_with_all_it_gave"),
+    ("failed-source-asked-again", [(_R, "        failed.push(these);\n", "        let _ = these;\n")], _LEFT, "asks of the failed source"),
     ("standstill-never-ends", [(_R, "if r.more && self.src.stuck == PINS {", "if r.more && self.src.stuck == u32::MAX {")], _STILL, "source_without_progress_over_three_pins_is_left"),
     ("standstill-after-two-pins", [(_R, "const PINS: u32 = 3;", "const PINS: u32 = 2;")], _STILL, "the third of them"),
     ("standstill-counts-the-lists-alone", [(_R, "        (delivery_count, delivery_from),\n        (deposit_count, deposit_from),", "        (delivery_count, delivery_count),\n        (deposit_count, deposit_from),")], _REPLAY, "EndpointAllFailed"),

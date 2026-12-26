@@ -1,0 +1,17 @@
+# S4 mutants at commit 133f02c9c (name | outcome | test)
+the-token-as-beneficiary | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_beneficiaryTokenItself_everyEntry\('
+the-token-as-beneficiary-without-a-fee | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_beneficiaryTokenItself_noInnerFee_provenPayment\('
+the-token-as-the-hidden-deposit-s-beneficiary | killed | forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test '^test_beneficiaryTokenItself_refused\('
+the-unwrap-without-the-rule | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_beneficiaryTokenItself_everyEntry\('
+the-taxed-payment-without-the-rule | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_beneficiaryTokenItself_everyEntry\('
+the-hidden-deposit-without-the-rule | killed | forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test '^test_beneficiaryTokenItself_refused\('
+the-parties-before-the-named-auditor | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorNamed_beforeThePartyCheck\('
+the-parties-before-the-copies | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorFull_optOut_refused\('
+the-auditor-may-be-a-party | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_auditorNamed_beforeThePartyCheck\('
+normal-direct-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+normal-signed-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+normal-pool-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+wrapped-direct-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+wrapped-signed-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+wrapped-pool-unguarded | killed | forge test --match-path 'test/zether/ZetherTax.t.sol' --match-test '^test_taxedEntries_nonReentrant\('
+15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded

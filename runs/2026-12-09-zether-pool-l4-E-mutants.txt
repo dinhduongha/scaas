@@ -2,3 +2,11 @@
 kept-line-prints-its-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::a_kept_line_prints_no_nullifier
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # CI run 51924650812, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
+# E mutants at commit c67ca2622 (name | outcome | test)
+version-0-shown-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,signers,fam-evm --test zether_pool_recover -- recover_version_0_is_received
+own-shown-as-received | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,signers,fam-evm --test zether_pool_recover -- recover_version_0_is_received
+recovered-line-prints-its-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,signers,fam-evm --test zether_pool_recover -- debug_leaves_the_live_nullifier_out
+scanned-note-prints-its-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,signers,fam-evm --test zether_pool_recover -- debug_leaves_the_live_nullifier_out
+kept-line-prints-its-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::a_kept_line_prints_no_nullifier
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51965792916, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

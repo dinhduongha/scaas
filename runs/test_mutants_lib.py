@@ -795,6 +795,12 @@ class LanesControls(unittest.TestCase):
         self.assertEqual(self.route(muts[:1]), (False, True))
         self.assertEqual(self.route(muts, ["kill"]), (False, True))
 
+    def test_main_refuses_an_empty_expected_text(self):
+        self.assertEqual(self.route([("kill", [], "true", "")]), (False, False))
+        # the controls: a text, no text named, and a control row's
+        for row in [("kill", [], "true", "x"), ("kill", [], "true"), ("ctl", [], "true", "", "survives")]:
+            self.assertNotEqual(self.route([row]), (False, False))
+
 
 if __name__ == "__main__":
     unittest.main()

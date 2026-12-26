@@ -18,3 +18,8 @@ another-reference-is-the-same | killed | CARGO_INCREMENTAL=0 ../../scripts/cappe
 refused-one-opens-without-its-record | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::zether_tax::tests::taxpay_refused_without_its_record
 5 mutants, 4 killed, 1 survived (0 killed elsewhere), 0 not loaded
 # CI run 51933456632, 3 cells; the log of every kill read: a failed test, no signal, no deadline.
+# N mutants at commit f62fdeecd (name | outcome | test)
+another-reference-is-the-same | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::zether_tax::tests::taxpay_refused_without_its_record
+refused-one-opens-without-its-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::zether_tax::tests::taxpay_refused_without_its_record
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51944326767, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

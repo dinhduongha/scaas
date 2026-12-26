@@ -57,7 +57,7 @@ TASKS["9"] = [
     (
         # a read keyed by the payee in the resend
         "resend-reads-the-payees-record",
-        [(_N, '    let ask = Ask::Resend { at, paid: &paid };', '    final_scan(sdk, &r.chain, &r.token, &on.ua, None).await?;\n    let ask = Ask::Resend { at, paid: &paid };')],
+        [(_N, '    let ask = Ask::Resend { at, paid: &paid };', '    #[cfg(test)] // as the reader itself\n    super::pool_read::final_scan(sdk, &r.chain, &r.token, &on.ua, None).await?;\n    let ask = Ask::Resend { at, paid: &paid };')],
         sdk_test(f"{_NT}::deposit_for_another_owner_resent_and_imported", POOL),
         "a read beside the scan's",
     ),

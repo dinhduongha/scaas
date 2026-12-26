@@ -10,6 +10,7 @@
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, load};
 use crate::confidential::pool::{open_set, spend};
+use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_store::by_id::shelf;
 use crate::confidential::pool_store::tests::{with_seed, Recording};
 use crate::confidential::pool_store::Scope;
@@ -168,11 +169,7 @@ async fn custody_check_rows() {
                 }
             }
             "notVerified" => assert_eq!(got.unwrap().member, None, "{name}"),
-            _ => assert_eq!(
-                got.unwrap_err().code(),
-                "CustodyAttestationRefused",
-                "{name}"
-            ),
+            _ => assert_eq!(code(got), "CustodyAttestationRefused", "{name}"),
         }
     }
     assert!(seen["verified"] >= 8 && seen["Argument"] >= 12 && seen["notVerified"] == 2);
@@ -196,11 +193,7 @@ async fn role1_check_refuses_a_swapped_request() {
     let y = &c["scenario"]["payees"]["Y"];
     for (what, payee) in [("another payee", Some(y)), ("the group itself", None)] {
         let got = me.check(&g, &with(payee), &a).await;
-        assert_eq!(
-            got.unwrap_err().code(),
-            "CustodyAttestationRefused",
-            "{what}"
-        );
+        assert_eq!(code(got), "CustodyAttestationRefused", "{what}");
     }
     let got = me.check(&g, &with(Some(x)), &a).await.unwrap();
     assert_eq!(got.payee.as_deref(), x["recipient"].as_str());
@@ -252,7 +245,7 @@ async fn custody_kept_for_the_landed_version() {
         .check(&g, &asked(&c, lost), &att(&lost["attestation"]))
         .await;
     assert_eq!(
-        got.unwrap_err().code(),
+        code(got),
         "CustodyAttestationRefused",
         "A's attestation under B's landed version"
     );
@@ -261,7 +254,7 @@ async fn custody_kept_for_the_landed_version() {
         record: kem_record(&c, &kb),
     };
     let r = approve_version(&me.at(&g).await, &me.h, &g, &q, &ka).await;
-    assert_eq!(r.unwrap_err().code(), "CustodyAttestationRefused");
+    assert_eq!(code(r), "CustodyAttestationRefused");
 }
 
 /// Review S4-11: the version an approval is kept under is the record's own. B's version 7 under another number is no longer the
@@ -279,11 +272,11 @@ async fn custody_kept_under_the_records_own_version() {
     record["version"] = json!(1);
     let q = Asked::KemVersion { record };
     let e = approve_version(&me.at(&g).await, &me.h, &g, &q, &b7).await;
-    assert_eq!(e.unwrap_err().code(), "CustodyAttestationRefused");
+    assert_eq!(code(e), "CustodyAttestationRefused");
     let ask = || async { me.check(&g, &asked(&c, r), &att(&r["attestation"])).await };
     assert_eq!(ask().await.unwrap().member, None, "nothing kept");
     me.approve(&c, &b7).await.unwrap();
-    assert_eq!(ask().await.unwrap_err().code(), "CustodyAttestationRefused");
+    assert_eq!(code(ask().await), "CustodyAttestationRefused");
 }
 
 /// Counts what the key is asked to sign.
@@ -337,15 +330,15 @@ async fn custody_attest_rows() {
         let got = attest(&me.h, &k, &msig, &a, role, &record, &confirmed);
         let n = k.1.load(Ordering::SeqCst);
         if r["outcome"] == "Argument" {
-            assert_eq!((got.unwrap_err().code(), n), ("Argument", 0), "{name}");
-            assert_eq!(shown.unwrap_err().code(), "Argument", "{name}: shown");
+            assert_eq!((code(got), n), ("Argument", 0), "{name}");
+            assert_eq!(code(shown), "Argument", "{name}: shown");
             continue;
         }
         // nothing signed before the member confirmed these very fields
         let k2 = Counting(&key, AtomicUsize::new(0));
         for other in [json!({}), Value::Null] {
             let e = attest(&me.h, &k2, &msig, &a, role, &record, &other);
-            assert_eq!(e.unwrap_err().code(), "Argument", "{name}: {other}");
+            assert_eq!(code(e), "Argument", "{name}: {other}");
         }
         assert_eq!(k2.1.load(Ordering::SeqCst), 0, "{name}: unconfirmed");
         let got = got.unwrap_or_else(|e| panic!("{name}: {e:?}"));
