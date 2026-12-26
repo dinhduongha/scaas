@@ -259,7 +259,8 @@ BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_
 `src/account/register_tests.rs` `pq_registration_held_to_the_app_limits`): a transaction's regular gas above the regular cap
 (`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
 gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
-`GasAboveTxCap`; nothing else is held to the per-transaction cap. By default the total cap is the block gas limit as the
+`GasAboveTxCap`; nothing else is held to the per-transaction cap (a `prepare` that proves holds its gas row to both
+before the proof, SPECIFIED: [CLI-SDK-0042](#CLI-SDK-0042)). By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -788,6 +789,36 @@ exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
   watch issues no read from the start of such a `prepare` until `submit` or `Op::end_preview`, whatever `prepare`
   answered. An application calls `end_preview` after each such `prepare` that it does not submit, an error included;
   neither the return of `prepare`, nor the expiry, nor a timer ends the pause (`src/watch_tests.rs`).
+
+<a id="CLI-SDK-0042"></a>**CLI-SDK-0042** — **A `prepare` that proves refuses an operation above a gas cap before the
+decryption and the proof, from the gas row of its shape** (controller call 2026-12-27; owner: no, the owner may
+override; **SPECIFIED**, no code; [its entry](../decisions/CLI-SDK-0042.md) has the tests).
+- **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
+  the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
+  opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
+  ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
+  profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
+  `GasAboveTxCap`; an operation that a rule holds to the block share is held to it here too, `GasAboveBlockShare`.
+  Nothing is decrypted, proved, kept or sent.
+- **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
+  the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
+  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature. Nothing
+  of it comes from a decryption, so the refusal tells nothing of a balance
+  ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+- **The limits** are read with `prepare`'s other reads, before anything is decrypted (the read of
+  [CLI-SDK-0010](#CLI-SDK-0010)'s Change of 2026-12-05, which the quote uses). The check makes no request of its own.
+- **Only from a row the table has.** Without a row of the shape nothing is refused here and the operation goes on to its
+  quote ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md): a chain without measured rows loses no kind). What only the
+  built bytes tell (the length of the proof and of the signature, an L1 part) is not estimated here. So the figure is
+  never above the quote's: on a self-relay every operation refused here is one that the quote refuses by the same
+  name, and the quote stays the authority for the rest.
+- **Every path**, a gateway's too: a relayer's transaction is under the same limits of the chain. The gateway quote
+  reports the gas and refuses nothing for it ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only
+  one, and the node holds the job to the limits by its own read.
+- **A kind with a rule of its own keeps it** and is not refused a second time here: a taxed payment
+  (PTX-0041, ZTX-0030: `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits), a registration step (the block share,
+  [CLI-SDK-0009](#CLI-SDK-0009)'s two caps), the hidden deposit's step 2 (PQP-0091: priced at the verifier's maximum
+  proof length before step 1).
 
 ## 7. App cores above the SDK
 
