@@ -1055,6 +1055,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [NET-COS-0012](decisions/NET-COS-0012.md) | Cosmos target: MetaCall/MetaTransfer JSON, Mtx messages | current | yes |
 | [NET-COS-0080](decisions/NET-COS-0080.md) | Cosmos passkey v1 derived address | superseded | no |
 | [NET-COS-0081](decisions/NET-COS-0081.md) | Cosmos passkey v2 20-byte derived address | superseded | yes |
+| [NET-COS-0013](decisions/NET-COS-0013.md) | A transaction listed in a block was executed; without that block's results the job ends by its nonce | current | no |
 
 ## 30. Networks — Soroban
 

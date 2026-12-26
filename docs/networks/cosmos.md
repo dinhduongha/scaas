@@ -249,9 +249,11 @@ longer in the message enum; settle/cancel tests unchanged.
   `block_results` from the head at submission for `sha256(tx bytes)`. End-to-end tests run a devnet with
   `indexer = "null"`.
   **For operators:** the first CometBFT endpoint of `rpc_urls` must keep its block results: `discard_abci_responses = false`
-  (CometBFT's `[storage]`), and no pruning of the blocks and results of the last hours. With none, the status of a
-  transaction that the index does not show cannot be read once a block of the range holds any transaction: its job stays
-  `broadcast` and holds its lane until the endpoint answers again.
+  (CometBFT's `[storage]`), and no pruning of the blocks and results of the last hours. With none, as built, the
+  status of a transaction that the index does not show cannot be read once a block of the range holds any
+  transaction: its job stays `broadcast` and holds its lane until the endpoint answers again. The rule for it is
+  [NET-COS-0013](#NET-COS-0013) (SPECIFIED): the job then ends by its nonce, a minute late and without the failure's
+  log.
 - **Head-of-line**: one transaction in flight per lane; sequence read from the chain before each job; the subject
   sends no transaction; nonces are `(contract, from, lane)`, so an op stuck on contract 1 never blocks contract 2
   (anti-lock tests in the contract suite and end to end). An expired transaction is refused by the contract, so the
@@ -287,6 +289,44 @@ left the lane waiting until `valid_until + grace`.
 Test: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again`. The rule is
 every family's, with one figure ([submit-lanes.md](../node/submit-lanes.md#resend-unseen)): the wait was
 `params.resubmit_after_blocks` (default 5) here, a parameter that was never built.
+
+<a id="NET-COS-0013"></a>**NET-COS-0013** — **A transaction that a block lists was executed; where that block's results
+are not answered the job ends by its nonce, never `dead` and never held past a minute by the missing results**
+(controller call 2026-12-26; owner: no, the owner may override; **SPECIFIED**, no code. As built `tx_status` asks
+`block_results` of every block of the range that holds any transaction, `cosmos.rs` `tx_status`: an endpoint that
+keeps no results stops the scan at the first such block, the one of the job or not, and the job stays `broadcast`
+without end).
+
+- The scan asks a block's results only where the block's own list (`block.data.txs`) holds the transaction's hash. A
+  block that does not list it is passed without its results.
+- A transaction that a block lists was executed in that block, whatever its result, and its end is that block's, as
+  where the results are answered (a failure in DeliverTx is final: the classes above). From that read on its status is
+  not `Unknown`, so it is not sent again ([NET-COS-0010](#NET-COS-0010)).
+- Where that block's results are answered the end is as today: `mined`, or `reverted` with the log.
+- Where they are not (an error, a height the endpoint pruned or discarded, an answer without the transaction's entry),
+  the job stays `broadcast` and says `RESULTS_UNREAD: block <h>` once. The results are asked again at each look for
+  one minute from the first such answer, by the node's clock, the figure of the resend.
+- After the minute the job ends by [the families' read](../node/submit-lanes.md#expiry-family-read) of its nonce at a
+  height at or above the block's. Spent: `consumed` with `unknown: block_results of <h> not answered; sent <hash>, in
+  block <h>`; not `mined`, since another sender's transaction may have spent the nonce while this one failed. Unspent:
+  `reverted`, because a transaction that is in a block and moved no nonce failed in DeliverTx; it is billed the full
+  `gas_limit × gas_price`, its reason is `unknown: block_results of <h> not answered; in block <h>`, and it counts as
+  every billed failure whose nonce did not move ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). No reading
+  of the nonce (the contract refuses the query, a kind without one): `consumed` with the same `unknown:`, as a
+  followed job with no record of how it ended ([the holds](../node/submit-lanes.md#expiry-hold)).
+- Where the nonce's read is not made (the endpoint does not answer, or answers for a lower height or for none), the
+  job stays `broadcast` and is read again at the next look. No timer ends it, and no attempt is counted.
+- No path of this rule ends the job `dead`, and none waits for its deadline: the block's list shows that the
+  transaction was executed, and the nonce what it did.
+
+Tests, each against an endpoint that answers `block` and refuses `block_results`: a block of other transactions does
+not stop the scan (the job's transaction, listed two blocks later, is found); a listed transaction is not sent again,
+with the resend's minute passed (zero sends); before the minute the job is `broadcast` with `RESULTS_UNREAD` and no
+end; after it a spent nonce gives `consumed` with the `unknown:` and the hash, an unspent one `reverted` and billed, a
+refused query `consumed`, and a failed read no end at all; results answered within the minute give `mined` or
+`reverted` with the log, as before; no case reports `dead`. Mutants, each red on one of these: the results asked of
+every block that holds a transaction (as built); the end taken before the minute; the nonce read at a height below the
+block's; a listed transaction sent again; an unspent nonce ended `consumed`; a failed read ended.
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own

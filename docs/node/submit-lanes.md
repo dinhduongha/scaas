@@ -1093,7 +1093,9 @@ whose refusal the read confirmed past its deadline, point 5), `simulation: <reas
 `unknown: <what>; sent <hashes>`, or `; sent before` where a restart lost the hashes (sent). `<what>` is the
 question asked and its answer, or `no record tells how it ended`: the gate's end of a job with no record is
 `unknown: no record tells how it ended; sent <hashes>`. A job in flight says `SEND_NOT_TAKEN: <cause>` once,
-as `broadcast` ([above](#send-not-taken)).
+as `broadcast` ([above](#send-not-taken)). On Cosmos a job in flight whose transaction a block lists while that block's
+results are not answered says `RESULTS_UNREAD: block <h>` once, as `broadcast`, and ends a minute later by its nonce
+([NET-COS-0013](../networks/cosmos.md#NET-COS-0013)).
 
 Limits, as built. The holds are in memory: after a restart each held job is looked at once more. On the legacy pull
 path a poll asks for as many rows more as it holds, up to that path's limit of 50: a round of the EVM lane (10 rows) may
