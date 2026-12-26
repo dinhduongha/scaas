@@ -418,9 +418,17 @@ request, after which nothing that
 lands has left) a written-ahead row that was never sent ends as any unsent row does; this text adds no rule for it.
 **The review field `commitment`** (controller call, the owner may override) is present on every `OFFCHAIN` debit and
 has two values, decided in `prepare` from
-configuration alone, the chain profile's verifier transport for the token, with no request: `at-send` (the built
+the configuration and the token's verifier, which is read from the chain with the other public reads and only where the chain
+profile names a signer's path, with no request to a signer: `at-send` (the built
 request: nothing that lands leaves before the send to a node) and `at-request` (the authenticated request or a store:
 the operation is public from the verdict request on, whatever the answer). It is shown before the holder confirms.
+**Where a verifier's signers are asked** (BUILT, UNAUDITED; [PQP-0097's Change](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#pqz-signers)):
+the chain profile's `pqz_signers` names each signer's UA, its endpoints and the caps its operator tells. An authenticated request goes
+there alone; `verifiers` stays the list asked `at-send`. Where it names no path for any signer of the token's verifier, a pool call
+that needs a verdict is refused `SignerPathUnconfigured` before anything is built (`NoFittingPath` where those it reaches are below
+the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
+stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a
+profile that carries it: ship it only with builds that do.
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.

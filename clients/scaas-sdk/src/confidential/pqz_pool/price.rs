@@ -121,6 +121,23 @@ pub(crate) enum Verifier {
 }
 
 impl Verifier {
+    /// The weight a list of [`Verifier::signers`] must reach; a single key's is its own.
+    pub(crate) fn threshold(&self) -> u64 {
+        match self {
+            Verifier::Single(s) => s.weight,
+            Verifier::Msig { threshold, .. } => *threshold,
+        }
+    }
+
+    /// Whether the signers [`counted`] reach the threshold: some list of them is one the token accepts.
+    pub(crate) fn reached(&self, reach: &[Reach], a: &Asked) -> bool {
+        let member = matches!(self, Verifier::Msig { .. });
+        let it = self.signers().iter();
+        let it = it.filter(|s| counted(s, member, reach, a).is_some());
+        let weight = it.fold(0u64, |w, s| w.saturating_add(s.weight));
+        weight > 0 && weight >= self.threshold()
+    }
+
     pub(crate) fn signers(&self) -> &[Signer] {
         match self {
             Verifier::Single(s) => std::slice::from_ref(s),
@@ -451,10 +468,7 @@ pub(crate) fn admit(
         });
         asked.push((s.index, e));
     }
-    let threshold = match v {
-        Verifier::Single(s) => s.weight,
-        Verifier::Msig { threshold, .. } => *threshold,
-    };
+    let threshold = v.threshold();
     let state = tx.state(c);
     let over = |l: &[Cost]| !c.takes(tx.sides(c, sum(l)), state);
     let mut out = std::collections::BTreeSet::new();
@@ -545,6 +559,10 @@ pub(crate) fn continuations(
             }
             (true, Some(v)) => match admit(v, reach, a, &k.tx, c, verify) {
                 Ok(x) => Some(x),
+                // over without any verdict: the operation's own size, not the verifier's
+                Err(Unfit::Over { .. }) if !k.tx.fits(c) => {
+                    return Availability::Unavailable { entry, why: None }
+                }
                 Err(why) => {
                     return Availability::Unavailable {
                         entry,
@@ -588,8 +606,21 @@ pub(crate) fn deposit(
     first_fits(step1, c, for_other)
 }
 
+/// PQP-0098: a verdict's transaction that no list of the verifier's reached signers gives a verdict the chain takes. An operation over
+/// by itself has a name of its own.
+pub(crate) fn listed(it: &Availability) -> Result<(), SdkError> {
+    match it {
+        Availability::Unavailable {
+            why: Some(Unfit::NoPath | Unfit::Over { .. }),
+            ..
+        } => Err(SdkError::NoFittingPath),
+        _ => Ok(()),
+    }
+}
+
 /// A withdraw's decision before its first spend.
 pub(crate) fn withdraw(later: &Availability) -> Result<(), SdkError> {
+    listed(later)?;
     match later {
         Availability::Available(_) => Ok(()),
         Availability::Unavailable { .. } => Err(SdkError::AnonContinuationUnfit),
@@ -598,6 +629,7 @@ pub(crate) fn withdraw(later: &Availability) -> Result<(), SdkError> {
 
 /// A ragequit, one transaction at its bound (`all` is it alone).
 pub(crate) fn ragequit(it: &Availability) -> Result<(), SdkError> {
+    listed(it)?;
     match it {
         Availability::Available(_) => Ok(()),
         Availability::Unavailable { .. } => Err(SdkError::AnonExitUnfit),

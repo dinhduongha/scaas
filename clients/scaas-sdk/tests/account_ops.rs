@@ -103,6 +103,8 @@ async fn setup_on(registry: Option<&str>, opt_in: &[&str], block: Option<u64>) -
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: opt_in.iter().map(|s| s.to_string()).collect(),
         dexes: vec![],
         wrappers: vec![],

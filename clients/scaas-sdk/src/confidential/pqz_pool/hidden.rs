@@ -96,6 +96,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
 
     // step 2 first: whether it fits, then who takes it
     let f = Fit::read(sdk, &r.chain, at.token).await?;
+    super::ask::pathed(sdk, &r.chain, f.side.as_ref())?;
     let sig = signature_len(kind, false).ok_or(SdkError::Argument)?.0;
     let lean = sdk.lean(&r.chain);
     let later = f.step_two(sdk, &chain_profile, lean.as_deref(), &[sig], sdk.now())?;
@@ -361,6 +362,7 @@ fn envelope(p: &Prepared, at: &At<'_>, stmt: &[u8], digest: &str) -> Result<Vec<
 impl Confidential {
     /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is proved or sent on a refusal:
+    /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
     /// `AnonDepositUnavailable` (its step 2 would not fit, or could not be priced), `SubmitPathNone` (nothing takes its step 2),
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own.
     pub async fn pqz_anon_deposit_hidden(

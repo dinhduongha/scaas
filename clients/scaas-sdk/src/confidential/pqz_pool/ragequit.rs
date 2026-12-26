@@ -253,13 +253,21 @@ struct Front<'a> {
     st: State,
     /// the wallet's own current key, for a hidden payout
     own: Option<super::keys::Current>,
+    /// what an `OFFCHAIN` token's verdict is priced by, where this call needs one
+    fit: Option<Fit>,
 }
 
+/// The longest signature of the depositor's key, in the request a verifier is asked with.
+fn signed(kind: u16) -> usize {
+    price::signature_len(kind, false).map_or(price::SIG_MAX_FLOOR, |s| s.0)
+}
+
+/// `asks`: a verdict is needed, asked with a signature of so many bytes.
 async fn front<'a>(
     sdk: &'a Arc<Sdk>,
     r: &'a PqzAnonScanRequest,
     on: &'a On<'a>,
-    hidden: bool,
+    (hidden, asks): (bool, Option<usize>),
 ) -> Result<Front<'a>, SdkError> {
     if r.asp.is_some() {
         return Err(SdkError::Argument);
@@ -268,6 +276,14 @@ async fn front<'a>(
     let (chain_profile, _, pool) = evm(sdk, &r.chain)?;
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
+    let fit = match asks.filter(|_| t.offchain) {
+        Some(sig) => {
+            let f = Fit::read(sdk, &r.chain, at.token).await?;
+            super::ask::listed(sdk, &r.chain, f.side.as_ref(), &[sig])?;
+            Some(f)
+        }
+        None => None,
+    };
     scan(on, r, None).await?;
     let (pages, st) = Kept::load(&on.at, &pool, false).await?;
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
@@ -291,6 +307,7 @@ async fn front<'a>(
         pages,
         st,
         own,
+        fit,
     })
 }
 
@@ -488,8 +505,11 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let (chain_profile, _, _) = evm(sdk, &r.scan.chain)?;
-    let f = front(sdk, &r.scan, &on, r.hidden).await?;
-    let fit = Fit::read(sdk, &r.scan.chain, f.at.token).await?;
+    let f = front(sdk, &r.scan, &on, (r.hidden, Some(signed(kind)))).await?;
+    let fit = match &f.fit {
+        Some(fit) => fit,
+        None => &Fit::read(sdk, &r.scan.chain, f.at.token).await?,
+    };
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let lean = sdk.lean(&r.scan.chain);
@@ -530,7 +550,7 @@ async fn ragequit_prove(
     }
     let h: Handle = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    let f = front(sdk, &r.scan, &on, false).await?;
+    let f = front(sdk, &r.scan, &on, (false, None)).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
@@ -549,10 +569,19 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     let value = units(&r.value)?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    let f = front(sdk, &r.scan, &on, false).await?;
+    let f = front(sdk, &r.scan, &on, (false, Some(signed(kind)))).await?;
     let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token).await?;
     // --- no read from here: nothing of the handoff was asked of a node ---
     let modes = modes_of(&f.t, &f.tip);
+    if let Some(fit) = &f.fit {
+        let (chain_profile, ..) = evm(sdk, &r.scan.chain)?;
+        let lean = sdk.lean(&r.scan.chain);
+        let one = (sdk.as_ref(), &chain_profile);
+        match fit.exit(one, lean.as_deref(), sdk.now(), &modes, (false, kind)) {
+            Err(SdkError::GasUnquoted) => {}
+            a => price::listed(&a?)?,
+        }
+    }
     let handoff = r.handoff.parts()?;
     let seen = f.pages.seen.clone().ok_or(SdkError::Internal)?;
     let token = f.t.token.json();
@@ -626,8 +655,9 @@ impl Confidential {
     /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
     /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
     /// note, one another deposited (its exit is the cooperative one), a key that is not the scan's UA's; `AnonExitUnfit`: this payout does
-    /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `GasUnquoted`: no figure
-    /// prices a hidden one; at `submit`, `SubmitPathNone`.
+    /// not fit a transaction for this key, where the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
+    /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
+    /// still go as the public one; `GasUnquoted`: no figure prices a hidden one; at `submit`, `SubmitPathNone`.
     pub async fn pqz_anon_ragequit(&self, req: PqzAnonRagequit) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();

@@ -309,6 +309,12 @@ async fn withdraw(
         _ => said(sdk, &r.scan.chain, &at.token).await?,
     };
     let fit = Fit::read(sdk, &r.scan.chain, at.token).await?;
+    super::ask::listed(
+        sdk,
+        &r.scan.chain,
+        fit.side.as_ref(),
+        &[price::SIG_MAX_FLOOR],
+    )?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     scan(&on, &r.scan, None).await?;
@@ -356,20 +362,15 @@ async fn withdraw(
         }
     };
     bound_relayer(t.offchain, &o.relayer)?;
-    let token = token_json(&reader_, &seen.facts);
-    let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
-    let l = live(&w, &r.note).await?;
-    let at_leaf = l.notes.last().and_then(|n| n.position);
-    if first_leaf.is_some() && first_leaf != at_leaf {
-        return Err(SdkError::Argument);
-    }
-    let v = l.notes.last().and_then(|n| n.v.as_deref());
-    amounts.v = number(v.ok_or(SdkError::Argument)?)?;
-    let rest = amounts.change(&o.fees)?;
-    if request.is_some() && !tip.creator {
-        return Err(SdkError::Argument);
-    }
+    // by the terms alone, before the note is opened
     let modes = modes_of(&t, &tip);
+    let d = Some(request.is_some());
+    let entry = match form {
+        Form::Public => Entry::Withdraw { delivery: d },
+        Form::Merged => Entry::WithdrawHidden { delivery: d },
+        Form::TwoStep => Entry::StepA { delivery: d },
+    };
+    fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
     let owed: Vec<_> = form.owed(tip.link).into_iter().map(|x| x.0).collect();
     if !owed.is_empty() {
         let lean = sdk.lean(&r.scan.chain);
@@ -382,6 +383,19 @@ async fn withdraw(
             all,
         )?;
         price::withdraw(&later)?;
+    }
+    let token = token_json(&reader_, &seen.facts);
+    let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
+    let l = live(&w, &r.note).await?;
+    let at_leaf = l.notes.last().and_then(|n| n.position);
+    if first_leaf.is_some() && first_leaf != at_leaf {
+        return Err(SdkError::Argument);
+    }
+    let v = l.notes.last().and_then(|n| n.v.as_deref());
+    amounts.v = number(v.ok_or(SdkError::Argument)?)?;
+    let rest = amounts.change(&o.fees)?;
+    if request.is_some() && !tip.creator {
+        return Err(SdkError::Argument);
     }
     let until = tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
@@ -442,7 +456,6 @@ async fn withdraw(
     if form == Form::Merged {
         super::door::set(&mut args, "out", of("out")?)?;
     }
-    let d = Some(request.is_some());
     r.by = carrier(&o, by_gateway);
     let keep = Keep {
         seed: r.scan.seed.clone(),
@@ -461,11 +474,6 @@ async fn withdraw(
             rest,
             ask: r.clone(),
         }),
-    };
-    let entry = match form {
-        Form::Public => Entry::Withdraw { delivery: d },
-        Form::Merged => Entry::WithdrawHidden { delivery: d },
-        Form::TwoStep => Entry::StepA { delivery: d },
     };
     let p = finish(Built {
         at: &at,
@@ -788,6 +796,8 @@ impl Confidential {
     /// hidden payout of a two-step token, and any on a token with the auditor link, owes later transactions: they are priced first.
     /// `Argument`: no such live note of this wallet, a label with no path at the head, an amount the note does not cover, a chosen
     /// change that is not what is left, a change payee without `CREATOR`; `AnonContinuationUnfit`, `PayoutBundleRequired`,
+    /// `SignerPathUnconfigured`, `NoFittingPath` (an `OFFCHAIN` token no signer of whose verifier, or too few, can be asked, or whose
+    /// verdict the chain would not take),
     /// `PayoutBundleMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `SubmitPathNone`, `ConfirmationMissing`: nothing is proved.
     pub async fn pqz_anon_withdraw(&self, req: PqzAnonWithdraw) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();

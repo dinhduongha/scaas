@@ -172,6 +172,7 @@
 #                          <the same>,zether-anon, and with <the same>,zether-anon,user-profile,test-hooks;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
+#                          a chain profile's file form without pqz (PQP-0097): cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config;
 #                          with arweave (T41.arweave) the same set's test --test arweave --test feature_tree and clippy, and --features
 #                          app-core,arweave,vectors --test arweave; cargo test --locked --lib --features <the same>,native-networks,raw-native;
 #                          cargo test --locked --features <the same>,vectors --test pqchat_keys --test app_core_vault_rows, and with ,zether-anon,user-profile,test-hooks --lib pqz_pool:: (the test feature alone: a vectors build refuses
@@ -2430,6 +2431,8 @@ jobs:
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native
           cargo test --locked --no-default-features --features "$NE"
           cargo clippy --locked --all-targets --no-default-features --features "$NE" -- -D warnings
+      - name: a chain profile's file form without pqz (PQP-0097)
+        run: cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config
       - name: Arweave without evm, and with the app core and its spy (T41.arweave)
         run: |
           NE=vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native

@@ -498,7 +498,7 @@ impl Sdk {
     }
 
     /// Test-only (feature `test-fixtures`; PQZ pool L4 Task 25): the verifier `ua` of chain `chain` takes authenticated requests at
-    /// `url`, until the chain profile names it (Task 35).
+    /// `url`, as if the chain profile's `pqz_signers` named it: for an address known only once the SDK is open.
     #[cfg(all(feature = "test-fixtures", feature = "pqz"))]
     #[doc(hidden)]
     pub fn verify_at(&self, chain: &str, ua: [u8; 32], url: &str) -> Result<(), SdkError> {
@@ -522,6 +522,8 @@ impl Sdk {
         let mut keys = HashSet::new();
         let mut words = HashSet::new();
         let mut chains = Vec::with_capacity(config.chain_profiles.len());
+        #[cfg(feature = "pqz")]
+        let mut lean = HashMap::new();
         for p in config.chain_profiles {
             if !config::is_word_hex(&p.chain_uid) {
                 return Err(SdkError::Argument);
@@ -768,6 +770,13 @@ impl Sdk {
                     p.verifier_policy,
                 )?)?)
             };
+            #[cfg(feature = "pqz")]
+            if !p.pqz_signers.is_empty() {
+                let of = confidential::pqz_pool::ask::Lean::of(&p.pqz_signers, |e| {
+                    list(e, scaas_rpc::Policy::Failover)
+                })?;
+                lean.insert(p.key.clone(), Arc::new(of));
+            }
             chains.push(Chain {
                 chain_profile: p,
                 #[cfg(feature = "evm")]
@@ -849,7 +858,7 @@ impl Sdk {
             #[cfg(feature = "evm")]
             given_back: Mutex::default(),
             #[cfg(feature = "pqz")]
-            lean: Mutex::default(),
+            lean: Mutex::new(lean),
             #[cfg(feature = "pqz")]
             handed: Mutex::default(),
             #[cfg(feature = "evm")]

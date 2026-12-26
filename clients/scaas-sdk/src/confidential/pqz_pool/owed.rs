@@ -5,6 +5,7 @@
 //! built from what the first spend was proved with; afterwards from the entries that scan holds, never from a read of a destination.
 //! Its fee was fixed by the first spend: no quote that takes it is a state with its exits, and nothing is sent of itself. PQZ != Zether.
 //! UNAUDITED.
+use super::availability::Fit;
 use super::door::{set, Tier, W};
 use super::gas::Entry;
 use super::kept::Kept;
@@ -12,6 +13,7 @@ use super::keys::{Current, Got, KeySpace, Keys};
 use super::lines::Words;
 use super::ops::{Class, End, Ends, Tx};
 use super::pages::{el, token_json, El, Reader, Spend};
+use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
 use super::scan::{live, spend_handle, spent, On, PqzAnonScanRequest};
@@ -196,6 +198,10 @@ async fn owed(
         ua: on.who.ua,
     };
     let tip = reader_.tip(st.held.leaves.len()).await?;
+    let fit = match t.offchain {
+        true => Some(Fit::read(sdk, &r.chain, at.token).await?),
+        false => None,
+    };
     let gateways = match by {
         PqzAnonOwedBy::Relayer => said(sdk, &r.chain, &at.token).await?,
         _ => vec![],
@@ -253,6 +259,34 @@ async fn owed(
         (None, Some((.., fee))) => (Tx::StepB, *fee),
         (None, None) => return Ok(PqzAnonOwed::Landed),
     };
+    // it is owed until a verdict can be asked: nothing of it is built before the chain profile names a path
+    if let Some(f) = &fit {
+        super::ask::listed(
+            sdk,
+            &r.chain,
+            f.side.as_ref(),
+            &[super::price::SIG_MAX_FLOOR],
+        )?;
+        let modes = modes_of(&t, &tip);
+        let (entry, later) = match tx {
+            Tx::Link => (
+                Entry::Link,
+                Later::Link {
+                    after_step_a: parent.pays.is_some(),
+                    fee: true,
+                    link_fee: fee > 0,
+                },
+            ),
+            _ => (
+                Entry::StepB,
+                Later::StepB {
+                    fee: fee > 0,
+                    auditor: modes.audited,
+                },
+            ),
+        };
+        f.takes((sdk, &chain_profile), &modes, entry, fresh_slots(later))?;
+    }
     let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
     let priced = match tx {
         Tx::Link => Priced::Link,
@@ -418,7 +452,8 @@ impl Confidential {
     /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation
     /// is an obligation: a job that read `dead`, an expired attempt or a rotated key only makes the next call prove it again.
     /// `Argument`: no such spend of this wallet, or a last block below the first spend's by less than its relayer's margin;
-    /// `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display.
+    /// `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for;
+    /// `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs; `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display.
     pub async fn pqz_anon_withdraw_owed(
         &self,
         req: PqzAnonScanRequest,

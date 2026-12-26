@@ -547,6 +547,64 @@ pub(super) async fn sdk_of(
 }
 
 /// [`sdk_of`] over a chain with its own gas rows.
+/// Every shape of a ragequit at the figure of the measured hidden one, a `kind` key checked for `check`; a step 2 of an `OFFCHAIN`
+/// token at every association step at its measured one. `verdict`: the check of a
+/// native verifier's signature; the public payout is then at its own measured figure.
+pub(super) fn priced(kind: u16, check: u64, verdict: Option<u64>) -> crate::GasRows {
+    let file = crate::op::gas::reference_file();
+    let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
+    let of = |g: &crate::GasRows, payout: &str| {
+        let is = |v: &Option<String>| v.as_deref().is_some_and(|v| v.contains(payout));
+        let mut rows = g.base.iter();
+        let row = rows.find(|b| b.entry == "mtxPoolRagequit" && b.kind == "pqz" && is(&b.variant));
+        row.unwrap().clone()
+    };
+    let hidden = of(&g, "payout=hidden");
+    let public = match verdict {
+        Some(_) => of(&g, "payout=public"),
+        None => hidden.clone(),
+    };
+    g.base.retain(|b| b.entry != "mtxPoolRagequit");
+    for (c, u) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+        for (payout, row) in [("hidden", &hidden), ("public", &public)] {
+            for path in ["precompile", "offchain"] {
+                let mut b = row.clone();
+                b.variant = Some(format!(
+                    "payout={payout},C={c},U={u},hashMatrix=mds,path={path}"
+                ));
+                g.base.push(b);
+            }
+        }
+    }
+    let two = g.base.iter().find(|b| {
+        let is = |v: &String| v.contains("mds") && v.contains("path=offchain");
+        b.entry == "mtxPoolDepositComplete" && b.variant.as_ref().is_some_and(is)
+    });
+    let two = two.unwrap().clone();
+    g.base.retain(|b| {
+        b.entry != two.entry
+            || b.variant
+                .as_ref()
+                .is_some_and(|v| v.contains("path=precompile"))
+    });
+    for step in 0..3 {
+        let mut b = two.clone();
+        b.variant = Some(format!("hashMatrix=mds,step={step},path=offchain"));
+        g.base.push(b);
+    }
+    g.verify.retain(|v| v.signer == kind);
+    g.verify.truncate(1);
+    for v in &mut g.verify {
+        (v.gas, v.margin, v.line) = (check, 0, Default::default());
+    }
+    if let Some(gas) = verdict {
+        let mut v = g.verify[0].clone();
+        (v.signer, v.gas) = (crate::op::gas::NATIVE_EVM, gas);
+        g.verify.push(v);
+    }
+    g
+}
+
 pub(super) async fn sdk_priced(
     store: Arc<dyn SecureStore>,
     urls: &[&str],
@@ -597,6 +655,8 @@ pub(super) async fn sdk_over(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -759,6 +819,22 @@ impl World {
         drop(c);
         let mut s = self.node.s.lock().unwrap();
         (s.auditor, s.scope) = (Some(ua), scope);
+    }
+    /// The token is an `OFFCHAIN` one from here on, its verifier the native account `by`; `None`: a `PRECOMPILE` one again.
+    pub(super) fn verified(&self, by: Option<W>) {
+        use crate::confidential::verdict::slot_of;
+        let mut c = self.node.c.lock().unwrap();
+        let (slot, b, _) = slot_of("pqzVerifyMode");
+        let at = |slot: W| (low(TOKEN), hex::encode_prefixed(slot));
+        let mut w = [0u8; 32];
+        if let Some(held) = c.storage.get(&at(slot)) {
+            w = hex::decode(held).unwrap().try_into().unwrap();
+        }
+        w[31 - b] = by.is_some().into();
+        c.storage.insert(at(slot), hex::encode_prefixed(w));
+        let ua = at(slot_of("pqzVerifierUA").0);
+        c.storage
+            .insert(ua, hex::encode_prefixed(by.unwrap_or_default()));
     }
     fn logged(&mut self) {
         for s in &self.sim.spends {

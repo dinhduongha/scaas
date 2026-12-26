@@ -7,8 +7,11 @@ use super::price::{counted, Admission, Asked, Encoding, Verifier, Worst, SIG_MAX
 use super::verifier::{
     reach, read, renewal, times, About, Action, Life, On, Paths, Phase, Renewal, Side, ENTRIES,
 };
+use crate::config::PqzSignerConfig;
 use crate::op::{addr20, hex, unhex};
-use crate::{Sdk, SdkError};
+use crate::{EndpointConfig, Sdk, SdkError};
+use scaas_rpc::verify::VerifyClient;
+use scaas_rpc::NodeList;
 use scaas_ua::facade::pqz_pool::PqzPoolDomain;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -17,16 +20,98 @@ use std::sync::Arc;
 
 type W = [u8; 32];
 
-/// The caps of a signer the configuration names none of: `(sig_max, request_max_secs, valid_max_secs)`, VS-0005's floor and VS-0004's
-/// default, a verdict's time as short; a signer with less answers so, and is asked with shorter ones.
-pub(super) const CAPS: (usize, u64, u64) = (SIG_MAX_FLOOR, 600, 600);
+/// The caps of a signer the configuration names none of: `(sig_max, request_max_secs, valid_max_secs)`, VS-0005's floor, VS-0004's
+/// default, and the least validity PQP-0098 (d) counts; a signer with less answers so, and is asked with shorter ones.
+pub(super) const CAPS: (usize, u64, u64) = (SIG_MAX_FLOOR, 600, 300);
 
-/// Where the signers of a chain's tokens are asked, and their operators' caps. The chain profile fills it with the pool's
-/// configuration (Task 35); until then no chain has one and every debit is `at-send`.
+/// Where the signers of a chain's tokens are asked, and their operators' caps: the chain profile's `pqz_signers`.
 #[derive(Clone, Default)]
 pub(crate) struct Lean {
     pub paths: Paths,
     pub caps: BTreeMap<W, (usize, u64, u64)>,
+}
+
+impl Lean {
+    /// Of the chain profile's list, `list` making one of an entry's endpoints. `Argument`: a UA that is not `0x` + 64 hex, or one named
+    /// twice; `EndpointScheme`: an endpoint that is not HTTPS, loopback excepted.
+    pub(crate) fn of(
+        signers: &[PqzSignerConfig],
+        list: impl Fn(&[EndpointConfig]) -> Result<NodeList, SdkError>,
+    ) -> Result<Self, SdkError> {
+        let mut out = Self::default();
+        for s in signers {
+            if !crate::config::is_word_hex(&s.ua) {
+                return Err(SdkError::Argument);
+            }
+            let ua = unhex(&s.ua.to_ascii_lowercase())?.try_into();
+            let ua: W = ua.map_err(|_| SdkError::Argument)?;
+            let caps = (
+                s.sig_max.map_or(CAPS.0, |n| n as usize),
+                s.request_max_secs.unwrap_or(CAPS.1),
+                s.valid_max_secs.unwrap_or(CAPS.2),
+            );
+            if out.caps.insert(ua, caps).is_some() {
+                return Err(SdkError::Argument);
+            }
+            if !s.endpoints.is_empty() {
+                let client = VerifyClient::new(list(&s.endpoints)?)?;
+                out.paths.endpoints.insert(ua, client);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether a signer of `side`'s verifier has a path here.
+    fn reaches(&self, side: &Side) -> bool {
+        reach(side, &self.paths, |_| CAPS).iter().any(|r| r.path)
+    }
+}
+
+/// `SignerPathUnconfigured`: the chain profile names no path for any signer of the verifier `side`, an `OFFCHAIN` token's (`None`:
+/// the token asks no verifier). Every call of the pool that needs a verdict takes it before it opens or builds anything (PQP-0097).
+pub(crate) fn pathed(sdk: &Sdk, chain: &str, side: Option<&Side>) -> Result<(), SdkError> {
+    let lean = sdk.lean(chain);
+    match side {
+        Some(s) if !lean.is_some_and(|l| l.reaches(s)) => Err(SdkError::SignerPathUnconfigured),
+        _ => Ok(()),
+    }
+}
+
+/// [`pathed`], then `NoFittingPath`: the signers of `side` this configuration reaches and may ask, their request signed by leaves of
+/// `auth` bytes, are below the threshold (PQP-0098). Nothing is asked of them.
+pub(crate) fn listed(
+    sdk: &Sdk,
+    chain: &str,
+    side: Option<&Side>,
+    auth: &[usize],
+) -> Result<(), SdkError> {
+    pathed(sdk, chain, side)?;
+    let (Some(side), Some(lean)) = (side, sdk.lean(chain)) else {
+        return Ok(());
+    };
+    let caps = |ua: &W| lean.caps.get(ua).copied().unwrap_or(CAPS);
+    let asked = Asked {
+        chain_id: crate::op::evm(sdk, chain)?.1,
+        epoch: side.epoch.into(),
+        valid_until: sdk.now(),
+        auth,
+        margin: sdk.limits.verdict_margin_secs,
+    };
+    let reached = reach(side, &lean.paths, caps);
+    match side.verifier.reached(&reached, &asked) {
+        true => Ok(()),
+        false => Err(SdkError::NoFittingPath),
+    }
+}
+
+/// How the verdict of an `OFFCHAIN` debit is asked: the review's `commitment`, and its `commitment.reason` where there is one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Commitment {
+    AtRequest,
+    /// an entry whose own signature authenticates no request
+    AtSend,
+    /// an entry that would ask, on a chain profile without a path to any signer of the token's verifier
+    AtSendUnpathed,
 }
 
 /// The entries whose own signature authenticates their request. The taxed payment's row does not ask here yet: it stays `at-send`.
@@ -41,9 +126,27 @@ const AT_REQUEST: [&str; 8] = [
     "mtxPoolRagequit",
 ];
 
-/// The review field `commitment` of an `OFFCHAIN` operation of `entry`, decided by the configuration alone.
-pub(crate) fn at_request(sdk: &Sdk, chain: &str, entry: &str) -> bool {
-    AT_REQUEST.contains(&entry) && sdk.lean(chain).is_some()
+/// The review field `commitment` of an `OFFCHAIN` operation of `entry` on `token`, decided by the configuration alone: the token's
+/// verifier is read from the chain only where the chain profile names a path at all, to tell whose it is; no signer is asked.
+/// `NoFittingPath`: a verifier reached in part, below its threshold.
+pub(crate) async fn commitment(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    entry: &str,
+) -> Result<Commitment, SdkError> {
+    if !AT_REQUEST.contains(&entry) {
+        return Ok(Commitment::AtSend);
+    }
+    let Some(lean) = sdk.lean(chain) else {
+        return Ok(Commitment::AtSendUnpathed);
+    };
+    let side = read(sdk, chain, token).await?.0;
+    if !lean.reaches(&side) {
+        return Ok(Commitment::AtSendUnpathed);
+    }
+    listed(sdk, chain, Some(&side), &[])?;
+    Ok(Commitment::AtRequest)
 }
 
 /// What was asked and answered, on the row.
@@ -94,7 +197,9 @@ fn leaves(sig: &Value, out: &mut Vec<usize>) {
 
 impl Ask {
     /// The requests of the row whose stored part is `pending` (`{request, sig, extra, asked?}`) and message `message`, a new one among them
-    /// where one is due; nothing has left yet: [`Ask::kept`] is written first. `VerdictRefused`: nobody can be asked.
+    /// where one is due; nothing has left yet: [`Ask::kept`] is written first. Before a signer answered: `SignerPathUnconfigured`,
+    /// `NoFittingPath`, the profile's paths or the verifier changed since `prepare`. `VerdictRefused`: after what the signers answered
+    /// too few are left, or no time is.
     pub(crate) async fn open(
         sdk: &Sdk,
         chain: &str,
@@ -108,7 +213,7 @@ impl Ask {
                 .and_then(Value::as_str)
                 .ok_or(SdkError::Internal)
         };
-        let lean = sdk.lean(chain).ok_or(SdkError::VerdictRefused)?;
+        let lean = sdk.lean(chain).ok_or(SdkError::SignerPathUnconfigured)?;
         let (side, line) = read(sdk, chain, text("token")?).await?;
         let (chain_profile, chain_id, pool) = crate::op::evm(sdk, chain)?;
         let (_, head) = crate::op::head(&pool).await?;
@@ -195,7 +300,8 @@ impl Ask {
             let n = self.kept.shorter.min(63);
             (sig, request >> n, valid >> n)
         };
-        let mut reached = reach(side, &self.lean.paths, caps);
+        let all = reach(side, &self.lean.paths, caps);
+        let mut reached = all.clone();
         reached.retain(|x| !self.kept.ended.contains(&x.ua));
         let asked = Asked {
             chain_id: self.domain.chain_id,
@@ -204,10 +310,7 @@ impl Ask {
             auth: &lens,
             margin,
         };
-        let (member, threshold) = match &side.verifier {
-            Verifier::Single(s) => (false, s.weight),
-            Verifier::Msig { threshold, .. } => (true, *threshold),
-        };
+        let member = matches!(side.verifier, Verifier::Msig { .. });
         let (mut signers, mut weight, mut least) = (vec![], 0u64, (u64::MAX, u64::MAX));
         for s in side.verifier.signers() {
             let Some(mut e) = counted(s, member, &reached, &asked) else {
@@ -221,8 +324,13 @@ impl Ask {
             weight = weight.saturating_add(s.weight);
             signers.push((s.index, e));
         }
-        if signers.is_empty() || weight < threshold {
-            return Ok(None);
+        if signers.is_empty() || weight < side.verifier.threshold() {
+            // the configuration's own shortfall, whoever answered what; else the answers'
+            return match self.kept.shorter == 0 && !side.verifier.reached(&all, &asked) {
+                true if !all.iter().any(|r| r.path) => Err(SdkError::SignerPathUnconfigured),
+                true => Err(SdkError::NoFittingPath),
+                false => Ok(None),
+            };
         }
         let mut b = [0u8; 8];
         getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
@@ -325,3 +433,7 @@ pub(crate) fn stored(
     json!({"commitment": "at-request", "chain": chain, "token": token, "op": op, "statement": hex(statement), "proof": proof,
         "subject": hex(subject)})
 }
+
+#[cfg(all(test, feature = "vectors"))]
+#[path = "ask_tests.rs"]
+pub(super) mod tests;

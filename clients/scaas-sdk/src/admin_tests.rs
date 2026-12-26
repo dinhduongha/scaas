@@ -113,6 +113,8 @@ async fn setup_on() -> (Arc<Sdk>, KeyRef, Value, fake_chain::Fake) {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -275,12 +277,12 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // no SDK entry point yet (`surface::PLANNED`: the PQZ pool's exclusion, the confidential tax configuration, a PQZ
-        // token's `UAEnrolAuditorUA`; the auditor list's other six have one, their command and binding rows planned); and
-        // CTR-GOV-0034: the Zether pool's exclusion takes the SDK's own path, never a request's (`admin::zether_anon`)
+        // no SDK entry point yet (`surface::PLANNED`: the confidential tax configuration, a PQZ token's `UAEnrolAuditorUA`;
+        // the auditor list's other six have one, their command and binding rows planned); and CTR-GOV-0034: a pool's exclusion
+        // takes the SDK's own path, never a request's (`admin::zether_anon`, `admin::pqz_anon`)
         if (crate::surface::PLANNED.contains(&(name.as_str(), "gov_router"))
             && (!name.contains("Auditor") || name == "UAEnrolAuditorUA"))
-            || name == "UAZetherPoolExclude"
+            || ["UAZetherPoolExclude", "UAPqzPoolExclude"].contains(&name.as_str())
         {
             continue;
         }

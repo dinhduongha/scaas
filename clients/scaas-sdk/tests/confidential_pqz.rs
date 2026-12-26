@@ -2215,6 +2215,13 @@ async fn offchain_verdict_asked_at_submit() {
             .any(|f| f.name == "commitment" && f.value == "at-send"),
         "the commitment reviewed"
     );
+    // PQP-0097: and why, as the refusal of a pool call names it
+    assert!(
+        p.review()
+            .iter()
+            .any(|f| f.name == "commitment.reason" && f.value == "signer-path-unconfigured"),
+        "no `pqz_signers`: the reason reviewed"
+    );
     let (_, op) = relay(&s, &c, &store, p).await;
     assert_eq!(
         c.lock().unwrap().verdict_bodies.len(),
@@ -2360,28 +2367,107 @@ fn verdict_pending() -> scaas_sdk::op::OpState {
     }
 }
 
+/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
+fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
+    use alloy::sol_types::SolValue;
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+    let key = alloy::primitives::Bytes::from(k.key_data());
+    let ua = k.ua().unwrap();
+    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
+    let mut c = c.lock().unwrap();
+    c.answers
+        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
+    let rec = (0x0108u16, key).abi_encode_params();
+    c.answers.push((REGISTRY.into(), call, hx(&rec)));
+}
+
+/// PQP-0097, PQP-0098 of a plain debit, by the chain profile's own `pqz_signers`: a verifier whose signer is named but cannot be asked in
+/// time is `NoFittingPath` in `prepare`, nothing proved, asked or written; with 300 s it is `at-request`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_below_the_threshold_is_refused_in_prepare() {
+    let (_w, k) = verifier_key(7);
+    for (secs, want) in [(240, "NoFittingPath"), (300, "ok")] {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.pqz_signers = vec![scaas_sdk::config::PqzSignerConfig {
+            ua: hx(&k.ua().unwrap()),
+            endpoints: pr.verifiers.clone(),
+            sig_max: None,
+            request_max_secs: None,
+            valid_max_secs: Some(secs),
+        }];
+        let (s, seed, c, a, _, store) = debit_on(c, pr, true).await;
+        verifier_read(&c, &k);
+        let got = debit(&s, &seed, &a, 1, "100").await;
+        match got {
+            Ok(p) => {
+                assert_eq!(want, "ok");
+                let r = p.review();
+                let f = r.iter().find(|f| f.name == "commitment").unwrap();
+                assert_eq!(f.value, "at-request");
+            }
+            Err(e) => assert_eq!(e.code(), want),
+        }
+        assert!(c.lock().unwrap().requests.iter().all(|b| {
+            let b: Value = serde_json::from_str(b).unwrap_or_default();
+            b.get("pqzAuth").is_none()
+        }));
+        assert!(rows(&store).await.is_empty(), "{secs}");
+    }
+}
+
+/// The paths changed between `prepare` and `submit`: the row says which case it is, nothing was asked, and it goes on once the profile
+/// names the path again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_committed_debit_names_its_missing_path() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let (_w, k) = verifier_key(7);
+    let ua = k.ua().unwrap();
+    let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    s.verify_at("local", ua, &url).unwrap();
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    s.verify_at("local", [0x5e; 32], &url).unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["detail"], "VerdictCommitted");
+    assert_eq!(r["refusal"], "SignerPathUnconfigured");
+    let asked = |c: &Fake| {
+        let r = c.lock().unwrap().requests.clone();
+        let of = r.iter().filter(|b| b.contains("\"pqzAuth\""));
+        of.count()
+    };
+    assert_eq!(asked(&c), 0);
+    s.verify_at("local", ua, &url).unwrap();
+    let _ = s.op().resume().await;
+    for _ in 0..100 {
+        if asked(&c) > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(asked(&c) > 0, "asked once its path is named");
+}
+
 /// OPL-0005 (b) (PQZ pool L4 Task 25): where the verifier takes authenticated requests, a burn and a payment review `at-request`, ask
 /// nothing in `prepare`, and their request is the one `scaas-ua` names from the operation's own fields, a payment's auditor among them
 /// (VS-0001), with its `pqzAuth`; the row is Committed and not dropped.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_debit_with_an_authenticated_request_is_committed() {
-    use alloy::sol_types::SolValue;
     use scaas_sdk::confidential::PqzUnshield;
     let (s, seed, c, a, _, store) = debit_setup(true).await;
     let (_w, k) = verifier_key(7);
     let ua = k.ua().unwrap();
     let url = serve(c.clone()).await;
+    verifier_read(&c, &k);
+    // the path of a signer that is not this token's verifier commits nothing at the request
+    s.verify_at("local", [0x5e; 32], &url).unwrap();
+    let other = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let r = other.review();
+    let said = |n: &str| r.iter().find(|f| f.name == n).map(|f| f.value.as_str());
+    assert_eq!(said("commitment"), Some("at-send"));
+    assert_eq!(said("commitment.reason"), Some("signer-path-unconfigured"));
     s.verify_at("local", ua, &url).unwrap();
-    {
-        let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
-        let key = alloy::primitives::Bytes::from(k.key_data());
-        let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
-        let mut c = c.lock().unwrap();
-        c.answers
-            .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
-        let rec = (0x0108u16, key).abi_encode_params();
-        c.answers.push((REGISTRY.into(), call, hx(&rec)));
-    }
     let commitment = |p: &scaas_sdk::op::Prepared| {
         let r = p.review();
         r.iter()
@@ -2392,6 +2478,13 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
     };
     let pay = debit(&s, &seed, &a, 1, "100").await.unwrap();
     assert_eq!(commitment(&pay), "at-request");
+    let why = |p: &scaas_sdk::op::Prepared| {
+        let r = p.review();
+        r.into_iter()
+            .find(|f| f.name == "commitment.reason")
+            .map(|f| f.value)
+    };
+    assert_eq!(why(&pay), None, "a path is named");
     let p = s
         .confidential()
         .prepare_pqz_unshield(PqzUnshield {

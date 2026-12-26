@@ -212,6 +212,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "first_receive_steps_and_a_dedicated_version_1",
     ),
     (
+        "NoFittingPath",
+        "pqz_signers_absent_is_named",
+        "pqz_signers_absent_is_named",
+    ),
+    (
         "NoFreeRelayer",
         "the_next_attempt_goes_to_the_next_free_relayer",
         "the_next_attempt_goes_to_the_next_free_relayer",
@@ -245,6 +250,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "ProofNotValid",
         "a_handed_proof_that_fails_gets_no_signature_and_is_checked_once",
         "a_matching_handoff_is_signed",
+    ),
+    (
+        "SignerPathUnconfigured",
+        "pqz_signers_absent_is_named",
+        "pqz_signers_absent_is_named",
     ),
     (
         "SubmitPathNone",

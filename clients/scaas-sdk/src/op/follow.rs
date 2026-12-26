@@ -177,7 +177,12 @@ async fn seen(sdk: &Arc<Sdk>, held: &state::Row) -> Result<(OpState, state::Row)
         registry_state(&pool, &row, choice).await?
     } else if row.pool.is_some() {
         pool_state(&pool, &mut row, choice).await?
-    } else if row.pqz_pooled() {
+    } else if row
+        .pqz_pool
+        .as_ref()
+        .is_some_and(|p| p.ends != super::row::pqz::Ends::Shared)
+    {
+        // step 1 of a hidden deposit is a debit: its executed event and its lane's nonce end it, below
         pqz_pool_state(&pool, &mut row, choice).await?
     } else {
         let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;

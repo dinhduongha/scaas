@@ -472,11 +472,7 @@ async fn exclusion_direct_and_through_the_router() {
     let router = ("SCaaS GovernanceRouter".into(), r.uid.clone());
     r.c.lock().unwrap().domains.insert(ROUTER.into(), router);
     r.c.lock().unwrap().timestamp = r.s.now();
-    let peer = r.peer(|c| {
-        c.router = Some(ROUTER.into());
-        // the chain's own server takes jobs too
-        c.gateways = c.rpc.clone();
-    });
+    let peer = r.peer(|c| c.router = Some(ROUTER.into()));
     let (s, seed) = peer.await;
     let at = At::of(&r.s, "local", &r.token).unwrap();
     let token = at.terms(BlockChoice::Latest).await.unwrap().token;
@@ -544,6 +540,15 @@ async fn exclusion_direct_and_through_the_router() {
         l.map(|d| json!(hex(&one(d).concat()))).collect::<Value>()
     };
 
+    // the router's entries go by a payer
+    let payer = || SubmitPath::SelfRelay {
+        payer: KeyRef::Native {
+            seed: seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+    };
+
     let first = holds(&[false, false, true]);
     let api = s.admin();
     let got = api.pqz_anon_exclude(asks(own(&seed), 1)).await.unwrap();
@@ -554,18 +559,18 @@ async fn exclusion_direct_and_through_the_router() {
     assert_eq!(a.t.message["ref"], json!(hex(&[0xc5; 32])));
     let lines = a.review();
     assert!(lines.iter().any(|f| f.name == "effect"));
-    s.op().quote(a.clone(), SubmitPath::Gateway).await.unwrap();
+    s.op().quote(a.clone(), payer()).await.unwrap();
 
     let second = holds(&[false, false, true, false]);
     assert_ne!(first, second);
-    let got = s.op().quote(a, SubmitPath::Gateway).await;
+    let got = s.op().quote(a, payer()).await;
     assert_eq!(code(got), "PreparedStale");
     let got = api.pqz_anon_exclude(asks(own(&seed), 1)).await.unwrap();
     let AnonExclusion::Router(b) = got else {
         panic!("a UA has no transaction")
     };
     assert_eq!(joined(&b.t.message["path"]), second);
-    let q = s.op().quote(b.clone(), SubmitPath::Gateway).await.unwrap();
+    let q = s.op().quote(b.clone(), payer()).await.unwrap();
     s.op().submit(b, q).await.unwrap();
 
     // the holder's own transaction: the same call by its fields

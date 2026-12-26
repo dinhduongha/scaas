@@ -481,7 +481,11 @@ impl super::Confidential {
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
                 // the review field `commitment`, by the configuration alone, before anything is proven
-                let at_request = offchain && ask::at_request(&sdk, &d.chain, entry);
+                let commitment = match offchain {
+                    true => Some(ask::commitment(&sdk, &d.chain, &d.token, entry).await?),
+                    false => None,
+                };
+                let at_request = commitment == Some(ask::Commitment::AtRequest);
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
@@ -693,6 +697,10 @@ impl super::Confidential {
                     };
                     // the verifier's direct endpoint, nothing that lands leaving before the send
                     d.review.push(field("commitment", "at-send", "at-send", Source::Derived));
+                    if commitment == Some(ask::Commitment::AtSendUnpathed) {
+                        let why = "signer-path-unconfigured";
+                        d.review.push(field("commitment.reason", why, why, Source::Derived));
+                    }
                     Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)
                 } else {
                     None

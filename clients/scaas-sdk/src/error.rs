@@ -316,6 +316,9 @@ own_codes! {
     /// The nonce of a payment that is built again is spent and none of its attempts landed: another operation, a cancel for one,
     /// took it. The payment is not built on a fresh nonce; one that names no earlier attempt is a new payment.
     PaymentNonceSpent,
+    /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
+    /// `limits.state_retention_secs`.
+    StateFull,
     /// PQZ anonymity L4 (PQP-0116's last column, beside the names both pools share above): a payout-key bundle that is not the
     /// UA's own current record at the token's scope
     PayoutBundleNotCurrent,
@@ -323,9 +326,9 @@ own_codes! {
     PayoutBundleRequired,
     /// a payout-key bundle whose key is not the one the wallet holds from the pages for its UA and version
     PayoutBundleMismatch,
-    /// `sdk.state` has no room for another operation's row: nothing was proven or sent. Terminal rows leave it by themselves after
-    /// `limits.state_retention_secs`.
-    StateFull,
+    /// PQP-0097 (`pqz_signers`): an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for: no
+    /// verdict of it can be asked, so nothing was built or sent. A setting of the profile, never a word on the operation's fit.
+    SignerPathUnconfigured,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

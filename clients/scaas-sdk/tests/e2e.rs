@@ -183,6 +183,8 @@ async fn e2e_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -399,6 +401,8 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -580,6 +584,8 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -724,6 +730,8 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -866,6 +874,8 @@ fn account_profile(rpc: &str) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -1751,6 +1761,8 @@ async fn e2e_dex_cancel_order_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
@@ -1912,6 +1924,8 @@ async fn e2e_bls_multi_on_anvil() {
         gas_opt_in: vec!["reference".into()],
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2165,6 +2179,8 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         gas_opt_in: vec!["reference".into()],
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2850,6 +2866,8 @@ async fn e2e_hand_off_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],

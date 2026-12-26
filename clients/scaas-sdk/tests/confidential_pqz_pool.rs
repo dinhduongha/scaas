@@ -18,7 +18,7 @@ use alloy::sol_types::SolCall;
 use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden};
-use scaas_sdk::op::{KeyRef, Prepared, SubmitPath};
+use scaas_sdk::op::{KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{MemoryStore, SecureStore};
 use scaas_sdk::{ChainProfile, Sdk};
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
@@ -206,20 +206,33 @@ impl World {
         (p, t.await.unwrap())
     }
 
-    /// The job the gateway took of `p`, and the raw state.
-    async fn send(&self, p: Arc<Prepared>) -> (Value, String) {
+    /// The job the gateway took of `p`, the raw state, and the operation.
+    async fn send(&self, p: Arc<Prepared>) -> (Value, String, String) {
         let q = self
             .s
             .op()
             .quote(p.clone(), SubmitPath::Gateway)
             .await
             .unwrap();
-        self.s.op().submit(p, q).await.unwrap();
+        let before = self.sent();
+        let op = self.s.op().submit(p, q).await.unwrap();
+        // the send goes on after `submit`
+        for _ in 0..3_000 {
+            if self.sent() > before {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert!(self.sent() > before, "{op}: no job after a minute");
         let body = self.c.lock().unwrap().bodies.last().cloned().unwrap();
         let state = self.store.get("sdk.state".into(), "test".into()).await;
         let state = String::from_utf8(state.unwrap().unwrap().bytes.to_vec()).unwrap();
         let body: Value = serde_json::from_str(&body).unwrap();
-        (body["op"].clone(), state)
+        (body["op"].clone(), state, op)
+    }
+
+    async fn state(&self, op: &str) -> OpState {
+        self.s.op().state(op.into()).await.unwrap()
     }
 
     fn sent(&self) -> usize {
@@ -239,7 +252,8 @@ async fn self_deposit_and_deposit_to_another_owner() {
     assert_eq!(p.entry(), "mtxPoolDepositHidden");
     assert_eq!(shows(&p, "payee").as_deref(), Some("self"));
     assert_eq!(shows(&p, "request.amount").as_deref(), Some("100"));
-    let (op, state) = w.send(p).await;
+    let id = p.id();
+    let (op, state, sent) = w.send(p).await;
     assert_eq!(op["entry"], "mtxPoolDepositHidden");
     let a = &op["args"];
     assert_eq!(a["args"]["toUA"], hx(&scaas_ua::pqz_pool_sink()));
@@ -247,6 +261,17 @@ async fn self_deposit_and_deposit_to_another_owner() {
     assert_ne!(a["pqzAuth"]["signature"], "0x");
     assert_ne!(a["auth"], a["pqzAuth"]);
     assert!(!state.contains("\"100\""), "the amount in the clear");
+
+    // sent, it ends as a debit does: it holds its nonce until its executed event
+    assert!(matches!(w.state(&sent).await, OpState::InFlight { .. }));
+    assert_eq!(code(w.prepare(w.deposit(None)).await), "LaneCommitted");
+    {
+        let mut c = w.c.lock().unwrap();
+        let n = c.finalized;
+        c.logs.push(fake_chain::executed_log(TOKEN, &id, n, false));
+        c.nonces.insert(TOKEN.into(), 1);
+    }
+    assert!(matches!(w.state(&sent).await, OpState::Landed { .. }));
 
     // another owner's: the confirmed terms, the delivery with its creator memo at step 1, nothing of the payee in the clear
     let (payee, terms) = w.payee().await;
@@ -266,7 +291,7 @@ async fn self_deposit_and_deposit_to_another_owner() {
         .await
         .unwrap();
     assert!(shows(&p, "payee.revocable").is_some());
-    let (op, state) = w.send(p).await;
+    let (op, state, _) = w.send(p).await;
     let d = &op["args"]["delivery"];
     assert_eq!(d["kemScheme"].to_string().trim_matches('"'), "1");
     for k in ["kemCt", "sealedNote", "creatorMemo"] {

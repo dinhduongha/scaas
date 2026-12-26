@@ -20,12 +20,13 @@ use crate::{ChainProfile, Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
+use scaas_ua::facade::pqz_pool::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
 use serde_json::json;
 
 /// The calldata of a step 2 beside its proof: the selector, the struct, an empty verdict and their framing.
 const STEP_TWO_BYTES: usize = 772;
 
-/// The calldata of a step B, a link or a ragequit beside its proof's own bytes, its verdict empty: the entry encoded with every other field at its
+/// The calldata of a first spend, a step B, a link or a ragequit beside its proof's own bytes, its verdict empty: the entry encoded with every other field at its
 /// length. An opening's parts are not counted: no measured row prices an opening token's payout.
 fn shell(e: Entry, m: &Modes) -> Result<u64, SdkError> {
     let (w, zero) = (hex(&[0; 32]), hex(&[0; 20]));
@@ -52,6 +53,62 @@ fn shell(e: Entry, m: &Modes) -> Result<u64, SdkError> {
             super::door::set(&mut s, "recipientKeyVersion", "0".into())?;
             super::door::set(&mut s, "openingsHash", w.into())?;
             ("PqzPoolWithdrawStepB", json!({"b": s, "out": paid}))
+        }
+        Entry::Withdraw { delivery }
+        | Entry::WithdrawHidden { delivery }
+        | Entry::StepA { delivery } => {
+            let digest = json!({"w0": w, "w1": w});
+            let n = |n: usize| part(if delivery == Some(false) { 0 } else { n });
+            let mut more = vec![
+                ("root", digest.clone()),
+                ("changeLeaf", digest.clone()),
+                ("vMemo", digest.clone()),
+                ("salt", hex(&[0; 16]).into()),
+                ("recipient", json!(w)),
+                ("fee", "0".into()),
+                (
+                    "delivery",
+                    json!({"kemScheme": 1, "kemCt": n(POOL_KEM_CT), "sealedNote": n(POOL_SEALED_NOTE),
+                        "creatorMemo": n(POOL_CREATOR_MEMO)}),
+                ),
+            ];
+            let name = match e {
+                Entry::WithdrawHidden { .. } => {
+                    more.extend([
+                        ("recipientKeyVersion", "0".into()),
+                        ("openingsHash", json!(w)),
+                    ]);
+                    "PqzPoolWithdrawHidden"
+                }
+                _ => {
+                    more.extend([
+                        ("aspRoot", digest.clone()),
+                        ("linkCommit", digest.clone()),
+                        ("feeL", "0".into()),
+                    ]);
+                    match e {
+                        Entry::StepA { .. } => {
+                            more.extend([
+                                ("cw", digest),
+                                ("wMemo", hex(&[0; 8]).into()),
+                                ("feeB", "0".into()),
+                            ]);
+                            "PqzPoolWithdrawStepA"
+                        }
+                        _ => {
+                            more.push(("amount", "0".into()));
+                            "PqzPoolWithdraw"
+                        }
+                    }
+                }
+            };
+            for (k, v) in more {
+                super::door::set(&mut s, k, v)?;
+            }
+            match name {
+                "PqzPoolWithdrawHidden" => (name, json!({"w": s, "out": paid})),
+                _ => (name, json!({"w": s})),
+            }
         }
         _ => {
             super::door::set(&mut s, "linkHash", w.into())?;
@@ -94,6 +151,24 @@ pub(crate) struct Fit {
     /// the kinds of the verifier's signers a precompile checks: a fact of the registry's release, asked beside the read
     precompiled: Vec<u16>,
 }
+
+/// [`Fit::read`] of a token whose terms are `offchain`, its verifier's signers held to [`super::ask::listed`]; `None`: no verifier is asked.
+pub(crate) async fn asked(
+    sdk: &Sdk,
+    chain: &str,
+    token: [u8; 20],
+    offchain: bool,
+) -> Result<Option<Fit>, SdkError> {
+    if !offchain {
+        return Ok(None);
+    }
+    let f = Fit::read(sdk, chain, token).await?;
+    super::ask::listed(sdk, chain, f.side.as_ref(), &UNSIGNED)?;
+    Ok(Some(f))
+}
+
+/// A leaf signature of a request whose signer is not known yet, or is the relayer: an EOA's or a stored key's longest.
+const UNSIGNED: [usize; 1] = [super::price::SIG_MAX_FLOOR];
 
 impl Fit {
     /// Read at the chain profile's final block. `AnonDepositUnavailable`: a read that cannot be made; a refused token by its own name.
@@ -294,8 +369,7 @@ impl Fit {
             })
         };
         let all: Vec<Continuation> = owed.iter().map(of).collect::<Result<_, _>>()?;
-        // an unsigned entry's request is signed by its relayer's or its recipient's own key: an EOA's or a stored one's longest
-        self.admitted((sdk, c), lean, &[super::price::SIG_MAX_FLOOR], now, &all)
+        self.admitted((sdk, c), lean, &UNSIGNED, now, &all)
     }
 
     /// How a ragequit signed by a `kind` key stands, at its longest proof and its key's longest signature (PQP-0116
@@ -327,6 +401,41 @@ impl Fit {
             verdict: modes.offchain,
         }];
         self.admitted((sdk, c), lean, &[sig], now, &all)
+    }
+
+    /// `NoFittingPath`: no verdict the reached signers of an `OFFCHAIN` token's verifier give is one the chain takes in `entry`, the
+    /// transaction about to be built, at its longest proof. One no row prices is told by its quote.
+    pub(crate) fn takes(
+        &self,
+        (sdk, c): (&Sdk, &ChainProfile),
+        modes: &Modes,
+        entry: Entry,
+        slots: u64,
+    ) -> Result<(), SdkError> {
+        if self.side.is_none() {
+            return Ok(());
+        }
+        let it = || {
+            let tx = match entry {
+                Entry::DepositComplete => self.budget(sdk, c)?,
+                _ => {
+                    let proof = max_proof(entry, modes).ok_or(SdkError::GasUnquoted)?;
+                    let bytes = shell(entry, modes)?.saturating_add(pad32(proof) as u64);
+                    self.tx((sdk, c), entry, modes, bytes, slots)?
+                }
+            };
+            let all = [Continuation {
+                entry,
+                tx,
+                verdict: true,
+            }];
+            let lean = sdk.lean(&c.key);
+            self.admitted((sdk, c), lean.as_deref(), &UNSIGNED, sdk.now(), &all)
+        };
+        match it() {
+            Err(SdkError::GasUnquoted) => Ok(()),
+            a => super::price::listed(&a?),
+        }
     }
 
     fn admitted(
@@ -410,6 +519,6 @@ impl Confidential {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "vectors"))]
 #[path = "availability_tests.rs"]
 mod tests;

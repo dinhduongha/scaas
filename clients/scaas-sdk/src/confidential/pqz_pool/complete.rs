@@ -115,6 +115,10 @@ async fn complete(
     if let Some(op) = out(sdk, &on, no, last.await?.value).await? {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
+    if let Some(f) = super::availability::asked(sdk, &req.chain, at.token, t.offchain).await? {
+        let entry = Entry::DepositComplete;
+        f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
+    }
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
@@ -192,7 +196,9 @@ impl Confidential {
     /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the
     /// answer is `Landed`: a step 2 is never given up, and only its last block or changed terms of the token make a new proof.
     /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
-    /// again as its own; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet.
+    /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
+    /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
+    /// before the credit is opened; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet.
     pub async fn pqz_anon_deposit_complete(
         &self,
         req: PqzAnonScanRequest,

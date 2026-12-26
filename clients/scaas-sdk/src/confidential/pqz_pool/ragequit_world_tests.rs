@@ -2,6 +2,7 @@
 //! PQZ anonymity L4 Task 32 over the scripted pool of the scan's tests: the depositor's own ragequit, and the cooperative exit of
 //! two wallets that share no state, each over one real proof; every refusal beside it. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::ask::tests::{path_to, told, verifier};
 use super::super::ops::Ends;
 use super::super::world::*;
 use super::*;
@@ -70,9 +71,8 @@ async fn a_public_ragequit_is_proved_and_waits_for_its_key() {
     assert_eq!(*call, "poolSignRagequit", "signed at submit, not here");
 }
 
-/// PQP-0116: the owner proves, the depositor's wallet checks by its own reads and signs; they share the handoff alone.
-#[tokio::test(flavor = "multi_thread")]
-async fn cooperative_exit_between_two_wallets_sharing_no_state() {
+/// A depositor with its key, the owner of a note it deposited, on the owner's chain, and what the owner proves of it.
+async fn between() -> (World, KeyRef, World, PqzAnonRagequitProve) {
     let (depositor, key) = World::signing(false, KIND).await;
     let mut owner = World::payee(false).await;
     owner.depositors.0 = depositor.depositors.0;
@@ -81,13 +81,41 @@ async fn cooperative_exit_between_two_wallets_sharing_no_state() {
     let note = one(&owner.scan().await).id.clone();
     let prove = PqzAnonRagequitProve {
         scan: owner.r.clone(),
-        note: note.clone(),
+        note,
         confirmed: PqzAnonRagequitTerms {
             depositor: hex(&depositor.depositors.0),
             value: "400".into(),
         },
         valid_blocks: 100,
     };
+    (depositor, key, owner, prove)
+}
+
+/// The signing of `handoff` in the wallet of the depositor `ua` over `sdk`: its own words and store.
+async fn signing(
+    sdk: &Arc<Sdk>,
+    ua: W,
+    key: &KeyRef,
+    handoff: PqzAnonRagequitHandoff,
+) -> PqzAnonRagequitSign {
+    let own = words_in(sdk, OWNER).await;
+    let mut key = key.clone();
+    let KeyRef::Ua { seed, .. } = &mut key else {
+        panic!("a UA's key")
+    };
+    *seed = own.clone();
+    PqzAnonRagequitSign {
+        scan: request(&own, ua),
+        key,
+        handoff,
+        value: "400".into(),
+    }
+}
+
+/// PQP-0116: the owner proves, the depositor's wallet checks by its own reads and signs; they share the handoff alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn cooperative_exit_between_two_wallets_sharing_no_state() {
+    let (depositor, key, owner, prove) = between().await;
     let c = owner.sdk.confidential();
     let mut other = prove.clone();
     other.confirmed.value = "399".into();
@@ -102,27 +130,7 @@ async fn cooperative_exit_between_two_wallets_sharing_no_state() {
 
     // the depositor's wallet: its own words, store and SDK over the same chain
     let sdk = sdk_on(MemoryStore::new(), &[&owner.node.url]).await;
-    let seed = words_in(&sdk, OWNER).await;
-    let KeyRef::Ua {
-        kind,
-        account,
-        index,
-        ..
-    } = key
-    else {
-        panic!("a UA's key")
-    };
-    let sign = PqzAnonRagequitSign {
-        scan: request(&seed, depositor.depositors.0),
-        key: KeyRef::Ua {
-            seed,
-            kind,
-            account,
-            index,
-        },
-        handoff: h,
-        value: "400".into(),
-    };
+    let sign = signing(&sdk, depositor.depositors.0, &key, h).await;
     let c = sdk.confidential();
     let p = c.pqz_anon_ragequit_sign(sign.clone()).await.unwrap();
     assert_eq!(p.entry(), "mtxPoolRagequit");
@@ -169,6 +177,90 @@ async fn cooperative_exit_between_two_wallets_sharing_no_state() {
     );
 }
 
+/// PQP-0097, PQP-0098, PQP-0030: the depositor's wallet that is handed an exit is told by name that no verdict of it can be asked, before
+/// it looks at what it was handed and before its key signs; with a path it goes on to the verdict.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_handed_exit_without_a_path_is_refused_by_name() {
+    let both = ("SignerPathUnconfigured", "NoFittingPath");
+    let (depositor, key, owner, prove) = between().await;
+    let c = owner.sdk.confidential();
+    let h = c.pqz_anon_ragequit_prove(prove).await.unwrap();
+    let sdk = sdk_on(MemoryStore::new(), &[&owner.node.url]).await;
+    let good = signing(&sdk, depositor.depositors.0, &key, h).await;
+    let mut bad = good.clone();
+    bad.handoff.amount = "399".into();
+    let c = sdk.confidential();
+    for (what, r) in [("a good handoff", good), ("a bad handoff", bad)] {
+        told((&owner, &sdk), what, both, async || {
+            c.pqz_anon_ragequit_sign(r.clone()).await
+        })
+        .await;
+    }
+}
+
+/// PQP-0098: an exit that fits but for the dearest verdict of the token's verifier is `NoFittingPath`, nothing proved or signed: the own one
+/// with each payout, and a handed one. Between the two figures the hidden one alone is refused and the public one goes on. What goes on
+/// ends at the verdict's request, which no build makes yet for a pool entry.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
+    let by = verifier(0x44);
+    let named = [scaas_rpc::Class::Named];
+    let (mut w, own) = World::signing(false, KIND).await;
+    w.sim.public(400);
+    w.land();
+    w.keyed(1);
+    let (depositor, key, owner, prove) = between().await;
+    let c = owner.sdk.confidential();
+    let h = c.pqz_anon_ragequit_prove(prove).await.unwrap();
+    for x in [&w, &owner] {
+        // room for the state: the cap on regular gas alone decides
+        x.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+        x.verified(Some(by));
+    }
+    let (no, on) = ("NoFittingPath", "VerdictRefused");
+    for (verdict, hidden, public, handed) in [
+        (12_000_000, no, no, no),
+        (7_000_000, no, on, on),
+        (100_000, on, on, on),
+    ] {
+        let over = |url: &str| {
+            let url = url.to_owned();
+            let g = priced(KIND, 100_000, Some(verdict));
+            async move { sdk_priced(MemoryStore::new(), &[&url], &named, Policy::Failover, g).await }
+        };
+        let sdk = over(&w.node.url).await;
+        path_to(&sdk, by);
+        let seed = words_in(&sdk, OWNER).await;
+        let scan = request(&seed, w.depositors.0);
+        let c = sdk.confidential();
+        let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap())
+            .id
+            .clone();
+        for (payout, want) in [(true, hidden), (false, public)] {
+            let mut key = own.clone();
+            if let KeyRef::Ua { seed: s, .. } = &mut key {
+                *s = seed.clone();
+            }
+            let before = proofs(&sdk);
+            let r = PqzAnonRagequit {
+                scan: scan.clone(),
+                key,
+                note: note.clone(),
+                hidden: payout,
+                valid_blocks: 100,
+            };
+            let got = code(c.pqz_anon_ragequit(r).await);
+            assert_eq!(got, want, "own, hidden {payout}, {verdict}");
+            assert_eq!(proofs(&sdk) - before, u32::from(want == on), "{verdict}");
+        }
+        let sdk = over(&owner.node.url).await;
+        path_to(&sdk, by);
+        let r = signing(&sdk, depositor.depositors.0, &key, h.clone()).await;
+        let got = code(sdk.confidential().pqz_anon_ragequit_sign(r).await);
+        assert_eq!(got, handed, "handed, {verdict}");
+    }
+}
+
 /// PQP-0053, PQP-0116: a hidden exit that does not fit its key is refused before anything is proved, by a name that
 /// leaves the public one to the holder: its own call, its own fit, proof and key. The same chain, the key's check priced lower
 /// alone, takes the hidden one.
@@ -177,38 +269,20 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
     let (mut w, _) = World::signing(false, KIND).await;
     w.sim.public(400);
     w.land();
+    w.keyed(1);
     // room for its state: the key's check alone decides, by the cap on regular gas
     w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
-    // every shape at the figure of the measured hidden one
-    let priced = |check: u64| {
-        let file = crate::op::gas::reference_file();
-        let mut g = crate::op::gas::with_tx(crate::GasTable::parse(file).unwrap().rows);
-        let hidden = |v: &Option<String>| v.as_deref().is_some_and(|v| v.contains("payout=hidden"));
-        g.base
-            .retain(|b| b.entry != "mtxPoolRagequit" || (b.kind == "pqz" && hidden(&b.variant)));
-        let row = g.base.iter().find(|b| b.entry == "mtxPoolRagequit");
-        let row = row.unwrap().clone();
-        g.base.retain(|b| b.entry != "mtxPoolRagequit");
-        for (c, u) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
-            for payout in ["hidden", "public"] {
-                let mut b = row.clone();
-                b.variant = Some(format!(
-                    "payout={payout},C={c},U={u},hashMatrix=mds,path=precompile"
-                ));
-                g.base.push(b);
-            }
-        }
-        g.verify.retain(|v| v.signer == KIND);
-        g.verify.truncate(1);
-        for v in &mut g.verify {
-            (v.gas, v.margin, v.line) = (check, 0, Default::default());
-        }
-        g
-    };
     for (check, fits) in [(5_950_000, false), (100_000, true)] {
         let mem = MemoryStore::new();
         let named = [scaas_rpc::Class::Named];
-        let sdk = sdk_priced(mem, &[&w.node.url], &named, Policy::Failover, priced(check)).await;
+        let sdk = sdk_priced(
+            mem,
+            &[&w.node.url],
+            &named,
+            Policy::Failover,
+            priced(KIND, check, None),
+        )
+        .await;
         let seed = words_in(&sdk, OWNER).await;
         let scan = request(&seed, w.depositors.0);
         let c = sdk.confidential();

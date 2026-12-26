@@ -82,6 +82,8 @@ fn chain_profile(key: &str, url: &str, uid: &str, id: u64, gateways: Vec<String>
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
         dexes: vec![],
         wrappers: vec![],
