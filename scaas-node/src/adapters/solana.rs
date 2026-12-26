@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus, OP_EXPIRED,
+};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
@@ -951,6 +953,12 @@ fn account_of_answer(v: &Value) -> Result<Option<(Vec<u8>, Key)>> {
     Ok(Some((data, key(a["owner"].as_str().unwrap_or_default())?)))
 }
 
+/// The `Clock` sysvar's time: after slot, epoch start, epoch and leader schedule epoch, 8 bytes each.
+fn clock_of(account: Option<(Vec<u8>, Key)>) -> Option<u64> {
+    let t = account?.0.get(32..40)?.try_into().ok()?;
+    i64::from_le_bytes(t).try_into().ok()
+}
+
 // ------------------------------------------------------------------ classification (spec §6.4)
 
 /// Lỗi JSON-RPC có cấu trúc (để phân loại).
@@ -984,6 +992,11 @@ fn instruction_error(err: &Value) -> Option<(u64, &Value)> {
 }
 
 const BUDGET_ERRORS: &[&str] = &["ComputationalBudgetExceeded", "ProgramFailedToComplete"];
+const CLOCK: &str = "SysvarC1ock11111111111111111111111111111111";
+/// How long past its deadline a lane is kept (`account.rs`); then anyone may close it.
+const PRUNE_DELAY_S: u64 = 2_592_000;
+/// `ScaasError::Expired` as a transaction error names it.
+const EXPIRED_CODE: &str = "{\"Custom\":6009}";
 
 /// Lỗi tx đã VÀO SỔ (meta.err): lỗi của precompile/`scaas` (chỉ số ≥ 1) ⇒ `Reverted`; hết CU, lỗi ở advance nonce,
 /// lỗi cấp tx ⇒ `Rejected` (mọi thay đổi đã rollback trừ phí + nonce lane; lane PDA người trả còn nguyên ⇒ dựng lại).
@@ -1299,9 +1312,6 @@ impl SolanaAdapter {
         let w = self
             .work(job)
             .map_err(|e| SimError::Revert(format!("bad payload: {e:#}")))?;
-        if w.op.valid_until <= now() {
-            return Err(SimError::Revert("payload expired".into()));
-        }
         self.check_domain().await.map_err(transport)?;
         let lk = self.lane_key(lane).map_err(transport)?;
         let subject = account_of(&self.program, &w.op.from);
@@ -1374,7 +1384,20 @@ impl SolanaAdapter {
                 .flatten()
                 .filter_map(|x| x.as_str().map(String::from))
                 .collect();
-            return Err(classify_sim(&v["err"], &logs));
+            return Err(match classify_sim(&v["err"], &logs) {
+                SimError::Revert(r) if r.contains(EXPIRED_CODE) => {
+                    let until = w.op.valid_until;
+                    let t = self.clock_after(&w.op, "confirmed", &sim).await;
+                    // another deadline's, once the finalised chain refuses the same: a confirmed slot may be rolled back
+                    let foreign = matches!(t, Ok(t) if t <= until)
+                        && self.refused_finalized(&b64, &v["err"], &w.op).await;
+                    SimError::Revert(match foreign {
+                        true => r,
+                        false => format!("{OP_EXPIRED}: {r}"),
+                    })
+                }
+                e => e,
+            });
         }
         let used = v["unitsConsumed"].as_u64().unwrap_or(self.max_cu as u64);
         let cu = (used + used.div_ceil(5)).clamp(1_000, self.max_cu as u64) as u32;
@@ -1461,6 +1484,63 @@ impl SolanaAdapter {
             }
             _ => self.nonce(lane).await,
         }
+    }
+
+    /// `LanePda.next` of its account; 0 for none (never made, or pruned).
+    fn lane_next(&self, pda: &Key, lane: Option<(Vec<u8>, Key)>) -> Result<u64> {
+        match lane {
+            None => Ok(0),
+            Some((d, owner)) if owner == self.program && d.len() >= 16 => {
+                Ok(u64::from_le_bytes(d[8..16].try_into().expect("8")))
+            }
+            Some(_) => bail!("lane PDA {} is not this program's", b58(pda)),
+        }
+    }
+
+    /// The `Clock`'s time at `commitment`, at the slot the simulation `sim` ran on or a later one.
+    async fn clock_after(&self, op: &MetaOp, commitment: &str, sim: &Value) -> Result<u64> {
+        let slot = sim["context"]["slot"].as_u64();
+        let slot = slot.ok_or_else(|| anyhow!("the simulation names no slot"))?;
+        Ok(self.lane_and_clock(op, commitment, Some(slot)).await?.1)
+    }
+
+    /// Whether the finalised chain refuses the transaction with the same `err`, its `Clock` not past the op's deadline. On a recent
+    /// blockhash: the lane's nonce may have moved since that slot.
+    async fn refused_finalized(&self, tx: &str, err: &Value, op: &MetaOp) -> bool {
+        let config = json!({"encoding": "base64", "sigVerify": false, "replaceRecentBlockhash": true,
+            "commitment": "finalized"});
+        let Ok(sim) = self.rpc("simulateTransaction", json!([tx, config])).await else {
+            return false;
+        };
+        let t = self.clock_after(op, "finalized", &sim).await;
+        sim["value"]["err"] == *err && matches!(t, Ok(t) if t <= op.valid_until)
+    }
+
+    /// The payer's lane (its next nonce) and the `Clock` sysvar's time, which the programs compare, from one answer that names its
+    /// slot, `min_slot` or a later one.
+    async fn lane_and_clock(
+        &self,
+        op: &MetaOp,
+        commitment: &str,
+        min_slot: Option<u64>,
+    ) -> Result<(u64, u64)> {
+        let pda = find_pda(&[b"lane", &op.contract, &op.lane], &self.program).0;
+        let mut config = json!({"encoding": "base64", "commitment": commitment});
+        if let Some(slot) = min_slot {
+            config["minContextSlot"] = json!(slot);
+        }
+        let params = json!([[b58(&pda), CLOCK], config]);
+        let v = self.rpc("getMultipleAccounts", params).await?;
+        let slot = v["context"]["slot"].as_u64();
+        if slot.is_none() || slot < min_slot {
+            bail!("the lane was read at slot {slot:?}, asked {min_slot:?} or later");
+        }
+        let of = |i: usize| match v["value"].get(i) {
+            Some(a) => account_of_answer(&json!({"value": a})),
+            None => bail!("getMultipleAccounts: no account {i}"),
+        };
+        let t = clock_of(of(1)?).ok_or_else(|| anyhow!("no Clock"))?;
+        Ok((self.lane_next(&pda, of(0)?)?, t))
     }
 
     async fn account_data(&self, k: &Key, commitment: &str) -> Result<Option<(Vec<u8>, Key)>> {
@@ -1710,14 +1790,22 @@ impl ChainAdapter for SolanaAdapter {
             return Ok(None);
         };
         let pda = find_pda(&[b"lane", &w.op.contract, &w.op.lane], &self.program).0;
-        let next = match self.account_data(&pda, "confirmed").await? {
-            None => 0,
-            Some((d, owner)) if owner == self.program && d.len() >= 16 => {
-                u64::from_le_bytes(d[8..16].try_into().expect("8"))
-            }
-            Some(_) => bail!("lane PDA {} is not this program's", b58(&pda)),
-        };
-        Ok(Some(next > w.op.nonce))
+        let lane = self.account_data(&pda, "confirmed").await?;
+        Ok(Some(self.lane_next(&pda, lane)? > w.op.nonce))
+    }
+
+    /// NODE-LANE-0009: the lane and the `Clock` sysvar, whose time is the programs', in one answer, so of one slot; a finalized
+    /// one, which no fork takes back.
+    async fn expiry(&self, job: &Job, _lane: usize) -> Result<Expiry> {
+        let w = self.work(job)?;
+        let (next, t) = self.lane_and_clock(&w.op, "finalized", None).await?;
+        let spent = next > w.op.nonce;
+        Ok(Expiry::at(spent, w.op.valid_until, Some(PRUNE_DELAY_S), t))
+    }
+
+    /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        self.work(job).map_or(0, |w| w.op.valid_until)
     }
 
     /// Dựng + mô phỏng (`sigVerify:false`, nonce thật). Lỗi ở precompile/`scaas` ⇒ `Revert` (job chết); còn lại
@@ -1999,6 +2087,7 @@ impl SolanaAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::typed::Bound;
     use proptest::prelude::*;
     use std::sync::Arc;
 
@@ -3710,5 +3799,152 @@ mod tests {
             ),
             "control"
         );
+    }
+
+    fn clock_account(t: u64) -> Value {
+        use base64::Engine as _;
+        let mut d = vec![0u8; 40];
+        d[32..40].copy_from_slice(&(t as i64).to_le_bytes());
+        json!({"owner": "Sysvar1111111111111111111111111111111111111", "data": [base64::engine::general_purpose::STANDARD.encode(d), "base64"]})
+    }
+
+    /// NODE-LANE-0009, submit-lanes.md#expiry-family-read, 2 and #expiry-retention: the lane and the Clock from one finalized answer
+    /// that names its slot; a Clock not in it is unread; past the prune delay an absent lane is out of reach.
+    #[tokio::test]
+    async fn the_clock_and_the_lane_come_from_one_answer() {
+        use base64::Engine as _;
+        let job = pay_job();
+        let (d, nonce) = {
+            let a = adapter_on(&["http://r"]);
+            let w = a.work(&job).unwrap();
+            assert_eq!(a.job_valid_until(&job), w.op.valid_until);
+            (w.op.valid_until, w.op.nonce)
+        };
+        let lane = |next: u64| {
+            let mut b = vec![0u8; 16];
+            b[8..].copy_from_slice(&next.to_le_bytes());
+            json!({"owner": PROGRAM, "data": [base64::engine::general_purpose::STANDARD.encode(b), "base64"]})
+        };
+        let read = |context: Value, value: Value| {
+            let job = &job;
+            async move {
+                let url = crate::adapters::stub(move |_, b| {
+                    if b["method"] == "getGenesisHash" {
+                        return (200, json!({"jsonrpc": "2.0", "id": 1, "result": NETWORK}));
+                    }
+                    assert_eq!(b["method"], "getMultipleAccounts", "one call");
+                    assert_eq!(b["params"][0][1], CLOCK);
+                    assert_eq!(b["params"][1]["commitment"], "finalized");
+                    let r = json!({"context": context, "value": value});
+                    (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
+                })
+                .await;
+                adapter_on(&[&url]).expiry(job, 0).await
+            }
+        };
+        let (slot, until, last) = (json!({"slot": 9}), Bound::Time(d), d + PRUNE_DELAY_S);
+        for (account, t, want) in [
+            (json!(null), d + 1, Expiry::Unspent(until, true)),
+            (json!(null), d, Expiry::Unspent(until, false)),
+            (lane(nonce), last, Expiry::Unspent(until, true)),
+            (json!(null), last + 1, Expiry::OutOfReach),
+            (lane(nonce + 1), last + 1, Expiry::Spent),
+        ] {
+            let r = read(slot.clone(), json!([account, clock_account(t)])).await;
+            assert_eq!(r.unwrap(), want, "{account} {t}");
+        }
+        assert!(read(slot.clone(), json!([null, null])).await.is_err());
+        assert!(read(slot, json!([null])).await.is_err());
+        assert!(read(json!({}), json!([null, clock_account(d + 1)]))
+            .await
+            .is_err());
+        let source = include_str!("../../../smartcontracts/solana/programs/scaas/src/account.rs");
+        assert!(source.contains("2_592_000") && PRUNE_DELAY_S == 2_592_000);
+        let errors = include_str!("../../../smartcontracts/solana/programs/scaas/src/lib.rs");
+        let errors = errors.split_once("pub enum ScaasError {").unwrap().1;
+        let names = errors
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.ends_with(',') && !l.starts_with(['#', '/']));
+        let at = names.take_while(|l| *l != "Expired,").count();
+        assert_eq!(EXPIRED_CODE, format!("{{\"Custom\":{}}}", 6000 + at));
+    }
+
+    /// submit-lanes.md#expiry-family-read, 5: `Expired` is the op's, an order's and a mandate's: the Clock at the simulation's commitment,
+    /// at its slot or later, tells whose. Not past the op's deadline it is another's: `dead` by name (else such a job would be simulated
+    /// until its own deadline), once the finalised state refuses it the same; else the finalised read decides.
+    #[tokio::test]
+    async fn a_foreign_expiry_is_dead_by_name_only_at_finalized() {
+        use crate::guard::EXPIRY_NOT_PAST;
+        let d = adapter_on(&["http://r"]).job_valid_until(&pay_job());
+        refusal_ends([
+            (d, 88, d, true, "simulation"),
+            (d, 88, d, false, EXPIRY_NOT_PAST), // in a slot that may be rolled back
+            (d, 88, d + 1, true, "OP_EXPIRED"),
+            (d + 1, 88, d, true, EXPIRY_NOT_PAST),
+            (d + 1, 90, d + 1, true, "OP_EXPIRED"),
+        ])
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_answer_below_the_simulations_slot_is_unread() {
+        use crate::guard::{EXPIRY_NOT_PAST, EXPIRY_UNREAD};
+        let d = adapter_on(&["http://r"]).job_valid_until(&pay_job());
+        refusal_ends([
+            (d, 87, d, true, EXPIRY_NOT_PAST),
+            (d, 87, 0, true, EXPIRY_UNREAD),
+            (d, 88, d, true, "simulation"), // control
+        ])
+        .await;
+    }
+
+    /// Each row: the confirmed Clock and its slot (the simulation ran on 88), the finalised Clock (0: none), whether the finalised state
+    /// refuses the transaction too, how the job ends or waits.
+    async fn refusal_ends<const N: usize>(rows: [(u64, u64, u64, bool, &str); N]) {
+        use crate::guard::Verdict;
+        let job = pay_job();
+        for (confirmed, slot, finalised, same, end) in rows {
+            let err = json!({"InstructionError": [1, {"Custom": 6009}]});
+            let (inner, _) = cluster(NETWORK, err).await;
+            let app = axum::Router::new().fallback(move |axum::Json(b): axum::Json<Value>| {
+                let inner = inner.clone();
+                async move {
+                    let at = |slot: u64, t: u64| json!({"jsonrpc": "2.0", "id": 1, "result": {"context": {"slot": slot}, "value": [null, clock_account(t)]}});
+                    let c = &b["params"][1];
+                    let is_final = c["commitment"] == "finalized";
+                    axum::Json(match b["method"].as_str().unwrap() {
+                        "getMultipleAccounts" if !is_final => {
+                            assert_eq!(c["minContextSlot"], 88);
+                            at(slot, confirmed)
+                        }
+                        "getMultipleAccounts" if finalised == 0 => json!({"jsonrpc": "2.0", "id": 1, "result": null}),
+                        "getMultipleAccounts" => at(60, finalised),
+                        m => {
+                            let r = scaas_rpc::tls::client().post(inner).json(&b).send().await.unwrap();
+                            let mut v: Value = r.json().await.unwrap();
+                            if m == "simulateTransaction" {
+                                v["result"]["context"] = json!({"slot": if is_final { 56 } else { 88 }});
+                                if is_final && !same {
+                                    v["result"]["value"]["err"] = json!(null);
+                                }
+                            }
+                            v
+                        }
+                    })
+                }
+            });
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", l.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+            let a = adapter_on(&[&url]);
+            let SimError::Revert(r) = a.build(&job, 0).await.unwrap_err() else {
+                panic!("not a refusal");
+            };
+            let (Verdict::Dead(e) | Verdict::Hold(e, _)) = a.revert_verdict(&job, r).await else {
+                panic!("{end}");
+            };
+            assert!(e.starts_with(end), "{end}: {e}");
+        }
     }
 }
