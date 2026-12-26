@@ -742,6 +742,10 @@ the export marks it `imported` with its verdict request; on the other device `fo
 no signed byte ever left, `drop_unsent` then refuses it, and a `resend` sends it for the first time, also after the
 first device dropped it. Each of those steps needs the holder's word on the second device, so nothing is sent
 unattended; the fault is that the row's state there is false.
+**A Committed row is exported** (2026-12-26; BUILT, `clients/scaas-profile/src/export.rs` with
+`export_carries_no_pending_row`; UNAUDITED): a row whose request is `at-request` is Committed and not Pending
+([OPL-0005](#OPL-0005) (b)): what lands it may have left the device, so the other device needs the row to follow
+it.
 
 <a id="OPL-0010"></a>**OPL-0010 — A taxed payment is bound by its rows; its kept record is no evidence** (controller
 call 2026-12-26; owner: no, the owner may override; SPECIFIED; both families: the Zether balance and pool routes, the

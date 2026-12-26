@@ -1097,7 +1097,12 @@ key gets no roots; ragequit still exits (PQP-0030). The ASP builds its
 tree of `H_5(label)` off chain; the withdraw proves membership as under `CHAIN_DERIVED` (the two-step form, PQP-0003).
 **Witness data** (Codex ALL-13; the Zether anonymity spec's ZAP-0026 rule taken over): for every root it posts, the ASP publishes
 that root's whole leaf list (positions and labels) off chain, at a location it publishes with its identity; the
-contract stores none and the list needs no signature. A wallet downloads whole lists (never a path for its own label),
+contract stores none and the list needs no signature. **The list's bytes** (2026-12-26, as the SDK reads them;
+UNAUDITED; no vector row holds the form yet: the L6 plan's Task 22 adds it): one record a leaf, `u32be(position) ‖
+label`, the label's 64 bytes as
+its `PqzPoolDigest` (PQP-0008), 68 bytes a record, with no header and in any order. A list that is empty, is no whole
+number of records, holds a label word that is not below `q`, or names a position twice is refused.
+A wallet downloads whole lists (never a path for its own label),
 parses them bounded (at most `2^32` entries and the wallet's size limit, each position `< 2^32`, a duplicate position
 refuses the list), rebuilds the tree and accepts a list only when it gives a root of `poolAspRoots()` read under
 ARCH-POS-0015; it fetches the list of every posted root on its own schedule, whatever its labels. Spendability is the
