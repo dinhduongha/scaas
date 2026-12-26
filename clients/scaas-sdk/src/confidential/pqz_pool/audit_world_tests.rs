@@ -57,14 +57,14 @@ impl Linked {
         let link_commit = w.sim.hist.hash().two(12, &[], &rho, &no);
         let pk = match scope {
             None => of.pqz_key_version(0, 0, VERSION).unwrap().pk(),
-            Some(_) => {
+            Some(own) => {
                 let s = KeyScope {
                     account: 0,
                     index: 0,
                     ua,
                     kind: KIND,
                     chain_uid: t.chain_uid,
-                    token: None,
+                    token: (!own.is_zero()).then_some(own.into_array()),
                     version: VERSION,
                 };
                 of.pqz_scoped_key(&s).unwrap().pk()
@@ -291,6 +291,74 @@ async fn each_unread_case_shown_as_unread() {
     assert!(shown().await == l.read());
 }
 const OTHER_TO: Address = Address::repeat_byte(0x77);
+
+/// CTR-PQZ-0037, PQP-0116: a token with its own key and no opening is refused whole to its auditor, on its configuration: no list, no
+/// blob, no key record and no transaction is asked for, so no key is derived; an import of its evidence is refused as well. A
+/// wallet's scan of the same token goes on.
+#[tokio::test(flavor = "multi_thread")]
+async fn own_key_without_an_opening_refused_whole() {
+    let l = Linked::new(Some(TOKEN)).await;
+    let kems = l.w.node.s.lock().unwrap().kem_reads.clone();
+    let c = l.w.sdk.confidential();
+    // `rec`, the token's code, `poolOn`, `poolConfig` and the word of its key class
+    const CONFIG: usize = 5;
+    let none = super::export(&[]).unwrap();
+    l.w.asked();
+    for import in [false, true] {
+        l.w.node.s.lock().unwrap().left = Some(100);
+        let got = match import {
+            false => c.pqz_anon_audit_scan(l.request()).await,
+            true => c.pqz_anon_audit_import(l.request(), none.clone()).await,
+        };
+        assert_eq!(code(got), "PqzOpeningUnsupported");
+        assert_eq!(l.w.asked(), Vec::<String>::new());
+        assert_eq!(l.w.node.s.lock().unwrap().left, Some(100 - CONFIG));
+    }
+    assert_eq!(kems.load(std::sync::atomic::Ordering::SeqCst), 0);
+    l.w.node.s.lock().unwrap().left = None;
+    l.w.scan().await;
+}
+
+/// PPX-0043, PQP-0116: a taxed payout's amounts are not read, whatever its blob holds, and its link is. The same record landed by an
+/// untaxed step B is this auditor's to read, and its garbage copy `Refused`.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxed_payout_amount_not_read() {
+    use scaas_ua::facade::pqz_pack::{PKP, VP};
+    const BLOB: Address = Address::repeat_byte(0x7a);
+    let l = Linked::new(None).await;
+    // op 1's layout by its length and tail: the recipient's version and the auditor's
+    let mut blob = vec![0; 1 + 16 + PKP + 2 * VP + 32];
+    for v in [1, VERSION] {
+        blob.extend(v.to_be_bytes());
+    }
+    blob.push(2);
+    l.w.node
+        .c
+        .lock()
+        .unwrap()
+        .code
+        .insert(low(BLOB), hex(&blob));
+    let mut paid = l.w.node.s.lock().unwrap().spends.last().unwrap().clone();
+    (
+        paid.nullifier.kind,
+        paid.nullifier.outBlob,
+        paid.nullifier.w,
+    ) = (3, BLOB, 0);
+    (paid.stepA.recipient, paid.stepA.consumed) = (OTHER.into(), true);
+    l.w.node.s.lock().unwrap().spends.push(paid);
+    for (event, amount) in [
+        (5, PqzAnonAuditAmount::Refused),
+        (6, PqzAnonAuditAmount::NoRead),
+    ] {
+        let n = l.w.node.s.lock().unwrap().spends.len();
+        l.w.node.s.lock().unwrap().spends[n - 1].spendEvent = event;
+        let (sdk, r) = l.fresh().await;
+        let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
+        assert_eq!(got.spends.len(), 1);
+        assert!(got.spends[0].amount == amount, "event {event}");
+        assert!(got.spends[0].link == l.read(), "event {event}");
+    }
+}
 
 /// Another auditor's link, and a link still owed, are named as that; no transaction is asked for either.
 #[tokio::test(flavor = "multi_thread")]

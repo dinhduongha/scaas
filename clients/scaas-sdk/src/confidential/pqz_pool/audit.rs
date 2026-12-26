@@ -10,6 +10,7 @@
 //! 5  evidence   what a link was verified with, kept sealed
 //! ```
 //!
+//! A token's own key without the opening is never derived here: such a token is refused whole, on its configuration (step 1).
 //! On an `OFFCHAIN` token the key is used only after `scaas-ua` verified the link's own proof over words of the current state. The
 //! caller hands its UA key alone, no pool handle: what is kept is sealed under the same UA's own pool scope. UNAUDITED.
 use super::door::{free, set, Handle, Tier, W};
@@ -21,6 +22,7 @@ use super::pages::{
 };
 use super::records::{keep, kept, Kind, Name};
 use super::scan::{On, PqzAnonScanRequest, Read as Scanned};
+use super::tax::{spend_event, SpendEvent};
 use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, holder, holder_ua, ns};
 use crate::confidential::words::{add, be, map_slot, pad, word, PURPOSE};
@@ -234,7 +236,7 @@ pub enum PqzAnonAuditAmount {
     Pending,
     /// another epoch's auditor's, or under a key of this UA that is not this wallet's
     NotThisKey,
-    /// this SDK has no read of it: a hidden payout, or a deposit without an opening, on an `OFFCHAIN` token
+    /// this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
     NoRead,
     /// this auditor's by its words, and the copy does not open to an amount
     Refused,
@@ -528,6 +530,11 @@ impl Pool<'_> {
 
     /// What `s` paid.
     async fn paid(&self, s: &Spend) -> Result<PqzAnonAuditAmount, SdkError> {
+        // a taxed payout's blob has another layout (PPX-0043), told by its event alone: no key and no byte of it is used. Its
+        // step B is a spend's last entry, the link landed before it
+        if spend_event(s.spendEvent)? == SpendEvent::TaxedStepB {
+            return Ok(PqzAnonAuditAmount::NoRead);
+        }
         let n = &s.nullifier;
         if n.outBlob.is_zero() {
             return Ok(match n.kind {
@@ -755,7 +762,7 @@ async fn audit(
         ua: a.ua,
     };
     let (kept, was) = Kept::load(&on.at, &pool, true).await?;
-    let Scanned { st, end } = super::scan::read(&reader, &was).await?;
+    let Scanned { st, end } = super::scan::read(&reader, &was, true).await?;
     let f = match end {
         Ok(f) => f,
         Err(e) => {
@@ -891,8 +898,8 @@ impl crate::confidential::Confidential {
     /// The pool of `req.token` as its auditor sees it at a final block (PQP-0116's auditor row): every deposit and spend in order,
     /// amounts and links read with the auditor's own PQZ keys. On an `OFFCHAIN` token a link is read only where its landed proof
     /// verifies here; what it was verified with is kept sealed, and no later audit asks for that transaction again. A record that
-    /// is not read says why at its place. `Argument`: a key that is no UA's PQZ key; else
-    /// [`Self::pqz_anon_scan`]'s errors.
+    /// is not read says why at its place. `Argument`: a key that is no UA's PQZ key; `PqzOpeningUnsupported`: an `OFFCHAIN` token
+    /// with its own key and no opening, refused whole on its configuration; else [`Self::pqz_anon_scan`]'s errors.
     pub async fn pqz_anon_audit_scan(
         &self,
         req: PqzAnonAuditRequest,

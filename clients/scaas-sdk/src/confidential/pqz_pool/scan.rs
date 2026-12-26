@@ -302,7 +302,14 @@ pub(crate) struct Read {
 
 /// The kept read `was` on to the end of every list: at the next source of PKR-0005's round, then through the list, at most
 /// [`super::pages::PINS`] pins in all.
-pub(crate) async fn read(reader: &Reader<'_>, was: &State) -> Result<Read, SdkError> {
+///
+/// To an `auditor` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
+/// are the same for every reader.
+pub(crate) async fn read(
+    reader: &Reader<'_>,
+    was: &State,
+    auditor: bool,
+) -> Result<Read, SdkError> {
     let mut st = was.clone();
     st.keys.begin();
     let mut tried: Vec<Vec<usize>> = vec![];
@@ -330,7 +337,7 @@ pub(crate) async fn read(reader: &Reader<'_>, was: &State) -> Result<Read, SdkEr
         st.pos.asked.push(src.clone());
         tried.push(src.clone());
         loop {
-            match reader.at_source(&src, &mut st, &mut pins).await? {
+            match reader.at_source(&src, &mut st, &mut pins, auditor).await? {
                 Stop::Whole(f) => {
                     if st.keys.lacks() {
                         st.pos.silent = st.keys.silent.or(st.pos.silent);
@@ -941,7 +948,7 @@ pub(crate) async fn scan(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
-    let Read { mut st, end } = read(&reader, &was).await?;
+    let Read { mut st, end } = read(&reader, &was, false).await?;
     let f = match end {
         Ok(f) => f,
         Err(e) => {

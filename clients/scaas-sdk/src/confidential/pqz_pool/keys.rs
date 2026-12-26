@@ -67,6 +67,12 @@ impl KeySpace {
         }
     }
 
+    /// A token's own key without the opening: it exists only where its holder accepted what the token's verifier can learn of it
+    /// (CTR-PQZ-0037), which the SDK never does for them.
+    pub(crate) fn exposed(&self) -> bool {
+        self.number() == 3 && !self.opening
+    }
+
     /// The current-key view's calldata for `ua`: a selector, the UA and, for a scoped key, the scope.
     pub(crate) fn call(&self, ua: W) -> Vec<u8> {
         match self.scope {

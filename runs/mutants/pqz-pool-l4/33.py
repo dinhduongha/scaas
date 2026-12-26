@@ -16,6 +16,34 @@ def _m33(name, edits, test):
 
 TASKS["33"] = [
     _m33(
+        "own-key-derived-unaccepted",
+        [(_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {")],
+        "own_key_without_an_opening_refused_whole",
+    ),
+    _m33(
+        "own-key-refused-after-the-pages",
+        [
+            (_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {"),
+            (
+                _AU,
+                "    let block = st.pos.at.ok_or(SdkError::Internal)?.number;\n",
+                "    if f.space.exposed() {\n        return Err(SdkError::PqzOpeningUnsupported);\n    }\n"
+                "    let block = st.pos.at.ok_or(SdkError::Internal)?.number;\n",
+            ),
+        ],
+        "own_key_without_an_opening_refused_whole",
+    ),
+    _m33(
+        "own-key-refused-to-a-wallet",
+        [(_PG, "if auditor && space.exposed() {", "if (auditor || true) && space.exposed() {")],
+        "own_key_without_an_opening_refused_whole",
+    ),
+    _m33(
+        "taxed-amount-read-as-untaxed",
+        [(_AU, "== SpendEvent::TaxedStepB {", "== SpendEvent::Ragequit {")],
+        "taxed_payout_amount_not_read",
+    ),
+    _m33(
         "unread-case-shown-as-zero",
         [
             (
