@@ -2174,6 +2174,8 @@ pub struct Unsettled {
     /// The lane claims no further job while this many of them wait.
     max: usize,
     jobs: Vec<Open>,
+    /// The lane's balance, read once a round where a job waits for it.
+    balance: Option<u128>,
 }
 
 struct Open {
@@ -2184,6 +2186,13 @@ struct Open {
     /// When it was last built.
     built: u64,
     guard: Option<InflightGuard>,
+}
+
+impl Open {
+    /// It waits for the lane's balance.
+    fn dear(&self) -> bool {
+        matches!(self.failed.cause, Cause::Balance(_))
+    }
 }
 
 /// The unsettled jobs of a lane with a slot (NODE-LANE-0026, 3).
@@ -2197,16 +2206,19 @@ impl Default for Unsettled {
 
 impl Unsettled {
     pub fn new(pause: u64, max: usize) -> Self {
-        let jobs = vec![];
-        Self { pause, max, jobs }
+        let (jobs, balance) = (vec![], None);
+        Self {
+            pause,
+            max,
+            jobs,
+            balance,
+        }
     }
 
     /// A job that waits for the lane's balance takes no place.
-    // ponytail: no bound on those; each is asked for once a round, so a lane whose balance is far below the operator's caps pays in
-    // reads. Its floor is the bound there is
+    // ponytail: how many of those wait is bounded by what the source hands out alone; a round looks at [`DEAR_LOOKS`] of them
     fn full(&self) -> bool {
-        let dear = |o: &&Open| matches!(o.failed.cause, Cause::Balance(_));
-        self.jobs.iter().filter(|o| !dear(o)).count() >= self.max
+        self.jobs.iter().filter(|o| !o.dear()).count() >= self.max
     }
 
     /// `sent`: the failed transaction and its slot.
@@ -2241,13 +2253,38 @@ impl Unsettled {
         lane: usize,
         breaker: Option<&Mutex<Breaker>>,
     ) {
+        self.balance = match self.jobs.iter().any(Open::dear) {
+            true => adapter.lane_balance(lane).await.ok().flatten(),
+            false => None,
+        };
+        let (mut looks, mut seen) = (0, vec![]);
         for mut o in std::mem::take(&mut self.jobs) {
-            if !settle_open(adapter, external_pull, lane, breaker, &mut o).await {
-                self.jobs.push(o);
+            if o.dear() {
+                looks += 1;
+                if looks > DEAR_LOOKS {
+                    self.jobs.push(o); // before the ones looked at: the next round's first
+                    continue;
+                }
             }
+            let short = self.short(&o);
+            if !settle_open(adapter, external_pull, lane, breaker, &mut o, short).await {
+                seen.push(o);
+            }
+        }
+        self.jobs.append(&mut seen);
+    }
+
+    /// Whether the lane's balance does not cover, or does not say that it covers, what the failure of `o` names.
+    fn short(&self, o: &Open) -> bool {
+        match o.failed.cause {
+            Cause::Balance(cost) => self.balance.is_none_or(|b| b < cost),
+            _ => false,
         }
     }
 }
+
+/// The jobs waiting for the lane's balance that one round looks at.
+const DEAR_LOOKS: usize = 8;
 
 /// The error of a job that stays `broadcast` after a failure that left its slot unused.
 pub const UNSETTLED: &str = "SLOT_UNUSED";
@@ -2259,6 +2296,7 @@ async fn settle_open(
     lane: usize,
     breaker: Option<&Mutex<Breaker>>,
     o: &mut Open,
+    short: bool,
 ) -> bool {
     let (job, height) = (&o.job, o.failed.height);
     let sent = external_pull.sent(job);
@@ -2320,7 +2358,7 @@ async fn settle_open(
             }
         };
     }
-    let mark = consumption_from(adapter, job, Some(height)).await;
+    let mut mark = consumption_from(adapter, job, Some(height)).await;
     let mut over = Ok(true);
     for (tx, nonce) in known {
         let marked = matches!(mark, Ok(Some(_)));
@@ -2335,6 +2373,10 @@ async fn settle_open(
         if !matches!(seen, Ok(TxStatus::Unknown | TxStatus::Unused(_))) {
             return false;
         }
+    }
+    // the read that decides comes after them
+    if matches!(over, Ok(true)) {
+        mark = consumption_from(adapter, job, Some(height)).await;
     }
     let why = o.failed.reason.clone();
     let v = match (mark, over) {
@@ -2355,7 +2397,7 @@ async fn settle_open(
         }
         (Ok(Some(false)), Ok(true)) if o.again => Verdict::Dead(why),
         (Ok(_), Ok(_)) if o.again => Verdict::Consumed(Some(sent.unknown(&why))),
-        (Ok(_), Ok(true)) if !short(adapter, lane, o.failed.cause).await => {
+        (Ok(_), Ok(true)) if !short => {
             for (tx, _) in known {
                 external_pull.never_ran(job.id, tx);
             }
@@ -2386,7 +2428,7 @@ async fn rebuild(
             continue;
         }
         let stopped = calls_stopped(adapter, breaker) && adapter.in_call_share(&o.job);
-        if stopped || short(adapter, lane, o.failed.cause).await {
+        if stopped || open.short(o) {
             continue;
         }
         // with no mark only the slot keeps two from landing
@@ -2450,16 +2492,6 @@ fn slotted(adapter: &dyn ChainAdapter) -> bool {
 async fn at_its_slot(adapter: &dyn ChainAdapter, lane: usize, known: &[(String, u64)]) -> bool {
     let next = adapter.sequence(lane).await;
     slotted(adapter) && matches!(next, Ok(n) if known.iter().all(|t| t.1 == n))
-}
-
-/// Whether the lane's balance does not cover, or does not say that it covers, what `cause` names.
-async fn short(adapter: &dyn ChainAdapter, lane: usize, cause: Cause) -> bool {
-    match cause {
-        Cause::Balance(cost) => {
-            !matches!(adapter.lane_balance(lane).await, Ok(Some(b)) if b >= cost)
-        }
-        _ => false,
-    }
 }
 
 /// Indexer chung cho adapter không phải EVM: đỉnh final → event → `chain_event_ingest`.
@@ -3529,6 +3561,12 @@ pub(crate) mod tests {
         markless: bool,
         /// The bytes of a job signed twice at one slot are the same.
         fixed: bool,
+        /// Another sender lands every job while its slot is read.
+        raced: bool,
+        /// The reads of the lane's balance.
+        balances: usize,
+        /// The transactions asked for.
+        asked: Vec<String>,
         /// Every status read fails.
         down: bool,
         /// The read at a deadline fails.
@@ -3551,6 +3589,9 @@ pub(crate) mod tests {
             balance: 0,
             markless: false,
             fixed: false,
+            raced: false,
+            balances: 0,
+            asked: vec![],
             down: false,
             stale: false,
             until: 0,
@@ -3655,7 +3696,8 @@ pub(crate) mod tests {
             Ok(())
         }
         async fn tx_status(&self, tx: &str) -> Result<TxStatus> {
-            let c = self.at();
+            let mut c = self.at();
+            c.asked.push(tx.into());
             if c.down {
                 bail!("rpc down");
             }
@@ -3675,9 +3717,13 @@ pub(crate) mod tests {
             self.op_consumed(job).await
         }
         async fn over(&self, _: usize, _: &str, nonce: u64, height: u64, _: bool) -> Result<bool> {
-            let c = self.at();
+            let mut c = self.at();
             if c.height < height {
                 bail!("a state below {height}");
+            }
+            if c.raced {
+                let all: Vec<_> = c.signed.iter().map(|s| s.0).collect();
+                c.spent.extend(all);
             }
             Ok(c.seq > nonce)
         }
@@ -3691,6 +3737,7 @@ pub(crate) mod tests {
             })
         }
         async fn lane_balance(&self, _: usize) -> Result<Option<u128>> {
+            self.at().balances += 1;
             Ok(Some(self.at().balance))
         }
         async fn final_head(&self) -> Result<Option<Head>> {
@@ -3770,6 +3817,19 @@ pub(crate) mod tests {
             let d = format!("{id:064x}").parse().unwrap();
             self.inflight.contains(&d)
         }
+    }
+
+    /// A lane's start, its unsettled jobs into `open`.
+    pub(crate) async fn restart(a: &dyn ChainAdapter, pull: &ExternalPull, open: &mut Unsettled) {
+        let set = InflightSet::default();
+        let run = recover_into(a, pull, 0, "n#0", &set, open);
+        let run = tokio::time::timeout(Duration::from_secs(20), run).await;
+        run.expect("lane held").unwrap();
+    }
+
+    /// One look at a lane's unsettled jobs.
+    pub(crate) async fn look(a: &dyn ChainAdapter, pull: &ExternalPull, open: &mut Unsettled) {
+        open.settle(a, pull, 0, None).await;
     }
 
     fn told(all: &[(i64, &str)]) -> Vec<(i64, String)> {
@@ -3867,8 +3927,8 @@ pub(crate) mod tests {
             (r.a.at().marks_at, r.a.at().height) = (marks, height);
             assert!(r.round(&[]).await.is_empty(), "{marks} {height}");
         }
-        r.a.at().height = 11;
-        r.a.at().spent.insert(5);
+        // the mark spent while the slot is read
+        (r.a.at().height, r.a.at().raced) = (11, true);
         assert_eq!(r.round(&[]).await, told(&[(5, "consumed")]));
     }
 
@@ -4011,6 +4071,27 @@ pub(crate) mod tests {
         r.a.at().until = now() - 1;
         assert_eq!(r.round(&[]).await, told(&[(5, "dead")]));
         assert_eq!(r.why(), guard::EXPIRED);
+    }
+
+    /// However many jobs wait for the lane's balance, a round reads it once and looks at a few of them, each in its turn.
+    #[tokio::test]
+    async fn many_jobs_too_dear_cost_a_round_one_balance_read() {
+        let dear: &[Do] = &[Do::Unused(Cause::Balance(100))];
+        let next: Vec<_> = (1..=DEAR_LOOKS as i64 + 2).map(|id| (id, dear)).collect();
+        let mut r = Run::new(&next).await;
+        for (id, _) in &next {
+            r.round(&[*id]).await;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..2 {
+            (r.a.at().balances, r.a.at().asked) = (0, vec![]);
+            r.round(&[]).await;
+            assert_eq!(r.a.at().balances, 1);
+            let asked: std::collections::BTreeSet<_> = r.a.at().asked.drain(..).collect();
+            assert_eq!(asked.len(), DEAR_LOOKS);
+            seen.extend(asked);
+        }
+        assert_eq!(seen.len(), next.len(), "each in its turn");
     }
 
     /// NODE-LANE-0026, 3: an unsettled job is built no more past its deadline, whatever the pause.
