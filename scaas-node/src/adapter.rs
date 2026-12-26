@@ -909,6 +909,7 @@ async fn follow(
     let mut since = None;
     // rounds unseen with its bytes in hand
     let mut held = 0;
+    let mut told = sent.is_ok();
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
@@ -1183,7 +1184,7 @@ async fn follow(
                             }
                             Ok(_) => {
                                 sent = adapter.submit(signed).await;
-                                if sent.is_ok() {
+                                if sent.is_ok() && !std::mem::replace(&mut told, true) {
                                     report(external_pull, rep(job, "broadcast")).await;
                                 }
                             }
@@ -1203,6 +1204,10 @@ async fn follow(
                             true => used + 1,
                             false => 0,
                         };
+                        // its slot not seen used: the network dropped it, so the same bytes go out again (their own bound passed: `Rejected`)
+                        if used == 0 && f.signed.is_some() && !expired && !consumed {
+                            (held, sent) = (0, Err(anyhow!("unseen for a minute")));
+                        }
                         if unread && family {
                             // it may take days: the chain is asked less often
                             pause = match used {
@@ -2821,6 +2826,28 @@ pub(crate) mod tests {
                 assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
                 assert!(e.starts_with(why), "{undeclared} {sent:?}: {e}");
             }
+        }
+    }
+
+    /// A transaction the network took and then dropped, its slot free: after a minute unseen the same bytes go out again, one signature
+    /// and one `broadcast` report. Bytes the network takes no more send the job back to be built again.
+    #[tokio::test]
+    async fn an_accepted_transaction_that_vanishes_is_sent_again() {
+        for rejected_again in [false, true] {
+            let mut statuses = vec![TxStatus::Unknown; UNSEEN_ROUNDS as usize + 4];
+            statuses.push(TxStatus::Mined {
+                height: 1,
+                tx_hash: None,
+            });
+            let a = Racy {
+                rejected_again,
+                ..racy(false, Some(false), &[true, true], &statuses)
+            };
+            let (states, e) = claimed(&a, timed_job(now() + 600), false).await;
+            let end = if rejected_again { "queued" } else { "mined" };
+            assert_eq!(states, ["signed", "broadcast", end], "{e}");
+            let sends = a.submits.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(sends, 2, "{rejected_again}");
         }
     }
 

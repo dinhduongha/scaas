@@ -696,6 +696,27 @@ MUTANTS = [
         "hedera::tests::a_sent_hedera_job_ends_only_on_a_block_past_its_deadline",
     ),
     m(
+        "vanished-transaction-not-sent-again",
+        "adapter.rs",
+        "if used == 0 && f.signed.is_some() && !expired && !consumed {",
+        "if false && used == 0 && f.signed.is_some() && !expired && !consumed {",
+        LANE + "an_accepted_transaction_that_vanishes_is_sent_again",
+    ),
+    m(
+        "sent-again-at-a-used-slot",
+        "adapter.rs",
+        "if used == 0 && f.signed.is_some() && !expired && !consumed {",
+        "if f.signed.is_some() && !expired && !consumed {",
+        LANE + "a_new_job_that_loses_its_slot_is_sent_again_once",
+    ),
+    m(
+        "resend-reported-again",
+        "adapter.rs",
+        "if sent.is_ok() && !std::mem::replace(&mut told, true) {",
+        "if sent.is_ok() {",
+        LANE + "an_accepted_transaction_that_vanishes_is_sent_again",
+    ),
+    m(
         "near-validity-period-assumed",
         "adapters/near.rs",
         'let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;',
