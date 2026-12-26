@@ -20,6 +20,7 @@ def m(name, file, old, new, test):
 
 LANE = "adapter::tests::"
 FOREIGN = "solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized"
+UNREAD = "hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot"
 MUTANTS = [
     m(
         "family-expired-by-the-node-clock",
@@ -251,6 +252,76 @@ MUTANTS = [
         "        reason.starts_with(DRY_RUN)\n",
         "        false && reason.starts_with(DRY_RUN)\n",
         "sui::tests::an_abort_that_is_not_recognised_is_never_dead",
+    ),
+    m(
+        "hedera-unread-slot-filled-before-ten-minutes",
+        "adapter.rs",
+        "const UNREAD_FILL_S: u64 = 600;",
+        "const UNREAD_FILL_S: u64 = 500;",
+        UNREAD,
+    ),
+    m(
+        "hedera-unread-slot-filled-after-longer",
+        "adapter.rs",
+        "const UNREAD_FILL_S: u64 = 600;",
+        "const UNREAD_FILL_S: u64 = 700;",
+        UNREAD,
+    ),
+    m(
+        "hedera-unread-slot-by-the-node-clock",
+        "adapter.rs",
+        "Ok(t) => t.saturating_sub(*since.get_or_insert(t)) >= UNREAD_FILL_S,",
+        "Ok(_) => now().saturating_sub(*since.get_or_insert(now())) >= UNREAD_FILL_S,",
+        UNREAD,
+    ),
+    m(
+        "hedera-unread-payload-expired-at-once",
+        "adapter.rs",
+        "f.valid_until != 0 && now() >",
+        "now() >",
+        UNREAD,
+    ),
+    m(
+        "hedera-used-slot-filled",
+        "adapter.rs",
+        "    if adapter.sequence(f.lane).await? != n {",
+        "    if false && adapter.sequence(f.lane).await? != n {",
+        UNREAD,
+    ),
+    m(
+        "hedera-unread-job-back-in-the-queue",
+        "adapter.rs",
+        "        true => (\"consumed\", unread_end(",
+        "        true => (\"queued\", unread_end(",
+        UNREAD,
+    ),
+    m(
+        "hedera-unread-job-reverted-as-ours",
+        "adapter.rs",
+        'true => back(format!("ours reverted: {reason}")),',
+        'true => ("reverted", reason),',
+        UNREAD,
+    ),
+    m(
+        "unread-claimed-job-dead-after-a-send",
+        "adapter.rs",
+        "match job.sent && unreadable(",
+        "match false && job.sent && unreadable(",
+        "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
+    ),
+    m(
+        "unread-claimed-job-never-dead",
+        "adapter.rs",
+        "match job.sent && unreadable(",
+        "match unreadable(",
+        "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
+    ),
+    m(
+        "own-row-tells-no-send",
+        "external_pull.rs",
+        ', "sent": r.attempt_count > 0',
+        "",
+        "external_pull::tests::a_public_wraps_put_back_counts_no_attempt",
     ),
 ]
 

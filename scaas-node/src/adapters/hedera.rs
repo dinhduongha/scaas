@@ -236,8 +236,12 @@ impl ChainAdapter for HederaAdapter {
         }))
     }
 
-    /// A job names its deadline in its envelope, not in `op.valid_until`; 0 for a payload this build cannot read: nothing is waited
-    /// for but its slot (RC-1).
+    async fn head_time(&self) -> Result<u64> {
+        self.inner.lane(0)?.head_time().await
+    }
+
+    /// A job names its deadline in its envelope, not in `op.valid_until`; 0 for a payload this build cannot read, which is no
+    /// deadline: its slot settles it (RC-1).
     fn job_valid_until(&self, job: &Job) -> u64 {
         work_from_job(job, self.inner.fee_recipient).map_or(0, |w| w.envelope_until)
     }
@@ -494,6 +498,11 @@ mod tests {
         fill_races: bool,
         /// The gas price above `GAS_PRICE`, by this much after a refused transfer.
         dearer: u128,
+        /// The head's time from its second read on is later by this much.
+        head_moves: u64,
+        head_reads: u32,
+        /// `receipt` is there only once a transfer with no calldata was sent: the job's own, seen late.
+        receipt_after_fill: bool,
         /// A relay before EIP-1898's `requireCanonical` (v0.79 and older): a state read by block hash is refused.
         no_pinned_reads: bool,
     }
@@ -535,6 +544,8 @@ mod tests {
                 .unwrap()["block"]
                     .clone();
                 let t = if n.head_time == 0 { now() } else { n.head_time };
+                let t = t + if n.head_reads > 0 { n.head_moves } else { 0 };
+                n.head_reads += u32::from(b["method"] == "eth_getBlockByHash");
                 (h["number"], h["timestamp"]) = (json!("0x10"), json!(format!("{t:#x}")));
                 ok(h)
             }
@@ -640,6 +651,7 @@ mod tests {
                         ok(receipt(status, ""))
                     }
                     _ if n.receipt_reads <= n.receipt_late => ok(Value::Null),
+                    _ if n.receipt_after_fill && n.sent.is_empty() => ok(Value::Null),
                     _ => ok(n.receipt.clone()),
                 }
             }
@@ -1049,27 +1061,126 @@ mod tests {
         assert_eq!(sent.len(), 2, "one resend");
     }
 
-    /// RC-1: a job in flight at a restart whose payload this build cannot read (an upgrade that changed a job shape) is not `dead`
-    /// while its transaction may land: it stays `broadcast` until a receipt at its slot settles it, the filler's (back in the
-    /// queue) or its own (`mined`).
+    /// RC-1: a job in flight at a restart whose payload this build cannot read (an upgrade that changed a job shape) has no deadline
+    /// the lane knows. Its slot is filled only after its transaction was unseen for ten minutes of the chain's own time (the head
+    /// here is an hour behind the node's clock) and while the slot is free; its own receipt settles it at any time, after the fill
+    /// too. It is never `dead` and never back in the queue: another relayer may have landed the same call.
     #[tokio::test]
     async fn an_unreadable_hedera_job_in_flight_waits_for_its_slot() {
         let mut payload = job(now() + 600);
         payload["kind"] = json!("of a later release");
-        for (lands, own, want) in [
-            (None, None, &[][..]),
-            (Some("0x1"), None, &["queued"][..]),
-            (None, Some(receipt("0x1", "")), &["mined"][..]),
+        // the state, then what its reason says
+        let unknown = |why| Some(("consumed", why));
+        for (name, moves, count, lands, own, want, fills) in [
+            ("unseen 9 minutes", 540, 7, Some("0x1"), None, None, 0),
+            (
+                "unseen 11 minutes",
+                660,
+                7,
+                Some("0x1"),
+                None,
+                unknown("gap-filled"),
+                1,
+            ),
+            ("the fill unseen", 660, 7, None, None, None, 1),
+            (
+                "seen after the fill",
+                660,
+                7,
+                None,
+                Some(receipt("0x1", "")),
+                Some(("mined", "")),
+                1,
+            ),
+            (
+                "its slot used",
+                660,
+                8,
+                None,
+                None,
+                unknown("was not seen"),
+                0,
+            ),
+            (
+                "seen at once",
+                0,
+                7,
+                None,
+                Some(receipt("0x1", "")),
+                Some(("mined", "")),
+                0,
+            ),
+            (
+                "ours reverted",
+                0,
+                7,
+                None,
+                Some(receipt("0x0", "")),
+                unknown("ours reverted"),
+                0,
+            ),
+            (
+                "not run",
+                0,
+                7,
+                None,
+                Some(receipt("0x0", "WRONG_NONCE")),
+                unknown("WRONG_NONCE"),
+                0,
+            ),
         ] {
             let net = Net {
                 balance: "0x1",
+                count: Some(count),
+                head_time: now() - 3600,
+                head_moves: moves,
                 fill_lands: lands,
+                receipt_after_fill: fills > 0,
                 receipt: own.unwrap_or(Value::Null),
                 ..Default::default()
             };
-            let (_, got, _) = recovered(payload.clone(), net, 1_500).await;
-            let states: Vec<_> = got.iter().map(|g| g.0.as_str()).collect();
-            assert_eq!(states, want, "{got:?}");
+            let (ended, got, sent) = recovered(payload.clone(), net, 2_500).await;
+            assert_eq!(sent.len(), fills, "{name}: {got:?}");
+            match want {
+                None => assert!(!ended && got.is_empty(), "{name}: {got:?}"),
+                Some((state, why)) => {
+                    assert!(
+                        ended && got.len() == 1 && got[0].0 == state && got[0].1.contains(why),
+                        "{name}: {got:?}"
+                    );
+                    assert_eq!(
+                        state == "consumed",
+                        got[0].1.starts_with("unknown"),
+                        "{name}: {got:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A claimed job whose payload cannot be read: `dead` when no transaction of it was recorded; one put back after a send ends
+    /// `consumed` as unknown. Nothing is sent.
+    #[tokio::test]
+    async fn an_unreadable_hedera_job_sent_before_is_never_dead() {
+        for (sent, state, why) in [
+            (Some(true), "consumed", "unknown: "),
+            (Some(false), "dead", ""),
+            (None, "dead", ""),
+        ] {
+            let mut j = job(now() + 600);
+            j["kind"] = json!("of a later release");
+            if let Some(sent) = sent {
+                j["sent"] = json!(sent);
+            }
+            let net = Net {
+                balance: "0x1",
+                ..Default::default()
+            };
+            let (states, s) = step_with(net, j).await;
+            let e = last_error(&s);
+            assert_eq!(states, [state], "{sent:?}: {e}");
+            assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
+            assert!(s.lock().unwrap().sent.is_empty());
         }
     }
 

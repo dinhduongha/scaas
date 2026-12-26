@@ -44,7 +44,7 @@ impl OwnQueue {
         let op: Value = serde_json::from_slice(r.payload.as_deref().unwrap_or_default())
             .with_context(|| format!("~gateway job {}: payload", r.uid))?;
         Ok(serde_json::from_value(
-            json!({"id": -r.uid, "kind": r.kind, "op": op}),
+            json!({"id": -r.uid, "kind": r.kind, "op": op, "sent": r.attempt_count > 0}),
         )?)
     }
 
@@ -263,6 +263,10 @@ pub struct Job {
     pub kind: Option<String>,
     #[serde(default)]
     pub op: Option<Value>,
+    /// A transaction of this job was recorded before this claim: its payload, when it cannot be read any more, says nothing about
+    /// how the job ended, so it is never `dead` for that. A pull client that knows it says so; absent = none recorded.
+    #[serde(default)]
+    pub sent: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -671,6 +675,8 @@ pub(crate) mod tests {
             ..Default::default()
         };
         // NODE-LANE-0009: a job that waits for a state past its deadline as well
+        // what the lane is told of an earlier send
+        assert!(!q.poll(1).await.unwrap()[0].sent);
         for why in [
             crate::submit::PUBLIC_WRAPS_PENDING,
             crate::guard::EXPIRY_UNREAD,
@@ -694,6 +700,7 @@ pub(crate) mod tests {
             1,
             "control"
         );
+        assert!(q.poll(1).await.unwrap()[0].sent);
     }
 
     #[test]

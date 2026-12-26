@@ -179,6 +179,11 @@ pub trait ChainAdapter: Send + Sync {
     async fn filler(&self, _lane: usize) -> std::result::Result<Option<Built>, SimError> {
         Ok(None)
     }
+    /// The chain's own time, its newest block's (seconds): what [`UNREAD_FILL_S`] counts. Only a family with a [`Self::filler`]
+    /// is asked.
+    async fn head_time(&self) -> Result<u64> {
+        bail!("no head time on this family")
+    }
     /// Review I2: the subject hold key of a claimed job and whether it is a relay-fee job (EVM / Hedera). Default: none.
     fn subject(&self, _job: &Job) -> Option<(alloy::primitives::B256, bool)> {
         None
@@ -605,6 +610,10 @@ fn unseen_end(tx_id: &str) -> String {
 const FILLED: &str = "expired while unseen; its slot gap-filled";
 /// A job past its deadline stays `broadcast` under this name while its lane's own transfer cannot be sent (RC-2).
 const GAP_FILL_WAITS: &str = "GAP_FILL_WAITS";
+/// How long, in the chain's own time, the transaction of a job whose payload cannot be read (no deadline is known) stays unseen
+/// before the lane's own transfer may take its slot. Hedera's documentation: "Transactions have a valid duration of up to 180
+/// seconds" (transaction properties; the network's setting `transaction.maxValidDuration`), so past it none is on its way.
+const UNREAD_FILL_S: u64 = 600;
 /// Rounds a used slot waits for the receipt of the transfer sent for it (a minute), before its user counts as another.
 const FILL_ROUNDS: u32 = 120;
 /// Rounds a sent transfer stays unseen before it is sent again (5 s: consensus takes 3 to 5).
@@ -619,6 +628,18 @@ async fn lost(adapter: &dyn ChainAdapter, f: &InFlight<'_>) -> bool {
     };
     let moved = matches!((f.nonce, adapter.sequence(f.lane).await), (Some(n), Ok(s)) if used(n, s));
     moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))
+}
+
+/// Whether this build cannot read the payload of a job that was sent (another release's shape): a readable one names the deadline its
+/// bytes sign, or is a write that signs none.
+fn unreadable(adapter: &dyn ChainAdapter, job: &Job, until: u64) -> bool {
+    until == 0 && adapter.signs_deadline(job)
+}
+
+/// How a job that was sent and cannot be read ends: another relayer may have landed the same signed call, which only the payload
+/// could tell, so it is neither `dead` nor sent again.
+fn unread_end(why: &str) -> String {
+    format!("unknown: its payload cannot be read here; {why}")
 }
 
 /// What a job whose slot is used, its transaction not seen, is reported as. On Hedera (NODE-LANE-0009, RC-3) the subject's nonce
@@ -726,6 +747,14 @@ async fn follow(
     // NODE-LANE-0009: a family's job ends on the chain's time; the EVM contracts' (Hedera here) by the slot's gap-filler
     let family = !evm_rules(adapter);
     let mut asked = 0;
+    // a job that cannot be read goes back to no queue: its next claim could only call it `dead`
+    let unread = unreadable(adapter, f.job, f.valid_until);
+    let back = |why: String| match unread {
+        true => ("consumed", unread_end(&format!("{why}; sent {}", f.tx_id))),
+        false => ("queued", why),
+    };
+    // the chain's time at the first round that did not see its transaction
+    let mut since = None;
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
@@ -761,11 +790,15 @@ async fn follow(
                         return None;
                     }
                     Ok(_) => {
+                        let (state, error) = match unread {
+                            true => back(format!("ours reverted: {reason}")),
+                            false => ("reverted", reason),
+                        };
                         report(
                             external_pull,
                             Report {
-                                error: Some(reason),
-                                ..rep(job, "reverted")
+                                error: Some(error),
+                                ..rep(job, state)
                             },
                         )
                         .await;
@@ -776,20 +809,21 @@ async fn follow(
                     }
                 }
             }
-            Ok(TxStatus::Pending) => {}
+            Ok(TxStatus::Pending) => since = None,
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
                 if consumed {
                     return None;
                 }
+                let (state, why) = back(e.to_string());
                 report(
                     external_pull,
                     Report {
-                        error: Some(e.to_string()),
-                        ..rep(job, "queued")
+                        error: Some(why.clone()),
+                        ..rep(job, state)
                     },
                 )
                 .await;
-                return Some(e.to_string());
+                return (state == "queued").then_some(why);
             }
             // Fable recheck 6 R6-1: an unread status is no answer: asked again, never a verdict (the pipelined lane's `track`)
             Err(e) => {
@@ -836,11 +870,19 @@ async fn follow(
                     return None;
                 }
                 // Before `Rejected`: a job past its deadline back in the queue would be rejected the same way on every claim.
-                // A family's deadline that cannot be read (0) is no deadline: its slot settles it.
-                let expired = match family {
-                    true => f.valid_until != 0 && now() > f.valid_until,
-                    false => now() > f.valid_until.saturating_add(EXPIRY_GRACE),
-                };
+                // A deadline that cannot be read (0) is no deadline: its slot settles it.
+                let grace = if family { 0 } else { EXPIRY_GRACE };
+                let expired = f.valid_until != 0 && now() > f.valid_until.saturating_add(grace);
+                // no deadline to wait for, so its slot is filled once its transaction cannot be on its way any more
+                let fill_unread = unread
+                    && !family
+                    && match adapter.head_time().await {
+                        Ok(t) => t.saturating_sub(*since.get_or_insert(t)) >= UNREAD_FILL_S,
+                        Err(e) => {
+                            warn!(chain = %adapter.chain_key(), job, "payload not readable, the chain's time unread; its slot is not filled: {e:#}");
+                            false
+                        }
+                    };
                 if expired && consumed {
                     return None;
                 }
@@ -900,7 +942,7 @@ async fn follow(
                         }
                         v => return end(external_pull, job, v).await,
                     }
-                } else if expired {
+                } else if expired || fill_unread {
                     // Fable recheck 6 R6-1: the op may have landed (an unseen transaction, another relayer): `consumed` first; an
                     // unreadable answer is asked again, never `dead`
                     let op = adapter.op_consumed(f.job).await;
@@ -943,15 +985,19 @@ async fn follow(
                     };
                     match filled {
                         Ok(true) => {
+                            let (state, why) = back(match unread {
+                                true => "its transaction was not seen; its slot gap-filled".into(),
+                                false => FILLED.into(),
+                            });
                             report(
                                 external_pull,
                                 Report {
-                                    error: Some(FILLED.into()),
-                                    ..rep(job, "queued")
+                                    error: Some(why.clone()),
+                                    ..rep(job, state)
                                 },
                             )
                             .await;
-                            return Some(FILLED.into());
+                            return (state == "queued").then_some(why);
                         }
                         Ok(false) => pause = STATUS_POLL,
                         Err(e) => {
@@ -1025,6 +1071,10 @@ async fn follow(
                             _ if !fills.is_empty() && used < FILL_ROUNDS => None,
                             _ => lost_end(adapter, &f, used).await,
                         };
+                        let end = end.map(|(state, why)| match state {
+                            "queued" => back(why),
+                            _ => (state, why),
+                        });
                         if let Some((state, why)) = end {
                             report(
                                 external_pull,
@@ -1226,7 +1276,10 @@ pub(crate) async fn step_once(
         Ok(b) => b,
         // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
-            let v = adapter.revert_verdict(&job, r).await;
+            let v = match job.sent && unreadable(adapter, &job, until) {
+                true => Verdict::Consumed(Some(unread_end(&r))),
+                false => adapter.revert_verdict(&job, r).await,
+            };
             let back = end(external_pull, job.id, v).await;
             return Ok(back.map_or(Step::Done, Step::Retry));
         }
