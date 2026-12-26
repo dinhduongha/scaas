@@ -271,8 +271,31 @@ fn zpool_tax_recovery_pages_only() {
     }
 }
 
-/// A line of a public withdraw, a taxed payment and another: followed through every kind, the details of each payment whose record is
-/// given, and none guessed for one whose record is not.
+/// A payer whose own account is the payee: the credit is the leg's own amount with the Zether key and unknown without it, never the
+/// spend's `w`, which the payer's line beside it has.
+#[test]
+fn zpool_tax_recover_payer_as_payee() {
+    let mut x = world();
+    x.bob = holder(&x.w, "alice");
+    let h = spend(&x);
+    let l = deposit(&x, &h, 7, false);
+    let p = pay(&h, &l, false, &x.read(), &sealed_payment(&x)).unwrap();
+    let mut pool = Pool::new(&x, &l, false);
+    pool.paid(&p);
+    for (with_key, amount) in [(true, PoolAmount::Value(500)), (false, PoolAmount::Unknown)] {
+        let w = [own_words(&x, &p)];
+        let out = pool.read(&h, &x.alice, with_key, &w).unwrap();
+        assert_eq!(out.lines[0].spends[0].w, PoolAmount::Value(555));
+        assert_eq!(out.paid[0].split, [500, 50, 5].map(PoolAmount::Value));
+        let [c] = out.taxed.as_slice() else {
+            panic!("one credit")
+        };
+        assert_eq!((c.receiver, c.amount), (Receiver::Payee, amount));
+    }
+}
+
+/// A line of every kind: two taxed payments, a public and a hidden withdraw and a ragequit: followed to its end, the details of each
+/// payment whose record is given, and none guessed for one whose record is not.
 #[test]
 fn zpool_tax_recover_mixed_history() {
     let x = world();
@@ -288,38 +311,38 @@ fn zpool_tax_recover_mixed_history() {
     pool.paid(&p1);
     // 440 left: a public withdraw of 135 at fee 5
     let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
-    let kept = |entry| NoteOpening::Kept { version: 0, entry };
-    let page = pool.leaves.concat();
-    let pages = [&page[..]];
+    fn kept(entry: &str) -> NoteOpening<'_> {
+        NoteOpening::Kept { version: 0, entry }
+    }
     let d = domain(&x);
-    let w = h
-        .withdraw(
-            keys(),
-            &WithdrawArgs {
-                domain: &d,
-                creator: false,
-                auditor_link: false,
-                auditor: None,
-                index: 1,
-                from: &from,
-                pages: &pages,
-                path: None,
-                opening: kept(&e),
-                association: None,
-                payout: WithdrawPayout::Public { leg: 0 },
-                recipient: x.bob.ua,
-                amount: 135,
-                relayer: [0; 32],
-                fee: 5,
-                valid_until_block: 1_000_000,
-                payee: None,
-            },
-            None,
-        )
-        .unwrap();
-    pool.spends
-        .push(spend_record(w.out.nf, 1, 2, 135, 5, [0; 32]));
-    pool.leaves.push(w.out.change_leaf);
+    let withdraw = |leaves: &[Word], index, e: &str, payout, amount| {
+        let page = leaves.concat();
+        let pages = [&page[..]];
+        let args = WithdrawArgs {
+            domain: &d,
+            creator: false,
+            auditor_link: false,
+            auditor: None,
+            index,
+            from: &from,
+            pages: &pages,
+            path: None,
+            opening: kept(e),
+            association: None,
+            payout,
+            recipient: x.bob.ua,
+            amount,
+            relayer: [0; 32],
+            fee: 5,
+            valid_until_block: 1_000_000,
+            payee: None,
+        };
+        h.withdraw(keys(), &args, None).unwrap().out
+    };
+    let public = || WithdrawPayout::Public { leg: 0 };
+    let w = withdraw(&pool.leaves, 1, &e, public(), 135);
+    pool.spends.push(spend_record(w.nf, 1, 2, 135, 5, [0; 32]));
+    pool.leaves.push(w.change_leaf);
     // 300 left: a second payment, of 200 and 20
     let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
     let mut p = payment(&x);
@@ -331,6 +354,20 @@ fn zpool_tax_recover_mixed_history() {
         .pay_with_tax(keys(), &a, &x.read(), &p, &mut KemCache::default(), None)
         .unwrap();
     pool.paid(&p2);
+    // 75 left: a hidden withdraw of 20
+    let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
+    let y: [u8; 128] = x.bob.y.clone().try_into().unwrap();
+    let hidden = WithdrawPayout::Hidden {
+        y_rcpt: &y,
+        auditor_copy: false,
+    };
+    let w = withdraw(&pool.leaves, 3, &e, hidden, 20);
+    pool.spends.push(spend_record(w.nf, 3, 4, 0, 5, w.wmemo));
+    pool.leaves.push(w.change_leaf);
+    // 50 left, taken out by a ragequit of that note
+    let e = head(&pool.read(&h, &x.alice, false, &[]).unwrap());
+    let nf = withdraw(&pool.leaves, 4, &e, public(), 1).nf;
+    pool.spends.push(spend_record(nf, 2, 0, 0, 0, [0; 32]));
 
     let both = [own_words(&x, &p1), own_words(&x, &p2)];
     for given in 0..=2 {
@@ -342,10 +379,12 @@ fn zpool_tax_recover_mixed_history() {
             [
                 (4, PoolAmount::Value(555)),
                 (1, PoolAmount::Value(135)),
-                (4, PoolAmount::Value(220))
+                (4, PoolAmount::Value(220)),
+                (3, PoolAmount::Value(20)),
+                (2, PoolAmount::Value(50))
             ]
         );
-        assert_eq!(line.live_v, PoolAmount::Value(75));
+        assert_eq!(line.end, LineEnd::Ragequit);
         let splits: Vec<_> = out.paid.iter().map(|p| (p.nf, p.split)).collect();
         let want = [
             (p1.out.nf, [500, 50, 5].map(PoolAmount::Value)),
