@@ -54,7 +54,7 @@ async fn paid(t: &T, n: u64, r: &ZetherTaxPayment) -> Paid {
     at_counter(c, n);
     let v = t.review(r).await.unwrap();
     let p = t.prepare(r, &v.confirm).await.unwrap();
-    assert_eq!(arg(&p, "sendCounter"), n.to_string());
+    assert_eq!(arg(&p, "args.sendCounter"), n.to_string());
     let fee = r.hidden_fee.is_some();
     let receivers = [SELLER, TAX, RELAYER];
     let entry_ref = land(c, &p, &receivers[..2 + usize::from(fee)]);
@@ -76,7 +76,7 @@ async fn paid(t: &T, n: u64, r: &ZetherTaxPayment) -> Paid {
         payee: hex(&ua(SELLER)),
         tax_account: hex(&ua(TAX)),
         fee_payee: fee.then(|| hex(&ua(RELAYER))),
-        pay_id: arg(&p, "payId"),
+        pay_id: arg(&p, "args.payId"),
         net: "500".into(),
         tax: "50".into(),
         hidden_fee: if fee { "5" } else { "0" }.into(),
@@ -124,7 +124,7 @@ async fn restored(t: &T, from: u64) -> (Arc<Sdk>, ZetherTaxSentRequest) {
     (s, q)
 }
 
-async fn list(s: &Sdk, q: &ZetherTaxSentRequest) -> ZetherTaxSent {
+async fn list(s: &Arc<Sdk>, q: &ZetherTaxSentRequest) -> ZetherTaxSent {
     s.confidential().zether_tax_sent(q.clone()).await.unwrap()
 }
 

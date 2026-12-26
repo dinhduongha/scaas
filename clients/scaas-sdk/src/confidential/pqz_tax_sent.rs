@@ -637,7 +637,7 @@ mod tests {
         };
         for fault in [Error::InternalFault, Error::WalletLocked] {
             assert_eq!(
-                read(fault).unwrap_err().code(),
+                told(fault).unwrap_err().code(),
                 SdkError::from(fault).code()
             );
         }
