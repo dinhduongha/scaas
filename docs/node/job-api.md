@@ -2334,20 +2334,23 @@ not); the other family tests are named beside their rules. Mutants `evm-unread-c
 | `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a job sent before whose payload cannot be read, with `unknown:` ([unreadable in flight](#unreadable-in-flight)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-0031](#NODE-JOB-0031); SPECIFIED) |
 | `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled), `dead` | submit / follow; a pool job leaves `signed` / `broadcast` only at its nonce's settlement, by its final receipt ([NODE-JOB-0030](#pool-settlement)) |
-| `mined` | `reverted` | late receipt |
+| `mined` | `reverted` | late receipt: its block went away before the chain's final block reached it, and the transaction failed where it landed again, the mark unspent ([submit-lanes.md](submit-lanes.md#final-failure-evm); SPECIFIED: no code reports it today) |
 | `consumed` | (late `mined`/`reverted`/`consumed` = no-op, not stored) | `LATE_NOOP` |
 
 A sponsored job that ends `dead`, `consumed` or `cancelled` before broadcast releases its reservation and its day, hour
 and payer-hour `tx_count` (buckets of `sponsor_day`/`sponsor_hour`) in the terminal transaction; after broadcast it
 books its measured cost and keeps its counts ([sponsorship.md#evaluation](sponsorship.md#evaluation)).
 
-`final` is **not** a node job state: finality is a property of the event feed. A client marks its own job final when
-a final `MetaTransactionExecuted(digest)` arrives on `/v1/events` (so a job is also final when someone else executed
-it — `MODE_OPEN`, payee self-relay, a mesh peer). Node `cancelled` is reported to clients that have no such state as
-`dead` with `error = 'cancelled'`. Terminal rows are purged only when `updated_at < now − job_retention_secs` (30 d)
-**and** `valid_until < now − 86 400`: a purged origin key can never be re-accepted because its payload is expired.
-Tombstones skip the 30 d ([NODE-JOB-0011](#NODE-JOB-0011)). `plan()` never aggregates over job rows (they are purgeable):
-it reads `lane.journal_max`.
+`final` is **not** a node job state: finality is a property of the event feed. A client marks its own job final when a
+final `MetaTransactionExecuted(digest)` arrives on `/v1/events` (so a job is also final when someone else executed it
+— `MODE_OPEN`, payee self-relay, a mesh peer). <a id="mined-then-reverted"></a>`mined` is the head's word: on a chain
+whose finality is not `instant` it may still become `reverted`, once its block went away and the transaction failed
+where it landed again ([submit-lanes.md](submit-lanes.md#final-failure-evm); SPECIFIED), so a client that acts on a
+payment waits for the final event. Node `cancelled` is reported to clients that have no such state as `dead` with
+`error = 'cancelled'`. Terminal rows are purged only when `updated_at < now − job_retention_secs` (30 d) **and**
+`valid_until < now − 86 400`: a purged origin key can never be re-accepted because its payload is expired. Tombstones
+skip the 30 d ([NODE-JOB-0011](#NODE-JOB-0011)). `plan()` never aggregates over job rows (they are purgeable): it
+reads `lane.journal_max`.
 
 ## <a id="cancel"></a>13. Cancel
 

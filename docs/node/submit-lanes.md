@@ -1396,7 +1396,7 @@ same mark, so that at most one of the two lands, or signs after the signed deadl
 
 | Family | Slot | Expiry of the bytes | A failure that leaves the slot unused | What changes, and its status |
 |---|---|---|---|---|
-| EVM | the lane's nonce | none | none: a receipt exists only for a transaction that used its nonce. Beside the rule, and not changed by it: the receipt is taken at the head, so a reorganisation can bring the same bytes back; only pool jobs wait for finality | nothing. The draft profiles (Avalanche, Polkadot Hub) are not examined: UNSURE |
+| EVM | the lane's nonce | none | none: a receipt exists only for a transaction that used its nonce. But the receipt is taken at the head, so a reorganisation can take it away and bring the same bytes back, and the mark read with no block named may be answered below the receipt's block | [the lane's final block](#final-failure-evm): `reverted` only from one read at the lane's final block, at or above the receipt's; `mined` at once. SPECIFIED, no code: as built the head's receipt and a mark read at no named block end the job, and only pool jobs wait for finality. The draft profiles (Avalanche, Polkadot Hub) are not examined: UNSURE |
 | Hedera | the lane's Ethereum nonce | none for the Ethereum bytes: whoever holds them can have them wrapped again until the nonce is used | a failure at consensus with the nonce unused, which is one that fails before the one place where the nonce is raised (after the checks of the accounts, the callee and the nonce, and after the gas is charged): `WRONG_NONCE`, the lane's (the nonce is the node's field), `INVALID_ACCOUNT_ID` (an account of the lane or of the relay is missing), `CONSENSUS_GAS_EXHAUSTED` (the chain's throttle), `INSUFFICIENT_TX_FEE`, `INSUFFICIENT_PAYER_BALANCE`. For a code read as either, or not established, the code does not decide: the lane's nonce does, read at a block at or above the failure's. Not past the transaction's: unused. Past it: not told apart from another of the lane's transactions at that nonce, so never `reverted`. Which unused codes a job's fields can force past the simulation is UNSURE: until the `solo` run shows it, such a code counts as the job's (point 2); a code that names the payer's balance is decided by the lane's balance at the failure's height against the transaction's cost, and one decided as the lane's holds that job alone | [NET-HED-0005](../networks/hedera.md#NET-HED-0005), whose table says of each code what it does to the nonce (read at v0.79.4, not run; the `solo` run is the open check): a code read as using the nonce ends under point 1. `WRONG_NONCE`, and each code read as leaving the nonce unused, never ends a job `reverted` (point 2): the mark decides, unspent is built again; for `WRONG_NONCE`, `CONSENSUS_GAS_EXHAUSTED` and `INVALID_ACCOUNT_ID`, and each code shown to be beyond a job's fields, one build a pause and none past the deadline's read, and no second failure of these three ends a job; for a code that counts as the job's, one rebuild, then the node's own refusal. Any other code ends by the nonce's read and the mark, never `Reverted` on the code alone (controller calls 2026-12-26 and 2026-12-27). A relay's refusal of the send keeps the hash (point 4). SPECIFIED, before that table is built. As built only a code the list does not know, or a reason not decoded, ends `reverted` |
 | NEAR | the lane's access key nonce | the signing block hash too old | an outcome `Failure` that is an `InvalidTxError` in a chunk (not enough balance, no balance for state, a congested or stuck shard): the key's nonce is not written, and the same bytes can pass later. A failed deposit does write it. `ShardCongested` and `ShardStuck` are the chain's by what they say; `NotEnoughBalance` and `LackBalanceForState` are decided by the balance and the cost the failure carries, and one decided as the lane's holds that job alone (point 2); every other kind counts as the job's until the sandbox run shows, per kind, that no field of a job forces it past the simulation (point 2) | [NET-NEAR-0025](../networks/near.md#NET-NEAR-0025): an `InvalidTxError` never used the nonce and never ends a job `reverted` (point 2). Once the key's nonce, read at or above that block, is at or past the transaction's and the status asked again at or above that height shows no other outcome of the hash (the second read is a controller call 2026-12-26; the status call names no height, so it is asked of the same node after the nonce's read and never of another, ARCH-POS-0015; a kind with no mark is not built again on these two reads, only once the hash expired), or the signing block hash expired (the latest final block more than the chain's transaction validity period above the signing block: that read is from knowledge, UNSURE), the mark decides: spent `consumed`, unspent built again; the escrow path's failed transaction the same. A `Failure` of any other kind has written the nonce and ends under point 1. BUILT (`scaas-node/src/adapters/near.rs`; UNAUDITED); the sandbox runs have not run |
 | Cosmos | the lane account's sequence | none: no timeout height is signed | a transaction listed as failed whose sequence was not raised: it failed in the ante handler, or before it (no block gas left). All the handler's writes are dropped as one, the fee and the sequence with them, and the same bytes can be listed again. Codespace and code do not tell it from a failure of the messages, which has raised the sequence (`sdk` 11 and `sdk` 5 come from both sides): the sequence at the two heights does. Whose it is: `sdk` 32 the slot's own; `sdk` 5 the fee's balance, the lane's, which holds that job alone (point 2); any other the chain's or the lane's, since a block holds a transaction only after a node's `CheckTx` ran the same handler on the same bytes. Read at the pinned release, not run | [NET-COS-0014](../networks/cosmos.md#NET-COS-0014), which says how "used by this transaction" is read: the sequence at the heights below and at the listing's block. SPECIFIED |
@@ -1407,6 +1407,51 @@ same mark, so that at most one of the two lands, or signs after the signed deadl
 | Soroban | the lane's sequence | the time bound | only bytes that can never land again: the sequence is skipped for `txBAD_SEQ` and `txNO_ACCOUNT` alone | nothing. The localnet check `a_failed_soroban_call_uses_its_sequence` shows it at Protocol 30 |
 | GRAM | the lane wallet's seqno | the external message's `valid_until` | none: the wallet stores `seqno + 1` and commits before its actions. Left over and UNSURE: gas running out between accept and commit on a lane with almost no balance | nothing; the sandbox check reads `seqno` on such a lane |
 | ICP | none for a lane; a call is its request id | the envelope's `ingress_expiry`; the subject's signed operation stays good until its `valid_until`, in a new envelope by any caller | `rejected`, or `replied` with an `Err`: the lane nonce is unspent | [NET-ICP-0014](../networks/icp.md#NET-ICP-0014), [NET-ICP-0015](../networks/icp.md#NET-ICP-0015). SPECIFIED, text only |
+
+<a id="final-failure-evm"></a>**EVM: a failed receipt ends its job only at the lane's final block** (controller calls
+2026-12-27, after review rows E-1, E-1b, E-2 and E-2b of that day; SPECIFIED, no code). The receipt is taken at the
+head and the mark is read with no block named, which leaves two cases. Several backends answer behind one URL, and one
+that is behind the receipt's block says "unspent" of an operation that another sender has landed: no reorganisation is
+needed, and a relay's transaction fails most often for just that reason. Or a reorganisation takes the failed receipt
+away and the same bytes run again in another order. Either way a payer told `reverted` signs again and pays twice.
+"Final" is the chain's `finality.mode` as the lane's reads take it today (`instant`, `depth`, `tag`), with no new
+setting; on `instant` F is the head, and a row waits only for an answer at or above the receipt's block.
+
+1. **One read, one endpoint, one block.** `reverted` is reported only from one read on one endpoint at the lane's
+   final block F, with F at or above the receipt's block B: the hash of B there equals the receipt's block hash, and
+   the mark is read at F. Spent there is `consumed`. F below B is unread and ends nothing.
+2. **Until then the row is live.** It stays `broadcast` under a reason of its own name. Its digest is held, so no
+   second transaction of the job is signed. Its lane nonce stays known and its kept hashes are not dropped, so a
+   restart can ask for them. It takes none of the lane's `max_inflight` places and stops no lane. Its fee is booked
+   once, at the first receipt. Where B's hash at F is another, or the receipt is gone, the nonce is tracked again as
+   any nonce in flight, whether or not a place is free.
+3. **The subject is released at the first receipt** ([the payer's hold](job-api.md#paymeta-relayfee-jobs)): a payer's
+   other jobs do not wait for the chain's finality, 13 to 20 minutes on a `tag` chain (from knowledge). That opens no
+   second payment: nothing is `reverted` before F, the digest stays held, and the mark refuses the same operation
+   twice. What it leaves is the hold's own recorded residual, and in a reorganisation only: the returned bytes may run
+   beside another job of the payer, and one that fails for the balance is the lane's cost.
+4. **A gap-filler's receipt** waits the same way only for a job with no mark (an order of many: `mtxSettle`,
+   `mtxExchange*`, `mtxHybrid*`), for "no transaction of the job can land any more" holds only once that receipt is
+   final. A job with a mark goes back to the queue at once: the contract refuses the second.
+5. **`dead` on a refused simulation** ([NODE-LANE-0009](#NODE-LANE-0009)) needs the refusal and the mark from one read
+   at one block: a refusal answered by a backend that is ahead and a mark by one that is behind decide nothing.
+6. **`mined` is reported at once,** as today, and its nonce stays on the same list until F reaches its block. If the
+   receipt goes away before that, the nonce is tracked again and what becomes final at it decides: a success is
+   `mined` under its hash; a failure ends under 1, and unspent it is `reverted`, the state table's
+   [`mined` to `reverted`](job-api.md#mined-then-reverted), which only then has code behind it. Spent, the operation
+   took effect once through another transaction and the row keeps `mined`: the table has no step to `consumed`, and
+   whether it gets one is open.
+
+**Cost to a lane:** no place and no stop; one look at the final head a round, shared, and only while something waits;
+a few requests a failed job, once, when F reaches B. **Tests,** on a mock chain with two backends behind one URL and
+with a reorganisation: a failed receipt whose mark is answered "unspent" below B reports nothing, and at F it ends
+`consumed` where the mark is spent and `reverted` where it is not; F below B ends nothing; B's hash changed at F puts
+the nonce back in tracking, and the bytes that land later are `mined`; while a row waits the lane signs `max_inflight`
+further jobs, a second job of the same payer is signed, the same digest is not, a restart finds the kept hashes, and
+the fee is spent once; a gap-filler's receipt puts a job of many orders back only at F and a job with a mark at once;
+a simulation refused at one block with the mark read at another is not `dead`; a `mined` whose block goes away is
+tracked again, and a final failed receipt with the mark unspent makes it `reverted`; on `instant` a failed receipt is
+`reverted` by the first read at or above B.
 
 **Where the facts were read.** NEAR's from `near-primitives` 0.38.1. Cosmos's handler, its codes and what a failed
 result carries from Cosmos SDK v0.53.6 and CometBFT v0.38.21, the releases of the devnet's `wasmd` v0.61.15. Hedera's
