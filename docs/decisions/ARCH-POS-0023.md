@@ -11,13 +11,22 @@ from a normal kill. Every mutated file is restored, and checked byte for byte, o
 exception, SIGINT, SIGTERM and SIGHUP; a restore that fails stops the whole run. A target file that differs from HEAD (a leftover
 mutation of a run that died) refuses the run and is named. The runners of rounds closed before 2026-11-14 are not migrated;
 each moves to the guard when it is next rerun.
+Change (2026-12-27, controller call; owner: no, the owner may override): three duties beside the deadline and the
+restore.
+(1) A runner refuses a mode or an argument it does not know before it touches a file, by the guard's one check
+`takes`. The runners that do not call it yet (those of the contract rounds closed before 2026-11-14, four research
+runners of 2026-11-15) still end on such a word with nothing touched, and take `takes` when next rerun.
+(2) A run in which no test ran proves nothing. On the shared runner a baseline of none fails the rows of its own
+command (`not run (its baseline ran no test)`) and the other rows run; a mutant's green run of none refuses the run,
+nothing written.
+(3) A change that moves a mutated line repairs that line's row in the same commit. Only a row of a finished round's
+list, or one whose check is gone for good, is named in `runs/mutants-not-loading.txt` instead, with its reason; a
+named row that loads again is taken out. Checked for the lists on the shared runner; an older list with a runner of
+its own is not loaded and is repaired when next rerun.
 **Status.** BUILT on branch `mutant-timeout`, UNAUDITED tooling: the shared runners and the standalone ones from 2026-11-14 on;
-the guard's `--self-test` covers a hung mutant, a SIGTERM mid-run, a slot wait and a dirty target. The guard's `takes`
-refuses a mode or an argument a runner does not know before it touches a file, in every runner of the tree, the closed rounds'
-included (`runs/test_mutants_lib.py` `UnknownArgument` starts each one). A baseline that ran no test fails the rows of its own
-command, `not run (its baseline ran no test)`, and the other rows run.
-On every pull request `EveryListLoads` loads each row of every list on the shared runner; the rows of finished rounds that no
-longer load are named in `runs/mutants-not-loading.txt`, a list that only gets shorter.
+the guard's `--self-test` covers a hung mutant, a SIGTERM mid-run, a slot wait and a dirty target.
+The Change's three points: BUILT on branch `mutant-runner-items`, UNAUDITED tooling; `runs/test_mutants_lib.py`
+(`UnknownArgument`, `NoTestRan`, `EveryListLoads`) runs in the docs job on every pull request.
 **Why.** T26's C-6 mutant hung `node --test` on a 100000-level value: three runs ran for up to 4 h 35 min with no deadline,
 the runner restored `js.rs` only after the test returned, so a killed run left it mutated, and a capped slot stayed held.
 **Cost if wrong.** A deadline that counted the slot wait would record a surviving mutant as killed; hence the clock starts at
