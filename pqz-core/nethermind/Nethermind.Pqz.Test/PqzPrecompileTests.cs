@@ -729,6 +729,62 @@ public class CalibrateTests
         }
     }
 
+    /// <summary>The taxed payments' calibration rows (plan 2026-12-22-pqz-taxed-payment B1): --ops 13,16,17 covers op 16's
+    /// four S = 0 forms and every op 17 row of the library, no clock. An op 17 row without a corpus proof is "via dearest"
+    /// until fresh.jsonl holds a proof of its key, and a fresh proof that answers 0 fails the run (the negative control). A
+    /// set without a pool: op 16 alone. --no-pq without --ops is refused.</summary>
+    [Test]
+    public void Calibrate_dry_covers_the_taxed_rows()
+    {
+        bool hasPool = SpecTests.PoolIds.Length != 0;
+        string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
+        Func<long> clock = Cal.Clock;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read in --dry");
+        string fresh = Path.Combine(tmp, "fresh.jsonl"), pool = Path.Combine(tmp, "pool.jsonl");
+        (int rc, string[] log) Run(string freshLines)
+        {
+            File.WriteAllText(fresh, freshLines);
+            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--dry", "--label", "dry", "--ops", hasPool ? "13,16,17" : "16", "--pool", pool,
+                "--ceilings", Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json"),
+                .. hasPool ? new[] { "--pool-rows", string.Join(",", Pool.LibKeys().Where(k => k.op == 17).Select(k => $"17:{k.id[..8]}:{k.len}")) } : []]);
+            return (rc, File.ReadAllLines(Path.Combine(tmp, "dry.txt")));
+        }
+        try
+        {
+            Assert.That(Cal.Exec(["run", "none", "none", tmp, tmp, "--no-pq"]), Is.EqualTo(2));
+            JsonObject? moved = null;
+            if (hasPool)
+            {
+                string src = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl");
+                List<string> lines = [.. File.ReadLines(src)];
+                // the first op 17 proof that is no dearest one leaves the corpus (only the design set has one)
+                int i = lines.FindIndex(l => JsonNode.Parse(l)! is var o && (string)o["kind"]! == "honest" && (int)o["op"]! == 17 && !(bool)o["dearest"]!);
+                Assert.That(i >= 0, Is.EqualTo(Repo.Set == "n2304-kmax4096"));
+                if (i >= 0) { moved = JsonNode.Parse(lines[i])!.AsObject(); lines.RemoveAt(i); }
+                File.WriteAllLines(pool, lines);
+            }
+            var (rc, log) = Run("");
+            Assert.That(rc, Is.EqualTo(0), string.Join("\n", log.Where(l => l.Contains("WRONG"))));
+            Assert.That(log.Count(l => l.StartsWith("| 16 | pqzl_tax | ")), Is.EqualTo(4), "op 16's rows");
+            int tax = hasPool ? Pool.LibKeys().Count(k => k.op == 17) : 0;
+            Assert.That(log.Count(l => l.StartsWith("| 17 | ")), Is.EqualTo(tax), "op 17's rows");
+            if (moved is null) return;
+            string row = $"| 17 | {((string)moved["id"]!)[2..10]} | {(int)moved["stmt_len"]!} | ", input = (string)moved["input"]!;
+            string Line(string hex) => new JsonObject { ["id"] = "pqzh_pool_tax", ["form"] = "own", ["op"] = 17, ["input"] = hex }.ToJsonString() + "\n";
+            Assert.That(log.Single(l => l.StartsWith(row)), Does.Contain("via dearest"), "no proof of the key");
+            (rc, log) = Run(Line(input));
+            Assert.That(rc, Is.EqualTo(0));
+            Assert.That(log.Single(l => l.StartsWith(row)), Does.StartWith(row + "own | 1 | "), "the fresh proof of the key");
+            (rc, log) = Run(Line(input[..^2] + (input.EndsWith("00") ? "01" : "00")));
+            Assert.That(rc, Is.EqualTo(1), "a fresh proof that does not verify");
+        }
+        finally
+        {
+            Cal.Clock = clock;
+            Directory.Delete(tmp, true);
+        }
+    }
+
     /// <summary>Owner 2026-12-13: a --pool-rows selector naming no pool row, several, or malformed is refused by name;
     /// through Exec, rc 2 and nothing written, before any clock read (the clock throws here), dry or priced; a selector
     /// naming one row each passes (positive control, on synthetic keys and on the library's).</summary>
@@ -814,6 +870,8 @@ public class CalibrateTests
                 }
             Assert.That(Cal.MerkleGroupGap([8, 9, 10, 11, 12, 13, 14, 15]), Is.Null, "the complete group (positive control)");
             Assert.That(Cal.MerkleGroupGap([13, 15]), Is.Null);
+            Assert.That(Cal.MerkleGroupGap([13, 17]), Is.Null, "op 17 is a pool op");
+            Assert.That(Cal.MerkleGroupGap([16, 17]), Does.Contain("pool ops without op 13"));
             Assert.That(Cal.MerkleGroupGap(null), Is.Null, "no --ops: every op");
             Assert.That(Cal.MerkleGroupGap([7]), Is.Null, "no pool op, no op 13");
         }

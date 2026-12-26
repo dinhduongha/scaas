@@ -214,6 +214,14 @@ own p99. A pass without ops 1 to 7 writes no `selftestGas`, and `add-schedule.py
 input is known, else `unresolved`); the calibration checks one scheduled price per key against each shape. The output
 label holds the image label (`runs/<date>-calib-<label>*`), so each set's run writes its own files.
 
+**The taxed payments (ops 16 and 17; plan 2026-12-22-pqz-taxed-payment B1).** Op 16's four `S = 0` forms are rows of
+`corpus.jsonl` like ops 1 to 7, op 17 is a pool op of the group above; `fresh-proofs` makes 20 proofs of each op 16 form
+and one of each op 17 variant per matrix, so every row is timed on a proof of its own. Op 17 has no key in
+`pool-ceilings.json`: no disposition is printed. `runs/2026-12-26-tax-calib.py` is the whole measurement of one set
+(`PQZ_SET`, the image `taxcal-<set>`): its header states the rows, the controls and the rule; `run` resumes per step,
+refuses a busy host, and ends with the prices; `install` writes them into `chain/`. `STEP=<name>` and `RUNS=<dir>` name a
+part of a pass and its output directory for `calibrate.sh`; `Calibrate --no-pq` leaves the PQ verify rows out.
+
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the
 set's `selftest.json` hash) and an unknown set does not compile. The tests of another set, e.g. `n2816-kmax65536`

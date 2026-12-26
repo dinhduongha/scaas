@@ -3,6 +3,7 @@
 #   scripts/capped pqz-core/nethermind/build-image.sh pqz1        -> runs/<date>-image-<label>.txt
 #   CALIB=1 ...                                                   also the calib target (Task 6): ...-<label>-calib
 #   FFI_REV=<commit> ...                                          the library from that commit (the reviewed one)
+#   BUILD_MEM=3g ...                                              BuildKit's memory cap (default 4g)
 #   PQZ_SET=<set> ...                                             another parameter set (default n2304-kmax4096): library,
 #                                                                 plugin (-p:PqzSet), corpus and the reviewed hash of that set
 set -eu
@@ -107,7 +108,7 @@ if [ "${CALIB:-0}" = 1 ]; then
     fi
 fi
 export DOCKER_BUILDKIT=1
-B="docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
+B="docker build -f Dockerfile --progress plain --resource memory=${BUILD_MEM:-4g} --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
 rm -rf bin/ffi-out
 run $B $CTX --target ffi-export -o bin/ffi-out "$ROOT"
 FFI=$(sha256sum bin/ffi-out/libpqz_ffi.so | cut -d' ' -f1)
