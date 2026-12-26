@@ -2289,9 +2289,12 @@ by another transaction or by a gap-filler, its claim after it was put back) ends
 starts `unknown:` and the hashes sent: never `reverted`, `queued` or `dead`. On a lane without a gap-filler none of
 these has to happen, so there the job also ends, the same way, once its transaction was unseen for the lane's own
 limit ([the families' table](submit-lanes.md#unreadable-family-limits); review row NL-2). A job never sent
-that carries no operation at all (no payload, or one that is no hex or no JSON) stays `dead` "bad payload"; every other
+that carries no operation at all (no `op`, or one with nothing in it) stays `dead` "bad payload"; every other
 one ends by [the refusal's rule](submit-lanes.md#own-refusal), which reads its mark or calls it "no reading", a payload
-that this build does not decode among them: a newer node may have landed it. On the pull path
+that this build does not decode, or in a form that it does not read, among them: a newer node may have landed it. **An
+operation is always carried in `op`, `payload` or the EVM struct; a release that carries it elsewhere gives it a new job
+kind,** and an unknown kind reads the mark or ends as unknown (controller call 2026-12-27; review row ALL-26). On the
+pull path
 the row's `sent: true` tells the two apart: it
 says that a transaction of the job was recorded before this claim. **The pull source declares that it sends the
 field** (review row NL-1): `relay_poll_sent: true` in its `node_config` answer, absent meaning false, read at the

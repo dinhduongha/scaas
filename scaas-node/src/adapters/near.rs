@@ -7885,6 +7885,21 @@ pub(crate) mod tests {
         crate::adapter::tests::ends_without_a_reading(&a, &pay_of(elsewhere)).await;
     }
 
+    /// NODE-LANE-0009: over the bound a contract's answer is no reading, and an error page of the endpoint is a failed read all the same.
+    #[tokio::test]
+    async fn a_near_error_page_is_not_the_contracts_answer() {
+        for (code, no_reading) in [(200, true), (429, false), (503, false)] {
+            let world = serve(Arc::new(Mutex::new(pay_world()))).await;
+            let page = json!("7".repeat(crate::adapter::VIEW_MAX));
+            let identity = |_: &str, b: &Value| b["method"] == "status";
+            let first = crate::adapters::testkit::refusing(&world, identity, code, page).await;
+            let (a, _) = adapter_after(pay_world(), &[&first]).await;
+            let e = a.op_consumed(&job(o_of("pay", json!({})))).await;
+            let e = e.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{code}: {e:#}");
+        }
+    }
+
     /// NODE-LANE-0009: a router's relay fee that reads has no reading of its nonce: refused by its content or by its simulation it ends as
     /// unknown, never `dead` with nothing read.
     #[tokio::test]

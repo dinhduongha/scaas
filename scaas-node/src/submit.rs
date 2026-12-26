@@ -3249,6 +3249,9 @@ impl Submitter {
                 Some((id, _)) => {
                     let why =
                         "not re-signed after a restart (refused by the guard); nonce gap-filled";
+                    // each order keeps its own record, and nobody read them
+                    let many = read.is_some_and(|w| crate::mark::of_many(&w.data));
+                    let unread = unread.or(many.then(|| crate::adapter::NO_NONCE.into()));
                     let (state, why) = match unread {
                         Some(e) => ("consumed", tracked.unknown(&format!("{why}; {e}"))),
                         None => ("dead", why.into()),
@@ -14640,15 +14643,19 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// The same, on a contract that answers no reading of the nonce: the gap-filler of a job this node refuses is no `dead`.
     #[tokio::test]
     async fn a_refused_tracked_job_without_a_reading_is_consumed() {
-        for (no_nonce, readable, want) in [
-            (true, true, "consumed"),
-            (false, true, "dead"),
-            (false, false, "consumed"),
+        let mut many = call_job(
+            7,
+            Address::repeat_byte(0x4d),
+            crate::abi::ISCaaSDex::mtxSettleCall { s: vec![] }.abi_encode(),
+        );
+        many["payee_fee"] = json!("1");
+        for (no_nonce, payload, want) in [
+            (true, job(7), "consumed"),
+            (false, job(7), "dead"),
+            (false, undecodable(), "consumed"),
+            // each order keeps its own record, and nobody read them
+            (false, many, "consumed"),
         ] {
-            let mut payload = job(7);
-            if !readable {
-                payload = undecodable();
-            }
             let (url, rpc) = fake_evm(Evm {
                 mtx_nonce: Some(0),
                 no_nonce,

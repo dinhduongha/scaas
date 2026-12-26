@@ -6550,13 +6550,11 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             .boxes
             .insert((TOKEN, name), 1u64.to_be_bytes().to_vec());
         assert_eq!(a.op_consumed(&j).await.unwrap(), Some(true));
-        let e = a.op_consumed(&job(json!({"payload": "0x00"}))).await;
-        assert!(e.unwrap_err().is::<NoReading>());
-        for none in [
-            json!({}),
-            json!({"payload": "0x"}),
-            json!({"payload": "no hex"}),
-        ] {
+        for other in ["0x00", "no hex"] {
+            let e = a.op_consumed(&job(json!({"payload": other}))).await;
+            assert!(e.unwrap_err().is::<NoReading>());
+        }
+        for none in [json!({}), json!({"payload": "0x"})] {
             let e = a.op_consumed(&job(none)).await.unwrap_err();
             assert!(e.is::<crate::adapter::NoOperation>(), "{e:#}");
         }

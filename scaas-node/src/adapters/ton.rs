@@ -1715,11 +1715,16 @@ impl Api {
             true => self.post(route, body).await?,
             // a contract that a job names may answer: over the reader's bound that is no reading
             false => {
-                let answer = self.net.post(0, route, &body).await;
-                answer.map_err(|e| match crate::adapter::over_bound(&e) {
-                    Some(n) => n.into(),
-                    None => anyhow::Error::from(e).context(route),
-                })?
+                let (client, probe) = (&self.net.client, &*self.net);
+                let path = format!("/api/v3/{route}");
+                let (status, v) =
+                    crate::adapter::view_first(client, probe, &path, Some(body)).await?;
+                if !(200..300).contains(&status) {
+                    let message = scaas_rpc::error::endpoint_text(&v.to_string());
+                    let e = scaas_rpc::family::FamilyError::Status { status, message };
+                    return Err(anyhow::Error::from(e).context(route));
+                }
+                v
             }
         };
         let code = v.get("exit_code").and_then(Value::as_i64).unwrap_or(0);
@@ -1734,15 +1739,13 @@ impl Api {
 }
 
 /// Whether the never sent job of a getter that failed so waits for it no longer: the endpoint answered with an error status, which may be
-/// its way to say that the contract has no such getter (unread at the source, [`Api::run_get`]), and by this node's clock the op is past
+/// its way to say that the contract has no such getter (unread at the source, [`Api::run_get`]) unless it is a gateway's own (429, 502,
+/// 503, 504), and by this node's clock the op is past
 /// its deadline, or signs one further ahead than any contract takes. No claim about the deadline: the job ends as unknown.
 pub(crate) fn waited(e: &anyhow::Error, valid_until: u64) -> bool {
-    use scaas_rpc::{family::FamilyError, FailureKind};
-    let answered = match e.downcast_ref() {
-        Some(FamilyError::Failure(f)) => f.kind == FailureKind::Http,
-        Some(FamilyError::Status { .. }) => true,
-        _ => false,
-    };
+    use scaas_rpc::family::FamilyError;
+    let answered = matches!(e.downcast_ref(), Some(FamilyError::Status { status, .. })
+        if !matches!(status, 429 | 502..=504));
     let now = crate::submit::now();
     answered && !(now..=now + LANE_TTL_S).contains(&valid_until)
 }
@@ -6257,7 +6260,7 @@ pub(crate) mod tests {
         assert!(e.starts_with("rpc: "), "{e}");
     }
 
-    /// job-api.md#unreadable-in-flight: a payload that is no hex.
+    /// job-api.md#unreadable-in-flight: an op with nothing in it.
     #[tokio::test]
     async fn a_gram_content_refusal_ends_by_what_was_sent() {
         let a = adapter("http://127.0.0.1:9");
@@ -6335,6 +6338,11 @@ pub(crate) mod tests {
             (404, false, 600, "queued"),
             (404, false, -10, "consumed"),
             (500, false, -10, "consumed"),
+            // the endpoint's own words, never the contract's
+            (429, false, -10, "queued"),
+            (502, false, -10, "queued"),
+            (503, false, -10, "queued"),
+            (504, false, -10, "queued"),
             (404, false, LANE_TTL_S as i64 + 600, "consumed"),
             (404, true, -10, "queued"),
             (0, false, -10, "queued"),
