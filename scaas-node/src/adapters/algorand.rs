@@ -3392,6 +3392,11 @@ impl ChainAdapter for AlgorandAdapter {
         ))
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = self.work(job, self.exec().as_ref());
+        w.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
     fn job_valid_until(&self, job: &Job) -> u64 {
         self.work(job, self.exec().as_ref())
@@ -7057,6 +7062,49 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         }
         for at in [json!(4_950), json!(null)] {
             assert!(read(t - 1, n, Some(at.clone())).await.is_err(), "{at}");
+        }
+    }
+
+    /// submit-lanes.md#sent-before-refused-build: the margin before the deadline refuses the build by the node's clock while a transaction
+    /// sent before can still land: such a job is held until the chain is past the deadline, and the lane ends it then. Control: never
+    /// sent, `dead` at once.
+    #[tokio::test]
+    async fn a_sent_job_inside_the_margin_is_not_dead() {
+        use crate::guard::EXPIRY_NOT_PAST;
+        let until = now() + RELAY_EXPIRY_MARGIN_S / 2;
+        let last = (until - ts_of(0)) / 3; // the last round not past it
+        let op = MetaOp {
+            valid_until: until,
+            ..op_of("pay")
+        };
+        for (sent, round, next, state, why) in [
+            (true, last, op.nonce, "queued", EXPIRY_NOT_PAST),
+            (
+                true,
+                last + 1,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+            (true, last + 1, op.nonce + 1, "consumed", "unknown"),
+            (
+                false,
+                last,
+                op.nonce,
+                "dead",
+                "simulation: the payment expires within",
+            ),
+        ] {
+            let mut w = world();
+            w.last_round = round;
+            let lane_nonce = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+            w.views.insert(lane_nonce, next.to_be_bytes().to_vec());
+            let (a, _) = adapter(w).await;
+            let o = o_op(&op, &auth_of("pay"), json!({}));
+            let job = json!({"id": 5, "kind": "signed_op", "op": o, "sent": sent});
+            let (states, e) = crate::adapter::tests::claimed(&a, job, false).await;
+            assert_eq!(states, [state], "{sent} {round} {next}: {e}");
+            assert!(e.starts_with(why), "{sent} {round} {next}: {e}");
         }
     }
 

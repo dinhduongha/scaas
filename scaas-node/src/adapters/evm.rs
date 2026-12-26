@@ -160,6 +160,11 @@ impl ChainAdapter for EvmAdapter {
         self.guard.load_services(&self.chains[0]).await
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let w = self.guard.work(job, self.fee_recipient);
+        w.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     fn refresh_tokens(&self, nc: &crate::external_pull::NodeConfig) {
         if let Ok(mut t) = self.tokens.write() {
             *t = nc

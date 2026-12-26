@@ -12,7 +12,7 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, NoReading, Signed, TxStatus};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -1712,7 +1712,7 @@ impl Api {
             .await?;
         let code = v.get("exit_code").and_then(Value::as_i64).unwrap_or(0);
         if code != 0 {
-            bail!("{method}: exit code {code}");
+            return Err(NoReading::new(format!("{method}: exit code {code}")).into());
         }
         Ok(v.get("stack")
             .and_then(Value::as_array)
@@ -2277,11 +2277,6 @@ impl TonAdapter {
         let (router, mut rc) =
             relay_fee_job(&self.relay_fee, self.global_id, cell, op).map_err(revert)?;
         let now = crate::submit::now();
-        if m.network != self.global_id {
-            return Err(SimError::Revert(
-                "payload network does not match the chain".into(),
-            ));
-        }
         // A payment that could expire in transit (two hops: lane, router, payer wallet; E_EXPIRED) bounces at the
         // relayer's cost: the same floor as the relayed call (Q1); the lane tx expires half of it before the payment.
         if m.valid_until <= now + RELAY_DEADLINE_S {
@@ -2546,6 +2541,26 @@ impl TonAdapter {
         self.api.send(json!({"boc": b64encode(&raw)})).await
     }
 
+    /// The payload of a job and what refuses it with no read of the chain.
+    fn payload_of(&self, op: &Value) -> Result<(Arc<Cell>, MetaOp)> {
+        let s = |k: &str| op[k].as_str().unwrap_or_default();
+        let cell = boc_parse(&alloy::hex::decode(s("payload").trim_start_matches("0x"))?)?;
+        let m = parse_metaop(&cell)?;
+        if hex0x(&m.digest) != s("digest").to_lowercase() {
+            bail!("payload does not hash to the job digest");
+        }
+        // the longest a lane signs, whatever the kind; the jetton wallet refuses more itself (E_TTL)
+        if m.valid_until > crate::submit::now() + LANE_TTL_S {
+            bail!("the payload is valid further ahead than LANE_TTL");
+        }
+        // a relay-fee job names the router there
+        let ours = op["kind"] == "relay_fee" || Addr::parse(s("contract"))? == m.contract;
+        if !ours || m.network != self.global_id {
+            bail!("payload contract/network does not match the job");
+        }
+        Ok((cell, m))
+    }
+
     async fn build_on(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
         let revert = |e: anyhow::Error| SimError::Revert(format!("{e:#}"));
         let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
@@ -2559,30 +2574,11 @@ impl TonAdapter {
                 .unwrap_or_default()
                 .to_string()
         };
-        let cell = alloy::hex::decode(s("payload").trim_start_matches("0x"))
-            .map_err(|e| revert(e.into()))
-            .and_then(|b| boc_parse(&b).map_err(revert))?;
-        let m = parse_metaop(&cell).map_err(revert)?;
-        if hex0x(&m.digest) != s("digest").to_lowercase() {
-            return Err(SimError::Revert(
-                "payload does not hash to the job digest".into(),
-            ));
-        }
-        // the longest a lane signs, whatever the kind; the jetton wallet refuses more itself (E_TTL)
-        if m.valid_until > crate::submit::now() + LANE_TTL_S {
-            return Err(SimError::Revert(
-                "the payload is valid further ahead than LANE_TTL".into(),
-            ));
-        }
+        let (cell, m) = self.payload_of(op).map_err(revert)?;
         if op["kind"] == "relay_fee" {
             return self.build_relay_fee(job, op, &cell, &m).await;
         }
-        let contract = Addr::parse(&s("contract")).map_err(revert)?;
-        if contract != m.contract || m.network != self.global_id {
-            return Err(SimError::Revert(
-                "payload contract/network does not match the job".into(),
-            ));
-        }
+        let contract = m.contract;
         let me = self
             .lane_wallet(lane)
             .and_then(|w| w.address())
@@ -2933,8 +2929,17 @@ impl ChainAdapter for TonAdapter {
         &self.lanes
     }
 
-    /// The `MetaOp`'s own deadline. Past it the job is held `EXPIRY_UNREAD` ([`ChainAdapter::expiry`]'s default): the read of one
-    /// shard block (submit-lanes.md#expiry-family-read, 3) is PLANNED; a spent lane is `consumed` at any time.
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let read = match &job.op {
+            Some(op) => self.payload_of(op),
+            None => Err(anyhow!("not a signed_op job")),
+        };
+        read.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
+    /// The `MetaOp`'s own deadline. Past it a job that was sent is held `EXPIRY_UNREAD`, and any other ends as unknown
+    /// ([`ChainAdapter::expiry`]'s default): the read of one shard block (submit-lanes.md#expiry-family-read, 3) is PLANNED; a spent
+    /// lane is `consumed` at any time.
     fn job_valid_until(&self, job: &Job) -> u64 {
         let op = job.op.as_ref().and_then(|o| o["payload"].as_str());
         let cell = op.and_then(|p| alloy::hex::decode(p.trim_start_matches("0x")).ok());
@@ -6154,6 +6159,73 @@ mod tests {
         // an unreadable job: the masterchain's time, and the furthest deadline the contracts take
         let clock = a.unread_clock().await.unwrap();
         assert_eq!(clock, (1_700_000_000, LANE_TTL_S));
+    }
+
+    /// submit-lanes.md#expiry-hold: with that read PLANNED, a GRAM job of ours past its deadline waits for it, and one never sent, or
+    /// of a source that does not say, ends as unknown on its first claim, never `dead`; a spent lane ends each `consumed`.
+    #[tokio::test]
+    async fn an_expired_gram_job_waits_only_when_it_was_sent() {
+        use crate::guard::EXPIRY_UNREAD;
+        for (next, undeclared, sent, state, why) in [
+            (0, false, Some(true), "queued", EXPIRY_UNREAD),
+            (0, false, Some(false), "consumed", "unknown: "),
+            (0, true, None, "consumed", "unknown: not known whether"),
+            (1, false, Some(true), "consumed", "unknown"),
+            (1, false, Some(false), "consumed", "unknown"),
+        ] {
+            let a = adapter(&fake_api(lane_at(next)).await);
+            let mut job = expired_pay();
+            if let Some(sent) = sent {
+                job["sent"] = json!(sent);
+            }
+            let (states, e) = crate::adapter::tests::claimed(&a, job, undeclared).await;
+            assert_eq!(states, [state], "{next} {sent:?}: {e}");
+            assert!(e.starts_with(why), "{next} {sent:?}: {e}");
+            assert_eq!(
+                e.ends_with("not sent by this node"),
+                (next, sent) == (0, Some(false)),
+                "{e}"
+            );
+        }
+    }
+
+    /// job-api.md#unreadable-in-flight: another release's cell, a digest that is not the payload's, a deadline past `LANE_TTL`, another
+    /// contract.
+    #[tokio::test]
+    async fn a_gram_content_refusal_ends_by_what_was_sent() {
+        let a = adapter("http://127.0.0.1:9");
+        let good: Job = serde_json::from_value(expired_pay()).unwrap();
+        assert_eq!(a.unreadable(&good, 0), None, "control");
+        for (field, value, why) in [
+            ("payload", "00".to_string(), "bad payload"),
+            ("digest", hex0x(&[7; 32]), "does not hash"),
+            (
+                "contract",
+                format!("0:{}", "5e".repeat(32)),
+                "does not match the job",
+            ),
+        ] {
+            let mut job = expired_pay();
+            job["op"][field] = json!(value);
+            crate::adapter::tests::ends_by_content(&a, &job, why).await;
+        }
+        let far = pay_until(crate::submit::now() + LANE_TTL_S + 600);
+        crate::adapter::tests::ends_by_content(&a, &far, "LANE_TTL").await;
+    }
+
+    /// [`pay_job`]'s plain pay with this deadline, as the pull path hands it.
+    fn pay_until(until: u64) -> Value {
+        let (job, mut m) = pay_job([3; 32], [4; 32], 0, 1, json!({}));
+        m.valid_until = until;
+        let cell = metaop_cell(&m);
+        let mut op = job.op.unwrap();
+        op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
+        op["digest"] = json!(hex0x(&cell.hash()));
+        json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    fn expired_pay() -> Value {
+        pay_until(crate::submit::now() - 600)
     }
 
     /// F3: a status, `op_consumed` and the lane sequence are endpoint 0's only: with it down each is unread (asked again;

@@ -20,11 +20,35 @@ pub struct ExternalPull {
     /// asks for as many rows more. ponytail: in memory, so a restart looks at each once; the pull path hands at most 50 rows, so
     /// 50 held jobs still hide the ones behind them there (the node's own queue has no such cap).
     held: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, u64>>>,
-    /// Jobs put back after a send, by id, and the second of the first refused build since ([`ExternalPull::refused_for_good`]).
-    /// ponytail: in memory, so a restart starts that minute anew and a job that ends another way leaves its row.
-    refused: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Option<u64>>>>,
+    /// The transactions of jobs not ended that this process sent, or may have, by job id ([`ExternalPull::sent`]). ponytail: in
+    /// memory, so after a restart only the row tells; a job another sender ended leaves its entry.
+    sent: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<i64, Vec<String>>>>,
     /// The last `node_config` declared `relay_poll_sent`.
-    pub(crate) says_sent: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub says_sent: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// Whether a transaction of a claimed job went out before ([`ExternalPull::sent`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Sent {
+    No,
+    /// The source does not say, and this process sent none.
+    Unsaid,
+    /// The hashes this process knows: none of a transaction an earlier one sent.
+    Yes(Vec<String>),
+}
+
+impl Sent {
+    /// The error of a job that ends `consumed` because `what` leaves open whether it ran.
+    pub(crate) fn unknown(&self, what: &str) -> String {
+        match self {
+            Self::No => format!("unknown: {what}; not sent by this node"),
+            Self::Unsaid => {
+                format!("unknown: not known whether a transaction was sent; {what}")
+            }
+            Self::Yes(all) if all.is_empty() => format!("unknown: {what}; sent before"),
+            Self::Yes(all) => format!("unknown: {what}; sent {}", all.join(", ")),
+        }
+    }
 }
 
 /// The most rows `relay_poll` hands (job-api.md).
@@ -317,7 +341,7 @@ impl ExternalPull {
             key,
             queue: None,
             held: Default::default(),
-            refused: Default::default(),
+            sent: Default::default(),
             says_sent: Default::default(),
         })
     }
@@ -430,36 +454,32 @@ impl ExternalPull {
         }
     }
 
-    /// Job `id` is back in the queue after a send of this process.
-    pub fn sent_before(&self, id: i64) {
-        if let Ok(mut m) = self.refused.lock() {
-            m.insert(id, None);
+    /// Transaction `tx` of job `id` went out, or may have.
+    pub(crate) fn sent_before(&self, id: i64, tx: &str) {
+        if let Ok(mut m) = self.sent.lock() {
+            let all = m.entry(id).or_default();
+            if !all.iter().any(|t| t == tx) {
+                all.push(tx.into());
+            }
         }
     }
 
-    /// Whether a refused build ends `job`: at once when it was never sent, else a minute after the first such refusal, since one URL
-    /// may hide a node that has not seen its transaction yet.
-    pub fn refused_for_good(&self, job: &Job) -> bool {
-        let Ok(mut m) = self.refused.lock() else {
-            return false;
-        };
-        if job.sent != Some(true) && !m.contains_key(&job.id) {
-            return true;
+    /// Job `id` has ended.
+    pub(crate) fn ended(&self, id: i64) {
+        if let Ok(mut m) = self.sent.lock() {
+            m.remove(&id);
         }
-        let now = crate::submit::now();
-        let first = *m.entry(job.id).or_default().get_or_insert(now);
-        let over = now >= first + crate::guard::UNREAD_WAIT;
-        if over {
-            m.remove(&job.id);
-        }
-        over
     }
 
-    /// Moves the first refusal of job `id` `by` seconds back.
-    #[cfg(test)]
-    pub fn refused_earlier(&self, id: i64, by: u64) {
-        let mut m = self.refused.lock().unwrap();
-        *m.get_mut(&id).unwrap().as_mut().unwrap() -= by;
+    /// What is known of the transactions of a claimed job.
+    pub(crate) fn sent(&self, job: &Job) -> Sent {
+        let ours = self.sent.lock().ok().and_then(|m| m.get(&job.id).cloned());
+        match (ours, job.sent) {
+            (Some(all), _) => Sent::Yes(all),
+            (None, Some(true)) => Sent::Yes(vec![]),
+            (None, Some(false)) => Sent::No,
+            (None, None) => Sent::Unsaid,
+        }
     }
 
     #[cfg(test)]

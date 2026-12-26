@@ -1785,6 +1785,10 @@ impl ChainAdapter for SuiAdapter {
         reason.starts_with(DRY_RUN)
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     fn job_valid_until(&self, job: &Job) -> u64 {
         self.work(job).map_or(0, |w| w.op.valid_until)
     }

@@ -1163,6 +1163,21 @@ impl ChainAdapter for CosmosAdapter {
         Ok(Expiry::at(next > nonce, until, None, t))
     }
 
+    /// A pay to the router's executor is refused once that is read, by `build`.
+    fn unreadable(&self, job: &Job, lane: usize) -> Option<String> {
+        let sender = self.lanes.get(lane)?.address.as_str();
+        let executor = self.executor.get().map(String::as_str);
+        let read = |op: &Value| -> Result<()> {
+            job_msg(op, &self.chain_id, &self.relay_fee, sender, executor)?;
+            match payload_of(op)?.1["valid_until"].as_u64() {
+                None | Some(0) => bail!("it signs no valid_until"),
+                Some(_) => Ok(()),
+            }
+        };
+        let read = job.op.as_ref().map_or(Err(anyhow!("job has no op")), read);
+        read.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
     fn job_valid_until(&self, job: &Job) -> u64 {
         let op = job.op.as_ref();
@@ -2764,6 +2779,34 @@ mod tests {
             assert_eq!(r, Expiry::NoRead(until, true, Some(next)));
         }
         assert!(read(past, json!("76"), 0, &other).await.is_err());
+    }
+
+    /// job-api.md#unreadable-in-flight: another release's shape, a payload that is no `MetaOp`, and one that
+    /// signs no deadline.
+    #[tokio::test]
+    async fn a_cosmos_content_refusal_ends_by_what_was_sent() {
+        let a = adapter_rpc(DOWN, &[DOWN]);
+        assert_eq!(a.unreadable(&plain_pay(), 0), None, "control");
+        let job = |f: &dyn Fn(&mut Value)| {
+            let mut op = plain_pay().op.unwrap();
+            f(&mut op);
+            json!({"id": 5, "kind": "signed_op", "op": op})
+        };
+        let unsigned = |op: &mut Value| {
+            let mut p = payload_of(op).unwrap().1;
+            p["valid_until"] = json!(0);
+            op["payload"] = json!(format!("0x{}", alloy::hex::encode(p.to_string())));
+        };
+        for (job, why) in [
+            (
+                job(&|op| op["kind"] = json!("of a later release")),
+                "unknown op.kind",
+            ),
+            (job(&|op| op["payload"] = json!("0x00")), "not a MetaOp"),
+            (job(&unsigned), "signs no valid_until"),
+        ] {
+            crate::adapter::tests::ends_by_content(&a, &job, why).await;
+        }
     }
 
     /// submit-lanes.md#expiry-family-read, 5: a refused simulation names no height, and a wrapped call refuses with the same text: put back,

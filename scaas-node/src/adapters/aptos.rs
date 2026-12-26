@@ -1400,6 +1400,10 @@ impl ChainAdapter for AptosAdapter {
         })
     }
 
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        self.work(job).err().map(|e| format!("bad payload: {e:#}"))
+    }
+
     /// RC-1: the deadline the bytes sign, never `op.valid_until`; 0 for a payload this build cannot read.
     fn job_valid_until(&self, job: &Job) -> u64 {
         self.work(job).map_or(0, |w| w.op.valid_until)

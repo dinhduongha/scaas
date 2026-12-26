@@ -1909,6 +1909,9 @@ mod ops_tests {
         fn lanes(&self) -> &[Lane] {
             &[]
         }
+        fn unreadable(&self, _: &Job, _: usize) -> Option<String> {
+            None
+        }
         async fn digest(&self, job: &Job) -> std::result::Result<Option<B256>, SimError> {
             Ok(crate::submit::job_digest(job))
         }
