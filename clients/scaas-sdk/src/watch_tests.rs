@@ -68,11 +68,12 @@ impl Watched {
         forget(&self.d.r.c);
         for _ in 0..600 {
             if self.count() >= n {
-                return;
+                break;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        panic!("{what}: {} reads in a minute", self.count());
+        let made = self.count();
+        assert!(made >= n, "{what}: {made} reads in a minute");
     }
 
     fn count(&self) -> usize {
