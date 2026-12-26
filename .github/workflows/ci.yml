@@ -17,7 +17,7 @@
 #                  POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY=<it> forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol;
 #                  git diff --exit-code -- ../vectors/zether-pool/state.json
 #   contract-evm-build (once, the committed set): FOUNDRY_PROFILE=scaas-testnet forge build (src, test and script; in parts first: the workflow step); then on its out/:
-#                  FORK_GATE_ANVIL=1 python3 script/test_*.py (their anvil cases too); forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  FORK_GATE_ANVIL=1 python3 script/test_*.py (their anvil cases too); forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I ../../pqz-core/nethermind/test_pool_ceilings.py; python3 -I script/onchain/ragequitfit.py self-test; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; python3 -I script/zether/gen_poseidon_sol.py --check;
 #                  python3 -I test/zether/pool/harness/gen_test_keys.py --check;
 #                  forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
@@ -675,6 +675,9 @@ jobs:
           # the matrix's self-check, the deploy sets, the opposite-mode flags and the keyed gas row (fndsa-precompile FP-11)
           python3 -I script/onchain/verifiers.py --self-check
           python3 -I script/onchain/test_mldsa_on.py
+          # the pool's price ceilings against the forge pins, and the ragequit fit's schedule against engine-pqz.json
+          python3 -I ../../pqz-core/nethermind/test_pool_ceilings.py
+          python3 -I script/onchain/ragequitfit.py self-test
           # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py

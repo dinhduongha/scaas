@@ -39,7 +39,8 @@ def is_test(f):
 # cdylib loaded only by run.cjs; tests/fndsa/sign.rs signs through the `vectors` hooks `vectors_with_secret` and
 # `vectors_sign_ua_msg`, so the feature is what it tests, never a build beside a shipped artifact); the Nethermind plugin's
 # fault library (P6f Task 2: pqz-ffi's `test-hooks` for the fault child process only, publish = false, its own workspace,
-# never in the image, which build-image.sh scans)
+# never in the image, which build-image.sh scans); its fresh-proofs (the calibration's prover: the pool's statement fixtures
+# exist only under `test-hooks`; publish = false, its own workspace; its output alone enters the calib image)
 # the one production enabler of a guarded test feature, by owner ruling: CLI-UAL-0042 (owner 2026-11-06) gates pqz-core's raw
 # decryption (`pqzl` `decrypt_raw*`, `dec`, `dec_win`; pqz-ffi's `dec`, `dec_win`, `try_dec_win`) behind `hazmat`, which `scaas-ua`'s
 # private decrypt path enables, so it is in every ua-rs + pqz binary (the command set is the boundary). (manifest, enabler
@@ -49,6 +50,7 @@ TEST_ONLY = {
     "clients/ua-rs/fuzz/Cargo.toml",
     "clients/ua-rs/tests/fndsa/wasm/Cargo.toml",
     "pqz-core/nethermind/fault-hooks/Cargo.toml",
+    "pqz-core/nethermind/fresh-proofs/Cargo.toml",
 }
 # the production artifacts: (directory, extra cargo tree arguments); the bindings' cores and zether-read-balance
 ARTIFACTS = [

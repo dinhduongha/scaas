@@ -4066,7 +4066,7 @@ pub(crate) mod tests {
     /// under another chain id is `CHAIN_UID_PRIVATE` and the lane does not start; the same genesis under 22779 starts.
     #[tokio::test]
     async fn an_unpinned_evm_lane_is_checked_at_start() {
-        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+        let scaas: B256 = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d"
             .parse()
             .unwrap();
         for (id, ok) in [(7623, false), (22779, true)] {

@@ -438,4 +438,20 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         assertEq(uint256(_wordOf(d, 8)), kindWord, "the kind and the window");
         assertEq(_slice(d, 288, d.length - 288), body, "key, u, v");
     }
+
+    /// The price of the row `(op, id, stmtLen)` in the schedule in force last of the node's own file.
+    function _schedulePrice(uint256 op, bytes32 id, uint256 stmtLen) internal view returns (uint256) {
+        string memory j = vm.readFile("../../pqz-core/nethermind/chain/engine-pqz.json");
+        uint256 last;
+        while (vm.keyExistsJson(j, string.concat(".schedules[", vm.toString(last + 1), "]"))) ++last;
+        string memory rows = string.concat(".schedules[", vm.toString(last), "].pqz[");
+        for (uint256 i;; ++i) {
+            string memory r = string.concat(rows, vm.toString(i), "]");
+            if (vm.parseJsonUint(j, string.concat(r, ".op")) != op) continue;
+            if (vm.parseJsonUint(j, string.concat(r, ".stmtLen")) != stmtLen) continue;
+            if (vm.parseJsonBytes32(j, string.concat(r, ".id")) != id) continue;
+            return vm.parseJsonUint(j, string.concat(r, ".gas"));
+        }
+        revert("no row"); // unreachable: a missing row fails the parse
+    }
 }
