@@ -175,7 +175,7 @@ TASKS["REFNAME"] = [
         WARNS,
         "consumed",
     ),
-    ("a-payment-is-told-of-itself", [(STATE, "if here && of != name &&", "if here &&")], STUB, "p"),
+    ("a-payment-is-told-of-itself", [(STATE, "if here && of != name &&", "if here &&")], STUB, 'p, Some("r3")'),
     (
         "the-row-is-written-without-the-name",
         [(SUBMIT, ".and_then(|p| p.told.reference.clone())", ".and_then(|_| None)")],
@@ -750,7 +750,7 @@ TASKS["SENT"] = [
         "pqz-the-second-envelope-is-not-tried",
         [(PSENT, "            if got.reference.is_none() {", "            if got.reference.is_none() && false {")],
         psent("reference_unavailable"),
-        "assertion failed",
+        "the other envelope",
     ),
 ]
 

@@ -675,7 +675,8 @@ async fn tax_sent_reference_unavailable() {
     let list = || async { sent(&w, 0).await.unwrap().payments };
     assert!(list().await == [both.clone(), payee.clone()], "control");
     kem_stored(c, PAYEE, FEE);
-    assert!(list().await == [both.clone(), without(&payee)]);
+    let got = list().await;
+    assert!(got == [both.clone(), without(&payee)], "the other envelope");
     kem_stored(c, TAX, FEE);
     assert!(list().await == [without(&both), without(&payee)]);
     let (w, [first, second]) = two(Opening).await;
