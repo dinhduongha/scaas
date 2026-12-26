@@ -796,6 +796,8 @@ async fn failed_source_is_left_with_all_it_gave() {
     for fails in [true, false] {
         let a = long("import_lines", "full", 2 * RUN + 1).await;
         let b = long("import_lines", "full", 2 * RUN + 1).await;
+        // how often `a` was asked for its final block since it failed
+        let asks = Arc::new(std::sync::Mutex::new(None));
         if fails {
             for code in a.c.lock().unwrap().code.values_mut() {
                 if code.len() == 2 + 2 * 1_695 {
@@ -803,13 +805,31 @@ async fn failed_source_is_left_with_all_it_gave() {
                     code.replace_range(code.len() - 2.., last);
                 }
             }
-            prune_at(&a, RUN + 9, 1, |cc| cc.finalized -= 2);
+            let gone = asks.clone();
+            prune_at(&a, RUN + 9, 1, move |cc| {
+                cc.finalized -= 2;
+                *gone.lock().unwrap() = Some(0);
+            });
+            // asked a second time it serves again: a scan that comes back to it ends, and is told by the count
+            let prev = a.c.lock().unwrap().on_rpc.take();
+            let n = asks.clone();
+            a.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+                let last = r["method"] == "eth_getBlockByNumber" && r["params"][0] == "finalized";
+                let again = n.lock().unwrap().as_mut().is_some_and(|n| {
+                    *n += usize::from(last);
+                    *n > 1
+                });
+                match again {
+                    true => None,
+                    false => prev.as_ref().and_then(|f| f(cc, r)),
+                }
+            }));
         }
         let w = over_nodes(&[&a, &b], scaas_rpc::Policy::Failover).await;
-        let limit = std::time::Duration::from_secs(120);
-        let got = tokio::time::timeout(limit, w.scan()).await;
-        let got = got.expect("the failed source asked again and again");
-        assert_eq!(got.notes, want, "fails {fails}");
+        let got = w.scan().await.notes;
+        let n = *asks.lock().unwrap();
+        assert_eq!(n, fails.then_some(1), "asks of the failed source");
+        assert_eq!(got, want, "fails {fails}");
         assert_eq!(asked(&b, 0), usize::from(fails));
     }
 }
