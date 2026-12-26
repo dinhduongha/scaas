@@ -149,14 +149,17 @@ async fn history_above_one_read_is_read_in_runs() {
 }
 
 /// ZAP-0056 "a reader never refuses an honest history for its length": a run's words are asked for together, so it needs few
-/// round trips of its deadline. The node answers the first leaf at most; the leaves after it were on their way.
-#[tokio::test(flavor = "multi_thread")]
+/// round trips of its deadline. The node answers no more once a leaf is asked for, whichever comes first: at most the four its threads
+/// were at by then, so never a whole group of 32, and the next one is not asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_runs_words_are_asked_for_together() {
     let w = long("import_lines", "full", RUN).await;
-    let first = crate::text::hex(&keyed("leaves[U]", &be(0)));
+    let leaves: Vec<_> = (0..RUN)
+        .map(|i| crate::text::hex(&keyed("leaves[U]", &be(i))))
+        .collect();
     w.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
         let at = r["params"][1].as_str()?.trim_start_matches("0x");
-        cc.stall |= format!("0x{:0>64}", at.to_ascii_lowercase()) == first;
+        cc.stall |= leaves.contains(&format!("0x{:0>64}", at.to_ascii_lowercase()));
         None
     }));
     let asked = || (0..RUN).filter(|i| self::asked(&w, *i) > 0).count();
