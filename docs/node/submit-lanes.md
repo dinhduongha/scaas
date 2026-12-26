@@ -1048,8 +1048,10 @@ process knows is asked first:
 - *None seen:* the job is built again only if its nonce reads unused. Spent, `consumed`. With no record to read
   (a fill, a plain call) it ends `consumed` with `unknown: no record tells how it ended; sent <hashes>`, or
   `; sent before` where only the row says so, and is never built again: for a fill that is safe, the orders
-  stay open and are matched again. A contract that answers no reading ends it the same way, with the answer; a
-  read that fails holds it under `EXPIRY_UNREAD`.
+  stay open and are matched again. The one exception is a job whose last transaction failed with its slot unused:
+  it is built again at that slot alone, while the slot stands and no kept hash of the job was signed at another
+  ([NODE-LANE-0026](#final-failure), point 3). A contract that answers no reading ends it the same way, with the
+  answer; a read that fails holds it under `EXPIRY_UNREAD`.
 
 A hash leaves the job's list only on proof that it did not run and never will: a first send the network
 rejected, a landed transaction the network did not run (Hedera's receipt), and, for a kind with no record, a
