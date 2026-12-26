@@ -2337,7 +2337,7 @@ fn recover_repeats_the_scan_bounds() {
     }
 }
 
-/// Review D-4 (RFP-0004 item 1 in spirit): `state.json`'s 17 histories and each one's page sets, by name, in order: a
+/// Review D-4 (RFP-0004 item 1 in spirit): `state.json`'s 19 histories and each one's page sets, by name, in order: a
 /// history added or dropped by the writer is noticed here.
 #[test]
 fn state_histories_and_page_sets() {
@@ -2375,12 +2375,15 @@ fn state_histories_and_page_sets() {
         ("creator_groups", &["final"][..]),
         ("many_imports", &["final"][..]),
         ("link_lineage", &["final"][..]),
+        // L4 T27: the two whose deposits carry proved copies for the auditors
+        ("auditors_bundle", &["final"][..]),
+        ("auditors_compact", &["final"][..]),
     ];
     let want: Vec<(String, Vec<String>)> = want
         .iter()
         .map(|(h, s)| (h.to_string(), s.iter().map(|n| n.to_string()).collect()))
         .collect();
-    assert_eq!(got.len(), 17);
+    assert_eq!(got.len(), 19);
     assert_eq!(got, want);
 }
 
