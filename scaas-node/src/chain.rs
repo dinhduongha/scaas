@@ -78,6 +78,16 @@ fn nonce_call(m: &MetaRef) -> (Address, Bytes) {
     (m.token, data.into())
 }
 
+/// The gas of one read of a job's nonce: the contract is the job's own choice, and a view of ours that reads one record of storage
+/// takes under a tenth of it. A contract that needs more gives no reading; it is not an endpoint that does not answer.
+const NONCE_GAS: u64 = 1_000_000;
+
+fn starved(answer: &str) -> bool {
+    ["out of gas", "gas required exceeds allowance"]
+        .iter()
+        .any(|t| answer.contains(t))
+}
+
 type At = scaas_rpc::pool::ReadAt<B256>;
 
 /// A request of read `at` that failed: that endpoint's failure, so the whole read moves to the next one.
@@ -490,8 +500,13 @@ impl Chain {
     pub async fn subject_nonce(&self, m: &MetaRef) -> Result<U256> {
         let (to, data) = nonce_call(m);
         let none = |e: String| NoReading::new(format!("mtxNonce: {e}")).into();
-        let out = self.call_raw(to, data).await.map_err(|e| match e {
+        let tx = TransactionRequest::default()
+            .with_to(to)
+            .with_input(data)
+            .with_gas_limit(NONCE_GAS);
+        let out = self.call_tx(tx).await.map_err(|e| match e {
             SimError::Revert(r) => none(r),
+            SimError::Transport(r) if starved(&r) => none(r),
             e => anyhow!("{e}"),
         })?;
         U256::abi_decode(&out).map_err(|e| none(e.to_string()))
@@ -536,12 +551,18 @@ impl Chain {
                     };
                     let (to, data) = nonce_call(m);
                     let out = p
-                        .call(TransactionRequest::default().with_to(to).with_input(data))
+                        .call(
+                            TransactionRequest::default()
+                                .with_to(to)
+                                .with_input(data)
+                                .with_gas_limit(NONCE_GAS),
+                        )
                         .block(scaas_rpc::evm::pinned(&at))
                         .await;
                     let next = match out.map_err(|e| classify(&e)) {
                         Ok(out) => U256::abi_decode(&out).map_err(|e| e.to_string()),
                         Err(SimError::Revert(r)) => Err(r),
+                        Err(SimError::Transport(r)) if starved(&r) => Err(r),
                         Err(SimError::Transport(e)) => return Err(read_failed(&at, &e)),
                     };
                     Ok((next.map(|n| n > m.nonce), past))
@@ -1237,6 +1258,46 @@ pub(crate) mod tests {
                 .unwrap(),
             "spent on a failover endpoint stands"
         );
+    }
+
+    /// The contract a job names may loop: the read names its gas, and "out of gas" within it is the contract's answer, no reading, at the
+    /// latest block and at a pinned one. Control: another error of the endpoint is no answer.
+    #[tokio::test]
+    async fn a_nonce_view_that_runs_out_of_its_gas_gives_no_reading() {
+        let m = MetaRef {
+            token: Address::ZERO,
+            from: B256::ZERO,
+            batch: U256::ZERO,
+            nonce: U256::from(3),
+            digest: None,
+            ua: true,
+            addr_nonce: false,
+            gov_target: None,
+        };
+        fn answer(r: &Value, why: &str) -> Value {
+            let mut b =
+                serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json"))
+                    .unwrap()["block"]
+                    .clone();
+            b["number"] = json!("0x10");
+            match r["method"].as_str().unwrap() {
+                "eth_blockNumber" => json!({"result": "0x10"}),
+                "eth_call" if r["params"][0]["gas"] == format!("{NONCE_GAS:#x}") => {
+                    json!({"error": {"code": -32000, "message": why}})
+                }
+                _ => json!({"result": b}),
+            }
+        }
+        let (loops, _) = fake_rpc(|r| answer(r, "out of gas")).await;
+        let (down, _) = fake_rpc(|r| answer(r, "upstream timeout")).await;
+        for (url, read) in [(&loops, false), (&down, true)] {
+            let c = chain_of(&[url]);
+            let now = c.nonce_spent(&m).await.unwrap_err();
+            let past = c.spent_past(Some(&m), Some(Bound::Time(1))).await;
+            for e in [now, past.unwrap_err()] {
+                assert_eq!(!e.is::<NoReading>(), read, "{e:#}");
+            }
+        }
     }
 
     /// Row M-13 (NODE-LANE-0009, submit-lanes.md#expiry-read), [`Chain::spent_past`]: the nonce is read in the state of the block

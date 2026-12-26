@@ -214,11 +214,49 @@ MUTANTS = [
         LN + "a_policy_refusal_reads_the_nonce_first",
     ),
     m(
-        "own-row-refusal-reads-the-nonce-twice",
+        "own-row-refusal-dead-by-the-lease-read",
         "submit.rs",
-        "if own => return self.dead(&w, reason).await,",
-        "if own => return self.fail(&w, reason).await,",
-        LN + "a_policy_refusal_reads_the_nonce_first",
+        "            Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,\n"
+        "            Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,\n",
+        "            Err(Refusal::Policy(reason)) if own => return self.dead(&w, reason).await,\n"
+        "            Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,\n"
+        "            Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,\n",
+        LN + "an_own_row_landed_while_the_guard_reads_is_consumed",
+    ),
+    m(
+        "tracked-refusal-without-a-reading-dead",
+        "submit.rs",
+        "                    let (state, why) = match unread {",
+        "                    let (state, why) = match unread.filter(|_| false) {",
+        LN + "a_refused_tracked_job_without_a_reading_is_consumed",
+    ),
+    m(
+        "refused-used-nonce-without-its-digest",
+        "submit.rs",
+        "        _ = guard::fill_digest(&self.chain, &mut w).await;\n        let Some(m) = &w.meta else { return };",
+        "        w.job_id = w.job_id;\n        let Some(m) = &w.meta else { return };",
+        LN + "a_refused_job_whose_nonce_is_used_says_by_what",
+    ),
+    m(
+        "nonce-out-of-gas-read-as-an-outage",
+        "chain.rs",
+        "            SimError::Transport(r) if starved(&r) => none(r),\n",
+        "            SimError::Transport(r) if starved(&r) && false => none(r),\n",
+        "chain::tests::a_nonce_view_that_runs_out_of_its_gas_gives_no_reading",
+    ),
+    m(
+        "pinned-nonce-out-of-gas-read-as-an-outage",
+        "chain.rs",
+        "                        Err(SimError::Transport(r)) if starved(&r) => Err(r),\n",
+        "                        Err(SimError::Transport(r)) if starved(&r) && false => Err(r),\n",
+        "chain::tests::a_nonce_view_that_runs_out_of_its_gas_gives_no_reading",
+    ),
+    m(
+        "nonce-read-without-a-gas-limit",
+        "chain.rs",
+        "            .with_gas_limit(NONCE_GAS);",
+        "            .with_gas_limit(NONCE_GAS * 100);",
+        "chain::tests::a_nonce_view_that_runs_out_of_its_gas_gives_no_reading",
     ),
     m(
         "own-row-without-a-reading-put-back",

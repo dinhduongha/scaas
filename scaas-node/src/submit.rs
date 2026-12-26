@@ -1191,8 +1191,6 @@ impl Submitter {
                     }
                 };
             }
-            // its nonce was read at the lease, above
-            Err(Refusal::Policy(reason)) if own => return self.dead(&w, reason).await,
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
             Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,
         }
@@ -2580,6 +2578,9 @@ impl Submitter {
 
     /// G6: job của ta không bao giờ `dead`/`reverted` chỉ vì người khác đã thực thi nó.
     async fn report_consumed(&self, w: &Work) {
+        let mut w = w.clone();
+        // a refusal before the lane's own fill: without the digest every landing reads "unknown"
+        _ = guard::fill_digest(&self.chain, &mut w).await;
         let Some(m) = &w.meta else { return };
         let kind = self.classify(m, w.to).await;
         warn!(job = ?w.job_id, from = %m.from, nonce = %m.nonce, kind, "meta-tx nonce consumed");
@@ -2969,10 +2970,14 @@ impl Submitter {
         });
         let seen = orphan.and_then(|(id, _)| self.orphan_works.get(&id).cloned());
         let unlanded = !rc.status() || orphan.is_some_and(|(_, its_own)| !its_own);
+        let mut unread = None;
         let consumed = match work.as_ref().or(seen.as_ref()) {
             Some(w) if unlanded => match self.consumed(w).await {
                 Ok(c) => c,
-                Err(e) if e.is::<NoReading>() => false,
+                Err(e) if e.is::<NoReading>() => {
+                    unread = Some(format!("{e:#}"));
+                    false
+                }
                 Err(e) => {
                     warn!(
                         nonce = n,
@@ -3057,7 +3062,11 @@ impl Submitter {
                 Some((id, _)) => {
                     let why =
                         "not re-signed after a restart (refused by the guard); nonce gap-filled";
-                    _ = self.report(id, "dead", None, None, Some(why.into())).await;
+                    let (state, why) = match unread {
+                        Some(e) => ("consumed", format!("unknown: {why}; {e}")),
+                        None => ("dead", why.into()),
+                    };
+                    _ = self.report(id, state, None, None, Some(why)).await;
                 }
                 None => {}
             }
@@ -3349,6 +3358,10 @@ pub(crate) mod tests {
         no_nonce: bool,
         /// `mtxNonce` asked, answered or not.
         nonce_reads: usize,
+        /// From this read on (the first is 1; 0: never) the nonce is used: another relayer landed the op.
+        used_from_read: usize,
+        /// The digest and relayer of the `UAMetaTransactionExecuted` that used nonce 0 of any subject.
+        executed: Option<(B256, Address)>,
         /// The own timestamp of the head (block 0x10), as an expiry read sees it (NODE-LANE-0009); `None`: [`now`].
         head_time: Option<u64>,
         /// A state read by block hash is refused (EIP-1898 not served).
@@ -3893,6 +3906,17 @@ pub(crate) mod tests {
                     "data": format!("0x{}", alloy::hex::encode((if e.fee_cancel { 2u64 } else { 3u64 }, 2u64).abi_encode())), "blockNumber": "0x9",
                     "blockHash": format!("{:#x}", B256::repeat_byte(9)), "transactionHash": format!("{:#x}", B256::repeat_byte(8)),
                     "transactionIndex": "0x0", "logIndex": "0x0", "removed": false}])),
+                "eth_getLogs" if e.executed.is_some() && p[0]["topics"][0].to_string().contains(&format!("{:#x}",
+                    <crate::abi::IUALedger::UAMetaTransactionExecuted as alloy::sol_types::SolEvent>::SIGNATURE_HASH)) => {
+                    let (digest, relayer) = e.executed.unwrap();
+                    Ok(json!([{
+                        "address": p[0]["address"].clone(), "topics": [format!("{:#x}",
+                            <crate::abi::IUALedger::UAMetaTransactionExecuted as alloy::sol_types::SolEvent>::SIGNATURE_HASH),
+                            topic_of(&p[0]["topics"][1], B256::ZERO), format!("{:#x}", relayer.into_word()), topic_of(&p[0]["topics"][3], B256::ZERO)],
+                        "data": format!("0x{}", alloy::hex::encode((U256::ZERO, digest, Address::ZERO, U256::ZERO).abi_encode())),
+                        "blockNumber": "0x9", "blockHash": format!("{:#x}", B256::repeat_byte(9)), "transactionHash": format!("{:#x}", B256::repeat_byte(8)),
+                        "transactionIndex": "0x0", "logIndex": "0x0", "removed": false}]))
+                }
                 "eth_getLogs" => Ok(json!([])),
                 "eth_getBalance" => Ok(json!("0xde0b6b3a7640000")),
                 "eth_getBlockByNumber" if p[0] == "latest" => {
@@ -4086,6 +4110,10 @@ pub(crate) mod tests {
                         Ok(word(U256::from(if e.ua_off { 0 } else { 0x5ca0_0001u64 })))
                     } else if e.no_nonce && sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR {
                         Err(err(3, "execution reverted", Some("0x".into())))
+                    } else if sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR && e.used_from_read != 0
+                        && e.nonce_reads >= e.used_from_read
+                    {
+                        Ok(word(U256::from(1)))
                     } else if sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR {
                         e.mtx_nonce.map(|n| word(U256::from(n))).ok_or_else(|| err(-32000, "upstream timeout", None))
                     } else if sel == IToken::mtxNonceCall::SELECTOR {
@@ -14342,6 +14370,38 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    /// The same, on a contract that answers no reading of the nonce: the gap-filler of a job this node refuses is no `dead`.
+    #[tokio::test]
+    async fn a_refused_tracked_job_without_a_reading_is_consumed() {
+        for (no_nonce, want) in [(true, "consumed"), (false, "dead")] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                no_nonce,
+                uid: Some(0x25), // refused by the guard: `CHAIN_UID_MISMATCH`
+                count: 1,
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                inflight: json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": job(7)}]),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            rpc.lock().unwrap().count = 0;
+            s.track().await;
+            let filler = rpc.lock().unwrap().sent.last().cloned().expect("filler");
+            rpc.lock().unwrap().receipts.insert(filler.0, true);
+            s.track().await;
+            assert_eq!(states(&o), [want]);
+            let r = o.lock().unwrap().reports.last().cloned().unwrap();
+            let e = r["error"].as_str().unwrap_or_default();
+            assert_eq!(e.starts_with("unknown: "), no_nonce, "{e}");
+        }
+    }
+
     /// A claimed job whose payload cannot be read: `dead` when no transaction of it was recorded; one put back after a send ends
     /// `consumed`, unknown, and so does one of a source that does not declare in `node_config` that its rows say it. Nothing is
     /// sent.
@@ -16054,7 +16114,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// NODE-LANE-0009: `dead` says that the nonce is unused, so a refusal by the node's own policy (here a target of another chain) reads
-    /// it first, once: used, `consumed`; no reading of it, `consumed` as unknown; unused, `dead` by the refusal; a read that failed,
+    /// it first, once (an own row's lease has read it before): used, `consumed`; no reading of it, `consumed` as unknown; unused, `dead` by the refusal; a read that failed,
     /// back in the queue, a pull job passed by the next poll. The own queue's rows the same, read at their lease. Control: the
     /// same job with no refusal is sent.
     #[tokio::test]
@@ -16093,8 +16153,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                     s.poll_outbox().await;
                     assert_eq!(states(&o), ends, "{of}");
                     if ends == ["queued"] {
-                        s.poll_outbox().await;
-                        assert_eq!(states(&o), ends, "{of}: held");
+                        // the fake offers a job once: the hold is what a pull source that offers it again meets
+                        let until = s.external_pull.held_until(1).expect("held");
+                        assert!((59..=61).contains(&(until - now())), "{of}: {until}");
                     }
                     let r = o.lock().unwrap().reports.last().cloned().unwrap();
                     let text = |k: &str| r[k].as_str().unwrap_or_default().to_string();
@@ -16108,10 +16169,75 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 let named = !own && nonce.is_none() || ends == ["dead"];
                 assert_eq!(error.contains(REFUSED), named, "{of}: {error}");
                 if uid.is_some() {
-                    assert_eq!(d.chain(|e| e.nonce_reads), 1, "{of}: one read");
+                    let reads = 1 + usize::from(own && ends == ["dead"]);
+                    assert_eq!(d.chain(|e| e.nonce_reads), reads, "{of}");
                     assert!(d.chain(|e| e.sent.is_empty()), "{of}: nothing sent");
                 }
             }
+        }
+    }
+
+    /// The report of a nonce used before a refusal says by what: the digest is computed for it though the guard refused first. The job's
+    /// own by another relayer, another operation (a cancel), or no log seen.
+    #[tokio::test]
+    async fn a_refused_job_whose_nonce_is_used_says_by_what() {
+        let j = transfer(1, now() + 600);
+        let w = work_from_job(&serde_json::from_value(j.clone()).unwrap(), None).unwrap();
+        let uid = B256::from(U256::from(UID));
+        let ours = w.typed.unwrap().digest_on(31337, uid).unwrap();
+        let by = Address::repeat_byte(0x99);
+        for (executed, want) in [
+            (Some((ours, by)), "landed_elsewhere"),
+            (Some((B256::repeat_byte(0xdd), by)), "superseded"),
+            (None, "unknown"),
+        ] {
+            let e = Evm {
+                mtx_nonce: Some(1),
+                domain: Some("SCaaS PqzToken"),
+                executed,
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
+            assert_eq!(r, [("consumed".to_string(), want.to_string())]);
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// An own row landed by another relayer after its lease read the nonce unused: the guard's refusal reads it again.
+    #[tokio::test]
+    async fn an_own_row_landed_while_the_guard_reads_is_consumed() {
+        for (used_from_read, want) in [(2, "consumed"), (0, "dead")] {
+            let d = Door::new(Evm {
+                uid: Some(1),
+                mtx_nonce: Some(0),
+                used_from_read,
+                ..Default::default()
+            })
+            .await;
+            let row = d.put(&transfer(1, now() + 600), now() + 600).await;
+            d.lane().await.poll_outbox().await;
+            assert_eq!(d.state(row).await, want, "{}", d.why(row).await);
+            assert_eq!(d.chain(|e| e.nonce_reads), 2);
+        }
+    }
+
+    /// `TOKEN_NOT_SERVED` names any address: one without code gives no reading, one that is a token (not served here) its nonce.
+    #[tokio::test]
+    async fn a_token_not_served_is_dead_only_on_its_own_nonce() {
+        let nonce = crate::abi::IMtxIds::mtxNonceCall::SELECTOR;
+        for (view_err, want) in [(Some((nonce, "empty")), "consumed"), (None, "dead")] {
+            let e = Evm {
+                mtx_nonce: Some(0),
+                view_err,
+                ..Default::default()
+            };
+            let mut j = transfer(1, now() + 600);
+            j["token"] = json!(format!("{:#x}", Address::repeat_byte(0x4e)));
+            let (r, rpc) = outcomes(e, vec![j], |_| {}).await;
+            assert_eq!(states_of(&r), [want], "{r:?}");
+            assert!(r[0].1.contains("TOKEN_NOT_SERVED"), "{r:?}");
+            assert_eq!(r[0].1.starts_with("unknown: "), want == "consumed", "{r:?}");
+            assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }
 
