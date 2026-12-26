@@ -3,8 +3,8 @@
 //! call, each taxed debit opened with the key that made it. A holder restored from its seed lists its payments with it; nothing
 //! of it is kept, and it names no operation.
 //!
-//! Every word is read at one final block, as storage words and code, and chosen by public words; a key is used after the last
-//! request, whatever then opens or does not (ARCH-POS-0013). The token's own words say which of the holder's keys that is: the
+//! Every word is read at one final block, as storage words and code (but `holderOf`, an address: `words::held_at`),
+//! and chosen by public words; a key is used after the last request, whatever then opens or does not (ARCH-POS-0013). The token's own words say which of the holder's keys that is: the
 //! registry's, or the scoped handle of a token with the sealed opening; never a blob. A token with its own key and no opening is
 //! refused before a word of the holder is asked: its key exists only once the holder accepts what the token's verifier can learn
 //! of it, and no call of this SDK takes that acceptance yet. UNAUDITED.
@@ -60,7 +60,10 @@ pub struct PqzTaxSentAmounts {
     pub hidden_fee: String,
 }
 
-/// One taxed payment the holder made, as its record and its key say.
+/// One taxed payment the holder made, as its record and its key say. The holder's key vouches for `send_counter` and
+/// `balance_left` alone. The parties, `tax_class`, `pay_id` and `amounts` are as good as the nodes that answered: the memo has no
+/// tag of its own, so a node that lies can show others. Where they decide something, read by the agreement of nodes (the chain
+/// profile's majority option).
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -654,6 +657,16 @@ mod tests {
             "/../../smartcontracts/evm/test/v2/layout/namespaces.json"
         );
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+        // and the slot a recipient's payment KEM key is read at is the registry's
+        let store = &v["uaStore"];
+        let kem = store["labels"].as_array().unwrap();
+        let of = |n: &serde_json::Value| n == "payKem[U][1][7].length";
+        let i = kem.iter().position(of).unwrap();
+        assert_eq!(
+            store["slots"][i],
+            crate::confidential::words::PAYMENT_KEM_SLOT
+        );
+        assert_eq!(store["root"], format!("0x{}", "0".repeat(64)));
         let ns = &v["pqz"];
         let labels = ns["labels"].as_array().unwrap();
         let at = |k: &str| {

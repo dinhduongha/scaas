@@ -1084,45 +1084,109 @@ async fn taxpay_prepare_writes_nothing_of_the_chain() {
 }
 
 /// OPL-0010, 2 and 4: one landed, and of a second one the person confirmed another call spent the nonce: the payment was paid, so a
-/// further one takes the same confirmation, from the rows or from what the pruning left of them.
+/// further one takes the same confirmation, from the rows or from what the pruning left of them. Where the spent nonce is not the
+/// landed one's, on its lane, the second may have been paid too: it is named beside the first, and so is what a stub speaks for; a
+/// confirmation of all but the last of them opens nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_landing_outlives_a_spent_nonce() {
     let w = one_node().await;
     sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
     let row = stored(&w).await["ops"][0].clone();
-    for left in ["landed first", "landed last", "pruned"] {
+    let name = row["payment"].as_str().unwrap();
+    let of = |op: &str, state: &str| {
+        let mut r = row.clone();
+        (r["op"], r["state"]) = (json!(op), json!(state));
+        r
+    };
+    let but = |field: &str, v: &str| {
+        let mut r = of("2", "consumed");
+        assert_ne!(r[field], v);
+        r[field] = json!(v);
+        r
+    };
+    let landed = || of("1", "landed");
+    let account = hx(&[0x77; 32]);
+    let mut wrong = vec![];
+    for (what, ops, stub, named) in [
+        (
+            "first",
+            json!([landed(), of("2", "consumed")]),
+            None,
+            vec!["1"],
+        ),
+        (
+            "last",
+            json!([of("2", "consumed"), landed()]),
+            None,
+            vec!["1"],
+        ),
+        ("pruned", json!([]), Some("l"), vec![name]),
+        (
+            "its own nonce",
+            json!([but("nonce", "1"), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        // the same number on another account's lane is another nonce
+        (
+            "another account",
+            json!([but("from", &account), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        (
+            "another batch",
+            json!([but("batch", "1"), landed()]),
+            None,
+            vec!["1", "2"],
+        ),
+        (
+            "the landed one pruned",
+            json!([but("nonce", "1")]),
+            Some("l"),
+            vec![name, "2"],
+        ),
+        (
+            "two landed, one pruned",
+            json!([landed()]),
+            Some("l"),
+            vec!["1", name],
+        ),
+        (
+            "the spent one pruned",
+            json!([landed()]),
+            Some("c"),
+            vec!["1", name],
+        ),
+        (
+            "an expired one pruned",
+            json!([landed()]),
+            Some("e"),
+            vec!["1"],
+        ),
+    ] {
         edit(&w, |v| {
-            let of = |op: &str, state: &str| {
-                let mut r = row.clone();
-                (r["op"], r["state"]) = (json!(op), json!(state));
-                r
-            };
-            let name = row["payment"].as_str().unwrap();
-            v["payments"] = json!({});
-            v["ops"] = match left {
-                "landed first" => json!([of("1", "landed"), of("2", "consumed")]),
-                "landed last" => json!([of("1", "consumed"), of("2", "landed")]),
-                _ => json!([]),
-            };
-            if left == "pruned" {
-                v["payments"] = json!({ name: "l" });
-            }
+            v["ops"] = ops.clone();
+            v["payments"] = stub.map_or(json!({}), |s| json!({ name: s }));
         })
         .await;
-        // the one that landed is named, or what is left of the payment
-        let named = match left {
-            "landed first" => "1",
-            "landed last" => "2",
-            _ => row["payment"].as_str().unwrap(),
-        };
         let mut r = again(&w);
-        assert_eq!(paid_by(&w, &r).await, [named], "{left}");
-        r.paid_confirmed = vec![named.into()];
+        let (_, all_but_one) = named.split_last().unwrap();
+        r.paid_confirmed = all_but_one.iter().map(|n| (*n).to_owned()).collect();
+        let v = w.s.confidential().pqz_tax_fit(r.clone()).await.unwrap();
+        if v.paid != named {
+            wrong.push(format!("{what}: {:?}", v.paid));
+            continue;
+        }
+        assert_eq!(paid_by(&w, &r).await, named, "{what}");
+        r.paid_confirmed = named.iter().map(|n| (*n).to_owned()).collect();
         let v = w.s.confidential().pqz_tax_fit(r).await.unwrap();
-        assert!(v.paid.is_empty(), "{left}");
+        assert!(v.paid.is_empty(), "{what}");
         let said = v.warnings.iter().find(|f| f.name == "warning.paid");
-        assert!(said.unwrap().value.ends_with(&format!(": {named}")));
+        let said = &said.unwrap().value;
+        assert!(said.ends_with(&format!(": {}", named.join(", "))), "{said}");
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// OPL-0010, 4: a nonce spent with no landing in sight does not say that the payment was not made: no second one under its id,
@@ -1314,7 +1378,17 @@ async fn another_token_or_chain(chain: &str) {
             (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state))
         })
         .await;
-        assert_eq!(code(fit(other()).await), want, "{state}");
+        // a review names what was paid where the prepare refuses
+        let v = fit(other()).await;
+        let named = v.as_ref().map_or(vec![], |v| v.paid.clone());
+        let got = match named.is_empty() {
+            true => code(v),
+            false => {
+                assert_eq!(named, std::slice::from_ref(&op), "{state}");
+                code(build(&w, other()).await)
+            }
+        };
+        assert_eq!(got, want, "{state}");
     }
 }
 

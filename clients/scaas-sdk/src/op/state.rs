@@ -203,7 +203,7 @@ impl Row {
 
     /// Whether `self` and `o` are on one lane and nonce (OPL-0005): what the nonce view is read with, the chain, the contract,
     /// `from`, `batch` and, where the view takes one, `target`. A row without a lane is on none.
-    fn same_nonce(&self, o: &Row) -> bool {
+    pub(crate) fn same_nonce(&self, o: &Row) -> bool {
         !self.from.is_empty()
             && self.chain == o.chain
             && self.contract.eq_ignore_ascii_case(&o.contract)
@@ -230,9 +230,9 @@ impl Row {
         *held = nonce.max(*held);
     }
 
-    /// Whether no transaction of an own account may land any more. `read`: the block a decisive read of those accounts' nonces was
-    /// at, with them; `at`: the block the row's own state was read at, no earlier, or a transaction that landed between the two
-    /// would look settled beside a row that looks live.
+    /// Whether no transaction of an own account may land any more, and none is still to be sent. `read`: the block a decisive read of
+    /// those accounts' nonces was at, with them; `at`: the block the row's own state was read at, no earlier, or a transaction that
+    /// landed between the two would look settled beside a row that looks live.
     #[cfg(feature = "zether-anon")]
     pub(crate) fn own_sends_over(&self, read: Option<&Nonces>, at: Option<u64>) -> bool {
         let Some(tried) = &self.tried else {
@@ -243,6 +243,22 @@ impl Row {
             let over = |(who, n): (&String, &u64)| now.get(who).is_some_and(|c| c > n);
             at.is_some_and(|at| at >= *block) && tried.iter().all(over)
         };
+        let out = |(who, n): (&String, &u64)| {
+            let own = self
+                .payer
+                .as_ref()
+                .is_some_and(|p| p.eq_ignore_ascii_case(who));
+            own && self.tx_nonce.is_some_and(|t| *n >= t)
+        };
+        // the transaction it carries may not be out yet: the send under way or `resume` sends it, or the store an import came from
+        // does. With no record only a refused simulation says that none is to come
+        let to_come = match tried.is_empty() {
+            true => self.detail != "SimRefused",
+            false => self.detail == "Signed" && !tried.iter().any(out),
+        };
+        if self.path == "self" && to_come {
+            return false;
+        }
         tried.is_empty() || read.is_some_and(past)
     }
 
@@ -299,8 +315,8 @@ struct State {
     references: References,
 }
 
-/// By a taxed payment's name, the names of the references it was made under, once the rows that said so are pruned: two attempts on
-/// one spent nonce have one each.
+/// By a taxed payment's name, the names of the references it was made under, once the rows that said so are pruned: one of
+/// each attempt that landed or whose nonce was spent.
 pub(crate) type References = std::collections::BTreeMap<String, std::collections::BTreeSet<String>>;
 
 /// How a pruned operation of a taxed payment ended; of several the last of these.
@@ -340,17 +356,11 @@ impl State {
             let Some(end) = r.end() else {
                 return true;
             };
-            let was = payments.get(name).copied();
-            if was < Some(end) {
-                // the reference of an attempt that another one of the payment overtook was not paid by it
-                references.remove(name);
+            if payments.get(name) < Some(&end) {
                 payments.insert(name.clone(), end);
             }
-            if let Some(r) = r
-                .reference
-                .as_ref()
-                .filter(|_| was <= Some(end) && end != End::Expired)
-            {
+            // of each that landed or may have: one on another nonce says nothing of it
+            if let Some(r) = r.reference.as_ref().filter(|_| end != End::Expired) {
                 let held = references.entry(name.clone()).or_default();
                 held.insert(r.clone());
             }
@@ -404,6 +414,7 @@ fn words_only(v: &mut Value) {
 pub(crate) struct Past {
     ops: Vec<(String, Option<End>)>,
     ended: Option<End>,
+    stub: Option<End>,
 }
 
 impl Past {
@@ -412,7 +423,14 @@ impl Past {
         Past {
             ops: ours.clone().map(|r| (r.op.clone(), r.end())).collect(),
             ended: ours.filter_map(Row::end).chain(stub).max(),
+            stub,
         }
+    }
+
+    /// Whether an operation of it is pruned that landed or whose nonce was spent: the payment's own name is all that is left.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn pruned(&self) -> bool {
+        self.stub > Some(End::Expired)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -1002,12 +1020,12 @@ mod tests {
             ("expired", Some("r0"), &[][..]),
             ("consumed", Some("r1"), &["r1"][..]),
             ("consumed", Some("r2"), &["r1", "r2"][..]),
-            // it landed under another one, whatever was tried beside it
-            ("landed", Some("r3"), &["r3"][..]),
-            ("consumed", Some("r4"), &["r3"][..]),
-            ("expired", Some("r5"), &["r3"][..]),
+            // one that landed says nothing of another nonce, spent before it or after
+            ("landed", Some("r3"), &["r1", "r2", "r3"][..]),
+            ("consumed", Some("r4"), &["r1", "r2", "r3", "r4"][..]),
+            ("expired", Some("r5"), &["r1", "r2", "r3", "r4"][..]),
             // a row of a build that wrote none
-            ("landed", None, &["r3"][..]),
+            ("landed", None, &["r1", "r2", "r3", "r4"][..]),
         ] {
             let mut r = base.clone();
             (r.state, r.ended_at) = (end.into(), Some(1));
@@ -1028,7 +1046,8 @@ mod tests {
             told(&[], "q", Some("r3")),
             [("p".into(), "p".into())].into()
         );
-        for (name, reference) in [("p", Some("r3")), ("q", Some("r1")), ("q", None)] {
+        assert_eq!(told(&[], "q", Some("r2")).len(), 1, "a spent nonce's");
+        for (name, reference) in [("p", Some("r3")), ("q", Some("r0")), ("q", None)] {
             assert!(
                 told(&[], name, reference).is_empty(),
                 "{name}, {reference:?}"

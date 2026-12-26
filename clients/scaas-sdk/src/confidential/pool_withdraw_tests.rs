@@ -832,6 +832,8 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let cut = tokio::spawn(async move { op.resend(of, q).await });
     row(&id, "Signed").await;
     cut.abort();
+    c.lock().unwrap().stall = false;
+    assert_eq!(next(&id).await, "NoFreeRelayer", "it may still be sent");
 }
 
 /// ZAP-0060, review row S-13: an entry two own accounts sent holds its relayer while the first one's transaction may land, whatever
@@ -889,6 +891,14 @@ async fn pool_relayer_held_by_first_account() {
     assert_eq!(next(&id).await, "NoFreeRelayer", "its later one stands");
     set(&a0, Some(n0 + 2));
     assert_eq!(next(&id).await, "Ok", "its later one is past");
+    // signed again at a further nonce and not out yet: what is past says nothing of it, and the send still to come holds
+    let mut signed = held.clone();
+    (signed.state, signed.detail) = ("signed".into(), "Signed".into());
+    signed.tx_nonce = Some(n0 + 2);
+    state::force(s.sdk(), &signed).await.unwrap();
+    assert_eq!(next(&id).await, "NoFreeRelayer", "still to be sent");
+    state::force(s.sdk(), &held).await.unwrap();
+    assert_eq!(next(&id).await, "Ok", "control: as it was");
     let other = format!("0x{}", "77".repeat(20));
     held.tried = Some([(a0.clone(), n0), (other.clone(), 7)].into());
     assert!(state::put(s.sdk(), &held).await.unwrap());
@@ -911,6 +921,11 @@ async fn pool_relayer_held_by_first_account() {
     assert_eq!(r.tried, Some(Default::default()), "nothing went out");
     assert_eq!(c.lock().unwrap().sent.len(), sent);
     assert_eq!(next(&id).await, "Ok", "refused");
+    // exported before its first send: the device it came from may send it yet
+    let mut brought = r.clone();
+    (brought.state, brought.detail) = ("imported".into(), "Signed".into());
+    state::force(s.sdk(), &brought).await.unwrap();
+    assert_eq!(next(&id).await, "NoFreeRelayer", "imported, never sent");
     r.tried = None;
     state::force(s.sdk(), &r).await.unwrap();
     assert_eq!(next(&id).await, "NoFreeRelayer", "an older build's row");

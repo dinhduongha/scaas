@@ -154,8 +154,8 @@ pub(crate) async fn bytes_at(
 }
 
 #[cfg(any(feature = "zether", feature = "pqz"))]
-/// The registry's `_payKemPtrs[ua][family][version]`: the pieces of a payment KEM record (`UAStore.Layout`).
-const PAYMENT_KEM_SLOT: u64 = 27;
+/// The registry's `payKem[ua][family][version]`: the pieces of a payment KEM record (`UAStore.Layout`).
+pub(crate) const PAYMENT_KEM_SLOT: u64 = 27;
 
 #[cfg(any(feature = "zether", feature = "pqz"))]
 /// `ua`'s payment KEM key of `family` and `version` out of its holder's storage, as published; `None`: none there. Whether it is

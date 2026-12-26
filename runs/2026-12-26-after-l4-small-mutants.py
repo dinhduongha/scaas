@@ -3,6 +3,7 @@
 every own account that sent it), SENT (PTX-0045, ZTX-0033: a holder's own taxed payments listed by its send counter),
 REFNAME (OPL-0010, 8: a paid reference outlives its row by its keyed name), LOOKS (OPL-0010, 2: a landing between two looks),
 CLEARED (CLI-SDK-0002: a plaintext is written to buffers that are cleared), KEYFILE (PTX-0043: a file's keys are checked here),
+SPENT (OPL-0010, 2 and 4: a spent nonce beside a landing is named), VAULT (a batch of an import is a call the SDK takes),
 KEPT (OPL-0010, 3 and 4: what makes a prepare stale, and what bounds the kept records), L1FEE (what
 an endpoint is shown before the row is written), POOLTAX (PPX-0014, PPX-0042, PPX-0043: the refusals and layouts of the
 pool's taxed payment that had no test), TRACE (OPL-0007: what is asked tells no outcome), PROOF (the length of a `proof` argument
@@ -121,7 +122,7 @@ TASKS["AL2"] = [
     ),
     (
         "a-pruned-spent-nonce-warns-of-nothing",
-        [(STATE, "&& end != End::Expired)", "&& end == End::Landed)")],
+        [(STATE, "filter(|_| end != End::Expired)", "filter(|_| end == End::Landed)")],
         WARNS,
         "consumed",
     ),
@@ -139,18 +140,23 @@ PRUNED = sdk("--test confidential_tax", "tax_warns_paid_pay_id_after_the_prune")
 ZREAD = "clients/scaas-sdk/src/confidential/zether_tax_read.rs"
 PREAD = "clients/scaas-sdk/src/confidential/tax_read.rs"
 _OF = '[&b"reference/"[..], chain_uid, token, pay_id].concat()'
-_KEEPS = "filter(|_| was <= Some(end) && end != End::Expired)"
+_KEEPS = "filter(|_| end != End::Expired)"
+_ENDS = "                payments.insert(name.clone(), end);\n"
 
 TASKS["REFNAME"] = [
     ("the-prune-drops-the-name", [(STATE, _KEEPS, "filter(|_| false)")], PRUNED, "PayIdPaid"),
     (
         "one-that-spent-nothing-warns",
-        [(STATE, _KEEPS, "filter(|_| was <= Some(end))")],
+        [(STATE, _KEEPS, "filter(|_| true)")],
         PRUNED,
         "expired",
     ),
-    ("a-lesser-end-adds-its-name", [(STATE, _KEEPS, "filter(|_| end != End::Expired)")], STUB, "consumed"),
-    ("an-overtaken-attempts-name-stays", [(STATE, "                references.remove(name);\n", "")], STUB, "landed"),
+    (
+        "a-landing-drops-a-spent-ones-name",
+        [(STATE, _ENDS, "                references.remove(name);\n" + _ENDS)],
+        STUB,
+        "landed",
+    ),
     (
         "the-stubs-name-alone",
         [(STATE, "                held.insert(r.clone());", "                *held = [r.clone()].into();")],
@@ -450,6 +456,7 @@ TASKS["TRACE"] = [
     ),
 ]
 
+_TO_COME = 'true => self.detail != "SimRefused"'
 TASKS["S13"] = [
     (
         "the-last-own-account-alone",
@@ -558,6 +565,47 @@ TASKS["S13"] = [
         SELF,
         "its gateway holds it",
     ),
+    ("a-send-still-to-come-is-over", [(STATE, _TO_COME, "true => false")], SELF, "it may still be sent"),
+    ("a-refused-simulation-holds", [(STATE, _TO_COME, "true => true")], SELF, "refused before it was sent"),
+    (
+        "an-imported-row-is-over",
+        [(STATE, _TO_COME, _TO_COME + ' && self.state != "imported"')],
+        HELD,
+        "imported, never sent",
+    ),
+    (
+        "an-earlier-nonce-says-this-one-is-out",
+        [(STATE, "own && self.tx_nonce.is_some_and(|t| *n >= t)", "own && (self.tx_nonce.is_some() || *n > 0)")],
+        HELD,
+        "still to be sent",
+    ),
+]
+
+LANDED = sdk("--test confidential_tax", "taxpay_landing_outlives_a_spent_nonce")
+_SPENT = "over && !landed.iter().any(|l| l.same_nonce(x))"
+TASKS["SPENT"] = [
+    ("a-spent-one-is-not-named", [(PTAX, _SPENT, _SPENT + " && false")], LANDED, "its own nonce"),
+    ("nonces-compared-by-number", [(PTAX, "l.same_nonce(x)", "l.nonce == x.nonce")], LANDED, "another account"),
+    ("one-on-the-landed-ones-nonce-is-named", [(PTAX, _SPENT, "over")], LANDED, "first"),
+    (
+        "a-stub-beside-a-row-is-not-named",
+        [(PTAX, "all.pruned() || paid.is_empty()", "paid.is_empty()")],
+        LANDED,
+        "two landed, one pruned",
+    ),
+]
+
+VAULT = "clients/pqvault-core/src/vault.rs"
+TASKS["VAULT"] = [
+    (
+        "a-batch-as-long-as-any-typed-data",
+        [(VAULT, "const TYPED_MAX: usize = 64 * 1024;", "const TYPED_MAX: usize = 1_310_720;")],
+        (
+            "cd clients/pqvault-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline "
+            "--test devices -- --exact every_batch_is_a_call_the_sdk_takes"
+        ),
+        "Argument",
+    )
 ]
 
 ZSENT = "clients/scaas-sdk/src/confidential/zether_tax_sent.rs"

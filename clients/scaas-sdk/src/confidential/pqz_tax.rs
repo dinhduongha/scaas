@@ -143,8 +143,9 @@ pub struct PqzTaxReview {
     /// `warning.paid`, what was handed back of `paid`
     pub warnings: Vec<ReviewField>,
     /// the operations by which this payment, or another under its reference, was paid or may be, where one of them was not handed
-    /// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. A payment of which no
-    /// operation is left is here by its own name
+    /// back in `paid_confirmed`: the prepare is `PayIdPaid` until all are, and `fit` says nothing yet. Beside a landed one, each
+    /// operation of this payment whose own nonce another call spent is here too. What was pruned of a payment is here by the
+    /// payment's own name
     pub paid: Vec<String>,
 }
 
@@ -455,17 +456,22 @@ async fn before_proof(
     let all = past.with(looks.iter().map(|(x, now, _)| (*x, now))).0;
     let mut paid: Vec<String> = vec![];
     if all.landed() {
-        let seen = |x: &state::Row| {
-            let now = looks.iter().find(|(y, ..)| y.op == x.op);
-            now.is_some_and(|(_, now, _)| matches!(now, OpState::Landed { .. }))
+        let seen = |x: &state::Row| looks.iter().find(|(y, ..)| y.op == x.op).map(|l| &l.1);
+        let own = || rows.iter().filter(|x| x.pays(&slot.name));
+        let landed = |x: &&state::Row| {
+            x.state == "landed" || matches!(seen(x), Some(OpState::Landed { .. }))
         };
-        let own = rows.iter().filter(|x| x.pays(&slot.name));
-        let own = own.filter(|x| x.state == "landed" || seen(x));
-        paid.extend(own.map(|x| x.op.clone()));
-        if paid.is_empty() {
-            // pruned: no operation of it is left
+        let landed: Vec<_> = own().filter(landed).collect();
+        paid.extend(landed.iter().map(|x| x.op.clone()));
+        if all.pruned() || paid.is_empty() {
             paid.push(slot.name.clone());
         }
+        // a nonce spent that is no landed one's: nobody can say that this one was not paid too
+        let spent = |x: &&state::Row| {
+            let over = x.state == "consumed" || matches!(seen(x), Some(OpState::Consumed { .. }));
+            over && !landed.iter().any(|l| l.same_nonce(x))
+        };
+        paid.extend(own().filter(spent).map(|x| x.op.clone()));
         told_of(&paid, &r.paid_confirmed)?;
     }
     // its nonce is spent and no landing of it was seen: nobody can say that it was not paid

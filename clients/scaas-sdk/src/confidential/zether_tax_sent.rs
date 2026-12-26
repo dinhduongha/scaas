@@ -3,8 +3,8 @@
 //! a call, each taxed payment opened with the sender's key alone. A holder restored from its seed lists its payments with it;
 //! nothing of it is kept, and it names no operation.
 //!
-//! Every word is read at one final block, as storage words and code, and chosen by public words; the key is used after the
-//! last request, whatever then opens or does not (ARCH-POS-0013). UNAUDITED.
+//! Every word is read at one final block, as storage words and code (but `holderOf`, an address: `words::held_at`),
+//! and chosen by public words; the key is used after the last request, whatever then opens or does not (ARCH-POS-0013). UNAUDITED.
 use super::read::{field, ns};
 use super::words::{
     add, bytes_at, class_kind, code_within, map_slot, payment_kem_at, pointed, rec_slot, word,
