@@ -1,0 +1,17 @@
+# C2 mutants at commit 133f02c9c (name | outcome | test)
+cCpW-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+dW-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a1-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a5-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+V-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a2-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a6-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+Y-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+c-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a3-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+a4-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+cA-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+dA-may-be-O | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_identityPoint_eachFieldRefused\('
+one-cA-on-two-legs | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_auditorCopiesDistinct_eachAlone\('
+one-dA-on-two-legs | killed | forge test --match-path 'test/zether/pool/ZetherPoolTaxVerifier.t.sol' --match-test '^test_auditorCopiesDistinct_eachAlone\('
+15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded

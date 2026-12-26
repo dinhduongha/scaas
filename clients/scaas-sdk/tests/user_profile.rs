@@ -413,6 +413,8 @@ fn local(url: String) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -2705,6 +2707,7 @@ async fn export_carries_no_pending_row() {
         .import_preview(ImportSource::Path(target), sec(XPASS))
         .await
         .unwrap();
+    assert_eq!(review.warnings(), [scaas_sdk::OTHER_STORE]);
     let choices = ImportChoices {
         confirm: vec![],
         kdf: Some(TEST_KDF),

@@ -279,6 +279,21 @@ const GIVEN: &[(&str, &str, &str)] = &[
         "l.record_open(kind,scope,&iv,&ct)",
     ),
     (
+        "read.rs",
+        "pool_index_seal",
+        "store_seal::seal_index(&*l.record_key()?,&aad,plain)",
+    ),
+    (
+        "read.rs",
+        "pool_index_open",
+        "store_seal::open_index(&*l.record_key()?,&aad,s)",
+    ),
+    (
+        "read.rs",
+        "pool_store_name",
+        "l.with(|s|{letseed=s.first_chunk::<32>().ok_or(Error::Argument)?;store_seal::store_name(seed,STORE_NAME,&chain_uid,&token,of)})",
+    ),
+    (
         "recover.rs",
         "pool_recover",
         "l.recover_in(p,&c)",

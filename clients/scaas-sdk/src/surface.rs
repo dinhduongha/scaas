@@ -23,13 +23,11 @@ pub const EXCLUDED: &[(&str, &str)] = &[
 ];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
-/// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
-/// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
-/// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). Zether's
-/// taxed payment (ZTX-0020) waits for the SDK part of its round; so do the router's role-holder level (CTR-GOV-0038; plan
-/// 2026-12-24-role-holder-level, RH5), its seven ops of the auditor list and the listed auditor's consent (ABS-0003 to ABS-0006; plan
-/// 2026-12-24-auditor-by-sender).
+/// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
+/// (PQP-0020: its two calls are built, their typed row is not) wait for the PQZ anonymity design's layer L4 (PLANNED); the
+/// router's role-holder level (CTR-GOV-0038) for its plan (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to
+/// ABS-0006) six ops and the Zether consent are calls of [`crate::admin`], their command and binding rows PLANNED;
+/// `UAEnrolAuditorUA` and the PQZ consent wait for the PQZ pool's L4.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "pqz"),
@@ -44,12 +42,6 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
-    ("UAZetherPayWithTax", "zether"),
-    ("UAZetherPoolExclude", "gov_router"),
-    ("ZetherPoolDepositPublic", "zether"),
-    ("ZetherPoolDepositHidden", "zether"),
-    ("ZetherPoolRagequit", "zether"),
-    ("ZetherPoolAspRoot", "zether"),
 ];
 
 /// Every typed entry point.
@@ -280,6 +272,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "confidential",
         feature: "zether",
         pairs: &[("UAZetherTransferCompact", "zether")],
+    },
+    EntryPoint {
+        function: "prepare_zether_tax_payment",
+        module: "confidential",
+        feature: "zether",
+        pairs: &[("UAZetherPayWithTax", "zether")],
     },
     EntryPoint {
         function: "prepare_zether_unshield",
@@ -845,5 +843,35 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "admin",
         pairs: &[("AuditorConsent", "pqz")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_public",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositPublic", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_hidden",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositHidden", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_ragequit",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolRagequit", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_set_asp_root",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolAspRoot", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_exclude",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("UAZetherPoolExclude", "gov_router")],
     },
 ];

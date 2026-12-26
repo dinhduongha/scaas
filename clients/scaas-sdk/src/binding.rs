@@ -33,8 +33,10 @@ use crate::dex::*;
 #[cfg(feature = "evm")]
 use crate::op::*;
 use crate::platform::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use crate::tax::invoice::*;
 #[cfg(feature = "pqz")]
-use crate::tax::{fit::*, invoice::*, seller::*};
+use crate::tax::seller::*;
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;
@@ -616,6 +618,10 @@ impl Op {
     pub fn bls_multi_pop_part_ok(&self, key_data: String, part: BlsMultiPart) -> bool {
         self.m.bls_multi_pop_part_ok(&key_data, &part)
     }
+    /// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+    pub fn end_preview(&self) {
+        self.m.end_preview();
+    }
 }
 
 #[cfg(feature = "admin")]
@@ -691,6 +697,28 @@ impl PreparedOrder {
     #[uniffi::method(name = "signer")]
     pub fn binding_signer(&self) -> KeyRef {
         self.signer()
+    }
+}
+
+#[cfg(all(feature = "account", feature = "evm"))]
+#[uniffi::export]
+impl UnsignedRegistration {
+    #[uniffi::method(name = "chain")]
+    pub fn binding_chain(&self) -> String {
+        self.chain()
+    }
+    #[uniffi::method(name = "ua")]
+    pub fn binding_ua(&self) -> String {
+        self.ua()
+    }
+    #[uniffi::method(name = "writes")]
+    pub fn binding_writes(&self) -> Vec<UnsignedWrite> {
+        self.writes()
+    }
+    /// The payment KEM families (1, 2) asked for that the registry does not list.
+    #[uniffi::method(name = "families_left_out")]
+    pub fn binding_families_left_out(&self) -> Vec<u8> {
+        self.families_left_out()
     }
 }
 

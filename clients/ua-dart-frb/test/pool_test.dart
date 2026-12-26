@@ -559,7 +559,7 @@ void main() {
       if (d == 0 || (d & ~15) != 0) fail_('doors ${canon(c)}');
     }
     eq([for (final c in list) c['name']], names, 'the list');
-    eq(names.length, 53, 'count');
+    eq(names.length, 54, 'count');
     done();
   });
 
@@ -1099,12 +1099,10 @@ void main() {
       Map asked;
       if (r['role'] == 1) {
         asked = {
-          'deposit': {'digest': r['asked'], 'payee': r['payee']},
+          'deposit': merge(r['record'], {'payee': r['payee']}),
         };
       } else if (r['role'] == 2) {
-        asked = {
-          'kemRecord': {'digest': r['asked']},
-        };
+        asked = {'kemRecord': r['record']};
       } else {
         Object? req;
         for (final q in (sc['requests'] as Map).values) {
@@ -1438,7 +1436,7 @@ void main() {
         sets++;
       }
     }
-    eq([(st['histories'] as List).length, sets, handles, notes], [17, 28, 118, 1061], 'counts');
+    eq([(st['histories'] as List).length, sets, handles, notes], [19, 30, 126, 1061], 'counts');
     done();
   });
 
@@ -1648,12 +1646,12 @@ void main() {
         'kemPkHash': hash,
         'zeroLimit': hash == zeros(32),
       };
-      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', {
-        'record': r,
-        'registered': hx(pk.kemPkHash()),
-        'shown': shown,
-      }, h);
+      final body = {'record': r, 'registered': hx(pk.kemPkHash()), 'shown': shown, 'count': 1};
+      final (st5, q) = await spendCmd(s, 'poolSignPaymentRequest', body, h);
       eq(st5, '', 'request $hash');
+      // another count than the record's `seq` signs nothing
+      final (st5b, _) = await spendCmd(s, 'poolSignPaymentRequest', merge(body, {'count': 2}), h);
+      eq(st5b, 'UAArgument', 'another count $hash');
       verifies(
         'paymentRequest $hash',
         dart_ua.paymentKemPurpose,

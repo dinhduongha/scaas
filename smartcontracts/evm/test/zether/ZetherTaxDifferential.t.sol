@@ -98,7 +98,8 @@ contract ZetherTaxDifferentialTest is Test {
     }
 
     /// One row, both verdicts accepted, then each change: every point of the statement and of the proof's Σ part replaced
-    /// by another valid point, every Σ response and every range proof scalar plus 1 mod r, every header and block word and
+    /// and of every range proof (`A S T1 T2`, each `L R`) replaced by another valid point, every Σ response and every range
+    /// proof scalar plus 1 mod r, every header and block word and
     /// the class plus 1, the length one word longer and shorter.
     function _differential(string memory id) internal {
         (bytes memory st, bytes memory pr) = _row(id);
@@ -123,7 +124,7 @@ contract ZetherTaxDifferentialTest is Test {
             _setWord(q, at, addmod(z, 1, R));
             _same(st, q, "a response");
         }
-        // every range proof's five scalars and its A, from the end of the Σ scalars
+        // every range proof's five scalars and its points, from the end of the Σ scalars
         uint256 off = sigma + (4 + 3 * m) * 32;
         while (off < pr.length) {
             uint256 len = _rangeLen(pr, off, m);
@@ -133,9 +134,11 @@ contract ZetherTaxDifferentialTest is Test {
                 _setWord(q, at, addmod(uint256(bytes32(_word(q, at))), 1, R));
                 _same(st, q, "a range proof scalar");
             }
-            bytes memory qa = _copy(pr);
-            _put(qa, off, other);
-            _same(st, qa, "a range proof's A");
+            for (uint256 at = off; at < off + len - 160; at += P) {
+                bytes memory q = _copy(pr);
+                _put(q, at, other);
+                _same(st, q, "a range proof's point");
+            }
             off += len;
         }
         for (uint256 w; w < 29; ++w) {

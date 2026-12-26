@@ -25,6 +25,19 @@ public class ZetherTransferMulti {
      * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
      */
     private ZetherAuditorChoice auditor;
+    /**
+     * whose auditor the payment names ([`ZetherAuditorOf`]; `None`: the sender's)
+     */
+    private ZetherAuditorOf auditorOf;
+    /**
+     * the check flag the sender signs (ABS-0015): 0 none, 1 the auditor is the sender's, 2 every recipient's
+     */
+    private byte auditorCheck;
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+     * one of its attempts landed, `PaymentNonceSpent` where another operation took it
+     */
+    private java.lang.String rebuilds;
 
     public ZetherTransferMulti(
         java.lang.String seed, 
@@ -40,7 +53,10 @@ public class ZetherTransferMulti {
         Envelope envelope, 
         java.lang.Integer tableBits, 
         java.lang.Integer boundBits, 
-        ZetherAuditorChoice auditor
+        ZetherAuditorChoice auditor, 
+        ZetherAuditorOf auditorOf, 
+        byte auditorCheck, 
+        java.lang.String rebuilds
     ) {
         
         this.seed = seed;
@@ -70,6 +86,12 @@ public class ZetherTransferMulti {
         this.boundBits = boundBits;
         
         this.auditor = auditor;
+        
+        this.auditorOf = auditorOf;
+        
+        this.auditorCheck = auditorCheck;
+        
+        this.rebuilds = rebuilds;
     }
     
     public java.lang.String seed() {
@@ -127,6 +149,18 @@ public class ZetherTransferMulti {
     public ZetherAuditorChoice auditor() {
         return this.auditor;
     }
+    
+    public ZetherAuditorOf auditorOf() {
+        return this.auditorOf;
+    }
+    
+    public byte auditorCheck() {
+        return this.auditorCheck;
+    }
+    
+    public java.lang.String rebuilds() {
+        return this.rebuilds;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -169,6 +203,15 @@ public class ZetherTransferMulti {
     public void setAuditor(ZetherAuditorChoice auditor) {
         this.auditor = auditor;
     }
+    public void setAuditorOf(ZetherAuditorOf auditorOf) {
+        this.auditorOf = auditorOf;
+    }
+    public void setAuditorCheck(byte auditorCheck) {
+        this.auditorCheck = auditorCheck;
+    }
+    public void setRebuilds(java.lang.String rebuilds) {
+        this.rebuilds = rebuilds;
+    }
 
     
 
@@ -204,7 +247,13 @@ public class ZetherTransferMulti {
               
               java.util.Objects.equals(boundBits, t.boundBits) && 
               
-              java.util.Objects.equals(auditor, t.auditor)
+              java.util.Objects.equals(auditor, t.auditor) && 
+              
+              java.util.Objects.equals(auditorOf, t.auditorOf) && 
+              
+              auditorCheck == t.auditorCheck && 
+              
+              java.util.Objects.equals(rebuilds, t.rebuilds)
               
             );
         };
@@ -227,6 +276,9 @@ public class ZetherTransferMulti {
         result = 31 * result + java.util.Objects.hashCode(tableBits);
         result = 31 * result + java.util.Objects.hashCode(boundBits);
         result = 31 * result + java.util.Objects.hashCode(auditor);
+        result = 31 * result + java.util.Objects.hashCode(auditorOf);
+        result = 31 * result + java.lang.Byte.hashCode(auditorCheck);
+        result = 31 * result + java.util.Objects.hashCode(rebuilds);
         return result;
     }
 

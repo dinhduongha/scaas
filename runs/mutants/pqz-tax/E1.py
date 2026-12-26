@@ -3,6 +3,7 @@
 ../../2026-12-22-pqz-tax-mutants.py."""
 
 _READ = "clients/scaas-sdk/src/confidential/tax_read.rs"
+_SHARED = "clients/scaas-sdk/src/confidential/tax_shared.rs"
 _PAY = "clients/scaas-sdk/src/confidential/pqz_tax.rs"
 
 
@@ -17,7 +18,7 @@ def _pay(test):
 TASKS["E1"] = [
     (
         "one-discovered-node-serves",
-        [(_READ, ".read_at_block(block, Purpose::FeedsDecryption, f)", ".read_at_block(block, Purpose::Plain, f)")],
+        [(_SHARED, ".read_at_block(block, Purpose::FeedsDecryption, f)", ".read_at_block(block, Purpose::Plain, f)")],
         _read("tax_key_reads_discovered_node"),
         "tax_key_reads_discovered_node",
     ),
@@ -42,12 +43,7 @@ TASKS["E1"] = [
     (
         "one-payments-record-serves-another",
         [
-            (_PAY, "Record::load(sdk, &r.payment).await?", 'Record::load(sdk, "any").await?'),
-            (
-                _PAY,
-                "let k = Record::new(read, ask.clone());\n            k.keep(sdk, &r.payment).await?;",
-                'let k = Record::new(read, ask.clone());\n            k.keep(sdk, "any").await?;',
-            ),
+            (_PAY, "Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?", 'Slot::load(sdk, (&key.0, ua), "any", &payee).await?'),
         ],
         _read("tax_read_once_per_payment"),
         "tax_read_once_per_payment",

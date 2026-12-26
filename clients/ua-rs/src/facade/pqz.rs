@@ -58,8 +58,8 @@
 
 use super::pqz_pack::{unpack, ACC_WORDS, CTP, PKP, VP};
 use crate::wallet::{
-    aead_open, aead_seal, bounded, from_hex, hkdf_sha256, to_hex, Alg, Error, Handle, KeyId,
-    Result, SecretStore,
+    aead_open, aead_seal, bounded, from_hex, hkdf_sha256, store_seal, to_hex, Alg, Error, Handle,
+    KeyId, Result, SecretStore,
 };
 use base64ct::{Base64UrlUnpadded, Encoding};
 use hkdf::Hkdf;
@@ -105,6 +105,10 @@ pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
 mod tax_rebuild;
 pub(crate) mod token_key;
+pub use super::tax_read::{
+    HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
+    TaxPayment, TermsRead,
+};
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
@@ -119,12 +123,9 @@ pub use tax_blob::{
     BlobRefusal, FeeBlob, MainBlob, PoolTerms, ReferenceKeys, SentAt, SentTax, SharedFee,
     StoredEnvelope, TaxedBlob,
 };
-pub use tax_build::{
-    HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,
-};
+pub use tax_build::{PayEnvelope, ProvenTax, TaxShown};
 pub use tax_read::{
-    AuditorRead, BuildRead, KemLatest, KeyCache, KeyEntry, KeyRecord, PartyRead, PaymentKemRead,
-    PaymentKemRecord, Served, TaxError, TermsRead, TokenKeyClass,
+    AuditorRead, BuildRead, KeyCache, KeyEntry, KeyRecord, PartyRead, TaxError, TokenKeyClass,
 };
 pub use tax_rebuild::{
     FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,
@@ -158,6 +159,7 @@ pub const OUT_MAX: usize = 2 * pqz_ffi::MAX_INPUT + 4096;
 /// The set-description JSON's caps ([`PqzSet::from_json`]).
 pub const SET_MAX: usize = 1024;
 const CACHE_INFO: &[u8] = b"scaas-pqz-balance-cache-v1";
+const PAYMENT_TAG: &[u8] = b"scaas/pqz/v1/payment-tag";
 /// CTR-PQZ-0019's HKDF salt of a transfer's `seed_enc`.
 const ENC_SALT: &[u8] = b"SCAAS-PQZ-ENC-V2";
 
@@ -1669,8 +1671,10 @@ fn disc_words(
     Ok(words)
 }
 
-/// The typed request of a command.
-#[derive(Clone, Debug, PartialEq, Eq)]
+name_alone!(Req);
+
+/// The typed request of a command: its amounts are in no `Debug`.
+#[derive(Clone, PartialEq, Eq)]
 enum Req {
     Enc {
         pks: Vec<Vec<u8>>,
@@ -2217,7 +2221,7 @@ pub struct PqzCmd {
 }
 
 /// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
-/// 16's class), and the derived `Debug` of [`Req`] is reached through this one only.
+/// 16's class); so does [`Req`].
 impl core::fmt::Debug for PqzCmd {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("PqzCmd")
@@ -3666,6 +3670,19 @@ impl PqzKey {
             ))?),
             i,
         ))
+    }
+
+    /// A keyed tag of `data` by which this key's holder alone knows a payment of its own again ([`store_seal`]): to anyone else
+    /// it is random, and two tags of one payment show no tie.
+    pub fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48]> {
+        self.secret
+            .with(|s| store_seal::payment_tag(s, PAYMENT_TAG, data))?
+    }
+
+    /// Whether `tag` is this key's [`Self::payment_tag`] of `data`.
+    pub fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool> {
+        self.secret
+            .with(|s| store_seal::is_payment_tag(s, PAYMENT_TAG, tag, data))?
     }
 
     fn cache_key(seed32: &[u8]) -> Result<Zeroizing<[u8; 32]>> {

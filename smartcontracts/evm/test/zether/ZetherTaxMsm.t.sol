@@ -235,7 +235,9 @@ contract ZetherTaxMsmTest is Test {
 
     /// test_rangeEquationsAloneRefused_tax: each rule row's proof (the range proof of one line made over a value outside
     /// it) breaks the BP-1 of that one proof alone; μ of the last proof changed breaks its BP-2 alone (μ is absorbed after
-    /// BP-1's challenges and before nothing else of the proof). Each refused, its residual under its own power.
+    /// BP-1's challenges, before `bp.w` and the IPA's, which BP-2 alone reads; a proof after it would draw others). `a` is
+    /// absorbed by no range proof's transcript: changed at each position of the seven-proof layout, it breaks that proof's
+    /// BP-2 alone. Each refused, its residual under its own power.
     function test_rangeEquationsAloneRefused_tax() public view {
         string memory j = _j("tax_negative.json");
         uint256 n = _count(j, ".rule");
@@ -259,6 +261,22 @@ contract ZetherTaxMsmTest is Test {
             assertEq(broken[0], res.length - 1, string.concat(rows[i], ": the last BP-2"));
             assertFalse(tv.verifyTransferTax(st, pr), rows[i]);
         }
+        (bytes memory s7, bytes memory p7) = _row(rows[2]);
+        uint256 off = (6 + 5 * 3) * P + (4 + 3 * 3) * 32;
+        uint256 k;
+        for (; off < p7.length; ++k) {
+            off += (4 + 2 * _rounds(p7, off, s7)) * P + 160;
+            uint256 at = off - 64 + 31; // the low byte of `a`
+            p7[at] ^= 0x01;
+            uint256[] memory broken = _check(s7, p7);
+            string memory what = string.concat("BP-2 of proof ", vm.toString(k));
+            assertEq(broken.length, 1, string.concat(what, ": one equation"));
+            assertEq(broken[0], _sigmaCount(s7) + 2 * k + 1, what);
+            assertFalse(tv.verifyTransferTax(s7, p7), what);
+            p7[at] ^= 0x01;
+        }
+        assertEq(k, 7, "seven range proofs");
+        assertTrue(tv.verifyTransferTax(s7, p7), "the control");
     }
 
     function _sigmaCount(bytes memory st) internal pure returns (uint256) {

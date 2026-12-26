@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Whether a taxed payment fits the connected chain, decided before its proof is made (PTX-0041): the measured regular and state
-//! gas of this payment, not of its form alone, against the chain's own two limits. No gas figure is here: the figures are base
-//! rows of the chain's gas tables under entry `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the
-//! opening, the hidden fee and the auditor's copy; [`Part`] the additions), and the buyer's verify row. A chain without a form row
-//! has no answer yet (the entry is unmeasured) and refuses nothing; a form row without the row of a part the payment has is
-//! `GasUnquoted`. UNAUDITED.
+//! Whether a taxed payment fits the connected chain, decided before its proof is made (PTX-0041, ZTX-0030): the measured regular
+//! and state gas of this payment, not of its form alone, against the chain's own two limits ([`decide`]: one rule for every
+//! family). No gas figure is here. A PQZ payment's figures are base rows of the chain's gas tables under entry
+//! `mtxConfidentialPayWithTax`, one `kind` a part (`pqz.<S><F><A>` the form with the opening, the hidden fee and the auditor's
+//! copy; the additions of `chain::Tables::cost`), and the buyer's verify row; a Zether payment's are beside its forms
+//! (`confidential::zether_tax_fit`). A chain without a form row has no answer yet (the entry is unmeasured) and refuses nothing; a
+//! PQZ form row without the row of a part the payment has is `GasUnquoted`. UNAUDITED.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use crate::SdkError;
 
 /// Something that fits this chain where the payment asked for does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -33,11 +36,46 @@ pub struct TaxFit {
     pub fits: Vec<TaxFitOffer>,
 }
 
+/// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn within((regular, total): (u64, u64), cap: Option<u64>, block: u64) -> bool {
+    cap.is_none_or(|c| regular <= c) && total <= block
+}
+
+/// Refuses the payment `f` where its regular gas is above `cap` or its regular and state gas together above `block`
+/// (`TxExceedsChainLimit`), naming which of `without`, the changes of it that apply, fit; the payment itself is never changed.
+/// `cost`: a form's two figures, `None` where the chain has no row of it, which refuses nothing.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn decide<F>(
+    cost: impl Fn(&F) -> Result<Option<(u64, u64)>, SdkError>,
+    f: &F,
+    without: impl IntoIterator<Item = (bool, TaxFitOffer, F)>,
+    cap: Option<u64>,
+    block: u64,
+) -> Result<(), SdkError> {
+    let within = |c| within(c, cap, block);
+    let Some(over) = cost(f)?.filter(|c| !within(*c)) else {
+        return Ok(());
+    };
+    let fits = without
+        .into_iter()
+        .filter(|(has, _, g)| *has && matches!(cost(g), Ok(Some(c)) if within(c)))
+        .map(|(_, offer, _)| offer)
+        .collect();
+    Err(SdkError::TxExceedsChainLimit(Box::new(TaxFit {
+        regular_gas: over.0,
+        total_gas: over.1,
+        regular_cap: cap,
+        block_gas_limit: block,
+        fits,
+    })))
+}
+
 #[cfg(feature = "pqz")]
 pub(crate) use chain::*;
 #[cfg(feature = "pqz")]
 mod chain {
-    use super::{TaxFit, TaxFitOffer};
+    use super::{decide, TaxFitOffer};
     use crate::op::gas;
     use crate::{GasRows, GasTable, SdkError};
 
@@ -129,11 +167,6 @@ mod chain {
         }
     }
 
-    /// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).
-    pub(crate) fn within((regular, total): (u64, u64), cap: Option<u64>, block: u64) -> bool {
-        cap.is_none_or(|c| regular <= c) && total <= block
-    }
-
     /// Refuses `f` where its regular gas is above `cap` or its regular and state gas together above `block` (EIP-8037), naming
     /// the changes of it that fit; the payment itself is never changed.
     pub(crate) fn fits(
@@ -142,10 +175,6 @@ mod chain {
         cap: Option<u64>,
         block: u64,
     ) -> Result<(), SdkError> {
-        let within = |c| within(c, cap, block);
-        let Some(cost) = t.cost(f)?.filter(|c| !within(*c)) else {
-            return Ok(());
-        };
         let without = [
             (
                 f.hidden_fee,
@@ -169,18 +198,7 @@ mod chain {
                 },
             ),
         ];
-        let fits = without
-            .into_iter()
-            .filter(|(has, _, g)| *has && matches!(t.cost(g), Ok(Some(c)) if within(c)))
-            .map(|(_, offer, _)| offer)
-            .collect();
-        Err(SdkError::TxExceedsChainLimit(Box::new(TaxFit {
-            regular_gas: cost.0,
-            total_gas: cost.1,
-            regular_cap: cap,
-            block_gas_limit: block,
-            fits,
-        })))
+        decide(|g| t.cost(g), f, without, cap, block)
     }
 }
 

@@ -1,0 +1,9 @@
+# The taxed Zether payment from the pool: what is still to measure (plan 2026-12-22-zether-taxed-payment, Task P18 step 3)
+# No run was made for this list. A timing run is the owner's to ask for, with the other heavy sessions stopped. UNAUDITED code.
+item of the spec's §7 | state | where
+1. the item 1 of 2026-12-22-zether-tax-measure-list.txt | open | there
+2. the taxed link alone at M = 2 and M = 3, auditor copies present and absent | open | forge, four rows
+3. the twelve forms on the cheapest and the dearest circuit, envelopes 0 to 2, first credits, occupied pending, after a rollover | in part | 2026-12-22-zether-pool-tax-gas-summary.txt: thirty forms on circuits 8 and 15, auditor on, first credits; open: occupied, rolled over, no copies. The SDK's reference table has five of them; the others need their sdk_gas rows (test_sdkGas_payWithTax, contract stream)
+4. prover time and memory of the dearest form; native, wasm32, a phone | open | the owner's word first
+5. runtime and init size of the two units and the module | size-baseline/ | done with Tasks P5 to P9
+6. the levers | not wanted today: no form is over the cap (dearest 10,520,470 of 16,777,216 regular) | nothing to run

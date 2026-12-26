@@ -4,34 +4,38 @@
 //! strict majority of at least three. The checks of what it holds are `scaas-ua`'s ([`BuildRead`]), which build nothing from
 //! an incomplete one.
 //!
-//! The first read of a payment is kept in `sdk.state` under the caller's id of the payment, and every later build of it encrypts
-//! to that record with no request. It is replaced only through [`super::Confidential::pqz_tax_reread`], and the new one is used
-//! only once the person confirmed what changed ([`super::Confidential::pqz_tax_confirm`]).
+//! The first read of a payment is kept in `sdk.state`, sealed, under a keyed name of the payment, and every later build of it
+//! encrypts to that record with no request. It is replaced only through [`super::Confidential::pqz_tax_reread`], and the new one is
+//! used only once the person confirmed what changed ([`super::Confidential::pqz_tax_confirm`]).
 //!
 //! The registry's proof of a key is read too where the registry did not check it itself. No key outlives its payment's record:
 //! a wallet-wide cache of checked keys (`scaas-ua`'s `KeyCache`) serves the tokens whose keys the registry does not check, and
 //! waits for their debits. UNAUDITED.
-use super::pqz::{field as word_field, ns, PQZ_KINDS};
+use super::pqz::{field as word_field, holder_ua, ns, PQZ_KINDS};
+use super::pqz_tax::w32;
+use super::tax_shared::{bytes, kem_pk, latest_kem, serve, ServedBy};
 use super::words::{class_kind, rec_slot, word, CLASS_TOKEN, W};
 use crate::line::{malformed, view_at, At, Line};
-use crate::op::{addr20, evm, hex, state, unhex};
+use crate::op::{addr20, evm, hex, state, unhex, KeyRef};
 use crate::records::{records, stored_sig, tagged_versions, Rec, Recs};
 use crate::tax::terms::{
     classes, confFeeFloorsCall, confMinAmtCall, shieldScaleCall, taxAccountOfCall,
 };
 use crate::tax::TaxClassView;
+use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::{BlockChoice, ReadError};
-use scaas_rpc::{Policy, Purpose};
+use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::pqz::{
     AuditorRead, BuildRead, KemLatest, KeyRecord, PartyRead, PaymentKemRead, PaymentKemRecord,
-    Served, TermsRead, TokenKeyClass,
+    TermsRead, TokenKeyClass,
 };
-use scaas_ua::tax::{TaxClass, TaxRefusal};
+use scaas_ua::facade::pqz_pool::{PqzPoolRecordScope, PqzPoolSpend};
+use scaas_ua::tax::TaxClass;
 use scaas_ua::ua_portable::{Accepted, Members, MsigAt, UASig};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 mod abi {
@@ -42,9 +46,6 @@ mod abi {
         function pqzScopedKeyOf(bytes32 ua, address scope) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzScopedPopOf(bytes32 ua, address scope, uint64 version) external view returns (bytes);
         function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (KemKey);
-        function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
-        function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256);
-        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (KemKey kem, bytes32 kemPkHash, bytes sig);
     }
 }
 use abi::*;
@@ -93,15 +94,11 @@ struct KemKept {
     /// `None`: none published
     version: Option<u64>,
     kem_pk: String,
+    /// the registry's hash of the key, zero with no version
+    kem_pk_hash: W,
     /// the stored signature of the record
     sig: String,
     records: Vec<(W, Rec)>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-enum ServedBy {
-    NamedOrDefault,
-    Agreed { asked: u32, agreed: u32 },
 }
 
 /// One build read as it is kept: public data only.
@@ -139,10 +136,8 @@ struct Raw {
     rec: W,
     env: Option<(W, [u8; 20])>,
     rest: Option<Kept>,
-}
-
-fn kem_pk(k: &KemKey) -> Vec<u8> {
-    [&[k.scheme][..], &k.mlkemEk, k.x25519.as_slice()].concat()
+    /// each seller asked about with its tax account
+    assigned: Vec<(W, W)>,
 }
 
 /// A key's bytes behind its `SSTORE2` pointer.
@@ -196,7 +191,8 @@ async fn party(
                 scope,
                 version,
             };
-            open_kem = kem_pk(&view_at(pool, at, reg, c).await?);
+            let k = view_at(pool, at, reg, c).await?;
+            open_kem = kem_pk(k.scheme, &k.mlkemEk, &k.x25519);
         }
     }
     Ok(PartyKept {
@@ -220,32 +216,25 @@ async fn payment_kem(
     line: &Line,
     ua: W,
 ) -> Result<KemKept, ReadError> {
-    let (id, family) = (Id::from(ua), FAMILY);
-    let count = view_at(pool, at, reg, paymentKemCountCall { ua: id, family }).await?;
-    if count.is_zero() {
+    let Some(k) = latest_kem(pool, at, reg, ua, FAMILY).await? else {
         return Ok(KemKept {
             ua,
             version: None,
             kem_pk: String::new(),
+            kem_pk_hash: [0; 32],
             sig: String::new(),
             records: vec![],
         });
-    }
-    let version = view_at(pool, at, reg, paymentKemLatestCall { ua: id, family }).await?;
-    let c = paymentKemAtCall {
-        ua: id,
-        family,
-        version,
     };
-    let k = view_at(pool, at, reg, c).await?;
     let mut recs = records(pool, at, line, ua).await?;
     if let Some(sig) = stored_sig(recs.members(ua).map_or(0, |m| m.0), &k.sig) {
         tagged_versions(pool, at, line, ua, &sig, &mut recs).await?;
     }
     Ok(KemKept {
         ua,
-        version: Some(version),
-        kem_pk: hex(&kem_pk(&k.kem)),
+        version: Some(k.version),
+        kem_pk: hex(&k.kem_pk),
+        kem_pk_hash: k.kem_pk_hash,
         sig: hex(&k.sig),
         records: recs.to_list(),
     })
@@ -272,6 +261,7 @@ async fn fetch(
             rec,
             env,
             rest: None,
+            assigned: vec![],
         });
     };
     let reg = Address::from(registry);
@@ -295,13 +285,14 @@ async fn fetch(
     // PTX-0043's batch: every seller by one order that names none of them as the payee, and below every account's keys by one too
     let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
     let mut accounts = sellers.clone();
-    let mut tax_account = [0; 32];
+    let (mut tax_account, mut assigned) = ([0; 32], vec![]);
     for s in sellers {
         let seller = Id::from(s);
         let account = view_at(pool, at, token, taxAccountOfCall { seller })
             .await?
             .0;
         accounts.insert(account);
+        assigned.push((s, account));
         if s == ask.payee {
             tax_account = account;
         }
@@ -309,30 +300,18 @@ async fn fetch(
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
     let scope = (verify_mode == 1).then_some(if own_key { token } else { Address::ZERO });
-    let of_payment: BTreeSet<W> = [
-        Some(ask.payee),
-        Some(tax_account),
-        ask.fee_payee,
-        Some(auditor),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|u| *u != [0; 32])
-    .collect();
-    accounts.extend(&of_payment);
+    accounts.extend(ask.fee_payee);
+    accounts.insert(auditor);
     accounts.remove(&[0; 32]);
     let mut parties = vec![];
     for ua in accounts {
-        let p = party(pool, at, reg, scope, opening, ua).await?;
-        // PTX-0043: an account that is no party leaves the read with the answer that carried it
-        if of_payment.contains(&ua) {
-            parties.push(p);
-        }
+        parties.push(party(pool, at, reg, scope, opening, ua).await?);
     }
     let mut kems: Vec<KemKept> = vec![];
     if ask.envelopes.contains(&true) {
         let line = Line::read(pool, at, reg).await?;
-        for (ua, on) in [ask.payee, tax_account].into_iter().zip(ask.envelopes) {
+        let of = |(s, a): &(W, W)| [(*s, ask.envelopes[0]), (*a, ask.envelopes[1])];
+        for (ua, on) in assigned.iter().flat_map(of) {
             if on && ua != [0; 32] && !kems.iter().any(|k| k.ua == ua) {
                 kems.push(payment_kem(pool, at, reg, &line, ua).await?);
             }
@@ -367,39 +346,8 @@ async fn fetch(
         rec,
         env,
         rest: Some(rest),
+        assigned,
     })
-}
-
-/// `f`'s answer of one block behind the head under the serving rule, and how it was served: the agreement of three nodes or
-/// more may include discovered ones; anything less is one node the user or the wallet named, which the pool's rule for a read
-/// that feeds a decryption already says. `Tax(ReadUnverified)`: no node the rule admits gave the whole of it; nothing is taken
-/// from a second node to complete it, and an agreement asked of fewer than three nodes is refused before any read.
-async fn serve<T, F, Fut>(pool: &EvmPool, majority: bool, f: F) -> Result<(T, ServedBy), SdkError>
-where
-    T: Clone + PartialEq,
-    F: Fn(At) -> Fut,
-    Fut: std::future::Future<Output = Result<T, ReadError>>,
-{
-    let block = BlockChoice::Depth(1);
-    let nodes = pool.list().endpoints().len();
-    let count = |n: usize| u32::try_from(n).map_err(|_| SdkError::Internal);
-    if majority && nodes < 3 {
-        return Err(TaxRefusal::ReadUnverified.into());
-    }
-    if nodes >= 3 && (majority || pool.pool().policy() == Policy::StrictMajority) {
-        let a = pool
-            .read_at_block_agreed(block, Purpose::Plain, f)
-            .await
-            .map_err(|_| TaxRefusal::ReadUnverified)?;
-        let agreed = count(a.members.len())?;
-        let asked = count(nodes)?;
-        return Ok((a.value, ServedBy::Agreed { asked, agreed }));
-    }
-    let a = pool
-        .read_at_block(block, Purpose::FeedsDecryption, f)
-        .await
-        .map_err(|_| TaxRefusal::ReadUnverified)?;
-    Ok((a.value, ServedBy::NamedOrDefault))
 }
 
 /// One build read of `token` on `chain`. `Tax(ReadUnverified)`: [`serve`].
@@ -427,6 +375,12 @@ pub(crate) async fn build_read(
         return Err(SdkError::ChainProfileMismatch);
     }
     kept.served = served;
+    // PTX-0043: an account that is no party leaves the read, once the nodes' whole answers were compared
+    let paid = [kept.payee, kept.tax_account];
+    let party = |u: &W| paid.contains(u) || ask.fee_payee == Some(*u) || kept.auditor == *u;
+    kept.parties.retain(|p| party(&p.ua));
+    let sealed = |u: &W| paid.iter().zip(ask.envelopes).any(|(p, on)| on && p == u);
+    kept.kems.retain(|k| sealed(&k.ua));
     Ok(kept)
 }
 
@@ -484,6 +438,7 @@ impl Kept {
                 record: k.version.map(|version| PaymentKemRecord {
                     version,
                     kem_pk: &s.kem_pk,
+                    kem_pk_hash: k.kem_pk_hash,
                     sig: &s.sig,
                     kind: s.kind,
                     key_data: &s.key_data,
@@ -514,10 +469,7 @@ impl Kept {
         }
         let (ua, epoch) = (self.auditor, self.auditor_epoch);
         let r = BuildRead {
-            served: match self.served {
-                ServedBy::NamedOrDefault => Served::NamedOrDefault,
-                ServedBy::Agreed { asked, agreed } => Served::Agreed { asked, agreed },
-            },
+            served: self.served.into(),
             chain_uid: self.chain_uid,
             registry: self.registry,
             token: self.token,
@@ -645,13 +597,6 @@ impl Kept {
     }
 }
 
-fn bytes(s: &str) -> Result<Vec<u8>, SdkError> {
-    if s.is_empty() {
-        return Ok(vec![]);
-    }
-    unhex(s)
-}
-
 /// A payment's kept read with what waits for the person, and the operations built from it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -669,18 +614,72 @@ pub(crate) struct Record {
     pub answers: usize,
 }
 
+/// The name of the payment `payment` to `payee`, on its record and on each of its operations: one for every account, chain and token
+/// of the seed. Keyed from the seed, so it says nothing of the id nor of the payee. A Zether payment of the same id is another
+/// payment.
+fn pay_name(seed: &OpenSeed, payment: &str, payee: &W) -> Result<String, SdkError> {
+    let of = [b"payment/", &payee[..], payment.as_bytes()].concat();
+    let h = seed.wallet.pqz_pool_spend([0; 32])?;
+    let digits = hex(&h.pool_store_name(&PqzPoolRecordScope::Ua, &of)?);
+    Ok(format!("pqz:{}", digits.trim_start_matches("0x")))
+}
+
+/// PQP-0112's record type of what a payer keeps of a payment: of a balance's under the UA's scope.
+const PAID_RECORD: u8 = 2;
+
+/// The place of one payment's record and the text it held when it was read: every write of it is against that text, under the
+/// store's lock, so of two calls that read the same one the second to write is refused.
+pub(crate) struct Slot {
+    pub name: String,
+    /// the text that was there, of a lost record too
+    pub was: Option<String>,
+    /// the paying account's own handle, which seals its records
+    h: PqzPoolSpend,
+}
+
+impl Slot {
+    /// The slot of the payment `payment` of the account `ua` to `payee` and the record in it; one that does not open, another
+    /// account's or another payment's, is a lost record: read again.
+    pub(crate) async fn load(
+        sdk: &Sdk,
+        (seed, ua): (&OpenSeed, W),
+        payment: &str,
+        payee: &W,
+    ) -> Result<(Slot, Option<Record>), SdkError> {
+        let name = pay_name(seed, payment, payee)?;
+        let h = seed.wallet.pqz_pool_spend(ua)?;
+        let v = state::kept_tax(sdk, &name).await?;
+        let mut held = None;
+        if let Some(s) = v.as_ref().and_then(Value::as_str) {
+            let open = h.pool_record_open(PAID_RECORD, &PqzPoolRecordScope::Ua, s);
+            held = match open.map_err(SdkError::from) {
+                Ok(b) => serde_json::from_slice::<(String, Record)>(&b).ok(),
+                Err(e) if e.code() == "Argument" => None,
+                Err(e) => return Err(e),
+            };
+        }
+        let r = held.filter(|(of, _)| *of == name).map(|(_, r)| r);
+        let was = v.map(|v| v.to_string());
+        Ok((Slot { name, was, h }, r))
+    }
+
+    /// `r` as `sdk.state` keeps it: sealed, with the payment's name in it.
+    pub(crate) fn seal(&self, r: &Record) -> Result<Value, SdkError> {
+        let plain = super::json_bytes(&(&self.name, r))?;
+        let of = &PqzPoolRecordScope::Ua;
+        Ok(self.h.pool_record_seal(PAID_RECORD, of, &plain)?.into())
+    }
+
+    /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.
+    pub(crate) async fn keep(&mut self, sdk: &Sdk, r: &Record) -> Result<(), SdkError> {
+        let v = self.seal(r)?;
+        state::keep_tax(sdk, &self.name, self.was.as_deref(), &v).await?;
+        self.was = Some(v.to_string());
+        Ok(())
+    }
+}
+
 impl Record {
-    pub(crate) async fn load(sdk: &Sdk, payment: &str) -> Result<Option<Record>, SdkError> {
-        let v = state::kept_tax(sdk, payment).await?;
-        // one that does not parse is a lost record: read again
-        Ok(v.and_then(|v| serde_json::from_value(v).ok()))
-    }
-
-    pub(crate) async fn keep(&self, sdk: &Sdk, payment: &str) -> Result<(), SdkError> {
-        let v = serde_json::to_value(self).map_err(|_| SdkError::Internal)?;
-        state::keep_tax(sdk, payment, &v).await
-    }
-
     pub(crate) fn new(read: Kept, ask: Ask) -> Self {
         Self {
             read,
@@ -722,21 +721,24 @@ fn confirm_word(k: &Kept) -> Result<String, SdkError> {
 }
 
 impl super::Confidential {
-    /// Reads anew what the taxed payment `payment` is built from, as its last build asked it (its relayer, envelopes and
-    /// agreement), after a refusal that named a changed value, after a landed state showed one, or for a relayer that asks its
-    /// hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was). What changed is returned and waits: no build of this payment encrypts to it before
-    /// [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
+    /// Reads anew what the taxed payment `payment` of the account `signer` to `payee` is built from, as its last build asked it
+    /// (its relayer, envelopes and agreement), after a refusal that named a changed value, after a landed state showed one, or for
+    /// a relayer that asks its hidden fee to `fee_payee` (then that account's keys alone; the rest of the record stays as it was).
+    /// What changed is returned and waits: no build of this payment encrypts to it before [`Self::pqz_tax_confirm`]. `Argument`: no such payment is kept.
     pub async fn pqz_tax_reread(
         &self,
+        signer: KeyRef,
         payment: String,
+        payee: String,
         fee_payee: Option<String>,
     ) -> Result<PqzTaxReread, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let mut r = Record::load(&sdk, &payment)
-                    .await?
-                    .ok_or(SdkError::Argument)?;
+                let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
+                let to = w32(&payee)?;
+                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
+                let mut r = r.ok_or(SdkError::Argument)?;
                 // a relayer's keys join what already waits, and answer for no refusal
                 let held = match &fee_payee {
                     Some(_) => r.proposed.clone().unwrap_or_else(|| r.read.clone()),
@@ -750,9 +752,7 @@ impl super::Confidential {
                 let token = hex(&held.token);
                 let now = match &fee_payee {
                     Some(ua) => {
-                        let ua: W = unhex(&ua.to_ascii_lowercase())?
-                            .try_into()
-                            .map_err(|_| SdkError::Argument)?;
+                        let ua = w32(ua)?;
                         r.ask.fee_payee = Some(ua);
                         let p = party_read(&sdk, &held, ua).await?;
                         held.clone().with_party(p)
@@ -771,7 +771,7 @@ impl super::Confidential {
                     r.answers = answers;
                     c
                 };
-                r.keep(&sdk, &payment).await?;
+                slot.keep(&sdk, &r).await?;
                 Ok(PqzTaxReread { changes, confirm })
             })
             .await
@@ -779,20 +779,27 @@ impl super::Confidential {
 
     /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
     /// now on. `Argument`: nothing waits, or another read does.
-    pub async fn pqz_tax_confirm(&self, payment: String, confirm: String) -> Result<(), SdkError> {
+    pub async fn pqz_tax_confirm(
+        &self,
+        signer: KeyRef,
+        payment: String,
+        payee: String,
+        confirm: String,
+    ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let mut r = Record::load(&sdk, &payment)
-                    .await?
-                    .ok_or(SdkError::Argument)?;
+                let (ua, seed, ..) = holder_ua(&sdk, &signer)?;
+                let to = w32(&payee)?;
+                let (mut slot, r) = Slot::load(&sdk, (&seed, ua), &payment, &to).await?;
+                let mut r = r.ok_or(SdkError::Argument)?;
                 let now = r.proposed.take().ok_or(SdkError::Argument)?;
                 if confirm_word(&now)? != confirm {
                     return Err(SdkError::Argument);
                 }
                 r.read = now;
                 r.answered = r.answers;
-                r.keep(&sdk, &payment).await
+                slot.keep(&sdk, &r).await
             })
             .await
     }

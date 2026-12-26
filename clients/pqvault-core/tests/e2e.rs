@@ -35,6 +35,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 /// records.json `pqvAccount`'s mnemonic (public test words): member B
 const OTHER: &str = "math street property crazy mercy device click story exist velvet cute angle unusual satisfy limit copy resource media rough deal fragile panther acoustic agent";
@@ -297,7 +306,7 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -394,20 +403,27 @@ async fn register(d: &Device, key: &KeyRef) {
 
 async fn register_on(d: &Device, key: &KeyRef, chain: &str) {
     let acc = d.sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: key.clone(),
             chain: chain.into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem: true,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: d.payer.clone(),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(&d.sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -1444,7 +1460,11 @@ async fn kem_rotation_and_msig_admin() {
         .unwrap()
         .expect("version 1 not stored yet");
     let acc = db.sdk.account();
-    let q = acc.quote_registry_write(w.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(w.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(w, q).await.unwrap();
     assert!(matches!(follow(&db.sdk, op).await, OpState::Landed { .. }));
     assert!(
@@ -1578,7 +1598,11 @@ async fn kem_rotation_and_msig_admin() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
     }
@@ -1631,7 +1655,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
         {
-            let q = acc.quote_registry_write(w.clone()).await.unwrap();
+            let q = acc
+                .quote_registry_write(w.clone())
+                .await
+                .unwrap()
+                .expect("not stored yet");
             let op = acc.submit_registry_write(w, q).await.unwrap();
             assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         }
@@ -1646,7 +1674,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         let pa = PqVault::new(da.sdk.clone()).unwrap();
@@ -1689,7 +1721,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         assert!(
@@ -1971,7 +2007,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
     }
@@ -2274,14 +2314,31 @@ async fn pqvault_records_on_a_two_generation_line() {
         })
     };
     let plan = update(1, 1).await.unwrap();
-    let e = acc2.quote_registry_write(plan.write).await.unwrap_err();
+    // a check past the signature's: the quote sends no signature (CLI-SDK-0030), so it is met once the send is confirmed, by
+    // the sender's simulation: kept, not sent
+    let q = acc2.quote_registry_write(plan.write.clone()).await;
+    let q = q.unwrap().expect("not stored yet");
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    let mut why = None;
+    for _ in 0..120 {
+        why = d2.sdk.op().refusal(op.clone()).await.unwrap();
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let why = why.expect("refused by its simulation");
     assert!(
-        format!("{e:?}").contains("UAPqzHolder") || format!("{e:?}").contains("5c98ad17"),
-        "the chain's reason: {e:?}"
+        why.contains("UAPqzHolder") || why.contains("5c98ad17"),
+        "the chain's reason: {why}"
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();
-    let q = acc2.quote_registry_write(plan.write.clone()).await.unwrap();
+    let q = acc2
+        .quote_registry_write(plan.write.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
     assert!(matches!(follow(&d2.sdk, op).await, OpState::Landed { .. }));
     let st = acc2.msig_state("g2".into(), m.clone()).await.unwrap();

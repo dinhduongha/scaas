@@ -406,7 +406,8 @@ library MtxPipelineLib {
     /// @dev The fee of a self-call (both paths): `ABSOLUTE` + `FIXED` = the signed amount, uncapped (step 3 refused
     ///      `ABSOLUTE` + `PERCENT`); anything else = `FeePolicy.compute` on the basis (≤ 1 %). A `UA_POOL` recipient
     ///      would credit the pool's slot; the token itself and `SHIELD_POOL` are refused here too, before the self-call,
-    ///      as `_checkTransfer` does (CTR-MTX-0017 cheap checks first; Fable B P3-4).
+    ///      as `_checkTransfer` does (CTR-MTX-0017 cheap checks first; Fable B P3-4): the token in any fee mode, at a fee
+    ///      of 0 too, the pools with a fee (CTR-MTX-0023); mode `NONE` names no recipient.
     function _callFee(uint8 feeClass, uint256 basis, uint32 mode, uint256 signed, address feeTo)
         internal
         view
@@ -416,8 +417,8 @@ library MtxPipelineLib {
         if (fm == FeeMode.NONE) return (0, feeTo);
         fee = fm == FeeMode.FIXED && feeClass == FEE_CLASS_ABSOLUTE ? signed : FeePolicy.compute(fm, basis, signed);
         FeePolicy.validateRecipient(fm, feeTo);
+        if (feeTo == address(this)) revert IERC20MetaTx.TransferToSelf();
         if (fee != 0) {
-            if (feeTo == address(this)) revert IERC20MetaTx.TransferToSelf();
             if (feeTo == MetaTxLib.UA_POOL) revert IUALedger.UAPoolNotPayable();
             if (feeTo == MetaTxLib.SHIELD_POOL) revert IUALedger.ShieldPoolNotPayable();
         }
@@ -436,9 +437,9 @@ library MtxPipelineLib {
         feeTo = t.feeRecipient == address(0) ? msg.sender : t.feeRecipient;
         fee = FeePolicy.compute(fm, t.value, t.fee);
         FeePolicy.validateRecipient(fm, feeTo);
+        if (fm != FeeMode.NONE && feeTo == address(this)) revert IERC20MetaTx.TransferToSelf();
         if (fee != 0) {
             if (MetaTxLib.pad(feeTo) == t.to) revert IERC20MetaTx.FeeRecipientIsPayee();
-            if (feeTo == address(this)) revert IERC20MetaTx.TransferToSelf();
             if (feeTo == MetaTxLib.UA_POOL) revert IUALedger.UAPoolNotPayable();
             if (feeTo == MetaTxLib.SHIELD_POOL) revert IUALedger.ShieldPoolNotPayable();
         }

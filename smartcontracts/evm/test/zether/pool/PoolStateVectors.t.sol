@@ -62,6 +62,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
     mapping(address => mapping(uint256 => uint256)) internal pend;
     /// L3 Task 23: the history's token has `auditorLink` on and every withdraw carries the link
     bool internal linked;
+    /// L4 Task 27: every hidden deposit carries the copy for the token's auditor
+    bool internal audited;
     /// the history's token has ragequit mode `CREATOR` (the history's `creator`)
     bool internal creatorTok;
     /// the history uses the `msig` and the group-key UA (their member handles enter its `expect`)
@@ -293,7 +295,7 @@ contract PoolStateVectorsTest is PoolEntryBase {
                 _s("hPool", vm.toString(abi.encode(IZetherPool(t).poolSink()))),
                 ",",
                 _accountReq(t, i),
-                extra,
+                string.concat(_copyFor(t), extra),
                 "}"
             )
         );
@@ -1542,6 +1544,53 @@ contract PoolStateVectorsTest is PoolEntryBase {
         linked = false;
     }
 
+    /// The request's `auditor`: `t`'s auditor key, in the histories whose hidden deposits carry the copy.
+    function _copyFor(address t) internal view returns (string memory) {
+        return
+            audited ? string.concat(',"auditor":{', _s("key", vm.toString(NormalZetherToken(t).auditorKey())), "}") : "";
+    }
+
+    /// `t`'s auditor key replaced by the first seed's Zether key of `account`, for `epoch`.
+    function _auditedBy(address t, uint256 account, uint32 epoch) internal {
+        string memory r = _ffi(
+            string.concat(
+                "{",
+                _s("cmd", "auditor"),
+                ",",
+                _s("seed", seeds[0].id),
+                ",",
+                _n("account", account),
+                ",",
+                _loc(t),
+                ",",
+                _n("epoch", epoch),
+                "}"
+            )
+        );
+        NormalZetherToken(t)
+            .setAuditorKey(vm.parseJsonBytes(r, ".key"), epoch, vm.parseJsonBytes(r, ".pop"), EnvKit.codeUidOf(t));
+    }
+
+    /// L4 Task 27 (ZAP-0077's rotation): on a `LINEAGE` token with `auditorLink` on, under the auditor of epoch 1 (the first
+    /// seed's account 2) `a`'s hidden deposit spent by a hidden-amount withdraw (250) and a second one left unspent; under
+    /// the auditor of epoch 2 (account 3) a third, spent by one of 120. Every deposit and credit has its proved copy.
+    function _auditors(string memory name, bool compact) internal {
+        uint256 a = 0;
+        (linked, audited) = (true, true);
+        vm.record();
+        address t = _token(false, compact);
+        _fundSeed(t, a);
+        _auditedBy(t, 2, 1);
+        Own memory o = _depositHidden(t, a, "");
+        _withdrawHidden(t, _spendReq(t, "withdraw", a, _ua(a), _leafOf(t, o), _ownOpening(t, o)), a, 250);
+        _depositHidden(t, a, "");
+        _auditedBy(t, 3, 2);
+        Own memory q = _depositHidden(t, a, "");
+        _withdrawHidden(t, _spendReq(t, "withdraw", a, _ua(a), _leafOf(t, q), _ownOpening(t, q)), a, 120);
+        _page(name, t);
+        (linked, audited) = (false, false);
+    }
+
     /// History `i` in its own call (a fresh memory frame: the histories' strings never add up in one), seeds `a` 0,
     /// `b` 1.
     function history(uint256 i) external {
@@ -1562,13 +1611,15 @@ contract PoolStateVectorsTest is PoolEntryBase {
         else if (i == 12) _zeroLine("zero_line");
         else if (i == 13) _groupsOn("creator_groups", true);
         else if (i == 14) _manyImports("many_imports");
-        else _linked("link_lineage");
+        else if (i == 15) _linked("link_lineage");
+        else if (i == 16) _auditors("auditors_bundle", false);
+        else _auditors("auditors_compact", true);
     }
 
     function test_poolStateVectors() public {
         _seed("pq_kat", 0, address(0x5EED01));
         _seed("bip39_test", 0, address(0x5EED02));
-        for (uint256 i; i < 16; ++i) {
+        for (uint256 i; i < 18; ++i) {
             this.history(i);
         }
         string memory out = string.concat(

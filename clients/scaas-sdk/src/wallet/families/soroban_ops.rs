@@ -728,6 +728,10 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         detail: String::new(),
         landed: None,
         imported: false,
+        attempt: None,
+        payment: None,
+        read_at: None,
+        hidden: None,
         relayer_bound: false,
         gas_limit: None,
         signer_kind: None,
@@ -738,6 +742,9 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         extra: json!({"expiry": p.expiry, "pay_ref": p.pay_ref, "to": p.to, "amount": p.amount}),
         fact: None,
         verdict: None,
+        door: None,
+        posted: vec![],
+        pool: None,
         basis: None,
     }
 }
@@ -1480,6 +1487,10 @@ impl Wallet {
                     detail: String::new(),
                     landed: None,
                     imported: false,
+                    attempt: None,
+                    payment: None,
+                    read_at: None,
+                    hidden: None,
                     relayer_bound: false,
                     gas_limit: None,
                     signer_kind: None,
@@ -1490,6 +1501,9 @@ impl Wallet {
                     extra: json!({"max_time": q.max_time, "to": q.to, "amount": q.amount}),
                     fact: None,
                     verdict: None,
+                    door: None,
+                    posted: vec![],
+                    pool: None,
                     basis: None,
                 };
                 state::put(&sdk, &row).await?;

@@ -13,6 +13,18 @@ use sha3::{Digest, Keccak256};
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-ua's feature `test-hooks` is test-only: never in a release build");
 
+/// `Debug` of the name alone: for a type that holds hidden amounts, a reference or its salt.
+#[allow(unused_macros)]
+macro_rules! name_alone {
+    ($($t:ident),*) => {$(
+        impl core::fmt::Debug for $t {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.debug_struct(stringify!($t)).finish_non_exhaustive()
+            }
+        }
+    )*};
+}
+
 #[cfg(feature = "fam-algorand")]
 pub mod algorand;
 #[cfg(feature = "fam-arweave")]
@@ -317,6 +329,12 @@ pub fn pqz_verify_request_purpose_tag() -> [u8; 32] {
 /// two, in no list, so a route told a purpose refuses it (PTX-0042).
 pub fn pqz_tax_auth_purpose_tag() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.pqz-tax-auth.v1")
+}
+
+/// The off-chain purpose a payee signs its payment request under (CLI-QR-0002, the QR spec's §3.2): in no list, as
+/// [`seal_purpose_tag`], so every route told a purpose refuses it; only the checked calls of `facade::pay_request` sign under it.
+pub fn pay_request_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pay-request.v1")
 }
 
 /// `POOL_SINK` (PQP-0005): the reserved id a PQZ hidden deposit's step 1 pays, which no UA equals. Only that deposit's own

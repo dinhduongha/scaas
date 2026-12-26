@@ -27,7 +27,7 @@ const point = (v, what) => {
 };
 
 /** The bytes of the statement (ZTX-0011), `928 + 6P + 4P·M`. `header`: the named header words (`relayed`: the envelope's
- *  `envelopeBinding`, else direct with 0); `words`: the rule block; the points as 128-byte hex, `legs` the payee's, the tax
+ *  `envelopeBinding`, else the named auditor's word, 0 exactly without its copies: ABS-0011); `words`: the rule block; the points as 128-byte hex, `legs` the payee's, the tax
  *  account's and, exactly with a fee payee, the fee payee's. It encodes only: whether a proof can exist over the bytes is
  *  zether-prover's answer. */
 export function zetherTaxStatement({ header: h, words, taxClass, yFrom, yAuditor, accC, accD, dOut, cDeb, legs }) {
@@ -40,7 +40,9 @@ export function zetherTaxStatement({ header: h, words, taxClass, yFrom, yAuditor
   if (cls < 1n || cls > 16n) throw new Error("taxClass: 1 to 16");
   if (typeof h.relayed !== "boolean") throw new Error("relayed: not a bool");
   const binding = bytes32(h.envelopeBinding);
-  if (!h.relayed && binding.some((b) => b !== 0)) throw new Error("envelopeBinding: 0 on a direct call");
+  const some = (b) => b.some((x) => x !== 0);
+  if (!h.relayed && some(binding) !== some(point(yAuditor, "yAuditor")))
+    throw new Error("envelopeBinding: 0 exactly on a direct call without an auditor");
   const salt = fromHex(h.salt);
   if (salt.length !== 16) throw new Error("salt: not 16 bytes");
   return concatBytes(

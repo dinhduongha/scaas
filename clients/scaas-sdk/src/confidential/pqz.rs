@@ -27,7 +27,8 @@
 //!
 //! UNAUDITED.
 use super::words::{
-    add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
+    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
+    PURPOSE, W,
 };
 use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
 use crate::vault::OpenSeed;
@@ -216,7 +217,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let at = &at;
     let tok = |slot: W| async move { word(pool, at, p.token, &slot).await };
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
-    let code = pool.code_at(at, p.token).await?.to_vec();
+    let code = code_within(pool, at, p.token, CODE_MAX).await?;
     let psid = tok(ns("psid")).await?;
     let (pqzl, pqzh) = set_ids();
     let env = scaas_ua::factory::clone_env(&code);
@@ -282,7 +283,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         let code = if ptr == [0; 20] {
             vec![]
         } else {
-            pool.code_at(at, Address::from(ptr)).await?.to_vec()
+            code_within(pool, at, Address::from(ptr), CODE_MAX).await?
         };
         keys.push((u, cur, record, code));
     }
@@ -294,7 +295,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let mut blobs: Vec<([u8; 20], Vec<u8>)> = Vec::new();
     for a in ptrs {
         if a != [0; 20] && !blobs.iter().any(|b| b.0 == a) {
-            blobs.push((a, pool.code_at(at, Address::from(a)).await?.to_vec()));
+            blobs.push((a, code_within(pool, at, Address::from(a), CODE_MAX).await?));
         }
     }
     Ok(Raw {
@@ -578,8 +579,11 @@ pub struct PqzBalanceRequest {
     pub key_version: u64,
 }
 
+// CLI-SDK-0002: a log line never holds a balance
+crate::text::name_only!(PqzBalance, PqzBalanceAll);
+
 /// A decrypted PQZ balance, for the holder only.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzBalance {
@@ -598,6 +602,16 @@ pub(crate) fn holder(
     signer: &KeyRef,
     version: u64,
 ) -> Result<(W, (Arc<OpenSeed>, PqzKey)), SdkError> {
+    let (ua, s, account, index) = holder_ua(sdk, signer)?;
+    let k = s.wallet.pqz_key_version(account, index, version)?;
+    Ok((ua, (s, k)))
+}
+
+/// The UA of the holder `signer` with its open seed, its account and its index.
+pub(crate) fn holder_ua(
+    sdk: &Sdk,
+    signer: &KeyRef,
+) -> Result<(W, Arc<OpenSeed>, u32, u32), SdkError> {
     let KeyRef::Ua {
         seed,
         kind,
@@ -616,8 +630,7 @@ pub(crate) fn holder(
         .ua_key(*kind, *account, *index)?
         .ua()
         .ok_or(SdkError::Argument)?;
-    let k = s.wallet.pqz_key_version(*account, *index, version)?;
-    Ok((ua, (s, k)))
+    Ok((ua, s, *account, *index))
 }
 
 /// `cmd` of the PQZ facade on `req`, off the async workers under `Limits::max_concurrent_heavy`, the seed kept open meanwhile.
@@ -627,7 +640,7 @@ pub(crate) async fn call(
     cmd: &'static str,
     req: &Value,
 ) -> Result<Value, SdkError> {
-    let body = serde_json::to_vec(req).map_err(|_| SdkError::Internal)?;
+    let body = super::json_bytes(req)?;
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;
@@ -693,7 +706,7 @@ async fn decrypt(
 /// Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
 /// `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
 /// word set (R1 to R7), decrypted by its own key.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzBalanceAll {

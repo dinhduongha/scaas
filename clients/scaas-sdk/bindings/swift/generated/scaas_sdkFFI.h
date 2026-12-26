@@ -411,6 +411,36 @@ RustBuffer uniffi_scaas_sdk_fn_method_registrywrite_review(uint64_t ptr, RustCal
 RustBuffer uniffi_scaas_sdk_fn_method_registrywrite_ua(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_UNSIGNEDREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_UNSIGNEDREGISTRATION
+uint64_t uniffi_scaas_sdk_fn_clone_unsignedregistration(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_UNSIGNEDREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_UNSIGNEDREGISTRATION
+void uniffi_scaas_sdk_fn_free_unsignedregistration(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_CHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_CHAIN
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_chain(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_UA
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_UA
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_ua(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_WRITES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_WRITES
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_writes(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_ACCOUNT
 uint64_t uniffi_scaas_sdk_fn_clone_account(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -498,7 +528,7 @@ uint64_t uniffi_scaas_sdk_fn_method_account_prepare_msig_register(uint64_t ptr, 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_REGISTER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_REGISTER
-uint64_t uniffi_scaas_sdk_fn_method_account_prepare_register(uint64_t ptr, RustBuffer req
+uint64_t uniffi_scaas_sdk_fn_method_account_prepare_register(uint64_t ptr, uint64_t reviewed
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_SET_KEM_KEY
@@ -579,6 +609,11 @@ uint64_t uniffi_scaas_sdk_fn_method_account_registration_of(uint64_t ptr, RustBu
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_RESTORE
 uint64_t uniffi_scaas_sdk_fn_method_account_restore(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_REVIEW_REGISTER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_REVIEW_REGISTER
+uint64_t uniffi_scaas_sdk_fn_method_account_review_register(uint64_t ptr, RustBuffer req
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_SIGNS
@@ -1008,7 +1043,7 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer(uint64_t ptr,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_CONFIRM
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_CONFIRM
-uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(uint64_t ptr, RustBuffer payment, RustBuffer confirm
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer confirm
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_FIT
@@ -1023,7 +1058,7 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received(uint64_t ptr, 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_REREAD
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_REREAD
-uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(uint64_t ptr, RustBuffer payment, RustBuffer fee_payee
+uint64_t uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer fee_payee
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PQZ_TAX_SELLER_MATCH
@@ -1121,6 +1156,11 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_set_roll_over_mo
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_shield(uint64_t ptr, RustBuffer r
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TAX_PAYMENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TAX_PAYMENT
+uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_tax_payment(uint64_t ptr, RustBuffer r, RustBuffer confirm
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TRANSFER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TRANSFER
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_transfer(uint64_t ptr, RustBuffer r
@@ -1164,6 +1204,31 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_balance(uint64_t ptr, Ru
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_KEY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_KEY
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_key(uint64_t ptr, RustBuffer seed, uint32_t account
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(uint64_t ptr, RustBuffer r
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice(uint64_t ptr, RustBuffer r
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE_CHECK
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(uint64_t ptr, RustBuffer chain, RustBuffer i
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_MATCH
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(uint64_t ptr, RustBuffer credit, RustBuffer meant
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
+uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(uint64_t ptr, RustBuffer r, RustBuffer reported
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_DEX
@@ -1359,6 +1424,11 @@ uint64_t uniffi_scaas_sdk_fn_method_op_deadline(uint64_t ptr, RustBuffer op
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
 uint64_t uniffi_scaas_sdk_fn_method_op_drop_unsent(uint64_t ptr, RustBuffer op
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_END_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_END_PREVIEW
+void uniffi_scaas_sdk_fn_method_op_end_preview(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
@@ -2136,6 +2206,11 @@ uint32_t uniffi_scaas_sdk_fn_method_importreview_seeds(uint64_t ptr, RustCallSta
 RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_WARNINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_WARNINGS
+RustBuffer uniffi_scaas_sdk_fn_method_importreview_warnings(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_SEEDBACKUP
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_SEEDBACKUP
 uint64_t uniffi_scaas_sdk_fn_clone_seedbackup(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -2783,6 +2858,30 @@ uint16_t uniffi_scaas_sdk_checksum_method_registrywrite_ua(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_CHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_CHAIN
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_chain(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_UA
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_UA
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_ua(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_WRITES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_WRITES
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_writes(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_ACCOUNTS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_ACCOUNTS
 uint16_t uniffi_scaas_sdk_checksum_method_account_accounts(void
@@ -2972,6 +3071,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_account_registration_of(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_RESTORE
 uint16_t uniffi_scaas_sdk_checksum_method_account_restore(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_REVIEW_REGISTER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_REVIEW_REGISTER
+uint16_t uniffi_scaas_sdk_checksum_method_account_review_register(void
     
 );
 #endif
@@ -3599,6 +3704,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield(voi
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TAX_PAYMENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TAX_PAYMENT
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_tax_payment(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TRANSFER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_PREPARE_ZETHER_TRANSFER
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer(void
@@ -3650,6 +3761,36 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_balance(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_KEY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_KEY
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_CREDITS
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE_CHECK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_INVOICE_CHECK
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_MATCH
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_CONFIDENTIAL_ZETHER_TAX_REVIEW
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(void
     
 );
 #endif
@@ -3824,6 +3965,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_deadline(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
 uint16_t uniffi_scaas_sdk_checksum_method_op_drop_unsent(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_END_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_END_PREVIEW
+uint16_t uniffi_scaas_sdk_checksum_method_op_end_preview(void
     
 );
 #endif
@@ -4616,6 +4763,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_importreview_seeds(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
 uint16_t uniffi_scaas_sdk_checksum_method_importreview_settings(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_WARNINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_WARNINGS
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_warnings(void
     
 );
 #endif

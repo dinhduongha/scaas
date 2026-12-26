@@ -51,6 +51,8 @@ fn chain_profile(key: &str, family: Family) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: (family == Family::Near).then(|| FamilyParams::Near {
             genesis: bs58::encode((0u8..32).collect::<Vec<_>>()).into_string(),

@@ -1198,7 +1198,7 @@ impl Wallet {
                         None,
                     )
                     .await?;
-                    let (raw, id) =
+                    let (raw, id, taken) =
                         sign_tx(&sdk, chain_id, &quote, factory, U256::ZERO, data.clone())?;
                     let tx: B256 = id.parse().map_err(|_| SdkError::Internal)?;
                     // review Codex C-3 (CLI-SDK-0009): the operation's row written ahead, then the one send path of a
@@ -1228,6 +1228,10 @@ impl Wallet {
                         detail: "Signed".into(),
                         landed: None,
                         imported: false,
+                        attempt: None,
+                        payment: None,
+                        read_at: None,
+                        hidden: None,
                         relayer_bound: false,
                         extra: serde_json::Value::Null,
                         gas_limit: Some(quote.gas_limit),
@@ -1237,10 +1241,14 @@ impl Wallet {
                         ended_at: None,
                         fact: None,
                         verdict: None,
+                        door: None,
+                        posted: vec![],
+                        pool: None,
                         basis: None,
                         message: serde_json::Value::Null,
                     };
                     state::put(&sdk, &row).await?;
+                    taken.keep();
                     let op = row.op.clone();
                     ops.push(op.clone());
                     send(&sdk, row).await;
