@@ -102,10 +102,118 @@ class UnknownName(unittest.TestCase):
         self.assertNotIn("the previous record", self.record.read_text(), "the whole list's run kept the old record")
 
 
+class UnknownArgument(unittest.TestCase):
+    """Every mutant runner refuses a mode or an argument it does not know, before it touches a file: an old list without
+    `check` took the word for "run all" and mutated the work tree of someone else's session. The check is one function,
+    scripts/mutant_guard.py `takes`."""
+
+    # started in place under this hook: a write, a delete or a command other than a read of git ends the runner at once
+    HOOK = r"""
+import os, re, runpy, sys
+def hook(e, a):
+    bad = e in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.remove", "os.rename", "os.rmdir", "shutil.rmtree")
+    if e == "subprocess.Popen":
+        cmd = a[1] if isinstance(a[1], str) else " ".join(map(str, a[1]))
+        bad = not re.match(r"git (-C \S+ )?(rev-parse|diff|status|ls-files|show)\b", cmd)
+    if e == "os.mkdir" or e == "open" and a[0] != "/dev/null":
+        w = e == "os.mkdir" or (a[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT) if a[1] is None else set(str(a[1])) & set("wax+"))
+        bad = bool(w)
+    if bad:
+        print("TOUCHED", e, str(a)[:200], flush=True)
+        os._exit(99)
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0]))
+sys.dont_write_bytecode = True
+sys.addaudithook(hook)
+"""
+    AS_MAIN = 'runpy.run_path(sys.argv[0], run_name="__main__")'
+    LISTS = re.compile(r"(^|/)(scripts?|runs|research|wallet-wasm)/(.*[-_/])?mutants?([-_][^/]*)?\.(py|sh)$")
+    NOT_RUNNERS = re.compile(r"^runs/mutants/|/legacy/|(^|/)(test_)?mutants_lib\.py$|/pqc_mutants\.py$|mutants-run\.py$|/mutant_guard\.py$")
+    ARGS = (["no-such-word"], ["check", "no-such-word"], ["run", "no-such-word"])
+
+    @classmethod
+    def runners(cls, end):
+        out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+        return [f for f in out if f.endswith(end) and cls.LISTS.search(f"/{f}") and not cls.NOT_RUNNERS.search(f"/{f}"[1:])]
+
+    def start(self, f, args, env=None):
+        p = subprocess.run([sys.executable, "-c", self.HOOK + self.AS_MAIN, f, *args], cwd=ROOT, env={**os.environ, **(env or {})},
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        text = p.stdout + p.stderr
+        # a runner of several tasks names them first: started again with its first one
+        if env is None and (m := re.search(r"^(\w+_TASK)(?: must be|:) one of \W*(\w+)", text, re.M)):
+            return self.start(f, args, {m[1]: m[2]})
+        return p.returncode, text
+
+    def test_python_runners(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        fs = self.runners(".py")
+        self.assertGreater(len(fs), 450)
+        with ThreadPoolExecutor(os.cpu_count()) as ex:
+            res = ex.map(lambda x: (*x, *self.start(*x)), [(f, a) for f in fs for a in self.ARGS])
+        said = 0
+        bad = []
+        for f, a, rc, text in res:
+            said += "unknown argument" in text
+            if rc in (0, 99):
+                bad.append(f"{f} {' '.join(a)}: rc {rc} {text.strip()[-200:]}")
+        self.assertEqual(bad, [], "a runner that does not refuse")
+        # the others end before their list is read (a stale anchor, a task's file read by name): the refusal is the rule
+        self.assertGreater(said / len(fs) / len(self.ARGS), 0.85)
+
+    def test_shell_runners(self):
+        fs = self.runners(".sh")
+        self.assertGreater(len(fs), 40)
+        for f in fs:  # in a directory of its own, with no tool but what reads the command line
+            with self.subTest(f), tempfile.TemporaryDirectory() as d:
+                for g in (f, "scripts/mutant_guard.py", *(str(x.relative_to(ROOT)) for x in (ROOT / f).parent.glob("t*_mutants.py"))):
+                    (Path(d) / g).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / g, Path(d) / g)
+                (Path(d) / "bin").mkdir()
+                for tool in ("python3", "dirname", "git", "bash"):
+                    (Path(d) / "bin" / tool).symlink_to(shutil.which(tool))
+                subprocess.run(["git", "init", "-q", d], check=True)
+                p = subprocess.run([shutil.which("bash"), f, "no-such-word"], cwd=d, env={"PATH": f"{d}/bin", "HOME": d},
+                                   capture_output=True, text=True, timeout=60)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertIn("unknown argument no-such-word", p.stdout)
+                self.assertEqual(p.stderr, "", "something ran before the refusal")
+
+    def test_the_hook_can_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            for body in ("open('x', 'w')", "import subprocess; subprocess.run(['true'])", "import os; os.mkdir('x')"):
+                (Path(d) / "m.py").write_text(body)
+                self.assertEqual(self.start(f"{d}/m.py", ["check"])[0], 99, body)
+
+    def test_takes(self):
+        spec = importlib.util.spec_from_file_location("guard_takes", ROOT / "scripts" / "mutant_guard.py")
+        G = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(G)
+
+        def rc(args, *a, **k):
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    G.takes(*a, argv=["r", *args], **k)
+            except SystemExit as e:
+                return e.code
+            return 0
+
+        for args in ([], ["check"], ["run"], ["run", "a", "b"], ["b"]):
+            self.assertEqual(rc(args, ("check", "run"), ("a", "b")), 0, args)
+        for args in (["chek"], ["--run"], [""], ["check", "c"], ["run", "a", "c"], ["a", "run"]):
+            self.assertEqual(rc(args, ("check", "run"), ("a", "b")), 2, args)
+        for args in ([], ["1", "5"], ["5", "5"], ["check"]):
+            self.assertEqual(rc(args, ("check",), span=5), 0, args)
+        for args in (["1"], ["0", "2"], ["2", "1"], ["1", "6"], ["1", "2", "3"], ["check", "1", "2"]):
+            self.assertEqual(rc(args, ("check",), span=5), 2, args)
+        self.assertEqual(rc(["check"]), 2, "a runner that takes no argument")
+
+
 class NoTestRan(unittest.TestCase):
-    """Follow-up of the sdk-gas-split review: a run that ran no test proves nothing, so it is refused (rc 2, nothing
-    written) for the baseline and a mutant alike, read from each runner's own count (forge, cargo, node, pytest /
-    unittest)."""
+    """Follow-up of the sdk-gas-split review: a run that ran no test proves nothing, read from each runner's own count
+    (forge, cargo, node, pytest / unittest). A baseline of none fails the rows of its own command, the other rows run; a
+    mutant's run of none is refused (rc 2, nothing written)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -152,10 +260,45 @@ class NoTestRan(unittest.TestCase):
         ):
             self.assertFalse(z(text), text)
 
-    def test_baseline_of_no_test_refused(self):
-        rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], "echo 'ℹ tests 0'")], None, "p")
-        self.assertEqual(rc, 2)
-        self.assertEqual(self.record.read_text(), "the previous record\n")
+    # two rows whose baseline ran nothing (none; all filtered out), around one that is killed by its own test
+    MIXED = [
+        ("none", [("n.txt", "1", "2")], "echo 'ℹ tests 0'"),
+        ("kills", [("n.txt", "1", "2")], "echo 'ℹ tests 1'; grep -q 1 n.txt || { echo FAILED; exit 1; }"),
+        ("filtered", [("n.txt", "1", "2")], "echo 'test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out'"),
+        ("control", [("n.txt", "1", "2")], "echo 'ℹ tests 0' ", "", "survives"),
+    ]
+
+    def test_baseline_of_no_test_fails_its_own_rows_only(self):
+        rc = self.lib.run("t", self.MIXED, None, "p")
+        rec = self.record.read_text()
+        self.assertEqual(rc, 1, rec)
+        for name in ("none", "filtered", "control"):
+            self.assertIn(f"\n{name} | not run (its baseline ran no test) | ", rec)
+        self.assertIn("\nkills | killed | ", rec)
+        self.assertIn("3 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded, 2 not run; ", rec)
+        self.assertEqual(self.lib.run("t", self.MIXED, {"kills"}, "p"), 0, "the row whose baseline runs is whole alone")
+
+    def test_lanes_baseline_of_no_test_fails_its_own_rows_only(self):
+        lib, d = self.lib, self.tmp
+        shutil.copy(d / "n.txt", d / "scripts" / "n.txt")
+
+        class Here(lib.Lanes):
+            def root(self, k):
+                return d / "scripts"
+
+            def prepare(self, k):
+                pass
+
+            def command(self, cmd, k):
+                return f"cd scripts && {{ {cmd}; }}"
+
+        rc = lib.run_lanes("t", self.MIXED[:3], None, "p", Here(), 1)
+        rec = self.record.read_text()
+        self.assertEqual(rc, 1, rec)
+        for name in ("none", "filtered"):
+            self.assertIn(f"\n{name} | not run (its baseline ran no test) | ", rec)
+        self.assertIn("\nkills | killed | ", rec)
+        self.assertIn(", 2 not run\n", rec)
 
     def test_mutant_of_no_test_refused(self):
         cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""

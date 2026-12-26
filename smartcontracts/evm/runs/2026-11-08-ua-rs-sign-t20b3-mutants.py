@@ -49,6 +49,10 @@ M = [
     ("clone_registry: the proxy tail unchecked", [(ZB, "code.get(..10)? == HEAD && code.get(30..45)? == TAIL && ", "code.get(..10)? == HEAD && ")], ZK),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)

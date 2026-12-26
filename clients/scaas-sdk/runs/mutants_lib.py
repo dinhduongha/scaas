@@ -6,7 +6,8 @@
 is older than the last commit touching a file the row's mutant edits, or the row names no commit).
 
 `run [name…]` first refuses (rc 2, nothing written) when a selected mutant does not load. It then runs each distinct test
-command once on the unmutated tree and requires rc 0 (the green baseline; a red baseline is rc 2, nothing written). Then it
+command once on the unmutated tree and requires rc 0 (the green baseline; a red baseline is rc 2, nothing written; the rows
+of one that ran no test are `not run (its baseline ran no test)`, the others run). Then it
 applies one mutant at a time, runs its test command from the worktree root (the command goes through scripts/capped,
 foreground), restores the files byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the intended
 test failed: the mutant's optional fourth element `expect`, else the test its command names; a failure line is required),
@@ -208,13 +209,13 @@ def run(task, mutants, only=None):
                 return 2
             if ran_nothing(text):
                 # a green baseline that ran no test would make every mutant of it survive for nothing (plan T39)
-                print(f"[mutants] {task}: FAIL baseline ran no test: {cmd}")
-                return 2
+                print(f"[mutants] {task}: FAIL baseline ran no test, its rows are not run: {cmd}", flush=True)
+                base[cmd] = None
         kept = {}
         if only and out.exists():
             for line in out.read_text().splitlines()[1:-1]:
                 kept[line.split(" | ")[0]] = line
-        rows, counts = [], {"killed": 0, "survived": 0, "not loaded": 0, "other failure": 0}
+        rows, counts = [], {"killed": 0, "survived": 0, "not loaded": 0, "other failure": 0, "not run": 0}
         for k, m in enumerate(mutants, 1):
             name, edits, cmd = m[:3]
             expect = m[3] if len(m) > 3 else None
@@ -224,6 +225,11 @@ def run(task, mutants, only=None):
                     counts[G.counted(kept[name].split(" | ")[1])] += 1
                 continue
             files = {ROOT / f: (ROOT / f).read_bytes() for f, _, _ in edits}
+            if base[cmd] is None:
+                rows.append(f"{name} | {G.NO_BASE} | {at} | {cmd.split('&&')[-1].strip()} | -")
+                counts["not run"] += 1
+                print(f"[mutants] {task} {name}: {G.NO_BASE}", flush=True)
+                continue
             by = "-"
             try:
                 for f, old, new in edits:
@@ -261,7 +267,7 @@ def run(task, mutants, only=None):
     total = sum(counts.values())
     summary = (
         f"{total} mutants, {counts['killed']} killed, {counts['survived']} survived, {counts['not loaded']} not loaded, "
-        f"{counts['other failure']} other failure"
+        f"{counts['other failure']} other failure{', %d not run' % counts['not run'] if counts['not run'] else ''}"
     )
     out.write_text(
         f"# {task} mutants (name | outcome | commit | test | first failure line)\n" + "\n".join(rows) + f"\n{summary}\n"
@@ -288,6 +294,7 @@ def resolve(mutants):
 
 def main(task, mutants):
     mutants = resolve(mutants)
+    G.takes(("check", "run"), [m[0] for m in mutants])
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
     if mode == "check":
         bad = check(mutants)

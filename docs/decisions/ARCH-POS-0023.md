@@ -12,7 +12,10 @@ exception, SIGINT, SIGTERM and SIGHUP; a restore that fails stops the whole run.
 mutation of a run that died) refuses the run and is named. The runners of rounds closed before 2026-11-14 are not migrated;
 each moves to the guard when it is next rerun.
 **Status.** BUILT on branch `mutant-timeout`, UNAUDITED tooling: the shared runners and the standalone ones from 2026-11-14 on;
-the guard's `--self-test` covers a hung mutant, a SIGTERM mid-run, a slot wait and a dirty target.
+the guard's `--self-test` covers a hung mutant, a SIGTERM mid-run, a slot wait and a dirty target. The guard's `takes`
+refuses a mode or an argument a runner does not know before it touches a file, in every runner of the tree, the closed rounds'
+included (`runs/test_mutants_lib.py` `UnknownArgument` starts each one). A baseline that ran no test fails the rows of its own
+command, `not run (its baseline ran no test)`, and the other rows run.
 **Why.** T26's C-6 mutant hung `node --test` on a 100000-level value: three runs ran for up to 4 h 35 min with no deadline,
 the runner restored `js.rs` only after the test returned, so a killed run left it mutated, and a capped slot stayed held.
 **Cost if wrong.** A deadline that counted the slot wait would record a surviving mutant as killed; hence the clock starts at

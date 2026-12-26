@@ -76,6 +76,10 @@ M = [
     ("ua-py: the version not passed", [(WP, "_new(PqzKey, _c('wallet_pqz_key_version'), w, account, index, version)", "_new(PqzKey, _c('wallet_pqz_key'), w, account, index)")], PYT),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("count", "check"), span=len(M))
 if sys.argv[1:] == ["count"]:
     print(len(M))
     raise SystemExit(0)

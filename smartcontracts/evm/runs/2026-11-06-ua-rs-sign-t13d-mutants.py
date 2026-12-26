@@ -6,6 +6,7 @@ byte for byte after it. A mutant whose module does not import is NOT-LOADED (it 
 both are findings (exit 1). Needs clients/ua-c/target/release/libscaas_ua_c.so (cargo build --release in clients/ua-c).
   python3 -I smartcontracts/evm/runs/2026-11-06-ua-rs-sign-t13d-mutants.py [first last]   (from the worktree root, foreground)
   python3 -I smartcontracts/evm/runs/2026-11-06-ua-rs-sign-t13d-mutants.py check           (every replacement found once, no run)"""
+import os
 import re
 import subprocess
 import sys
@@ -65,6 +66,10 @@ M = [
      t("Sign.test_sign_json_msig_rows_through_uasig")),
 ]
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../scripts"))
+import mutant_guard  # noqa: E402
+
+mutant_guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _ in M:
         for f, a, _ in reps:

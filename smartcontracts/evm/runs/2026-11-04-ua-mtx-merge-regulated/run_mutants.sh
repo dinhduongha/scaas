@@ -11,6 +11,7 @@
 # T35's harness raises CAPPED_MEM to 6G (the node's lib tests): it is skipped while another cargo runs on the machine.
 # Full output in git-ignored mutant-<name>.log beside this script.
 set -uo pipefail
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 here=$(cd "$(dirname "$0")" && pwd)
 evm=$(cd "$here/../.." && pwd)
 cd "$evm" || exit 2

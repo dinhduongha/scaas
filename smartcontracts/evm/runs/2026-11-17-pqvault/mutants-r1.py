@@ -85,6 +85,7 @@ def run(mid):
 
 
 if __name__ == "__main__":
+    guard.takes(("list", "run", "all"), MUTANTS)
     if sys.argv[1:2] == ["list"]:
         print("\n".join(MUTANTS))
     elif sys.argv[1:2] == ["run"]:

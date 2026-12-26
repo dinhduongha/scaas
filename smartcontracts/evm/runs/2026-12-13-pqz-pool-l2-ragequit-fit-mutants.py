@@ -216,6 +216,7 @@ ELSEWHERE = {"e2e-falcon-signs-hash": (E2E, "signer.seed, m if signer.kind in FA
 
 
 def main():
+    g.takes(names=[o for o in sys.argv[1:] if any(o in m[1] for m in MUTANTS)])
     g.refuse_dirty([F, C, E2E, P, PV, Q, Z, M, PC], ROOT)
     only = sys.argv[1:]
     todo = [m for m in MUTANTS if not only or any(o in m[1] for o in only)]

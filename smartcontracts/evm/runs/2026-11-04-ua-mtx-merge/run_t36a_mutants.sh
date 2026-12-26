@@ -5,6 +5,7 @@
 #   runs/2026-11-04-ua-mtx-merge/run_t36a_mutants.sh
 # Full output in git-ignored runs/2026-11-04-ua-mtx-merge-t36a-mutant-<name>.log; the table in ...-t36a-mutants.txt.
 set -u
+python3 -I "$(dirname "$0")/../../../../scripts/mutant_guard.py" takes '' '' -- "$@" || exit 2
 export PATH="$HOME/.foundry/bin:$PATH"
 S=$(mktemp -d)
 F=src/pqz/PqzCore.sol

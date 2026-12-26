@@ -48,6 +48,7 @@ ENV = {"CARGO_TARGET_DIR": "target/n2304-kmax4096", "NO_TREE_CHECK": "1", "CARGO
 
 
 def main():
+    g.takes()
     env = {**os.environ, **ENV}
     g.refuse_dirty([RS, SOL], ROOT)
     dl = g.limit(CMD, cwd=HERE, env=env)

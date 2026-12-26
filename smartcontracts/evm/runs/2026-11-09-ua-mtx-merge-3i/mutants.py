@@ -91,6 +91,10 @@ def run(mid):
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../scripts"))
+    import mutant_guard  # noqa: E402
+
+    mutant_guard.takes(("list", "run"), MUTANTS)
     if sys.argv[1:2] == ["list"]:
         print("\n".join(MUTANTS))
     elif sys.argv[1:2] == ["run"]:

@@ -7,7 +7,7 @@ git-ignored `.log` files under `<runs>/mutants/`.
 The G1 four (runs/2026-11-24-router-g1/mutants.txt); then branch router-cancel: the keyed cancel's checks (CTR-GOV-0033 Change,
 owner 2026-11-24) and the keyed path's own checks Fable's G-2 (2026-11-24) found killed by gas pins only or not at all.
 
-usage (from smartcontracts/evm): python3 script/governance/g1_mutants.py <runs dir> [name ...]   UNAUDITED tooling."""
+usage (from smartcontracts/evm): python3 script/governance/g1_mutants.py <existing runs dir> [name ...]   UNAUDITED tooling."""
 
 import os
 import re
@@ -131,6 +131,7 @@ def run(runs, name, old, new):
 
 
 def main():
+    guard.takes([a for a in sys.argv[1:2] if os.path.isdir(a)], [m[0] for m in M])
     runs = sys.argv[1]
     os.makedirs(os.path.join(runs, "mutants"), exist_ok=True)
     only = set(sys.argv[2:])
