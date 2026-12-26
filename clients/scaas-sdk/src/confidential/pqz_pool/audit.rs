@@ -25,7 +25,7 @@ use super::scan::{On, PqzAnonScanRequest, Read as Scanned};
 use super::tax::{spend_event, SpendEvent};
 use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, holder, holder_ua, ns};
-use crate::confidential::words::{add, be, map_slot, pad, word, PURPOSE};
+use crate::confidential::words::{be, map_slot, pad, word, PURPOSE};
 use crate::line::{each, malformed, read_one};
 use crate::op::{addr20, evm, KeyRef};
 use crate::text::hex;
@@ -52,13 +52,16 @@ mod abi {
             uint64 validUntilBlock;
         }
         struct PqzPoolLink { bytes u; bytes v; }
+        #[derive(Default)]
         struct PqzVerdict {
             address token; uint256 chainId; bytes32 proofSystemId; bytes32 statementHash; bytes32 proofHash;
             uint32 pqzVerifierEpoch; uint64 validUntil;
         }
         struct InnerSig { uint16 index; bytes sig; }
         struct MemberSig { uint16 index; InnerSig[] members; bytes sig; }
+        #[derive(Default)]
         struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
+        #[derive(Default)]
         struct PqzSignedVerdict { PqzVerdict pqzVerdict; UASig sig; }
         function mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict pqzVerdict) external;
         event PoolLinked(PqzPoolDigest nf);

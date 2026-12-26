@@ -16,9 +16,9 @@ def _m33(name, edits, test):
 
 TASKS["33"] = [
     _m33(
-        "own-key-derived-unaccepted",
+        "audit-scan-own-key-derived",
         [(_PG, "if auditor && space.exposed() {", "if false && auditor && space.exposed() {")],
-        "own_key_without_an_opening_refused_whole",
+        "audit_scan_own_key_token_refused",
     ),
     _m33(
         "own-key-refused-after-the-pages",
@@ -31,17 +31,17 @@ TASKS["33"] = [
                 "    let block = st.pos.at.ok_or(SdkError::Internal)?.number;\n",
             ),
         ],
-        "own_key_without_an_opening_refused_whole",
+        "audit_scan_own_key_token_refused",
     ),
     _m33(
         "own-key-refused-to-a-wallet",
         [(_PG, "if auditor && space.exposed() {", "if (auditor || true) && space.exposed() {")],
-        "own_key_without_an_opening_refused_whole",
+        "audit_scan_own_key_token_refused",
     ),
     _m33(
-        "taxed-amount-read-as-untaxed",
+        "audit-scan-taxed-blob-to-the-untaxed-reader",
         [(_AU, "== SpendEvent::TaxedStepB {", "== SpendEvent::Ragequit {")],
-        "taxed_payout_amount_not_read",
+        "audit_scan_taxed_spend_is_no_read",
     ),
     _m33(
         "unread-case-shown-as-zero",

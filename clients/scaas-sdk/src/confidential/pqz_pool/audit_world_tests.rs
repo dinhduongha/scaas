@@ -296,7 +296,7 @@ const OTHER_TO: Address = Address::repeat_byte(0x77);
 /// blob, no key record and no transaction is asked for, so no key is derived; an import of its evidence is refused as well. A
 /// wallet's scan of the same token goes on.
 #[tokio::test(flavor = "multi_thread")]
-async fn own_key_without_an_opening_refused_whole() {
+async fn audit_scan_own_key_token_refused() {
     let l = Linked::new(Some(TOKEN)).await;
     let kems = l.w.node.s.lock().unwrap().kem_reads.clone();
     let c = l.w.sdk.confidential();
@@ -322,7 +322,7 @@ async fn own_key_without_an_opening_refused_whole() {
 /// PPX-0043, PQP-0116: a taxed payout's amounts are not read, whatever its blob holds, and its link is. The same record landed by an
 /// untaxed step B is this auditor's to read, and its garbage copy `Refused`.
 #[tokio::test(flavor = "multi_thread")]
-async fn taxed_payout_amount_not_read() {
+async fn audit_scan_taxed_spend_is_no_read() {
     use scaas_ua::facade::pqz_pack::{PKP, VP};
     const BLOB: Address = Address::repeat_byte(0x7a);
     let l = Linked::new(None).await;
