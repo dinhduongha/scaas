@@ -9,3 +9,7 @@ R2-2-lane-unread-counted | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- 
 R2-4-class-unchecked | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test public_wraps -- --exact pool_read_on_the_regulated_kinds_and_refused_for_a_foreign_token
 R1-4-unread-counted | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- --exact submit::tests::a_guard_refusal_with_unread_send_rows_waits_uncounted
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# R2 mutants at commit 4d88d6e08 (name | outcome | test)
+R1-3-no-write-ahead | killed | "$CAPPED" cargo test --locked --manifest-path clients/scaas-sdk/Cargo.toml --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test public_wraps -- --exact the_row_is_written_before_the_broadcast_and_a_refused_one_waits_for_no_receipt
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933554482, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

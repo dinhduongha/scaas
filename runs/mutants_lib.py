@@ -396,6 +396,9 @@ def run_lanes(task, mutants, only, prefix, lanes, jobs):
 
 def main(task, mutants, prefix="2026-11-21-avax-dot-arweave", lanes=None, local_only=()):
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if blank := [m[0] for m in mutants if m[3:4] == ("",) and not is_control(m)]:  # any failure at all would hold it
+        print(f"[mutants] {task}: FAIL an empty expected text, nothing written: {' '.join(blank)}")
+        sys.exit(2)
     if mode == "run" and task in local_only and os.environ.get("MUTANTS_CI") == "1":
         # ARCH-POS-0032: a task whose commands need the machine (Docker images, a chain copy) runs there; CI's sweep names
         # its committed record instead, and refuses a task that has none

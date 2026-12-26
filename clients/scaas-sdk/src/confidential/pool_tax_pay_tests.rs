@@ -6,7 +6,7 @@ use super::*;
 use crate::confidential::pool_deposit::tests::{relayer, with_field, zether_account};
 use crate::confidential::pool_read::tests::{
     chain_derived,
-    fake_chain::{twin, Fake, CHAIN_ID},
+    fake_chain::{holds_what_was_sent, twin, Fake, CHAIN_ID},
 };
 use crate::confidential::pool_store::{self, names, remove};
 use crate::confidential::pool_withdraw::{ZetherAnonLeg, ZetherAnonWithdraw};
@@ -1610,7 +1610,7 @@ async fn lost_record_rows_bind(how: &str) {
         s.review(&s.ask("a", b)).await,
         "LaneCommitted",
         &before,
-        how,
+        &format!("{how}: another note"),
     )
     .await;
     let v = s.review(&r).await.unwrap();
@@ -2251,8 +2251,15 @@ async fn taxpay_decided_row_is_small() {
     let r = s.ask("a", s.note(V).await);
     let p = s.both(&r).await.unwrap();
     let op = s.t.d.send(&p).await;
-    let live = serde_json::to_value(state::row(s.sdk(), &op).await.unwrap()).unwrap();
-    assert!(longest(&live) > 1_000, "it may land");
+    let first = state::row(s.sdk(), &op).await.unwrap();
+    let live = serde_json::to_value(&first).unwrap();
+    let body = s.t.d.at(0).lock().unwrap().bodies[0].clone();
+    holds_what_was_sent(&live, &body);
+    let built = (&p.t.message, &p.t.extra);
+    assert!((&first.message, &first.extra) == built, "it may land");
+    state::put_cursor(s.sdk(), "later", 1).await.unwrap();
+    let later = state::row(s.sdk(), &op).await.unwrap();
+    assert!(later == first, "it may land");
     s.land(&p);
     assert!(s.landed(&op).await);
     let row = serde_json::to_value(state::row(s.sdk(), &op).await.unwrap()).unwrap();

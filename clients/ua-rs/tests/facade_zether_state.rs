@@ -388,6 +388,58 @@ fn debits_over_the_words_verify() {
     ));
 }
 
+/// Two debits of one request through the product's door: every form draws anew, so no point and no word of one proof is in the
+/// other. A burn has no salt: its statement is the same, and the nonces are all that differ.
+#[test]
+fn two_debits_of_one_request_share_no_nonce() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let (alice, bob) = (handle(&w, "alice"), handle(&w, "bob"));
+    let seq = row(&rows, "alice")["view"]["accSeq"].as_u64().unwrap();
+    let v = with(
+        acct(&rows, &alice, row(&rows, "alice")),
+        json!({"validUntilBlock": 1000, "cacheBox": cache_box(&alice, &rows, 843, seq)}),
+    );
+    let audited = with(
+        v.clone(),
+        json!({"yAud": rows["auditorY"], "auditorUA": hw(&handle(&w, "auditor").ua()), "auditorCheck": 0}),
+    );
+    let y_bob = hw(&bob.y());
+    for (cmd, verify, req) in [
+        (
+            "proveTransfer",
+            "verifyTransfer",
+            with(audited.clone(), json!({"yTo": y_bob, "amount": 10})),
+        ),
+        (
+            "proveTransferMulti",
+            "verifyTransferMulti",
+            with(
+                audited,
+                json!({"mode": "compact", "recipients": [{"yTo": y_bob, "amount": 4}]}),
+            ),
+        ),
+        (
+            "proveBurn",
+            "verifyBurn",
+            with(
+                v,
+                json!({"amount": 5, "recipient": "0x00000000000000000000000000000000000b0c00"}),
+            ),
+        ),
+    ] {
+        let [a, b] = [(); 2].map(|()| call(&alice, cmd, &req).unwrap());
+        assert!(verified(verify, &a) && verified(verify, &b), "{cmd}");
+        let same = a["statement"] == b["statement"];
+        assert_eq!(same, cmd == "proveBurn", "{cmd}: the salts of two debits");
+        let (x, y) = (h(&a["proof"]), h(&b["proof"]));
+        assert_eq!(x.len(), y.len());
+        for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+            assert_ne!(x, y, "{cmd}: part {i} of two proofs repeated");
+        }
+    }
+}
+
 #[test]
 fn location_word_and_role_negatives_are_refused_with_the_key_unused() {
     unlock();

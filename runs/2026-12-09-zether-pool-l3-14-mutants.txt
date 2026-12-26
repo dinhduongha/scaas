@@ -22,3 +22,7 @@ box-aad-without-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped carg
 known-versions-order-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
 known-versions-outside-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
 22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 14 mutants at commit c67ca2622 (name | outcome | test)
+vk-terms-watch-only-unsaid | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_view
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51965800131, 1 cell; the log of every kill read: a failed test, no signal, no deadline.
