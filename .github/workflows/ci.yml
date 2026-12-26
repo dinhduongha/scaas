@@ -51,7 +51,9 @@
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
 #                  warning). Weekly and on demand, whatever the paths: deps-weekly.yml (every lock with a policy, the dated exits).
 #   scaas-node:    first cargo deny --locked check -D index-failure and cargo audit (scaas-node/deny.toml, scaas-node/.cargo/audit.toml);
-#                  then cargo clippy --all-targets -- -D warnings; cargo test; cargo test --test e2e -- --ignored;
+#                  then cargo clippy --all-targets -- -D warnings; cargo test; (cd scaas-pqz-verifier && cargo build --locked --bin
+#                  scaas-pqz-verifier); (cd pqz-core/ffi && cargo build --release --locked --features prove --example pqz_prove);
+#                  cargo test --test e2e -- --ignored;
 #                  (cd smartcontracts/ton && npm ci --ignore-scripts && npm run build); cargo test --test e2e_ton -- --ignored
 #   scaas-pqz-verifier: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                  cargo tree --locked -e normal -i alloy-signer-local prints nothing (alloy's PrivateKeySigner dev-only);
@@ -268,6 +270,7 @@ on:
       [
         "smartcontracts/**",
         "scaas-node/**",
+        "scaas-pqz-verifier/**",
         "clients/**",
         "docs/**",
         "scripts/docs_check.py",
@@ -311,6 +314,7 @@ on:
       [
         "smartcontracts/**",
         "scaas-node/**",
+        "scaas-pqz-verifier/**",
         "clients/**",
         "docs/**",
         "scripts/docs_check.py",
@@ -1095,6 +1099,13 @@ jobs:
       - name: zether-cli for the e2e
         working-directory: clients/zether-prover
         run: cargo build --release --bin zether-cli --features hazmat
+      # and through the reference verifier with real op-1 proofs (pqz_offchain_list_auditor_on_anvil): its binary and pqz-ffi's
+      # example pqz_prove, both at the default set, where the test looks for them
+      - name: scaas-pqz-verifier and pqz_prove for the e2e
+        working-directory: .
+        run: |
+          (cd scaas-pqz-verifier && cargo build --locked --bin scaas-pqz-verifier)
+          (cd pqz-core/ffi && cargo build --release --locked --features prove --example pqz_prove)
       - name: e2e on anvil
         run: cargo test --test e2e -- --ignored --test-threads=1
       # the adapter against the compiled Tolk contracts through the sandbox shim (review T-2 / X-3); the test builds the

@@ -2937,7 +2937,11 @@ only if it is an EIP-1167 proxy of a configured release whose code names the pin
 length and word 32 (the token's own `proofSystemId`: `PQZL_SPLIT_ID` with the sealed opening, K3-0004), the token's own view
 rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`, which the precompile never serves)
 answers `…01`, and every named key passes [CTR-PQZ-0030](#CTR-PQZ-0030) on its scoped record (class 2 scope 0, class 3 the
-token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. The probe signs only the fixed 27-byte probe statement (every statement a token
+token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. A payment's auditor key is the named auditor's at the named
+version (`op.auditorUA`, `op.auditorKeyVersion`; ABS-0001), never the token's shared `auditorUA()`; its list entry, version and
+assignment are judged by the token's statement view, before any proof is run (tests `named_list_auditor_signs`,
+`named_auditor_refusals`, `named_auditor_key_checked`; what each refusal means for an operator:
+[ops.md](../node/ops.md#pqz-verifier-auditor-refusals)). The probe signs only the fixed 27-byte probe statement (every statement a token
 hashes is at least 640 bytes, so a real debit refuses it `PqzVerdictMismatch(3)`), for an `OFFCHAIN` token naming this verifier,
 or, as a `proposal` probe (§4.2's typo guard of `next`), naming another verifier or none. Reads follow
 [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) by failover (one node, one block per request, the block by number), or with

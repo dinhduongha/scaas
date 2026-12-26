@@ -72,7 +72,11 @@ JOBS = {
     "contract-sui": ["smartcontracts/move/sui/"] + SC,
     "contract-cosmos": ["smartcontracts/cosmos/"] + SC + RT,
     "contract-ton": ["smartcontracts/ton/"] + SC,
-    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"] + VENDOR + RT,
+    # its e2e builds the reference verifier and pqz-ffi's prover, and starts them; what those two build has its own jobs
+    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"]
+    + ["scaas-pqz-verifier/", "pqz-core/ffi/"]
+    + VENDOR
+    + RT,
     # the network crate and the depth scan it takes from ua-rs (json); its tests read the verdict exchange's fixture through the
     # SDK's verifier double (VWF-0011)
     "scaas-rpc": [
@@ -374,7 +378,8 @@ RUNS_READ = {
 # tax (rule.json, envelope.json; plans 2026-12-22-pqz-taxed-payment and 2026-12-22-zether-taxed-payment): the jobs of every
 # reader the two plans give the files, those not written yet too: the pqz job (pqzl, pqz-ffi), clientkeys (the generator's
 # --check), zether-prover, forge's taxed tests, ua-rs and the signer wrappers over it, the SDK and the node.
-FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
+# The node's e2e starts pqz-ffi's binaries and reads no pool row: a change of the rows alone stays with the other builders.
+FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes and j != "node"]
 # the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
 # pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows); the signer wrappers' pool
 # readers (Tasks 22, 23), ua-dart (Task 23b) and the wasm32 readers, which compile the rows in (Task 24)
@@ -779,7 +784,12 @@ if __name__ == "__main__":
         "scaas-pqz-verifier",
     }
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
-    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "docs"}
+    assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["node"]
+    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {
+        "scaas-pqz-verifier",
+        "node",
+        "docs",
+    }
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
     # zether-pool L3 Task 25b: ua-dart's own job, and frb's whose signing path reads its digests
     assert {j for j, r in needed(["clients/ua-dart/lib/src/pool.dart"]).items() if r} >= {"ua-dart", "ua-dart-frb"}
