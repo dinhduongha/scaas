@@ -22,6 +22,8 @@ LANE = "adapter::tests::"
 FOREIGN = "solana::tests::a_foreign_expiry_is_dead_by_name_only_at_finalized"
 UNREAD = "hedera::tests::an_unreadable_hedera_job_in_flight_waits_for_its_slot"
 CLOCK = LANE + "an_unreadable_sent_job_ends_by_its_familys_clock"
+GATE = LANE + "a_claim_asks_for_what_was_sent_before_it_builds"
+BOTH = LANE + "a_followed_job_with_an_earlier_send_ends_by_both"
 COIN = "sui::tests::an_ended_unreadable_jobs_coin_stays_reserved"
 MUTANTS = [
     m(
@@ -307,15 +309,15 @@ MUTANTS = [
     m(
         "unread-claimed-job-dead-after-a-send",
         "adapter.rs",
-        "let v = match unread_claim(&job, &why) {",
-        "let v = match unread_claim(&job, &why).filter(|_| false) {",
+        "let v = match unread_claim(&external_pull.sent(&job), &why) {",
+        "let v = match unread_claim(&external_pull.sent(&job), &why).filter(|_| false) {",
         "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
     ),
     m(
         "unread-claimed-job-never-dead",
         "adapter.rs",
-        "Some(false) => None,",
-        "Some(false) => Some(unread_end(why)),",
+        "(*sent != Sent::No).then(",
+        "(*sent != Sent::No || true).then(",
         "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
     ),
     m(
@@ -360,8 +362,8 @@ MUTANTS = [
     m(
         "evm-unread-claimed-job-dead-after-a-send",
         "adapter.rs",
-        "Some(true) => Some(unread_end(why)),",
-        "Some(true) => None,",
+        "(*sent != Sent::No).then(",
+        "(*sent == Sent::Unsaid).then(",
         "submit::tests::an_unreadable_job_sent_before_is_never_dead",
     ),
     m(
@@ -381,8 +383,8 @@ MUTANTS = [
     m(
         "undeclared-source-dead-on-the-generic-lane",
         "adapter.rs",
-        "let v = match unread_claim(&job, &why) {",
-        "let v = match unread_claim(&job, &why).filter(|_| job.sent.is_some()) {",
+        "let v = match unread_claim(&external_pull.sent(&job), &why) {",
+        "let v = match unread_claim(&external_pull.sent(&job), &why).filter(|_| job.sent.is_some()) {",
         "hedera::tests::an_unreadable_hedera_job_sent_before_is_never_dead",
     ),
     m(
@@ -551,15 +553,15 @@ MUTANTS = [
     m(
         "send-not-remembered",
         "adapter.rs",
-        "        external_pull.sent_before(job.id, &signed.tx_id);\n",
+        "    external_pull.sent_before(&job, &signed.tx_id, seq);\n",
         "",
         LANE + "a_sent_job_is_not_dead_before_the_chain_is_past_its_deadline",
     ),
     m(
         "refused-send-remembered",
         "adapter.rs",
-        "if !sent.as_ref().err().is_some_and(refused) {",
-        "if true || !sent.as_ref().err().is_some_and(refused) {",
+        "if sent.as_ref().err().is_some_and(refused) {",
+        "if false && sent.as_ref().err().is_some_and(refused) {",
         LANE + "a_refusal_for_good_after_an_unknown_send_is_never_dead",
     ),
     m(
@@ -677,8 +679,8 @@ MUTANTS = [
     m(
         "soroban-content-not-asked",
         "adapters/soroban.rs",
-        'read.err().map(|e| format!("bad payload: {e:#}"))',
-        'read.err().filter(|_| false).map(|e| format!("bad payload: {e:#}"))',
+        '        Some(format!("bad payload: {e:#}"))\n',
+        '        Some(format!("bad payload: {e:#}")).filter(|_| false)\n',
         "soroban::tests::an_expired_job_that_does_not_parse_is_not_held",
     ),
     m(
@@ -733,6 +735,227 @@ MUTANTS = [
         "let kept = match skip.is_empty() {",
         "let kept = match skip.is_empty() || true {",
         "sui::tests::restart_resends_the_journaled_tx_and_never_reuses_its_coin",
+    ),
+    # rows N1 to N8 and N10 of the second review
+    *(
+        m(
+            "fill-built-again-" + kind,
+            "adapter.rs",
+            "Ok(None) => Verdict::Consumed(Some(sent.unknown(NO_RECORD))),",
+            "Ok(None) => return None,",
+            test,
+        )
+        for kind, test in (
+            ("generic", LANE + "a_job_without_a_read_is_signed_once"),
+            ("hedera", "hedera::tests::a_hedera_fill_is_sent_once"),
+            ("soroban", "soroban::tests::a_soroban_fill_is_sent_once"),
+        )
+    ),
+    m(
+        "evm-fill-back-in-the-queue",
+        "submit.rs",
+        "                    r if r.is_some()\n                        || tree\n",
+        "                    r if r.is_some()\n                        || true\n                        || tree\n",
+        "submit::tests::an_evm_fill_is_sent_once",
+    ),
+    m(
+        "refused-first-send-remembered",
+        "adapter.rs",
+        "e.is::<Refused>() || e.is::<Rejected>()",
+        "e.is::<Refused>()",
+        LANE + "a_job_without_a_read_is_signed_once",
+    ),
+    m(
+        "gate-passes-a-landed-one",
+        "adapter.rs",
+        "                landed = Some(one);\n                break;",
+        "                continue;",
+        GATE,
+    ),
+    m(
+        "gate-ends-on-the-first-failed-one",
+        "adapter.rs",
+        "                    external_pull.never_ran(job.id, failed);\n                }\n                continue;",
+        "                    external_pull.never_ran(job.id, failed);\n                }\n                break;",
+        GATE,
+    ),
+    m(
+        "gate-passes-a-pending-one",
+        "adapter.rs",
+        'let why = format!("{}: {tx}", guard::SEND_PENDING);',
+        "if true { continue; }\n                let why = String::new();",
+        GATE,
+    ),
+    m(
+        "gate-passes-an-unread-status",
+        "adapter.rs",
+        'let why = format!("{EXPIRY_UNREAD}: the status of {tx}: {e:#}");',
+        'if true { continue; }\n                let why = format!("{e:#}");',
+        GATE,
+    ),
+    m(
+        "send-pending-counts-an-attempt",
+        "external_pull.rs",
+        "                        || e.starts_with(crate::guard::SEND_PENDING)\n",
+        "",
+        "external_pull::tests::a_public_wraps_put_back_counts_no_attempt",
+    ),
+    m(
+        "followed-revert-ends-beside-another",
+        "adapter.rs",
+        "Ok(_) if beside => {",
+        "Ok(_) if beside && false => {",
+        BOTH,
+    ),
+    m(
+        "followed-end-dead-beside-another",
+        "adapter.rs",
+        "Verdict::Dead(_) if beside => {",
+        "Verdict::Dead(_) if beside && false => {",
+        BOTH,
+    ),
+    m(
+        "only-revert-asked-again",
+        "adapter.rs",
+        "let beside = !unread && external_pull.sent_beside(job, f.tx_id);",
+        "let beside = !unread;",
+        BOTH,
+    ),
+    m(
+        "sends-kept-without-bound",
+        "external_pull.rs",
+        "if s.known.len() == SENDS_MAX {",
+        "if false && s.known.len() == SENDS_MAX {",
+        "external_pull::tests::the_sends_of_a_job_are_bounded",
+    ),
+    m(
+        "oldest-send-forgotten",
+        "external_pull.rs",
+        "                    s.earlier = true;\n",
+        "",
+        "external_pull::tests::the_sends_of_a_job_are_bounded",
+    ),
+    m(
+        "own-row-told-by-its-count",
+        "external_pull.rs",
+        "if job.id < 0 && job.sent == Some(false) {",
+        "if false && job.id < 0 && job.sent == Some(false) {",
+        LANE + "an_own_row_put_back_unsigned_was_not_sent",
+    ),
+    m(
+        "hedera-timeout-taken-as-a-refusal",
+        "adapters/hedera.rs",
+        "if [-32010, -32603].contains(&resp.code) || msg",
+        "if msg",
+        "hedera::tests::a_hedera_fill_is_sent_once",
+    ),
+    m(
+        "hedera-node-error-taken-as-a-refusal",
+        "adapters/hedera.rs",
+        '.contains(&resp.code) || msg.contains("Consensus node error") {',
+        ".contains(&resp.code) {",
+        "hedera::tests::a_hedera_fill_is_sent_once",
+    ),
+    *(
+        m(
+            f"no-nonce-{where}-{kind}",
+            "guard.rs",
+            old,
+            "",
+            test,
+        )
+        for where, old in (
+            ("held-past-its-deadline", "            Err(e) if e.is::<NoReading>() => unanswered(e),\n"),
+            ("requeued", "        Err(e) if e.is::<NoReading>() => return unanswered(e),\n"),
+        )
+        for kind, test in (
+            ("hedera", "hedera::tests::a_hedera_token_without_code_holds_no_lane"),
+            ("evm", "submit::tests::a_contract_without_a_nonce_holds_no_job"),
+        )
+    ),
+    m(
+        "no-nonce-dead-after-a-send",
+        "guard.rs",
+        "(why, _) => Verdict::Consumed(Some(sent.unknown(&why))),",
+        "(why, _) => Verdict::Dead(why),",
+        "submit::tests::a_contract_without_a_nonce_holds_no_job",
+    ),
+    m(
+        "evm-claim-not-remembered",
+        "submit.rs",
+        "self.claimed = Some((job.id, SentBefore::row(&job)));",
+        "",
+        "submit::tests::a_contract_without_a_nonce_holds_no_job",
+    ),
+    m(
+        "sui-no-number-unread",
+        "adapters/sui.rs",
+        'true => NoReading::new(format!("bad lane nonce {f}")).into(),',
+        'true => anyhow!("bad lane nonce {f}"),',
+        "sui::tests::a_lane_value_that_is_no_number_is_no_reading",
+    ),
+    m(
+        "sui-no-field-is-a-reading",
+        "adapters/sui.rs",
+        'false => anyhow!("bad lane nonce {f}"),',
+        'false => NoReading::new(format!("bad lane nonce {f}")).into(),',
+        "sui::tests::a_lane_value_that_is_no_number_is_no_reading",
+    ),
+    m(
+        "gram-no-getter-unread",
+        "adapters/ton.rs",
+        'true => SimError::Revert(format!("{e:#}")),',
+        'true => SimError::Transport(format!("{e:#}")),',
+        "ton::tests::a_contract_without_a_lane_nonce_ends_the_job",
+    ),
+    m(
+        "gram-no-answer-ends-the-job",
+        "adapters/ton.rs",
+        'false => SimError::Transport(format!("{e:#}")),',
+        'false => SimError::Revert(format!("{e:#}")),',
+        "ton::tests::a_contract_without_a_lane_nonce_ends_the_job",
+    ),
+    m(
+        "gram-no-number-unread",
+        "adapters/ton.rs",
+        'read().ok_or_else(|| NoReading::new(format!("no number: {v}")).into())',
+        'read().ok_or_else(|| anyhow!("no number: {v}"))',
+        "ton::tests::a_contract_without_a_lane_nonce_ends_the_job",
+    ),
+    m(
+        "cosmos-other-lanes-fee-unreadable",
+        "adapters/cosmos.rs",
+        "(!ours).then(",
+        "(!ours || true).then(",
+        "cosmos::tests::a_cosmos_fee_bound_to_another_lane_is_readable",
+    ),
+    m(
+        "cosmos-any-fee-readable",
+        "adapters/cosmos.rs",
+        "(!ours).then(",
+        "(!ours && false).then(",
+        "cosmos::tests::a_cosmos_fee_bound_to_another_lane_is_readable",
+    ),
+    m(
+        "soroban-other-lanes-fee-unreadable",
+        "adapters/soroban.rs",
+        "why(lane).filter(|_| (0..self.lanes.len()).all(|l| why(l).is_some()))?",
+        "why(lane)?",
+        "soroban::tests::a_soroban_fee_bound_to_another_lane_is_readable",
+    ),
+    m(
+        "expired-and-no-nonce-held",
+        "adapter.rs",
+        '                Err(e) if e.is::<NoReading>() => {\n                    Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))\n                }\n',
+        "",
+        LANE + "a_wrapped_calls_expiry_holds_only_a_job_that_was_sent",
+    ),
+    m(
+        "unread-refusal-ends-dead",
+        "adapter.rs",
+        "_ => return Verdict::Requeue(back),",
+        "_ => return Verdict::Dead(back),",
+        LANE + "a_refused_send_ends_the_job",
     ),
 ]
 
