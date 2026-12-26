@@ -502,11 +502,15 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   route, another token or chain, or another reference is `LaneCommitted`. A balance's nonce spent with no landing seen is `PaymentNonceSpent` on every route,
   since nobody can say that it was not paid; a note that another call spent, which its record on chain shows, frees the payment. A
   review whose record is lost carries `warning.record`; a record of another token or chain is a lost one, which that review writes
-  over and a prepare answers with `TaxReadUnconfirmed`. A review that follows a refusal with nothing changed, or that no gateway can take
+  over and a prepare answers with `TaxReadUnconfirmed`. A review that follows a refusal with nothing changed, or that no gateway
+  can take
   now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
   (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
-  reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing: of two prepared, the `submit`
-  of the second is `PreparedStale`. A row goes only once the chain decided it, and leaves its name and how it ended; until then a
+  reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing, not even what it sees of an
+  earlier operation: one that landed is `PaymentLanded`, a
+  balance's spent nonce `PaymentNonceSpent`, and an expiry, or a note that another call spent, frees nothing until a review writes
+  it (`LaneCommitted` until then). Of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain
+  decided it, and leaves its name and how it ended; until then a
   decided one is kept without its proof, ciphertexts and calldata.
   `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
 - **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
@@ -573,7 +577,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   operation that may still land, one whose simulation was refused included, waits for that operation's deadline, or its nonce is
   cancelled and the payment is made under a new id: until then every prepare of it is `LaneCommitted`, confirmed or not, and the
   review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen
-  is `PaymentNonceSpent`, whatever was confirmed. `warning.record` says that what an operation was built from was lost, or
+  is `PaymentNonceSpent`, whatever was confirmed. An expiry frees nothing until a review writes it: a prepare that sees one is
+  `LaneCommitted`. `warning.record` says that what an operation was built from was lost, or
   that the record kept was of another token or chain: the review writes over it, and a prepare before that review is
   `TaxReadUnconfirmed`. Of two
   prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its

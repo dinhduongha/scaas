@@ -892,6 +892,46 @@ async fn taxpay_prepare_writes_nothing() {
     assert!(stored(&w).await["tax"] != before["tax"]);
 }
 
+/// OPL-0010, 3: nor does one write what it sees of an earlier attempt: a landing or a spent nonce refuses it, and one that expired
+/// frees nothing until a review wrote it down.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing_of_the_chain() {
+    for (then, want, after) in [
+        ("lands", "PayIdPaid", "PayIdPaid"),
+        ("spent", "PaymentNonceSpent", "PaymentNonceSpent"),
+        ("passed", "LaneCommitted", "Ok"),
+    ] {
+        let w = one_node().await;
+        let op = sent(&w, pay(&w, w.pay("a")).await.unwrap()).await;
+        let digest = stored(&w).await["ops"][0]["digest"].clone();
+        w.all(|c| {
+            let mut c = c.lock().unwrap();
+            match then {
+                "passed" => c.timestamp = now() + 7_200,
+                _ => drop(c.nonces.insert(TOKEN.into(), 1)),
+            }
+            if then == "lands" {
+                let (d, n) = (digest.as_str().unwrap(), c.finalized);
+                let log = fake_chain::executed_log(TOKEN, d, n, false);
+                c.logs.push(log);
+            }
+        });
+        let before = stored(&w).await;
+        let mut r = w.pay("a");
+        r.envelope.valid_until += 14_400;
+        assert_eq!(code(build(&w, r.clone()).await), want, "{then}");
+        assert!(stored(&w).await == before, "{then}: a prepare wrote");
+        let fit = w.s.confidential().pqz_tax_fit(r.clone()).await;
+        assert_eq!(code(fit), after, "{then}");
+        let state = stored(&w).await["ops"][0]["state"].clone();
+        assert_ne!(
+            state, before["ops"][0]["state"],
+            "{then}: its review does, {op}"
+        );
+        assert_eq!(code(build(&w, r).await), after, "{then}");
+    }
+}
+
 /// OPL-0010, 4: a nonce spent with no landing in sight does not say that the payment was not made: no second one under its id,
 /// whatever was confirmed, from the row or from what the pruning left of it.
 #[tokio::test(flavor = "multi_thread")]

@@ -26,6 +26,7 @@ use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
+use crate::op::follow;
 use crate::op::pool_door::{
     intent_id, relayers, status, Attempt, Door, Ends, Job, PoolRow, Priced,
 };
@@ -278,19 +279,23 @@ pub(super) struct Group {
 }
 
 impl Group {
-    pub(super) async fn read(sdk: &Arc<Sdk>, id: &str) -> Result<Group, SdkError> {
+    pub(super) async fn read(sdk: &Arc<Sdk>, id: &str, write: bool) -> Result<Group, SdkError> {
         let op = Op { sdk: sdk.clone() };
+        let state = async |r: &Row| match write {
+            true => op.state(r.op.clone()).await,
+            false => follow::look(sdk, &r.op).await,
+        };
         let all = rows_of(sdk, id).await?;
         let mut states = vec![];
         for r in &all {
-            states.push(op.state(r.op.clone()).await?);
+            states.push(state(r).await?);
         }
         // one nullifier: an attempt whose own look came before the block that ended another one is looked at again
         let over = |s: &OpState| matches!(s, OpState::Landed { .. } | OpState::Consumed { .. });
         if states.iter().any(over) {
             for (r, st) in all.iter().zip(&mut states) {
                 if !st.is_terminal() {
-                    *st = op.state(r.op.clone()).await?;
+                    *st = state(r).await?;
                 }
             }
         }
@@ -310,7 +315,9 @@ impl Group {
                 // kept: a gateway may forget the job, the operation stays closed to a further build
                 if dead && !a.dead {
                     a.dead = true;
-                    state::put(sdk, &row).await?;
+                    if write {
+                        state::put(sdk, &row).await?;
+                    }
                 }
             }
             rows.push((row, st, job));
@@ -377,7 +384,7 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
         return Err(SdkError::PreparedStale);
     }
     if a.n > 0 {
-        Group::read(sdk, &a.group).await?.open()?;
+        Group::read(sdk, &a.group, true).await?.open()?;
     }
     match rows_of(sdk, &a.group).await?.len() == a.n as usize {
         true => Ok(()),
@@ -500,7 +507,7 @@ async fn build(
     };
     let group = match group {
         Some(id) => {
-            let g = Group::read(sdk, &id).await?;
+            let g = Group::read(sdk, &id, true).await?;
             g.open()?;
             Some(g)
         }
@@ -964,7 +971,7 @@ async fn again(
 async fn operation(sdk: &Arc<Sdk>, op: &str) -> Result<ZetherAnonWithdrawState, SdkError> {
     let row = state::row(sdk, op).await?;
     let group = attempt(&row).ok_or(SdkError::Argument)?.group.clone();
-    let g = Group::read(sdk, &group).await?;
+    let g = Group::read(sdk, &group, true).await?;
     let landed: Vec<&(Row, OpState, Job)> = g
         .rows
         .iter()

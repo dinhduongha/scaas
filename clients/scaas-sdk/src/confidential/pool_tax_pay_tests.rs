@@ -1603,6 +1603,12 @@ async fn taxpay_reported_refusal_ends_nothing() {
             true => s.land(&p),
             false => s.passed(),
         }
+        let want = ["LaneCommitted", "PaymentLanded"][usize::from(lands)];
+        let built = s.pay(&r, &v.confirm).await;
+        s.nothing(built, want, &before, "decided, not written")
+            .await;
+        s.sdk().op().state(op).await.unwrap();
+        let before = s.now().await;
         let want = ["TaxRefusalStands", "PaymentLanded"][usize::from(lands)];
         let built = s.pay(&r, &v.confirm).await;
         s.nothing(built, want, &before, "decided").await;
@@ -1821,6 +1827,58 @@ async fn taxpay_consumed_two_meanings() {
         assert_eq!(code(of_note), "PaymentNonceSpent", "{pruned}");
         let of_balance = s.balance_review(&s.balance("b")).await;
         assert_eq!(code(of_balance), "PaymentNonceSpent", "{pruned}");
+    }
+}
+
+/// OPL-0010, 3: a prepare writes nothing, whatever it sees of an earlier attempt or its gateway says of it. A landing refuses it; an
+/// expiry, or another call that spent the note, frees nothing until a review wrote it down.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing() {
+    for (then, want, after) in [
+        ("lives", "Ok", "Ok"),
+        ("said", "TaxReadUnconfirmed", "Ok"),
+        ("dead", "LaneCommitted", "Ok"),
+        ("lands", "PaymentLanded", "PaymentLanded"),
+        ("spent", "LaneCommitted", "Ok"),
+        ("passed", "LaneCommitted", "Ok"),
+    ] {
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 0, None));
+        let r = s.ask("a", s.note(V).await);
+        let p = s.both(&r).await.unwrap();
+        s.t.d.send(&p).await;
+        let v = s.review(&r).await.unwrap();
+        match then {
+            "said" => s.job_says(&p, "TaxTermsMismatch()"),
+            "dead" => {
+                let job = json!({"intent_id": p.id(), "state": "dead", "reason": "x"});
+                s.t.d.g.lock().unwrap().intent = Some((200, job));
+            }
+            "lands" => s.land(&p),
+            "spent" => {
+                s.t.spent(&s.written(&p).nf, 1, &be(99), 0, 10);
+                s.t.d.later();
+            }
+            "passed" => s.passed(),
+            _ => (),
+        }
+        // the pool's own scan is kept apart from the rows, the records and the stubs
+        let items = || s.t.d.r.store.items().get("sdk.state").cloned();
+        let before = items();
+        assert_eq!(code(s.pay(&r, &v.confirm).await), want, "{then}");
+        assert!(items() == before, "{then}: a prepare wrote");
+        let other = s.ask("a", s.note(V).await);
+        let next = if matches!(then, "spent" | "passed") {
+            &other
+        } else {
+            &r
+        };
+        assert_eq!(code(s.review(next).await), after, "{then}");
+        assert_eq!(
+            items() != before,
+            then != "lives",
+            "{then}: its review does"
+        );
     }
 }
 

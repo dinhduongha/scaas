@@ -18,6 +18,8 @@ use super::zether_tax_read::{
     ZetherTaxChange,
 };
 use super::{call, handle, read, set, ZETHER_KIND};
+use crate::events::OpState;
+use crate::op::follow;
 use crate::op::state::{self, Row};
 use crate::op::{
     dec, evm, field, hex, rebuild, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
@@ -307,13 +309,15 @@ impl Tries {
     /// The operations of the payment of `slot` on (chain, token) and on the route of the struct `route`, from the account `from` (`0x` hex; empty: from a
     /// note), `hidden` the set it is made in (none: a main one), each as the chain has it now. `PaymentLanded`: one of them
     /// landed; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not seen to land; `LaneCommitted`: one of
-    /// the other route, of another account, token or chain may still land, and what is built beside it could land too.
+    /// the other route, of another account, token or chain may still land, and what is built beside it could land too. `fresh`: of a
+    /// review, which writes to the rows what it saw; a prepare writes nothing ([`unwritten`]).
     pub(super) async fn read(
         sdk: &Arc<Sdk>,
         slot: &Slot<'_>,
         (chain, token): (&str, &str),
         (route, from): (&str, &str),
         hidden: Option<&str>,
+        fresh: bool,
     ) -> Result<Tries, SdkError> {
         let name = slot.name.as_str();
         let (rows, _) = state::rows_and_past(sdk, name, hidden).await?;
@@ -322,7 +326,10 @@ impl Tries {
         // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
         let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
         for r in rows.iter().filter(|r| r.pays(name) && !grouped(r)) {
-            op.state(r.op.clone()).await?;
+            match fresh {
+                true => drop(op.state(r.op.clone()).await?),
+                false => unwritten(r, &follow::look(sdk, &r.op).await?)?,
+            }
         }
         let (mut rows, past) = state::rows_and_past(sdk, name, hidden).await?;
         if past.landed() {
@@ -392,6 +399,18 @@ impl Tries {
             (true, Some(_)) => Err(SdkError::LaneCommitted),
             _ => Ok(()),
         }
+    }
+}
+
+/// What a prepare makes of the state `now` of the payment's row `x`, which it does not write (OPL-0010, 3): one that landed, or spent
+/// its nonce, refuses it; one that can land no more frees nothing before a review wrote it down.
+pub(super) fn unwritten(x: &Row, now: &OpState) -> Result<(), SdkError> {
+    match now {
+        _ if !x.may_land() => Ok(()),
+        OpState::Landed { .. } => Err(SdkError::PaymentLanded),
+        OpState::Consumed { .. } if x.pool.is_none() => Err(SdkError::PaymentNonceSpent),
+        OpState::Consumed { .. } | OpState::Expired { .. } => Err(SdkError::LaneCommitted),
+        _ => Ok(()),
     }
 }
 
@@ -758,10 +777,10 @@ async fn plan(
     let at = (r.chain.as_str(), r.token.as_str());
     let (mut slot, held) = Slot::load(Place::State(sdk, &h), name, at).await?;
     let own = hex(&from);
-    let mut tries = Tries::read(sdk, &slot, at, (NAME, &own), None).await?;
+    let mut tries = Tries::read(sdk, &slot, at, (NAME, &own), None, fresh).await?;
     if let (Some(why), Some(k)) = (reported, &held) {
         k.report(sdk, &tries.rows, why).await?;
-        tries = Tries::read(sdk, &slot, at, (NAME, &own), None).await?;
+        tries = Tries::read(sdk, &slot, at, (NAME, &own), None, fresh).await?;
     }
     // the word below is over the reference too: a build takes the one that was shown
     let meta = meta(&r.pay, &r.reference, held.as_ref().and_then(|k| k.meta))?;

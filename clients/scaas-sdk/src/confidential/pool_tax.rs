@@ -22,7 +22,7 @@ use super::pool_withdraw::{
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax::{
-    envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
+    envelopes, meta, num, own, shown, unwritten, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
     ZetherTaxReview, PAYMENT_MAX,
 };
 use super::zether_tax_fit::TaxForm;
@@ -277,14 +277,17 @@ impl ZetherAnonTaxPay {
 async fn earlier(
     sdk: &Arc<Sdk>,
     k: Option<&Record>,
-    tries: &Tries,
-    reported: Option<&str>,
+    tries: &mut Tries,
+    (fresh, reported): (bool, Option<&str>),
 ) -> Result<Option<Group>, SdkError> {
     let last = tries.own().filter_map(attempt).last();
     let Some(group) = last.map(|a| a.group.clone()) else {
         return Ok(None);
     };
-    let g = Group::read(sdk, &group).await?;
+    let g = Group::read(sdk, &group, fresh).await?;
+    for (x, now, _) in g.rows.iter().filter(|_| !fresh) {
+        unwritten(x, now)?;
+    }
     if g.rows.iter().any(|(r, ..)| r.state == "landed") {
         return Err(SdkError::PaymentLanded);
     }
@@ -293,8 +296,17 @@ async fn earlier(
         Some((_, _, Job::Is(s))) => s.reason.clone(),
         _ => None,
     };
-    if let (Some(why), Some(k)) = (reported.map(str::to_owned).or(said), k) {
-        k.report(sdk, &tries.rows, &why).await?;
+    match (reported.map(str::to_owned).or(said), k) {
+        (Some(why), Some(k)) if fresh => k.report(sdk, &tries.rows, &why).await?,
+        // a prepare minds it and writes it nowhere
+        (Some(why), Some(k)) => {
+            let last = k.rows(&tries.rows).pop().map(|(_, r)| r.op.clone());
+            let mut rows = tries.rows.iter_mut();
+            if let Some(r) = rows.find(|r| Some(&r.op) == last.as_ref()) {
+                r.refusal = Some(why);
+            }
+        }
+        _ => (),
     }
     let live = g.live().next().is_some();
     Ok(live.then_some(g))
@@ -376,10 +388,12 @@ async fn plan(
     let pool = (at.chain, r.scan.token.as_str());
     let (mut slot, held) = Slot::load(place, name, pool).await?;
     let of = (NAME, "");
-    let tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref()).await?;
-    let group = earlier(sdk, held.as_ref(), &tries, reported).await?;
-    // as that look at the chain left them
-    let tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref()).await?;
+    let mut tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref(), fresh).await?;
+    let group = earlier(sdk, held.as_ref(), &mut tries, (fresh, reported)).await?;
+    if fresh {
+        // as that look at the chain left them
+        tries = Tries::read(sdk, &slot, pool, of, hidden.as_deref(), fresh).await?;
+    }
     if doors.is_empty() {
         return match &group {
             Some(g) if fresh => Ok(Err(waiting(g)?)),

@@ -11,6 +11,8 @@
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
 use super::tax_read::{build_read, Ask, Record, Slot};
+use crate::events::OpState;
+use crate::op::follow;
 use crate::op::{
     dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
@@ -433,7 +435,16 @@ async fn before_proof(
     let (rows, _) = state::rows_and_past(sdk, &slot.name, None).await?;
     let op = Op { sdk: sdk.clone() };
     for own in rows.iter().filter(|x| x.pays(&slot.name)) {
-        op.state(own.op.clone()).await?;
+        // a prepare writes nothing: what is over now frees nothing before a review wrote it down (OPL-0010, 3)
+        let now = match fresh {
+            true => op.state(own.op.clone()).await?,
+            false => follow::look(sdk, &own.op).await?,
+        };
+        match now {
+            OpState::Landed { .. } if !r.paid_confirmed => return Err(SdkError::PayIdPaid),
+            OpState::Consumed { .. } => return Err(SdkError::PaymentNonceSpent),
+            _ => (),
+        }
     }
     // OPL-0010, 2: what was sent of the payment decides, as the chain has it now and before anything is asked about the payee
     let (rows, past) = state::rows_and_past(sdk, &slot.name, None).await?;

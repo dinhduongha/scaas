@@ -85,7 +85,7 @@ async fn ended(sdk: &Arc<Sdk>, group: &str) -> Result<SdkError, SdkError> {
     }
     let mut open = false;
     for r in rows.iter().filter(ours).filter(|r| r.holds_nonce()) {
-        match sdk.op().state(r.op.clone()).await? {
+        match super::follow::look(sdk, &r.op).await? {
             OpState::Landed { .. } => return Ok(SdkError::PaymentLanded),
             // a taxed payment's reverted attempt is one the chain has not decided (OPL-0010)
             OpState::InFlight { .. } | OpState::Reverted { .. } => open = true,

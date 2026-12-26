@@ -1094,6 +1094,8 @@ async fn ztax_proof_rejected_reads_once() {
                 assert_eq!(reads, 1);
                 assert_eq!(code(t.both(&r).await), "LaneCommitted");
                 t.past_deadlines();
+                assert_eq!(code(t.prepare(&r, &v.confirm).await), "LaneCommitted");
+                t.s.op().state(op).await.unwrap();
                 assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
                 assert_eq!(t.asked::<confTaxClassesCall>(), 1, "not again");
             }
@@ -2301,8 +2303,16 @@ async fn taxpay_reported_refusal_ends_nothing() {
             true => t.execute(&d),
             false => t.past_deadlines(),
         }
-        let want = ["TaxRefusalStands", "PaymentLanded"][usize::from(lands)];
-        assert_eq!(code(t.prepare(&r, &v.confirm).await), want);
+        // seen by the prepare, which writes nothing; then by a follow, which does
+        for unwritten in [true, false] {
+            let want = match (lands, unwritten) {
+                (true, _) => "PaymentLanded",
+                (false, true) => "LaneCommitted",
+                (false, false) => "TaxRefusalStands",
+            };
+            assert_eq!(code(t.prepare(&r, &v.confirm).await), want);
+            t.s.op().state(op.clone()).await.unwrap();
+        }
         assert!(of(&t.review(&t.pay("b")).await.unwrap(), "warning.live").is_none());
     }
 }
@@ -2403,6 +2413,8 @@ async fn taxpay_standing_refusal_ends() {
         t.past_deadlines();
         let t = t.restarted().await;
         r.envelope.valid_until += 14_400;
+        assert_eq!(code(t.prepare(&r, &v.confirm).await), "LaneCommitted");
+        t.s.op().state(op).await.unwrap();
         assert_eq!(code(t.prepare(&r, &v.confirm).await), "TaxRefusalStands");
         t.forget();
         let v = t.review(&r).await.unwrap();
@@ -2540,6 +2552,38 @@ async fn taxpay_record_of_another_token_is_lost() {
     ] {
         t.edit(|v| (v["tax"], v["ops"][0]["state"]) = (held["tax"].clone(), json!(state)));
         assert_eq!(code(t.review(&other).await), want, "{state}");
+    }
+}
+
+/// OPL-0010, 3: a prepare writes nothing, whatever it sees of an earlier attempt. One that landed, or whose nonce is spent, refuses
+/// it; one that expired frees nothing until a review wrote it down.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_prepare_writes_nothing() {
+    for (then, want, after) in [
+        ("lives", "Ok", "Ok"),
+        ("lands", "PaymentLanded", "PaymentLanded"),
+        ("spent", "PaymentNonceSpent", "PaymentNonceSpent"),
+        ("passed", "LaneCommitted", "Ok"),
+    ] {
+        let t = T::one().await;
+        let mut r = t.pay("a");
+        let op = t.submit(t.both(&r).await.unwrap()).await;
+        t.refused(&op, "StaleSendCounter(3, 2)").await;
+        r.envelope.valid_until += 14_400;
+        let v = t.review(&r).await.unwrap();
+        let row = state::row(&t.s, &op).await.unwrap();
+        match then {
+            "lands" => t.execute(&row.digest),
+            "spent" => t.spend(),
+            "passed" => t.past_deadlines(),
+            _ => (),
+        }
+        let before = t.store.items().clone();
+        assert_eq!(code(t.prepare(&r, &v.confirm).await), want, "{then}");
+        assert!(t.store.items().clone() == before, "{then}: a prepare wrote");
+        assert_eq!(code(t.both(&r).await), after, "{then}");
+        let wrote = t.store.items().clone() != before;
+        assert_eq!(wrote, then != "lives", "{then}: its review does");
     }
 }
 
