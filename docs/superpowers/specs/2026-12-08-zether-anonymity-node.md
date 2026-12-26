@@ -188,7 +188,7 @@ proves again only when its own root read confirms it (ZAP-0060). A wrong status 
 spent. **The wallet asks it only of a gateway the job was given:** a row names each gateway before the post to it,
 and the status is asked of those alone. A self-relayed row, a post that stopped at the announce and a gateway that
 lists the entry later are never asked: the question carries the job's id from the client's address to a party
-that did not have it (review rows S3-1, S-12).
+that did not have it (review rows S3-1, S-12; as built in the SDK, `65c53bc45`, UNAUDITED).
 Pin: a queued withdraw under `POOL_ROOT_STALE` read with that reason; a `dead` one with `POOL_REPROVE`.
 
 <a id="ZAP-0120"></a>**ZAP-0120 — A signed entry's signature is checked at door A before any proof work.** Status:

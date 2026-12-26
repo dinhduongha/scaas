@@ -674,12 +674,15 @@ signed. The fixed part is compared through a keyed tag that stands in each attem
 prefix, so that two tags of one payment show no tie (controller call 2026-12-26); it is never read back from a
 ciphertext, which would be a decryption; the tag's key is separated by domain, one label a family
 (`"scaas/zether/v1/payment-tag"` under a Zether key, `"scaas/pqz/v1/payment-tag"` under a PQZ key), and the tag is
-never sent. **The nonce is the envelope's.** Every taxed payment the SDK builds is relayed under an envelope, a Zether
-balance payment as `UAZetherPayWithTax`, so a direct payment has no lifecycle here and this Change has no subject
-there today. A direct Zether balance payment has no envelope nonce: where one is given a lifecycle, the attempts of
-one payment share one `sendCounter`, which stands for the nonce, and an earlier attempt is decided once
-`sendCounter` or `accSeq` moved past it or a final block is past its `validUntilBlock` (SPECIFIED, nothing built;
-review row R2-20). (2) It opens only after a refusal the token names for that operation that spent neither the nonce nor a
+never sent. **The nonce is the envelope's.** Every taxed payment from a balance that the SDK builds goes under an envelope, a
+Zether one as `UAZetherPayWithTax` (the pool's has none: its note stands in the nonce's place,
+[OPL-0010](#OPL-0010) (2b)), so a direct payment has no lifecycle here and this Change has no subject
+there today. A direct Zether balance payment has no envelope nonce: where one is given a lifecycle, `sendCounter`
+stands for the nonce. Every further attempt carries the `sendCounter` of the first while that counter is the
+account's, so at most one of them lands. An earlier attempt is decided only at a final block
+([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)): `sendCounter` or `accSeq` is past the attempt's own
+there, or the block is past its `validUntilBlock`. A payment at a later counter is built only after every earlier
+attempt is so decided and none landed (SPECIFIED, nothing built; review row R2-20). (2) It opens only after a refusal the token names for that operation that spent neither the nonce nor a
 counter: ABS-0007's three (`AuditorKeyMoved` is PQZ's alone), and those after which the taxed payments build again,
 each under its rule's own limits: on Zether ZTX-0005's refresh rule and its retries from the kept record (the names
 are [ZTX-0022](2026-12-22-zether-taxed-payment.md#ZTX-0022)'s, `StaleSendCounter` among them), on PQZ PTX-0043's
@@ -716,8 +719,10 @@ set of outcomes compared is that rule's (each refusal of the facade), stated the
 note the wallet received is a class "that decrypts" for this rule and for
 [BCF-0001](2026-12-08-before-confirmation.md#BCF-0001): a withdraw of either form and each of its steps, a ragequit
 and the cooperative exit's proof, and the hidden deposit. Each takes §2's order, the request-free quote and the
-paired traces at both steps. A pool wallet's scan stays outside, as S4's §7 puts it. **The Zether taxed payment is
-such a class too**, from a balance and from the pool (review row R4-17): its `prepare` and its review quote make
+paired traces at both steps. A pool wallet's scan stays outside, as S4's §7 puts it.
+
+**Change (controller call 2026-12-26, review row R4-17; owner: no, the owner may override): the Zether taxed
+payment is such a class too**, from a balance and from the pool: its `prepare` and its review quote make
 the same requests whether or not the balance or the note covers the payment. Its rows in the two paired tests are
 not written yet (`zpool_tax_read_trace` compares the pool's reviews alone).
 

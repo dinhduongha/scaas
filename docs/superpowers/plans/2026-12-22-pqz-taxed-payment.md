@@ -2315,7 +2315,7 @@ pool job class, its intake and its claims are not built (`scaas-node/src` holds 
 
 **Closes** PPX-0061 ("Row", "When it sends", "Never an oracle", "Fit", "Simulation", the operators' note).
 
-**Required properties.** The row of Task PC3 builds its arguments from PPX-0041's named fields in snake case,
+**Required properties.** The row of Task PC3 builds its arguments from PPX-0041's named fields in Solidity's spelling (PTX-0031),
 every decode bounded; an unsigned job of class `poolNoteOut`, never on the mesh; admitted only for a token of
 kind 12 or 13 whose catalogue version declares the entry. In modes (c) and (d) the floor check of Task F2 is the
 default: `feePayee` the operator's hidden-fee UA and the public floor at or above the quote, `pub` being `feeB`
