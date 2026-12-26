@@ -472,7 +472,12 @@ async fn exclusion_direct_and_through_the_router() {
     let router = ("SCaaS GovernanceRouter".into(), r.uid.clone());
     r.c.lock().unwrap().domains.insert(ROUTER.into(), router);
     r.c.lock().unwrap().timestamp = r.s.now();
-    let (s, seed) = r.peer(|c| c.router = Some(ROUTER.into())).await;
+    let peer = r.peer(|c| {
+        c.router = Some(ROUTER.into());
+        // the chain's own server takes jobs too
+        c.gateways = c.rpc.clone();
+    });
+    let (s, seed) = peer.await;
     let at = At::of(&r.s, "local", &r.token).unwrap();
     let token = at.terms(BlockChoice::Latest).await.unwrap().token;
     // the association tree of `flags`, and the root of the leaf at 1 over the path given

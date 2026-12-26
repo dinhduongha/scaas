@@ -177,6 +177,8 @@ async fn unfit_exit_refused_before_any_proof_then_the_public_one_is_its_own_call
     let (mut w, _) = World::signing(false, KIND).await;
     w.sim.public(400);
     w.land();
+    // room for its state: the key's check alone decides, by the cap on regular gas
+    w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
     // every shape at the figure of the measured hidden one
     let priced = |check: u64| {
         let file = crate::op::gas::reference_file();
