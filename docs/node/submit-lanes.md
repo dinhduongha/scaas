@@ -1424,8 +1424,11 @@ of nodes ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) and uses it.
    answer, or that answers no reading (controller call), decides nothing and holds nothing. Where no other node
    answers, a list of one node among them, a job with a failed receipt waits one pause, the mark is asked once more,
    and the job then ends as read; a refused simulation has waited its pause already (point 3). **A refusal the node
-   makes itself has no pause at all,** one node or many: after the question it ends as today (controller call). So
-   does a job past its signed deadline whose mark reads unused in a block past it (controller call).
+   makes itself has no pause at all,** one node or many: after the question it ends as today (controller call). The
+   hold for a transaction that may still land is another ground, and it does apply to the node's own refusal: a
+   refused job whose mark is unused at the latest block and used, or not read, in the pending state is held under
+   `SEND_PENDING` and is not `dead` ([NODE-LANE-0009](#NODE-LANE-0009); controller call). So does a job past its
+   signed deadline whose mark reads unused in a block past it (controller call).
 3. **A simulation the network refuses waits.** The job goes back in the queue and is looked at again after one pause,
    with point 2's question; that pause is the only one it waits. There is no rule on heights and none on one read at
    one block. A gas limit this node sets (`max_gas_per_tx`, the block's or the 2^24 limit, a registration that must be
