@@ -184,6 +184,12 @@ impl Pass {
         (0..n).map(of).collect()
     }
 
+    /// How many status reads its gateways got.
+    fn told(&self) -> usize {
+        let of = |i| self.d.at(i).lock().unwrap().intent_gets.len();
+        (0..self.d.more.len() + 1).map(of).sum()
+    }
+
     fn proofs(&self) -> u32 {
         let n = &self.sdk().proofs;
         n.load(std::sync::atomic::Ordering::SeqCst)
@@ -647,6 +653,9 @@ async fn self_relay_only_on_the_confirmed_link() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         assert_eq!(s.now().await, (before.0, vec![0], 1, 1));
+        // the gateway it was built for never got it, and is not told of it (ZPX §6.1)
+        s.state(&id).await;
+        assert_eq!(s.told(), 0, "a gateway that never got the job");
         // a row its gateway holds, sent by the same account: the same bytes, no proof
         let p = s.prepare(ask(hidden, 31)).await.unwrap();
         let path = SubmitPath::SelfRelay { payer: payer(&s.d) };
@@ -660,6 +669,7 @@ async fn self_relay_only_on_the_confirmed_link() {
         s.nothing(r.await, "ConfirmationMissing", &before, "another")
             .await;
         let link = named(from.to_string());
+        let held = by.clone();
         op.resend_linked(by, q, link, None).await.unwrap();
         for _ in 0..200 {
             if s.d.r.c.lock().unwrap().sent.len() > 1 {
@@ -671,6 +681,8 @@ async fn self_relay_only_on_the_confirmed_link() {
         let proof = p.t.extra["proof"].as_str().unwrap();
         assert!(raw.contains(&proof[2..]), "the stored call's own proof");
         assert_eq!((s.proofs(), s.posts()), (before.0, before.1));
+        s.state(&held).await;
+        assert_eq!(s.told(), 1, "control: it got this one");
         s.land(&one);
         let st = s.state(&id).await;
         assert!(matches!(st.state, OpState::Landed { .. }));

@@ -420,6 +420,34 @@ async fn fee0_entry_fans_out_to_the_gateways_that_list_it() {
     );
 }
 
+/// ZPX §6.1: the status of a row is asked of the gateways it was posted to, and of no other: not of one that lists the entry
+/// since, and of none before the first post.
+#[tokio::test(flavor = "multi_thread")]
+async fn status_asks_the_gateways_that_got_the_job() {
+    let lists = listing(RECIPIENT, json!({}), &["mtxPoolRagequit"]);
+    let not = listing(RECIPIENT, json!({}), &[]);
+    let (t, g) = door_setup(&[lists.clone(), not.clone()]).await;
+    let row = sent(&t, &ragequit(&t).await).await;
+    assert_eq!(posts(&g), [1, 0]);
+    announce(&g[0], &not);
+    announce(&g[1], &lists);
+    let asked = |g: &[Fake]| -> Vec<usize> {
+        let of = |f: &Fake| f.lock().unwrap().intent_gets.len();
+        g.iter().map(of).collect()
+    };
+    let got = pool_door::status(&t.sdk, &row).await.unwrap();
+    assert_eq!(got, [(0, pool_door::Job::Unknown)]);
+    assert_eq!(asked(&g), [1, 0], "the one that got it");
+    let mut unsent = row;
+    unsent.posted.clear();
+    let got = pool_door::status(&t.sdk, &unsent).await.unwrap();
+    assert_eq!((got, asked(&g)), (vec![], vec![1, 0]), "never posted");
+    // a copy read before the post does not forget it
+    state::put(&t.sdk, &unsent).await.unwrap();
+    let kept = state::row(&t.sdk, &unsent.op).await.unwrap();
+    assert_eq!(kept.posted.len(), 1, "a stale copy");
+}
+
 /// ZAP-0077 (Z2-5): a ragequit no gateway of the wallet lists is `SubmitPathNone`, zero sends; one that lists it gets it.
 /// No fee-0 entry is self-relayed, at `submit` or by a `resend`.
 #[tokio::test(flavor = "multi_thread")]

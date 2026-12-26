@@ -729,6 +729,7 @@ impl Op {
                         .is_some_and(|m| m.bit(0)),
                     verdict: pending,
                     door,
+                    posted: vec![],
                     pool: prepared.t.pool.get().cloned(),
                     attempt: prepared.t.attempt.get().map(|a| a.attempt.clone()),
                     payment: prepared.t.paying.get().map(|p| p.name.clone()),
@@ -1360,7 +1361,7 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     {
         return;
     }
-    let (detail, refusal) = send_once(sdk, &row)
+    let (detail, refusal) = send_once(sdk, &mut row)
         .await
         .unwrap_or((InFlight::Signed, None));
     move_floor(sdk, &row, detail);
@@ -1452,7 +1453,7 @@ fn refused(outcomes: &[(usize, scaas_rpc::node::NodeOutcome)]) -> Option<String>
 }
 
 /// One send's detail, with a refused simulation's reason (EXTRA (i)) or that of gateways which all refused.
-async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
+async fn send_once(sdk: &Sdk, row: &mut Row) -> Result<(InFlight, Option<String>), SdkError> {
     // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-0081)
     if awaiting(row) {
         return Err(SdkError::VerdictRefused);

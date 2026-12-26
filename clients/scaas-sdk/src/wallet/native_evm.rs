@@ -200,6 +200,7 @@ impl Wallet {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: None,
                     basis: None,
                     message: serde_json::Value::Null,

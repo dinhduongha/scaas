@@ -103,6 +103,10 @@ pub(crate) struct Row {
     /// that shows no URL. `None` on every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub door: Option<String>,
+    /// the gateways a pool entry was posted to, each by its source id, written before the post: a gateway not among them never
+    /// got the job and is told nothing of it (ZPX §6.1)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posted: Vec<String>,
     /// what a pool entry prepared by this SDK committed to and what ends it ([`super::pool_door::PoolRow`]); `None` on every
     /// other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -532,7 +536,11 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
             Some(r) if r.state == "landed" && row.state != "landed" => return None,
             Some(r) => {
                 let sent = r.state == "sent" && row.state == "signed" && r.raw == row.raw;
+                let posted = std::mem::take(&mut r.posted);
                 *r = row.clone();
+                // a gateway that got the job has it, whatever a copy read before the post says
+                let new = posted.into_iter().filter(|s| !row.posted.contains(s));
+                r.posted.extend(new);
                 if sent {
                     r.state = "sent".into();
                 }

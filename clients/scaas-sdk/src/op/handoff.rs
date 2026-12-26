@@ -142,6 +142,7 @@ impl Op {
                     fact: None,
                     verdict: None,
                     door: None,
+                    posted: vec![],
                     pool: p.t.pool.get().cloned(),
                     basis: None,
                 };
