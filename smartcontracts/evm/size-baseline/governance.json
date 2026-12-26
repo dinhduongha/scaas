@@ -5,8 +5,8 @@
     "GovernanceRouterLib": "library",
     "RoleHolderLevelLib": "library"
   },
-  "GovernanceLib": 15691,
-  "GovernanceRouter": 32743,
+  "GovernanceLib": 15617,
+  "GovernanceRouter": 32469,
   "GovernanceRouterLib": 4256,
   "RoleHolderLevelLib": 1951
 }
