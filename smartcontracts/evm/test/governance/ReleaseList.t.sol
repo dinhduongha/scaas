@@ -63,6 +63,39 @@ contract ReleaseListTest is Test {
         vm.removeFile(PATH);
     }
 
+    /// The catalogue words of a taxed release (`DeployBase._taxFields`) are additive: a second chain's deploy passes a list
+    /// that has them and one from before them; the address stays checked on both.
+    function test_releaseList_rowsWithAndWithoutTheTaxFields() public {
+        string memory path = "./deployments/releases-test-c.json";
+        string memory row = ".NormalZetherRegulatedToken";
+        uint256 snap = vm.snapshotState();
+        vm.chainId(31337);
+        h.setReleases(path, true);
+        h.deploy(UID_A, true, address(0));
+        h.writeReleases();
+        string memory now_ = vm.readFile(path);
+        assertEq(vm.parseJsonString(now_, string.concat(row, ".taxedEntry")), "mtxConfidentialPayWithTax");
+        string memory old = vm.replace(now_, '"taxedEntry"', '"x1"');
+        old = vm.replace(vm.replace(old, '"proofSystemIdTax"', '"x2"'), '"taxedPoolEntry"', '"x3"');
+        assertFalse(vm.keyExistsJson(old, string.concat(row, ".proofSystemIdTax")), "an old row");
+        string[2] memory files = [now_, old];
+        for (uint256 i; i < 2; ++i) {
+            vm.revertToState(snap);
+            snap = vm.snapshotState();
+            vm.chainId(31338);
+            vm.writeFile(path, files[i]);
+            h.setReleases(path, false);
+            h.deploy(UID_B, true, address(0));
+        }
+        vm.revertToState(snap);
+        vm.chainId(31338);
+        vm.writeJson(string.concat('"', vm.toString(address(0xF00D)), '"'), path, string.concat(row, ".address"));
+        h.setReleases(path, false);
+        vm.expectRevert(bytes("release list: NormalZetherRegulatedToken at another address"));
+        h.deploy(UID_B, true, address(0));
+        vm.removeFile(path);
+    }
+
     function test_releaseList_anotherCodeHashOrAddressRefused() public {
         uint256 snap = vm.snapshotState();
         vm.chainId(31337);

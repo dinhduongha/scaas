@@ -1076,6 +1076,9 @@ contract PqzKeysSetup is PqzKeysKit {
         IUARegistry(registry).setPqzScopedKey{gas: 56_000_000}(ua, scope, v, key, keccak256(pop), k, vub, s);
         IUARegistry(registry).storePqzScopedPop{gas: 56_000_000}(ua, scope, v, pop);
         vm.stopBroadcast();
+        // CTR-UA-0078: the scope's rotation list ends with the holder whose word was just written
+        uint256 n = IUARegistry(registry).pqzScopedRotationCount(scope);
+        require(IUARegistry(registry).pqzScopedRotationPage(scope, n - 1, 8)[0] == ua, "pqzScopedRotationPage: tail");
     }
 
     function _record(bytes32 ua, address scope, uint64 v, bool kem)
@@ -1467,6 +1470,8 @@ contract PqzKeysSetup is PqzKeysKit {
         IUARegistry(registry).setPqzKey{gas: 56_000_000}(carol, 0, key, ph, s);
         IUARegistry(registry).storePqzPop{gas: 56_000_000}(carol, 0, pop);
         vm.stopBroadcast();
+        uint256 n = IUARegistry(registry).pqzRotationCount(); // CTR-UA-0078: the registry key's list
+        require(IUARegistry(registry).pqzRotationPage(n - 1, 8)[0] == carol, "pqzRotationPage: tail");
         IUARegistry.KemKey memory k = UACall.admitted(_blob(0x4b45, 1568), keccak256("bob kem v1"));
         s = _uaSig(bobSeed, UAKinds.PURPOSE_KEM, UAKinds.kemRecordDigest(bob, 1, UAKinds.kemPk(k)));
         vm.broadcast(k1);

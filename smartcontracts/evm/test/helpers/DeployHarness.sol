@@ -361,6 +361,11 @@ contract DeployHarness is DeployBase {
         (releasesPath, releasesWrite) = (path, write);
     }
 
+    /// The release list's rows of the last `deploy` (`DeployBase.releasesJson`).
+    function releases() external view returns (string memory) {
+        return releasesJson;
+    }
+
     function writeReleases() external {
         _writeReleases();
     }

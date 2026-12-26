@@ -11,6 +11,7 @@ runs as it is; its section 7 (the proof path, run in Step 5) is replaced by `ext
   - the classical entries of a kind-0 token (and kind 12's public layer) signed by an ML-DSA-65 UA (alice) and relayed:
     mtxTransfer (fee 0), mtxTransferWithFee, mtxPay (save true, false; paymentCount / paymentsOf), mtxExecuteTransfer,
     mtxBatchTransfer, mtxExecute, mtxBurn and mtxCancelNonce (named UA envelopes), mtxInvalidateNonces;
+  - the taxed payment (op 16) of kinds 12 and 13, the tax setters and the auditor list of the PQZ kinds (`pqztax.py`);
   - negatives by eth_call (a wrong ML-DSA signature, a transfer above the balance).
 Every transaction is recorded (runs/…-step5b/records-<net>-pq.jsonl, book deployments/onchain-<net>-pq.json).
   python3 -I script/onchain/pq.py --net local --rpc http://<copy signer>:8545     (EVM_OUT: a build at the default set)
@@ -25,8 +26,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
-sys.path.insert(0, os.path.join(EVM, "script/pqz"))
+sys.path[:0] = [os.path.join(EVM, "script/pqz"), HERE]
 import e2e as E  # noqa: E402
+import pqztax  # noqa: E402
 
 OUTD = os.path.join(EVM, os.environ.get("MATRIX_OUT") or time.strftime("runs/%Y-%m-%d-matrix"))  # matrix.sh's run dir
 REC, LAST, DEP = [], {}, []
@@ -398,6 +400,7 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
     router = D.deploy("RelayFeeRouter", b"", label="RelayFeeRouter")
     toks = [(D.addr[x], x) for x in ("pqN0", "pqUSD", "pqW", "pqR12", "pqR13") if x in D.addr]
     public(pq, sd, sr, alice, bob, toks, tusd, router)
+    pqztax.taxed(sys.modules[__name__], pq, sd, sr, U, aud, DEC, tusd, fac, D)
 
 
 def lists(sd, t, nm):
@@ -1098,6 +1101,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     E.VERIFIER[0] = sd
     E.transfer(pq, sd, CT, alice, bob, E.ZERO32, 3, True, "pqOT op 1 alice→bob 3 after the re-assignment")
     E.restore(CT, "pqOT")
+    pqztax.offchain(sys.modules[__name__], pq, sd, sr, U, aud, DEC, fac)
     verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, life, router_op, calldata_with)
 
 

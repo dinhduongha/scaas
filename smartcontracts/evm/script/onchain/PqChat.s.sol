@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IRescuable} from "../../src/governance/IRescuable.sol";
 import {OnchainBase} from "./OnchainBase.sol";
+import {PqVaultPart} from "./PqVaultPart.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
@@ -131,7 +132,7 @@ contract PqChatDigests {
 ///         2 (anyone submits); the state is read back through the views after each step. Negatives by eth_call after the
 ///         broadcast (`_neg`): the P9 removal attack, a second child at home, a nonce reuse, a non-member's message, a vote
 ///         value of 2. Test chains only. UNAUDITED.
-contract PqChatOnchain is OnchainBase {
+contract PqChatOnchain is PqVaultPart {
     uint16 internal constant ML65 = UAKinds.MLDSA65;
     bytes32 internal constant UA_RELAY_FEE = keccak256(
         "UARelayFee(bytes32 from,address target,bytes32 callDataHash,bytes32 payee,uint256 value,uint256 batch,uint256 nonce,uint256 validUntil,address relayer)"
@@ -184,6 +185,7 @@ contract PqChatOnchain is OnchainBase {
         _tree();
         _rescue();
         _chatStore();
+        _vaults(reg, f, uas, tok); // PqVault, the same members (PqVaultPart.sol)
         _writeBook();
     }
 
@@ -354,6 +356,10 @@ contract PqChatOnchain is OnchainBase {
 
     function _mlRaw(bytes32 seed, bytes32 uaMsg) internal returns (bytes memory) {
         return _ml(string.concat("sign 65 ", _bare(seed), " ", _bare(PqUA.pqMessage(PqUA.tag(ML65), uaMsg))));
+    }
+
+    function _memberSign(uint256 i, bytes32 uaMsg) internal override returns (bytes memory) {
+        return _mlRaw(seeds[i], uaMsg);
     }
 
     /// @dev Member `i`'s portable signature over the typed digest `d` (`uaMessage(ML65, PURPOSE_PQCHAT, d)`).

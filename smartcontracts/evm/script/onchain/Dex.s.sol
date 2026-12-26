@@ -840,9 +840,14 @@ contract Dex is OnchainBase {
         g2.grantRole{gas: G}(GovernanceBits.LISTING, _pad(a3), IMetaTx(address(g2)).chainUid());
         g2.cancelGrant{gas: G}(GovernanceBits.LISTING, _pad(a3), IMetaTx(address(g2)).chainUid());
         g2.disableFeature{gas: G}(GovernanceBits.LISTING, IMetaTx(address(g2)).chainUid());
+        // CTR-GOV-0038: a raise at once, a lower after the grantDelay
+        g2.setRoleHolderLevel{gas: G}(2, IMetaTx(address(g2)).chainUid());
+        g2.setRoleHolderLevel{gas: G}(0, IMetaTx(address(g2)).chainUid());
         g2.renounceRole{gas: G}(GovernanceBits.FEE_ROUTING, IMetaTx(address(g2)).chainUid());
         g2.renounceAdmin{gas: G}(dex2.chainUid());
         vm.stopBroadcast();
+        (uint8 level, uint8 pending, uint64 eta) = g2.roleHolderLevel();
+        require(level == 2 && pending == 0 && eta > block.timestamp, "role-holder level: 2, the lower pending");
     }
 
     // ------------------------------------------------------------------ negatives (eth_call on the final state)

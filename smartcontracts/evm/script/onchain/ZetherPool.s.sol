@@ -66,7 +66,7 @@ contract ZetherPoolGroup is ZetherE2E {
     string internal bookJson;
     string internal netName;
 
-    function _negFile() internal view returns (string memory) {
+    function _negFile() internal view virtual returns (string memory) {
         return string.concat("deployments/onchain-", netName, "-zetherpool-neg.txt");
     }
 

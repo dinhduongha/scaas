@@ -9,7 +9,7 @@ import {Vm, VmSafe} from "forge-std/Vm.sol";
 import {OpenFactory} from "../src/factory/OpenFactory.sol";
 import {OpenFactoryLib} from "../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../src/factory/IOpenFactory.sol";
-import {IFactoryToken} from "../src/factory/IFactoryToken.sol";
+import {IFactoryToken, ENV_ZETHER_TAX, ENV_ZETHER_POOL_TAX} from "../src/factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../src/factory/ChainEnvCode.sol";
 import {MetaTxLib} from "../src/common/MetaTxLib.sol";
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
@@ -28,7 +28,7 @@ import {ZetherAuditorLib} from "../src/zether/ZetherAuditorLib.sol";
 import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
-import {ZetherTaxVerifierBls12381} from "../src/zether/ZetherTaxVerifier.sol";
+import {ZetherTaxVerifierBls12381, IZetherTaxVerifier} from "../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../src/zether/pool/PoseidonBls.sol";
@@ -1337,6 +1337,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         );
         _requireWrapHooks(f, kind, code, implArgs);
         address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
+        _taxFields(f, kind, name);
         _releaseRow(
             name,
             1,
@@ -1492,8 +1493,42 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         }
     }
 
+    /// @notice The catalogue words of a release with the taxed payment (kinds 10 to 13), added to the row `_releaseRow` writes
+    ///         next: `taxedEntry`, `minAmtSetter`, `proofSystemIdTax`, and with the pool `taxedPoolEntry`. The Zether kinds'
+    ///         ids are those of the verifiers the release's env names (positions 5 and 6: `poolProofSystemIdTax`). The PQZ
+    ///         kinds' are the set's (`pqzSet`): `proofSystemIdTaxSplit` a token with sealed openings, the pool's one per hash
+    ///         matrix, `poolProofSystemIdTaxMds` and `poolProofSystemIdTaxP2`. Additive: a reader takes a row's address and
+    ///         code hash, so a row without these fields (an older list) stays valid.
+    function _taxFields(OpenFactory f, IOpenFactory.TokenKind kind, string memory name) internal {
+        uint8 n = uint8(kind);
+        if (n < 10 || n > 13) return;
+        string memory k = string.concat("releases.", name);
+        vm.serializeString(k, "taxedEntry", "mtxConfidentialPayWithTax");
+        vm.serializeString(k, "minAmtSetter", "setConfMinAmt");
+        bool pool;
+        if (n < 12) {
+            address[] memory d = f.tokenEnvOf(kind, f.releaseOf(kind, 1).envVersion).deps;
+            vm.serializeBytes32(k, "proofSystemIdTax", IZetherTaxVerifier(d[ENV_ZETHER_TAX]).proofSystemIdTax());
+            pool = d.length > ENV_ZETHER_POOL_TAX;
+            if (pool) {
+                bytes32 id = IZetherTaxVerifier(d[ENV_ZETHER_POOL_TAX]).proofSystemIdTax();
+                vm.serializeBytes32(k, "poolProofSystemIdTax", id);
+            }
+        } else {
+            vm.serializeString(k, "pqzSet", PqzSet.NAME);
+            vm.serializeBytes32(k, "proofSystemIdTax", PqzSet.PQZL_TAX_ID);
+            vm.serializeBytes32(k, "proofSystemIdTaxSplit", PqzSet.PQZL_TAX_SPLIT_ID);
+            pool = PqzSet.HAS_POOL;
+            if (pool) {
+                vm.serializeBytes32(k, "poolProofSystemIdTaxMds", PqzSet.PQZH_POOL_TAX_ID_MDS);
+                vm.serializeBytes32(k, "poolProofSystemIdTaxP2", PqzSet.PQZH_POOL_TAX_ID_P2);
+            }
+        }
+        if (pool) vm.serializeString(k, "taxedPoolEntry", "mtxPoolPayWithTax");
+    }
+
     /// @notice One row of the release list (§6.2): `class`, `kind`, `version`, `address`, `codeHash` (the runtime's),
-    ///         `initcodeHash`, `implArgsHash`; written with `RELEASES_WRITE`, else checked against the file when it exists
+    ///         `initcodeHash`, `implArgsHash`, a taxed release also `_taxFields`; written with `RELEASES_WRITE`, else checked against the file when it exists
     ///         and lists `name` (a later chain may add a release the file does not list yet: it is reported).
     function _releaseRow(
         string memory name,

@@ -74,7 +74,7 @@ mkdir -p "$OUTD"
 # gained then; was pqz-pool L2 Task 29's over zether-pool L2 Task 36's: the pool's entries and views of the
 # four Zether and the four PQZ kinds (group O of entries.json), the Zether pool verifier set, both pools' libraries; was
 # zether-pool L2's, burner-wrap-caps' before it (round 3zb + 3zc)), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-21-matrix-coverage-entries/coverage.json "$OUTD/coverage.json"
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-26-onchain-tax/entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
 GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool publicwraps pq pqoff pqzpool pqzpublicwraps verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
 T=$(mktemp -d)
@@ -132,7 +132,7 @@ result() {
     python3 -I - "$OUTD" "$tgt" "$1" "$LOG" <<'PY'
 import glob, json, os, re, sys
 out, tgt, g, log = sys.argv[1:]
-pat = f"records-{tgt}-{g}{'*' if g in ('zether', 'pqzpool') else ''}.jsonl"  # zether: its four scripts'; pqzpool: its phases
+pat = f"records-{tgt}-{g}{'*' if g in ('zether', 'zetherpool', 'pqzpool') else ''}.jsonl"  # zether, zetherpool: their scripts'; pqzpool: its phases
 # wraplimits writes under its own subdirectory
 ps = glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat))
 # zether: never the zetherpool group's records (zether-pool L2 Task 36: its own line)
@@ -423,7 +423,7 @@ if [ -n "$SCOPE" ]; then
                     fail "cargo build zether-cli"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
                     forge build src script/ZetherE2E.s.sol script/onchain/ZetherMore.s.sol script/onchain/build/ZetherRegE2E.s.sol \
-                    script/onchain/build/ZetherRegMore.s.sol || fail "forge build of the Zether scripts"
+                    script/onchain/build/ZetherRegMore.s.sol script/onchain/ZetherTax.s.sol || fail "forge build of the Zether scripts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqzpool) # pqz-pool L2 Task 29: the stage (pqz-pool-vectors at the copy's set) and pqz_prove; e2e.py's artifacts
@@ -438,8 +438,8 @@ if [ -n "$SCOPE" ]; then
                     fail "cargo build zether-cli"
                 step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
-                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol script/onchain/PublicWraps.s.sol ||
-                    fail "forge build ZetherPool.s.sol / PublicWraps.s.sol"
+                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol script/onchain/ZetherTax.s.sol \
+                    script/onchain/PublicWraps.s.sol || fail "forge build ZetherPool.s.sol / ZetherTax.s.sol / PublicWraps.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
         esac

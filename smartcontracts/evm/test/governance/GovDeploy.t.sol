@@ -322,11 +322,36 @@ contract GovDeployTest is Test {
             assertTrue(IZetherPoolTaxVerifier(e.deps[6]).taxRolePool(), "the pool's taxed verifier");
             assertEq(e.registry, vm.parseJsonAddress(json, ".ua_registry"));
             assertEq(f.govRouter(), vm.parseJsonAddress(json, ".governance_router"));
+            _taxedRow(h.releases(), i == 0 ? ".NormalZetherRegulatedToken" : ".WrappedZetherRegulatedToken", w);
         }
+        assertFalse(vm.keyExistsJson(h.releases(), ".NormalZetherToken.taxedEntry"), "kind 2 has no taxed entry");
         DeployHarness plain = new DeployHarness();
         (OpenFactory g,) = plain.deploy(ZUID, false, ska);
         assertEq(g.implementationOf(ks[0], 1), address(0), "no Zether stack, no regulated Zether release");
         assertFalse(g.tokenKindEnabled(ks[1]));
+    }
+
+    /// The catalogue words of a taxed release (`DeployBase._taxFields`) in its row `p` of the list `r`: the two entries and the
+    /// setter exist on the release `w` under the names written, and the ids are the built ones (ZTX-0010, PTX-21, PPX-0011).
+    function _taxedRow(string memory r, string memory p, address w) internal {
+        assertEq(vm.parseJsonAddress(r, string.concat(p, ".address")), w, "the row");
+        assertEq(vm.parseJsonString(r, string.concat(p, ".taxedEntry")), "mtxConfidentialPayWithTax");
+        assertEq(vm.parseJsonString(r, string.concat(p, ".minAmtSetter")), "setConfMinAmt");
+        bytes32 id = vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTax"));
+        if (NormalZetherRegulatedToken(w).kind() < 12) {
+            bytes32 want = keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3/tax"); // ZTX-0010
+            assertEq(id, want, "the balance's tax id");
+            assertEq(vm.parseJsonString(r, string.concat(p, ".taxedPoolEntry")), "mtxPoolPayWithTax");
+            assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTax")), want, "the pool's tax id");
+            return;
+        }
+        assertEq(vm.parseJsonString(r, string.concat(p, ".pqzSet")), PqzSet.NAME);
+        assertEq(id, PqzSet.PQZL_TAX_ID, "the set's tax id");
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".proofSystemIdTaxSplit")), PqzSet.PQZL_TAX_SPLIT_ID);
+        assertEq(vm.keyExistsJson(r, string.concat(p, ".taxedPoolEntry")), PqzSet.HAS_POOL, "the pool's entry");
+        if (!PqzSet.HAS_POOL) return;
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxMds")), PqzSet.PQZH_POOL_TAX_ID_MDS);
+        assertEq(vm.parseJsonBytes32(r, string.concat(p, ".poolProofSystemIdTaxP2")), PqzSet.PQZH_POOL_TAX_ID_P2);
     }
 
     /// Plan T33 (regulated-kinds spec §6.1): each regulated release published as its stack deploys it: 8, 9 by
@@ -430,6 +455,7 @@ contract GovDeployTest is Test {
                     vm.parseJsonAddress(json, ".compliance_registry").codehash,
                     "the registry pin"
                 );
+                _taxedRow(h.releases(), k == 12 ? ".NormalPqzRegulatedToken" : ".WrappedPqzRegulatedToken", w);
             }
         }
     }

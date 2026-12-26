@@ -17,7 +17,7 @@ import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {WrappedZetherToken} from "../../src/zether/WrappedZetherToken.sol";
-import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
+import {IConfidentialToken, IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {GovernanceRouterTypes} from "../../src/governance/GovernanceRouterBase.sol";
@@ -35,7 +35,8 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 ///         zether_reg.py. Set-auditor (CTR-GOV-0031, CTR-ZTH-0095, plan A9): bit 32 on an OPTIONAL-auditor token of its own
 ///         (`_auditor`): granted to the sender's native id and to an `msig` of the sender and the payer, the new key's proof of
 ///         possession (`zether-cli auditorPop`), propose and apply, an audited transfer at epochs 0 and 1, an `AUDITOR`
-///         disclosure of each by its epoch's key (the other key refused), then the msig's replacement through the router. Writes `deployments/<key>-zether-more.json` (its header first, NET-EVM-0013). Needs --ffi, `PRIVATE_KEY` (the sender).
+///         disclosure of each by its epoch's key (the other key refused), then the msig's replacement through the router. The auditor list (CTR-GOV-0037, `_auditorList`): every setter direct on both, on the
+///         first also two payments audited by a listed auditor and the setters through the router. Writes `deployments/<key>-zether-more.json` (its header first, NET-EVM-0013). Needs --ffi, `PRIVATE_KEY` (the sender).
 ///         UNAUDITED contracts.
 contract ZetherMore is ZetherE2E {
     using stdJson for string;
@@ -80,7 +81,9 @@ contract ZetherMore is ZetherE2E {
         _wrapShieldNamed(pk, payer);
         address tb = _burner(pk, payer);
         address ta = _auditor(pk, payer);
+        _auditorList(pk, ta, true);
         address taw = _auditorWrapped(pk);
+        _auditorList(pk, taw, false);
 
         string memory k = "more";
         vm.serializeAddress(k, "burner_zether_token", tb);
@@ -173,6 +176,9 @@ contract ZetherMore is ZetherE2E {
 
     uint256 internal constant XA0 = uint256(keccak256("scaas.onchain.zether.auditor.0")) >> 8; // test keys, < r
     uint256 internal constant XA1 = uint256(keccak256("scaas.onchain.zether.auditor.1")) >> 8;
+    uint256 internal constant XA2 = uint256(keccak256("scaas.onchain.zether.auditor.2")) >> 8; // the list's two
+    uint256 internal constant XA3 = uint256(keccak256("scaas.onchain.zether.auditor.3")) >> 8;
+    uint8 internal audCheck; // the next audited payment's `auditorCheck` (ABS-0015)
 
     /// @dev A NORMAL_ZETHER token of its own: OPTIONAL auditor with key A0, bit 32, admin the sender, grantDelay 0. Bit 32
     ///      granted to the sender's native id and to an `msig` of the sender and the payer (threshold 1, both accepted). The
@@ -356,7 +362,14 @@ contract ZetherMore is ZetherE2E {
     /// @dev alice -> bob `v` on `t` audited by `y` (OPTIONAL mode, the sender's choice), checked by decryption.
     function _audSend(bytes memory y, uint256 v, string memory what) internal returns (bytes32 ref) {
         (bAcc, bPend) = _balances(t, 1);
-        string memory out = _cli(
+        string memory out = _audProof(y, v);
+        vm.broadcast(vm.envUint("PRIVATE_KEY"));
+        ref = _send(t, out, what);
+        _moved(v, v, what);
+    }
+
+    function _audProof(bytes memory y, uint256 v) private returns (string memory) {
+        return _cli(
             "proveTransfer",
             _req(
                 t,
@@ -371,15 +384,18 @@ contract ZetherMore is ZetherE2E {
                 )
             )
         );
-        vm.broadcast(vm.envUint("PRIVATE_KEY"));
-        ref = _send(t, out, what);
-        _moved(v, v, what);
     }
 
     /// @dev The copy under `y`, naming its auditor (ABS-0001).
-    function _auditedBy(bytes memory y) private pure returns (string memory) {
+    function _auditedBy(bytes memory y) private view returns (string memory) {
         bytes32 a = ZetherTypes.UA.unwrap(ZetherTypes.toUA(y));
-        return string.concat(_q("yAud", vm.toString(y)), ",", _q("auditorUA", vm.toString(a)), ',"auditorCheck":0');
+        return string.concat(
+            _q("yAud", vm.toString(y)),
+            ",",
+            _q("auditorUA", vm.toString(a)),
+            ',"auditorCheck":',
+            vm.toString(uint256(audCheck))
+        );
     }
 
     /// @dev Does an `AUDITOR` opening of leg 0 of `ref` for `amount` by the key `x` (`zether-cli openDisclosure`) verify?
@@ -466,6 +482,147 @@ contract ZetherMore is ZetherE2E {
         IUARegistry.UASig memory a = _auditorSig(address(gr), mu, sh);
         vm.broadcast(vm.envUint("PRIVATE_KEY"));
         gr.mtxSetAuditorKey(u, ta, key, 2, pop, uid, a);
+    }
+
+    // ------------------------------------------------------------------ the auditor list (CTR-GOV-0037)
+
+    function _keyOfX(uint256 x) private returns (bytes memory y, bytes32 ua) {
+        y = _cli("keygen", string.concat('{"curve":"bls12381","key":{', _q("x", vm.toString(bytes32(x))), "}}"))
+            .readBytes(".Y");
+        ua = ZetherTypes.UA.unwrap(ZetherTypes.toUA(y));
+    }
+
+    /// @dev The proof of possession of `x` over the token's `AuditorListConsent` (`zether-cli auditorListPop`).
+    function _listPop(uint256 x, address ta, bytes32 uid) private returns (bytes memory) {
+        string memory r = string.concat('{"curve":"bls12381","key":{', _q("x", vm.toString(bytes32(x))));
+        r = string.concat(r, '},"chainId":', vm.toString(block.chainid), ",", _q("chainUid", vm.toString(uid)), ",");
+        return _cli("auditorListPop", string.concat(r, _q("token", vm.toString(ta)), "}")).readBytes(".pop");
+    }
+
+    /// @dev The list and the assignments of an `OPTIONAL` token `x` whose bit 32 the sender holds: every setter direct, each
+    ///      view read back (alice's own auditor A2, bob's by group 7). `pays`: `x` is the token under test `t` and alice
+    ///      holds a balance there: two transfers to bob audited by A2 (`auditorCheck` 1, then 2), then the setters through the
+    ///      router. The negatives name A2 after it left the list.
+    function _auditorList(uint256 pk, address x, bool pays) internal {
+        bytes32 uid = dep.readBytes32(".chain_uid");
+        (bytes memory y2, bytes32 a2) = _keyOfX(XA2);
+        bytes memory pop = _listPop(XA2, x, uid);
+        IZetherToken z = IZetherToken(x);
+        vm.broadcast(pk);
+        z.enrolAuditorKey(y2, pop, uid);
+        (bool on, uint64 eta, bytes memory key) = z.listedAuditor(a2);
+        require(on && keccak256(key) == keccak256(y2), "auditor list: enrolled");
+        if (eta > block.timestamp) {
+            console.log(
+                "ok    auditor list: enrolAuditorKey, waiting (the factory's notice period); the rest not run here"
+            );
+            return;
+        }
+        vm.startBroadcast(pk);
+        z.setUaAuditor(uas[0], a2, uid);
+        z.setGroupAuditor(7, a2, uid);
+        z.setUaAuditorGroup(uas[1], 7, uid);
+        vm.stopBroadcast();
+        _resolves(z, 0, 2, a2);
+        _resolves(z, 1, 1, a2);
+        (bytes32 own, uint32 group) = z.uaAuditorState(uas[1]);
+        require(own == 0 && group == 7 && z.groupAuditor(7) == a2, "auditor list: bob's group");
+        if (pays) _listPays(x, y2, a2);
+        vm.startBroadcast(pk);
+        z.disableAuditor(a2, uid);
+        z.enableAuditor(a2, uid);
+        vm.stopBroadcast();
+        (bool listed, bool shared) = z.auditorListed(a2);
+        require(listed && !shared, "auditor list: enabled again");
+        bytes memory call;
+        if (pays) {
+            audCheck = 1;
+            call = _audProof(y2, 5).readBytes(".directCalldata");
+            audCheck = 0;
+            _lands(x, call);
+            _listRouter(x, a2, uid);
+        }
+        vm.broadcast(pk);
+        z.disableAuditor(a2, uid);
+        _resolves(z, 0, 0, ZetherTypes.UA.unwrap(ZetherTypes.toUA(z.auditorKey())));
+        bytes memory gone = abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, a2);
+        if (pays) _refused(x, call, gone, "a transfer audited by an auditor off the list: AuditorNotListed");
+        _refused(
+            x,
+            abi.encodeCall(IZetherToken.setUaAuditor, (uas[0], a2, uid)),
+            gone,
+            "setUaAuditor to an auditor off the list: AuditorNotListed"
+        );
+        console.log(pays ? "ok    auditor list: direct, two payments, router" : "ok    auditor list: direct (wrapped)");
+    }
+
+    function _resolves(IZetherToken z, uint256 u, uint8 level, bytes32 want) private view {
+        (uint8 l, bytes32 a) = z.auditorOf(uas[u]);
+        require(l == level && a == want, "auditor list: auditorOf");
+    }
+
+    function _listPays(address x, bytes memory y2, bytes32 a2) private {
+        for (uint8 c = 1; c < 3; ++c) {
+            audCheck = c;
+            bytes32 ref = _audSend(y2, 10, c == 1 ? "listed auditor, the sender's" : "listed auditor, the recipient's");
+            (bool shared, uint8 check,) = IZetherToken(x).entryAuditorMeta(ref);
+            require(IZetherToken(x).entryAuditorUA(ref) == a2 && !shared && check == c, "auditor list: the record");
+            require(keccak256(IZetherToken(x).auditorKeyOf(ref)) == keccak256(y2), "auditor list: auditorKeyOf");
+            require(_audOpens(x, ref, 10, XA2) && !_audOpens(x, ref, 10, XA0), "auditor list: opens by A2 only");
+        }
+        audCheck = 0;
+    }
+
+    /// @dev The six list operations through the router, signed by the sender's native id, sent by the payer for fee 0.
+    function _listRouter(address x, bytes32 a2, bytes32 uid) private {
+        GovernanceRouter gr = GovernanceRouter(dep.readAddress(".governance_router"));
+        MetaTxLib.UAEnvelope memory e;
+        IUARegistry.UASig memory s;
+        (bytes memory y3, bytes32 a3) = _keyOfX(XA3);
+        bytes memory pop = _listPop(XA3, x, uid);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_ENROL_AUDITOR_KEY, abi.encode(x, keccak256(y3), uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxEnrolAuditorKey(e, x, y3, pop, uid, s);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_UA_AUDITOR, abi.encode(x, uas[1], a3, uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxSetUaAuditor(e, x, uas[1], a3, uid, s);
+        _resolves(IZetherToken(x), 1, 2, a3);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_DISABLE_AUDITOR, abi.encode(x, a3, uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxDisableAuditor(e, x, a3, uid, s);
+        _resolves(IZetherToken(x), 1, 1, a2);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_ENABLE_AUDITOR, abi.encode(x, a3, uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxEnableAuditor(e, x, a3, uid, s);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_GROUP_AUDITOR, abi.encode(x, uint32(8), a3, uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxSetGroupAuditor(e, x, 8, a3, uid, s);
+        (e, s) = _byMe(gr, GovernanceRouterTypes.UA_SET_UA_AUDITOR_GROUP, abi.encode(x, uas[0], uint32(8), uid));
+        vm.broadcast(PAYER_PK);
+        gr.mtxSetUaAuditorGroup(e, x, uas[0], 8, uid, s);
+        (, uint32 group) = IZetherToken(x).uaAuditorState(uas[0]);
+        require(group == 8 && IZetherToken(x).groupAuditor(8) == a3, "auditor list: the router's group");
+        _refused(
+            x,
+            abi.encodeCall(IZetherToken.enrolAuditorKey, (y3, pop, uid)),
+            abi.encodeWithSelector(IConfidentialToken.AuditorAlreadyListed.selector, a3),
+            "enrolAuditorKey of a listed auditor: AuditorAlreadyListed"
+        );
+    }
+
+    /// @dev A call that must land on the state its negative meets later: simulated here, undone, never broadcast.
+    function _lands(address to, bytes memory data) private {
+        uint256 snap = vm.snapshotState();
+        vm.prank(me);
+        (bool ok,) = to.call(data);
+        require(ok, "auditor list: the control payment");
+        vm.revertToStateAndDelete(snap);
+    }
+
+    /// @dev One negative of the sender for `coverage.py neg`.
+    function _refused(address to, bytes memory data, bytes memory err, string memory what) private {
+        string memory a = string.concat(vm.toString(me), " ", vm.toString(to), " ", vm.toString(data));
+        vm.writeLine(_negFile(), string.concat(a, " ", vm.toString(err), " ", what));
     }
 
     /// @dev The msig's `UASig`: its lower native member (slot 0) signs the registry's `uaAuthDigest(member, member purpose, md)`,
