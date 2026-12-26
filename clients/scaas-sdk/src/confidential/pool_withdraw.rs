@@ -334,13 +334,13 @@ impl Group {
     }
 
     pub(super) fn live(&self) -> impl Iterator<Item = &(Row, OpState, Job)> {
-        self.rows.iter().filter(|(_, s, _)| !s.is_terminal())
+        self.rows.iter().filter(|(r, s, _)| lives(r, s))
     }
 
     /// `Argument`: a job read `dead`, an attempt that landed or lost its note, none left that can still land.
     pub(super) fn open(&self) -> Result<(), SdkError> {
-        let over = |s: &OpState| s.is_terminal() && !matches!(s, OpState::Expired { .. });
-        let ended = self.rows.iter().any(|(_, s, _)| over(s)) || self.live().next().is_none();
+        let over = |r: &Row, s: &OpState| !lives(r, s) && !matches!(s, OpState::Expired { .. });
+        let ended = self.rows.iter().any(|(r, s, _)| over(r, s)) || self.live().next().is_none();
         match self.dead() || ended {
             true => Err(SdkError::Argument),
             false => Ok(()),
@@ -360,6 +360,11 @@ impl Group {
                 moved || (refused && attempt(r).is_some_and(|a| !holds(head, &a.roots)))
             })
     }
+}
+
+/// Whether the chain may still take `r`, whose state is `s`: a taxed payment's may after a revert too (OPL-0010).
+fn lives(r: &Row, s: &OpState) -> bool {
+    !s.is_terminal() || (r.payment.is_some() && matches!(s, OpState::Reverted { .. }))
 }
 
 /// Whether the head's windows still hold both roots of a proof.
@@ -588,7 +593,7 @@ async fn build(
     others.retain(|r| {
         let same = matches!(r.pool.as_ref().map(|p| &p.ends), Some(Ends::Withdraw { nf: n, .. }) if *n == nf);
         let own = |g: &Group| attempt(r).is_some_and(|a| a.group == g.id);
-        same && !r.terminal() && !group.as_ref().is_some_and(own)
+        same && r.holds_nonce() && !group.as_ref().is_some_and(own)
     });
     finish(Built {
         at: &at,
@@ -926,7 +931,11 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
 
 /// Adds to the review of a later attempt what each earlier live one pays and leaves, as sealed with it.
 async fn earlier(sdk: &Arc<Sdk>, group: &str, p: &Prepared) -> Result<(), SdkError> {
-    for r in rows_of(sdk, group).await?.iter().filter(|r| !r.terminal()) {
+    for r in rows_of(sdk, group)
+        .await?
+        .iter()
+        .filter(|r| r.holds_nonce())
+    {
         let (Some(c), Some(a)) = (kept(sdk, r).await?, attempt(r)) else {
             continue;
         };

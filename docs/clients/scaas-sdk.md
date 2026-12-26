@@ -510,8 +510,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   changed, or that no gateway can take
   now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
   (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
-  reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing, not even what it sees of an
-  earlier operation: one that landed is `PaymentLanded`, a
+  reports decides nothing by itself, and neither does a reverted transaction, which the review still names. A prepare writes
+  nothing, not even what it sees of an earlier operation: one that landed is `PaymentLanded`, a
   balance's spent nonce `PaymentNonceSpent`, and an expiry, or a note that another call spent, frees nothing until a review writes
   it (`LaneCommitted` until then). Of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain
   decided it, and leaves its name and how it ended; until then a

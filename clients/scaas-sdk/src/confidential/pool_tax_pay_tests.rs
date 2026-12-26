@@ -1692,10 +1692,11 @@ async fn taxpay_reported_refusal_ends_nothing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_reverted_row_binds() {
     for lands in [true, false] {
-        let s = S::new(1).await;
-        s.takes(0, 0, None);
+        let s = S::new(2).await;
+        (0..2).for_each(|i| s.takes(i, 0, None));
         let (a, b) = (s.note(V).await, s.note(V).await);
-        let p = s.both(&s.ask("a", a)).await.unwrap();
+        let own = s.ask("a", a);
+        let p = s.both(&own).await.unwrap();
         let op = s.t.d.send(&p).await;
         let mut row = state::row(s.sdk(), &op).await.unwrap();
         (row.state, row.ended_at) = ("reverted".into(), Some(1));
@@ -1704,6 +1705,11 @@ async fn taxpay_reverted_row_binds() {
         state::put_cursor(s.sdk(), "later", 1).await.unwrap();
         let other = s.ask("a", b);
         assert_eq!(code(s.review(&other).await), "LaneCommitted");
+        // the review of another attempt over its note names it, and so does one of another payment
+        let v = s.review(&own).await.unwrap();
+        assert!(of(&v, "live.0").is_some(), "{:?}", v.fields);
+        let p2 = s.both(&s.ask("b", a)).await.unwrap();
+        assert!(p2.review().iter().any(|f| f.name == "live.other.0"));
         match lands {
             true => s.land(&p),
             false => s.passed(),

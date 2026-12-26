@@ -838,7 +838,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     };
     let others = state::rows(at.sdk).await?.into_iter().filter(|r| {
         let same = matches!(r.pool.as_ref().map(|p| &p.ends), Some(Ends::Withdraw { nf: n, .. }) if *n == nf);
-        same && !r.terminal() && attempt(r).is_none_or(|a| a.group != group)
+        same && r.holds_nonce() && attempt(r).is_none_or(|a| a.group != group)
     });
     for (i, r) in others.enumerate() {
         let of = r.pool.and_then(|p| p.paid).ok_or(SdkError::Internal)?;
