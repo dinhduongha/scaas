@@ -496,6 +496,62 @@ mod proving {
         assert_ne!(a.deposit.ccp, b.deposit.ccp, "the CP blinders");
     }
 
+    /// A generator with `left` draws in it, then none.
+    struct Failing {
+        rng: ChaCha20Rng,
+        left: usize,
+        drawn: usize,
+    }
+    impl rand_core::RngCore for Failing {
+        fn next_u32(&mut self) -> u32 {
+            unreachable!("a draw that cannot fail")
+        }
+        fn next_u64(&mut self) -> u64 {
+            unreachable!("a draw that cannot fail")
+        }
+        fn fill_bytes(&mut self, _: &mut [u8]) {
+            unreachable!("a draw that cannot fail")
+        }
+        fn try_fill_bytes(&mut self, b: &mut [u8]) -> Result<(), rand_core::Error> {
+            if self.drawn == self.left {
+                return Err(core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START)
+                    .unwrap()
+                    .into());
+            }
+            self.drawn += 1;
+            self.rng.try_fill_bytes(b)
+        }
+    }
+    impl rand_core::CryptoRng for Failing {}
+
+    /// A generator that fails is `Rng` at each prover of the call: the transfer's (the first draw), the deposit's (the operating
+    /// system's) and the signature (the last draw).
+    #[test]
+    fn failed_generator_is_no_argument() {
+        let _ = wallet();
+        let fix = read("../smartcontracts/vectors/zether-pool/entries-fixture.json");
+        let keys = PoolKeys::vectors_test_string();
+        let r = &fix["rows"][0];
+        let zk = ZetherKey::vectors_from_secret(&h(&r["x"]).try_into().unwrap()).unwrap();
+        let run = |left| {
+            let mut rng = Failing {
+                rng: ChaCha20Rng::seed_from_u64(1),
+                left,
+                drawn: 0,
+            };
+            let got = vectors_deposit_hidden_row(&zk, &keys, r, &delivery(r), &mut rng, None);
+            (got.err(), rng.drawn)
+        };
+        let (got, draws) = run(usize::MAX);
+        assert_eq!(got, None);
+        assert_eq!(run(0).0, Some(Error::Rng), "the transfer");
+        assert_eq!(run(draws - 1).0, Some(Error::Rng), "the signature");
+        zether_pool::sigma::fail_os_seed(true);
+        let got = run(usize::MAX).0;
+        zether_pool::sigma::fail_os_seed(false);
+        assert_eq!(got, Some(Error::Rng), "the deposit");
+    }
+
     /// The product call over alice's words: the label of the hidden source at her `sendCounter`, the transfer accepted
     /// by zether-prover's verifier, the deposit by the pool crate's, both bound to `D`; the Zether UA's Schnorr over
     /// the signed struct, which nests the three proofs' hashes (not over `D` alone); a self-deposit has no outgoing

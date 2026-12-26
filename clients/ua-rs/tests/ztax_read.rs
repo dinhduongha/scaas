@@ -193,14 +193,15 @@ fn ztax_failed_generator_is_no_argument() {
 /// ZTX-0023: the counter's end. Nothing comes after its last value, and no other value stands for it.
 #[test]
 fn ztax_credits_at_the_counters_end() {
+    use core::slice::from_ref;
     let x = world();
     let k = &x.bob.k;
     let last = other_credit(&x, k, u64::MAX).to_string().into_bytes();
     let read = |handled, w: &[Vec<u8>]| k.read_taxed_credits(handled, w).map(|r| r.len());
     assert_eq!(read(u64::MAX, &[]), Ok(0));
-    assert_eq!(read(u64::MAX - 1, &[last.clone()]), Ok(1));
+    assert_eq!(read(u64::MAX - 1, from_ref(&last)), Ok(1));
     let refused = Err(Error::Argument);
-    assert_eq!(read(u64::MAX, &[last.clone()]), refused, "read again");
+    assert_eq!(read(u64::MAX, from_ref(&last)), refused, "read again");
     assert_eq!(
         read(u64::MAX - 1, &[last.clone(), last]),
         refused,

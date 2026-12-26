@@ -436,6 +436,13 @@ fn zpool_tax_auditor_reads_every_leg() {
         got.legs,
         [(x.bob.ua, 500), (x.dave.ua, 50), (x.erin.ua, 5)].map(|(u, a)| (u, LinkCredit::Value(a)))
     );
+    // a table the device has no memory for: the copies were not read, the record is not refused
+    let mut large = ask(&x.auditor.k, &on);
+    large["tableBits"] = json!(19);
+    zether_prover::elgamal::set_mem_available(Some(0));
+    let fault = x.auditor.k.pool_taxed_copies(&large).err();
+    zether_prover::elgamal::set_mem_available(None);
+    assert_eq!(fault, Some(Error::InternalFault));
     let before = vectors_key_uses();
     let off = of(false);
     let got = x
