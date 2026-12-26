@@ -373,7 +373,8 @@ pub struct ZetherAnonScanRequest {
     /// no credit is read
     #[serde(default)]
     pub account: Option<u32>,
-    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's)
+    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's); a device
+    /// with no memory for the table refuses the scan (`InternalFault`): give a smaller one
     #[serde(default)]
     pub table_bits: Option<u32>,
     #[serde(default)]

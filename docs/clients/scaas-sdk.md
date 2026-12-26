@@ -682,7 +682,9 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 [ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077) (calls and refusals),
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
 - **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
-  Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet.
+  Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet. A scan that has a hidden
+  amount of the wallet's to read is refused whole where the device has no memory for the table (`InternalFault`), a payment's own
+  scan too: give the notes request a smaller `table_bits`.
 - **Taxed payments in a scan** ([ZPX-0012](../superpowers/specs/2026-12-22-zether-taxed-payment.md)): `ZetherAnonNotes::paid` is
   each taxed payment made from the wallet's notes (the split, the parties, `payId` and what each envelope holds), `taxed` each
   leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
