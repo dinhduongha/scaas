@@ -460,10 +460,19 @@ pub(crate) fn distinct_by_key(lists: &[Vec<([u8; 32], [u8; 32])>]) -> Vec<[u8; 3
 /// its walk (`predecessor()`, at most `MAX_GENERATION`) that enables `0x0142`, oldest first, concatenated; each UA's key read
 /// through the bound registry (`pqzKeyOf`, which forwards to its home) and hashed (`keyHashOf(0x0142, key)`), so the set is
 /// distinct by key hash ([`distinct_by_key`]). `Argument` above [`DECOYS_MAX`] candidates or a walk longer than the line.
+#[cfg(feature = "account")]
 pub(crate) async fn decoy_candidates(
     pool: &scaas_rpc::evm::EvmPool,
     registry: Address,
 ) -> Result<Vec<[u8; 32]>, SdkError> {
+    Ok(distinct_by_key(&decoy_lists(pool, registry).await?))
+}
+
+/// The lists of [`decoy_candidates`] as they stand, each `(ua, key hash)`.
+pub(crate) async fn decoy_lists(
+    pool: &scaas_rpc::evm::EvmPool,
+    registry: Address,
+) -> Result<Vec<Vec<([u8; 32], [u8; 32])>>, SdkError> {
     let mut walk = vec![registry];
     loop {
         let last = *walk.last().ok_or(SdkError::Internal)?;
@@ -522,7 +531,7 @@ pub(crate) async fn decoy_candidates(
         }
         lists.push(list);
     }
-    Ok(distinct_by_key(&lists))
+    Ok(lists)
 }
 
 /// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes

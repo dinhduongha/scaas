@@ -3207,6 +3207,31 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
     let (next, got) = attempt(Some(&op)).await;
     assert_eq!(got, legs, "the control");
     op = next;
+    // a decoy whose holder rotated to the key of a UA the list has first: no candidate any more, and in the list still
+    let first = all[1..].iter().find(|u| !legs.contains(u)).unwrap();
+    let key_of = |u: &W| format!("{}{}", sel("pqzKeyOf(bytes32)"), word(u));
+    let (was, same) = {
+        let mut c = c.lock().unwrap();
+        let of = |c: &fake_chain::Chain, u: &W| {
+            let a = c.answers.iter().find(|a| a.1 == key_of(u)).unwrap();
+            a.2.clone()
+        };
+        let (was, same) = (of(&c, &legs[at]), of(&c, first));
+        let a = c.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
+        a.unwrap().2.clone_from(&same);
+        (was, same)
+    };
+    assert_ne!(was, same);
+    let rest = all.iter().filter(|u| *u != first);
+    page(&[first].into_iter().chain(rest).copied().collect::<Vec<W>>());
+    let (next, got) = attempt(Some(&op)).await;
+    assert_eq!(got, legs, "a key twice in the list");
+    op = next;
+    let mut held = c.lock().unwrap();
+    let a = held.answers.iter_mut().find(|a| a.1 == key_of(&legs[at]));
+    a.unwrap().2 = was;
+    drop(held);
+    page(&all);
     // a decoy that is the auditor now
     auditor(&legs[at]);
     let (_, got) = attempt(Some(&op)).await;

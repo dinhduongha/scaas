@@ -761,7 +761,7 @@ impl super::Confidential {
 }
 
 /// The legs of an op 7 (CTR-UA-0029, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
-/// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
+/// lists ([`crate::line::decoy_lists`], each key once), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
 /// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
 /// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
 /// A payment built again takes its earlier legs `kept` in their order; a decoy that is the auditor now is drawn again in its place
@@ -780,11 +780,14 @@ async fn drawn(
     let mut all = kept.unwrap_or(&real).to_vec();
     if decoys > 0 {
         let (registry, pool) = crate::line::bound(sdk, chain)?;
-        let cands = crate::line::decoy_candidates(&pool, registry).await?;
+        let lists = crate::line::decoy_lists(&pool, registry).await?;
+        let cands = crate::line::distinct_by_key(&lists);
         let auditor = super::pqz::auditor_party(sdk, chain, token).await?;
         let usable = |u: &W| auditor != Some(*u);
+        // a UA whose key another one had first is no candidate, and in the list still
+        let listed = |u: &W| lists.iter().flatten().any(|(ua, _)| ua == u);
         let mut old = kept.unwrap_or_default().iter();
-        if old.any(|u| !real.contains(u) && usable(u) && !cands.contains(u)) {
+        if old.any(|u| !real.contains(u) && usable(u) && !listed(u)) {
             return Err(SdkError::PreparedStale);
         }
         let slots = rebuild::slots(kept, &real, decoys, usable);
