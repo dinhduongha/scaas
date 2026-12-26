@@ -795,6 +795,7 @@ async fn ztax_shown_then_built() {
         ("payment.tax", "50".into()),
         ("payment.taxAccount", hex(&ua(TAX))),
         ("payment.taxClass", "1".into()),
+        ("payment.taxMode", "1".into()),
         ("payment.taxRateLo", "100000".into()),
         ("payment.hiddenFee", "5".into()),
         ("payment.hiddenFeePayee", hex(&ua(RELAYER))),

@@ -485,7 +485,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 `src/confidential/zether_tax*.rs`, `src/tax/`), from the balance of a token of kind 10 or 11.
 
 - **Two calls make a payment.** `zether_tax_review` answers everything the person is to see (the net, the tax, the class with
-  its bounds, the hidden fee, the tax account, the auditor, each envelope's reader and key version, `warning.paid`,
+  its mode and bounds, the hidden fee, the tax account, the auditor, each envelope's reader and key version, `warning.paid`,
   `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
   that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else

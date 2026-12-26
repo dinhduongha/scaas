@@ -565,12 +565,15 @@ impl Paying<'_> {
             }
         }
         let w = pay.class.words;
+        let mode = r.classes.iter().find(|c| c.id == pay.class.id);
+        let mode = mode.and_then(|c| c.mode).ok_or(SdkError::Internal)?;
         let mut fields = vec![
             own("payment.payee", hex(&pay.payee)),
             own("payment.net", pay.net.to_string()),
             own("payment.tax", pay.tax.to_string()),
             own("payment.taxAccount", hex(&r.tax_account)),
             own("payment.taxClass", pay.class.id.to_string()),
+            own("payment.taxMode", mode.to_string()),
             own("payment.taxRateLo", w.rate_lo.to_string()),
             own("payment.taxFloor", w.floor.to_string()),
             own("payment.taxRateHi", w.rate_hi.to_string()),
