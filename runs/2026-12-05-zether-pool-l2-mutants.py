@@ -785,6 +785,12 @@ TASKS = {
             [(VEC, "    if on_disk != keys_file.as_bytes() {\n        return Err(\"MISMATCH keys-release.json\".into());",
               "    if on_disk.is_empty() && false {\n        return Err(\"MISMATCH keys-release.json\".into());")],
             REL31_INT,
+            "the plain release accepted a changed key row",
+        ),
+        (
+            "rel-used-key-unchecked",
+            [(VEC, "        self.checked(id)?;\n", "")],
+            REL31_INT,
             "a changed key row accepted",
         ),
         (

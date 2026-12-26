@@ -371,8 +371,10 @@ fn release_entry_usage() {
 }
 
 /// Task 31 Step 0: the release form is refused by name, with no file written, over a transcript with one point changed
-/// (`NOT_RELEASE`) and over a `keys-release.json` with one key row changed (`MISMATCH keys-release.json`); over the
-/// committed pair it writes, and a second run over the same fixture is byte-identical (`--check`).
+/// (`NOT_RELEASE`) and over a `keys-release.json` with the row of a circuit it proves changed, the first (16) or the
+/// second (17; `MISMATCH keys-release.json`). The changed row of a circuit it does not prove (0) passes there, with the
+/// same bytes written, and is refused by the plain `release`, which compares all 19. Over the committed pair it writes,
+/// and a second run over the same fixture is byte-identical (`--check`).
 #[cfg(feature = "test-hooks")]
 #[test]
 fn release_entry_refuses_another_string() {
@@ -401,25 +403,55 @@ fn release_entry_refuses_another_string() {
         "written after NOT_RELEASE"
     );
     let keys = std::fs::read_to_string(t.join("keys-release.json")).unwrap();
-    std::fs::write(t.join("keys-release.json"), flip(&keys, "\"vk\": \"0x")).unwrap();
+    let row_changed = |id: u8| {
+        let at = keys
+            .find(&format!("\"circuitId\": {id},"))
+            .expect("the row");
+        keys[..at].to_string() + &flip(&keys[at..], "\"vk\": \"0x")
+    };
+    for id in [16, 17] {
+        std::fs::write(t.join("keys-release.json"), row_changed(id)).unwrap();
+        let (ok, out) = run(
+            VECTORS,
+            &["release", "ragequits", "write", &transcript(), &path(&t)],
+        );
+        assert!(
+            !ok && out.contains(&format!("MISMATCH keys-release.json: circuit {id}")),
+            "a changed key row accepted: {out}"
+        );
+        assert!(
+            !t.join("ragequit-entries.json").exists(),
+            "written after a key mismatch"
+        );
+    }
+    std::fs::write(t.join("keys-release.json"), row_changed(0)).unwrap();
     let (ok, out) = run(
         VECTORS,
         &["release", "ragequits", "write", &transcript(), &path(&t)],
     );
+    assert!(ok, "the row of an unused circuit refused: {out}");
+    let unused = std::fs::read(t.join("ragequit-entries.json")).unwrap();
+    std::fs::remove_file(t.join("ragequit-entries.json")).unwrap();
+    let (ok, out) = run(VECTORS, &["release", "write", &transcript(), &path(&t)]);
     assert!(
         !ok && out.contains("MISMATCH keys-release.json"),
-        "a changed key row accepted: {out}"
+        "the plain release accepted a changed key row: {out}"
     );
     assert!(
-        !t.join("ragequit-entries.json").exists(),
+        !t.join("proofs-release.json").exists(),
         "written after a key mismatch"
     );
-    std::fs::write(t.join("keys-release.json"), keys).unwrap();
+    std::fs::write(t.join("keys-release.json"), &keys).unwrap();
     let (ok, out) = run(
         VECTORS,
         &["release", "ragequits", "write", &transcript(), &path(&t)],
     );
     assert!(ok, "the release form refused: {out}");
+    assert_eq!(
+        std::fs::read(t.join("ragequit-entries.json")).unwrap(),
+        unused,
+        "another circuit's row changed the output"
+    );
     // each row proved under its circuit's release key (the key rows' digests, not the test string's)
     let (_, krows) = read("keys-release.json");
     let rows: Value =
