@@ -8,7 +8,7 @@ use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::{DynProvider, Provider};
 use alloy::rpc::types::{Filter, TransactionRequest};
 use alloy::signers::local::PrivateKeySigner;
-use alloy::sol_types::{SolCall, SolEvent, SolValue};
+use alloy::sol_types::{SolCall, SolEvent};
 use alloy::transports::TransportError;
 use anyhow::{anyhow, Result};
 use scaas_rpc::evm::EvmPool;
@@ -1399,6 +1399,7 @@ pub(crate) mod tests {
     /// reading.
     #[tokio::test]
     async fn an_asp_roots_nonce_is_of_the_pools_asp() {
+        use alloy::sol_types::SolValue;
         alloy::sol! {
             struct PoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
                 bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
@@ -1437,7 +1438,8 @@ pub(crate) mod tests {
             word: 0,
             above: U256::from(3),
         };
-        let rows: [(fn(&Value) -> Value, Option<bool>); 3] = [
+        type Answer = fn(&Value) -> Value;
+        let rows: [(Answer, Option<bool>); 3] = [
             (|r| answer(r, true, 4), Some(true)),
             (|r| answer(r, true, 3), Some(false)),
             (|r| answer(r, false, 4), None),

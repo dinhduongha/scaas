@@ -91,8 +91,13 @@ fn lane_of(job: &Job) -> Result<Option<(String, Value, u64)>> {
     let Some(op) = job.op.as_ref().filter(|o| o["op_kind"] == "pay") else {
         return Ok(None);
     };
-    let (_, p) = payload_of(op)?;
-    let (Some(nonce), Some(contract)) = (p["nonce"].as_u64(), p["contract"].as_str()) else {
+    // of a job this node refuses as well, so nothing of it was checked: the contract goes into the gateway's path
+    let Ok((_, p)) = payload_of(op) else {
+        return Ok(None);
+    };
+    let contract = p["contract"].as_str();
+    let contract = contract.filter(|c| c.bytes().all(|b| b.is_ascii_alphanumeric()));
+    let (Some(nonce), Some(contract)) = (p["nonce"].as_u64(), contract) else {
         return Ok(None);
     };
     let q = json!({"nonce": {"owner": p["from"], "lane": p["lane"]}});
@@ -2963,32 +2968,46 @@ mod tests {
         }
     }
 
-    /// job-api.md#unreadable-in-flight: another release's shape, a payload that is no `MetaOp`, and one that
-    /// signs no deadline.
+    /// job-api.md#unreadable-in-flight: a payload that is no `MetaOp`, and one whose contract is no address, which no gateway is asked for.
     #[tokio::test]
     async fn a_cosmos_content_refusal_ends_by_what_was_sent() {
-        let a = adapter_rpc(DOWN, &[DOWN]);
-        assert_eq!(a.unreadable(&plain_pay(), 0), None, "control");
-        let job = |f: &dyn Fn(&mut Value)| {
-            let mut op = plain_pay().op.unwrap();
-            f(&mut op);
-            json!({"id": 5, "kind": "signed_op", "op": op})
+        let (url, asked) = gateway(None).await;
+        let a = adapter_on(&[&url]);
+        let mut job = nonce_pay(0, 2_000_000_000);
+        job["op"]["payload"] = json!("0x00");
+        crate::adapter::tests::ends_by_content(&a, &job, "not a MetaOp").await;
+        let mut job = nonce_pay(0, 2_000_000_000);
+        let mut p = payload_of(&job["op"]).unwrap().1;
+        p["contract"] = json!("../../../cosmos/auth/v1beta1/accounts/x");
+        job["op"]["payload"] = json!(alloy::hex::encode(p.to_string()));
+        job["op"]["kind"] = json!("of a later release");
+        crate::adapter::tests::ends_by_content(&a, &job, "unknown op.kind").await;
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    /// [`plain_pay`] of this nonce and deadline, as the pull path hands it.
+    fn nonce_pay(nonce: u64, until: u64) -> Value {
+        let mut op = plain_pay().op.unwrap();
+        let mut p = payload_of(&op).unwrap().1;
+        (p["nonce"], p["valid_until"]) = (json!(nonce), json!(until));
+        op["payload"] = json!(alloy::hex::encode(p.to_string()));
+        json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    /// NODE-LANE-0009: a `MetaOp` that reads, refused for another release's kind or for signing no deadline: its nonce is read first.
+    #[tokio::test]
+    async fn a_refused_cosmos_job_ends_by_its_nonce() {
+        let (url, _) = gateway(None).await;
+        let (a, down) = (adapter_on(&[&url]), adapter_rpc(DOWN, &[DOWN]));
+        let kind = |n| {
+            let mut job = nonce_pay(n, 2_000_000_000);
+            job["op"]["kind"] = json!("of a later release");
+            job
         };
-        let unsigned = |op: &mut Value| {
-            let mut p = payload_of(op).unwrap().1;
-            p["valid_until"] = json!(0);
-            op["payload"] = json!(format!("0x{}", alloy::hex::encode(p.to_string())));
-        };
-        for (job, why) in [
-            (
-                job(&|op| op["kind"] = json!("of a later release")),
-                "unknown op.kind",
-            ),
-            (job(&|op| op["payload"] = json!("0x00")), "not a MetaOp"),
-            (job(&unsigned), "signs no valid_until"),
-        ] {
-            crate::adapter::tests::ends_by_content(&a, &job, why).await;
-        }
+        let unsigned = |n| nonce_pay(n, 0);
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &kind, "unknown op.kind").await;
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &unsigned, "signs no valid_until")
+            .await;
     }
 
     /// Row N8: a fee bound to another lane of this node is that lane's to send, not a payload this build cannot read. Control: bound to a

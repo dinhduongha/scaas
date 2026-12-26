@@ -18,7 +18,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::adapter::{
-    Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus, OP_EXPIRED,
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
+    OP_EXPIRED,
 };
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -1781,12 +1782,18 @@ impl ChainAdapter for SolanaAdapter {
 
     /// R80: `pay` ⇒ `LanePda.next` (8 byte sau discriminator; chưa tạo hoặc đã dọn = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job) else {
+        // the lane is an account of this program, under the payer's own Account only
+        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+            let here =
+                op.network == self.network && account_of(&self.program, &op.from) == op.contract;
+            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and program")
+        })?
+        else {
             return Ok(None);
         };
-        let pda = find_pda(&[b"lane", &w.op.contract, &w.op.lane], &self.program).0;
+        let pda = find_pda(&[b"lane", &op.contract, &op.lane], &self.program).0;
         let lane = self.account_data(&pda, "confirmed").await?;
-        Ok(Some(self.lane_next(&pda, lane)? > w.op.nonce))
+        Ok(Some(self.lane_next(&pda, lane)? > op.nonce))
     }
 
     /// Its transactions sign a durable nonce, no blockhash. Mostly unused: the restart advances the nonce, which ends the job first.
@@ -3841,6 +3848,51 @@ mod tests {
         use base64::Engine as _;
         let data = base64::engine::general_purpose::STANDARD.encode(data);
         json!({"lamports": 890_880, "owner": b58(&owner), "data": [data, "base64"]})
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another token in the job: its lane is read first. One of another network, or on another
+    /// program's Account, has no reading here.
+    #[tokio::test]
+    async fn a_refused_solana_job_ends_by_its_nonce() {
+        let mut lane = [0u8; 16];
+        lane[8] = 1;
+        let lane = funded(key(PROGRAM).unwrap(), &lane);
+        let url = crate::adapters::stub(move |_, b| {
+            let r = match b["method"].as_str().unwrap() {
+                "getGenesisHash" => json!(NETWORK),
+                "getAccountInfo" => json!({"context": {"slot": 9}, "value": lane}),
+                m => panic!("{m}"),
+            };
+            (200, json!({"jsonrpc": "2.0", "id": 1, "result": r}))
+        })
+        .await;
+        let (a, down) = (adapter_on(&[&url]), adapter_on(&[DOWN]));
+        let pay = |op: MetaOp| {
+            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+            job
+        };
+        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD.trim()).unwrap()).unwrap();
+        let job = |nonce| {
+            let mut job = pay(MetaOp { nonce, ..base() });
+            job["op"]["extra"]["asset"] = json!(b58(&[9; 32]));
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "is not the job's token").await;
+        for other in [
+            MetaOp {
+                nonce: 0,
+                network: [9; 32],
+                ..base()
+            },
+            MetaOp {
+                nonce: 0,
+                contract: [9; 32],
+                ..base()
+            },
+        ] {
+            crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
+        }
     }
 
     /// Lamports sent to a lane's address before it is opened leave it an unused lane (the program opens such an account); the

@@ -10,7 +10,9 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use sha3::{Digest, Sha3_256};
 
-use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus,
+};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -1371,10 +1373,16 @@ impl ChainAdapter for AptosAdapter {
 
     /// R80: `pay` ⇒ view `meta::lane_nonce(from, lane)` (Account chưa mở ⇒ chưa gì bị tiêu thụ).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job) else {
+        // the lane is read in this package, which knows the payer's own Account only
+        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+            let here =
+                op.chain_id == self.chain_id && account_of(&self.package, &op.from) == op.contract;
+            (op.op != OP_PAY || !here).then_some("its payload is no pay of this chain and package")
+        })?
+        else {
             return Ok(None);
         };
-        Ok(Some(self.lane_next(&w.op).await?.0 > w.op.nonce))
+        Ok(Some(self.lane_next(&op).await?.0 > op.nonce))
     }
 
     /// The ledger's time, which the chain compares, and the most seconds a transaction of this lane is signed for.
@@ -2892,6 +2900,39 @@ mod tests {
         check_down: false,
         ledger_abort: false,
     };
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another chain, or on another package's Account, has no reading here.
+    #[tokio::test]
+    async fn a_refused_aptos_job_ends_by_its_nonce() {
+        let a = adapter_after(OPEN, &[]).await;
+        let down = adapter_after(OPEN, &[DOWN]).await;
+        let pay = |op: MetaOp| {
+            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+            job
+        };
+        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
+        let job = |nonce| {
+            let mut job = pay(MetaOp { nonce, ..base() });
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        for other in [
+            MetaOp {
+                nonce: 0,
+                chain_id: 9,
+                ..base()
+            },
+            MetaOp {
+                nonce: 0,
+                contract: [9; 32],
+                ..base()
+            },
+        ] {
+            crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
+        }
+    }
 
     /// F3: a status, `op_consumed`, the lane sequence, the landed fee and the lane balance are endpoint 0's only: with it down
     /// each is unread (asked again; a lagging endpoint 1's "unknown" is never read, so never `dead`), though endpoint 1 holds

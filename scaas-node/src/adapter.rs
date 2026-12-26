@@ -792,6 +792,51 @@ pub(crate) fn unread_claim(sent: &Sent, why: &str) -> Option<String> {
     (*sent != Sent::No).then(|| sent.unknown(&what))
 }
 
+/// The op a job's `payload` signs, for the read of its nonce alone: this node's own rules may refuse the job, and the op has a nonce all
+/// the same (NODE-LANE-0009). `None`: the bytes do not decode. `elsewhere`: why the nonce cannot be read on this chain or with this
+/// configuration, [`NoReading`].
+pub(crate) fn signed_op<T>(
+    job: &Job,
+    decode: impl FnOnce(&[u8]) -> Result<T>,
+    elsewhere: impl FnOnce(&T, &serde_json::Value) -> Option<&'static str>,
+) -> Result<Option<T>> {
+    let Some(o) = &job.op else { return Ok(None) };
+    let hex = o["payload"].as_str().unwrap_or_default().trim();
+    let bytes = alloy::hex::decode(hex.trim_start_matches("0x")).ok();
+    let Some(op) = bytes.and_then(|b| decode(&b).ok()) else {
+        return Ok(None);
+    };
+    match elsewhere(&op, o) {
+        Some(why) => Err(NoReading::new(why).into()),
+        None => Ok(Some(op)),
+    }
+}
+
+/// How a claimed job ends whose content this node refuses, by a rule of its own or because it does not read. A signed op that decodes
+/// has a nonce, which another relayer or an earlier build may have used: read first, as for any refusal (NODE-LANE-0009). One that
+/// does not decode has none to read: job-api.md#unreadable-in-flight.
+async fn content_end(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    job: &Job,
+    why: String,
+) -> Verdict {
+    let sent = external_pull.sent(job);
+    match adapter.op_consumed(job).await {
+        Ok(Some(true)) => Verdict::Consumed(None),
+        Ok(Some(false)) if sent != Sent::No => Verdict::Consumed(Some(sent.unknown(&why))),
+        Ok(Some(false)) => Verdict::Dead(why),
+        Ok(None) => match unread_claim(&sent, &why) {
+            Some(e) => Verdict::Consumed(Some(e)),
+            None => Verdict::Dead(why),
+        },
+        Err(e) if e.is::<NoReading>() => {
+            Verdict::Consumed(Some(sent.unknown(&format!("{why}; {e:#}"))))
+        }
+        Err(e) => Verdict::Hold(format!("op_consumed: {e:#}; {why}"), now() + UNREAD_WAIT),
+    }
+}
+
 /// Whether the revert of `f`, one of several transactions of its job, is the second one billed with the op's nonce unused, none of the
 /// others seen: nothing is left to wait for, and the subject makes the lane pay no third time. A first revert is forgotten, so its
 /// job may be built again.
@@ -1493,10 +1538,7 @@ async fn end_expired(
             Ok(j) => match adapter.ops_digest(&j).await {
                 Err(SimError::Revert(e)) => {
                     let why = format!("bad payload: {e}");
-                    match unread_claim(&external_pull.sent(&j), &why) {
-                        Some(e) => Verdict::Consumed(Some(e)),
-                        None => Verdict::Dead(why),
-                    }
+                    content_end(adapter, external_pull, &j, why).await
                 }
                 _ if sent != Sent::No => {
                     if external_pull.relay_claim(&[id], worker).await? == [id] {
@@ -1579,18 +1621,15 @@ pub(crate) async fn step_once(
     let Some(job) = job else {
         return Ok(Step::Idle);
     };
-    // Before its deadline and any chain read (job-api.md#unreadable-in-flight). CTR-MTX-0086, one rule on every family: a payee-fee
-    // field is refused by name, never relayed without it
+    // Before its deadline (job-api.md#unreadable-in-flight). CTR-MTX-0086, one rule on every family: a payee-fee field is refused by
+    // name, never relayed without it
     let fee = crate::submit::refuse_payee_fee_fields(&job);
     if let Some(why) = fee
         .err()
         .map(|e| e.to_string())
         .or_else(|| adapter.unreadable(&job, lane))
     {
-        let v = match unread_claim(&external_pull.sent(&job), &why) {
-            Some(e) => Verdict::Consumed(Some(e)),
-            None => Verdict::Dead(why),
-        };
+        let v = content_end(adapter, external_pull, &job, why).await;
         end(external_pull, job.id, v).await;
         return Ok(Step::Done);
     }
@@ -2917,18 +2956,62 @@ pub(crate) mod tests {
         }
     }
 
-    /// job-api.md#unreadable-in-flight: what refuses a job by its content alone comes first, before its deadline and any read of the
-    /// chain: `dead` only where the job is known never sent. The families' own content: each family's test of `ends_by_content`.
+    /// NODE-LANE-0009: `job(nonce)` signs an op that reads, and `a`, whose chain's next nonce is 1, refuses it by a rule of its own,
+    /// `why`. Used, `consumed`; unused, `dead` with the refusal only where the job is known never sent; `down`, whose endpoint does not
+    /// answer, puts it back and holds it. The same of a payee-fee field, which every family refuses.
+    pub(crate) async fn ends_by_its_nonce(
+        a: &dyn ChainAdapter,
+        down: &dyn ChainAdapter,
+        job: &dyn Fn(u64) -> Value,
+        why: &str,
+    ) {
+        for (field, why) in [(None, why), (Some("payee_fee"), "PAYEE_FEE_REFUSED")] {
+            let job = |nonce: u64| {
+                let mut j = job(nonce);
+                if let Some(f) = field {
+                    j[f] = serde_json::json!("1");
+                }
+                j
+            };
+            for (undeclared, sent, nonce, state, starts) in [
+                (false, None, 0, "consumed", "unknown"),
+                (true, None, 0, "consumed", "unknown"),
+                (false, None, 1, "dead", ""),
+                (false, Some(true), 1, "consumed", "unknown: "),
+                (true, None, 1, "consumed", UNSAID),
+            ] {
+                let (states, e) = claimed(a, said(job(nonce), sent), undeclared).await;
+                assert_eq!(states, [state], "{nonce} {undeclared} {sent:?}: {e}");
+                assert!(e.starts_with(starts), "{e}");
+                assert_eq!(e.contains(why), nonce == 1, "{e}");
+            }
+            let (states, e) = claimed(down, job(1), false).await;
+            assert_eq!(states, ["queued"], "{e}");
+            assert!(e.starts_with("op_consumed: ") && e.contains(why), "{e}");
+        }
+    }
+
+    /// Of a job whose nonce this chain or this configuration cannot read: `consumed` as unknown, never `dead`, whatever its number is here.
+    pub(crate) async fn ends_without_a_reading(a: &dyn ChainAdapter, job: &Value) {
+        let (states, e) = claimed(a, job.clone(), false).await;
+        assert_eq!(states, ["consumed"], "{e}");
+        assert!(e.starts_with("unknown: bad payload"), "{e}");
+        assert!(e.ends_with("; not sent by this node"), "{e}");
+    }
+
+    /// job-api.md#unreadable-in-flight: what refuses a job by its content alone comes first, before its deadline: with no nonce to read,
+    /// `dead` only where the job is known never sent. The families' own content: each family's tests of `ends_by_content` and
+    /// `ends_by_its_nonce`.
     #[tokio::test]
     async fn a_content_refusal_ends_by_what_was_sent() {
         for until in [now() + 600, now() - 600] {
             let mut fee = timed_job(until);
             fee["payee_fee"] = serde_json::json!("1");
-            let a = racy(false, Some(false), &[], &[TxStatus::Unknown]);
+            let a = racy(false, None, &[], &[TxStatus::Unknown]);
             ends_by_content(&a, &fee, "PAYEE_FEE_REFUSED").await;
             let a = Racy {
                 unreadable: Some("bad payload: of a later release"),
-                ..racy(false, Some(false), &[], &[TxStatus::Unknown])
+                ..racy(false, None, &[], &[TxStatus::Unknown])
             };
             ends_by_content(&a, &timed_job(until), "bad payload").await;
             assert_eq!(a.builds.load(std::sync::atomic::Ordering::SeqCst), 0);

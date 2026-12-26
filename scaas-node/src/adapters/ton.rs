@@ -2966,29 +2966,24 @@ impl ChainAdapter for TonAdapter {
     /// là còn chờ) và mandate không trả lời (review M6).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         // A relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status).
-        let Some(op) = job
-            .op
-            .as_ref()
-            .filter(|o| o["op_kind"] == "pay" && o["kind"] != "relay_fee")
+        let lane = |o: &Value| o["op_kind"] == "pay" && o["kind"] != "relay_fee";
+        if !job.op.as_ref().is_some_and(lane) {
+            return Ok(None);
+        }
+        let read = |b: &[u8]| boc_parse(b).and_then(|c| parse_metaop(&c));
+        let Some(m) = crate::adapter::signed_op(job, read, |m, _| {
+            (m.network != self.global_id).then_some("its payload is no pay of this chain")
+        })?
         else {
             return Ok(None);
         };
-        let s = |k: &str| {
-            op.get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string()
-        };
-        let m = parse_metaop(&boc_parse(&alloy::hex::decode(
-            s("payload").trim_start_matches("0x"),
-        )?)?)?;
         if m.op != 1 {
             return Ok(None);
         }
         let next = self
             .api
             .run_get(
-                &Addr::parse(&s("contract"))?,
+                &m.contract,
                 "get_lane_nonce",
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
@@ -6238,21 +6233,44 @@ mod tests {
         let a = adapter("http://127.0.0.1:9");
         let good: Job = serde_json::from_value(expired_pay()).unwrap();
         assert_eq!(a.unreadable(&good, 0), None, "control");
-        for (field, value, why) in [
-            ("payload", "00".to_string(), "bad payload"),
-            ("digest", hex0x(&[7; 32]), "does not hash"),
-            (
-                "contract",
-                format!("0:{}", "5e".repeat(32)),
-                "does not match the job",
-            ),
+        let mut job = expired_pay();
+        job["op"]["payload"] = json!("00");
+        crate::adapter::tests::ends_by_content(&a, &job, "bad payload").await;
+    }
+
+    /// NODE-LANE-0009: a cell that reads, refused for a digest that is not its own, for another contract in the job, or for a deadline past
+    /// `LANE_TTL`: its lane, at the contract the cell signs, is read first.
+    #[tokio::test]
+    async fn a_refused_gram_job_ends_by_its_nonce() {
+        let a = adapter(&fake_api(lane_at(1)).await);
+        let pay = |ahead: u64, nonce: u64, network: i32| {
+            let (job, mut m) = pay_job([3; 32], [4; 32], nonce, 1, json!({}));
+            m.valid_until = crate::submit::now() + ahead;
+            m.network = network;
+            let cell = metaop_cell(&m);
+            let mut op = job.op.unwrap();
+            op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
+            op["digest"] = json!(hex0x(&cell.hash()));
+            json!({"id": 5, "kind": "signed_op", "op": op})
+        };
+        let set = |field: &'static str, to: String| {
+            move |n| {
+                let mut job = pay(600, n, -239);
+                job["op"][field] = json!(to);
+                job
+            }
+        };
+        let digest = set("digest", hex0x(&[7; 32]));
+        let contract = set("contract", format!("0:{}", "5e".repeat(32)));
+        let far = |n| pay(LANE_TTL_S + 600, n, -239);
+        for (job, why) in [
+            (&digest as &dyn Fn(u64) -> Value, "does not hash"),
+            (&contract, "does not match the job"),
+            (&far, "LANE_TTL"),
         ] {
-            let mut job = expired_pay();
-            job["op"][field] = json!(value);
-            crate::adapter::tests::ends_by_content(&a, &job, why).await;
+            crate::adapter::tests::ends_by_its_nonce(&a, &adapter(DOWN), job, why).await;
         }
-        let far = pay_until(crate::submit::now() + LANE_TTL_S + 600);
-        crate::adapter::tests::ends_by_content(&a, &far, "LANE_TTL").await;
+        crate::adapter::tests::ends_without_a_reading(&a, &pay(600, 0, -3)).await;
     }
 
     /// [`pay_job`]'s plain pay with this deadline, as the pull path hands it.

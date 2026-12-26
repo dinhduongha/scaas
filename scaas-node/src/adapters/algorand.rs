@@ -31,7 +31,8 @@ use sha2::{Digest, Sha256, Sha512_256};
 use tracing::info;
 
 use crate::adapter::{
-    Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus, OP_EXPIRED,
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus, OP_EXPIRED,
 };
 use crate::adapters::evm::{building, BUILDING};
 use crate::addresses::{algorand_address, b32decode, b32encode};
@@ -3349,14 +3350,22 @@ impl ChainAdapter for AlgorandAdapter {
     /// R80: the payer's lane box on the token has passed the op's nonce. Every job kind is one atomic group (no escrow,
     /// no refund), so a consumed payment lane means the job's group landed (lesson 1).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job, self.exec().as_ref()) else {
+        // the payload names its token by the app's address, the job alone by its id
+        let token = |o: &Value| app_id_str(o["contract"].as_str().unwrap_or_default()).ok();
+        let Some(op) = signed_op(job, MetaOp::decode, |op, o| {
+            let here = token(o).is_some_and(|t| app_address(t) == op.contract);
+            (op.op != OP_PAY || op.network != self.network || !here)
+                .then_some("its payload is no pay of this chain on the job's contract")
+        })?
+        else {
             return Ok(None);
         };
-        let next = match self.box_value(w.token, &lane_box(&w.op)).await? {
-            Some(v) => be_u64(&v)?,
+        let app = job.op.as_ref().and_then(token).unwrap_or_default();
+        let next = match self.box_value(app, &lane_box(&op)).await? {
+            Some(v) => be_u64(&v).map_err(|e| NoReading::new(format!("the lane's box: {e:#}")))?,
             None => 0,
         };
-        Ok(Some(next > w.op.nonce))
+        Ok(Some(next > op.nonce))
     }
 
     /// In rounds: LastValid is at most [`MAX_TXN_LIFE`] after the round it was signed at.
@@ -6652,6 +6661,67 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         let mut c = cfg(&url, FEE_CFG);
         c.rpc_urls = first.iter().map(|u| u.to_string()).chain([url]).collect();
         (AlgorandAdapter::new(&c, &[lane0()]).unwrap(), w)
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or whose job names an app
+    /// that is not the payload's, is unknown; a token this node is not configured for is read all the same has no reading here.
+    #[tokio::test]
+    async fn a_refused_algorand_job_ends_by_its_nonce() {
+        const OTHER: u64 = 7_700_001;
+        let base = pay_op();
+        let mut w = world();
+        let name = [
+            &b"l"[..],
+            &sha256(&[&base.from.bytes()[..], &base.lane].concat()),
+        ]
+        .concat();
+        for app in [TOKEN, OTHER] {
+            w.boxes
+                .insert((app, name.clone()), 1u64.to_be_bytes().to_vec());
+        }
+        let (a, _) = adapter_after(w, &[]).await;
+        let (down, _) = adapter_after(world(), &[DOWN]).await;
+        let pay = |app: u64, op: MetaOp| {
+            let mut o = o_op(&op, &auth_of("pay"), json!({}));
+            o["contract"] = json!(app.to_string());
+            json!({"id": 5, "kind": "signed_op", "op": o})
+        };
+        let on = |app: u64, nonce| {
+            let contract = app_address(app);
+            pay(
+                app,
+                MetaOp {
+                    nonce,
+                    contract,
+                    ..pay_op()
+                },
+            )
+        };
+        let job = |n| {
+            let mut job = on(TOKEN, n);
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = |n| on(OTHER, n);
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &other, "not a configured token").await;
+        let elsewhere = MetaOp {
+            nonce: 0,
+            network: [9; 32],
+            ..pay_op()
+        };
+        for job in [
+            pay(TOKEN, elsewhere),
+            pay(
+                OTHER,
+                MetaOp {
+                    nonce: 0,
+                    ..pay_op()
+                },
+            ),
+        ] {
+            crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        }
     }
 
     /// The plain pay of the vectors, valid long enough.

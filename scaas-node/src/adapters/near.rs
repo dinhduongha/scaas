@@ -25,7 +25,10 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Expiry, Family, Head, Lane, Rejected, Signed, TxStatus};
+use crate::adapter::{
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus,
+};
 use crate::addresses::near as near_id;
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -1889,6 +1892,14 @@ fn view_bytes(method: &str, v: &Value) -> Result<Vec<u8>> {
         .collect()
 }
 
+/// The causes by which the chain itself answers a view: the contract's own refusal, no account, no contract on it, no such view.
+const NO_VIEW: [&str; 4] = [
+    "CONTRACT_EXECUTION_ERROR",
+    "UNKNOWN_ACCOUNT",
+    "INVALID_ACCOUNT",
+    "NO_CONTRACT_CODE",
+];
+
 /// `lane_nonce`'s arguments of the op's payer and lane, and its answer.
 fn lane_args(op: &MetaOp) -> Vec<u8> {
     let mut args = Vec::new();
@@ -2929,10 +2940,24 @@ impl ChainAdapter for NearAdapter {
         &self.lanes
     }
 
-    /// R80: the payer's lane `(from, lane)` has passed the op's nonce (every NEAR job kind consumes a lane).
+    /// R80: the payer's lane `(from, lane)` has passed the op's nonce (every NEAR job kind consumes a lane). A job this node refuses
+    /// may name any contract: one view of it, and what it answers instead of a nonce is [`NoReading`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
         let Ok(w) = self.work(job) else {
-            return Ok(None);
+            let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+                (op.op != OP_PAY || op.network != self.network)
+                    .then_some("its payload is no pay of this chain")
+            })?
+            else {
+                return Ok(None);
+            };
+            let next = self.view(&op.contract, "lane_nonce", &lane_args(&op)).await;
+            let next = match next {
+                Err(e) if cause_of(&e).is_none_or(|c| !NO_VIEW.contains(&c)) => return Err(e),
+                r => r.and_then(u64_of),
+            };
+            let next = next.map_err(|e| NoReading::new(format!("lane_nonce: {e:#}")))?;
+            return Ok(Some(next > op.nonce));
         };
         // fix 1 I1: relay_hold spends the payment lane even when the escrow refunds: the outcome is the escrow's
         if matches!(w.entry, Entry::FeeRouter { .. }) {
@@ -7777,6 +7802,47 @@ mod tests {
         let mut c = cfg(&url, "");
         c.rpc_urls = first.iter().map(|u| u.to_string()).chain([url]).collect();
         (NearAdapter::new(&c, &[lane0()]).unwrap(), w)
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another network, or of a contract that answers
+    /// none, is unknown; a token this node is not configured for is read all the same has no reading here.
+    #[tokio::test]
+    async fn a_refused_near_job_ends_by_its_nonce() {
+        let mut w = pay_world();
+        for token in [TOKEN, TOKENB] {
+            let next = 1u64.to_le_bytes().to_vec();
+            w.views.insert((token.into(), "lane_nonce".into()), next);
+        }
+        let (a, _) = adapter_after(w, &[]).await;
+        let (down, _) = adapter_after(pay_world(), &[DOWN]).await;
+        let pay = |op: MetaOp| {
+            json!({"id": 5, "kind": "signed_op",
+                   "op": o_op(&op, &auth_bytes(&row("pay")["auth"]), json!({}))})
+        };
+        let on = |token: &str, nonce| {
+            let (contract, valid_until) = (token.to_string(), crate::submit::now() + 600);
+            pay(MetaOp {
+                nonce,
+                contract,
+                valid_until,
+                ..op_of("pay")
+            })
+        };
+        let job = |n| {
+            let mut job = on(TOKEN, n);
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = |n| on(TOKENB, n);
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &other, "not a configured token").await;
+        crate::adapter::tests::ends_without_a_reading(&a, &on("nobody.test.near", 1)).await;
+        let elsewhere = MetaOp {
+            nonce: 0,
+            network: [9; 32],
+            ..op_of("pay")
+        };
+        crate::adapter::tests::ends_without_a_reading(&a, &pay(elsewhere)).await;
     }
 
     /// The deposit test's world: the plain pay's check answers its storage.

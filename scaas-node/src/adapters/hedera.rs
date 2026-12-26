@@ -26,7 +26,7 @@ use crate::chain::{Chain, SimError};
 use crate::config::ChainCfg;
 use crate::external_pull::Job;
 use crate::signer::LocalSigner;
-use crate::submit::{now, work_from_job, GAP_FILL_GAS};
+use crate::submit::{now, work_from_job, PolicyRefused, GAP_FILL_GAS};
 use crate::typed::Bound;
 
 /// 295 mainnet, 296 testnet, 297 previewnet, 298 localnet (hedera-local-node / solo).
@@ -208,10 +208,9 @@ impl ChainAdapter for HederaAdapter {
 
     /// R80: meta-tx ⇒ `mtxNonce(from, batch)` (both structs share the lane); job `call` ⇒ không biết.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Some(w) = work_from_job(job, self.inner.fee_recipient)
-            .ok()
-            .filter(|w| !w.marks().is_empty())
-        else {
+        let w = work_from_job(job, self.inner.fee_recipient);
+        let w = w.or_else(|e| e.downcast::<PolicyRefused>().map(|p| *p.work));
+        let Some(w) = w.ok().filter(|w| !w.marks().is_empty()) else {
             return Ok(None);
         };
         // scaas-rpc T14b (F3): a verdict rests on endpoint 0 only; any failover answer behind it is unread
@@ -1263,6 +1262,31 @@ mod tests {
             let e = last_error(&s);
             assert_eq!(states, [state], "{undeclared} {sent:?}: {e}");
             assert!(e.starts_with(why) && e.contains("bad payload"), "{e}");
+            assert!(s.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// NODE-LANE-0009: a payee-fee field refuses the job, whose subject's nonce is read first.
+    #[tokio::test]
+    async fn a_refused_hedera_job_ends_by_its_nonce() {
+        for (undeclared, nonce, state, why) in [
+            (false, 1, "consumed", "unknown"),
+            (false, 0, "dead", "PAYEE_FEE_REFUSED"),
+            (true, 0, "consumed", "unknown: not known whether"),
+        ] {
+            let mut j = job(now() + 600);
+            j["payee_fee"] = json!("1");
+            let net = Net {
+                balance: "0x1",
+                mtx_nonce: nonce,
+                undeclared,
+                ..Default::default()
+            };
+            let (states, s) = step_with(net, j).await;
+            let e = last_error(&s);
+            assert_eq!(states, [state], "{undeclared} {nonce}: {e}");
+            assert!(e.starts_with(why), "{e}");
+            assert_eq!(e.contains("PAYEE_FEE_REFUSED"), nonce == 0, "{e}");
             assert!(s.lock().unwrap().sent.is_empty());
         }
     }

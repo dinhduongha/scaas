@@ -423,6 +423,29 @@ pub fn refuse_payee_fee_fields(job: &Job) -> Result<()> {
     Ok(())
 }
 
+/// A job this node refuses by a rule of its own though its payload reads: with the work it says, for the read of its nonce alone. It is
+/// never sent.
+#[derive(Debug)]
+pub struct PolicyRefused {
+    pub why: String,
+    pub work: Box<Work>,
+}
+
+impl PolicyRefused {
+    fn new(why: impl std::fmt::Display, work: Work) -> Self {
+        let (why, work) = (why.to_string(), Box::new(work));
+        Self { why, work }
+    }
+}
+
+impl std::fmt::Display for PolicyRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for PolicyRefused {}
+
 /// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-0010 (R84): the unbound `relayer` /
 /// `feeRecipient` are normalized here (`fee_recipient` = `[[chains]] fee_recipient`), never relayed as the job carries them.
 /// The dedup key is the typed digest of what is built here (`guard::fill_digest`), never the job's `digest` field.
@@ -436,6 +459,23 @@ pub fn work_from_job_with(
     fee_recipient: Option<Address>,
     services: &crate::service::Types,
 ) -> Result<Work> {
+    let Err(fee) = refuse_payee_fee_fields(job) else {
+        return job_work(job, fee_recipient, services);
+    };
+    Err(match job_work(job, fee_recipient, services) {
+        Ok(w) => PolicyRefused::new(fee, w).into(),
+        Err(e) => match e.downcast::<PolicyRefused>() {
+            Ok(p) => PolicyRefused::new(fee, *p.work).into(),
+            Err(_) => fee,
+        },
+    })
+}
+
+fn job_work(
+    job: &Job,
+    fee_recipient: Option<Address>,
+    services: &crate::service::Types,
+) -> Result<Work> {
     // T17 (one job-kind rule): an EVM job is `metatx`, `ua_metatx` or `call`; any other kind is refused, never guessed.
     if let Some(k) = job
         .kind
@@ -444,7 +484,6 @@ pub fn work_from_job_with(
     {
         anyhow::bail!("unknown job kind {k:?} (metatx | ua_metatx | call)");
     }
-    refuse_payee_fee_fields(job)?;
     if job.call.is_some() || job.calldata.is_some() || job.data.is_some() {
         return Err(hex_refused("call"));
     }
@@ -525,7 +564,8 @@ fn op_work(
     // R43: the per-kind call table: a merged entry (a `UA*` struct) is a `ua_metatx` job, an address entry a `metatx` one
     if (job.kind.as_deref() == Some("ua_metatx")) != ua {
         let want = if ua { "ua_metatx" } else { "metatx" };
-        anyhow::bail!("OP_KIND_MISMATCH: {} ({}) is no entry of a {:?} job: the call table lists it for {want}", op["entry"], op["struct"], job.kind);
+        let why = format!("OP_KIND_MISMATCH: {} ({}) is no entry of a {:?} job: the call table lists it for {want}", op["entry"], op["struct"], job.kind);
+        return Err(PolicyRefused::new(why, w).into());
     }
     Ok(w)
 }
@@ -654,14 +694,10 @@ fn ua_work(job: &Job, fee_recipient: Option<Address>) -> Result<Work> {
     typed.derived_side =
         typed.derived_signer || to.is_some_and(|t| crate::metatx::native(&t).is_none());
     let typed = Some(typed);
-    if job.salt.is_some() || job.meta.is_some() || job.meta_offchain.is_some() {
-        anyhow::bail!("HEX_ARGS_REFUSED: salt / meta: a pay goes as its named entry {{op: {{entry: \"mtxPay\", args: {{…, meta: \
-            {{salt, payNo, save, schema, body: named fields}}}}}}}}, never a hex meta");
-    }
     let data = m.calldata(auth);
     let meta = Some(MetaRef::of_ua(token, &m, None));
     let until = m.valid_until().saturating_to();
-    Ok(Work {
+    let w = Work {
         job_id: Some(job.id),
         to: token,
         data,
@@ -672,7 +708,13 @@ fn ua_work(job: &Job, fee_recipient: Option<Address>) -> Result<Work> {
         marks: vec![],
         entry: false,
         typed,
-    })
+    };
+    if job.salt.is_some() || job.meta.is_some() || job.meta_offchain.is_some() {
+        let why = "HEX_ARGS_REFUSED: salt / meta: a pay goes as its named entry {op: {entry: \"mtxPay\", args: {…, meta: \
+            {salt, payNo, save, schema, body: named fields}}}}, never a hex meta";
+        return Err(PolicyRefused::new(why, w).into());
+    }
+    Ok(w)
 }
 
 /// The relayer of a landed meta-transaction is this lane's, or, for a service pull (its token not the target), the
@@ -859,7 +901,9 @@ impl Submitter {
                 false => vec![hash],
             };
             let fees = me.chain.fees().await?;
-            let work = match me.guard.work(&j.payload, me.cfg.fee_recipient) {
+            let read = me.guard.work(&j.payload, me.cfg.fee_recipient);
+            let read = read.map_err(|e| e.downcast::<PolicyRefused>());
+            let work = match read {
                 // A-2: a tree commit job's tracked transaction may be its record alone or its held piece, not the payload's
                 // whole commit: tracked by its hash only, never replaced with the payload's calldata
                 Ok(w) if tree_entry(&w.data) == Some("commit") => {
@@ -872,7 +916,12 @@ impl Submitter {
                     }
                     Some(w)
                 }
-                Err(_) => None,
+                // refused whole, so never signed again; its nonce tells how the job ends
+                Err(Ok(p)) => {
+                    me.orphan_works.insert(j.job_id, *p.work);
+                    None
+                }
+                Err(Err(_)) => None,
             };
             // review T4 m2: a rebuilt payload is re-signed by `track`, so it passes the guard too; refused ⇒ that
             // nonce is only ever gap-filled
@@ -2635,17 +2684,19 @@ impl Submitter {
                 .await;
         }
         warn!(job = ?w.job_id, "simulation refused: {reason}");
-        // a source that does not say whether an earlier build sent the job: its transaction may still land on a mark read unused, but
-        // not past the deadline of the latest block, nor where its registry can never hold the key's cache
+        // a job that was sent, or may have been by an earlier build: its transaction may still land on a mark read unused, but not past
+        // the deadline of the latest block, nor where its registry can never hold the key's cache. Past the job's own `validUntil` alone
+        // the reason itself says how long the bytes stay valid
         let over = [
             guard::EXPIRED,
             crate::adapter::EXPIRED,
+            guard::SEND_WINDOW_CLOSED,
             "MetaTxExpired",
             guard::UA_KEY_NOT_CACHEABLE,
         ];
         let sent = self.sent_before(w);
         let (state, reason) =
-            match sent == SentBefore::Unsaid && !over.iter().any(|r| reason.starts_with(r)) {
+            match sent != SentBefore::No && !over.iter().any(|r| reason.starts_with(r)) {
                 true => ("consumed", sent.unknown(&reason)),
                 false => ("dead", reason),
             };
@@ -3203,6 +3254,8 @@ impl Submitter {
         };
         for (id, sent, job) in rows {
             let work = job.and_then(|j| self.guard.work(&j, self.cfg.fee_recipient));
+            // past its deadline that is why it ends, whatever else this node refuses it for
+            let work = work.or_else(|e| e.downcast::<PolicyRefused>().map(|p| *p.work));
             let mut w = match work {
                 Ok(w) => w,
                 Err(e) => {
@@ -3319,13 +3372,20 @@ impl Submitter {
                     continue;
                 }
             }
+            self.claimed = Some((job.id, SentBefore::row(&job)));
             match self.guard.work(&job, self.cfg.fee_recipient) {
-                Ok(w) => {
-                    self.claimed = Some((job.id, SentBefore::row(&job)));
-                    self.submit(w).await
-                }
+                Ok(w) => self.submit(w).await,
                 Err(e) => {
                     let why = format!("bad payload: {e:#}");
+                    if let Ok(p) = e.downcast::<PolicyRefused>() {
+                        self.failover_mark = self.chain.failover_answers();
+                        // past its deadline that is why it ends, as at the guard
+                        match p.work.envelope_until < now() {
+                            true => self.refused(&p.work, guard::EXPIRED.into()).await,
+                            false => self.fail(&p.work, why).await,
+                        }
+                        continue;
+                    }
                     let (state, why) =
                         match crate::adapter::unread_claim(&SentBefore::row(&job), &why) {
                             Some(e) => ("consumed", e),
@@ -6425,11 +6485,12 @@ pub(crate) mod tests {
                 ..Default::default()
             })
             .await;
-            let s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
+            let mut s = lane_cfg(&url, external_pull, 1, InflightSet::default(), |c| {
                 c.governance_routers = vec![router]
             })
             .await
             .unwrap();
+            s.claimed = Some((9, SentBefore::No));
             s.refused(
                 &w,
                 decode_revert(&A::AuditorNotReady { eta: 9 }.abi_encode()),
@@ -14543,6 +14604,81 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
+    /// NODE-LANE-0009: a job this node refuses by a rule of its own though its payload reads (a payee-fee field, a pay's hex `meta`, an
+    /// entry of the other job kind): its nonce is read first. Used, `consumed`; unused, `dead` with the refusal, or `consumed` where it
+    /// is not known whether it was sent; unread, back in the queue. The same of one tracked at a restart. Nothing of it is sent.
+    #[tokio::test]
+    async fn a_refused_evm_job_ends_by_its_nonce() {
+        let with = |k: &str| {
+            let mut j = job(7);
+            j[k] = json!("0x01");
+            j
+        };
+        let mut other_kind = call_job(7, ROUTER, ua_relay_data(ROUTER.into_word(), 1_000));
+        other_kind["kind"] = json!("metatx");
+        for (j, why) in [
+            (with("payee_fee"), "PAYEE_FEE_REFUSED"),
+            (with("receiver_fee"), "RECEIVER_FEE_REFUSED"),
+            (with("meta"), "HEX_ARGS_REFUSED"),
+            (other_kind, "OP_KIND_MISMATCH"),
+        ] {
+            let read = work_from_job(&serde_json::from_value(j.clone()).unwrap(), None);
+            let read = read.unwrap_err();
+            assert!(read.is::<PolicyRefused>(), "{read:#}");
+            for (undeclared, nonce, state, starts) in [
+                (false, Some(1), "consumed", "unknown"),
+                (true, Some(1), "consumed", "unknown"),
+                (false, Some(0), "dead", "bad payload: "),
+                (true, Some(0), "consumed", "unknown: not known whether"),
+                (false, None, "queued", ""),
+            ] {
+                let (url, rpc) = fake_evm(Evm {
+                    mtx_nonce: nonce,
+                    ..Default::default()
+                })
+                .await;
+                let (pull, o) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    jobs: vec![j.clone()],
+                    undeclared,
+                    ..Default::default()
+                })
+                .await;
+                let mut s = lane(&url, pull, 1, InflightSet::default()).await;
+                s.poll_outbox().await;
+                let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                let e = r["error"].as_str().unwrap_or_default();
+                assert_eq!(states(&o), [state], "{why} {nonce:?}: {e}");
+                assert!(e.starts_with(starts), "{why}: {e}");
+                assert_eq!(e.contains(why), nonce != Some(1), "{e}");
+                assert_eq!(e.contains("mtxNonce: "), nonce.is_none(), "{e}");
+                assert!(rpc.lock().unwrap().sent.is_empty());
+            }
+        }
+        for (nonce, want) in [(1, "consumed"), (0, "dead")] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(nonce),
+                count: 1,
+                ..Default::default()
+            })
+            .await;
+            let (pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                inflight: json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+                    "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": with("payee_fee")}]),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, pull, 1, InflightSet::default()).await;
+            rpc.lock().unwrap().count = 0;
+            s.track().await;
+            let filler = rpc.lock().unwrap().sent.last().cloned().expect("filler");
+            rpc.lock().unwrap().receipts.insert(filler.0, true);
+            s.track().await;
+            assert_eq!(states(&o), [want], "tracked");
+        }
+    }
+
     /// Row N3, submit-lanes.md#expiry-hold: a contract that has no `mtxNonce` answers no reading of it, before and past the deadline: the
     /// job is `consumed` as unknown, never sent or not, and neither held nor queued: `dead` says that the nonce is unused. Controls: a
     /// nonce read unused is `dead` by the refusal; an RPC that does not answer.
@@ -16026,6 +16162,20 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 assert!(end.contains(&format!("the deadline {t}")), "{end}");
             }
         }
+        // a row this node refuses by a rule of its own reads its nonce too
+        for (nonce, want) in [(1, "consumed"), (0, "dead")] {
+            let d = Door::new(Evm {
+                mtx_nonce: Some(nonce),
+                head_time: Some(t + 1),
+                ..Default::default()
+            })
+            .await;
+            let mut j = transfer(1, t);
+            j["payee_fee"] = json!("1");
+            let uid = d.put(&j, t).await;
+            d.lane().await.round().await;
+            assert_eq!(d.state(uid).await, want, "{}", d.why(uid).await);
+        }
     }
 
     /// The step's window: rows that stay unreadable do not hold it: a readable row behind a window of them ends within two rounds; a
@@ -16465,42 +16615,53 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// A source that does not declare `relay_poll_sent` never reads `dead` where an earlier build's transaction could still land: the
-    /// node's own refusal and the contract's, its mark read unused. Controls: past the deadline, and a source that declares.
+    /// A job that was sent, or of a source that does not declare `relay_poll_sent`, never reads `dead` where an earlier transaction of it
+    /// could still land: the node's own refusal and the contract's, its mark read unused. Controls: past the deadline, and a job never
+    /// sent by a source that declares.
     #[tokio::test]
-    async fn a_refused_job_of_a_source_that_does_not_say_is_never_dead() {
+    async fn a_refused_job_that_may_have_been_sent_is_never_dead() {
         let unsaid = "unknown: not known whether a transaction was sent; ";
         for (at, uid, sim, until, why) in [
             ("policy", UID + 1, None, 600, "CHAIN_UID_MISMATCH"),
             ("simulation", UID, Some("revert"), 600, "MetaTxBadNonce("),
             ("deadline", UID, None, -10, guard::EXPIRED),
+            ("content", UID, None, 600, "bad payload: PAYEE_FEE_REFUSED"),
+            ("content, deadline", UID, None, -10, guard::EXPIRED),
         ] {
-            for undeclared in [false, true] {
+            for (undeclared, sent, starts, ends) in [
+                (false, None, "", ""),
+                (true, None, unsaid, ""),
+                (false, Some(true), "unknown: ", "; sent before"),
+            ] {
                 let (url, rpc) = fake_evm(Evm {
                     uid: Some(uid),
                     sim,
                     ..unused()
                 })
                 .await;
+                let mut j = transfer(1, now().saturating_add_signed(until));
+                if at.starts_with("content") {
+                    j["payee_fee"] = json!("1");
+                }
+                if let Some(sent) = sent {
+                    j["sent"] = json!(sent);
+                }
                 let (pull, o) = fake_external_pull(Fake {
                     tokens: toks(),
-                    jobs: vec![transfer(1, now().saturating_add_signed(until))],
+                    jobs: vec![j],
                     undeclared,
                     ..Default::default()
                 })
                 .await;
                 let mut s = lane(&url, pull, 1, InflightSet::default()).await;
                 s.poll_outbox().await;
-                let open = undeclared && at != "deadline";
+                let open = !starts.is_empty() && until > 0;
                 assert_eq!(states(&o), [if open { "consumed" } else { "dead" }], "{at}");
                 let r = o.lock().unwrap().reports.last().cloned().unwrap();
                 let e = r["error"].as_str().unwrap_or_default().to_string();
-                let said = if open {
-                    format!("{unsaid}{why}")
-                } else {
-                    why.into()
-                };
-                assert!(e.starts_with(&said), "{at} {undeclared}: {e}");
+                let (starts, ends) = if open { (starts, ends) } else { ("", "") };
+                let said = e.starts_with(&format!("{starts}{why}")) && e.ends_with(ends);
+                assert!(said, "{at} {undeclared} {sent:?}: {e}");
                 assert!(rpc.lock().unwrap().sent.is_empty());
             }
         }

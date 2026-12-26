@@ -10,7 +10,8 @@ use base64::Engine;
 use serde_json::{json, Value};
 
 use crate::adapter::{
-    Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed, TxStatus,
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
+    TxStatus,
 };
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
@@ -1835,13 +1836,16 @@ impl ChainAdapter for SuiAdapter {
 
     /// R80: `pay` ⇒ `Account.lanes[lane]` (Table, dynamic field; vắng = 0) so với nonce đã ký.
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        let Ok(w) = self.work(job) else {
+        let Some(op) = signed_op(job, MetaOp::decode, |op, _| {
+            (op.op != OP_PAY).then_some("its payload is no pay")
+        })?
+        else {
             return Ok(None);
         };
         let a = self
             .rpc_first(
                 "sui_getObject",
-                json!([addr_hex(&w.op.contract), {"showContent": true}]),
+                json!([addr_hex(&op.contract), {"showContent": true}]),
             )
             .await?;
         // no Account there, so no lane of it was used
@@ -1850,7 +1854,7 @@ impl ChainAdapter for SuiAdapter {
         }
         let table = &a["data"]["content"]["fields"]["lanes"]["fields"]["id"]["id"];
         let Some(table) = table.as_str() else {
-            let what = format!("account {} has no lanes table", addr_hex(&w.op.contract));
+            let what = format!("account {} has no lanes table", addr_hex(&op.contract));
             return Err(match a["data"]["content"].is_object() {
                 true => NoReading::new(what).into(),
                 false => anyhow!(what),
@@ -1859,7 +1863,7 @@ impl ChainAdapter for SuiAdapter {
         let f = self
             .rpc_first(
                 "suix_getDynamicFieldObject",
-                json!([table, {"type": "vector<u8>", "value": w.op.lane}]),
+                json!([table, {"type": "vector<u8>", "value": op.lane}]),
             )
             .await?;
         if f["error"]["code"] == "dynamicFieldNotFound" {
@@ -1871,7 +1875,7 @@ impl ChainAdapter for SuiAdapter {
                 true => NoReading::new(format!("bad lane nonce {f}")).into(),
                 false => anyhow!("bad lane nonce {f}"),
             })?;
-        Ok(Some(next > w.op.nonce))
+        Ok(Some(next > op.nonce))
     }
 
     /// In epochs: a transaction signed before this one ended is valid in the next at most, so in the second after it none can land.
@@ -3033,6 +3037,37 @@ mod tests {
                 assert_eq!(e.is::<NoReading>(), no_reading, "{account}: {e:#}");
             }
         }
+    }
+
+    /// NODE-LANE-0009: a pay that reads, refused for another release's kind: its lane is read first. One of another entry than `pay` has no reading here.
+    #[tokio::test]
+    async fn a_refused_sui_job_ends_by_its_nonce() {
+        let lane = |down| FakeSui {
+            lane_next: Some(1),
+            down,
+            ..Default::default()
+        };
+        let ((url, _f), (dead, _g)) = (fake_sui(lane(false)).await, fake_sui(lane(true)).await);
+        let a = journal_adapter(&url, &tmp_dir("refused"));
+        let down = journal_adapter(&dead, &tmp_dir("refused-down"));
+        let pay = |op: MetaOp| {
+            let mut job = json!({"id": 5, "kind": "signed_op", "op": pay_job().op});
+            job["op"]["payload"] = json!(alloy::hex::encode(op.encode()));
+            job
+        };
+        let base = || MetaOp::decode(&alloy::hex::decode(PAYLOAD).unwrap()).unwrap();
+        let job = |nonce| {
+            let mut job = pay(MetaOp { nonce, ..base() });
+            job["op"]["kind"] = json!("of a later release");
+            job
+        };
+        crate::adapter::tests::ends_by_its_nonce(&a, &down, &job, "unknown op.kind").await;
+        let other = MetaOp {
+            nonce: 0,
+            op: OP_PAY + 1,
+            ..base()
+        };
+        crate::adapter::tests::ends_without_a_reading(&a, &pay(other)).await;
     }
 
     /// Row N4: a lane's field that was answered and holds no number reads no nonce, so it holds nothing. Control: an answer without it.
