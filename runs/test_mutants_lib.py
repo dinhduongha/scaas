@@ -15,6 +15,7 @@ Run: python3 -I runs/test_mutants_lib.py"""
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import re
 import signal
@@ -29,11 +30,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def workflow_steps():
-    """.github/workflows/mutants.yml's task job, one dict a step (name, run, env), read without a YAML library (CI's
+def workflow_steps(name="task", after="summary"):
+    """.github/workflows/mutants.yml's job `name` (the job `after` follows it), one dict a step (name, run, env), read without a YAML library (CI's
     docs job has none): a step starts at `      - `; `run: |` takes the deeper lines after it, `env:` its `KEY: value`"""
     text = (ROOT / ".github" / "workflows" / "mutants.yml").read_text()
-    job = text.split("\n  task:\n", 1)[1].split("\n  summary:\n", 1)[0]
+    job = text.split(f"\n  {name}:\n", 1)[1].split(f"\n  {after}:\n", 1)[0]
     steps = []
     for chunk in job.split("\n      - ")[1:]:
         st, key, lines = {"run": "", "env": {}}, None, chunk.split("\n")
@@ -258,7 +259,7 @@ class Session(unittest.TestCase):
         self.assertEqual((self.tmp / "ran.txt").read_text(), "2\n", "a later mutant ran")
         self.assertEqual(self.record.read_text(), "the previous record\n")
         # only a line that starts with it: a test suite quoting the text (this one, as a mutant's command) is no abort
-        quoted = "echo \"x [mutants] ABORT quoted\"; test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        quoted = "echo \"x [mutants] ABORT quoted\"; test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n' || { echo FAIL: m; false; }"
         with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "", "CAPPED_PASSTHROUGH": ""}):
             rc = self.lib.run("t", [("q", [("n.txt", "1", "2")], quoted)], None, "p")
         self.assertEqual(rc, 0)
@@ -268,7 +269,7 @@ class Session(unittest.TestCase):
         # review CX-4: a control row marked "survives" (a mutation a narrower test is shown not to see) is not scored:
         # its survival passes the run, the other rows are scored as before; the same control killed fails the run
         ok = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
-        killer = "test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n'"
+        killer = "test \"$(cat n.txt)\" = 1 && printf 'ℹ tests 1\\n' || { echo FAIL: m; false; }"
         muts = [("kill", [("n.txt", "1", "2")], killer, ""), ("ctl", [("n.txt", "1", "3")], ok, "", "survives")]
         with mock.patch.dict(os.environ, {"CAPPED_SCOPE": "", "CAPPED_PASSTHROUGH": ""}):
             rc = self.lib.run("t", muts, None, "p")
@@ -601,6 +602,146 @@ class LocalOnly(unittest.TestCase):
         p = self.runner({})
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)  # the edit-less mutant survives
         self.assertIn("m | survived", self.record.read_text())
+
+
+class Verdict(unittest.TestCase):
+    """A kill needs a failed test: a red run that shows none, or that a signal from outside ended, is `not run (...)` and the
+    run exits non-zero (zether-pool L4's lists on a machine short of memory)."""
+
+    setUp, tearDown = NoTestRan.setUp, NoTestRan.tearDown
+
+    def verdict(self, rc, text, *ex, timeout=None):
+        return self.lib.verdict(mock.Mock(returncode=rc, timeout=timeout), text, list(ex))
+
+    def test_table(self):
+        sig, none = "not run (ended by a signal)", "not run (no failed test)"
+        cargo = "test a ... FAILED\ntest result: FAILED. 0 passed; 1 failed\nerror: test failed, to rerun pass `--lib`\n"
+        died = "error: test failed, to rerun pass `--lib`\n\nCaused by:\n  process didn't exit successfully: `t` (signal: %s)\n"
+        for want, rc, text, *ex in (
+            ("killed", 101, cargo),
+            ("killed", 101, cargo + "left: 1", "left: 1"),
+            ("killed elsewhere", 101, cargo, "another text"),
+            ("killed", 1, "[FAIL: x] test_a() (gas: 1)\nSuite result: FAILED. 0 passed; 1 failed\n"),
+            ("killed", 1, "✖ a (1ms)\n"),
+            ("killed", 1, "FAIL: test_a (x.Y)\nAssertionError: 1 != 2\n"),
+            ("killed", 1, "--- FAIL: TestA (0.00s)\n"),
+            ("killed", 1, "00:00 +0 -1: test/a_test.dart: loads [E]\n"),
+            ("killed", 3, "drift: a.json\n", "drift:"),  # a script that names its own failure
+            ("killed", 101, died % "6, SIGABRT: process abort signal"),  # the test's own end: a stack overflow, an abort
+            ("killed", 101, died % "11, SIGSEGV: invalid memory reference"),
+            (sig, 101, died % "9, SIGKILL: kill"),
+            (sig, 101, "error: could not compile `x` (lib)\n  process didn't exit successfully: `rustc` (signal: 9, SIGKILL: kill)"),
+            (sig, 137, cargo),
+            (sig, -15, cargo),
+            (sig, 1, "sh: line 1:  4242 Killed                  forge test\n"),
+            (sig, 1, "Killed\n"),
+            ("not loaded", 101, "error[E0609]: no field `other`\nerror: could not compile `x`\n"),
+            (none, 1, "error: failed to download `x`\n"),
+            (none, 1, "", ""),
+            ("survived", 0, "test result: ok. 1 passed; 0 failed\n"),
+        ):
+            self.assertEqual(self.verdict(rc, text, *ex), want, (rc, text, ex))
+        self.assertEqual(self.verdict(-9, "", timeout=5), "killed (timeout 5 s)", "ARCH-POS-0023: recorded apart")
+
+    def test_a_run_without_a_failed_test_is_no_kill(self):
+        for end, why in (("echo gone; exit 1", "no failed test"), ("echo FAIL: a; kill -9 $$", "ended by a signal")):
+            cmd = f"if [ $(cat n.txt) = 0 ]; then {end}; else echo 'ℹ tests 1'; fi"
+            rc = self.lib.run("t", [("m", [("n.txt", "1", "0")], cmd)], None, "p")
+            rec = self.record.read_text()
+            self.assertEqual(rc, 1, rec)
+            self.assertIn(f"m | not run ({why})", rec)
+            self.assertIn("1 mutants, 0 killed, 0 survived (0 killed elsewhere), 0 not loaded, 1 not run", rec)
+
+    def test_an_unknown_mode_is_refused(self):
+        for argv in (["r", "runn"], ["r", "--run"], ["r", ""]):
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as e:
+                    self.lib.main("t", [("m", [], "true")], "p")
+            self.assertEqual(e.exception.code, 2, argv)
+
+
+class Sweep(unittest.TestCase):
+    """The sweep's cells (`--plan`), and the workflow's own `list` and `summary` steps run by hand on a small runner: every
+    planned mutant has one row in one cell, or the summary is red."""
+
+    TASKS = {"a": [(f"m{i}", f"c{i // 2}") for i in range(7)], "b": [("x", "c"), ("y", "c")]}
+
+    def setUp(self):
+        ListTasks.setUp(self)
+        rows = {t: [(n, [], c) for n, c in ms] for t, ms in self.TASKS.items()}
+        (self.tmp / "runs" / "s-mutants.py").write_text(f"TASKS = {rows!r}\n")
+
+    tearDown = ListTasks.tearDown
+
+    def sh(self, step, **env):
+        out = self.tmp / "gh"
+        out.write_text("")
+        p = subprocess.run(
+            ["bash", "-c", step], cwd=self.tmp, capture_output=True, text=True,
+            env={**os.environ, "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(self.tmp / "sum"), **env},
+        )
+        return p.returncode, out.read_text(), p.stdout + p.stderr
+
+    def cells(self, tasks="all", shards="1", names="", timeout="", ok=True):
+        step = next(st["run"] for st in workflow_steps("list", "task") if "--list-tasks" in st["run"])
+        rc, out, log = self.sh(step, RUNNER="runs/s-mutants.py", SELECTOR="T", TASKS=tasks, SHARDS=shards, NAMES=names, TIMEOUT=timeout)
+        self.assertEqual(rc == 0, ok, log)
+        return json.loads(out.removeprefix("cells=")) if ok else log
+
+    def test_one_cell_a_task_by_default(self):
+        self.assertEqual(self.cells(), [{"task": t, "shard": 1, "names": None} for t in ("a", "b")])
+
+    def test_every_name_in_one_shard_and_a_command_whole(self):
+        for n in ("2", "3", "9"):
+            cells = [c for c in self.cells(shards=n) if c["task"] == "a"]
+            self.assertEqual(sorted(x for c in cells for x in c["names"]), sorted(x for x, _ in self.TASKS["a"]))
+            self.assertEqual(len(cells), min(int(n), 4), "no empty cell")
+            of = dict(self.TASKS["a"])
+            cmds = [{of[x] for x in c["names"]} for c in cells]
+            self.assertEqual(sum(map(len, cmds)), len(set().union(*cmds)), "a command in two cells")
+
+    def test_names_cut_one_task(self):
+        self.assertEqual(self.cells("a", names="m1, m6"), [{"task": "a", "shard": 1, "names": ["m1", "m6"]}])
+        self.cells("a", names="m1 nope", ok=False)
+        self.cells("all", names="m1", ok=False)
+        self.cells("a", shards="0", ok=False)
+        self.cells("a", names="$(id)", ok=False)
+        self.cells("a", timeout="1h", ok=False)
+
+    def summary(self, cells, results):
+        shutil.rmtree(self.tmp / "out", ignore_errors=True)
+        for (t, i), (rc, rows) in results.items():
+            d = self.tmp / "out" / f"mutants-task-{t}-{i}"
+            d.mkdir(parents=True)
+            (d / "result.json").write_text(json.dumps({"task": t, "rc": rc, "local_only": None, "records": ["r.txt"]}))
+            k = sum(o.startswith("killed") for _, o in rows)
+            (d / "r.txt").write_text(
+                "# t mutants at commit 1 (name | outcome | test)\nold | survived | c\n1 mutants, 0 killed, 1 survived (x\n"
+                "# t mutants at commit 2 (name | outcome | test)\n" + "".join(f"{n} | {o} | c\n" for n, o in rows)
+                + f"{len(rows)} mutants, {k} killed, {len(rows) - k} survived (0 killed elsewhere), 0 not loaded\n"
+            )
+        step = next(st["run"] for st in workflow_steps("summary", "end of file") if "CELLS" in st["run"])
+        rc, _, log = self.sh(step, CELLS=json.dumps(cells), RUNNER="r", RUN_URL="u")
+        return rc, log
+
+    def test_summary_adds_the_shards_up(self):
+        cells = self.cells("a", shards="2")
+        good = {("a", c["shard"]): (0, [(n, "killed") for n in c["names"]]) for c in cells}
+        rc, log = self.summary(cells, good)
+        self.assertEqual(rc, 0, log)
+        self.assertIn("1 | a | 7 | 0 | 0\n", log)
+        lost = {**good, ("a", 2): (0, good["a", 2][1][1:])}
+        rc, log = self.summary(cells, lost)
+        self.assertEqual(rc, 1, "a planned mutant without a row")
+        self.assertIn(f"(no row: {good['a', 2][1][0][0]})", log)
+        twice = {**good, ("a", 2): (0, good["a", 2][1] + good["a", 1][1][:1])}
+        self.assertEqual(self.summary(cells, twice)[0], 1, "a mutant of another cell")
+        self.assertEqual(self.summary(cells, {("a", 1): good["a", 1]})[0], 1, "a cell without a result")
+        rc, log = self.summary(cells, {**good, ("a", 1): (1, [(n, "survived") for n, _ in good["a", 1][1]])})
+        self.assertEqual(rc, 1)
+        self.assertIn("(failed cells: 1)", log)
+        late = {**good, ("a", 1): (0, [(n, "killed (timeout 9 s)") for n, _ in good["a", 1][1]])}
+        self.assertIn("(ended by the deadline alone: ", self.summary(cells, late)[1])
 
 
 class LanesControls(unittest.TestCase):

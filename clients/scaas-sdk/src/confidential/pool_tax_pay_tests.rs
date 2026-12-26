@@ -2144,13 +2144,8 @@ async fn taxpay_failed_transaction_stays_in_flight() {
         payer: from.to_string(),
     };
     let id = op.submit_linked(p.clone(), q, link).await.unwrap();
-    for _ in 0..200 {
-        if state::row(s.sdk(), &id).await.unwrap().state == "sent" {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
-    let tx = state::row(s.sdk(), &id).await.unwrap().tx_id.unwrap();
+    let sent = state::when(s.sdk(), &id, |r| r.state == "sent").await;
+    let tx = sent.tx_id.unwrap();
     s.c().lock().unwrap().receipts.insert(tx, false);
     let failed = crate::events::InFlight::TxFinalFailed;
     assert_eq!(s.t.d.state(&id).await, OpState::InFlight { detail: failed });
@@ -2177,12 +2172,7 @@ async fn taxpay_refused_self_relay_is_built_again() {
     let needs = |n| std::mem::replace(&mut s.c().lock().unwrap().gas, n);
     let own = needs(q.gas_limit * 2);
     let id = op.submit_linked(p, q.clone(), link).await.unwrap();
-    for _ in 0..200 {
-        if state::row(s.sdk(), &id).await.unwrap().detail == "SimRefused" {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    }
+    state::when(s.sdk(), &id, |r| r.detail == "SimRefused").await;
     needs(own);
     assert_eq!(code(s.both(&r).await), "Ok", "refused before it was sent");
     op.resend(id, q).await.unwrap();

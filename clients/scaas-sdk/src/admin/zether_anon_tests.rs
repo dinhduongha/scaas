@@ -340,12 +340,7 @@ async fn asp_root_is_the_named_tokens() {
         let q = s.op().quote(p.clone(), SubmitPath::Gateway).await.unwrap();
         assert_eq!(q.gateways, [i as u32]);
         let op = s.op().submit(p.clone(), q).await.unwrap();
-        for _ in 0..100 {
-            if crate::op::state::row(&s, &op).await.unwrap().state == "sent" {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+        crate::op::state::when(&s, &op, |r| r.state == "sent").await;
         let posts = |g: &fake_chain::Fake| g.lock().unwrap().bodies.len();
         assert_eq!((posts(&d.g), posts(&g2)), (1, i), "its own gateway alone");
         ids.push((p.id(), op));

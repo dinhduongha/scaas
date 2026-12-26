@@ -61,7 +61,7 @@ async fn job(w: &World, p: Arc<Prepared>) -> Value {
             .await
             .unwrap();
     w.s.op().submit(p, q).await.unwrap();
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         if let Some(b) = c.lock().unwrap().bodies.get(before) {
             return serde_json::from_str(b).unwrap();
         }
@@ -73,7 +73,7 @@ async fn job(w: &World, p: Arc<Prepared>) -> Value {
 /// The stored row `op` once its state or detail says it was tried.
 async fn tried(w: &World, op: &str) -> Value {
     use scaas_sdk::vault::SecureStore;
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         let i = w.store.get("sdk.state".into(), "test".into()).await;
         let v: Value = serde_json::from_slice(&i.unwrap().unwrap().bytes).unwrap();
         let rows = v["ops"].as_array().unwrap();

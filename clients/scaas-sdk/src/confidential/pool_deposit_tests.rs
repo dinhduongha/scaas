@@ -172,12 +172,7 @@ impl D {
         let op = self.r.s.op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
         let id = op.submit(p.clone(), q).await.unwrap();
-        for _ in 0..100 {
-            if crate::op::state::row(&self.r.s, &id).await.unwrap().state == "sent" {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+        crate::op::state::when(&self.r.s, &id, |r| r.state == "sent").await;
         id
     }
 

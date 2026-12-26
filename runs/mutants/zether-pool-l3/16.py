@@ -262,8 +262,8 @@ TASKS["16"] += [
         [
             (
                 _DP,
-                "        DepositSigner::Ua(_) | DepositSigner::Native { .. } => return Err(Error::Argument),",
-                "        DepositSigner::Ua(_) | DepositSigner::Native { .. } => {}",
+                "DepositSigner::Zether(_) | DepositSigner::Native { .. } => {\n            return Err(Error::Argument)\n        }",
+                "DepositSigner::Zether(_) | DepositSigner::Native { .. } => {}",
             )
         ],
         _dep("msig_slots_sign_over_the_attestation"),
@@ -311,8 +311,8 @@ TASKS["16"] += [
             (
                 _DH,
                 # (T20 1/n, 345736ebd: the draws from `rng`; the product path is the one followed by `outgoing`)
-                "        let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
-                "        let signature = sign_proved(zkey, &p.digest, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
+                "        let signature = sign_zether(zkey, &p.typed.digest()?, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
+                "        let signature = sign_zether(zkey, &p.digest, rng)?;\n        Ok(finished(p, lbl, leaf, signature, outgoing))",
             )
         ],
         _hid("signed_after_proving"),

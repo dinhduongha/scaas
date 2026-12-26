@@ -20,7 +20,7 @@ TASKS["4"] = [
     ),
     (
         "submit-leaves-earlier-pending",
-        [(_S, "state::put_new(&sdk, &row, beside).await {", "state::put(&sdk, &row).await {")],
+        [(_S, "state::put_new(&sdk, &row, beside, paying).await {", "state::put(&sdk, &row).await {")],
         sdk_test(_PQZ + "submit_removes_the_pending_row_of_its_lane_and_nonce"),
         "A removed",
     ),

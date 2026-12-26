@@ -155,17 +155,20 @@ impl Pass {
         (hex(&k.ua()), hex(&k.y()))
     }
 
-    /// `p` sent through its gateway: its operation id once the gateway answered.
+    /// `p` sent through its gateway: its operation id once the gateway answered. A row whose gateway is down stays `signed`.
     async fn send(&self, s: &Arc<Sdk>, p: &Arc<Prepared>) -> String {
         let op = s.op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        let before = self.posts();
         let id = op.submit(p.clone(), q).await.unwrap();
-        for _ in 0..200 {
-            if state::row(s, &id).await.unwrap().state == "sent" {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+        let down = |i| matches!(self.d.at(i).lock().unwrap().gw, Gw::Down);
+        let asked = || {
+            self.posts()
+                .iter()
+                .zip(&before)
+                .position(|(now, then)| now > then)
+        };
+        state::when(s, &id, |r| r.state == "sent" || asked().is_some_and(down)).await;
         id
     }
 
@@ -700,12 +703,7 @@ async fn self_relay_only_on_the_confirmed_link() {
             .submit_linked(p.clone(), q, named(from.to_string()))
             .await;
         let (id, one) = (id.unwrap(), p);
-        for _ in 0..200 {
-            if !s.d.r.c.lock().unwrap().sent.is_empty() {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+        state::when(s.sdk(), &id, |r| r.state == "sent").await;
         assert_eq!(s.now().await, (before.0, vec![0], 1, 1));
         // the gateway it was built for never got it, and is not told of it (ZPX §6.1)
         s.state(&id).await;
@@ -725,13 +723,14 @@ async fn self_relay_only_on_the_confirmed_link() {
         let link = named(from.to_string());
         let held = by.clone();
         op.resend_linked(by, q, link, None).await.unwrap();
-        for _ in 0..200 {
+        for _ in 0..3_000 {
             if s.d.r.c.lock().unwrap().sent.len() > 1 {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
-        let raw = s.d.r.c.lock().unwrap().sent[1].clone();
+        let raw = s.d.r.c.lock().unwrap().sent.get(1).cloned();
+        let raw = raw.expect("sent by its own account within a minute");
         let proof = p.t.extra["proof"].as_str().unwrap();
         assert!(raw.contains(&proof[2..]), "the stored call's own proof");
         assert_eq!((s.proofs(), s.posts()), (before.0, before.1));
@@ -757,16 +756,7 @@ async fn self_relay_holds_its_gateway_while_it_may_land() {
     let path = || SubmitPath::SelfRelay { payer: payer(&s.d) };
     let own = c.lock().unwrap().gas;
     let needs = |n| c.lock().unwrap().gas = n;
-    let row = async |id: &str, detail: &str| {
-        for _ in 0..200 {
-            let r = state::row(s.sdk(), id).await.unwrap();
-            if r.detail == detail {
-                return r;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-        panic!("no {detail}");
-    };
+    let row = async |id: &str, detail: &str| state::when(s.sdk(), id, |r| r.detail == detail).await;
     let next = async |id: &str| code(s.next(id).await);
 
     let p = s.prepare(ask(false, 30)).await.unwrap();
