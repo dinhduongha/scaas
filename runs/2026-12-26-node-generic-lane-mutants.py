@@ -423,6 +423,20 @@ MUTANTS = [
         LANE + "a_new_job_that_loses_its_slot_is_sent_again_once",
     ),
     m(
+        "used-slot-receipt-not-asked-again",
+        "adapter.rs",
+        "    moved && matches!(adapter.tx_status(f.tx_id).await, Ok(TxStatus::Unknown))",
+        "    moved",
+        LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
+    ),
+    m(
+        "second-build-refused-as-used-is-dead",
+        "adapter.rs",
+        "            Ok(Some(true)) => Verdict::Consumed(None),\n            Ok(_) if self.unread_refusal",
+        "            Ok(Some(true)) if false => Verdict::Consumed(None),\n            Ok(_) if self.unread_refusal",
+        LANE + "a_slot_used_by_the_jobs_own_transaction_is_never_dead",
+    ),
+    m(
         "near-validity-period-assumed",
         "adapters/near.rs",
         'let limit = limit.ok_or_else(|| anyhow!("no transaction_validity_period"))?;',

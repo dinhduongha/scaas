@@ -2365,10 +2365,22 @@ pub(crate) mod tests {
         state: Mutex<(u64, Vec<String>, Vec<String>)>,
         /// `0x01` lands as the first one is sent here, which is then taken and dropped, or refused at once
         old_lands: Option<bool>,
+        /// a transaction sent here shows no receipt until its landed slot was read this many times
+        receipt_after: u32,
+        slot_reads: std::sync::atomic::AtomicU32,
+        /// job 6's `op_consumed` reads; the first comes from a state before its transaction
+        op_reads: std::sync::atomic::AtomicU32,
         /// `0x01`'s statuses while it has not landed, then `Unknown`
         statuses: Mutex<std::collections::VecDeque<TxStatus>>,
         /// `unread_clock`'s answers (`None`: unread), the last repeated
         clock: Mutex<std::collections::VecDeque<Option<(u64, u64)>>>,
+    }
+
+    impl Slots {
+        fn ours_landed(&self) -> bool {
+            let c = self.state.lock().unwrap();
+            c.1.iter().any(|t| t != "0x01")
+        }
     }
 
     fn slots(family: Family, sequence: u64, clock: &[Option<(u64, u64)>]) -> Slots {
@@ -2376,6 +2388,9 @@ pub(crate) mod tests {
             family,
             state: Mutex::new((sequence, vec![], vec![])),
             old_lands: None,
+            receipt_after: 0,
+            slot_reads: Default::default(),
+            op_reads: Default::default(),
             statuses: Default::default(),
             clock: Mutex::new(clock.iter().copied().collect()),
         }
@@ -2405,6 +2420,9 @@ pub(crate) mod tests {
             })
         }
         async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
+            if self.ours_landed() {
+                return Err(SimError::Revert("lane nonce already used".into()));
+            }
             Ok(Built {
                 job_id: job.id,
                 body: vec![],
@@ -2438,7 +2456,9 @@ pub(crate) mod tests {
             Ok(())
         }
         async fn tx_status(&self, tx: &str) -> Result<TxStatus> {
-            if self.state.lock().unwrap().1.iter().any(|t| t == tx) {
+            let shown = tx == "0x01"
+                || self.slot_reads.load(std::sync::atomic::Ordering::SeqCst) >= self.receipt_after;
+            if shown && self.state.lock().unwrap().1.iter().any(|t| t == tx) {
                 return Ok(TxStatus::Mined {
                     height: 1,
                     tx_hash: None,
@@ -2451,10 +2471,20 @@ pub(crate) mod tests {
             Ok(next.unwrap_or(TxStatus::Unknown))
         }
         async fn sequence(&self, _: usize) -> Result<u64> {
+            if self.ours_landed() {
+                self.slot_reads
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
             Ok(self.state.lock().unwrap().0)
         }
         async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-            Ok((job.id != 5).then_some(false))
+            if job.id == 5 {
+                return Ok(None);
+            }
+            let asked = self
+                .op_reads
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Some(asked > 0 && self.ours_landed()))
         }
         async fn unread_clock(&self) -> Result<(u64, u64)> {
             let mut q = self.clock.lock().unwrap();
@@ -2616,6 +2646,37 @@ pub(crate) mod tests {
         assert_eq!(states, ["consumed"], "{why}");
         assert!(why.starts_with("unknown") && why.contains(LOST), "{why}");
         assert_eq!(a.state.lock().unwrap().2, ["0x17"]);
+    }
+
+    /// The slot was used by the job's own transaction, its receipt late. The receipt is asked again after each read that finds the
+    /// slot used, before the job is put back: shown then, `mined`. Never shown, and the subject's nonce first read in an older state:
+    /// put back, and its second build, refused as already used, ends `consumed`. Never `dead`, and sent once.
+    #[tokio::test]
+    async fn a_slot_used_by_the_jobs_own_transaction_is_never_dead() {
+        for (receipt_after, want) in [
+            (2, vec!["signed", "mined"]),
+            (u32::MAX, vec!["signed", "queued", "consumed"]),
+        ] {
+            let mut a = slots(Family::Cosmos, 7, &[None]);
+            a.receipt_after = receipt_after;
+            let mut job = timed_job(now() + 600);
+            job["id"] = serde_json::json!(6);
+            let (pull, o) = slots_pull(vec![job.clone()]).await;
+            let inflight = InflightSet::default();
+            let steps = async {
+                let step = step_once(&a, &pull, 0, "n#0", None, &inflight).await;
+                if matches!(step.unwrap(), Step::Retry(_)) {
+                    o.lock().unwrap().jobs.push(job);
+                    let step = step_once(&a, &pull, 0, "n#0", None, &inflight).await;
+                    assert!(matches!(step.unwrap(), Step::Done));
+                }
+            };
+            let ended = tokio::time::timeout(Duration::from_secs(10), steps).await;
+            let (states, why) = reported(&o, 6);
+            assert!(ended.is_ok(), "{receipt_after}: {states:?}");
+            assert_eq!(states, want, "{receipt_after}: {why}");
+            assert_eq!(a.state.lock().unwrap().2, ["0x17"], "{receipt_after}");
+        }
     }
 
     /// The old transaction lands first: the new job, refused at once or taken and dropped, goes back to the queue and is sent again
