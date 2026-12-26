@@ -1611,6 +1611,26 @@ async fn taxpay_reverted_row_binds() {
     }
 }
 
+/// ZPX §6.2 over ZTX-0005: a revert that says no reason makes no read about the seller; the control is a refusal by name.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_bare_revert_reads_nothing() {
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    let r = s.ask("a", s.note(V).await);
+    let op = s.t.d.send(&s.both(&r).await.unwrap()).await;
+    let mut row = state::row(s.sdk(), &op).await.unwrap();
+    row.state = "reverted".into();
+    row.landed = Some((1, hex(&[1; 32])));
+    state::force(s.sdk(), &row).await.unwrap();
+    s.c().lock().unwrap().requests.clear();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.about_seller(), 0, "a bare revert");
+    row.refusal = Some("TaxTermsMismatch()".into());
+    state::force(s.sdk(), &row).await.unwrap();
+    s.review(&r).await.unwrap();
+    assert_eq!(s.reads(), 1, "a refusal by name");
+}
+
 /// ZTX §6.5: the seller's tax account of this seed's last payment to it is known on either route from either.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_last_account_of_either_route() {

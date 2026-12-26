@@ -468,9 +468,8 @@ async fn before_proof(
             }
             let since = k.salts.get(k.answered..).unwrap_or_default();
             let refused = rows.iter().any(|row| {
-                // a payment the chain reverted says no reason here: it is read again, and one with nothing changed goes on
                 row.entry == ENTRY
-                    && (row.state == "reverted" || changed(row))
+                    && changed(row)
                     && row
                         .message
                         .get("args")

@@ -945,19 +945,15 @@ impl Record {
         }
     }
 
-    /// The first refusal no whole read has answered for, of a row that names a changed value of the record; `Some(None)`: a
-    /// transaction that reverted without a reason here.
-    pub(crate) fn refused(&self, rows: &[state::Row]) -> Option<Option<String>> {
+    /// The first refusal no whole read has answered for, of a row that names a changed value of the record. A revert that says no
+    /// reason here is none: a changed value is named by the next simulation (ZTX-0005).
+    pub(crate) fn refused(&self, rows: &[state::Row]) -> Option<String> {
         self.rows(rows)
             .into_iter()
             .filter(|(i, _)| *i >= self.answered)
             .find_map(|(i, r)| {
                 let b = self.built.get(i)?;
-                match r.refusal.as_deref() {
-                    Some(why) if changed(why, r, b) => Some(Some(why.to_owned())),
-                    _ if r.state == "reverted" => Some(None),
-                    _ => None,
-                }
+                r.refusal.clone().filter(|why| changed(why, r, b))
             })
     }
 }
@@ -1019,7 +1015,7 @@ pub(crate) async fn refresh(
         let same = r.read.changes(&now).is_empty() && r.read.occupancy() == now.occupancy();
         r.answered = r.built.len();
         r.stands = match same && live {
-            true => refused.flatten().or(r.stands),
+            true => refused.or(r.stands),
             false => None,
         };
         replace(&mut r, now);

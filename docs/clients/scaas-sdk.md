@@ -504,9 +504,10 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   review whose record is lost carries `warning.record`. One that follows a refusal with nothing changed, or that no gateway can take
   now, carries `warning.live`: the operations that may still land and until when. Values so refused are not built while one may land
   (`LaneCommitted`), nor after it before the next review reads them anew (`TaxRefusalStands`). A refusal a gateway or a relayer
-  reports decides nothing by itself, and neither does a reverted transaction. A prepare writes nothing: of two prepared, the `submit`
-  of the second is `PreparedStale`. A row goes only once the chain decided it, and leaves its name and how it ended; until then a
-  decided one is kept without its proof, ciphertexts and calldata.
+  reports decides nothing by itself, and neither does a reverted transaction, which gives no reason and so asks for no new read.
+  A prepare writes nothing: of two prepared, the `submit` of the second is `PreparedStale`. A row goes only once the chain
+  decided it, and leaves its name and how it ended; until then a decided one is kept without its proof, ciphertexts and
+  calldata.
   `RollOverNeeded`: the received, not rolled-over amount covers what the balance does not.
 - **Another store.** The rows are this store's. A seed imported by its words and a profile imported from a file say so
   (`other_store_payments`, in the answer of `import_words` and in `ImportReview::warnings`), and the app tells the user: what another

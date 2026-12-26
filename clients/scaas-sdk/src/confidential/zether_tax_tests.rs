@@ -2341,6 +2341,22 @@ async fn taxpay_reverted_row_binds() {
     }
 }
 
+/// ZTX-0005's refresh rule names its cases, and a revert that says no reason is none: the review after it asks nothing about the
+/// seller. The control: a refusal by a name the rule lists makes the one new read.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_bare_revert_reads_nothing() {
+    let t = T::one().await;
+    let r = t.pay("a");
+    let op = t.submit(t.both(&r).await.unwrap()).await;
+    t.ended_long_ago(&op, "reverted").await;
+    t.forget();
+    t.review(&r).await.unwrap();
+    assert_eq!((t.about(SELLER), t.about(TAX)), (0, 0), "a bare revert");
+    t.refused(&op, "TaxTermsMismatch()").await;
+    t.review(&r).await.unwrap();
+    assert_eq!(t.asked::<confTaxClassesCall>(), 1, "a refusal by name");
+}
+
 /// OPL-0010, 7: what an import brings of a payment, its rows and its stubs without a record: one that landed is made, one that may
 /// still land is waited for until the person has it followed and the chain is read, an expiry beside it notwithstanding.
 #[tokio::test(flavor = "multi_thread")]
