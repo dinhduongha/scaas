@@ -1,0 +1,4 @@
+# seal mutants at commit 4d88d6e08 (name | outcome | test)
+tag-prefix-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test store_seal -- --exact pqz_payment_tag_known_to_its_key_alone
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933529004, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

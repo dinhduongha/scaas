@@ -42,3 +42,7 @@ rec-group-box-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo 
 rec-group-creator-memo-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 rec-box-roots-capped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
 42 mutants, 42 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 22 mutants at commit 4d88d6e08 (name | outcome | test)
+rec-credit-not-a-spend | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51933509237, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

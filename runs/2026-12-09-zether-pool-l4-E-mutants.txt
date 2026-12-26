@@ -1,0 +1,4 @@
+# E mutants at commit 622e8ab3f (name | outcome | test)
+kept-line-prints-its-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_notes::tests::a_kept_line_prints_no_nullifier
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51924650812, 1 cell; the log of every kill read: a failed test, no signal, no deadline.

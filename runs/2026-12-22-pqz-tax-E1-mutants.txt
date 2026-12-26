@@ -5,3 +5,11 @@ silent-rebuild-after-a-refusal | killed | CARGO_INCREMENTAL=0 ../../scripts/capp
 one-payments-record-serves-another | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read -- --exact tax_read_once_per_payment
 opening-token-built | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_offchain_token_refused
 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# E1 mutants at commit 622e8ab3f (name | outcome | test)
+one-discovered-node-serves | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read -- --exact tax_key_reads_discovered_node
+built-before-the-confirmation | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_rebuild_after_change_fresh_salt
+silent-rebuild-after-a-refusal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_rebuild_after_change_fresh_salt
+one-payments-record-serves-another | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax_read -- --exact tax_read_once_per_payment
+opening-token-built | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_offchain_token_refused
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# CI run 51927909314, 2 cells; the log of every kill read: a failed test, no signal, no deadline.
