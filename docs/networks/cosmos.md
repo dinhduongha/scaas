@@ -279,7 +279,8 @@ longer in the message enum; settle/cancel tests unchanged.
 than `params.resubmit_after_blocks` (default 5) while the send succeeded ⇒ resend the identical bytes (code 19 makes
 it idempotent); never new bytes, never a new sequence. SPECIFIED (as built `follow` resends only when the send
 failed, `adapter.rs:313`, so a transaction CometBFT evicted on recheck leaves the lane waiting until
-`valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`.
+`valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`. The rule is
+every family's ([submit-lanes.md](../node/submit-lanes.md#resend-unseen); SPECIFIED, a later branch).
 
 <a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
 nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own

@@ -333,10 +333,11 @@ the coin's version moved or it is deleted; the lane goes on with another coin, a
 names the reserved one. **With an epoch expiration there is a third way out** (controller call 2026-12-26; owner:
 no, the owner may override; SPECIFIED: the code is on branch `node-sui-epoch`, not compiled). A transaction past
 the epoch it was signed for never lands, so its coin never moves, and 16 such entries would stop the lane
-(`LANE_JOURNAL_FULL`). An entry leaves the journal when all three hold, in this order: the epoch the transaction
-was signed for has ended, by one endpoint's answer; that endpoint, asked after it, does not find the
-transaction; and the coin's version, read after both, has not moved. Its job, where it is still in flight, then
-goes back to `queued`, at a restart too. An entry of an earlier build names no epoch and stays reserved as above.
+(`LANE_JOURNAL_FULL`). An unseen transaction has ended when the first endpoint alone answers, in this order: a
+checkpoint of a later epoch than the one it names; the transaction not found; its gas coin at the version it was
+signed on. The entry then leaves the journal and its job, where it is still in flight, goes back to `queued`, at
+a restart too. A moved or deleted coin ends the entry as before, its job as one not seen. An entry of an earlier
+build names no epoch and stays reserved as above.
 
 SPECIFIED. Why: as built the journal is a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
