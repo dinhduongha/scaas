@@ -24,6 +24,7 @@
 //! read, nothing returned. UNAUDITED.
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
+use super::pool_gas::PoolFacts;
 use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
@@ -1128,6 +1129,20 @@ pub(crate) struct Terms {
     pub deposit_count: u64,
     pub spend_count: u64,
     pub pool_nonce: u64,
+}
+
+impl Terms {
+    /// What an entry's gas row depends on.
+    pub(crate) fn facts(&self) -> PoolFacts {
+        PoolFacts {
+            association: self.association,
+            creator: self.creator,
+            proof_system: self.proof_system,
+            compact: self.compact,
+            next_index: self.next_index,
+            deposit_count: self.deposit_count,
+        }
+    }
 }
 
 /// What a withdraw's proof takes of the token's auditor (ZAP-0040, ZAP-0065), as the head has it: the contract checks both

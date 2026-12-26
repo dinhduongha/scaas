@@ -2966,3 +2966,124 @@ async fn zether_payment_rebuilt_on_its_nonce_only() {
         assert!(log(&c).is_empty(), "no request");
     }
 }
+
+/// CLI-SDK-0042: a Zether multi transfer to one recipient and one decoy whose row is above the chain's regular cap or its block gas
+/// limit is refused in `prepare`, with gateways and without, for an amount the holder has (3 of 5) and one it has not (6): the
+/// facade, which says `Argument` of the second, was not asked. At the limit itself the proof is made, and its built bytes are the
+/// self-relay quote's to refuse. Without the row nothing is refused before the quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_multi_above_a_cap_refused_before_the_proof() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    // two legs, no byte counted, the margin
+    const GAS: u64 = (100_000 + 2 * 1_000_000 + 21_000) * 3 / 2;
+    const REG: u64 = (50_000 + 2 * 400_000 + 21_000) * 3 / 2;
+    let (s, seed, c, k, k2, mut base) = pairs_on(&[0x0141], MemoryStore::new()).await;
+    let k3 = s.confidential().zether_key(seed, 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    list(&c, &[&k, &k2, &k3]);
+    base.tx_gas_cap = None;
+    let rows: Vec<_> = (base.gas.base.iter())
+        .filter(|b| b.entry == "mtxUnshield")
+        .map(|b| scaas_sdk::GasBase {
+            entry: "mtxConfidentialTransfer".into(),
+            regular: Some(50_000),
+            per_item: Some(scaas_sdk::GasPerItem {
+                item: "legs".into(),
+                gas: 1_000_000,
+                regular: Some(400_000),
+                measured_max: None,
+            }),
+            ..b.clone()
+        })
+        .collect();
+    let block = |n| c.lock().unwrap().block_gas_limit = n;
+    // one case: the code, the chain's requests as a multiset (the draw orders the legs), what was kept
+    let case = |p: ChainProfile, amount: &'static str| {
+        let (c, to) = (c.clone(), k2.ua.clone());
+        async move {
+            let store = MemoryStore::new();
+            let (s, seed) = sdk_on(p, store.clone()).await;
+            let cf = s.confidential();
+            // the pool's first contact (its chain pin) is a session's, not an operation's
+            let _ = cf.zether_balance(req(&seed)).await;
+            c.lock().unwrap().requests.clear();
+            let r = cf
+                .prepare_zether_transfer_multi(ZetherTransferMulti {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    recipients: vec![ZetherLeg {
+                        to_ua: to,
+                        amount: amount.into(),
+                    }],
+                    decoys: 1,
+                    decoy_fee: "0".into(),
+                    ua_signer_gas: 0,
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                    auditor: None,
+                    auditor_of: None,
+                    auditor_check: 0,
+                    rebuilds: None,
+                })
+                .await;
+            let mut t: Vec<String> = log(&c).iter().map(|r| r.to_string()).collect();
+            t.sort();
+            let payer = scaas_sdk::op::KeyRef::Native {
+                seed,
+                network: "evm".into(),
+                index: 0,
+            };
+            let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+            let quote = match &r {
+                Ok(p) => Some(s.op().quote(p.clone(), path).await),
+                Err(_) => None,
+            };
+            let kept = {
+                use scaas_sdk::vault::SecureStore;
+                store.get("sdk.state".into(), "test".into()).await.unwrap()
+            };
+            (code(r), t, quote, kept.is_some())
+        }
+    };
+    for gateways in [true, false] {
+        let mut p = base.clone();
+        p.gas.base.extend(rows.clone());
+        if !gateways {
+            p.gateways.clear();
+        }
+        let capped = |n| ChainProfile {
+            tx_gas_cap: Some(n),
+            ..p.clone()
+        };
+        block(200_000_000);
+        for amount in ["3", "6"] {
+            let (e, _, _, kept) = case(capped(REG - 1), amount).await;
+            assert_eq!((e, kept), ("GasAboveTxCap", false), "regular, {amount}");
+        }
+        assert_eq!(case(capped(REG), "3").await.0, "Ok", "at the regular cap");
+        block(GAS - 1);
+        let (few, many) = (case(p.clone(), "3").await, case(p.clone(), "6").await);
+        assert_eq!((few.0, few.3), ("GasAboveTxCap", false), "block");
+        assert_eq!((many.0, many.3), ("GasAboveTxCap", false), "block");
+        block(GAS);
+        let made = case(p.clone(), "3").await;
+        assert_eq!(made.0, "Ok", "at the block's limit");
+        assert!(few.1 == made.1 && many.1 == made.1, "the same requests");
+        assert_eq!(code(made.2.unwrap()), "GasAboveTxCap", "its built bytes");
+        assert_eq!(case(p.clone(), "6").await.0, "Argument", "control");
+        block(200_000_000);
+        let q = case(p.clone(), "3").await.2.unwrap().unwrap();
+        assert!(q.gas_limit > GAS && q.regular_gas > REG, "{q:?}");
+    }
+    let none = ChainProfile {
+        tx_gas_cap: Some(1),
+        ..base.clone()
+    };
+    let (e, _, q, _) = case(none, "3").await;
+    assert_eq!((e, code(q.unwrap())), ("Ok", "GasUnquoted"), "no row");
+}

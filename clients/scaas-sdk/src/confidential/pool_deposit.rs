@@ -11,7 +11,7 @@
 //! What a payment to another owner needs later, the outgoing opening and the paid request by the label, is sealed into the
 //! store at `submit`, before anything leaves ([`keep`]): a preview never sent keeps nothing (BCF-0005). A group UA's and an `msig`'s deposit wait for the custody calls: `Argument`. UNAUDITED.
 use super::pool::{json_bytes, spend, Door as _};
-use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_gas::PoolEntry;
 use super::pool_notes::{keep_paid, Paid};
 use super::pool_read::{terms, Terms};
 use super::pool_receive::{published, request_check};
@@ -548,14 +548,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         true => PoolEntry::DepositHidden { delivery },
         false => PoolEntry::DepositPublic { delivery },
     };
-    let variants = entry.variants(&PoolFacts {
-        association: b.terms.association,
-        creator: b.terms.creator,
-        proof_system: b.terms.proof_system,
-        compact: b.terms.compact,
-        next_index: b.terms.next_index,
-        deposit_count: b.terms.deposit_count,
-    })?;
+    let variants = entry.variants(&b.terms.facts())?;
     let row = PoolRow {
         paid,
         ends: Ends::Deposit {
@@ -671,6 +664,11 @@ async fn deposit_hidden(
         .with_quote(sdk, &r.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---
+    // CLI-SDK-0042: an entry no block takes is refused before the decryption and the proof
+    let delivery = request.is_some() || r.dummy;
+    let variants = PoolEntry::DepositHidden { delivery }.variants(&t.facts())?;
+    let op = ("ZetherPoolDepositHidden", "zether");
+    reads.fits(sdk, &r.chain, op, &signer, &Value::Null, &variants)?;
     let audited = auditor_on(words.auditor_mode, words.y_aud.as_deref(), r.auditor)?;
     let account = words.words;
     let (pool, sink) = (

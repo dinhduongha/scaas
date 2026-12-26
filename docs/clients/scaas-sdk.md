@@ -260,7 +260,7 @@ BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_
 (`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
 gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
 `GasAboveTxCap`; nothing else is held to the per-transaction cap (a `prepare` that proves holds its gas row to both
-before the proof, SPECIFIED: [CLI-SDK-0042](#CLI-SDK-0042)). By default the total cap is the block gas limit as the
+before the proof: [CLI-SDK-0042](#CLI-SDK-0042)). By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -792,7 +792,14 @@ exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
 
 <a id="CLI-SDK-0042"></a>**CLI-SDK-0042** — **A `prepare` that proves refuses an operation above a gas cap before the
 decryption and the proof, from the gas row of its shape** (controller call 2026-12-27; owner: no, the owner may
-override; **SPECIFIED**, no code; [its entry](../decisions/CLI-SDK-0042.md) has the tests).
+override; **BUILT**, UNAUDITED: `src/op/prepared.rs` `Reads::fits`, `tests/confidential_pqz.rs`
+`pqz_multi_above_a_cap_refused_before_the_proof` and `pqz_multi_without_a_row_goes_on_to_its_quote`,
+`tests/confidential.rs` `zether_multi_above_a_cap_refused_before_the_proof`, `src/confidential/pool_withdraw_tests.rs`
+`entry_above_the_block_refused_before_the_scan`; [its entry](../decisions/CLI-SDK-0042.md) says what each holds).
+Built for the PQZ debits, the Zether debits, the Zether pool's hidden deposit, its two withdraws and its ragequit. A pool
+entry that scans is held to the caps before the scan opens anything; whether a ragequit's deposit was public or hidden is not
+known then, so it is refused only where both of its rows are above a cap. The owner's proof handed to another depositor
+(`zether_anon_ragequit_prove`) prepares no operation and is not held.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does

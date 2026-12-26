@@ -106,6 +106,9 @@ impl R {
 
     /// The same over the pool history `name` at `at`, with the gateways at `gateways`.
     pub async fn over(name: &str, at: &str, gateways: Vec<String>) -> R {
+        // a `vectors` build makes no key handle before the test marker is taken
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let h = history(name);
         let (c, token) = pool_fake(h, at, None).await;
         let other = fake();

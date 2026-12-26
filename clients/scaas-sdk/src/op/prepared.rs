@@ -530,6 +530,15 @@ pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
     }
 }
 
+/// The entry of the struct `name` on a contract of domain kind `kind`.
+fn entry_named(name: &str, kind: &str) -> Option<&'static str> {
+    unsigned_entry_of(name).or_else(|| {
+        let mut rows = entry_rows().into_iter();
+        rows.find(|r| r.name == name && r.kinds.contains(&kind))
+            .map(|r| r.entry)
+    })
+}
+
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
 const CANCELLED: &str = "OrderCancelled(bytes32,address)";
 const FILLED_UA: &str = "UATradeFilled(bytes32,bytes32,uint256,uint256,uint256)";
@@ -720,6 +729,52 @@ impl Reads {
         let kind = super::quote::key_kind(sdk, signer, none).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
+    }
+
+    /// Holds the operation `name` to the chain's two caps before anything is decrypted or proved (CLI-SDK-0042): the quote's
+    /// own figure over the limits [`Self::with_quote`] read, with no request. `shape` is what its message shows in public
+    /// before the proof: the envelope's `mode` and `fee`, a public `amount`, one element of `args.legs` a leg; `variants` a
+    /// pool entry's. The bytes not built yet count as none, so the figure is never above the quote's. No row for the shape:
+    /// nothing is refused. `GasAboveTxCap`.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn fits(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, kind): (&str, &str),
+        signer: &KeyRef,
+        shape: &Value,
+        variants: &[String],
+    ) -> Result<(), SdkError> {
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
+        let l = q.limits(sdk, &chain_profile);
+        let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
+        // a pool entry's rows are each a fresh lane's, as the quote reads them
+        let fresh = !variants.is_empty() || self.nonce.is_some_and(|n| n.is_zero());
+        // a fee the envelope's check will refuse adds nothing here
+        let fee = scaas_ua::wallet::fee_due(name, shape).unwrap_or_else(|_| "0".into());
+        let f = super::quote::figure(
+            sdk,
+            &chain_profile,
+            (entry, kind, q.signer, fresh),
+            &Value::Null,
+            shape,
+            &fee,
+            None,
+            0,
+            super::bls_multi::members(signer),
+            &l.precompiled,
+            variants,
+        );
+        match f {
+            Ok(Some(f)) => {
+                super::quote::above_caps(&sdk.limits, &chain_profile, f.regular, f.gas, l.block)
+            }
+            // a count past the row's largest measured one is no row of this shape either: the quote names it
+            Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -975,14 +1030,9 @@ impl Op {
         let entry = match d.ids {
             true if d.name == "UAMetaTransfer" => "mtxExecuteTransfer".to_string(),
             true => return Err(SdkError::Argument),
-            false if unsigned_entry_of(d.name).is_some() => {
-                unsigned_entry_of(d.name).unwrap_or_default().to_string()
-            }
-            false => entry_rows()
-                .into_iter()
-                .find(|r| r.name == d.name && r.kinds.contains(&d.kind))
-                .map(|r| r.entry.to_string())
-                .ok_or(SdkError::Argument)?,
+            false => entry_named(d.name, d.kind)
+                .ok_or(SdkError::Argument)?
+                .to_string(),
         };
         // an order row ends on its order's event, not an executed event (the token's and the DEX's trade events, R18)
         let order_hash = |ty: &str, m: &Value| -> Result<[u8; 32], SdkError> {

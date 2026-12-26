@@ -11,7 +11,7 @@
 //! checks each against the chain's pages and signs ([`super::Confidential::zether_anon_ragequit_sign`]). UNAUDITED.
 use super::pool::{free, json_bytes, Door as _};
 use super::pool_deposit::{At, Depositor};
-use super::pool_gas::{PoolEntry, PoolFacts};
+use super::pool_gas::PoolEntry;
 use super::pool_notes::{scanned, Now, ZetherAnonNoteRef, ZetherAnonScanRequest};
 use super::pool_read::{terms, Terms, HIDDEN};
 use super::words::{be, W};
@@ -277,14 +277,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     if Some(p.id().as_str()) != digest {
         return Err(SdkError::Internal);
     }
-    let variants = PoolEntry::Ragequit { hidden }.variants(&PoolFacts {
-        association: t.association,
-        creator: t.creator,
-        proof_system: t.proof_system,
-        compact: t.compact,
-        next_index: t.next_index,
-        deposit_count: t.deposit_count,
-    })?;
+    let variants = PoolEntry::Ragequit { hidden }.variants(&t.facts())?;
     let row = PoolRow {
         paid: None,
         ends: Ends::Ragequit {
@@ -311,6 +304,14 @@ async fn ragequit(sdk: &Arc<Sdk>, r: ZetherAnonRagequit) -> Result<Arc<Prepared>
         return Err(SdkError::Argument);
     }
     let front = front(&at, &r.key, ENTRY).await?;
+    // CLI-SDK-0042, before the scan opens anything: which source the note's deposit has is not known yet, so both must be above
+    let (t, reads) = &front;
+    let fits = |hidden| {
+        let variants = PoolEntry::Ragequit { hidden }.variants(&t.facts())?;
+        let op = ("ZetherPoolRagequit", "zether");
+        reads.fits(sdk, at.chain, op, &r.key, &Value::Null, &variants)
+    };
+    fits(false).or_else(|_| fits(true))?;
     let (h, now) = scanned(sdk, &r.scan).await?;
     let now = Arc::new(now);
     let label = now.live(&r.note)?.label;
