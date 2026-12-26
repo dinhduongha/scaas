@@ -1148,19 +1148,25 @@ impl Submitter {
             .await
     }
 
-    /// The guard first (PAY-FIX2, NODE-GW-0007: before any read of the target, simulation or signature), then the typed
-    /// digest, computed here; G2: a digest or the same bytes with a live transaction on another path (another lane, the
+    /// The guard first (PAY-FIX2, NODE-GW-0007: before any simulation or signature; its refusal reads the target's nonce,
+    /// [`Submitter::fail`]), then the typed digest, computed here; G2: a digest or the same bytes with a live transaction on another path (another lane, the
     /// gateway) is not signed twice.
     pub async fn submit(&mut self, w: Work) {
         self.failover_mark = self.chain.failover_answers();
         // NODE-GW-0011 "At lease": an own-queue row's consumption read, then its deadline, before the guard
-        if w.job_id.is_some_and(|id| id < 0) {
+        let own = w.job_id.is_some_and(|id| id < 0);
+        if own {
             if w.envelope_until < now() {
                 return self.refused(&w, guard::EXPIRED.into()).await;
             }
             match self.consumed(&w).await {
                 Ok(true) => return self.report_consumed(&w).await,
                 Ok(false) => {}
+                // the contract answers none later either
+                Err(e) if e.is::<NoReading>() => {
+                    let v = self.unread(&w, format!("{e:#}"));
+                    return self.end(&w, v).await;
+                }
                 Err(e) => return self.requeue(&w, format!("mtxNonce: {e:#}")).await,
             }
         }
@@ -1172,23 +1178,6 @@ impl Submitter {
                     self.report(id, "consumed", None, None, Some(reason)).await;
                 }
                 return;
-            }
-            // Fable recheck 2 P3-2: a wrong `contract` delivered again after its op landed (a derived signer's) is `consumed`;
-            // recheck 4 R4-2: a creation delivered again after its release was deprecated, the same
-            Err(Refusal::Policy(reason))
-                if [
-                    "CONTRACT_KIND_MISMATCH",
-                    "RELEASE_DEPRECATED",
-                    "RELEASE_UNKNOWN",
-                ]
-                .iter()
-                .any(|p| reason.starts_with(p)) =>
-            {
-                return match self.consumed(&w).await {
-                    Ok(true) => self.report_consumed(&w).await,
-                    Ok(false) => self.fail(&w, reason).await,
-                    Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
-                };
             }
             // review B-2: a public-wraps job whose send may still land waits for it, never `dead` by a later refusal
             Err(Refusal::Policy(reason)) if public_wraps_call(&w).is_some() => {
@@ -1202,6 +1191,8 @@ impl Submitter {
                     }
                 };
             }
+            // its nonce was read at the lease, above
+            Err(Refusal::Policy(reason)) if own => return self.dead(&w, reason).await,
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
             Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,
         }
@@ -1237,11 +1228,7 @@ impl Submitter {
                     Ok(Some(true)) => {}
                     Ok(Some(false)) => return self.requeue(&w, "AUDITOR_NOT_READY: the proposal still waits for its eta".into()).await,
                     // a confirm that landed (another relayer, a lost report) is `consumed`, never `dead`
-                    Ok(None) => return match self.consumed(&w).await {
-                        Ok(true) => self.report_consumed(&w).await,
-                        Ok(false) => self.fail(&w, "AUDITOR_PROPOSAL_GONE: the held confirm's proposal is no longer confirmable".into()).await,
-                        Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
-                    },
+                    Ok(None) => return self.fail(&w, "AUDITOR_PROPOSAL_GONE: the held confirm's proposal is no longer confirmable".into()).await,
                     Err(e) => return self.requeue(&w, format!("auditorState: {e:#}")).await,
                 }
             }
@@ -1250,14 +1237,14 @@ impl Submitter {
         if let Err(refusal) = self.guard.pqz_fill(&self.chain, &mut w).await {
             // Fable recheck S-1: the fill runs before any simulation, so a debit that already landed (a first transaction
             // mined after a gap-filled re-fill, another relayer) is `consumed` first, never refused by its stale verdict
-            match self.consumed(&w).await {
-                Ok(true) => return self.report_consumed(&w).await,
-                Ok(false) => {}
-                Err(e) => return self.requeue(&w, format!("mtxNonce: {e:#}")).await,
-            }
-            return match refusal {
-                Refusal::Policy(reason) => self.fail(&w, reason).await,
-                Refusal::Transport(reason) => self.requeue(&w, reason).await,
+            let reason = match refusal {
+                Refusal::Policy(reason) => return self.fail(&w, reason).await,
+                Refusal::Transport(reason) => reason,
+            };
+            return match self.consumed(&w).await {
+                Ok(true) => self.report_consumed(&w).await,
+                Ok(false) => self.requeue(&w, reason).await,
+                Err(e) => self.requeue(&w, format!("mtxNonce: {e:#}")).await,
             };
         }
         match guard::fill_digest(&self.chain, &mut w).await {
@@ -2505,12 +2492,28 @@ impl Submitter {
     /// A refused simulation, classified by [`guard::revert_verdict`] (the one classifier of every EVM runner, Fable E N-1):
     /// done on chain (`consumed`), back in the queue by name, or `dead`.
     async fn refused(&self, w: &Work, reason: String) {
-        let sent = match &self.claimed {
+        let sent = self.sent_before(w);
+        let v = guard::revert_verdict(&self.chain, w, reason, Some(&sent)).await;
+        self.end(w, v).await
+    }
+
+    /// What the claim of `w` said of an earlier send.
+    fn sent_before(&self, w: &Work) -> SentBefore {
+        match &self.claimed {
             Some((id, sent)) if Some(*id) == w.job_id => sent.clone(),
             // signed since its claim, or found at a restart
             _ => SentBefore::Yes(vec![]),
-        };
-        match guard::revert_verdict(&self.chain, w, reason, Some(&sent)).await {
+        }
+    }
+
+    /// The contract gives no reading of `w`'s nonce, `why` with its answer: never `dead`, which says that the nonce is unused.
+    fn unread(&self, w: &Work, why: String) -> guard::Verdict {
+        guard::Verdict::Consumed(Some(self.sent_before(w).unknown(&why)))
+    }
+
+    /// Reports `w` as `verdict` ends it.
+    async fn end(&self, w: &Work, verdict: guard::Verdict) {
+        match verdict {
             guard::Verdict::Consumed(None) => self.report_consumed(w).await,
             // no reading of the nonce: the refusal alone ends the job, so one of a failover endpoint is asked again (`fail`)
             guard::Verdict::Consumed(Some(why))
@@ -2538,7 +2541,7 @@ impl Submitter {
                     };
                     if let Err(e) = held {
                         return self
-                            .fail(
+                            .dead(
                                 w,
                                 format!("AUDITOR_HOLD_UNSTORED: {e}; send the confirm at eta"),
                             )
@@ -2553,7 +2556,7 @@ impl Submitter {
                 }
                 self.requeue(w, r).await
             }
-            guard::Verdict::Dead(r) => self.fail(w, r).await,
+            guard::Verdict::Dead(r) => self.dead(w, r).await,
         }
     }
 
@@ -2586,7 +2589,24 @@ impl Submitter {
         }
     }
 
+    /// Ends a job by a refusal that asked nothing of its nonce (the guard's, a price's, a fill's). `dead` says that the nonce is unused,
+    /// so it is read first: used, `consumed`; no reading of it, `consumed` as unknown. A read that failed puts the job back, looked at
+    /// again after [`guard::UNREAD_WAIT`] seconds, as often as it takes: the polls read past it.
     async fn fail(&self, w: &Work, reason: String) {
+        let v = match self.consumed(w).await {
+            Ok(true) => guard::Verdict::Consumed(None),
+            Ok(false) => guard::Verdict::Dead(reason),
+            Err(e) if e.is::<NoReading>() => self.unread(w, format!("{reason}; {e:#}")),
+            Err(e) => guard::Verdict::Hold(
+                format!("mtxNonce: {e:#}; {reason}"),
+                now() + guard::UNREAD_WAIT,
+            ),
+        };
+        self.end(w, v).await
+    }
+
+    /// `dead` by `reason`, for a job whose nonce was read, or that has none.
+    async fn dead(&self, w: &Work, reason: String) {
         // Fable recheck 4 R4-1: one rule for every refusal of the submit path (the guard's reads, the fill, the simulation, the
         // nonce read behind `consumed`): a failover endpoint answered a read of this job, so the refusal may be of a block behind
         // the head; back in the queue, final once the first endpoint answers
@@ -3327,6 +3347,8 @@ pub(crate) mod tests {
         mtx_nonce: Option<u64>,
         /// The contract has no `mtxNonce`.
         no_nonce: bool,
+        /// `mtxNonce` asked, answered or not.
+        nonce_reads: usize,
         /// The own timestamp of the head (block 0x10), as an expiry read sees it (NODE-LANE-0009); `None`: [`now`].
         head_time: Option<u64>,
         /// A state read by block hash is refused (EIP-1898 not served).
@@ -3925,6 +3947,7 @@ pub(crate) mod tests {
                 "eth_call" => {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
                     let sel = alloy::hex::decode(&input[2..10]).unwrap();
+                    e.nonce_reads += usize::from(sel == crate::abi::IMtxIds::mtxNonceCall::SELECTOR);
                     if e.no_pinned_reads && p[1].is_object() {
                         Err(json!({"code": -32602, "message": "Unknown parameter 'requireCanonical'"}))
                     } else if let Some((_, how)) = e.view_err.filter(|(v, _)| sel == *v) {
@@ -16028,6 +16051,92 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (d.state(uid).await, d.row(uid).await.outer_nonce),
             ("broadcast".into(), Some(1))
         );
+    }
+
+    /// NODE-LANE-0009: `dead` says that the nonce is unused, so a refusal by the node's own policy (here a target of another chain) reads
+    /// it first, once: used, `consumed`; no reading of it, `consumed` as unknown; unused, `dead` by the refusal; a read that failed,
+    /// back in the queue, a pull job passed by the next poll. The own queue's rows the same, read at their lease. Control: the
+    /// same job with no refusal is sent.
+    #[tokio::test]
+    async fn a_policy_refusal_reads_the_nonce_first() {
+        const REFUSED: &str = "CHAIN_UID_MISMATCH";
+        for own in [false, true] {
+            // an own row's lease asks before the guard, so only an unused nonce brings it to the refusal
+            for (uid, nonce, no_nonce, ends, why) in [
+                (Some(1), Some(1), false, &["consumed"][..], ["", ""]),
+                (
+                    Some(1),
+                    None,
+                    true,
+                    &["consumed"],
+                    ["unknown: ", "; not sent by this node"],
+                ),
+                (Some(1), Some(0), false, &["dead"], [REFUSED, ""]),
+                (Some(1), None, false, &["queued"], ["mtxNonce: ", ""]),
+                (None, Some(0), false, &["signed", "broadcast"], ["", ""]),
+            ] {
+                let d = Door::new(Evm {
+                    uid,
+                    mtx_nonce: nonce,
+                    no_nonce,
+                    ..Default::default()
+                })
+                .await;
+                let j = transfer(1, now() + 600);
+                let of = format!("own {own}, {uid:?}, {nonce:?}, no nonce {no_nonce}");
+                let (state, error) = if own {
+                    let row = d.put(&j, now() + 600).await;
+                    d.lane().await.poll_outbox().await;
+                    (d.state(row).await, d.why(row).await)
+                } else {
+                    let (mut s, o) = d.lane_of(vec![j], Default::default(), |_| {}).await;
+                    s.poll_outbox().await;
+                    assert_eq!(states(&o), ends, "{of}");
+                    if ends == ["queued"] {
+                        s.poll_outbox().await;
+                        assert_eq!(states(&o), ends, "{of}: held");
+                    }
+                    let r = o.lock().unwrap().reports.last().cloned().unwrap();
+                    let text = |k: &str| r[k].as_str().unwrap_or_default().to_string();
+                    (text("chain_state"), text("error"))
+                };
+                assert_eq!(Some(&state.as_str()), ends.last(), "{of}: {error}");
+                assert!(
+                    error.starts_with(why[0]) && error.ends_with(why[1]),
+                    "{of}: {error}"
+                );
+                let named = !own && nonce.is_none() || ends == ["dead"];
+                assert_eq!(error.contains(REFUSED), named, "{of}: {error}");
+                if uid.is_some() {
+                    assert_eq!(d.chain(|e| e.nonce_reads), 1, "{of}: one read");
+                    assert!(d.chain(|e| e.sent.is_empty()), "{of}: nothing sent");
+                }
+            }
+        }
+    }
+
+    /// The same past the guard, for the PQZ fill's refusal. A refused simulation has read the nonce: `dead` by it asks no second time.
+    #[tokio::test]
+    async fn a_late_refusal_reads_the_nonce_once() {
+        let debit = with_verdict(pqz_job(7), verdict_json(0, now() + 600, 0x7e));
+        for (j, sim, refusal) in [
+            (debit, None, "PQZ_VERDICT_NOT_EXPECTED"),
+            (job(7), Some("revert"), "MetaTxBadNonce("),
+        ] {
+            for (nonce, want) in [(u64::MAX, "consumed"), (0, "dead")] {
+                let e = Evm {
+                    mtx_nonce: Some(nonce),
+                    pqz_cfg: Some((0, B256::ZERO, 0)),
+                    sim,
+                    ..Default::default()
+                };
+                let (r, rpc) = outcomes(e, vec![j.clone()], |_| {}).await;
+                assert_eq!(states_of(&r), [want], "{refusal}: {r:?}");
+                assert_eq!(r[0].1.starts_with(refusal), want == "dead", "{r:?}");
+                let e = rpc.lock().unwrap();
+                assert_eq!((e.nonce_reads, e.sent.len()), (1, 0), "{refusal}: {r:?}");
+            }
+        }
     }
 
     /// "At lease": the consumption read first, before the guard and the simulation; an unreadable one puts the row back. A row whose
