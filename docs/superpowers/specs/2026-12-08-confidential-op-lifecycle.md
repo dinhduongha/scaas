@@ -731,6 +731,46 @@ lands neither. (4) One rebuild is open at a time, and no verdict and no request 
 new one. (a) stands and comes first: a Pending row that a verifier refused by one of these names has sent no signed
 byte, holds nothing and is removed by the next `submit`; it is no earlier attempt of this Change.
 
+**Change (controller call, 2026-12-27; owner: no, the owner may override; SPECIFIED, no code): the hold is the
+account's, and it is found by the state the proof is made over.** As built at `1fb3756e8` the hold is found by one
+equality: the lane's nonce, read in the pending state, against a row's nonce. An own confidential operation at nonce
+`n` that waits in the pool, or is mined and not yet in the final block, makes that read answer `n + 1`. No row is
+found, and a second operation is proved over the final block's state, which does not hold the first; it lands after
+the first, is refused, and its gas is lost. (1) **The rule.** `prepare` of a confidential operation answers
+`LaneCommitted`, before anything is decrypted or proved, while an own confidential row of the same account is past its
+commitment point and no chain fact has ended it ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), at the final
+block). Such a row's nonce is at or above its lane's nonce in the block the account's state is read at; a row below it
+is one that a chain fact ends, and it is followed to that end before the answer. (2) **The account, not the lane.**
+The account is the chain, the contract and `from`. `batch` does not narrow it: the proof is bound to the account's own
+words, which no batch divides. Read in the contracts: a Zether debit proves over `accSeq` and `sendCounter` of
+`acct[from]` and is `StaleSendCounter` after another debit, `StaleAccSeq` after a roll-over (`ZetherLib._checkSeqs`);
+a PQZ debit's statement takes `sendCounter[from]`, one per UA, and the settled account from state (`PqzCore`), so a
+debit proved before another landed does not verify. A held operation in another batch makes the same stale proof. (3)
+**The class** is the one the hold has today, the debits of both families and the confidential calls without a proof,
+and one more: **a pool's hidden deposit**, which debits the account under its `sendCounter` and has no lane. It holds
+the account's other confidential operations and is held by them, its mark being that counter in place of a nonce
+(built for the Zether pool, where no such check stands; SPECIFIED for the PQZ pool). A pool's withdraw and ragequit
+keep their own check by the note. No member is taken out here: which of the calls without a proof could run beside a
+debit is not examined. (4) **What stands.** The nonce an operation signs is read as today, in the pending state. An
+operation that is not confidential is built as today, at that nonce. The exceptions stand: the row's own retry (the
+same message), a rebuild that names the refused operation (the Change of 2026-12-25) and a cancel. (a) stands: a
+Pending row holds nothing. (5) **What it does not see:** an operation of the account that another wallet sent is no
+row here, and the contract's refusal stays its guard. **Cost:** two confidential operations of one account are a final
+block apart, whatever their batch, which is what the rule above already meant for one lane. **Tests,** on the SDK's
+fake chain with the pending, the latest and the final state told apart, per family:
+`a_pooled_confidential_operation_holds_its_account` (the first at nonce `n` in the pool: the second's `prepare` is
+`LaneCommitted`, nothing decrypted, no proof started); `a_mined_operation_holds_until_the_final_block` (the same with
+the first mined above the final block, and its control: once the final block holds it, the second is built at `n + 1`
+over the new state); `an_operation_in_another_batch_holds_the_account`; `another_account_or_contract_is_not_held` (the
+control, each alone); `a_hidden_pool_deposit_holds_and_is_held` (both ways);
+`a_retry_a_rebuild_and_a_cancel_pass_the_hold`; `a_public_operation_is_built_beside_a_held_one`; and one on a local
+chain, `the_second_proof_would_be_stale`: a second `Sdk` over an empty store, which has no row of the first, proves
+over the same final state while the first waits, and the token refuses its operation (`StaleSendCounter` on Zether),
+which shows what the hold prevents and what (5) leaves. **Mutants:** `hold-by-equal-nonce` (the compare of today),
+`hold-by-lane` (the batch compared again), `hold-ended-at-the-head` (a row taken as ended by a receipt above the final
+block), `hold-after-the-proof` (the refusal moved behind the decryption), `hidden-deposit-outside-the-hold`,
+`hold-refuses-its-own-retry`, `hold-over-another-account`, each killed by the test of its name above.
+
 <a id="OPL-0006"></a>**OPL-0006 — Each interruption point has a test.** For each row of §5's crash table, a test
 stops the SDK at that point (a store that fails the next write, or a fresh `Sdk` over the same store), calls
 `resume`, and asserts the requests made and the row's state. The built tests cover a row cut before its send and a
