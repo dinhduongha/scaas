@@ -141,7 +141,8 @@ impl PqzKey {
             step1_system(&f.word("psid")?)?;
             offchain(&f)?
         };
-        let c = PqzCmd::from_json("proveTransfer", Value::Object(debit).to_string().as_bytes())?;
+        let debit = crate::facade::json_bytes(|w| serde_json::to_writer(w, &debit))?;
+        let c = PqzCmd::from_json("proveTransfer", &debit)?;
         if c.key.as_ref() != Some(&self.pk) {
             return Err(not_this_key(off));
         }

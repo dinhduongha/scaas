@@ -32,6 +32,32 @@ pub mod zether_tax;
 #[cfg(all(feature = "pqz", feature = "vectors"))]
 pub use pqz_sealer::vectors::{vectors_seal_leg, vectors_seals};
 
+/// What `write` writes, its JSON, in a buffer cleared on drop and never regrown (a grown one leaves its earlier part uncleared
+/// on the heap); `write` runs twice, the first time for the length. Not cleared by it, nor by anything else: the
+/// `serde_json::Value` or struct the JSON is made of, an answer once it is read into one, the strings of the caller's own API. So it
+/// shortens how long a plaintext lies in memory; who reads the process's memory still finds one.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub fn json_bytes(
+    write: impl Fn(&mut dyn std::io::Write) -> serde_json::Result<()>,
+) -> crate::wallet::Result<zeroize::Zeroizing<Vec<u8>>> {
+    struct Len(usize);
+    impl std::io::Write for Len {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0 += b.len();
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let argument = |_| crate::wallet::Error::Argument;
+    let mut n = Len(0);
+    write(&mut n).map_err(argument)?;
+    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(n.0));
+    write(&mut *b).map_err(argument)?;
+    Ok(b)
+}
+
 /// Test-only (feature `vectors`; spec no-decryption-oracle §4.8, Codex C1): the marker that lets a `vectors` build make key
 /// handles. Cargo unifies features, so a dependency that turns on `scaas-ua/vectors` would hand a release build the raw
 /// commands; in a `vectors` build every key-handle constructor (`Wallet::pqz_key`, `pqz_held_key`, `reconstruct_pqz_seed`,

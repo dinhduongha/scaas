@@ -296,12 +296,12 @@ pub(crate) fn from_hex(s: &str) -> Option<Vec<u8>> {
     if !h.len().is_multiple_of(2) || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    (0..h.len() / 2)
-        .map(|i| {
-            h.get(2 * i..2 * i + 2)
-                .and_then(|p| u8::from_str_radix(p, 16).ok())
-        })
-        .collect()
+    // the whole length first: a grown buffer leaves its earlier part behind, and `s` may be a plaintext
+    let mut b = Vec::with_capacity(h.len() / 2);
+    for i in 0..h.len() / 2 {
+        b.push(u8::from_str_radix(h.get(2 * i..2 * i + 2)?, 16).ok()?);
+    }
+    Some(b)
 }
 pub(crate) fn to_hex(b: &[u8]) -> String {
     let mut s = String::with_capacity(2 + 2 * b.len());

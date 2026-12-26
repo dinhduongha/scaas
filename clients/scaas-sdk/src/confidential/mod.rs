@@ -252,7 +252,7 @@ pub(crate) async fn call(
     let out = sdk
         .heavy(move || {
             let (_seed, k) = key;
-            Ok(k.call(cmd, &body)?)
+            Ok(zeroize::Zeroizing::new(k.call(cmd, &body)?))
         })
         .await?;
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)

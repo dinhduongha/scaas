@@ -21,7 +21,7 @@ use zeroize::Zeroizing;
 /// A command of the facade's free door (no pool handle) on the named fields `body`: its JSON answer.
 pub(crate) fn free(cmd: &str, body: &Value) -> Result<Value, SdkError> {
     let b = json_bytes(body)?;
-    let out = pool_call(cmd, &b, &PoolHandles::default())?;
+    let out = Zeroizing::new(pool_call(cmd, &b, &PoolHandles::default())?);
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
 
@@ -222,7 +222,7 @@ pub(crate) fn on_handles<H: Door>(
     cmd: &str,
     body: &Value,
 ) -> Result<Value, SdkError> {
-    let out = h.door(cmd, &json_bytes(body)?, handles)?;
+    let out = Zeroizing::new(h.door(cmd, &json_bytes(body)?, handles)?);
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
 
