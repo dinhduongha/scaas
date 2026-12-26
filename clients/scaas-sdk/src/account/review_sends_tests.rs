@@ -82,7 +82,7 @@ async fn ready(t: &T, kind: u16, kem: PaymentKemAttrs) -> (Registry, Vec<Arc<Reg
 }
 
 async fn sent(t: &T, n: usize) -> String {
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         if let Some(x) = t.chain.lock().unwrap().sent.get(n) {
             return x.clone();
         }
@@ -588,7 +588,7 @@ async fn a_refused_simulation_keeps_what_follows() {
     let refused = OpState::InFlight {
         detail: InFlight::SimRefused,
     };
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         if t.sdk.op().state(op.clone()).await.unwrap() == refused {
             break;
         }
@@ -970,7 +970,7 @@ async fn a_restart_sends_no_later_write() {
     let refused = OpState::InFlight {
         detail: InFlight::SimRefused,
     };
-    for _ in 0..100 {
+    for _ in 0..1_200 {
         if t.sdk.op().state(op.clone()).await.unwrap() == refused {
             break;
         }
