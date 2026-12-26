@@ -149,17 +149,17 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "AnonRequestNone",
         "published_request_read_and_verified",
-        "published_request_read_and_verified",
+        "a_published_request_is_read_back",
     ),
     (
         "AnonRequestUnverified",
         "published_request_read_and_verified",
-        "published_request_read_and_verified",
+        "a_published_request_is_read_back",
     ),
     (
         "AnonTierRefused",
         "a_view_handle_makes_none_of_the_restricted_calls",
-        "a_view_handle_makes_none_of_the_restricted_calls",
+        "first_receive_steps_and_a_dedicated_version_1",
     ),
     (
         "Argument",
@@ -194,12 +194,12 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "KemDedicationsUnconfirmed",
         "a_restored_wallet_waits_for_its_confirmation",
-        "a_restored_wallet_waits_for_its_confirmation",
+        "first_receive_steps_and_a_dedicated_version_1",
     ),
     (
         "KemHashMismatch",
         "a_public_deposit_is_signed_as_shown",
-        "a_public_deposit_is_signed_as_shown",
+        "public_deposit_for_another_owner",
     ),
     (
         "KemKeyNotOwn",
@@ -214,12 +214,12 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "NoFittingPath",
         "pqz_signers_absent_is_named",
-        "pqz_signers_absent_is_named",
+        "a_public_ragequit_is_proved_and_waits_for_its_key",
     ),
     (
         "NoFreeRelayer",
         "the_next_attempt_goes_to_the_next_free_relayer",
-        "the_next_attempt_goes_to_the_next_free_relayer",
+        "first_relayer_refuses_second_build_bound_to_the_second_both_live",
     ),
     (
         "OpeningRefused",
@@ -229,22 +229,22 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "PayoutBundleMismatch",
         "a_hidden_payout_asks_a_bundle_and_the_held_key",
-        "a_hidden_payout_asks_a_bundle_and_the_held_key",
+        "a_hidden_payout_is_proved_for_the_key_its_bundle_names",
     ),
     (
         "PayoutBundleNotCurrent",
         "a_hidden_payout_names_the_current_key",
-        "a_hidden_payout_names_the_current_key",
+        "a_request_is_issued_under_the_registered_key_and_the_current_bundle",
     ),
     (
         "PayoutBundleRequired",
         "a_hidden_payout_asks_a_bundle_and_the_held_key",
-        "a_hidden_payout_asks_a_bundle_and_the_held_key",
+        "a_hidden_payout_is_proved_for_the_key_its_bundle_names",
     ),
     (
         "PreparedUnknown",
         "first_receive_steps_and_a_dedicated_version_1",
-        "first_receive_steps_and_a_dedicated_version_1",
+        "the_next_address_number_is_above_every_one_seen",
     ),
     (
         "ProofNotValid",
@@ -254,22 +254,22 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "SignerPathUnconfigured",
         "pqz_signers_absent_is_named",
-        "pqz_signers_absent_is_named",
+        "a_new_install_completes_an_own_step_one",
     ),
     (
         "SubmitPathNone",
         "a_step_two_has_a_path_before_step_one",
-        "a_step_two_has_a_path_before_step_one",
+        "a_step_two_goes_where_it_is_listed",
     ),
     (
         "ViewKeyCheckUnconfirmed",
         "a_view_keys_export_waits_for_its_check_and_its_versions",
-        "a_view_keys_export_waits_for_its_check_and_its_versions",
+        "late_dedication_republishes_after_its_record",
     ),
     (
         "WalletLocked",
         "chosen_change_kept_and_revised",
-        "chosen_change_kept_and_revised",
+        "first_relayer_refuses_second_build_bound_to_the_second_both_live",
     ),
 ];
 /// Named in that column and no refusal of the SDK's: the registry's own error, which passes through.
@@ -316,6 +316,10 @@ fn every_refusal_of_pqp_0116_has_a_negative_and_a_control() {
         let told = TOLD_BESIDE.iter().find(|x| x.0 == *code);
         let shown = told.map_or(format!("\"{code}\""), |x| x.1.into());
         assert!(t.contains(&shown), "{negative} does not name {code}");
+        assert_ne!(
+            negative, control,
+            "{code}: a refusal that always comes would pass"
+        );
         assert!(tests.contains_key(*control), "{code}: no test {control}");
     }
 }
