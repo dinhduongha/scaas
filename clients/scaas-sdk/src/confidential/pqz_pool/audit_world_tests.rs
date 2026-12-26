@@ -5,6 +5,7 @@
 use super::super::pages::abi::PqzPoolLinkRecord as Landed;
 use super::super::world::fake_chain::{hash_of, CHAIN_ID};
 use super::super::world::*;
+use super::super::written;
 use super::abi::{PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzSignedVerdict};
 use super::*;
 use crate::vault::MemoryStore;
@@ -344,26 +345,71 @@ async fn audit_scan_taxed_spend_is_no_read() {
         .unwrap()
         .code
         .insert(low(BLOB), hex(&blob));
-    let mut paid = l.w.node.s.lock().unwrap().spends.last().unwrap().clone();
-    (
-        paid.nullifier.kind,
-        paid.nullifier.outBlob,
-        paid.nullifier.w,
-    ) = (3, BLOB, 0);
-    (paid.stepA.recipient, paid.stepA.consumed) = (OTHER.into(), true);
-    l.w.node.s.lock().unwrap().spends.push(paid);
+    let record = |event| {
+        let first = written::First {
+            key: l.nf_key,
+            fee: 11,
+            ..Default::default()
+        };
+        let owed = written::Owed {
+            to: OTHER,
+            ..Default::default()
+        };
+        let s = l.w.node.s.lock().unwrap();
+        let landed = &s.links[&l.nf_key];
+        let link = written::Linked {
+            commit: landed.linkCommit.clone(),
+            ..Default::default()
+        };
+        let mut r = written::step_a(first, &owed, Some(&link));
+        written::link(&mut r, landed.blob, landed.keyVersion);
+        written::step_b(&mut r, event, BLOB);
+        r
+    };
+    // the log's entries of that key: its step A, its link, the payout
+    let log = |event| {
+        let of = |e| super::super::pages::Spend {
+            spendEvent: e,
+            ..record(event)
+        };
+        [3, 4, event].map(of).to_vec()
+    };
     for (event, amount) in [
         (5, PqzAnonAuditAmount::Refused),
         (6, PqzAnonAuditAmount::NoRead),
     ] {
-        let n = l.w.node.s.lock().unwrap().spends.len();
-        l.w.node.s.lock().unwrap().spends[n - 1].spendEvent = event;
+        l.w.node.s.lock().unwrap().spends = log(event);
         let (sdk, r) = l.fresh().await;
         let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
         assert_eq!(got.spends.len(), 1);
+        assert_eq!(got.spends[0].recipient, Some(hex(&OTHER)));
         assert!(got.spends[0].amount == amount, "event {event}");
         assert!(got.spends[0].link == l.read(), "event {event}");
     }
+}
+
+/// PQP-0036: who a merged payout is for stands in its blob alone, and the auditor reads it there; a public withdraw without the link names
+/// nobody on the chain, and none is shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_payee_of_a_merged_payout_is_read_from_its_blob() {
+    let (mut w, signer) = World::signing(false, KIND).await;
+    let (ua, me) = (w.depositors.0, wallet(OWNER));
+    let me = me.pqz_pool_spend(ua).unwrap();
+    w.keyed(1);
+    let n = w.sim.public(1_000);
+    let n = w.sim.spend(&me, &n, 400, How::Public, Change::Kept);
+    w.merged(&n, 300, &me);
+    w.land();
+    let r = PqzAnonAuditRequest {
+        signer,
+        chain: "local".into(),
+        token: low(TOKEN),
+        from_block: 1,
+    };
+    let c = w.sdk.confidential();
+    let got = c.pqz_anon_audit_scan(r).await.unwrap();
+    let to: Vec<_> = got.spends.iter().map(|s| s.recipient.clone()).collect();
+    assert_eq!(to, [None, Some(hex(&OTHER))]);
 }
 
 /// Another auditor's link, and a link still owed, are named as that; no transaction is asked for either.
@@ -380,6 +426,7 @@ async fn a_link_not_this_auditors_or_not_landed() {
         let r = s.links.get_mut(&l.nf_key).unwrap();
         (r.linked, r.blob, r.keyVersion) = (false, Address::ZERO, 0);
     }
+    l.w.spends.retain(|(_, event)| *event != 4);
     l.w.land();
     let (sdk, r) = l.fresh().await;
     let got = sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();

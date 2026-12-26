@@ -139,7 +139,8 @@ async fn a_step_two_waits_or_is_built_again_until_it_landed() {
     // the head has it, the last scan does not
     {
         let mut s = w.node.s.lock().unwrap();
-        s.deposits[0].status = LANDED;
+        super::super::written::complete(&mut s.deposits[0], 0);
+        s.completions = vec![0];
         let whole: Vec<u8> = real()
             .done
             .leaf

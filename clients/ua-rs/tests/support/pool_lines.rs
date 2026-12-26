@@ -35,6 +35,8 @@ pub enum Change {
 pub enum How {
     Public,
     StepA,
+    /// the merged hidden payout: its amount in no word of the record
+    Merged,
 }
 
 pub struct Sim {
@@ -320,7 +322,7 @@ impl Sim {
             key: key_of(&nf),
             kind: if a_step { 3 } else { 1 },
             change_index: at,
-            w: if a_step { 0 } else { w },
+            w: if how == How::Public { w } else { 0 },
             fee: 11,
             fee_b,
             fee_l: 0,
@@ -340,7 +342,7 @@ impl Sim {
             } else {
                 [0; 8]
             },
-            hidden: false,
+            hidden: how == How::Merged,
             paid: None,
         });
         N {
@@ -362,14 +364,14 @@ impl Sim {
         let p = kept.pqz_pool_spend(PAYEE_UA).unwrap();
         self.spend(&p, n, w, How::StepA, Change::Kept)
     }
+    /// Its depositor takes `n` back, paid out in public.
     pub fn ragequit(&mut self, n: &N) {
-        let nf = self.nf(&self.me, n);
+        let (nf, salt) = (self.nf(&self.me, n), self.salt());
         self.spends.push(PqzPoolSpendWords {
             key: key_of(&nf),
             kind: 2,
-            change_index: 0,
-            w: 0,
-            fee: 0,
+            w: n.v,
+            salt,
             ..BARE
         });
     }

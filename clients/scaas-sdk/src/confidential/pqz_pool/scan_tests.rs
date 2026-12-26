@@ -14,6 +14,7 @@ use super::*;
 use crate::confidential::pool_shelf::put;
 use crate::vault::MemoryStore;
 use scaas_rpc::{Class, Policy};
+use scaas_ua::facade::pqz_pack::VP;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use PqzAnonNoteState as S;
@@ -767,6 +768,69 @@ async fn obligation_kept_at_zero_change() {
     w.step_b_of(ragequit);
     w.land();
     assert_eq!(w.scan().await.notes, [], "nothing left to show");
+}
+
+/// PQP-0092: a merged hidden withdraw names its payee in the payout's blob alone. The line goes on through it, in this wallet and in one
+/// restored from its words, and every later note is followed; the auditor's copy changes nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_goes_on_after_a_merged_hidden_withdraw() {
+    for audited in [false, true] {
+        let mut w = World::owner(false).await;
+        w.node.s.lock().unwrap().form = 1;
+        w.keyed(1);
+        if audited {
+            w.audited([0xa0; 32], None);
+            w.audited_next([0xa1; 32]);
+        }
+        let me = wallet(OWNER).pqz_pool_spend(OWNER_UA).unwrap();
+        let a = w.sim.public(1_000);
+        let b = w.merged(&a, 300, &me);
+        w.land();
+        let got = w.scan().await;
+        let n = one(&got);
+        assert_eq!((n.state, n.position), (S::Spendable, Some(b.at)));
+        assert_eq!(n.live_value, value(689));
+        let s = &n.spends[0];
+        assert_eq!((&s.amount, s.hidden, s.owes), (&value(300), true, None));
+        assert_eq!(w.restored(OWNER).await.notes, got.notes);
+        let c = w.sim.mine(&b, 100, How::Public, Change::Kept);
+        w.land();
+        let got = w.scan().await;
+        assert_eq!(
+            (one(&got).position, &one(&got).live_value),
+            (Some(c.at), &value(578))
+        );
+    }
+}
+
+/// One record whose words do not open stops its own line and no other: the note it spent is waited for, and what the seed can still
+/// recover is shown and spendable. A payee swapped in the blob is such a record: the wallet's own encryption to it does not give the
+/// ciphertext.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unreadable_payout_stops_its_own_line_alone() {
+    // the payee, and the version of its key
+    for (what, back) in [("payee", 1 + 8 + 32 + VP + 1), ("version", 2)] {
+        let mut w = World::owner(false).await;
+        w.keyed(1);
+        let me = wallet(OWNER).pqz_pool_spend(OWNER_UA).unwrap();
+        let (a, _) = (w.sim.public(1_000), w.sim.public(70));
+        w.merged(&a, 300, &me);
+        w.land();
+        let ptr = low(payout_ptr(&w.sim.spends[0].key));
+        let good = w.node.c.lock().unwrap().code[&ptr].clone();
+        let mut bad = crate::text::unhex(&good).unwrap();
+        let at = bad.len() - back;
+        bad[at] ^= 1;
+        let bad = crate::text::hex(&bad);
+        w.node.c.lock().unwrap().code.insert(ptr.clone(), bad);
+        let got = w.scan().await;
+        let two = [(deposit(0), S::Waiting), (deposit(1), S::Spendable)];
+        assert_eq!(states(&got), two, "{what}");
+        assert_eq!(got.notes[1].live_value, value(70), "{what}");
+        w.node.c.lock().unwrap().code.insert(ptr, good);
+        let good = w.restored(OWNER).await;
+        assert_eq!(good.notes[0].live_value, value(689), "{what}: the control");
+    }
 }
 
 /// PQP-0117 under `CREATOR`: a change passed on is outgoing to its depositor and revocable to its payee, over the payee's own

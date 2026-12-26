@@ -18,6 +18,7 @@ pub(super) mod fake_chain;
 use super::pages::abi::*;
 use super::pages::{el, sink_slot, El};
 use super::scan::{PqzAnonNote, PqzAnonNotes, PqzAnonScanRequest};
+use super::written;
 use crate::confidential::pqz::ns;
 use crate::confidential::words::{rec_slot, W};
 use crate::vault::store::{SecureStore, StoreError, StoreLock, StorePolicy, StoredItem};
@@ -29,10 +30,12 @@ use alloy::sol_types::{SolCall, SolValue};
 use fake_chain::{block, fake, serve, uid, Fake, CHAIN_ID};
 use scaas_rpc::{Class, Policy};
 use scaas_ua::facade::pqz_ffi::pool::hash as ph;
+use scaas_ua::facade::pqz_pack::{pack, PKP, VP};
 use scaas_ua::facade::pqz_pool::{
     Elem, Line, MemoId, Out, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolFull,
-    PqzPoolIssueRead, PqzPoolNote, PqzPoolOwnDeposit, PqzPoolPages, PqzPoolRequest,
-    PqzPoolRequestOrigin, PqzPoolSpend, PqzPoolSpendWords, PqzPoolToken, Spent,
+    PqzPoolIssueRead, PqzPoolNote, PqzPoolOwnDeposit, PqzPoolPages, PqzPoolPayoutKeys,
+    PqzPoolPayoutOp, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolSpend, PqzPoolSpendWords,
+    PqzPoolToken, Spent,
 };
 use scaas_ua::facade::{pqz_ffi, pqz_pool::PqzPoolHandles};
 use scaas_ua::factory::{clone_runtime, ChainEnv};
@@ -109,6 +112,8 @@ pub(super) struct Served {
     pub nonce: usize,
     /// the version of every UA's current PQZ key, at [`KEY_PTR`]; none: no UA has one
     pub keyed: Option<u64>,
+    /// the UA whose current key is at another pointer than [`KEY_PTR`]
+    pub keyed_apart: Option<(W, Address)>,
     /// the UAs of the rotation lists
     pub rotated: Vec<W>,
     /// the opening KEM key of every UA's scoped record: scheme, ML-KEM key, X25519 key
@@ -167,12 +172,16 @@ fn root_of(a: &Value) -> PqzPoolDigest {
 }
 
 impl Served {
-    /// The current-key word of every UA.
-    fn key_word(&self) -> [u8; 128] {
+    /// The current-key word of `ua`.
+    fn key_word(&self, ua: &[u8]) -> [u8; 128] {
         let mut word = [0u8; 128];
         if let Some(v) = self.keyed {
+            let ptr = match self.keyed_apart {
+                Some((of, ptr)) if of == ua => ptr,
+                _ => KEY_PTR,
+            };
             word[24..32].copy_from_slice(&v.to_be_bytes());
-            word[44..64].copy_from_slice(KEY_PTR.as_slice());
+            word[44..64].copy_from_slice(ptr.as_slice());
             (word[95], word[127]) = (7, 1);
         }
         word
@@ -365,7 +374,7 @@ impl Served {
                 page.abi_encode()
             }
             _ if of("pqzKeyOf(bytes32)") || of("pqzScopedKeyOf(bytes32,address)") => {
-                self.key_word().to_vec()
+                self.key_word(&d[4..36]).to_vec()
             }
             _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self.open_kem.split_first() {
                 None => KemKey {
@@ -395,6 +404,11 @@ pub(super) fn blob_ptr(no: u64) -> Address {
     let mut a = [0xb1; 20];
     a[12..].copy_from_slice(&no.to_be_bytes());
     a.into()
+}
+
+/// Where the hidden payout under a nullifier key is.
+pub(super) fn payout_ptr(key: &W) -> Address {
+    Address::from_slice(&key[12..])
 }
 
 fn be(n: usize) -> Vec<u8> {
@@ -492,9 +506,10 @@ pub(super) async fn node(s: Served) -> Node {
                             scope: s.scope,
                             opening: false,
                         };
-                        let n = (d.len() - space.code(&[], true).len()) / 32;
-                        note(format!("words of {n}"));
-                        let words = [&[0u8][..], &s.key_word().repeat(n)].concat();
+                        let uas = d[space.code(&[], true).len()..].chunks(32);
+                        note(format!("words of {}", uas.len()));
+                        let words = uas.flat_map(|ua| s.key_word(ua));
+                        let words: Vec<u8> = std::iter::once(0).chain(words).collect();
                         return Some(json!({"result": hex::encode_prefixed(words)}));
                     };
                     let to: Address = to.parse().ok()?;
@@ -531,6 +546,8 @@ pub(super) struct World {
     pub done: Vec<u64>,
     /// the depositors: this wallet's deposits', the other ones'
     pub depositors: (W, W),
+    /// the token's auditor epoch
+    pub epoch: u32,
 }
 
 fn sec(s: &str) -> Arc<SecretBytes> {
@@ -741,6 +758,7 @@ impl World {
             excluded: BTreeSet::new(),
             done: vec![],
             depositors: (OWNER_UA, OTHER),
+            epoch: 0,
         }
     }
     /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
@@ -786,7 +804,41 @@ impl World {
     }
     pub(super) fn step_b_of(&mut self, key: [u8; 32]) {
         self.logged();
+        let (u, v) = (vec![0; PKP], vec![0; VP]);
+        self.pays(&key, [0; 16], &u, &[&v]);
         self.spends.push((key, 5));
+    }
+    /// The payout under `key` is this blob, for [`OTHER`], its copies `vs` at version 1.
+    fn pays(&self, key: &W, salt: [u8; 16], u: &[u8], vs: &[&[u8]]) {
+        let b = written::payout_blob(salt, u, vs, OTHER, &vec![1; vs.len()]);
+        let mut c = self.node.c.lock().unwrap();
+        c.code.insert(low(payout_ptr(key)), hex::encode_prefixed(b));
+    }
+    /// The wallet's own `n` pays [`OTHER`] `w` by a merged hidden withdraw: the blob as `scaas-ua` encrypts it, to the key that
+    /// [`World::keyed`] gave every UA, the auditor's copy with it where the token has one.
+    pub(super) fn merged(&mut self, n: &N, w: u64, by: &PqzPoolSpend) -> N {
+        let (salt, nf) = (self.sim.salt(), self.sim.nf(by, n));
+        let next = self
+            .sim
+            .spend_with(by, n, w, How::Merged, Change::Kept, salt, None);
+        let one = hex::encode_prefixed(1u64.to_be_bytes());
+        let pk = hex::encode_prefixed(wallet(PAYEE).pqz_key(0, 0).unwrap().pk());
+        let mut to = json!({"recipient": hex::encode_prefixed(OTHER), "keyVersion": one, "pqzKey": pk,
+            "salt": hex::encode_prefixed(salt)});
+        if let Some(ua) = self.node.s.lock().unwrap().auditor {
+            let of = to.as_object_mut().unwrap();
+            of.insert("auditor".into(), hex::encode_prefixed(ua).into());
+            of.insert("auditorKeyVersion".into(), one.into());
+            let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+            of.insert("auditorKey".into(), hex::encode_prefixed(own).into());
+        }
+        let keys = PqzPoolPayoutKeys::read(&to).unwrap();
+        let p = by.vectors_payout(&token(), PqzPoolPayoutOp::Withdraw, &nf, &keys, w);
+        let e = p.unwrap().enc;
+        let vs: Vec<Vec<u8>> = e.vs.iter().map(|v| pack(&v[..]).unwrap()).collect();
+        let vs: Vec<&[u8]> = vs.iter().map(|v| &v[..]).collect();
+        self.pays(&key_of(&nf), salt, &pack(&e.u[..]).unwrap(), &vs);
+        next
     }
     /// The link of `key`'s spend is `l`, landed.
     pub(super) fn linked(&mut self, key: W, l: PqzPoolLinkRecord) {
@@ -819,6 +871,28 @@ impl World {
         drop(c);
         let mut s = self.node.s.lock().unwrap();
         (s.auditor, s.scope) = (Some(ua), scope);
+    }
+    /// The token's auditor is `ua` from here on: the next epoch, the earlier one's kept under its own.
+    pub(super) fn audited_next(&mut self, ua: W) {
+        use crate::confidential::verdict::slot_of;
+        use crate::confidential::words::{be as word, map_slot};
+        let (slot, byte, _) = slot_of("auditorEpoch");
+        let mut c = self.node.c.lock().unwrap();
+        let at = |slot: W| (low(TOKEN), hex::encode_prefixed(slot));
+        let old = c.storage[&at(ns("auditorUA"))].clone();
+        let of = map_slot(&word(self.epoch.into()), &ns("auditorUAs[E]"));
+        c.storage.insert(at(of), old);
+        c.storage
+            .insert(at(ns("auditorUA")), hex::encode_prefixed(ua));
+        self.epoch += 1;
+        let mut w: W = hex::decode(&c.storage[&at(slot)])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        w[31 - byte] = self.epoch as u8;
+        c.storage.insert(at(slot), hex::encode_prefixed(w));
+        drop(c);
+        self.node.s.lock().unwrap().auditor = Some(ua);
     }
     /// The token is an `OFFCHAIN` one from here on, its verifier the native account `by`; `None`: a `PRECOMPILE` one again.
     pub(super) fn verified(&self, by: Option<W>) {
@@ -854,19 +928,25 @@ impl World {
             .iter()
             .map(|(no, d)| {
                 let own = self.sim.own.iter().find(|o| o.deposit_no == *no);
-                PqzPoolDepositRecord {
-                    depositor: own.map_or(self.depositors.1, |_| self.depositors.0).into(),
-                    entryRef: scaas_ua::keccak256(&no.to_be_bytes()).into(),
-                    commitment: digest(&d.commitment),
-                    salt: own.map_or([0; 16], |o| o.salt).into(),
-                    sendCounter: 0,
-                    keyVersion: 1,
-                    denomination: own.map_or(0, |o| o.denomination),
-                    leafIndex: d.leaf_index,
-                    source: d.source,
-                    status: d.status,
-                    excluded: self.excluded.contains(no),
-                }
+                let depositor = own.map_or(self.depositors.1, |_| self.depositors.0);
+                let salt = own.map_or([0xd0; 16], |o| o.salt);
+                let of = digest(&d.commitment);
+                let mut r = match d.source {
+                    2 => {
+                        let v = own.map_or(1, |o| o.denomination);
+                        written::public_deposit(depositor, of, salt, v, d.leaf_index)
+                    }
+                    _ => {
+                        let entry = scaas_ua::keccak256(&no.to_be_bytes());
+                        let mut r = written::hidden_deposit(depositor, of, salt, (entry, 0, 1));
+                        if d.status == 2 {
+                            written::complete(&mut r, d.leaf_index);
+                        }
+                        r
+                    }
+                };
+                r.excluded = self.excluded.contains(no);
+                r
             })
             .collect();
         let landed = h
@@ -895,37 +975,62 @@ impl World {
                 },
             })
             .collect();
-        s.spends = self
-            .spends
-            .iter()
-            .map(|(key, event)| {
-                let w = self.sim.spends.iter().find(|s| s.key == *key).unwrap();
-                let a = w.kind == 3;
-                PqzPoolSpendRecord {
-                    key: (*key).into(),
-                    spendEvent: *event,
-                    nullifier: PqzPoolNullifierRecord {
-                        w: w.w,
-                        salt: w.salt.into(),
-                        fee: w.fee,
-                        changeIndex: w.change_index,
-                        kind: w.kind,
-                        vMemo: w.v_memo,
-                        recipient: if a { [0; 32] } else { OTHER }.into(),
-                        ..Default::default()
-                    },
-                    stepA: PqzPoolStepARecord {
-                        cw: if a { digest(&w.cw) } else { Default::default() },
-                        recipient: if a { OTHER } else { [0; 32] }.into(),
-                        wMemo: w.w_memo.into(),
-                        feeB: w.fee_b,
-                        auditorEpoch: 0,
-                        consumed: self.spends.contains(&(*key, 5)),
-                    },
-                    link: s.links.get(key).cloned().unwrap_or_default(),
-                }
-            })
-            .collect();
+        let mut state: BTreeMap<W, PqzPoolSpendRecord> = BTreeMap::new();
+        for (key, event) in &self.spends {
+            let r = self.record(key, *event, s.links.get(key), state.remove(key));
+            state.insert(*key, r);
+        }
+        let entry = |(key, event): &(W, u8)| PqzPoolSpendRecord {
+            spendEvent: *event,
+            ..state[key].clone()
+        };
+        s.spends = self.spends.iter().map(entry).collect();
+    }
+
+    /// The record under `key` after its entry `event`, `was` what stood there.
+    fn record(
+        &self,
+        key: &W,
+        event: u8,
+        link: Option<&PqzPoolLinkRecord>,
+        was: Option<PqzPoolSpendRecord>,
+    ) -> PqzPoolSpendRecord {
+        if let Some(mut r) = was {
+            match event {
+                4 => written::link(&mut r, link.unwrap().blob, link.unwrap().keyVersion),
+                _ => written::step_b(&mut r, event, payout_ptr(key)),
+            }
+            return r;
+        }
+        let w = self.sim.spends.iter().find(|s| s.key == *key).unwrap();
+        let first = written::First {
+            key: *key,
+            change: w.change_index,
+            fee: w.fee,
+            salt: w.salt,
+            v_memo: w.v_memo,
+        };
+        let link = link.map(|l| written::Linked {
+            commit: l.linkCommit.clone(),
+            fee: l.feeL,
+            epoch: l.auditorEpoch,
+            fee_recipient: [0xfe; 32],
+        });
+        match w.kind {
+            1 if w.hidden => written::merged(first, payout_ptr(key), self.epoch),
+            1 => written::withdraw(first, w.w, OTHER, link.as_ref()),
+            2 => written::ragequit(*key, w.salt, w.w),
+            _ => {
+                let owed = written::Owed {
+                    cw: digest(&w.cw),
+                    to: OTHER,
+                    w_memo: w.w_memo,
+                    fee_b: w.fee_b,
+                    epoch: self.epoch,
+                };
+                written::step_a(first, &owed, link.as_ref())
+            }
+        }
     }
 
     /// The scripted pool as it stands is the chain's at a later final block.

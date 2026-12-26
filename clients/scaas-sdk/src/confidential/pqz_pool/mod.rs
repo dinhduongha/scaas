@@ -48,3 +48,5 @@ pub(crate) mod withdraw;
 #[cfg(all(test, feature = "vectors"))]
 #[path = "world_tests.rs"]
 mod world;
+#[cfg(all(test, feature = "vectors"))]
+mod written;

@@ -3,6 +3,7 @@
 //! scan alone, again after its recipient rotated, and every answer before a proof. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::super::world::*;
+use super::super::written;
 use super::*;
 use alloy::primitives::U256;
 use std::sync::atomic::Ordering::SeqCst;
@@ -120,33 +121,79 @@ async fn nothing_is_built_before_a_scan() {
     assert!(matches!(o, PqzAnonOwed::Waits), "{o:?}");
 }
 
-/// The record's own values, and what is owed first: the link, then the step B; a landed one owes nothing.
+/// The record's own values, and what is owed first: the link, then the step B; a landed one owes nothing. Each proof is under the
+/// epoch its own record holds: the nullifier's is still 0 while either is owed.
 #[test]
 fn a_record_says_what_it_owes() {
     let d = |n: u64| super::super::pages::Digest {
         w0: U256::from(n),
         w1: U256::from(n + 1),
     };
-    let mut s = Spend::default();
-    s.nullifier.kind = 3;
-    s.nullifier.auditorEpoch = 1;
-    s.stepA.cw = d(7);
-    s.stepA.recipient = [3; 32].into();
-    s.stepA.feeB = 9;
-    s.link.linkCommit = d(20);
-    s.link.feeL = 4;
+    let first = written::First {
+        key: [4; 32],
+        ..Default::default()
+    };
+    let owed = written::Owed {
+        cw: d(7),
+        to: [3; 32],
+        fee_b: 9,
+        epoch: 1,
+        ..Default::default()
+    };
+    let link = written::Linked {
+        commit: d(20),
+        fee: 4,
+        epoch: 1,
+        ..Default::default()
+    };
     let of = |s: &Spend| Parent::of(s, "0x", 5, &[[1; 32], [2; 32]]);
+    let auditor = Some([2; 32]);
+    let mut s = written::step_a(first, &owed, Some(&link));
     let p = of(&s);
     let (cw, _, to, fee) = p.pays.unwrap();
     assert_eq!((cw, to, fee), (super::digest(el(&d(7))), [3; 32], 9));
     assert_eq!(p.link, Some((super::digest(el(&d(20))), 4)));
-    assert_eq!((p.auditor, p.until, p.deposit_no), (Some([2; 32]), None, 5));
-    s.link.linked = true;
+    assert_eq!((p.auditor, p.until, p.deposit_no), (auditor, None, 5));
+    written::link(&mut s, Address::repeat_byte(1), 3);
     assert!(of(&s).link.is_none() && of(&s).pays.is_some());
-    s.stepA.consumed = true;
+    assert_eq!(of(&s).auditor, auditor, "step B's");
+    written::step_b(&mut s, 5, Address::repeat_byte(2));
     assert!(of(&s).link.is_none() && of(&s).pays.is_none());
     // a public withdraw's record: the link alone
-    s.nullifier.kind = 1;
-    (s.link.linked, s.stepA.consumed) = (false, false);
+    let s = written::withdraw(first, 30, [3; 32], Some(&link));
     assert!(of(&s).link.is_some() && of(&s).pays.is_none());
+    assert_eq!(of(&s).auditor, auditor, "the link's");
+}
+
+/// PQP-0028: the token's auditor changed before the step A: its step B is proved to the auditor of the step A's epoch, whose UA the
+/// nullifier's own record names only once the payout is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
+    let mut w = World::payee(false).await;
+    w.keyed(1);
+    let (before, now) = ([0xa0; 32], [0xa1; 32]);
+    w.audited(before, None);
+    w.audited_next(now);
+    let ptr = Address::repeat_byte(0x4c);
+    let pk = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+    let code = hex(&[&[0u8][..], &pk].concat());
+    w.node.c.lock().unwrap().code.insert(low(ptr), code);
+    w.node.s.lock().unwrap().keyed_apart = Some((now, ptr));
+    let a = w.sim.paid(1_000, false, (1, 5));
+    w.land();
+    w.scan().await;
+    w.sim.theirs(&a, 300);
+    let link = super::super::pages::abi::PqzPoolLinkRecord {
+        linkCommit: super::super::world::digest(&[1; 8]),
+        blob: Address::repeat_byte(0x1b),
+        feeL: 0,
+        auditorEpoch: 1,
+        linked: true,
+        keyVersion: 1,
+    };
+    w.linked(w.sim.spends.last().unwrap().key, link);
+    w.land();
+    let nf = one(&w.scan().await).spends[0].nullifier.clone();
+    let p = ready(w.owed(&nf, own(true)).await.unwrap());
+    assert_eq!(p.entry(), "mtxPoolWithdrawStepB");
 }

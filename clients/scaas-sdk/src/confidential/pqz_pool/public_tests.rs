@@ -9,9 +9,9 @@
     clippy::arithmetic_side_effects
 )]
 use super::super::pages::abi::*;
-use super::super::pages::LANDED;
 use super::super::receive::issue;
 use super::super::receive::tests::{answer, pqz_token};
+use super::super::written;
 use super::*;
 use crate::confidential::pool_deposit::tests::D;
 use crate::confidential::pool_read::tests::fake_chain::CHAIN_ID;
@@ -21,7 +21,6 @@ use crate::confidential::receive::AnonReceiveRequest;
 use crate::confidential::words::be;
 use crate::events::Basis;
 use crate::op::{state, OpState, SubmitPath};
-use alloy::primitives::FixedBytes;
 use alloy::sol_types::SolCall;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::Mutex;
@@ -217,16 +216,13 @@ impl Pub {
             .unwrap()
             .try_into()
             .unwrap();
-        let record = PqzPoolDepositRecord {
-            depositor: w(&m["depositor"]).into(),
-            commitment: el(&c),
-            salt: FixedBytes(salt),
-            status: LANDED,
-            ..Default::default()
-        };
-        self.serve(|v| {
-            v.deposits.push(record);
-            v.nonce += 1;
+        let v = dec(&m["denomination"]).unwrap().to::<u64>();
+        let (of, to) = (w(&m["depositor"]), el(&c));
+        self.serve(|s| {
+            let leaf = s.deposits.len() as u32;
+            let record = written::public_deposit(of, to, salt, v, leaf);
+            s.deposits.push(record);
+            s.nonce += 1;
         });
     }
 
@@ -491,10 +487,10 @@ async fn exclusion_direct_and_through_the_router() {
         p.serve(|v| {
             v.config.associationMode = 1;
             v.deposits = (flags.iter())
-                .map(|x| PqzPoolDepositRecord {
+                .zip(0..)
+                .map(|(x, leaf)| PqzPoolDepositRecord {
                     excluded: *x,
-                    status: LANDED,
-                    ..Default::default()
+                    ..written::public_deposit([0x99; 32], Default::default(), [1; 16], 1, leaf)
                 })
                 .collect();
         });

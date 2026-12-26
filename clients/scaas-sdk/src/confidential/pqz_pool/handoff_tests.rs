@@ -7,7 +7,6 @@
     clippy::arithmetic_side_effects,
     clippy::panic
 )]
-use super::super::pages::abi::PqzPoolDepositRecord;
 use super::super::scan::{PqzAnonAmount, PqzAnonNoteState};
 use super::super::verifier::Proofs;
 use super::super::world::*;
@@ -208,19 +207,9 @@ pub(in crate::confidential::pqz_pool) async fn world() -> World {
         account: 0,
         index: 0,
     });
-    w.node.s.lock().unwrap().deposits = vec![PqzPoolDepositRecord {
-        depositor: r.ua.into(),
-        entryRef: entry_ref(&r.ua).into(),
-        commitment: digest(&r.commitment),
-        salt: r.salt.into(),
-        sendCounter: 0,
-        keyVersion: 0,
-        denomination: 0,
-        leafIndex: 0,
-        source: HIDDEN,
-        status: SUNK,
-        excluded: false,
-    }];
+    let of = (entry_ref(&r.ua), 0, 0);
+    let sunk = super::super::written::hidden_deposit(r.ua, digest(&r.commitment), r.salt, of);
+    w.node.s.lock().unwrap().deposits = vec![sunk];
     {
         let mut c = w.node.c.lock().unwrap();
         c.code
