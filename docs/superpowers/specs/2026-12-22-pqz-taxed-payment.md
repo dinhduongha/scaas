@@ -2314,7 +2314,7 @@ taxed reads (`pqz_tax_…`); the two share no code path and no record.
   scoped handle on a token with sealed openings
   ([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)), each of the version the debit was made with.
   **An own-key token without the opening is refused,** `PqzOpeningUnsupported`, before a word of the holder is
-  read (controller call 2026-12-26; SPECIFIED: the code is on branch `after-l4-small`, not compiled). Its key
+  read (controller call 2026-12-26; BUILT, `tax_sent_own_key_token_refused`, UNAUDITED). Its key
   exists only once the holder accepts what the token's verifier can learn of it; that acceptance is the holder's
   own, per token (CTR-PQZ-0037), and the SDK never makes it for them: no call of the SDK takes it yet, the taxed
   payment included, so the list refuses such a token as the payment does. The registry key is handed no blob of
