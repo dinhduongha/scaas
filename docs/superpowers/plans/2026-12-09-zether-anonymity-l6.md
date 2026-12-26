@@ -20,7 +20,8 @@ a third call beside the custody attestation and its check, `zether_anon_deposit_
 its row Task 13); a group-key UA (MuSig2, FROST) is refused by name, the SDK having no signer for it in any operation;
 the two dedication calls are commands of class `sign`, not `EXCLUDED` rows (Tasks 3, 5, 9; §23.12's question 4 is
 answered); `Op::revise` is under the feature (Task 2); `cli-pool-command-without-bit` is killed at the SDK's feature
-cell (Task 1).
+cell (Task 1); Task 1's half for the reference library moves to Task 13; the taxed review and the build's confirm
+print every field but the `salt` (Part E's frame, Task 19).
 [§ The SDK as built](#the-sdk-as-built) says what each task reads there, Part E adds
 the taxed payment's and the auditor list's commands, Part F the SDK's custody calls and the auditor's read of a
 balance entry, an ordinary transfer or a taxed payment (controller calls 2026-12-26), and [§ Lanes](#lanes) says what
@@ -267,7 +268,7 @@ every pin it moves; the full matrix runs once, at the round's end. No PQZ gate a
 - **G-bind** (Tasks 13, 16): for every language of `clients/scaas-sdk/bindings/langs`, `SCAAS_GEN=<lang> bash
   clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check`; a surface that moved is regenerated in the same
   commit; that language's own test line as CI's `scaas-sdk-bindings` cell runs it.
-- **G-ffi** (Tasks 1, 13): in `clients/scaas-sdk/ffi`, clippy with `--features sync-api` and with `--features
+- **G-ffi** (Task 13): in `clients/scaas-sdk/ffi`, clippy with `--features sync-api` and with `--features
   uniffi`, and the build, as CI's lines.
 - **G-deps** (Task 1, and any task that moves a lock): `cargo deny --locked check` and `cargo audit` for the crates
   whose lock moved; `python3 scripts/deps_current.py`; `python3 scripts/check_test_features.py`.
@@ -309,7 +310,7 @@ Roles are the spec's; names are controller call 1.
 
 | Path | Responsibility | Task |
 |---|---|---|
-| `clients/scaas-cli/Cargo.toml`, `Cargo.lock`; `clients/scaas-sdk/ffi/Cargo.toml`, its lock; `clients/scaas-sdk/bindings/js/Cargo.toml`, its lock | feature `zether-anon` in the three builds | 1 (the JS build: 16) |
+| `clients/scaas-cli/Cargo.toml`, `Cargo.lock`; `clients/scaas-sdk/ffi/Cargo.toml`, its lock; `clients/scaas-sdk/bindings/js/Cargo.toml`, its lock | feature `zether-anon` in the three builds | 1 (the reference library: 13; the JS build: 16) |
 | `clients/scaas-cli/src/calls.rs` | the pool's rows of `calls!` and of `EXCLUDED`; the pool's taxed pair; the auditor list's rows; the signed invoice's class; the file form of an input that holds a `salt` | 2–10, 19 and 20 (Step 0), 21, 22 |
 | `clients/scaas-cli/src/main.rs`, `src/config.rs`, `src/flex.rs` | only what a pool or a taxed command needs of the shared path: the view key's file, a receive plan's confirm, the linked submit, an input read from a file or standard input | 5, 7, 9, 19 (Step 0) |
 | `clients/scaas-cli/tests/cli.rs` | §23.11's CLI rows; the pool's two-sided class list; S4's paired traces through the commands; `salt_never_in_a_flag` | 1–12, 15, 19 and 20 (Step 0), 21, 22 |
@@ -362,18 +363,21 @@ Who owns which file while the round runs: [§ Lanes](#lanes).
 
 ### Task 1: Baseline: `zether-anon` in the builds, and the two scans (§23.8; §23.11 "The feature")
 
-**Files:** Modify `clients/scaas-cli/Cargo.toml`, `clients/scaas-sdk/ffi/Cargo.toml`, their locks,
-`clients/scaas-cli/tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs`; Create
+**Files:** Modify `clients/scaas-cli/Cargo.toml`, its lock, `clients/scaas-cli/src/config.rs` (the profile's
+`zether_pool` row), `clients/scaas-cli/tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs`; Create
 `runs/2026-12-09-zether-pool-l6-baseline.txt`
 
 **Waits for:** L4 Task 1; open point 1 for how the CLI has a build without the feature.
 
-**Required properties:** the CLI and the reference library link the SDK's `zether-anon`, and the load check's
-feature bits include its bit (a library built without it is refused `AbiMismatch` when the caller asks for the
-bit); a build without `zether-anon` lists no pool command (`scaas commands` names none, and a pool command's name
+**Required properties:** the CLI links the SDK's `zether-anon`. **The reference library's half is Task 13's** (changed
+2026-12-27, as found): the feature in `ffi/Cargo.toml`, the load check's bit (a library built without it is refused
+`AbiMismatch` when the caller asks for the bit) and the library's size pair. With `zether-anon` the generated
+`frb_generated.rs` lacks `ChainProfile`'s new field until the bindings are generated again, which Task 13 does, so the
+library cannot build with the feature before it. Here:
+a build without `zether-anon` lists no pool command (`scaas commands` names none, and a pool command's name
 answers `UnknownCommand`, exit 2) and exports no pool call (ZAP-0077); the baseline records, from the tree at L4's
 merge, the pool calls the two source scans see, what L4 left there to stay green (§ Prerequisites) and the size of
-the `scaas` binary and of the reference library before and after the feature (the method of
+the `scaas` binary before and after the feature (the method of
 `clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t42-evm-size.sh`), old → new.
 
 **As built (2026-12-26).** The bit is `ZETHER_ANON` (bit 35) of `scaas_sdk::features()`. The baseline lists the 56
@@ -384,13 +388,12 @@ before lane B starts ([§ Lanes](#lanes)).
 - [ ] **Step 1: tests:** the feature row of §23.11 in `tests/cli.rs` (the command list against
   `scaas_sdk::features()`'s bit, both ways) and in `feature_tree.rs` (L4 Task 1's row, read; extended only if it
   does not cover "exports a pool call"). Red: the CLI's build has no such bit.
-- [ ] **Steps 2–4:** the feature in the two manifests; green; G-cli, G-list, G-ffi, G-deps.
+- [ ] **Steps 2–4:** the feature in the CLI's manifest; green; G-cli, G-list, G-deps.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=1`): `cli-pool-command-without-bit` (one pool command's row left outside the
   feature's guard), killed at the SDK's feature cell, the build without `zether-anon`, where the row names a call
-  that is not there (as found 2026-12-27: the CLI has no cell of its own without the feature); `ffi-bit-not-asked`
-  (the load check's asked bits
-  without the pool's), killed by the load-check test.
-- [ ] **Step 6: Commit** `zether-pool L6 T1: zether-anon in the CLI and the reference library, baseline`.
+  that is not there (as found 2026-12-27: the CLI has no cell of its own without the feature). `ffi-bit-not-asked`
+  is Task 13's.
+- [ ] **Step 6: Commit** `zether-pool L6 T1: zether-anon in the CLI, baseline`.
 
 **Closes:** §23.8's last paragraph for the CLI and the native library; §23.11's feature row.
 
@@ -915,7 +918,8 @@ a second recorder.
 
 **Files:** Modify `clients/scaas-sdk/src/binding_list.rs`, `src/binding.rs`, `src/wasm.rs`, `src/frb.rs`,
 `src/wasm/js.rs`, `tests/binding.rs`, `bindings/js/run.sh`, `bindings/js/test/smoke.test.mjs` and the
-test-only memory probe under `bindings/js/test/`. Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
+test-only memory probe under `bindings/js/test/`; `clients/scaas-sdk/ffi/Cargo.toml` and its lock (the feature,
+moved here from Task 1). Regenerate `ffi/src/` and `bindings/<lang>/` by the generator.
 
 **Waits for:** L4 Tasks 7–16, 20–27, 30, 31; Task 1; lane S ended (Tasks 24, 25); open point 3 for the JS build.
 
@@ -1021,8 +1025,11 @@ both-ways test.
     Require the probe to find the live marker first and its last 64 bytes to be absent after release.
     Neither probe nor test build may ship.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
-  G-bind, G-ffi.
-- [ ] **Step 5: Mutants** (`ZPL6_TASK=13`): `list-pool-call-dropped` (one row removed), killed by
+  G-bind, G-ffi. **From Task 1** (2026-12-27): the reference library links `zether-anon` in the commit that
+  generates its surface again, the load check's asked bits include the pool's (a library built without it is
+  `AbiMismatch`), and the baseline record gains the library's size before and after, old → new.
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=13`): `ffi-bit-not-asked` (the load check's asked bits without the pool's;
+  from Task 1), killed by the load-check test; `list-pool-call-dropped` (one row removed), killed by
   `every_async_call_has_a_blocking_twin`'s both-ways half; `list-twin-dropped`, killed by the same test;
   `wasm-pool-export-dropped`, killed by `wasm_exports_every_binding_call`; `viewkey-as-bytes` (the export's output
   typed as plain bytes), killed by a test that reads the list's types for the view-key rows.
@@ -1160,6 +1167,12 @@ payment and the auditor list". Part B's frame holds for every command here. Stat
   answer type holds no `salt` prints as every other command. The two sink flags are the CLI's own, as a record's file
   form is: the flags' test lists them beside the SDK type's fields, for these commands alone. Task 20's Step 0 builds
   it and holds its tests and mutants.
+- **The review and the build's confirm carry a `salt` too** (controller call 2026-12-27; found while Task 19 was
+  built). The taxed review's `fields` hold `reference.salt` (`zether_tax.rs`), and the build's confirm shows those
+  fields again. The rule above covers both, with one difference, because a person has to read them: they print every
+  field but the salt and say that there is one. The whole answer, the salt in it, goes to the file the caller names by
+  the rule above, or to standard output only when the caller asks for that by name; with neither it is written
+  nowhere, which is no refusal. What is signed does not change. Task 19 holds its tests and mutants.
 - **Two spellings, neither changed by the CLI.** A command's flags and its `--json` answer carry the SDK's own
   field names (`tax_class`, `pay_id`, `from_ua` in a credit; `class` in the amounts). The job is the SDK's: the
   struct's names in Solidity's spelling (`taxClass`, `payId`) under `op.args.args`, and `auditorUA`, `auditorCheck`
@@ -1193,7 +1206,8 @@ comes from its file form (this part's frame); one by its amounts may stay inline
 text, what a relayer said its simulation refused the payment's last operation with. `--confirm` (the build alone):
 the word the review printed.
 
-**Required properties:** the review prints the SDK's `fields`, `changes` and `confirm` as given (the net, the tax
+**Required properties:** the review prints the SDK's `fields`, `changes` and `confirm` as given, but for
+`reference.salt` (this part's frame: every field but the salt, and a line that there is one) (the net, the tax
 and its class, the hidden fee, the tax account, the auditor, who can read the reference and under which key
 version, every warning) and signs, proves and sends nothing. The build takes the word from `--confirm` alone:
 without the word the review printed it is `TaxReadUnconfirmed` and nothing is proven, also under `--yes`, which
@@ -1233,7 +1247,10 @@ frame). S4's paired trace for this class is controller call 3's and is not built
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=19`): `tax-build-fetches-the-word` (the command calls the review itself and
   passes its word), killed by the test without `--confirm`; `tax-reported-dropped` (the input parsed, not passed),
   killed by the test in which the report makes the read; `tax-review-word-not-printed`, killed by the test that
-  builds from the printed word.
+  builds from the printed word; `review-prints-the-salt`, `confirm-prints-the-salt` and `review-salt-in-json` (the
+  salt left in the `--json` answer that names the file), each killed by a test that reads both outputs for the
+  salt's hex and finds it only in the sink asked for, with its control: the same review's digest and signed bytes
+  with a sink and without one are equal.
 - [ ] **Step 6: Commit** `zether-pool L6 T19: the taxed payment from a balance through the CLI`.
 
 **Bindings:** `zether_tax_review` and `prepare_zether_tax_payment` are rows today; Task 13 asserts them.
