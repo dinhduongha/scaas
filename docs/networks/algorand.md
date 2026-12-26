@@ -251,8 +251,9 @@ the longest window, since a shorter one ends at the job's own deadline, which en
 token's `lane_nonce`, whose answer names its round. A `submit` answered 400 keeps the hash the same way; any other
 status says nothing of the bytes and they are sent again. A pool error counts as the job's, but one that names the
 lane's own account under `overspend` or `below min` is the lane's: the job waits until the lane holds its minimum
-balance and the group's cost. The two texts are algod's (`ledgercore`'s `OverspendError` and `MinBalanceError`, read on
-its default branch on 2026-12-27, not at the pinned image). There is no refund
+balance and the group's cost. The two texts are algod's (`ledgercore`'s `OverspendError` and `MinBalanceError`), read at
+v5.0.5-stable, the release of the pinned image; any other text counts as the job's. Read there too: an error of the
+broadcast answers 400 even where the pool had taken the group, so a 400 alone never says that the group is gone. There is no refund
 on Algorand, so
 `op_consumed` answers for every job kind. Quote = the group's pooled fee + its MBR payments (no resend term: a group
 lands at most once). Fee per transaction = max(min fee, algod `fee` per byte × the widest signed size), + one min fee per

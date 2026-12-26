@@ -3778,7 +3778,13 @@ pub(crate) mod tests {
             }
             Ok(match self.op_consumed(job).await? {
                 Some(true) => Expiry::Spent,
-                _ => NOT_SPENT_PAST,
+                Some(false) => NOT_SPENT_PAST,
+                None => Expiry::NoRead(
+                    crate::typed::Bound::Time(9),
+                    true,
+                    Some(self.at().seq),
+                    None,
+                ),
             })
         }
         async fn lane_balance(&self, _: usize) -> Result<Option<u128>> {
@@ -4204,6 +4210,16 @@ pub(crate) mod tests {
         assert!(r.round(&[]).await.is_empty(), "built at no other slot");
         r.a.at().expired = true;
         assert_eq!(r.round(&[]).await, told(&[(5, "queued"), (6, "queued")]));
+        // or for its deadline, where no read tells how it ended
+        let mut r = Run::new(&[(5, once)]).await;
+        r.a.at().markless = true;
+        r.round(&[5]).await;
+        r.a.at().seq = 4;
+        assert!(r.round(&[]).await.is_empty());
+        r.a.at().until = now() - 1;
+        assert_eq!(r.round(&[]).await, told(&[(5, "consumed")]));
+        assert!(r.why().starts_with("unknown: "), "{}", r.why());
+        assert!(r.open.jobs.is_empty() && !r.held(5));
         // more hashes than are kept: the oldest cannot be asked for any more
         for (markless, end) in [(true, "consumed"), (false, "broadcast")] {
             let mut r = Run::new(&[(5, &[Do::Unused(Cause::Chain); 17])]).await;

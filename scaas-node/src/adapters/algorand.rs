@@ -6569,7 +6569,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(a.lane_balance(0).await.unwrap(), Some(10_000_000));
     }
 
-    /// NODE-LANE-0026: algod names the account it found short. A lane's: it waits until the lane holds its minimum beside the group's
+    /// NODE-LANE-0026: algod names the account it found short (the two texts as v5.0.5-stable writes them). A lane's: it waits until the lane holds its minimum beside the group's
     /// cost. Any other account's counts as the job's.
     #[tokio::test]
     async fn a_pool_error_of_the_lanes_balance_is_the_lanes() {
@@ -6586,7 +6586,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         let app = algorand_address(&app_address(TOKEN));
         for (m, cause) in [
             (
-                format!("overspend (account {lane}, data {{}}, tried to spend {{9}})"),
+                format!("overspend (account {lane}, data {{MicroAlgos:{{Raw:5}}}}, tried to spend {{Raw:9}})"),
                 Cause::Balance(103_000),
             ),
             (
@@ -6594,10 +6594,12 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
                 Cause::Balance(103_000),
             ),
             (
-                format!("overspend (account {app}, data {{}}, tried to spend {{9}})"),
+                format!("overspend (account {app}, data {{MicroAlgos:{{Raw:5}}}}, tried to spend {{Raw:9}})"),
                 Cause::Job,
             ),
             (format!("account {lane} is not opted in"), Cause::Job),
+            // a text this release does not have: the general path
+            (format!("account {lane} is short of funds"), Cause::Job),
         ] {
             let p = json!({"pool-error": m, "confirmed-round": 0});
             let id = crate::addresses::b32encode(&[0x42; 32]);
@@ -6637,11 +6639,12 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             (1, json!(6_000), 6_001, None),
             (1, json!(null), 6_001, None),
         ] {
-            let mut g = w.lock().unwrap();
-            let view = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
-            g.views.insert(view, next.to_be_bytes().to_vec());
-            g.answers_at = Some(at.clone());
-            drop(g);
+            {
+                let mut g = w.lock().unwrap();
+                let view = selector("lane_nonce(uint8,byte[32],byte[32])uint64");
+                g.views.insert(view, next.to_be_bytes().to_vec());
+                g.answers_at = Some(at.clone());
+            }
             assert_eq!(
                 a.op_consumed_from(&j, height).await.ok(),
                 mark,
