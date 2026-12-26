@@ -343,7 +343,11 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
      of a proof that the wallet's own
      reference verifier accepts against the record and its own current account or note**: `ProofRejected` on
      this route, and on the pool route the refusal of whichever check takes the auditor key first
-     (`BadAuditorLink`, `BadTaxSigma`). The auditor key is the one value of the record a verifier takes from
+     (`BadAuditorLink`, `BadTaxSigma`). **A row the chain has decided keeps no proof to check:** there only
+     the chain's `ProofRejected` (the transaction's, or the wallet's own simulation of it) makes the read,
+     without that check, and a relayer's word makes none (controller call 2026-12-26; owner: no, the owner may
+     override; review row TX-11; SPECIFIED: as built, UNAUDITED, a decided row keeps the last answer its send
+     got, the gateways' among them, and the read is made on it). The auditor key is the one value of the record a verifier takes from
      state, so such a refusal means it was replaced: on the pool route, which names no auditor (ABS-0009). On
      this route a replaced shared auditor is refused `AuditorNotListed` before the proof and a listed
      auditor's key never changes (ABS-0007, ABS-0011), so the case no longer fires for that reason and stays
@@ -860,9 +864,10 @@ declare `mtxConfidentialPayWithTax` in their ABI ([ARCH-POS-0029](../../decision
   nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` with the nested types of
   ZTX-0021, generated and pinned; the envelope signer authorizes the outer fee only, a fee of 0 too, and the
   statement carries `ZTX_V1_RELAYED` with that envelope's binding. **Beside the fee the envelope binds
-  `auditorUA` and `auditorCheck`, and they differ in authority by path** ([ABS-0011](2026-12-24-auditor-by-sender.md#ABS-0011)): a direct call's proof binds them (its
-  binding word is their digest); on a relayed call the envelope's signature alone does, so the signer of
-  another account's envelope can wrap the same proof with another flag, which is ABS-0011's stated limit.
+  `auditorUA` and `auditorCheck`, and they differ in authority by path** ([ABS-0011](2026-12-24-auditor-by-sender.md#ABS-0011)): a direct call's proof binds both (its
+  binding word is their digest); on a relayed call the proof binds the auditor through its key `Y_a` and the
+  envelope's signature alone binds the flag, so the signer of another account's envelope can wrap the same
+  proof with another flag, never with another auditor, which is ABS-0011's stated limit.
 - **Relayed, generic:** the inner call of `mtxExecute` (a UA envelope) and of `executeMetaTransaction` (an
   address envelope), with data byte-identical to the direct calldata (CTR-ZTH-0034). The two paths have two
   bindings (the UA tag with `from` as `bytes32`; the address tag), so a proof made for one fails in the other.
@@ -921,7 +926,7 @@ its form does not use is empty, 0 or `O`, else `BadPayload`.
   `taxFloor`, `taxCap`, `minAmt`, `feeFloor` `uint64`; `taxClass` `uint8`; `payId` `bytes32`; `kemVersionPayee`,
   `kemVersionTax` `uint64`; an envelope, the memo and the proof `bytes`.
 - **Node JSON, one mapping.** The struct's names in Solidity's spelling (`taxClass`, `payId`) under `args`, then
-  `proof` (controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and
+  `auditorUA`, `auditorCheck` ([ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012)) and `proof` (controller call 2026-12-26; owner: no, the owner may override: every built row, job-api.md, `ua-rs` and
   the SDK spell them so; it replaces "in snake case"). No other spelling or
   nesting is taken: the job decoder refuses an unknown field and a missing one.
 
@@ -970,7 +975,8 @@ contract's byte for byte; an unknown field, `tax_request` among them, and a miss
    (`BadAuditorCheck`), so a payment with copies that names no listed auditor is never answered by a party's
    key (review row S4-2). The key compared is the named auditor's when the payment carries the copies
    (ABS-0001 (4)) and the shared auditor's of the token's state when it carries none; a listed auditor that the
-   payment does not name is no party to it. So `FULL` without copies and the auditor a party answers
+   payment does not name is no party to it (controller call 2026-12-26; owner: no, the owner may override; as
+   built in `ZetherTaxLib._auditorNoParty`). So `FULL` without copies and the auditor a party answers
    `AuditorRequired`.
 4. Shapes: `sealedMemo` of `1 + 40·M` bytes (`BadPayload`); the envelopes (`PayEnvelopeLength`,
    `PayEnvelopeWithoutPayId`, `PayEnvelopeNoKey(ua, version)` against the registry's `zether-pool` record of the
@@ -1283,8 +1289,11 @@ limits; nothing in the token or the prover refuses a form for a gas or block rea
   requires regular ≤ the cap and regular + state ≤ the block gas limit (EIP-8037). When it does not fit it refuses `TX_EXCEEDS_CHAIN_LIMIT` with the two figures and the two
   limits, makes no proof, and names what fits on that chain (the same payment with fee mode (a), (b) or (c), or
   without an envelope). It never changes the payment itself. **Where the chain profile has no gas row of the
-  form, nothing is refused here** ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md): a chain without a gas table
-  keeps the kind), and the guard is the node's read, below. Where the form's row is there and the row of
+  form, nothing is refused here** (controller call 2026-12-26; owner: no, the owner may override: to refuse would
+  end the kind on every chain whose profile has no measured row, against the intent of
+  [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). A relayed payment's guard is then the node's read, below;
+  one sent from an own account has no quote and is `GasUnquoted`, as every self-relay without a figure. Where the
+  form's row is there and the row of
   another part of the payment is not (the signer's verify, the transaction's own), the answer is
   `GasUnquoted`, never "fits".
 - The node refuses the job by the same name from its own read of the chain, terminal for that chain, nothing sent.
@@ -1332,7 +1341,7 @@ screens depend on the SDK call and on no rule of this spec.
 - **Row.** One `ua_metatx` row for the entry on contract kind `zether` (`typed.rs`), its `guard.rs` rule equal to
   the allow-lists of kinds 10 and 11 in both directions (ZTX-0020). The node's kind `zether` is all four Zether
   contracts: a job for a token of kind 2 or 3, which declares no such entry, is refused with nothing sent; args built from the named fields of ZTX-0021 (the three legs with
-  their named points, `taxClass`, the terms, `payId`, the envelopes with their versions) and `proof`, in ZTX-0021's one mapping; every decode
+  their named points, `taxClass`, the terms, `payId`, the envelopes with their versions), `auditorUA`, `auditorCheck` and `proof`, in ZTX-0021's one mapping; every decode
   bounded by length and depth. No new job kind; never on
   the mesh.
 - **Fee decision:** PTX-0040's, unchanged, its counting included: `paid = pub + floorBase` in token base
@@ -1349,7 +1358,9 @@ screens depend on the SDK call and on no rule of this spec.
   terminal for the job (the buyer proves again). What ends is the node's job and never the payment: the
   wallet's row ends by the chain alone (OPL-0010 (2b)), and the proof made again is another job on the same
   nonce. The pool job differs ([ZPX-0015](2026-12-22-zether-pool-taxed-payment.md#ZPX-0015)) because it is a
-  pool job, which waits under NODE-JOB-0031's named reason; this row is a meta-tx job and has no such wait. Never
+  pool job, which waits under NODE-JOB-0031's named reason; this row is a meta-tx job and has no such wait. The
+  auditor's two refusals (`AuditorNotListed`, `AuditorNotAssigned`) are no part of PTX-0009's names and keep
+  [ABS-0012](2026-12-24-auditor-by-sender.md#ABS-0012)'s rule: such a job is not `dead` while it is valid. Never
   `dead` while a sent transaction may still land.
 - **Operators' note.** (1) One new entry on kind `zether`. (2) A hidden fee is a Zether credit: the operator's
   fee UA is a registered `zether-bls12381` account whose secret stays in the operator's wallet. (3) The node's

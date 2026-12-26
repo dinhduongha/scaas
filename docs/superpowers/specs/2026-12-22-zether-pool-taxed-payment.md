@@ -581,7 +581,8 @@ envelope and memo in state; every reader from state.**
   `paymentKemAt(recipient, 1, version)` for **every** kind 4 entry of the read that carries an envelope, once per
   envelope (the recipient and the version are in the page), or for none. **A read's calls go out side by side,
   so their order is not fixed and nothing may rest on it** (review row C3-3): what is fixed is the set, one
-  call per envelope by recipient and version, a recipient asked again for each. It
+  call per envelope by recipient and version, a recipient asked again for each, and the order in which they
+  are issued never depends on which entries are the wallet's own, on what it holds or on what it could open. It
   fetches nothing on account of the entries whose nullifier is its own, **and it skips no call because the record
   is in its cache**. A payer holds its seller's record from the build and a wallet restored from the seed holds
   none: a skipped call would mark exactly that client's purchases. The cache (part 1's

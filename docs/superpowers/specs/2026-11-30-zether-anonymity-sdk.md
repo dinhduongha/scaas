@@ -384,7 +384,7 @@ gateway answers a post while it holds one is the node's rule,
 (ZAP-0059), bound to that relayer and its fee, and sends it when it is built; it posts nothing to a relayer that holds one. An
 attempt sent from an own account holds its relayer only while its own transaction can still land: once that one
 was refused at its simulation and never sent, is final and failed, or was replaced, and the gateway was never
-given the job or holds none of it, the relayer is free again (review rows S-10, S-12). With no such
+given the job or holds none of it, the relayer is free again (review rows S-10, S-12; as built, `22c22bdef`, UNAUDITED). With no such
 relayer (one relayer; two or more, each holding a job) it builds nothing, and `Op::revise` answers `NoFreeRelayer` with
 zero proofs and posts ([lifecycle §5](2026-12-08-confidential-op-lifecycle.md#5-calls-by-state); re-review 8, Z-25). **No attempt is
 proved ahead and held unsent** (the part of controller call 306 that stands, replacing 305; fix re-read 2 of
