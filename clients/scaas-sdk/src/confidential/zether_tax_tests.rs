@@ -1588,13 +1588,19 @@ async fn ztax_rebuilt_beside_its_own_attempts_only() {
     );
 }
 
-/// OPL-0010, 5: a refused operation whose record is lost opens to no rebuild, under its own reference or another: what its proof was
-/// checked against is gone.
+/// OPL-0010, 5: a refused operation whose record is lost opens to no rebuild, under its own reference, another or none: what its
+/// proof was checked against is gone. A reference read anew has another salt, so the payment's tag refuses it too; a payment without
+/// one has the same tag, and the lost record alone refuses it.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_refused_without_its_record() {
-    for (what, renamed) in [("another reference", true), ("its own reference", false)] {
+    for (what, renamed) in [
+        ("another reference", true),
+        ("its own reference", false),
+        ("no reference", false),
+    ] {
         let t = T::one().await;
         let mut r = t.pay("a");
+        r.reference.without = what == "no reference";
         if renamed {
             r.reference = sealed(ZetherTaxSeal::HandedOver);
             r.reference.pay_no = Some(hex(&[0x9A; 32]));

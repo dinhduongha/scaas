@@ -861,8 +861,21 @@ fn deposit_linked() {
     assert_eq!(verify_deposit(vk, &st, &o), Ok(()));
 }
 
+/// Two PLONK proofs with no commitment in common: every wire, the permutation product, the quotient and the openings
+/// blinded anew.
+fn plonk_fresh(what: &str, a: &plonk::Proof, b: &plonk::Proof) {
+    let (a, b) = (a.to_bytes(), b.to_bytes());
+    for (i, (x, y)) in a[..13 * 128]
+        .chunks(128)
+        .zip(b[..13 * 128].chunks(128))
+        .enumerate()
+    {
+        assert_ne!(x, y, "{what}: PLONK commitment {i} repeated");
+    }
+}
+
 /// Two production calls with one input: every CP point differs by role (the deposit's `cCp`, `cCpW`, the label's
-/// `cCp`), and so do the credit's and the link's points.
+/// `cCp`), and so do the credit's and the link's points, every Σ and PoK nonce point and every PLONK commitment.
 #[test]
 fn calls_fresh_per_role() {
     let st = dstmt(D, V);
@@ -870,6 +883,15 @@ fn calls_fresh_per_role() {
         .map(|_| prove_deposit(&keys(18).0, &st, dwit(V), f(X_S)).unwrap())
         .collect();
     assert_ne!(d[0].ccp, d[1].ccp, "role 1 (v): cCp repeated");
+    let (s0, s1) = (&d[0].sigma, &d[1].sigma);
+    for (a, b, name) in [
+        (s0.a1, s1.a1, "deposit a1"),
+        (s0.a2, s1.a2, "deposit a2"),
+        (s0.pok.a, s1.pok.a, "deposit pok.a"),
+    ] {
+        assert_ne!(a, b, "{name} repeated");
+    }
+    plonk_fresh("deposit", &d[0].proof, &d[1].proof);
     let s = wstmt(82);
     let w: Vec<WithdrawProof> = (0..2)
         .map(|_| prove_withdraw(&keys(9).0, var(9), &s, note(label0(), W)).unwrap())
@@ -888,9 +910,30 @@ fn calls_fresh_per_role() {
         (c0.d_wa, c1.d_wa, "dWa"),
         (l0.c_a, l1.c_a, "cA"),
         (l0.d_a, l1.d_a, "dA"),
+        (l0.a1, l1.a1, "link a1"),
+        (l0.a2, l1.a2, "link a2"),
+        (l0.a3, l1.a3, "link a3"),
+        (l0.pok.a, l1.pok.a, "link pok.a"),
     ] {
         assert_ne!(a, b, "{name} repeated");
     }
+    let sigma = |i: usize| w[i].credit.as_ref().unwrap().1;
+    for (i, (a, b)) in sigma(0).a.iter().zip(&sigma(1).a).enumerate() {
+        assert_ne!(a, b, "credit a{} repeated", i + 1);
+    }
+    assert_ne!(sigma(0).pok.a, sigma(1).pok.a, "credit pok.a repeated");
+    plonk_fresh("circuit 9", &w[0].proof, &w[1].proof);
+}
+
+/// A withdraw without a committed value (circuit 0): its context is one digest for both calls, so its PLONK blinding is all
+/// that is drawn, and two production proofs of it share no commitment.
+#[test]
+fn plain_withdraw_blinded_anew() {
+    let s = wstmt(83);
+    let [a, b] =
+        [(); 2].map(|()| prove_withdraw(&keys(0).0, var(0), &s, note(label0(), W)).unwrap());
+    assert_eq!((a.public, a.digest), (b.public, b.digest), "one statement");
+    plonk_fresh("circuit 0", &a.proof, &b.proof);
 }
 
 /// A6's exercise: an honest proof of each spend kind accepted under its own statement and refused under that

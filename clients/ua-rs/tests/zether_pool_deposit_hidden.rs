@@ -496,6 +496,49 @@ mod proving {
         assert_ne!(a.deposit.ccp, b.deposit.ccp, "the CP blinders");
     }
 
+    /// The product's own call, every draw the operating system's: two hidden deposits of one form share no salt, no part of
+    /// the transfer's proof and no point of the deposit's. With an auditor: without one two of its points are `O` by format.
+    #[test]
+    fn two_product_deposits_share_nothing() {
+        let (w, p) = (wallet(), pool());
+        let k = alice(&w);
+        let hd = spend(&w, &p, k.ua());
+        let acct = account(&p, &k);
+        let ks = keys();
+        let y_aud = h(&p.rows["auditorY"]);
+        let mut form = args(&p, &acct, None);
+        form.auditor = Some(&y_aud);
+        let mut seen = shown(None);
+        seen.auditor = true;
+        let [a, b] = [(); 2].map(|()| hd.deposit_hidden(&k, &ks, &form, &seen).unwrap());
+        assert_ne!(a.leaf, b.leaf, "the note's own salt");
+        assert_ne!(a.transfer, b.transfer, "the transfer's salt");
+        let points = |o: &HiddenDeposit| {
+            let d = &o.deposit;
+            [
+                &d.ccp[..],
+                &d.a1,
+                &d.a2,
+                &d.pok[..128],
+                &d.proof[..13 * 128],
+            ]
+            .concat()
+        };
+        for (what, x, y) in [
+            (
+                "transfer",
+                a.transfer_proof.clone(),
+                b.transfer_proof.clone(),
+            ),
+            ("deposit", points(&a), points(&b)),
+        ] {
+            assert_eq!(x.len(), y.len());
+            for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+                assert_ne!(x, y, "{what}: part {i} of two product deposits repeated");
+            }
+        }
+    }
+
     /// A generator with `left` draws in it, then none.
     struct Failing {
         rng: ChaCha20Rng,

@@ -20,8 +20,9 @@ TASKS["N"] = [
     ("two-rebuilds-open", [(_NS, "ops.iter().filter(live).all(open)", "ops.iter().filter(live).any(open)")], sdk_test(_NC + "followed_beside_the_first", POOL), "one open at a time"),
     ("spent-nonce-is-a-landing", [(_NR, "false => SdkError::PaymentNonceSpent,", "false => SdkError::PaymentLanded,")], sdk_test(_NC + "followed_beside_the_first", POOL), "PaymentNonceSpent"),
     ("worthless-proof-opens", [(_NR, ".is_some_and(proof) && !holds(r))", ".is_some_and(proof) && !holds(r) && false)")], sdk_test(_NT + "ztax_proof_rejected_reads_once", POOL), "a proof of no worth"),
-    # the tag's reference is behind two guards: the record's own (list O, another-reference-replaces-the-kept) and the lost record's
+    # the tag's reference is behind two guards: the record's own (list O, another-reference-replaces-the-kept) and the lost record's;
+    # the lost record's is alone for a payment without a reference, whose tag has no salt
     ("another-reference-is-the-same", [(_NTX, "json!([r.payment, p.record.meta.map(|(s, n)| (hex(&s), hex(&n)))])", "json!([r.payment])"), (_NTX, "    if p.tries.lost(&p.record) {", "    if p.tries.lost(&p.record) && false {")], sdk_test(_NT + "taxpay_refused_without_its_record", POOL), "another reference, its record lost"),
-    ("refused-one-opens-without-its-record", [(_NTX, "    if p.tries.lost(&p.record) {", "    if p.tries.lost(&p.record) && false {")], sdk_test(_NT + "taxpay_refused_without_its_record", POOL), "its own reference, its record lost"),
+    ("refused-one-opens-without-its-record", [(_NTX, "    if p.tries.lost(&p.record) {", "    if p.tries.lost(&p.record) && false {")], sdk_test(_NT + "taxpay_refused_without_its_record", POOL), "no reference, its record lost"),
     ("record-kept-in-clear", [(_NT_READ, "record: h.seal_record(PAID_RECORD, true, &plain)?,", "record: String::from_utf8_lossy(&plain).into_owned(),")], sdk_test(_NT + "ztax_record_sealed_at_rest", POOL), "after the review"),
 ]

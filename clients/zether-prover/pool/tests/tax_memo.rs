@@ -547,6 +547,54 @@ fn tax_draws_recorded() {
     assert!(of("range proof") >= 2 * 6 * (4 + 2 * 64));
 }
 
+/// ZAP-0068 through the product's own entry: two calls with the same inputs share no point of the credit, of its Σ, of the link or
+/// of an opening PoK, no PLONK commitment and no part of a range proof.
+#[test]
+fn tax_product_calls_share_nothing() {
+    let st = stmt(true, true);
+    let r = reference();
+    let to = both();
+    let p = Payment {
+        split: split_of(&st),
+        reference: Some(&r),
+        envelopes: &to,
+    };
+    let [a, b] =
+        [(); 2].map(|()| prove_tax_withdraw(&keys(9).0, var(9), &st, wit(p.split), &p).unwrap());
+    let points = |o: &TaxWithdrawProof| {
+        let l = o.link.as_ref().unwrap();
+        let sigma = o.sigma.legs.iter().flat_map(|l| [l.a2, l.a3, l.a4, l.a6]);
+        let own = [l.c_a, l.d_a, l.ccp, l.a1, l.a2, l.a3, l.pok.a, o.pok.a];
+        let own = own
+            .into_iter()
+            .chain([o.sigma.a1, o.sigma.a5])
+            .chain(sigma)
+            .flat_map(|p| g1_bytes(&p));
+        [o.credit.encode(), own.collect()].concat()
+    };
+    for (what, x, y) in [
+        ("a point", points(&a), points(&b)),
+        (
+            "a PLONK commitment",
+            a.proof.to_bytes()[..13 * 128].to_vec(),
+            b.proof.to_bytes()[..13 * 128].to_vec(),
+        ),
+        (
+            "a range proof",
+            a.range_proofs.clone(),
+            b.range_proofs.clone(),
+        ),
+    ] {
+        assert_eq!(x.len(), y.len());
+        for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+            assert_ne!(x, y, "{what} of two product calls repeated: {i}");
+        }
+    }
+    for o in [&a, &b] {
+        assert_eq!(verify(9, &st, o), Ok(()));
+    }
+}
+
 // ---- ZPX-0009 ----
 
 /// The secrets of the test's note.

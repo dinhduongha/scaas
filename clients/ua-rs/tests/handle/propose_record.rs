@@ -6,7 +6,7 @@ use super::backup::{
     draw, group, member, read, record, structure, uas, word, Group, Member, CU, ON_T1, REG, SHARED,
     T1,
 };
-use super::debit::{blob, counters, digest, verifies};
+use super::debit::{blob, counters, digest, parsed, verifies};
 use super::propose_debit::{admitted, all, authorized, due, group_keys, own as own_read, set};
 use super::roll::{Counted, TOKEN};
 use super::*;
@@ -412,10 +412,16 @@ fn rotation_with_pending_credits() {
         ..due(0, 0)
     };
     let d = deb(T1, 0, None, &win);
-    let b = h
-        .prove_migration(&d, &t, &to, None, 98, Mode::Hash, &new)
-        .unwrap();
-    assert!(verifies(&b));
+    let run = || {
+        h.prove_migration(&d, &t, &to, None, 98, Mode::Hash, &new)
+            .unwrap()
+    };
+    let (b, other) = (run(), run());
+    assert!(verifies(&b) && verifies(&other));
+    let (x, y) = (parsed(&b), parsed(&other));
+    assert_ne!(x.u, y.u, "two migrations of one debit: the encryption");
+    assert_ne!(x.u_f, y.u_f, "two migrations of one debit: the rest");
+    assert_ne!(b.proof(), other.proof(), "two migrations of one debit");
     assert_eq!(b.p(), 3);
     let nh = next.admit(&new).unwrap();
     let code = blob(&b, &[1]);

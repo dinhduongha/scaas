@@ -301,7 +301,11 @@ fn two_proofs_of_one_debit_differ() {
     });
     let (x, y) = (parsed(&a), parsed(&b));
     assert_eq!(x.t, y.t);
-    assert_ne!(x.header[st::H_SALT], y.header[st::H_SALT]);
+    assert_ne!(
+        x.header[st::H_SALT],
+        y.header[st::H_SALT],
+        "the salts of two transfers"
+    );
     assert_ne!(x.u, y.u);
     assert_ne!(x.u_f, y.u_f);
     assert_ne!(a.proof(), b.proof());
@@ -1532,6 +1536,18 @@ fn a_token_key_without_the_opening() {
         assert!(
             matches!(pqzl::verify_fast(op, &stmt, &proof), Ok(true)),
             "{cmd}"
+        );
+        let again: Value =
+            serde_json::from_str(&run(&k, cmd, s0, &st::PQZL_ID, &req(cmd)).unwrap()).unwrap();
+        assert_ne!(
+            b(&again["stmt"]),
+            stmt,
+            "{cmd}: two encryptions of one request"
+        );
+        assert_ne!(
+            b(&again["proof"]),
+            proof,
+            "{cmd}: two proofs of one request"
         );
         let before = uses();
         let r = req(cmd);
