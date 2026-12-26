@@ -489,7 +489,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `warning.taxAccount`) and one word, `confirm`, over all of it; nothing is encrypted there. `prepare_zether_tax_payment` takes
   that word and proves only what it names, else `TaxReadUnconfirmed`; it asks a node nothing about the seller.
 - **The build read** is one answer of one block by a named or default node, or by a strict majority of at least three, else
-  `TAX_READ_UNVERIFIED`. It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
+  `TAX_READ_UNVERIFIED`; the nodes must agree on the whole of it, the sellers of `read_with` too. A key that is not its account's is
+  `RECIPIENT_KEY_MISMATCH` where the payment credits it; a seller's of `read_with` is `TAX_READ_UNVERIFIED`, which does not say whose.
+  It is made once for a payment, which is one payee and the caller's id `payment`, and kept with it in
   `sdk.state` (an import drops it), sealed by the account's spend handle as the pool's own records are (record type 2 under the
   UA's scope), since it holds the reference's salt and `payNo`; in clear are the payer's UA and the payment's name, keyed from the
   seed, which tells nothing of the id nor of the payee. It is made again only where a refusal shows a value changed (the operation's own, or `reported` by a

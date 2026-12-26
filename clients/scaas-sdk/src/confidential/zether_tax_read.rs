@@ -8,9 +8,7 @@
 //! build encrypts to the record and asks a node nothing about the seller. The one refresh rule is [`refresh`]'s: a refusal that
 //! shows a value of the record changed, a lost record, or a fee payee it does not hold, for which that account's key alone is
 //! read. Whatever a new read changes waits for the person, who sees it in the payment's review. UNAUDITED.
-use super::read::{
-    auditor_key, auditor_list, field, ns, point_words, registered, Asked, Auditors, ListSlots,
-};
+use super::read::{auditor_key, auditor_list, field, ns, point_words, Asked, Auditors, ListSlots};
 use super::tax_shared::{bytes, latest_kem, serve, ServedBy};
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, W,
@@ -71,7 +69,7 @@ pub(crate) struct Occupied {
 #[serde(deny_unknown_fields)]
 struct PartyKept {
     ua: W,
-    /// `Y`, `0x` hex; empty where the registry holds no Zether key under the UA
+    /// `Y` as the registry's record gave it, `0x` hex; empty where it holds no Zether key under the UA
     key: String,
     /// `None`: an account added at a retry, whose credit is priced at the dearest row (ZTX-0030)
     occupied: Option<Occupied>,
@@ -123,17 +121,26 @@ pub(crate) struct Kept {
     kems: Vec<KemKept>,
 }
 
-/// What one endpoint answered, unchecked (compared whole under agreement).
+impl PartyKept {
+    /// Whether the key is the one `ua` is the hash of.
+    fn own(&self) -> bool {
+        let of = |y: Vec<u8>| scaas_ua::derive_ua(ZETHER_KIND, &y, false).ok();
+        bytes(&self.key).is_ok_and(|y| of(y) == Some(self.ua))
+    }
+}
+
+/// What one endpoint answered, unchecked (compared whole under agreement): every account of a batch in it.
 #[derive(Clone, Debug, PartialEq)]
 enum Raw {
     /// not a token of the factory's of a kind with tax classes
     Other,
-    Answer(Box<Kept>, RawAuditors),
+    Answer(Box<Kept>, Beside),
 }
 
-type RawAuditors = (Vec<W>, super::read::RawList);
+/// The auditors' words, and each seller asked about with its tax account.
+type Beside = (Vec<W>, super::read::RawList, Vec<(W, W)>);
 
-/// `ua`'s Zether key where its record is held; empty where there is none.
+/// The Zether key of `ua`'s record where that is held, as answered ([`PartyKept::own`] checks it); empty where there is none.
 async fn key_of(pool: &EvmPool, at: &At, reg: Address, ua: &W) -> Result<String, ReadError> {
     let (held, _) = held_at(pool, at, reg, ua).await?;
     // the registry's records are its slot 0, keyed by the UA
@@ -143,7 +150,11 @@ async fn key_of(pool: &EvmPool, at: &At, reg: Address, ua: &W) -> Result<String,
         return Ok(String::new());
     }
     let code = code_within(pool, at, ptr, CODE_MAX).await?;
-    Ok(registered(ua, &rec, &code).map_or(String::new(), |y| hex(&y)))
+    let zether = rec.ends_with(&ZETHER_KIND.to_be_bytes());
+    Ok(match code.split_first() {
+        Some((0, y)) if zether && y.len() == 128 => hex(y),
+        _ => String::new(),
+    })
 }
 
 /// What a credit to `ua` finds: the length words of `pending`'s two points, the counters word.
@@ -220,7 +231,7 @@ async fn fetch(
     let shared = point_words(pool, at, token, &shared).await?;
     // ZTX-0005's batch: every seller asked the same views, in one order that does not say which is paid
     let sellers: BTreeSet<W> = ask.also.iter().copied().chain([ask.payee]).collect();
-    let mut asked = Asked {
+    let asked = Asked {
         parties: ask
             .from
             .into_iter()
@@ -233,14 +244,12 @@ async fn fetch(
         },
     };
     let list = auditor_list(pool, at, token, &modes, &slots, &asked).await?;
-    asked.parties = ask.from.into_iter().chain([ask.payee]).collect();
-    let list = list.only(&asked);
     let classes = classes(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
     // an envelope to the seller, one to its tax account
     let mut accounts = sellers.clone();
-    let mut sealed_to = vec![];
+    let (mut sealed_to, mut assigned) = (vec![], vec![]);
     let mut tax_account = [0; 32];
     for s in &sellers {
         let seller = B256::from(*s);
@@ -248,6 +257,7 @@ async fn fetch(
             .await?
             .0;
         accounts.insert(account);
+        assigned.push((*s, account));
         let of = [*s, account].into_iter().zip(ask.envelopes);
         sealed_to.extend(of.filter(|(u, on)| *on && *u != [0; 32]).map(|(u, _)| u));
         if *s == ask.payee {
@@ -256,29 +266,15 @@ async fn fetch(
     }
     let scale = view_at(pool, at, token, shieldScaleCall {}).await?;
 
-    let of_payment: BTreeSet<W> = [ask.payee, tax_account]
-        .into_iter()
-        .chain(ask.fee_payees.iter().copied())
-        .filter(|u| *u != [0; 32])
-        .collect();
-    accounts.extend(&of_payment);
+    accounts.extend(&ask.fee_payees);
     accounts.remove(&[0; 32]);
     let mut parties = vec![];
     for ua in &accounts {
-        let p = PartyKept {
+        parties.push(PartyKept {
             ua: *ua,
             key: key_of(pool, at, reg, ua).await?,
             occupied: Some(occupied(pool, at, token, ua).await?),
-        };
-        // an account that is no party leaves the read with the answer that carried it
-        if of_payment.contains(ua) {
-            parties.push(p);
-        } else if p.key.is_empty() && sellers.contains(ua) {
-            return Err(crate::line::malformed(
-                at,
-                "a batch without one of its accounts",
-            ));
-        }
+        });
     }
     let mut kems: Vec<KemKept> = vec![];
     for ua in sealed_to {
@@ -286,9 +282,6 @@ async fn fetch(
             kems.push(payment_kem(pool, at, reg, ua).await?);
         }
     }
-    let sealed = [ask.payee, tax_account].into_iter().zip(ask.envelopes);
-    let sealed: Vec<W> = sealed.filter(|(_, on)| *on).map(|(u, _)| u).collect();
-    kems.retain(|k| sealed.contains(&k.ua));
     #[cfg(feature = "zether-anon")]
     let (epoch, link) = match ask.from {
         Some(_) => (0, false),
@@ -325,10 +318,34 @@ async fn fetch(
         parties,
         kems,
     };
-    Ok(Raw::Answer(Box::new(kept), (shared, list)))
+    Ok(Raw::Answer(Box::new(kept), (shared, list, assigned)))
 }
 
-/// One build read of `token` on `chain`. `Tax(ReadUnverified)`: [`serve`].
+impl Kept {
+    /// The whole answer of a batch held to its rule, then cut to the payment `ask`: every seller `assigned` names and its tax account
+    /// has its own key. Decided here, once every request was made and the nodes agreed on all of it, by one rule for the paid
+    /// seller and the others, so that no request says which it is. `Tax(RecipientKeyMismatch)`: the paid ones' keys alone are another
+    /// UA's. `Tax(ReadUnverified)`: any other fault.
+    fn cut(&mut self, ask: &Ask, assigned: &[(W, W)]) -> Result<(), SdkError> {
+        let paid = [ask.payee, self.tax_account];
+        let batch = |u: &W| assigned.iter().any(|(s, a)| s == u || a == u);
+        let mut bad = self.parties.iter().filter(|p| batch(&p.ua) && !p.own());
+        if let Some(first) = bad.next() {
+            let named = |p: &PartyKept| paid.contains(&p.ua) && !p.key.is_empty();
+            return Err(match named(first) && bad.all(named) {
+                true => TaxRefusal::RecipientKeyMismatch.into(),
+                false => TaxRefusal::ReadUnverified.into(),
+            });
+        }
+        let party = |u: &W| paid.contains(u) || ask.fee_payees.contains(u);
+        self.parties.retain(|p| party(&p.ua));
+        let sealed = |u: &W| paid.iter().zip(ask.envelopes).any(|(p, on)| on && p == u);
+        self.kems.retain(|k| sealed(&k.ua));
+        Ok(())
+    }
+}
+
+/// One build read of `token` on `chain`. `Tax(ReadUnverified)`: [`serve`] and [`Kept::cut`], whose other refusal it has too.
 pub(crate) async fn build_read(
     sdk: &Sdk,
     chain: &str,
@@ -348,13 +365,18 @@ pub(crate) async fn build_read(
     let p = &pool;
     let read = |at: At| fetch(p, at, (chain, chain_id), factory, token, ask);
     let (raw, served) = serve(p, false, read).await?;
-    let Raw::Answer(mut kept, (shared, list)) = raw else {
+    let Raw::Answer(mut kept, (shared, list, assigned)) = raw else {
         return Err(SdkError::TokenUncatalogued);
     };
     if kept.chain_uid != uid {
         return Err(SdkError::ChainProfileMismatch);
     }
     kept.served = served;
+    kept.cut(ask, &assigned)?;
+    let list = list.only(&Asked {
+        parties: ask.from.into_iter().chain([ask.payee]).collect(),
+        listed: kept.listed,
+    });
     let y = auditor_key(&shared)?;
     kept.auditors = Auditors::new(y.as_deref(), list)?;
     Ok(*kept)
@@ -429,11 +451,10 @@ impl Kept {
         Ok(self.shared(audited))
     }
 
-    /// Whether the registry holds a Zether key under `ua`, as the record has it.
-    #[cfg(feature = "zether-anon")]
-    pub(crate) fn has_key(&self, ua: &W) -> bool {
-        let of = |p: &PartyKept| p.ua == *ua && !p.key.is_empty();
-        self.parties.iter().any(of)
+    /// Whether the record's Zether key of `ua` is its own; `None`: it has none.
+    pub(crate) fn own_key(&self, ua: &W) -> Option<bool> {
+        let p = self.parties.iter().find(|p| p.ua == *ua)?;
+        (!p.key.is_empty()).then(|| p.own())
     }
 
     /// `f` over the read as `scaas-ua`'s builder takes it, `auditor` the one chosen of it.
@@ -1075,11 +1096,15 @@ async fn added(sdk: &Sdk, held: &Kept, ua: W) -> Result<PartyKept, SdkError> {
     {
         return Err(TaxRefusal::ReadUnverified.into());
     }
-    Ok(PartyKept {
+    let p = PartyKept {
         ua,
         key,
         occupied: None,
-    })
+    };
+    match p.own() {
+        true => Ok(p),
+        false => Err(TaxRefusal::RecipientKeyMismatch.into()),
+    }
 }
 
 /// The tax account of this seed's latest other payment to the same seller on the same token: from whichever of its accounts; from a

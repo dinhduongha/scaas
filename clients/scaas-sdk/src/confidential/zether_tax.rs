@@ -485,6 +485,11 @@ impl Paying<'_> {
     /// The rule over the amounts, the reference to build with, and what both routes show of the payment.
     pub(super) fn side(&self) -> Result<(PayReference, Vec<ReviewField>), SdkError> {
         let (k, pay, r) = (self.record, self.pay, &self.record.read);
+        match self.leg.map(|f| r.own_key(&f.payee)) {
+            None | Some(Some(true)) => {}
+            Some(Some(false)) => return Err(TaxRefusal::RecipientKeyMismatch.into()),
+            Some(None) => return Err(TaxRefusal::ReadUnverified.into()),
+        }
         TaxedAmounts {
             net: pay.net.into(),
             tax: pay.tax.into(),

@@ -1631,6 +1631,30 @@ async fn zpool_tax_bare_revert_reads_nothing() {
     assert_eq!(s.reads(), 1, "a refusal by name");
 }
 
+/// ZTX-0005: a relayer's account whose key is not its own is refused by that name where no other gateway takes the payment, and
+/// one without a key stays passed over; where another takes it, the payment goes there.
+#[tokio::test(flavor = "multi_thread")]
+async fn zpool_tax_relayer_key_mismatch_named() {
+    let s = S::new(2).await;
+    let at = s.note(V).await;
+    s.takes(0, 0, Some(s.ua(FEE)));
+    let ptr = hex(&[0x90 + FEE as u8; 20]);
+    let code_of = |a: u32| hex(&[&[0u8][..], &s.t.of(a).y].concat());
+    let set = |c: String| s.c().lock().unwrap().code.insert(ptr.clone(), c);
+    let ask = |id: &str| ZetherAnonTaxPay {
+        hidden_fee: Some("7".into()),
+        ..s.ask(id, at)
+    };
+    set(code_of(FEE2));
+    assert_eq!(code(s.review(&ask("a")).await), "RECIPIENT_KEY_MISMATCH");
+    set("0x".into());
+    assert_eq!(code(s.review(&ask("b")).await), "SubmitPathNone");
+    set(code_of(FEE2));
+    s.takes(1, 0, Some(s.ua(FEE2)));
+    let v = s.review(&ask("c")).await.unwrap();
+    assert_eq!(of(&v, "gateway"), Some("1".into()));
+}
+
 /// ZTX §6.5: the seller's tax account of this seed's last payment to it is known on either route from either.
 #[tokio::test(flavor = "multi_thread")]
 async fn zpool_tax_last_account_of_either_route() {
