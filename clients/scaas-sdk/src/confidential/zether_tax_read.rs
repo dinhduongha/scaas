@@ -731,8 +731,8 @@ pub(crate) struct Slot<'a> {
     place: Place<'a>,
     pub name: String,
     pub was: Option<String>,
-    /// its record is of another token or chain, so a lost one
-    pub other: bool,
+    /// what is kept there is a lost record: it does not open, or is of another payment, token or chain
+    pub lost: bool,
 }
 
 impl<'a> Slot<'a> {
@@ -757,14 +757,15 @@ impl<'a> Slot<'a> {
         };
         let t = addr20(&token.to_ascii_lowercase())?;
         let here = |r: &Record| (r.read.chain.as_str(), r.read.token) == (chain, t);
-        let other = record.as_ref().is_some_and(|r| !here(r));
+        let record = record.filter(here);
+        let lost = was.is_some() && record.is_none();
         let slot = Slot {
             place,
             name,
             was,
-            other,
+            lost,
         };
-        Ok((slot, record.filter(here)))
+        Ok((slot, record))
     }
 
     /// Writes `r` in the place of what was read or written here last. `PreparedStale`, nothing written: another call wrote since.

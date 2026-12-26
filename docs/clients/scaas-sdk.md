@@ -504,7 +504,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   review of a reference that another payment of this wallet was sent under carries `warning.paid`, also once that one's row is gone,
   as long as its record is kept (`sdk.state` holds the records of 64 payments; a note's is kept with the notes of its UA, and a
   review from a balance looks at those of the balance's own UA). A
-  review whose record is lost carries `warning.record`; a record of another token or chain is a lost one, which that review writes
+  review whose record is lost carries `warning.record`; a record that does not open, or of another token or chain, is a lost one,
+  which that review writes
   over and a prepare answers with `TaxReadUnconfirmed`. The warning is carried by the review that writes over the
   record: if a later check of that review fails, the next one does not repeat it. A review that follows a refusal with nothing
   changed, or that no gateway can take
@@ -583,7 +584,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   review's `warning.live` names the operation and the time after which the payment is free again. A nonce spent with no landing seen
   is `PaymentNonceSpent`, whatever was confirmed. An expiry frees nothing until a review writes it: a prepare that sees one is
   `LaneCommitted`. `warning.record` says that what an operation was built from was lost, or
-  that the record kept was of another token or chain: the review writes over it, and a prepare before that review is
+  that the record kept does not open or is of another token or chain: the review writes over it, and a prepare before that review is
   `TaxReadUnconfirmed`. Of two
   prepared under one id the second `submit` is `PreparedStale`, and at 16 MiB of `sdk.state` a payment is `StateFull` before its
   proof.

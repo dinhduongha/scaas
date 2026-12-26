@@ -1425,8 +1425,12 @@ async fn ztax_record_that_does_not_open_is_lost() {
         assert!(t.kept("a").await.unwrap().is_none(), "{what}");
         assert_eq!(code(t.prepare(&r, &v.confirm).await), CHANGED, "{what}");
         assert_eq!(t.asked::<confTaxClassesCall>(), 0, "{what}: nothing read");
-        t.review(&r).await.unwrap();
+        let v = t.review(&r).await.unwrap();
         assert_eq!(t.asked::<confTaxClassesCall>(), 1, "{what}: read again");
+        // no row says it was lost, the bytes that do not open do (OPL-0010, 5)
+        assert_eq!(of(&v, "warning.record").as_deref(), Some(LOST), "{what}");
+        let v = t.review(&r).await.unwrap();
+        assert_eq!(of(&v, "warning.record"), None, "{what}: said once");
     }
     // under another payment's id it is no record of that one
     t.review(&t.pay("b")).await.unwrap();

@@ -302,7 +302,7 @@ pub(super) struct Tries {
     pub rows: Vec<Row>,
     pub past: state::Past,
     /// the record kept of the payment was one of another token or chain ([`Slot::load`])
-    other: bool,
+    replaced: bool,
 }
 
 impl Tries {
@@ -344,7 +344,7 @@ impl Tries {
             name: name.to_owned(),
             rows,
             past,
-            other: slot.other,
+            replaced: slot.lost,
         };
         let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from) || !here(r);
         let taken = t.live().any(other);
@@ -384,6 +384,13 @@ impl Tries {
             };
             ours && !known.contains(&x.op)
         })
+    }
+
+    /// Says of a lost record that this review replaces it, outside the word: the build is of the new one, which lost nothing.
+    pub(super) fn replaces(&self, fields: &mut Vec<ReviewField>) {
+        if self.replaced && !fields.iter().any(|f| f.name == "warning.record") {
+            fields.push(own("warning.record", LOST.into()));
+        }
     }
 
     /// Whether one of them may still land.
@@ -875,10 +882,7 @@ impl super::Confidential {
                 p.form
                     .fits(&sdk, &chain_profile, &reads.limits(&sdk, &chain_profile)?)?;
                 let mut fields = p.fields;
-                // of a record that is replaced now, so outside the word: the build is of the new one, which lost nothing
-                if p.tries.other && !fields.iter().any(|f| f.name == "warning.record") {
-                    fields.push(own("warning.record", LOST.into()));
-                }
+                p.tries.replaces(&mut fields);
                 Ok(ZetherTaxReview {
                     changes: p.record.changes(),
                     fields,

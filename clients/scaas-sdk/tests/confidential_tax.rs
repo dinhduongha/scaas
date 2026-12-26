@@ -1018,6 +1018,26 @@ async fn taxpay_name_keyed() {
     assert!(shown(&p, "warning.record").is_some());
 }
 
+/// OPL-0010, 5: a record that does not open is a lost one though nothing was sent of it: the review that reads anew says so, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_broken_record_is_said() {
+    let w = one_node().await;
+    let cf = w.s.confidential();
+    let said = async || {
+        let v = cf.pqz_tax_fit(w.pay("a")).await.unwrap();
+        v.warnings.iter().any(|f| f.name == "warning.record")
+    };
+    assert!(!said().await);
+    edit(&w, |v| {
+        for (_, r) in v["tax"].as_object_mut().unwrap() {
+            *r = json!("{}");
+        }
+    })
+    .await;
+    assert!(said().await);
+    assert!(!said().await, "once");
+}
+
 /// Two sellers may give the same number: one id to two payees is two payments, and neither is told that the other is paid.
 #[tokio::test(flavor = "multi_thread")]
 async fn taxpay_id_is_per_payee() {

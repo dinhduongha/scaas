@@ -583,6 +583,9 @@ async fn plan(
         fields.extend(attempts(g)?);
     }
     let confirm = shown(&fields, &k.changes())?;
+    if fresh {
+        tries.replaces(&mut fields);
+    }
     Ok(Ok(Plan {
         payment: of.payment(reference),
         h: h2,

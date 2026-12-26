@@ -632,7 +632,8 @@ const PAID_RECORD: u8 = 2;
 /// store's lock, so of two calls that read the same one the second to write is refused.
 pub(crate) struct Slot {
     pub name: String,
-    was: Option<String>,
+    /// the text that was there, of a lost record too
+    pub was: Option<String>,
     /// the paying account's own handle, which seals its records
     h: PqzPoolSpend,
 }

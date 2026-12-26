@@ -387,7 +387,7 @@ impl S {
         }
     }
 
-    /// The record of the payment that was sent is `how`; "exchanged": with that of the other payment.
+    /// The record of the payment that was sent, or of the only one, is `how`; "exchanged": with that of the other payment.
     async fn lose_record(&self, how: &str) {
         let r = &self.t.d.r;
         let at = At::of(self.sdk(), "local", &r.token).unwrap();
@@ -395,9 +395,9 @@ impl S {
         let shelf = at.shelf(&r.seed, &set, r.ua).unwrap();
         let all = names(&shelf).await.unwrap();
         let of_tax = |n: &&crate::confidential::pool_store::Name| format!("{n:?}").contains("tax-");
-        let sent = state::rows(self.sdk()).await.unwrap();
-        let sent = sent[0].payment.as_ref().unwrap();
-        let sent = sent.strip_prefix("zether:").unwrap();
+        let rows = state::rows(self.sdk()).await.unwrap();
+        let sent = rows.first().and_then(|r| r.payment.as_ref());
+        let sent = sent.map_or("", |p| p.strip_prefix("zether:").unwrap());
         let own = |n: &&pool_store::Name| format!("{n:?}").contains(sent);
         let one = all.iter().filter(of_tax).find(own).unwrap();
         let text = pool_store::get(&shelf, one).await.unwrap().unwrap();
@@ -1599,6 +1599,23 @@ async fn lost_record_rows_bind(how: &str) {
     s.t.d.send(&again).await;
     s.land(&first);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
+}
+
+/// OPL-0010, 5: a record that does not open is a lost one though nothing was sent of it: the review that reads anew says so, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn taxpay_broken_record_is_said() {
+    for how in ["deleted", "changed"] {
+        let s = S::new(1).await;
+        s.takes(0, 0, None);
+        let r = s.ask("a", s.note(V).await);
+        s.review(&r).await.unwrap();
+        s.lose_record(how).await;
+        let said = s.review(&r).await.unwrap();
+        let want = how == "changed";
+        assert_eq!(of(&said, "warning.record").is_some(), want, "{how}");
+        let v = s.review(&r).await.unwrap();
+        assert_eq!(of(&v, "warning.record"), None, "{how}: once");
+    }
 }
 
 /// OPL-0010, 2 and 5: two attempts that leave one change are told apart: neither is the other's loss, and a refusal is noted on the
