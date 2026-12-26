@@ -214,7 +214,9 @@ is 1; `90,000` is `TAX_NO_MATCHING_CLASS` with the prover never called; a `tax_a
 admit builds nothing until one is named, `TAX_CLASS_REQUIRED`; a `pay-request` that still carries `tax_class` or
 `pay_id` is `QrFieldUnknown`; mutants that take the first match, and that
 read a class id from the invoice, each turn one case red), `ztax_warns_paid_payId` (the wallet's
-warning before it pays a `payId` its own record holds as paid).
+warning before it pays a `payId` its own record holds as paid). What warns, the payments `warning.paid` names so
+that the word to confirm changes with them, and what the `submit` compares:
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), point 8 (SPECIFIED).
 
 <a id="ZTX-0004"></a>**ZTX-0004 — The envelope on Zether.** PTX-0011 with `family = 1` (`zether-pool`) in the key
 derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHash`. Zether's own:
@@ -1079,7 +1081,7 @@ from state it already has.**
 
 | Reader | Path, all in state |
 |---|---|
-| Sender (recovery from its key) | `sendCounter` → `entryRef(n)` → `taxedEntry` (taxed or not) → `transferEntry`, `transferMemo` → the legs, amounts, parties; `payEnvelope`, `paymentKemAt` of the recipient at the recorded version and `seedPay` → its own envelope (ZTX-0004; not after ZTX-0005's replaced record) |
+| Sender (recovery from its key) | `sendCounter` → `entryRef(n)` → `taxedEntry` (taxed or not) → `transferEntry`, `transferMemo` → the legs, amounts, parties; `payEnvelope`, `paymentKemAt` of the recipient at the recorded version and `seedPay` → its own envelope (ZTX-0004; not after ZTX-0005's replaced record). The SDK's walk: [ZTX-0033](#ZTX-0033) |
 | Payee | its `pendingSeq` → `taxedCreditAt` → `entryRef` → `taxedEntry` (`fromUA`, `sendCounter`, `taxClass`, `payId`) → `transferEntry` → leg 0; the buyer is `fromUA`, its key the registry's for that UA; `payEnvelope(entryRef, 0)` |
 | Tax account's holder | the same → leg 1, the seller (leg 0's key), the buyer (`fromUA`); `payEnvelope(entryRef, 1)` |
 | Fee payee (a relayer's wallet) | the same → leg 2 |
@@ -1265,12 +1267,14 @@ is touched.
 
 The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, maps the invoice's rate or tax amount to a live class (PTX-0015) or takes the class the caller names, builds and submits or relays; **when it reads again is [ZTX-0005](#ZTX-0005)'s refresh rule and no list of its own**: on a refusal of that rule it re-reads and asks the wallet to **prove again**, never silently, and a retry for any other reason uses the pending record and reads nothing about the seller; on a class no longer live
 it maps again after that read, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with the price, the tax as a rate or as an amount, and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
-for the caller. It shows
+for the caller (a reference whose row was pruned is answered from the stub,
+[OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010), 8). It shows
 `N`, `T`, `F`, the class, its mode and bounds and what ZTX-0005 resolved (the tax account, whether the auditor
 reads, each envelope's recipient and version) before the proof, and waits for the user when the tax account is
 not the one of its last payment to that seller; sends no fee leg for a fee of 0; on an `OPTIONAL`
 token it offers the auditor choice with the built default; `payId` on by default with a fresh salt, both
-envelopes off unless asked. A receiver's call lists its taxed credits from state. No gas figure in code. The
+envelopes off unless asked. A receiver's call lists its taxed credits from state, and a sender's call its own taxed
+payments ([ZTX-0033](#ZTX-0033)). No gas figure in code. The
 taxed `prepare` and its review quote make the same requests whether or not the balance covers the payment
 ([OPL-0007](2026-12-08-confidential-op-lifecycle.md#OPL-0007)).
 
@@ -1332,6 +1336,58 @@ node
 `ztax_exceeds_chain_limit_twoLimits`. Mutants: a literal `2^24` in place of the read turns the raised-cap case
 red; a decision on regular gas alone turns the block case red. `zether-prover` `tax_build_ignores_gas_table` (a
 taxed build above the built table's cap is produced; the transfer builds keep their refusal).
+
+<a id="ZTX-0033"></a>**ZTX-0033 — A sender lists its own taxed payments made from a balance through one read,
+which walks its own `sendCounter` in state and opens its own entries alone** (controller call 2026-12-26; owner:
+no, the owner may override; review row R5-19; SPECIFIED: `ua-rs` recovers one payment whose words it is handed,
+and only its own test calls it; no SDK call walks the counter, so a holder restored from the seed cannot list what
+it paid). The call is `zether_tax_sent`, the mirror of the receiver's `zether_tax_credits`.
+
+- **What the caller names.** Its own Zether account, by a seed's name and an account, the chain, the token, and
+  `from`, the first `sendCounter` to read (0 after a restore), with the table and the bound as the other reads
+  take them. No entry, ciphertext, word or key data.
+- **One final block.** A block final by the chain profile's rule, named by number and hash in the answer. Every
+  word is read at it, as storage words and code hashes, never views, and marked as feeding a decryption
+  ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), through the list of nodes
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)).
+- **The walk.** From `from` to the account's `sendCounter` at that block, at most 64 counters a call. For each
+  counter `entryRef` is computed from the account's UA and the counter (ZTX-0023's sender path), and the tax
+  record at it is read: a counter whose record is no taxed payment's is passed over. The answer gives `next`,
+  the counter the following call starts from, and `complete`, whether the walk reached the account's counter. A
+  `from` above the account's counter is `Argument`.
+- **Every request before the key.** The words of all counters of the call (the tax record, the entry's record
+  and memo, the envelopes, each recipient's payment KEM key at the recorded version, the entry's auditor words)
+  are chosen by the location and by public words, and are all read before the key is used. After it the call
+  asks nothing, whatever opens ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). A walk of more than 64
+  counters is several calls: a caller that walks on starts the next call on its own clock, not when the last one
+  returns, since that moment carries the time the amount search took. The limit is stated to the app.
+- **What it returns** for each taxed payment: its counter and `entryRef`, the class, the payee, the tax account
+  and the fee payee where there is one, `payId`, the net, the tax and the hidden fee, and for each envelope its
+  reference, that the payment has none, or **reference unavailable** when the envelope does not open again
+  (ZTX-0005's replaced record). An envelope that does not open never yields a `payNo`, from this call or from a
+  kept record.
+- **Faults.** A payment whose words do not hold together is named at its counter as refused, with no value, and
+  hides no other. A fault ends the call, with nothing reported and `next` not moved; a fault is one that no word
+  read can cause (the device, a key that is absent or locked). Every failure to open or to check is its counter's
+  refusal: a word that could end the call would make the caller ask for the same range again, which a node sees.
+- **Nothing below the SDK changes.** The call hands each taxed counter's words to `ua-rs`'s built recovery of one
+  payment; `ua-rs` and `zether-prover` stay as they are.
+- **What the list is not.** It writes no row, record or stub, and binds no payment: what a restored store knows
+  of a payment's id is still limit (iv) of [OPL-0010](2026-12-08-confidential-op-lifecycle.md#OPL-0010). A payment made
+  from the
+  pool has no `sendCounter` entry and is not on this walk; its readers are the pool route's
+  ([ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)).
+
+*Tests:* SDK `ztax_sent_walks_the_counter` (taxed payments of each form between ordinary transfers, more than 64
+counters: two calls, `next` and `complete`, every amount, party, class and `payId` as paid, in a store restored
+from the seed with no row and no record); `ztax_sent_reference_unavailable` (the recipient's KEM record replaced
+at the recorded version: unavailable and no `payNo`; the control re-opens it); `ztax_sent_requests_before_the_key`
+(the request traces of a payment that opens, of one whose envelope does not and of one refused are equal, and
+none has a request after the key was used); `ztax_sent_final_block_only`; `ztax_sent_fault_ends_the_call` (a
+device fault at the third payment: an error, nothing reported; the control lists all). Mutants: the walk stops at
+the first counter that is no taxed payment; a refused payment hides the next; a refused payment ends the call;
+`next` moves past a call that failed; one request is added after the key was used; an envelope that does not open
+is filled from a kept record; the words are read at the head.
 
 ### 6.6 L5 to L7 (PLANNED) and the node (SPECIFIED)
 
