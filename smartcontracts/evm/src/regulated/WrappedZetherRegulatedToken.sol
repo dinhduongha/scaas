@@ -502,6 +502,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
     error SSTORE2WriteFailed();
+    error BadSigma();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();

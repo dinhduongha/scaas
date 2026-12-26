@@ -317,6 +317,7 @@ interface INormalZetherTokenAbi {
     error FeatureConflict(uint8 bit, uint8 other);
     error RoleHolderLevelInvalid(uint8 level);
     error SSTORE2WriteFailed();
+    error BadSigma();
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();

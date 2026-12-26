@@ -450,6 +450,14 @@ interface INormalPqzRegulatedTokenAbi {
     error ListHolderMissing(uint8 bit);
     error SSTORE2WriteFailed();
     error UAVerifyGas();
+    error OpUnsupported();
+    error RollOverSignedOnly();
+    error SkipRange(uint256 index);
+    error SkipTrivial(uint256 index);
+    error VerifierFeeAboveMax(uint64 fee, uint64 max);
+    error VerifierFeePending(uint64 pending);
+    error VerifierFeeSame();
+    error VerifierFeeNotReady(uint64 eta);
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();

@@ -316,6 +316,25 @@ ZETHER_TAX_EVENTS = [
 STORE_ERRORS = ["    error SSTORE2WriteFailed();"]
 STARVED_ERRORS = ["    error UAVerifyGas();"]
 
+# What the confidential kinds' linked libraries raise on a caller's input and no contract's ABI held: the PQZ kinds' two rollover
+# forms with their skip list (CTR-PQZ-0039, CTR-PQZ-0041) and the verifier fee's setter (CTR-PQZ-0036), all in `PqzStateLib`;
+# the Zether pool deposit's link (`ZetherPoolLib`). Not declared, since no entry of a token can raise them: `UnknownRelation`
+# (`PqzPoolStmtLib`: every relation is a constant of the code) and `PoolSpongeLength` (`PqzPoolHashCore`: lengths 1, 8 and 19)
+PQZ_LIB_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "OpUnsupported()",
+        "RollOverSignedOnly()",
+        "SkipRange(uint256 index)",
+        "SkipTrivial(uint256 index)",
+        "VerifierFeeAboveMax(uint64 fee, uint64 max)",
+        "VerifierFeePending(uint64 pending)",
+        "VerifierFeeSame()",
+        "VerifierFeeNotReady(uint64 eta)",
+    ]
+]
+ZETHER_LIB_ERRORS = ["    error BadSigma();"]
+
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
 PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
@@ -377,7 +396,9 @@ def abi_iface(k):
     if "Zether" in k or "Pqz" in k:
         er += STORE_ERRORS
     if "Pqz" in k:
-        er += STARVED_ERRORS
+        er += STARVED_ERRORS + PQZ_LIB_ERRORS
+    if "Zether" in k:
+        er += ZETHER_LIB_ERRORS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS

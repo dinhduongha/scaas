@@ -3,6 +3,8 @@ pragma solidity ^0.8.20;
 
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
+import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {V2Fixture, Rate, wrappedInit} from "./helpers/V2Fixture.sol";
 import {RateAdminForwarder} from "./helpers/V2Mocks.sol";
@@ -326,6 +328,44 @@ contract WrappedTest is V2Fixture {
                 starved = starved || have[j] == UAKinds.UAVerifyGas.selector;
             }
             assertTrue(store && starved, string.concat(kinds[k], " ABI lacks SSTORE2WriteFailed or UAVerifyGas"));
+        }
+    }
+
+    /// What `PqzStateLib` raises on a holder's rollover and on the verifier fee's setter, and `ZetherPoolLib` on a pool deposit's
+    /// link: no contract's ABI held them.
+    function test_rolloverAndFeeErrorsAreInThePqzFaceAbi() public view {
+        bytes4[] memory want = new bytes4[](8);
+        want[0] = IPqzToken.OpUnsupported.selector;
+        want[1] = IPqzToken.RollOverSignedOnly.selector;
+        want[2] = IPqzToken.SkipRange.selector;
+        want[3] = IPqzToken.SkipTrivial.selector;
+        want[4] = IPqzToken.VerifierFeeAboveMax.selector;
+        want[5] = IPqzToken.VerifierFeePending.selector;
+        want[6] = IPqzToken.VerifierFeeSame.selector;
+        want[7] = IPqzToken.VerifierFeeNotReady.selector;
+        _requireSelectorsIn(want, "NormalPqzToken");
+        _requireSelectorsIn(want, "WrappedPqzToken");
+        _requireSelectorsIn(want, "NormalPqzRegulatedToken");
+        _requireSelectorsIn(want, "WrappedPqzRegulatedToken");
+    }
+
+    function test_poolLinkErrorIsInTheZetherFaceAbi() public view {
+        bytes4[] memory want = new bytes4[](1);
+        want[0] = IZetherPool.BadSigma.selector;
+        _requireSelectorsIn(want, "NormalZetherToken");
+        _requireSelectorsIn(want, "WrappedZetherToken");
+        _requireSelectorsIn(want, "NormalZetherRegulatedToken");
+        _requireSelectorsIn(want, "WrappedZetherRegulatedToken");
+    }
+
+    function _requireSelectorsIn(bytes4[] memory want, string memory tokName) internal view {
+        (bytes4[] memory have,) = _errorSelectors(_artifact(tokName));
+        for (uint256 i; i < want.length; ++i) {
+            bool found;
+            for (uint256 j; j < have.length; ++j) {
+                found = found || have[j] == want[i];
+            }
+            assertTrue(found, string.concat(tokName, " ABI lacks ", vm.toString(abi.encodePacked(want[i]))));
         }
     }
 

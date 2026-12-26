@@ -346,6 +346,14 @@ interface INormalPqzTokenAbi {
     error RoleHolderLevelInvalid(uint8 level);
     error SSTORE2WriteFailed();
     error UAVerifyGas();
+    error OpUnsupported();
+    error RollOverSignedOnly();
+    error SkipRange(uint256 index);
+    error SkipTrivial(uint256 index);
+    error VerifierFeeAboveMax(uint64 fee, uint64 max);
+    error VerifierFeePending(uint64 pending);
+    error VerifierFeeSame();
+    error VerifierFeeNotReady(uint64 eta);
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
