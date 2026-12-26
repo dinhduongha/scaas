@@ -42,6 +42,10 @@ SOL_FROM = "a_solana_end_reads_from_the_failures_slot"
 APT = "scaas-node/src/adapters/aptos.rs"
 APT_SEND = "a_refused_aptos_send_keeps_its_hash_until_it_expires"
 APT_FROM = "an_aptos_end_reads_from_the_failures_version"
+SOR = "scaas-node/src/adapters/soroban.rs"
+SOR_FROM = "a_soroban_mark_is_read_from_the_failures_ledger"
+TON = "scaas-node/src/adapters/ton.rs"
+GRAM = "tx_status_follows_the_tokens_and_spots_a_front_run_copy"
 UNCHECKED = "a_sui_failure_in_no_checkpoint_is_pending"
 LISTED = "a_listed_failure_is_told_by_the_sequence_at_its_block"
 AGAIN = "a_failed_cosmos_transaction_listed_again_is_mined"
@@ -229,6 +233,11 @@ MUTANTS = [
     family("aptos", "aptos-standing-sequence-is-over", APT, "Ok(marked && next > nonce ||", "Ok(marked && next >= nonce ||", APT_FROM),
     family("aptos", "aptos-over-at-its-last-second", APT, "until.is_some_and(|t| time > t)", "until.is_some_and(|t| time >= t)", APT_FROM),
     family("aptos", "aptos-failure-names-no-version", APT, '        height: num(&tx["version"]),', "        height: None,", APT_FROM),
+    family("soroban", "soroban-mark-below-the-failure", SOR, 'if at < height {\n            bail!("the endpoint is at ledger', 'if at == 0 {\n            bail!("the endpoint is at ledger', SOR_FROM),
+    family("soroban", "soroban-failure-names-no-ledger", SOR, '                    height: r["ledger"].as_u64(),\n                    reason: format!("tx failed', '                    height: None,\n                    reason: format!("tx failed', SOR_FROM),
+    family("ton", "gram-mark-below-the-failure", TON, "        if at < Some(height) {", "        if at.is_none() {", "op_consumed_reads_the_lane_nonce_for_pay_only"),
+    family("ton", "gram-refusal-names-no-block", TON, "                    height: block_of(&child),", "                    height: None,", GRAM),
+    family("ton", "gram-bounce-names-no-block", TON, "                        height: block_of(&t),", "                        height: None,", GRAM),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

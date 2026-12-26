@@ -1416,7 +1416,7 @@ impl ChainAdapter for SorobanAdapter {
                     tx_hash: None,
                 },
                 Some("FAILED") => TxStatus::Reverted {
-                    height: None,
+                    height: r["ledger"].as_u64(),
                     reason: format!("tx failed: {}", r["resultXdr"].as_str().unwrap_or("")),
                 },
                 _ => TxStatus::Unknown,
@@ -1577,6 +1577,15 @@ impl ChainAdapter for SorobanAdapter {
             tracing::warn!(chain = %self.key, "registry relayers() not read at start, relayer-mode jobs read it again: {e}");
         }
         Ok(())
+    }
+
+    /// NODE-LANE-0026, 1. A simulated read names no ledger where it is refused, so the first endpoint's newest one is read before it.
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let (at, _) = self.lane_at(0).await?;
+        if at < height {
+            bail!("the endpoint is at ledger {at}, asked {height} or later");
+        }
+        self.op_consumed(job).await
     }
 
     /// R80 for `ua_metatx` jobs (spec §9.3, NET-SOR-0012): a pay ref spent (`ua_ref_used(ua, pay_ref)` on the token; the
@@ -11134,6 +11143,28 @@ pub(crate) mod tests {
                 assert_eq!(reading(false, both).await.unwrap(), None);
             }
         }
+    }
+
+    /// NODE-LANE-0026, 1: a failed transaction's ledger is the lowest its mark is read at.
+    #[tokio::test]
+    async fn a_soroban_mark_is_read_from_the_failures_ledger() {
+        let answer: Answer = Arc::new(|_| view_ok(u64v(1)));
+        let failed = Net {
+            tx: json!({"status": "FAILED", "ledger": 5, "resultXdr": RESULT_FAILED}),
+            ledger: 5,
+            ..Net::default()
+        };
+        let (a, _, _) = spend_adapter(answer, failed, false).await;
+        assert!(matches!(
+            a.tx_status("0x11").await.unwrap(),
+            TxStatus::Reverted {
+                height: Some(5),
+                ..
+            }
+        ));
+        let job: Job = serde_json::from_value(ua_transfer_at(CONTRACT, 0)).unwrap();
+        assert_eq!(a.op_consumed_from(&job, 5).await.unwrap(), Some(true));
+        assert!(a.op_consumed_from(&job, 6).await.is_err());
     }
 
     /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`. An auth entry says no network: its contract is not here.

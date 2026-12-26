@@ -1843,6 +1843,11 @@ fn carried_digest(out_msg: &Value) -> Option<[u8; 32]> {
     out_body(out_msg)?.refs().first().map(|op| op.hash())
 }
 
+/// The masterchain block that holds `tx`.
+fn block_of(tx: &Value) -> Option<u64> {
+    tx.get("mc_block_seqno").and_then(Value::as_u64)
+}
+
 fn compute_ok(tx: &Value) -> std::result::Result<(), String> {
     let d = tx.get("description").cloned().unwrap_or(Value::Null);
     if d.get("aborted").and_then(Value::as_bool).unwrap_or(false) {
@@ -2411,7 +2416,7 @@ impl TonAdapter {
         };
         if let Err(why) = compute_ok(&rt) {
             return Ok(TxStatus::Reverted {
-                height: None,
+                height: block_of(&rt),
                 reason: format!("router: {why}"),
             });
         }
@@ -2465,7 +2470,7 @@ impl TonAdapter {
         )?;
         Ok(match self.escrow_outcome(&router, &lane, &m.from, &m.pay_ref).await? {
             Some((true, height, tx_hash)) => TxStatus::Mined { height, tx_hash: Some(tx_hash) },
-            Some((false, _, _)) => TxStatus::Reverted { height: None, reason: "relay fee refunded: the call failed, bounced or timed out (the payer was not charged)".into() },
+            Some((false, height, _)) => TxStatus::Reverted { height: Some(height), reason: "relay fee refunded: the call failed, bounced or timed out (the payer was not charged)".into() },
             None => TxStatus::Pending,
         })
     }
@@ -2992,6 +2997,16 @@ impl ChainAdapter for TonAdapter {
         ))
     }
 
+    /// NODE-LANE-0026, 1. A getter's answer names no block, so the first endpoint's newest masterchain block is read before it.
+    async fn op_consumed_from(&self, job: &Job, height: u64) -> Result<Option<bool>> {
+        let v = self.api.get("masterchainInfo", &[]).await?;
+        let at = v.pointer("/last/seqno").and_then(Value::as_u64);
+        if at < Some(height) {
+            bail!("the endpoint is at block {at:?}, asked {height} or later");
+        }
+        self.op_consumed(job).await
+    }
+
     /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. The signed op decides,
     /// never the job's `op_kind`: another op is no reading (a revoke waits while `next == nonce + 1`).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
@@ -3065,13 +3080,13 @@ impl ChainAdapter for TonAdapter {
             };
             if let Err(why) = compute_ok(&tx) {
                 return Ok(TxStatus::Reverted {
-                    height: None,
+                    height: block_of(&tx),
                     reason: format!("lane wallet: {why}"),
                 });
             }
             let Some(out) = tx.pointer("/out_msgs/0") else {
                 return Ok(TxStatus::Reverted {
-                    height: None,
+                    height: block_of(&tx),
                     reason: "lane wallet sent nothing (insufficient TON?)".into(),
                 });
             };
@@ -3097,7 +3112,7 @@ impl ChainAdapter for TonAdapter {
                     }
                 }
                 return Ok(TxStatus::Reverted {
-                    height: None,
+                    height: block_of(&child),
                     reason: format!("contract: {why}"),
                 });
             }
@@ -3130,7 +3145,7 @@ impl ChainAdapter for TonAdapter {
                 };
                 if let Err(why) = compute_ok(&t) {
                     return Ok(TxStatus::Reverted {
-                        height: None,
+                        height: block_of(&t),
                         reason: format!(
                             "{}: {why}",
                             t.get("account")
@@ -4165,10 +4180,12 @@ pub(crate) mod tests {
             // the signed code decides, never the job's `op_kind`
             let e = a.op_consumed(&job("pay", 4)).await.unwrap_err();
             assert!(e.is::<NoReading>(), "revoke: {e:#}");
-            assert_eq!(
-                a.op_consumed(&job("mandate_pay", 1)).await.unwrap(),
-                a.op_consumed(&job("pay", 1)).await.unwrap()
-            );
+            let pay = job("pay", 1);
+            let mark = a.op_consumed(&pay).await.unwrap();
+            assert_eq!(a.op_consumed(&job("mandate_pay", 1)).await.unwrap(), mark);
+            // NODE-LANE-0026, 1: the endpoint is at masterchain block 1
+            assert_eq!(a.op_consumed_from(&pay, 1).await.unwrap(), mark);
+            assert!(a.op_consumed_from(&pay, 2).await.is_err());
         }
     }
 
@@ -4222,7 +4239,13 @@ pub(crate) mod tests {
         })
         .await;
         assert!(
-            matches!(bounced, TxStatus::Reverted { .. }),
+            matches!(
+                bounced,
+                TxStatus::Reverted {
+                    height: Some(6),
+                    ..
+                }
+            ),
             "payee hop bounced: {bounced:?}"
         );
         let mined = st(Fake {
@@ -4268,7 +4291,16 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        assert!(matches!(r, TxStatus::Reverted { .. }), "{r:?}");
+        assert!(
+            matches!(
+                r,
+                TxStatus::Reverted {
+                    height: Some(5),
+                    ..
+                }
+            ),
+            "{r:?}"
+        );
     }
 
     // ---------------------------------------------------------------- CTR-MTX-0026 (spec §6.2, §9)
