@@ -174,9 +174,9 @@
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
 #                          with arweave (T41.arweave) the same set's test --test arweave --test feature_tree and clippy, and --features
 #                          app-core,arweave,vectors --test arweave; cargo test --locked --lib --features <the same>,native-networks,raw-native;
-#                          cargo test --locked --features <the same>,vectors --test pqchat_keys --test app_core_vault_rows and --lib pqz_pool:: (the test feature alone: a vectors build refuses
+#                          cargo test --locked --features <the same>,vectors --test pqchat_keys --test app_core_vault_rows, and with ,zether-anon,user-profile,test-hooks --lib pqz_pool:: (the test feature alone: a vectors build refuses
 #                          scaas-ua key handles until a test unlocks them); cargo clippy --locked --all-targets --features <the same>,vectors,native-networks,raw-native -- -D warnings; per PQZ set
-#                          (n2048-kmax1024, n2560-kmax16384, n2816-kmax65536): cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-<set> --test sets; at n2816-kmax65536 also --lib …::a_set_without_a_pool_has_no_proof_bound;
+#                          (n2048-kmax1024, n2560-kmax16384, n2816-kmax65536): cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-<set> --test sets; at the two with a pool with ,admin --lib pqz_pool::; at n2816-kmax65536 also --lib …::a_set_without_a_pool_has_no_proof_bound;
 #                          cargo test --locked --test feature_tree (the e2e on anvil, 6 GB, stays the local gate sdk-e2e); the shared UniFFI
 #                          surface of every UniFFI language (review T26 C-8, C-9): cargo clippy --all-targets with <the UniFFI set>,uniffi and
 #                          ,sync-api, each with user-profile (review R2-D-2); cargo test --test binding with each (user-profile too), cargo
@@ -2420,8 +2420,9 @@ jobs:
         run: |
           V=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors
           cargo test --locked --features "$V" --test pqchat_keys --test app_core_vault_rows
-          # the PQZ pool's rules and its scan over scripted nodes (PQP-0092, PQP-0117): the deliveries are sealed under `vectors`
-          cargo test --locked --features "$V" --lib pqz_pool::
+          # the PQZ pool's rules, its scan and its calls over scripted nodes (PQP-0092, PQP-0116, PQP-0117): the deliveries are sealed
+          # under `vectors`; its calls share the fake chain and gateway of the Zether pool's tests, its records a profile's store
+          cargo test --locked --no-fail-fast --features "$V,zether-anon,user-profile,test-hooks" --lib pqz_pool::
       - name: cargo test (vault and file store only)
         run: cargo test --locked --no-default-features --features vault,file-store
       - name: account, wallet and the non-EVM families without evm (T41.evm step 0)
@@ -2443,6 +2444,10 @@ jobs:
         run: |
           for s in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do
             cargo test --locked --no-default-features --features "vault,account,wallet,pqz,pqz-set-$s" --test sets
+          done
+          # the other sets with a pool (PQP-0119)
+          for s in n2048-kmax1024 n2560-kmax16384; do
+            cargo test --locked --no-default-features --features "vault,account,wallet,pqz,pqz-set-$s,admin" --lib pqz_pool::
           done
           # the set without a pool has no proof bound: the one arm of the pool's price table no other set reaches
           cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-n2816-kmax65536 --lib confidential::pqz_pool::price::tests::a_set_without_a_pool_has_no_proof_bound -- --exact | tee "$RUNNER_TEMP/no-pool.txt"
