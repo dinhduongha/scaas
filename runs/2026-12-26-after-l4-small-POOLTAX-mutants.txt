@@ -7,3 +7,7 @@ keys-compared-by-pointer | killed | ../../scripts/capped forge test --match-path
 the-second-envelope-lost-in-one-layout | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_everyForm_precompile[(]'
 the-floor-in-force-without-a-fee-leg | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_noFeeLeg_floorsInForce_wordsZero[(]'
 7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# POOLTAX mutants at commit a4dc1cae9 (name | outcome | test)
+the-recorded-fee-has-no-cap | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_recordBackstops_refused[(]'
+keys-compared-by-pointer | killed | ../../scripts/capped forge test --match-path test/pqz/pool/PqzPoolTax.t.sol --match-contract PqzPoolTax12Test --match-test '^test_keyReused_eachPair[(]'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

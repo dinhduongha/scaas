@@ -130,7 +130,7 @@ TASKS["AL2"] = [
         "any-word-confirms-all",
         [(PTAX, "match paid.iter().all(|op| shown.contains(op)) {", "match paid.is_empty() || !shown.is_empty() {")],
         PAID,
-        "one more since: Ok",
+        "one more since: refused, not warned of",
     ),
 ]
 
